@@ -1,0 +1,6 @@
+.env
+*.log
+downloads/
+cookies/*.txt
+__pycache__/
+*.pyc
