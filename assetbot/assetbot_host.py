@@ -11,6 +11,7 @@ from http.cookiejar import MozillaCookieJar
 
 import requests
 from dotenv import load_dotenv
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
@@ -73,7 +74,7 @@ class FreepikDownloader:
             f"{self.API_BASE}/resources/{resource_id}", timeout=30
         )
         resp.raise_for_status()
-        return resp.json()
+        return resp.json().get("data", {})
 
     def download(self, url: str, out_dir: Path, fmt: str | None = None) -> tuple[Path, str]:
         resource_id = self.extract_id(url)
@@ -83,54 +84,88 @@ class FreepikDownloader:
         log.info("Freepik resource_id=%s", resource_id)
 
         info = self.get_info(resource_id)
-        title = info.get("title", f"freepik_{resource_id}")
+        title = info.get("name", f"freepik_{resource_id}")
 
+        # Download endpoint returns JSON: {"data": {"url": "...", "filename": "..."}}
         endpoint = f"{self.API_BASE}/resources/{resource_id}/download"
         if fmt:
             endpoint += f"/{fmt}"
 
-        resp = self.session.get(endpoint, timeout=120, stream=True, allow_redirects=True)
-        resp.raise_for_status()
+        dl_resp = self.session.get(endpoint, timeout=30)
+        dl_resp.raise_for_status()
+        dl_data = dl_resp.json().get("data", {})
 
-        filename = _extract_filename(resp, f"freepik_{resource_id}")
+        download_url = dl_data.get("url")
+        filename = dl_data.get("filename") or f"freepik_{resource_id}.zip"
+
+        if not download_url:
+            raise RuntimeError(f"No download URL in API response: {dl_data}")
+
+        log.info("Downloading from %s", download_url[:80])
+        file_resp = self.session.get(download_url, timeout=120, stream=True, allow_redirects=True)
+        file_resp.raise_for_status()
+
         out_path = out_dir / filename
-        _stream_to_file(resp, out_path)
+        _stream_to_file(file_resp, out_path)
 
         log.info("Saved %s (%d bytes)", out_path, out_path.stat().st_size)
         return out_path, title
 
 
 # ---------------------------------------------------------------------------
-# Envato Elements downloader (cookie-based)
+# Envato Elements downloader (Playwright + cookie-based)
 # ---------------------------------------------------------------------------
 
 
 class EnvatoDownloader:
-    """Downloads Envato Elements items using exported browser cookies."""
+    """
+    Downloads Envato Elements items via a Playwright browser with injected cookies.
+
+    Envato's auth is Cloudflare-protected and IP-bound on account.envato.com.
+    Using a real Chromium engine is the most reliable way to pass CF checks.
+    Cookies must be exported from a browser session on the SAME IP/network as
+    the VPS (e.g., export on the server itself or via a VPN).
+    """
 
     _SLUG_RE = re.compile(r"elements\.envato\.com/(?:[^/]+/)*([^/?#]+)$")
 
-    def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update(BROWSER_HEADERS)
-        self._load_cookies()
-
-    def _load_cookies(self):
-        cookie_file = COOKIES_DIR / "envato.txt"
-        if not cookie_file.exists():
-            log.warning("Envato cookie file not found: %s", cookie_file)
-            return
-        cj = MozillaCookieJar(str(cookie_file))
-        try:
-            cj.load(ignore_discard=True, ignore_expires=True)
-            self.session.cookies.update(cj)
-            log.info("Loaded %d Envato cookies", sum(1 for _ in cj))
-        except Exception as exc:
-            log.warning("Could not load Envato cookies: %s", exc)
+    _CHROMIUM_ARGS = [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-blink-features=AutomationControlled",
+    ]
 
     def extract_slug(self, url: str) -> str | None:
         m = self._SLUG_RE.search(url)
         return m.group(1) if m else None
+
+    def _load_netscape_cookies(self) -> list[dict]:
+        cookie_file = COOKIES_DIR / "envato.txt"
+        if not cookie_file.exists():
+            log.warning("Envato cookie file not found: %s", cookie_file)
+            return []
+        cookies = []
+        with open(cookie_file) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
+                if len(parts) < 7:
+                    continue
+                domain, _inc, path, secure, expires, name, value = parts[:7]
+                cookies.append({
+                    "name": name,
+                    "value": value,
+                    "domain": domain,           # keep leading dot for subdomain matching
+                    "path": path,
+                    "expires": int(expires) if expires != "0" else -1,
+                    "httpOnly": True,
+                    "secure": secure == "TRUE",
+                    "sameSite": "None",
+                })
+        log.info("Loaded %d Envato cookies from file", len(cookies))
+        return cookies
 
     def download(self, url: str, out_dir: Path) -> tuple[Path, str]:
         slug = self.extract_slug(url)
@@ -138,72 +173,134 @@ class EnvatoDownloader:
             raise ValueError(f"Could not extract slug from: {url}")
 
         log.info("Envato slug=%s", slug)
-
-        self.session.headers["Referer"] = "https://elements.envato.com/"
-        page_resp = self.session.get(url, timeout=30)
-        page_resp.raise_for_status()
-
-        item_id = _re_first(
-            page_resp.text,
-            [
-                r'"item_id"\s*:\s*"?(\w+)"?',
-                r'"itemId"\s*:\s*"?(\w+)"?',
-                r'data-item-id=["\'](\w+)["\']',
-            ],
-        )
-        csrf = _re_first(
-            page_resp.text,
-            [
-                r'<meta\s+name=["\']csrf-token["\']\s+content=["\']([^"\']+)["\']',
-                r'"csrfToken"\s*:\s*"([^"]+)"',
-                r'"csrf_token"\s*:\s*"([^"]+)"',
-            ],
-        )
-        title = _extract_page_title(page_resp.text) or slug
-
-        if not item_id:
-            raise ValueError(
-                "Could not find item ID on page. "
-                "Ensure cookies/envato.txt is present and valid."
-            )
-
-        log.info("Envato item_id=%s csrf=%s", item_id, "found" if csrf else "none")
-
-        headers = {"X-Requested-With": "XMLHttpRequest"}
-        if csrf:
-            headers["X-CSRF-Token"] = csrf
-
-        dl_resp = self.session.post(
-            "https://elements.envato.com/api/v3/download",
-            json={"item_id": item_id},
-            headers=headers,
-            timeout=60,
-        )
-
-        if dl_resp.status_code != 200:
+        pw_cookies = self._load_netscape_cookies()
+        if not pw_cookies:
             raise RuntimeError(
-                f"Envato download API returned {dl_resp.status_code}. "
-                "Check that cookies are valid and your subscription is active."
+                "No Envato cookies found. Save exported browser cookies to cookies/envato.txt"
             )
 
-        data = dl_resp.json()
-        download_url = (
-            data.get("download_url")
-            or data.get("url")
-            or (data.get("data") or {}).get("download_url")
+        download_path: Path | None = None
+        title = slug
+        error_detail = ""
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                headless=True,
+                args=self._CHROMIUM_ARGS,
+            )
+            ctx = browser.new_context(
+                user_agent=(
+                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                ),
+                viewport={"width": 1920, "height": 1080},
+                ignore_https_errors=True,
+                accept_downloads=True,
+            )
+
+            for c in pw_cookies:
+                try:
+                    ctx.add_cookies([c])
+                except Exception:
+                    pass
+
+            page = ctx.new_page()
+            page.add_init_script(
+                "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
+            )
+
+            # Capture network calls to find the download URL
+            download_url: str | None = None
+            dl_filename: str | None = None
+
+            def on_response(resp):
+                nonlocal download_url, dl_filename
+                if download_url:
+                    return
+                r_url = resp.url
+                # Intercept the signed CDN download URL that Envato returns
+                if any(x in r_url for x in ["envatousercontent.com", "envato-downloadable"]):
+                    if resp.status == 200:
+                        cd = resp.headers.get("content-disposition", "")
+                        m = re.search(r'filename\*?=(?:UTF-8\'\')?["\']?([^"\';\n]+)', cd, re.I)
+                        dl_filename = m.group(1).strip() if m else None
+                        download_url = r_url
+                        log.info("Intercepted download URL: %s", r_url[:80])
+
+            page.on("response", on_response)
+
+            try:
+                page.goto(url, wait_until="networkidle", timeout=45000)
+            except PlaywrightTimeout:
+                page.wait_for_timeout(3000)
+
+            title = _extract_page_title(page.content()) or slug
+
+            # Check authentication status
+            auth_result = page.evaluate("""async () => {
+                try {
+                    const r = await fetch('/api/v3/session', {credentials: 'include'});
+                    return {status: r.status, ok: r.ok};
+                } catch(e) { return {error: e.toString()}; }
+            }""")
+            log.info("Auth probe: %s", auth_result)
+
+            # Try to trigger download via browser's fetch (cookies included automatically)
+            item_code = slug.split("-")[-1].upper()
+            dl_result = page.evaluate(f"""async () => {{
+                const payloads = [
+                    {{item_code: '{item_code}'}},
+                    {{item_id: '{item_code}'}},
+                ];
+                for (const body of payloads) {{
+                    try {{
+                        const r = await fetch('/api/v3/download', {{
+                            method: 'POST',
+                            headers: {{'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}},
+                            body: JSON.stringify(body),
+                            credentials: 'include',
+                        }});
+                        const text = await r.text();
+                        if (r.ok) return {{status: r.status, body: text}};
+                        return {{status: r.status, body: text.substring(0, 300)}};
+                    }} catch(e) {{}}
+                }}
+                return {{error: 'all payloads failed'}};
+            }}""")
+
+            log.info("Download API result: %s", str(dl_result)[:200])
+
+            if isinstance(dl_result, dict) and dl_result.get("status") == 200:
+                import json as _json
+                data = _json.loads(dl_result["body"])
+                cdn_url = (
+                    data.get("download_url")
+                    or data.get("url")
+                    or (data.get("data") or {}).get("download_url")
+                )
+                if cdn_url:
+                    # Download the file via requests (URL is a signed CDN link)
+                    r = requests.get(cdn_url, stream=True, timeout=120, allow_redirects=True)
+                    r.raise_for_status()
+                    filename = _extract_filename(r, f"envato_{slug}")
+                    out_path = out_dir / filename
+                    _stream_to_file(r, out_path)
+                    browser.close()
+                    log.info("Saved %s (%d bytes)", out_path, out_path.stat().st_size)
+                    return out_path, title
+
+            status = dl_result.get("status", "?") if isinstance(dl_result, dict) else "?"
+            error_detail = dl_result.get("body", "")[:200] if isinstance(dl_result, dict) else str(dl_result)
+            browser.close()
+
+        # Auth failed — most likely cause: Envato's account.envato.com auth is
+        # IP-bound; cookies exported from a different IP/device won't authenticate.
+        raise RuntimeError(
+            f"Envato download failed (API status {status}). "
+            "Envato's authentication is IP-bound — cookies must be exported from "
+            "a browser running on the SAME network as this VPS. "
+            f"Detail: {error_detail[:100]}"
         )
-        if not download_url:
-            raise RuntimeError(f"No download URL in Envato response: {data}")
-
-        file_resp = self.session.get(download_url, stream=True, timeout=120, allow_redirects=True)
-        file_resp.raise_for_status()
-
-        filename = _extract_filename(file_resp, f"envato_{slug}")
-        out_path = out_dir / filename
-        _stream_to_file(file_resp, out_path)
-
-        log.info("Saved %s (%d bytes)", out_path, out_path.stat().st_size)
-        return out_path, title
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +348,7 @@ def _stream_to_file(resp: requests.Response, path: Path):
 # ---------------------------------------------------------------------------
 
 _FREEPIK_RE = re.compile(r"https?://(?:www\.)?freepik\.com/")
-_MAGNIFIC_RE = re.compile(r"https?://(?:www\.)?magnific\.ai/")
+_MAGNIFIC_RE = re.compile(r"https?://(?:www\.)?magnific(?:\.ai|\.com)/")
 _ENVATO_RE = re.compile(r"https?://elements\.envato\.com/")
 
 
@@ -297,10 +394,14 @@ async def cmd_help(update: Update, _ctx: ContextTypes.DEFAULT_TYPE):
         "• `freepik.com/free-psd/…`\n"
         "• `freepik.com/free-vector/…`\n"
         "• `freepik.com/free-photo/…`\n"
+        "• `magnific.com/premium-…`\n"
         "• `elements.envato.com/…`\n\n"
+        "*Freepik/Magnific* — uses the official API, no setup needed.\n\n"
         "*Envato setup*\n"
-        "Export cookies (Netscape format) from your logged-in browser "
-        "and save to `cookies/envato.txt`.",
+        "1. Export cookies from your logged-in Chrome/Firefox (use a 'Get cookies.txt' extension)\n"
+        "2. Save as `cookies/envato.txt` (Netscape format) on the VPS\n"
+        "3. ⚠️ Cookies must be exported from a browser on the *same IP* as the VPS, "
+        "otherwise Envato's Cloudflare auth will reject the session.",
         parse_mode="Markdown",
     )
 
