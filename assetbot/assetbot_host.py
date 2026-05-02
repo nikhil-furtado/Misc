@@ -167,6 +167,24 @@ class EnvatoDownloader:
         log.info("Loaded %d Envato cookies from file", len(cookies))
         return cookies
 
+    # Selectors tried in order to locate the primary Download button
+    _DOWNLOAD_SELECTORS = [
+        "[data-testid='download-button']",
+        "button[class*='DownloadButton']",
+        "a[class*='DownloadButton']",
+        "button:has-text('Download')",
+        "a:has-text('Download')",
+    ]
+
+    # Selectors for the confirmation button inside a license/modal dialog
+    _CONFIRM_SELECTORS = [
+        "button:has-text('Agree and Download')",
+        "button:has-text('Download')",
+        "button:has-text('Agree')",
+        "button:has-text('Continue')",
+        "[data-testid='confirm-download']",
+    ]
+
     def download(self, url: str, out_dir: Path) -> tuple[Path, str]:
         slug = self.extract_slug(url)
         if not slug:
@@ -178,10 +196,6 @@ class EnvatoDownloader:
             raise RuntimeError(
                 "No Envato cookies found. Save exported browser cookies to cookies/envato.txt"
             )
-
-        download_path: Path | None = None
-        title = slug
-        error_detail = ""
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch(
@@ -209,98 +223,67 @@ class EnvatoDownloader:
                 "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
             )
 
-            # Capture network calls to find the download URL
-            download_url: str | None = None
-            dl_filename: str | None = None
-
-            def on_response(resp):
-                nonlocal download_url, dl_filename
-                if download_url:
-                    return
-                r_url = resp.url
-                # Intercept the signed CDN download URL that Envato returns
-                if any(x in r_url for x in ["envatousercontent.com", "envato-downloadable"]):
-                    if resp.status == 200:
-                        cd = resp.headers.get("content-disposition", "")
-                        m = re.search(r'filename\*?=(?:UTF-8\'\')?["\']?([^"\';\n]+)', cd, re.I)
-                        dl_filename = m.group(1).strip() if m else None
-                        download_url = r_url
-                        log.info("Intercepted download URL: %s", r_url[:80])
-
-            page.on("response", on_response)
-
             try:
-                page.goto(url, wait_until="networkidle", timeout=45000)
+                page.goto(url, wait_until="domcontentloaded", timeout=45000)
             except PlaywrightTimeout:
-                page.wait_for_timeout(3000)
+                page.wait_for_timeout(2000)
 
             title = _extract_page_title(page.content()) or slug
 
-            # Check authentication status
-            auth_result = page.evaluate("""async () => {
-                try {
-                    const r = await fetch('/api/v3/session', {credentials: 'include'});
-                    return {status: r.status, ok: r.ok};
-                } catch(e) { return {error: e.toString()}; }
-            }""")
-            log.info("Auth probe: %s", auth_result)
+            # Locate the Download button
+            download_btn = None
+            for sel in self._DOWNLOAD_SELECTORS:
+                try:
+                    el = page.locator(sel).first
+                    el.wait_for(state="visible", timeout=5000)
+                    download_btn = el
+                    log.info("Found download button via selector: %s", sel)
+                    break
+                except Exception:
+                    continue
 
-            # Try to trigger download via browser's fetch (cookies included automatically)
-            item_code = slug.split("-")[-1].upper()
-            dl_result = page.evaluate(f"""async () => {{
-                const payloads = [
-                    {{item_code: '{item_code}'}},
-                    {{item_id: '{item_code}'}},
-                ];
-                for (const body of payloads) {{
-                    try {{
-                        const r = await fetch('/api/v3/download', {{
-                            method: 'POST',
-                            headers: {{'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}},
-                            body: JSON.stringify(body),
-                            credentials: 'include',
-                        }});
-                        const text = await r.text();
-                        if (r.ok) return {{status: r.status, body: text}};
-                        return {{status: r.status, body: text.substring(0, 300)}};
-                    }} catch(e) {{}}
-                }}
-                return {{error: 'all payloads failed'}};
-            }}""")
-
-            log.info("Download API result: %s", str(dl_result)[:200])
-
-            if isinstance(dl_result, dict) and dl_result.get("status") == 200:
-                import json as _json
-                data = _json.loads(dl_result["body"])
-                cdn_url = (
-                    data.get("download_url")
-                    or data.get("url")
-                    or (data.get("data") or {}).get("download_url")
+            if download_btn is None:
+                html = page.content()
+                browser.close()
+                if any(phrase in html.lower() for phrase in ("log in", "sign in", "log-in")):
+                    raise RuntimeError(
+                        "Not authenticated on Envato Elements — "
+                        "re-export cookies from a browser that is logged in on the same IP as this server."
+                    )
+                raise RuntimeError(
+                    "Could not find the Download button on the Envato Elements page. "
+                    "The page layout may have changed or the item requires a subscription."
                 )
-                if cdn_url:
-                    # Download the file via requests (URL is a signed CDN link)
-                    r = requests.get(cdn_url, stream=True, timeout=120, allow_redirects=True)
-                    r.raise_for_status()
-                    filename = _extract_filename(r, f"envato_{slug}")
-                    out_path = out_dir / filename
-                    _stream_to_file(r, out_path)
-                    browser.close()
-                    log.info("Saved %s (%d bytes)", out_path, out_path.stat().st_size)
-                    return out_path, title
 
-            status = dl_result.get("status", "?") if isinstance(dl_result, dict) else "?"
-            error_detail = dl_result.get("body", "")[:200] if isinstance(dl_result, dict) else str(dl_result)
-            browser.close()
+            # Click and intercept the resulting file download
+            try:
+                with page.expect_download(timeout=60000) as dl_info:
+                    download_btn.click()
+                    # Handle license-agreement / confirmation modal if it appears
+                    for sel in self._CONFIRM_SELECTORS:
+                        try:
+                            confirm = page.locator(sel).first
+                            confirm.wait_for(state="visible", timeout=6000)
+                            log.info("Clicking confirmation button via selector: %s", sel)
+                            confirm.click()
+                            break
+                        except Exception:
+                            continue
 
-        # Auth failed — most likely cause: Envato's account.envato.com auth is
-        # IP-bound; cookies exported from a different IP/device won't authenticate.
-        raise RuntimeError(
-            f"Envato download failed (API status {status}). "
-            "Envato's authentication is IP-bound — cookies must be exported from "
-            "a browser running on the SAME network as this VPS. "
-            f"Detail: {error_detail[:100]}"
-        )
+                dl = dl_info.value
+                filename = dl.suggested_filename or f"envato_{slug}.zip"
+                out_path = out_dir / filename
+                dl.save_as(str(out_path))
+                browser.close()
+                log.info("Saved %s (%d bytes)", out_path, out_path.stat().st_size)
+                return out_path, title
+
+            except PlaywrightTimeout:
+                browser.close()
+                raise RuntimeError(
+                    "Envato download timed out. Cookies may be expired or bound to a different IP. "
+                    "Re-export cookies from a browser session on the same network as this server."
+                )
 
 
 # ---------------------------------------------------------------------------
