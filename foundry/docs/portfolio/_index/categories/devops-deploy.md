@@ -1,0 +1,417 @@
+# devops-deploy  (46 modules in 17 repos)
+
+Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
+
+## content-machine / safe-boot-preflight  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: Safe boot preflight and data-path authority
+- paths: tools/serve.py, tools/lib_preflight.py, tools/lib_paths.py
+- summary: Refuses to start when it would be unsafe: no APP_PASSWORD on a public bind, no mounted volume, unwritable data dir, a damaged SQLite file (quick_check), or DB/media outside the data dir. Prints a 'CONTENT MACHINE WILL NOT START' banner, exits 78 and pauses 10s so the platform does not restart-loop. serve.py then os.execvp's into uvicorn so the server itself receives SIGTERM; lib_paths is the single source of DATA_DIR/DB_PATH/GENERATED_MEDIA_DIR.
+- interface: python -m tools.serve (entrypoint); lib_preflight checks run before bind, exit code 78, banner text; lib_paths exposes the resolved data/db/media/backup paths; serve.py auto-sets TRUSTED_PROXY_IPS to Railway's 100.64.0.0/10,fd12::/16 when on Railway.
+- external: env: DATA_DIR, DB_PATH, GENERATED_MEDIA_DIR, BACKUP_DIR, REQUIRE_VOLUME, REQUIRE_APP_PASSWORD, ALLOW_OPEN_ACCESS, BIND_HOST, PORT, TRUSTED_PROXY_IPS, STARTUP_REFUSAL_PAUSE_SECONDS, uvicorn
+- parameterise: Product name in the banner; volume mount path; which checks are fatal (a flag per check); move the Railway CIDR constants into config; replace the uvicorn target 'tools.api_server:app'; serve.py also applies a staged restore (lib_backup) before it starts uvicorn.
+- evidence: Tests: test_hosting_start, test_hosting_state, test_api_startup. Gotchas: exists because docs/plans/golive-brief.md found state written outside the volume was wiped on every deploy and PID 1 was sh so SIGTERM never reached the app; the 10s refusal pause is deliberate to stop a restart loop; tools/ …
+
+## content-machine / backup-restore-offsite  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Online SQLite backup, verified restore, optional S3 offsite
+- paths: tools/lib_backup.py, tools/api_backups.py, tools/fake_s3.py, dashboard/src/api/client.js
+- summary: Uses the SQLite online backup API, runs an integrity check, adds a media tarball and a sha256 manifest, rotates old sets, and uploads to any S3-compatible bucket with a hand-rolled SigV4 (no boto). Restores are staged and applied at the next start; after a restore publishing is paused and carry_over_what_went_out preserves the record of what was already sent so posts are not duplicated. run_if_due is driven by a server loop.
+- interface: CLI: python -m tools.lib_backup backup/list/verify/restore/clean/offsite-test; REST router api_backups.py; run_if_due(); health probe for 'backup is late'.
+- external: env: BACKUP_ENABLED, BACKUP_INTERVAL_HOURS, BACKUP_KEEP, BACKUP_DIR, BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_S3_REGION, BACKUP_S3_PREFIX, BACKUP_S3_KEEP, BACKUP_S3_ADDRESSING, MAX_RESTORE_UPLOAD_MB
+- parameterise: The carry-over step is specific to the jobs/publish_log tables; make it a hook. Table list for the media tarball.
+- evidence: Tests: test_backup with fake_s3. Gotchas: a restore once could re-send posts, hence 'publishing paused after restore'; a volume and the S3 offsite bucket are the only durable stores; body of the 1,500-line file read by docstring and outline only.
+
+## gmblr / hardened-node-static-server  [platform]  reuse=5 maturity=5 coupling=low effort=M
+- name: Zero-dependency hardened Node static server for a Vite SPA
+- paths: server.mjs (lines 1-283 and 481-703), Dockerfile, railway.toml, scripts/verify-server.mjs
+- summary: node:http only. Serves dist with a path-traversal guard (target must be inside dist), dot-path hiding (except .well-known and .vite), SPA-less explicit aliases (/ -> index.html, /about -> about.html), content-hash ETag and Last-Modified with weak-validator 304, hashed /assets immutable for a year and everything else no-cache, security headers (CSP built per page with sha256 of inline style blocks so no unsafe-inline, HSTS one year, nosniff, Referrer-Policy, Permissions-Policy, COOP and CORP same-origin, frame-ancestors none), brotli level 9 or gzip compressed once per content with the pending…
+- interface: node server.mjs; GET /health -> {status, mode}; GET /ready -> 200 ready or 503 not_ready with upstream state; static routes; /api/* proxy (see proxy module).
+- external: node:http, node:crypto, node:fs, node:zlib, env PORT (default 8080), env API_ORIGIN, env PUBLIC_ORIGIN, env CONTACT_EMAIL, env RAILWAY_DEPLOYMENT_DRAINING_SECONDS
+- parameterise: Brand strings, CSP directives, alias map, hidden-path rules, rendered-page registry, cache lifetimes, compression levels, log fields; publish as an npm package or a single file template.
+- evidence: scripts/verify-server.mjs (2,013 lines, 35+ named checks, documented as 47 server checks) boots the real server against a stub upstream and throwaway dist, plus real-Chromium service-worker tests; load test of 600 desks; two independent review rounds; deployed to Railway staging and web image built…
+
+## picasso / typed-env-config  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: Zod-validated env reader with consistency problems
+- paths: src/lib/config/env.ts, src/lib/config/problems.ts, src/lib/config/index.ts, src/instrumentation.ts, .env.example
+- summary: EnvReader parses with zod and never throws; it collects EnvProblem{key, severity, message}. readEnv(source) is pure and testable. Cross-field checks: s3 needs bucket and keys, local KMS needs a root key ...
+- interface: readEnv(source) -> EnvSnapshot (pure), getEnv(), envProblems(), envErrors(), envIsValid(), resetEnvCache(), assertEnvValid(), EnvironmentError ...
+- external: zod ^3.24.2, all env names in .env.example
+- parameterise: Replace the schema; keep problems.ts severity model and the secret-by-length rule.
+- evidence: tests/unit/platform/env.test.ts.
+
+## picasso / ci-railway-deploy  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: CI pipeline, Railway deploy and boot script
+- paths: .github/workflows/ci.yml, railway.json, railpack.json, scripts/start.sh, docker-compose.yml, next.config.ts, docs/DEPLOY.md, probe.mjs
+- summary: GitHub Actions check job with a pgvector service (npm ci, db:setup, typecheck, test, craft:verify, golden, trace --check, playwright install, build, test:e2e, test:e2e:degraded, lint last ...
+- interface: ci.yml jobs: check, python, drift; scripts/start.sh; railway.json.
+- external: GitHub Actions, Railway, pgvector/pgvector:pg16, PORT, SEED_ON_BOOT
+- parameterise: Names of npm scripts; pgvector requirement; fonts; remove probe.mjs hard-coded hostname.
+- evidence: CI itself.
+
+## stridez / ci-github-actions-pipeline  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: Seven-job GitHub Actions pipeline including a real Postgres driver job
+- paths: .github/workflows/ci.yml, .nvmrc, .npmrc
+- summary: Jobs: content-guard (runs first and alone), typecheck, lint, test (migrate plus coverage), postgres (a postgres:16 service running tests/db/postgres-driver.test.ts and npm run bootstrap through the real driver), ai-evals, build (plus the bundle budget) and e2e (build, seed, Playwright). Concurrency cancels superseded runs; PGLITE_DATA_DIR and TZ are set at workflow level.
+- interface: Workflow file; npm scripts guard, typecheck, lint, test, test:cov, evals, build, e2e.
+- external: env: PGLITE_DATA_DIR, TZ, TEST_POSTGRES_URL (CI-only)
+- parameterise: Template the job list; split a reusable workflow for the postgres job.
+- evidence: This is the CI config itself; runs are not in the repo.
+
+## cohost / railway-db-push-deploy-contract  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Railway deploy contract: build without schema push, start with prisma db push
+- paths: package.json, nixpacks.toml, next.config.js, tests/test_deploy_config.py, scripts/smoke-middleware.mjs, .env.example
+- summary: Build is prisma generate && next build and never touches the database; start is prisma db push && next start -p $PORT, never with --accept-data-loss. A Python unittest pins that contract, a smoke script builds and probes Edge middleware, next.config.js sets security headers (HSTS, nosniff, SAMEORIGIN with /embed/* framable) and WebP-only remote images.
+- interface: npm scripts build, start, test, smoke; next.config.js headers(); .env.example as the env contract.
+- external: Railway, env PORT, env DATABASE_URL
+- parameterise: Host platform commands, header policy, image remotePatterns.
+- evidence: tests/test_deploy_config.py and scripts/smoke-middleware.mjs; production on Railway.
+
+## content-machine / docker-railway-deploy-template  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Docker + Railway deploy template and runbook
+- paths: Dockerfile, railway.toml, .dockerignore, .env.template, docs/DEPLOY.md
+- summary: Two-stage image (node:22-alpine builds the Vite dashboard, python:3.11-slim runs the API and serves the built dist), tini as ENTRYPOINT, HEALTHCHECK curl /api/health, fonts for Latin and Devanagari, data-dir ENV defaults, and a 16-section Railway runbook (volume, env tables, CREDENTIALS_KEY, Telegram, backups and restore, staged go-live, direct connections, cost model).
+- interface: railway.toml: healthcheckPath=/api/health, healthcheckTimeout=120, restartPolicyType=ALWAYS, numReplicas=1. Dockerfile ENV: DATA_DIR=/app/data, REQUIRE_VOLUME=true, REQUIRE_APP_PASSWORD=true; CMD python -m tools.serve.
+- external: Railway, node:22-alpine, python:3.11-slim, apt: gcc, libffi-dev, libssl-dev, curl, fonts-dejavu-core, fonts-liberation, fonts-noto-core, tini
+- parameterise: Remove the Codex CLI install step and codex-auth symlink for apps that do not use it; swap font packages; replace cm.gruworks.com examples in DEPLOY.md and .env.template; make the dashboard build stage optional.
+- evidence: Tests: test_ui_dist builds dist and fails rather than skips; no CI config exists (no .github). Gotchas: numReplicas must stay 1 because SQLite and the in-process loops and rate limiter are single-process; the Dockerfile pipes https://chatgpt.com/codex/install.sh into sh, an unpinned remote script; …
+
+## evntx / ci-github-actions-pipeline  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Monorepo CI: typecheck, lint, no-drift, fresh migrate, golden, RLS, tests, build, e2e, supply chain
+- paths: .github/workflows/ci.yml, turbo.json, pnpm-workspace.yaml, package.json
+- summary: Jobs: checks (typecheck, lint, drizzle no-drift, fresh migrate, golden, RLS, turbo run test --concurrency=1), build, e2e (needs checks, one retry)
+- interface: pnpm test / typecheck / lint / build / e2e / test:golden / test:rls; turbo.json pipeline.
+- external: GitHub Actions, pnpm 10.33.0, turbo ^2.5.8, Postgres 16 and Redis 7 service containers
+- parameterise: Job names, service images, the list of gate steps (golden, RLS) per project.
+- evidence: Workflow is the live pipeline; docs/DEPLOY.md and SECURITY.md describe the audit exception (GHSA-vfj7-8cjw-p6xm through braces/eslint).
+
+## gmblr / vite-react-ts-toolchain-baseline  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Vite + React + strict TypeScript + Vitest + ESLint flat-config baseline
+- paths: package.json, tsconfig.json, vite.config.js, eslint.config.js, .prettierignore, index.html
+- summary: Scripts: dev (vite --host 127.0.0.1), build (tsc && vite build), test (vitest run src), lint (eslint src scripts eslint.config.js server.mjs), format (prettier), start (node server.mjs), icons, plus the three verify scripts. tsconfig: ES2022, Bundler resolution, react-jsx, strict, noEmit. ESLint flat config with typescript-eslint recommended and react-hooks rules as errors, node globals for scripts, browser globals for the browser verifier. Node pinned by engines (>=22.12 <23) and by the Docker tag, with a test asserting they agree. Light-only color-scheme meta, lazy-loaded views, self-hosted…
+- interface: npm run dev/build/test/lint/format/start/icons/test:browser/test:research/test:server.
+- external: vite ^8.3.0, typescript ^6.0.2, vitest ^5.0.0, eslint ^10.10.0, prettier ^3.9.6, react ^19.3.0
+- parameterise: Package name, node range, script set; add path aliases and CSS tooling per app.
+- evidence: Used for every build and test run documented; lint, 104 app tests and build passing at the last documented commit (20 Oct 2026).
+
+## isw / config-rules-preflight-health  [platform]  reuse=5 maturity=4 coupling=medium effort=M
+- name: One rules engine for boot log, /api/health and the launch preflight CLI
+- paths: apps/web/lib/config/rules.ts, apps/web/lib/config/boot.ts, apps/web/lib/config/health.ts, apps/web/lib/config/base-url.ts, apps/web/lib/boot-warnings.ts, apps/web/app/api/health, apps/club/src/lib/config, scripts/launch-check.ts, docs/launch-config.md
+- summary: evaluateConfig(env, app) is a pure function returning PASS/WARN/FAIL results with an exact remediation. The same rules drive the [boot] log (SECURITY WARNING for the dangerous ones, never throws), GET /api/health (503 only when the DB does not answer; detail view needs x-internal-jobs-secret) and pnpm launch:check (flags --service, --env-file, --database-url, --no-db, --strict, --json; exit 1 on FAIL; read-only DB look at migrations, a real Super Admin, demo data, awards indexes and connection budget). Secrets are never printed. The strength rule: at least 32 characters and not a placeholder.
+- interface: evaluateConfig(env, app) -> CheckResult[]; configProblems; boot logger; /api/health; CLI pnpm launch:check.
+- external: RAILWAY_ENVIRONMENT_NAME, every *_PROVIDER variable, INTERNAL_JOBS_SECRET, APP_BASE_URL, DATABASE_URL
+- parameterise: Turn the rule list into a registry of rule objects (variables, predicate, severity, remediation) that each Foundry module contributes; keep the engine and CLI generic.
+- evidence: config-launch.spec.ts (web and club), launch-check-script.spec.ts, health-endpoint.spec.ts, platform-boot.spec.ts; docs/launch-config.md (489 lines) lists every rule. rules.ts is 856 lines and the Club copy is byte-identical (enforced by hand).
+
+## isw / monorepo-pnpm-ts-shell  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: pnpm workspace, strict TypeScript and shared lint config
+- paths: package.json, pnpm-workspace.yaml, tsconfig.base.json, .npmrc, .nvmrc, .editorconfig, apps/web/eslint.config.mjs, packages/ui/eslint.config.mjs
+- summary: pnpm 10 workspaces (apps/*, packages/*), Node 22, TypeScript strict with noUncheckedIndexedAccess and Bundler resolution, shamefully-hoist for Prisma, root scripts for launch:check, launch:reset, db:deploy, postinstall prisma generate, ESLint 9 flat configs, and the no-restricted-syntax rule for server actions.
+- interface: root scripts.
+- external: pnpm@10.33.0, node >=20, typescript ^5.7.3, eslint ^9.17
+- parameterise: Scope name (@isw) and app list.
+- evidence: Used by all 8 workspaces daily.
+
+## nitksaa / env-config-zod  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Typed env config with absent-means-local semantics
+- paths: src/lib/env.ts, .env.example, tests/unit/config/
+- summary: A single zod schema parses process.env into a memoised env(), exports ENV_KEYS so a test can diff every process.env read against .env.example, treats blank values as absent, and makes every external dependency optional so the app boots with zero credentials.
+- interface: env(), resetEnvCache(), ENV_KEYS, isProd().
+- external: DATABASE_URL, APP_URL, NODE_ENV, AUTH_DISABLED, JOBS_DRIVER, CRON_SECRET, TRUSTED_PROXY_HOPS, INTAKE_PAUSED
+- parameterise: Replace the schema keys. Add the two missing guards this repo lacks: refuse AUTH_DISABLED when NODE_ENV=production at boot, and put every process.env read (SES_TOPIC_ARN, INTAKE_PAUSED, AUTH_DISABLED in middleware) inside the schema or an explicit allow-list test.
+- evidence: tests/unit/config (2 files); AUDIT D26/D27 fixed drift between code and .env.example; resetEnvCache() used by tests.
+
+## nitksaa / ci-pipeline-github-actions  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: GitHub Actions pipeline: fresh-clone tree check, verify, evals, e2e, perf
+- paths: .github/workflows/ci.yml, scripts/check-tracked-tree.mjs, playwright.config.ts, vitest.config.ts
+- summary: Five jobs: fresh-clone (check:tree: git check-ignore --no-index across src/tests/evals/scripts/docs/.github plus on-disk-vs-tracked), verify (postgres:16 service, npm ci, create test DB, db:migrate x2, db:seed x2, format:check, typecheck, lint, vitest, test:perf at PERF_COUNT=50000, build), evals (3 outcomes), e2e (Playwright chromium against a production build, uploads report and a11y measurements).
+- interface: npm run check:tree, typecheck, lint, format:check, test, test:perf, test:e2e, build.
+- external: GitHub secrets AWS_ACCESS_KEY_ID, SARVAM_API_KEY, GitHub variable AI_GATES_WAIVED
+- parameterise: Drop the evals job if no AI; keep fresh-clone first, it catches unanchored .gitignore patterns that swallow source.
+- evidence: Each step exists because an audit found its absence (D0 ignored src/lib/storage; perf suites never ran; format:check missing).
+
+## tcktng / railway-deploy-and-ci  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Railway deploy config, GitHub Actions CI and env-contract convention
+- paths: railway.toml, .github/workflows/ci.yml, .nvmrc, package.json, .env.example, .mcp.json, eslint.config.mjs, tsconfig.json
+- summary: Nixpacks Railway service that migrates on start with a healthcheck, a CI workflow on Postgres 16 that migrates, seeds, typechecks, lints, runs every suite and builds, and .env.example as the single env-var contract.
+- interface: railway.toml: builder nixpacks (nodejs_20), buildCommand 'npm install && npx prisma generate && npm run build', startCommand 'npx prisma migrate deploy && npm run start', healthcheckPath '/', healthcheckTimeout 300, restartPolicy on_failure max 3 (more: platform.md)
+- external: DATABASE_URL, RAILWAY_API_TOKEN (name referenced in .mcp.json)
+- parameterise: App name, healthcheck path (a dedicated /api/health route is better than '/'), start command.
+- evidence: Railway deploys main itself after CI. No Dockerfile. Observability is console logs only.
+
+## vep / railway-docker-deploy-kit  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Railway three-service deploy kit with runbook
+- paths: apps/api/Dockerfile, apps/web/Dockerfile, apps/ai-gateway/Dockerfile, apps/api/railway.json, apps/web/railway.json, apps/ai-gateway/railway.json, docs/deploy-railway.md
+- summary: Per-service Dockerfiles (node:22-alpine with corepack pnpm and --frozen-lockfile --filter, python:3.11-slim), railway.json with DOCKERFILE builder, healthcheck path, timeout 120 and ON_FAILURE restart max 5, plus a runbook listing env var names and hard-won lessons (watchPatterns must include /packages/**, force redeploy via the serviceInstanceRedeploy mutation, IPv6 private network vs IPv4 gateway bind). The watchPatterns fix is not in the committed railway.json. No .dockerignore, no HEALTHCHECK, containers run as root.
+- interface: Dockerfiles, railway.json, deploy doc env var table
+- external: Railway, env DATABASE_URL, env AI_GATEWAY_URL, env API_URL, env PORT
+- parameterise: Service names and ports; add watchPatterns to the committed config; pin base image digests; non-root user; .dockerignore.
+- evidence: Live Railway deployment verified per docs/prd-traceability.md; deploy doc lessons
+
+## web-design / vercel-static-deploy-config  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Vercel static deploy config pattern
+- paths: websites/mysore-yoga/vercel.json, vercel.json, websites/HOR/vercel.json
+- summary: vercel.json with cleanUrls, trailingSlash false, nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy, /admin rewrite and long asset cache.
+- interface: vercel.json keys cleanUrls, trailingSlash, headers, rewrites.
+- external: 
+- parameterise: Cache lifetime, add CSP, fingerprint assets.
+- evidence: Live; immutable cache on non-fingerprinted app.js/styles.css is a stale-asset risk; Root Directory incident 2026-11-20.
+
+## harness / installer-ci-pipeline  [platform]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Installer CI/CD: verify workflow, Windows and macOS installers, Release publishing
+- paths: .github/workflows/ci.yml, .github/workflows/windows-installer.yml, .github/workflows/macos-installer.yml, package.json, .gitattributes, docs/decisions/0019-apple-silicon-installers-are-built-and-tested-on-macos.md
+- summary: Verify Taskmith CI (format check, Playwright install, tests, build, e2e, e2e:aha, Electron smoke under xvfb with chrome-sandbox setuid); installer workflows build NSIS (unsigned, one-click, per-user) and macOS arm64 DMG and ZIP on a macos-15 runner (ad-hoc signed unless MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID are set) and publish to an installer-<branch> GitHub Release.
+- interface: npm run dist scripts; workflow_dispatch triggers.
+- external: GitHub Actions, electron-builder, git-lfs, secrets MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (names only)
+- parameterise: Parameterise app name and branch naming. GOTCHAS: Actions artifact quota filled up so installers go to a Release; a DMG can only be built and tested on a macOS runner; installers/Taskmith-Setup.exe is a git-LFS pointer.
+- evidence: TESTS: the workflows are the tests. Documented in ADR-0019 and docs/TESTING.md.
+
+## isw / railway-deploy-runbook  [platform]  reuse=4 maturity=4 coupling=low effort=M
+- name: Railway deploy, rollback, key rotation and event-day runbook for a non-technical owner
+- paths: docs/runbook.md, docs/launch-config.md, docs/launch-checklist.md, docs/launch-remaining-work.md
+- summary: 1,196-line runbook (local trial, deploy and rollback, env vars, integration turn-on steps, roles and expiry, migrations, backups, event-day scale and incident handling, key rotation table, jobs table, health, learning, erasure, legal pages, storage, PDF, public API, consent, member card), plus a launch config reference, a launch checklist and a remaining-work log. No railway.json or Dockerfile is committed on purpose: all service config lives in the dashboard.
+- interface: Markdown documents.
+- external: Railway services web, club, worker, site, Postgres, Redis, RAILWAY_ENVIRONMENT_NAME
+- parameterise: Template with app-specific sections generated from module manifests.
+- evidence: Authored alongside the launch-hardening packages and used as the owner's operating guide; the lessons in it come from real incidents.
+
+## stridez / deploy-railway-prepare-bootstrap  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Railway deployment with a prepare step, seed interlock and bootstrap pipeline
+- paths: railway.json, scripts/deploy-prepare.ts, scripts/bootstrap.ts, scripts/seed.ts, docs/deployment.md, tests/deployment/seed-demo.test.ts
+- summary: railway.json: NIXPACKS build, npm run build, npm run start, preDeployCommand npm run deploy:prepare, healthcheck /api/health with a 120 s timeout, restart ON_FAILURE up to 3, one replica. deploy-prepare runs migrations and, only when STRIDEZ_SEED_DEMO=1 and the database is entirely empty (users, meetings and invoices all zero), seeds demo data. bootstrap runs the ordered pipeline (migrate, seed, rating method, standards, pipeline, search index, previews, settle selections, demo credentials) with --fresh and --minimal and dynamic imports that skip modules not yet built.
+- interface: npm run deploy:prepare; npm run bootstrap -- [--fresh/--minimal]; railway.json fields; /api/health.
+- external: env: DATABASE_URL, AUTH_SECRET, APP_URL, STRIDEZ_SEED_DEMO, STRIDEZ_ALLOW_UNCONFIGURED
+- parameterise: Add a Dockerfile (none exists) and a second platform recipe; replace the rating-specific bootstrap steps with a registry each module contributes to.
+- evidence: tests/deployment/seed-demo.test.ts (3), startup (6), health (4).
+
+## tcktng / guarded-demo-mode-and-seed  [platform]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Gated demo mode: boot warnings, guarded auto-seed and protected seed route
+- paths: src/instrumentation.ts, src/lib/auto-seed.ts, src/lib/seed-demo.ts, src/lib/seed-festival.ts, src/app/api/seed/route.ts, prisma/seed.ts, prisma/seed-festival.ts, prisma/seed-promoter-demo.ts, scripts/test-auto-seed.ts
+- summary: Demo mode that is safe to ship: boot-time warnings when demo auth or mock payments are on in production, an auto-seed that only runs on an empty database in a production demo with no gateway, under a Postgres advisory lock, and a seed route that needs admin plus an explicit flag.
+- interface: instrumentation.ts: demoModeWarnings({nodeEnv, demoAuth, mockPayments, gatewayConfigured}) returns warning lines; register() sets TZ, logs warnings, starts the scheduler, calls autoSeedDemoIfEmpty (more: platform.md)
+- external: AUTO_SEED_DEMO, ALLOW_SEED, DUMMY_AUTH, ALLOW_MOCK_PAYMENTS
+- parameterise: seed-demo.ts (990 lines) is the sample catalogue and is domain content; keep the guard logic only.
+- evidence: Suite test-auto-seed, test-prod-config. POST /api/seed was once unauthenticated and wiped data.
+
+## web-design / clean-urls-migrator-verifier  [platform]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Clean-URL migrator and local verifier
+- paths: tools/fix_clean_urls.py, tools/verify_clean_urls.py
+- summary: Rewrites canonicals, og:url, JSON-LD, sitemap, search-index, llms and internal links to extensionless URLs and verifies with a local http.server subclass emulating Vercel cleanUrls.
+- interface: python tools/fix_clean_urls.py; python tools/verify_clean_urls.py.
+- external: Python stdlib http.server
+- parameterise: Site dir, domain, trailing-slash policy.
+- evidence: Run on 101 pages 2026-12-03 after the 308 redirect finding; CleanUrlHandler tested locally.
+
+## gmblr / railway-docker-release-kit  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Railway two-service Docker release kit (web + API) with allowlisted bundles
+- paths: Dockerfile, infrastructure/api/Dockerfile, railway.toml, infrastructure/api/railway.toml, .dockerignore, .railwayignore, scripts/package_api.py, docs/runbooks/railway-backend.md, docs/runbooks/launch.md, docs/product/deployment.md
+- summary: Web: two-stage node:22.22-alpine build (npm ci, tsc + vite build) then a runtime stage with only dist and server.mjs as USER node, healthcheck /health (120 s), restart ON_FAILURE max 10. API: python:3.13-slim, non-root uid 10001, copies only api, engine, migrations, CMD python -m api.serve, healthcheck /health, restart max 3. .dockerignore is deny-all then allowlist. scripts/package_api.py builds a unique .deploy/api-<uuid> bundle from an explicit allowlist (no tests, databases, env files or PRD) uploaded with railway up <dir> --path-as-root --no-gitignore --project --environment --service --…
+- interface: railway up flows; python scripts/package_api.py prints the bundle directory; Railway reference variable http://${{api.RAILWAY_PRIVATE_DOMAIN}}:${{api.PORT}}.
+- external: railway CLI, node:22.22-alpine, python:3.13-slim, env PORT, API_ORIGIN, PUBLIC_ORIGIN, CONTACT_EMAIL, DATABASE_URL, OPERATOR_TOKEN, RAILWAY_DEPLOYMENT_DRAINING_SECONDS
+- parameterise: Service names and ids, regions, build allowlist, base image digests, CI-driven deploys; split requirements into runtime and dev.
+- evidence: Staging web and API deployments verified SUCCESS on 15 Sep 2026 and a public browser check passed; web image built and served on a real Docker daemon 12 Oct 2026; production never deployed.
+
+## nitksaa / docker-railway-deploy-kit  [platform]  reuse=5 maturity=3 coupling=low effort=M
+- name: Docker, compose and Railway three-service deploy kit
+- paths: Dockerfile, docker-compose.yml, railway.json, railway.worker.json, railway.cron.json, .dockerignore, docs/OPERATIONS.md
+- summary: 3-stage node:22-bookworm-slim image (deps, builder, runner; npm prune --omit=dev; non-root uid 1001; HEALTHCHECK curl /robots.txt; tsx kept as runtime dep); compose with db (postgres:16), one-shot migrate, web, worker, cron; Railway: one config file per service (web has preDeployCommand npm run db:setup so migrations run once per deploy, worker and cron are start-command-only with ON_FAILURE restart), healthcheckPath /robots.txt, timeout 300.
+- interface: npm run start, worker, cron, db:setup.
+- external: PORT, DATABASE_URL, CRON_SECRET, APP_URL, POSTGRES_PASSWORD (compose, dev default)
+- parameterise: next start must not pin -p 3000 (Railway assigns PORT); compose default POSTGRES_PASSWORD is a dev placeholder; a repo-root railway.json applies to every service built from it hence three files; managed Postgres must allow CREATE EXTENSION; local storage is ephemeral.
+- evidence: The Docker image build could not be verified in the original sandbox (Docker Hub rate limit, npm 'Exit handler never called'); Railway notes in OPERATIONS.md come from actual deploy attempts.
+
+## vep / ci-pipeline-template  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: GitHub Actions pipeline with boundary, SBOM, TS, Python and web-vitals jobs
+- paths: .github/workflows/ci.yml, turbo.json, package.json, pnpm-workspace.yaml, tsconfig.base.json
+- summary: Five jobs: boundary (model boundary and secrets), sbom (cdxgen), typescript (typecheck, lint, test), ai-gateway (pytest plus blocking evals), web-vitals (next build plus bundle budget). Turbo pipeline with build/typecheck/test depending on ^build; shared strict tsconfig.base. Missing: dependabot, Playwright e2e, ESLint or Prettier, docker-compose, husky.
+- interface: workflow jobs; turbo tasks build, typecheck, lint, test
+- external: GitHub Actions, pnpm, turbo, cdxgen
+- parameterise: Job list and Node and Python versions; add real lint and format; web lint and test are echo stubs today.
+- evidence: runs on every push
+
+## assetbot / systemd-service-and-timer-units  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: systemd service, oneshot job and timer unit set with restart script
+- paths: assetbot.service, assetbot-cleanup.service, assetbot-cleanup.timer, restart.sh
+- summary: Complete non-container deployment recipe: a long-running service (EnvironmentFile=.env, Restart=always, RestartSec=10, PYTHONUNBUFFERED=1, xvfb-run wrapper, ExecStartPre that kills stale processes), a Type=oneshot job unit plus a daily Persistent timer with randomised delay, and restart.sh that restarts through systemd and prints status.
+- interface: [Service] Type=simple, User=root, WorkingDirectory=/root/assetbot, EnvironmentFile=/root/assetbot/.env, Environment=DISPLAY=:99, Environment=PYTHONUNBUFFERED=1, ExecStartPre=-/bin/bash -c 'pkill -9 -f assetbot.py 2>/dev/null ; sleep 2', ExecStart=/usr/bin/xvfb-run -a /root/assetbot/.venv/bin/python3 /root/assetbot/assetbot.py, Restart=always, RestartSec=10; [Install] WantedBy=multi-user.target. C…
+- external: systemd, xvfb-run, /root/assetbot/.env (EnvironmentFile), venv at /root/assetbot/.venv
+- parameterise: Template variables APP_NAME, APP_DIR, RUN_USER, EXEC_CMD, ENV_FILE, SCHEDULE; add a dedicated non-root user (which also lets Chromium run without --no-sandbox), NoNewPrivileges, ProtectSystem, PrivateTmp, and network-online.target ordering; drop the redundant DISPLAY=:99 when xvfb-run -a is used; add StartLimitBurst; generate the units and README commands from one manifest.
+- evidence: README gives the install and ops commands (cp to /etc/systemd/system, daemon-reload, enable --now, systemctl status, journalctl -u assetbot -f); the app is evidently run this way; no tests.
+
+## assetbot / env-config-optional-integrations-status  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Env-driven config, optional-integration toggles and /status capability report
+- paths: .env.example, .gitignore, assetbot.py, gdrive_cleanup.py, gathos.py
+- summary: Configuration pattern used throughout: load_dotenv() then os.environ.get(NAME, default); optional features switched on by presence of their key (GATHOS_IMAGE_API_KEY enables /generate; GDRIVE_FOLDER_ID plus an existing key file enables the Drive fallback); .env.example documents each variable with a comment including the Shared Drive pitfall; fail-fast on the bot token, warn on the Magnific key; /status prints a checklist of what is configured without showing any value; .gitignore keeps .env, cookies/*.json/*.txt, downloads/, logs and the service-account file out of git while cookies/.gitkeep…
+- interface: cmd_status (assetbot.py 437-460) output lines: 'Freepik/Magnific API key: ✅/❌ not set', 'Envato cookies: ✅ (N cookies)/❌ missing cookies/envato.json', 'Gathos image generation: ✅/➖ not configured', 'Google Drive fallback (>50MB): ✅/➖ not configured'. oc helper env(name, default=None) raises RuntimeError('Missing env var: NAME') when unset and no default.
+- external: python-dotenv==1.0.1, TELEGRAM_BOT_TOKEN, MAGNIFIC_API_KEY, ALLOWED_CHAT_IDS, GATHOS_IMAGE_API_KEY, GDRIVE_SERVICE_ACCOUNT_JSON, GDRIVE_FOLDER_ID, GDRIVE_RETENTION_DAYS, ENVATO_COOKIES_JSON (oc), MAX_FILE_MB (oc)
+- parameterise: Replace scattered os.environ.get with one typed settings object (pydantic-settings or a dataclass) that validates, reports missing-required and conditionally-required vars, and exposes a redacted dump; build /status from a registry of capabilities (each downloader/integration reports its own status); add a startup self-check that fails loudly instead of at first use; add cookie-expiry warnings.
+- evidence: Consistent across all four Python files; README refers to /status for config checks; .env.example kept in step with code (7 variables); no tests.
+
+## clinicos / health-check-endpoint  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Health and readiness endpoints
+- paths: backend/src/routes/health.js, backend/src/routes/superadmin.js
+- summary: GET /api/health pings Postgres and Redis; returns 503 degraded if Redis is down even though Redis is optional; superadmin system health and db-stats.
+- interface: GET /api/health, GET /api/superadmin/system/health, /system/db-stats.
+- external: pg, ioredis
+- parameterise: Separate liveness and readiness; treat Redis as optional.
+- evidence: Railway healthcheck target; Redis coupling can fail deploys (verified by reading).
+
+## clinicos / railway-monorepo-deploy  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Railway monorepo deploy config
+- paths: railway.toml, package.json, backend/package.json
+- summary: NIXPACKS build of frontend then backend install, start runs migrations then the Express app serving the SPA; healthcheck /api/health; restart ON_FAILURE x10.
+- interface: railway.toml build, start and healthcheck settings.
+- external: Railway, NIXPACKS
+- parameterise: Use npm ci, move migrations to a pre-deploy step, add advisory lock.
+- evidence: Live deployment documented in progress.md; build command deletes lockfiles (non-reproducible); no CI or Docker.
+
+## evntx / docker-compose-dockerfiles  [platform]  reuse=4 maturity=3 coupling=low effort=M
+- name: Docker images, compose stack and AWS deploy runbook
+- paths: apps/web/Dockerfile, apps/worker/Dockerfile, docker-compose.yml, .dockerignore
+- summary: Two Dockerfiles on node:22-bookworm-slim using pnpm fetch plus frozen offline install, non-root user and a web healthcheck on /login; the worker image adds Debian chromium and runs tsx
+- interface: docker compose up; profiles; images @manch/web and @manch/worker; env tables in DEPLOY.md.
+- external: Docker, AWS (documented, not provisioned by code), env: all runtime variables in .env.example
+- parameterise: Image names, regions, resource sizes; add infrastructure as code, none exists in the repo.
+- evidence: DEPLOY.md says the images were never built in the dev container (no Docker daemon)
+
+## planet-group / build-validate-audit-deploy-pipeline  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Ordered per-tenant build, audit and Cloudflare Pages deploy scripts
+- paths: tools/build.mjs, tools/build-all.mjs, tools/deploy.mjs, apps/site/package.json (build script), package.json (scripts)
+- summary: Per tenant: assets -> validate -> astro build with CITY and PUBLISH_ONLY env -> audit. build-all discovers tenants then builds the Next dashboard with CITY_OS_ROOT. deploy.mjs always builds --publish-only first, supports --dry-run, requires CLOUDFLARE_API_TOKEN, then runs npx wrangler pages deploy dist/<id> --project-name <cloudflareProject>. Windows-aware npm/npx and shell flags. Gotchas: Railway's build runs every tenant build serially before the dashboard (linear growth; about 160 pages total today). wrangler is not a dependency (npx fetches the latest at deploy time, unpinned). deploy.mjs…
+- interface: npm run city:build/city:deploy -- <id> [--publish-only/--dry-run]; npm run build (all tenants plus dashboard).
+- external: env:CITY, env:PUBLISH_ONLY, env:CITY_OS_ROOT, env:CLOUDFLARE_API_TOKEN, env:CLOUDFLARE_ACCOUNT_ID, wrangler via npx
+- parameterise: Step list from config; parallel matrix; pinned wrangler; status guard; upload artifacts instead of building on the host.
+- evidence: Used for six tenants and on Railway. Tests: none
+
+## planet-group / railway-dashboard-runtime  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Railway config, signal-forwarding Next start wrapper and health endpoint
+- paths: railway.json, .nvmrc, tools/start-server.mjs, apps/dashboard/next.config.mjs, apps/dashboard/src/app/api/health/route.ts, docs/DEPLOYMENT.md
+- summary: railway.json: builder RAILPACK, buildCommand npm run build, startCommand npm run start, healthcheckPath /api/health (120 s), restartPolicyType ON_FAILURE max 5; .nvmrc 22. start-server.mjs spawns next start -H 0.0.0.0 -p $PORT (default 3100) with CITY_OS_ROOT and forwards SIGINT/SIGTERM. next.config sets poweredByHeader false and outputFileTracingRoot to the monorepo root. /api/health (force-dynamic, public) returns {ok, status, cities, timestamp}. Gotchas: The dashboard writes data into the container filesystem so edits vanish on redeploy unless a Railway Volume is attached or changes are co…
+- interface: railway.json; npm run start; GET /api/health.
+- external: Railway, env:PORT, env:DASHBOARD_PASSWORD, env:SESSION_SECRET, env:CITY_OS_ROOT (set by start-server)
+- parameterise: Separate DATA_DIR (volume) from code; boot preflight; cheap health that does not scan data; add a Dockerfile.
+- evidence: Production Railway URLs recorded in cities/_network/network.json (dashboardUrl, siteUrl); step-by-step in DEPLOYMENT.md section 4. Tests: none
+
+## web-design / railway-docker-node-python-deploy  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Railway Docker image for Node plus Python tools
+- paths: Dockerfile, railway.json, requirements.txt, package.json
+- summary: node:20-alpine image with python3 venv, /health healthcheck and ON_FAILURE restart (max 5) on Railway.
+- interface: Dockerfile builder; healthcheckPath /health.
+- external: PORT, Railway volume /app/data (optional)
+- parameterise: Package name (aiui-forex-wealth-landing), entrypoint, non-root user, lockfile.
+- evidence: Deployed on Railway; no env wiring, no lockfile, runs as root.
+
+## isw / db-backup-script  [platform]  reuse=5 maturity=2 coupling=low effort=S
+- name: Nightly pg_dump to S3-compatible storage script
+- paths: packages/db/scripts/nightly-backup.mjs, docs/runbook.md (Backups and restore test)
+- summary: pg_dump piped through gzip and uploaded to an S3-compatible bucket with @aws-sdk/client-s3, with a documented restore test. It is not scheduled anywhere yet.
+- interface: node packages/db/scripts/nightly-backup.mjs.
+- external: @aws-sdk/client-s3, pg_dump binary, DATABASE_URL, BACKUP_DIR, S3_* or R2_* bucket variables
+- parameterise: Retention, prefix and bucket from config; add a verify-by-restore job.
+- evidence: Documented restore steps in docs/runbook.md; no spec; not on a schedule (Railway cron not configured).
+
+## legalflow / render-blueprint-fastapi-postgres  [platform]  reuse=5 maturity=2 coupling=low effort=S
+- name: Render Blueprint + deployment SOP for FastAPI/Postgres
+- paths: render.yaml, architecture/deployment.md, .env.example, requirements.txt
+- summary: Render Blueprint: python web service (pip install -r requirements.txt; uvicorn main:app --host 0.0.0.0 --port $PORT), free Postgres wired by fromDatabase connectionString, secrets as sync:false prompts, generateValue for the JWT secret, PYTHON_VERSION 3.10.0. SOP covers infra requirements, env vars, migration steps, webhook activation, post-deploy verification and safety rules (no SQLite in prod, HTTPS only, weekly DB backup). Gotchas: JWT_SECRET in the blueprint vs SECRET_KEY in the code (generated secret never used). ADMIN_TELEGRAM_ID provisioned but unused; TWA_URL/ALGORITHM/ACCESS_TOKEN_E…
+- interface: render.yaml services[web] + databases[]; env var contract: DATABASE_URL, TELEGRAM_BOT_TOKEN, WEBAPP_URL, SECRET_KEY/JWT_SECRET, ADMIN_TELEGRAM_ID, PYTHON_VERSION
+- external: Render.com, env: DATABASE_URL, TELEGRAM_BOT_TOKEN, WEBAPP_URL, JWT_SECRET, ADMIN_TELEGRAM_ID, PYTHON_VERSION
+- parameterise: Service/DB names, plan, health check path, cron jobs, region, one env-var name per secret shared with code (single settings module).
+- evidence: Authored; deploy not confirmed.
+
+## assetbot / xvfb-headful-chromium-runtime  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Headful Chromium on a headless VPS (Xvfb) recipe
+- paths: assetbot.service, README.md, assetbot.py, requirements.txt
+- summary: The environment recipe that makes Playwright run non-headless on a server: system install via 'playwright install --with-deps chromium', the process wrapped in xvfb-run -a, Chromium launched with headless=False and --no-sandbox because it runs as root. Rationale is recorded: Cloudflare-style bot detection flags headless browsers more often than ones rendering into a virtual display.
+- interface: playwright install --with-deps chromium; ExecStart=/usr/bin/xvfb-run -a <venv>/bin/python3 <app>; pw.chromium.launch(headless=False, args=_CHROMIUM_ARGS).
+- external: xvfb (README does not list the apt package; presumably pulled in by playwright install --with-deps, unverified), playwright==1.50.0, Chromium
+- parameterise: Provide an equivalent Dockerfile based on the official Playwright Python image plus xvfb-run; env flag HEADLESS=0/1; move the Chromium argument list to a shared module; version-pin check that the playwright package and installed browser match.
+- evidence: README 'How it works' and Setup sections plus assetbot.service ExecStart; in production on the VPS; no tests.
+
+## cohost / demo-account-seeding  [platform]  reuse=3 maturity=3 coupling=high effort=M
+- name: Demo account seeding with env-or-random password
+- paths: lib/demo/seed.ts, lib/demo/password.ts, scripts/seed-demo.ts, app/api/admin/reseed-demo/route.ts
+- summary: seedDemoAccount creates or resets a fully populated demo host; the password comes from DEMO_ACCOUNT_PASSWORD or is generated (20 random chars); reseed is an admin or cron-secret route.
+- interface: seedDemoAccount(), resolveDemoPassword(), generateDemoPassword().
+- external: env DEMO_ACCOUNT_PASSWORD
+- parameterise: Seed content and the demo identity (demo@hostivate.com is hard-coded in seed.ts and public-site/demo-listing.ts).
+- evidence: Tests: auth-demo-password, public-demo-listing.
+
+## harness / hosting-publish-vercel-railway  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: One-click publish to Vercel and Railway
+- paths: server/engine/hosting.ts, server/engine/siteApi.ts
+- summary: Publishes a generated static site to Vercel (REST v13) or Railway using a token kept as hosting:<target> in the secret store; Railway has a 90,000 base64-character limit handled in code.
+- interface: publish(target, files) returning URL or error.
+- external: Vercel REST v13, Railway API, secret key hosting:<target>
+- parameterise: Add a target per provider. GOTCHAS: Railway payload limit; tokens must not appear in problem reports.
+- evidence: TESTS: tests/runtime/hosting.test.ts, site-publish.test.ts. Only exercised against fakes.
+
+## planet-group / multi-host-static-server  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Host-header virtual-hosting static server for built tenants
+- paths: tools/serve-site.mjs
+- summary: Zero-dependency Node http server for dist/<tenant>: resolves the tenant by (1) /c/<id>/ path prefix, (2) Host header via a domain map (domain, www.domain, <id>.localhost), (3) ?city= query plus cookie, (4) planet_city cookie, else default CITY; /switch/<id> sets the cookie and redirects; /_network/health lists configured and built tenants; traversal-safe file resolution with directory index and .html fallback, per-tenant 404.html, no-cache for HTML and 1 h otherwise, nosniff and X-Planet-City headers. Builds the default tenant at boot if dist is missing. Gotchas: The tenant route map is rebui…
+- interface: env PORT (default 4321), CITY; routes /_network/health, /switch/<id>, /c/<id>/*.
+- external: node:http, no deps
+- parameterise: Config-driven host map; compression and cache headers by extension; ETag.
+- evidence: network.json records a Railway siteUrl service; docs/DEPLOYMENT.md section 5 describes virtual hosting. Tests: none
+
+## web-design / wp-theme-bootstrap-kit  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: WordPress theme build, package and local-dev kit
+- paths: tools/build_theme.py, tools/build_brev_theme.py, tools/zip_theme.py, tools/setup_wordpress.py, tools/start_docker.py, docker-compose.yml, entrypoint.sh
+- summary: Tailwind theme build, zip packaging, docker-compose WordPress + MySQL stack, wp-cli bootstrap through docker exec and Apache rewrite setup.
+- interface: python tools/build_theme.py, zip_theme.py, setup_wordpress.py, start_docker.py.
+- external: Docker, tailwindcss ^3.4.1, wp-cli.phar, WORDPRESS_DB_PASSWORD, MYSQL_ROOT_PASSWORD
+- parameterise: Theme slug, container name, credentials from env, pinned image tags.
+- evidence: Used to ship brev and restaurant themes; hard-coded dev passwords and unpinned wordpress:latest; container name restaurant_wp_site hard-coded.
+
+## web-design / hostinger-htaccess-static-hosting  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Hostinger/LiteSpeed .htaccess pattern
+- paths: .htaccess
+- summary: Force HTTPS, no-cache for index.html, gzip and expires headers for Apache/LiteSpeed static hosting.
+- interface: 
+- external: 
+- parameterise: 
+- evidence: In use on Hostinger; no tests.
+
+## gmblr / github-actions-verify-pipeline  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: GitHub Actions verify workflow (verify + PostgreSQL jobs)
+- paths: .github/workflows/verify.yml
+- summary: Two jobs on push and pull_request with read-only token: verify (Node 22 with npm cache, Python 3.13 with pip cache, npm ci, pip install, lint, vitest, build, ruff, pytest, playwright install chromium, test:research) and postgres (postgres:17-alpine service with health check, test_postgres.py, then every API test with GMBLR_TEST_ALL_ON_POSTGRES=1). Gaps: does not run test:server or test:browser, builds neither Docker image, no dependency audit, never observed green.
+- interface: On push and pull_request; env GMBLR_PYTHON, GMBLR_TEST_DATABASE_URL, GMBLR_TEST_ALL_ON_POSTGRES.
+- external: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5, postgres:17-alpine
+- parameterise: Add docker build steps, test:server, npm audit --omit=dev, concurrency groups, matrix for Node and Python.
+- evidence: Documented: every run since 24 Sep 2026 failed within seconds before any job started (billing or spending limit), so no CI result exists.
+
+## isw / ci-github-actions  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: GitHub Actions pipeline (lint, typecheck, e2e matrix, build, audit)
+- paths: .github/workflows/ci.yml
+- summary: Jobs: lint-and-typecheck, e2e-web, e2e-club, a11y-web, build (production builds of web, club and site plus worker typecheck), e2e-extra (matrix of 8), e2e-site and a non-blocking pnpm audit --prod --audit-level=high. Postgres service container, Node 22, all providers on dev so no real credentials are needed.
+- interface: workflow file.
+- external: GitHub Actions, postgres service image, throwaway CI-only DB and auth placeholders (kind only)
+- parameterise: Matrix from workspace list; cache keys; env block from a shared template.
+- evidence: Never actually ran (billing blocked); no check ever gated a merge. Treat as an unverified template.
+
+## planet-group / github-actions-tenant-matrix-workflow  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Scheduled GitHub Actions matrix: discover tenants, refresh data, build, optional GSC sync and deploy
+- paths: .github/workflows/city-os-deploy.yml
+- summary: Two jobs. discover lists tenant folders containing city.json (optionally filtered by workflow_dispatch input city) and emits a JSON array; build-and-deploy runs a fail-fast:false matrix with Node 22 and npm cache, npm ci, refreshes events, event media, newsletter and assets, runs city:build --publish-only, optional GSC sync, reads status and cloudflareProject from city.json and deploys with wrangler only when status=live and the token is present. Cron 30 2 * * * (08:00 IST). Gotchas: Step-level env is used in the same step's if: (env.GSC_SERVICE_ACCOUNT_JSON != '' and env.CLOUDFLARE_API_TOKEN…
+- interface: workflow_dispatch input city; secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GSC_SERVICE_ACCOUNT_JSON.
+- external: actions/checkout@v4, actions/setup-node@v4, Cloudflare Pages, secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GSC_SERVICE_ACCOUNT_JSON
+- parameterise: Pass inputs through env; job-level env for conditions; add a pull_request job running validate+audit; commit-back or artifact step; GitHub environments.
+- evidence: Present in repo; all tenants are status preview so the deploy branch has never had a reason to run. Tests: none
+
+## getfit / railway-deploy-api-scripts  [platform]  reuse=2 maturity=2 coupling=medium effort=S
+- name: Railway GraphQL deploy helper scripts
+- paths: scripts/trigger-deploy.js, scripts/check-deploy-status.js, scripts/poll-status.js, scripts/fetch-build-log.js, scripts/manage-getfit.js, scripts/test-railway.js
+- summary: Six Node scripts calling the Railway GraphQL v2 API (serviceInstanceRedeploy, deployments, buildLogs, serviceDomainCreate, a projects/services/domains probe). Each duplicates its own sendGraphQL and each hardcodes a Railway API token and project/service/environment identifiers (see secrets).
+- interface: node scripts/<name>.js
+- external: Railway GraphQL v2 (backboard.railway.com/graphql/v2)
+- parameterise: Token, project, service and environment ids must come from env vars; share one client.
+- evidence: No tests; committed credential. Rewrite as one script reading the token from an env var.
+
+## legalflow / railway-graphql-deployer  [platform]  reuse=2 maturity=1 coupling=low effort=S
+- name: Railway GraphQL deploy script
+- paths: tools/railway_deploy.py (209 lines)
+- summary: Script driving Railway's GraphQL API (backboard.railway.app/graphql/v2): verify token (me), inspect project, find or create a service, connect a GitHub repo (serviceSourceUpdate), upsert every .env var except DATABASE_URL (variableCollectionUpsert), trigger deploy with serviceInstanceRedeploy fallback. Gotchas: A Railway API token and project id are hard-coded in the file (committed secret: rotate, read from env). Executes at import (no __main__ guard). Pushes ALL .env values (including secrets) to Railway.
+- interface: python tools/railway_deploy.py (steps 1-6 print progress)
+- external: Railway GraphQL API, env (should be): RAILWAY_TOKEN, RAILWAY_PROJECT_ID
+- parameterise: Token/project/repo from env or CLI; dry-run; variable allow-list; main guard.
+- evidence: No evidence of a successful run; no tests.

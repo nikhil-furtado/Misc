@@ -1,0 +1,1767 @@
+# ui-component  (196 modules in 14 repos)
+
+Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
+
+## evntx / ui-core-controls  [experience]  reuse=5 maturity=5 coupling=low effort=M
+- name: Core control primitives (Datum-skinned shadcn)
+- paths: packages/ui/src/components/button.tsx, packages/ui/src/components/input.tsx, packages/ui/src/components/textarea.tsx, packages/ui/src/components/select.tsx, packages/ui/src/components/checkbox.tsx, packages/ui/src/components/switch.tsx, packages/ui/src/components/radio-group.tsx, packages/ui/src/components/label.tsx, packages/ui/src/components/toggle.tsx, packages/ui/src/components/toggle-group.tsx, packages/ui/src/components/badge.tsx, packages/ui/src/components/avatar.tsx, packages/ui/src/components/separator.tsx, packages/ui/src/components/progress.tsx, packages/ui/src/components/skeleton.tsx, packages/ui/src/components/tooltip.tsx
+- summary: Buttons (8 variants, 8 sizes, loading, asChild), fields with field-edge borders and 16px mobile text, 2px square checkbox, ink-track switch, badges and tone maps, square avatars, static skeletons and inverse tooltips, all on tokens only.
+- interface: Button({variant,size,loading,asChild}), inputBaseClass, Badge tones, SimpleTooltip
+- external: radix-ui, class-variance-authority
+- parameterise: Token file only.
+- evidence: Used in every screen and shown in the specimen page (Buttons, Inputs, Badges sections).
+
+## evntx / ui-overlays  [experience]  reuse=5 maturity=5 coupling=low effort=M
+- name: Overlay primitives
+- paths: packages/ui/src/components/dialog.tsx, packages/ui/src/components/alert-dialog.tsx, packages/ui/src/components/sheet.tsx, packages/ui/src/components/drawer.tsx, packages/ui/src/components/popover.tsx, packages/ui/src/components/hover-card.tsx, packages/ui/src/components/dropdown-menu.tsx, packages/ui/src/components/context-menu.tsx
+- summary: Dialog, alert dialog, side sheet with scroll body, vaul drawer for phones, popover, hover card and menus with 4px radius, shadow-overlay, 160-240ms snap motion.
+- interface: Dialog*, AlertDialog*, Sheet* (SheetBody), Drawer*, Popover*, DropdownMenu*, ContextMenu*
+- external: radix-ui, vaul
+- parameterise: Token file only.
+- evidence: Used across forms, approvals and quick actions; Overlays section in specimen.
+
+## evntx / sidebar-primitive  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Collapsible sidebar primitive
+- paths: packages/ui/src/components/sidebar.tsx, packages/ui/src/hooks/use-mobile.ts, packages/ui/src/lib/constants.ts
+- summary: shadcn sidebar adapted: provider with cookie state, Ctrl/Cmd+B, 14.5rem expanded, 3.5rem icon rail, 18rem mobile sheet, rail handle, flyouts when collapsed.
+- interface: SidebarProvider, Sidebar({collapsible}), SidebarMenu*, SidebarRail, useSidebar()
+- external: radix-ui
+- parameterise: Widths and cookie name.
+- evidence: 609 lines; used by the production app shell.
+
+## evntx / data-table  [experience]  reuse=5 maturity=5 coupling=low effort=M
+- name: DataTable with filters, bulk actions, CSV and mobile cards
+- paths: packages/ui/src/components/data-table.tsx, packages/ui/src/components/data-table-parts.tsx, packages/ui/src/components/table.tsx, apps/web/src/lib/csv.ts, packages/ui/test/csv.test.ts
+- summary: TanStack Table 8 wrapper with sort, global search, faceted filters, column visibility, density switch, selection with floating bulk bar, pagination (25), sticky header, skeleton rows, empty vs no-results states, CSV export (BOM and formula-injection escape), whole-row links with cmd-click, and a mobile card layout.
+- interface: DataTable({columns,data,facets,bulkActions,href,exportName,...}), DataTableColumnHeader, csvEscape
+- external: @tanstack/react-table
+- parameterise: Page size, labels, export columns; consolidate the two CSV helpers.
+- evidence: 705 plus 470 lines; used by every list page; csv test; Tables section in specimen (shots/03).
+
+## getfit / button-family  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Button, LinkButton, ButtonGroup, SegmentButton
+- paths: src/ui/Button.tsx
+- summary: Five variants (primary, secondary, ghost, danger, link) and three sizes (32/36/40px, raised to 44px on coarse pointers), loading state with inert guard, link-styled-as-button and segmented control. One-primary-action-per-page is a documented rule.
+- interface: <Button variant size loading>, <LinkButton href>, <ButtonGroup>, <SegmentButton active>
+- external: 
+- parameterise: None; colours come from tokens.
+- evidence: Touch-target and focus-ring e2e assertions; used in every route.
+
+## getfit / panel-description-list  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Panel, SectionLabel, DescriptionList, StatRow, KeyValue
+- paths: src/ui/Panel.tsx, src/ui/KeyValue.tsx, src/ui/SectionHeader.tsx
+- summary: The white 12px-radius bordered card with header/body/footer slots, the small uppercase section label, and dt/dd description and stat rows used on every detail page.
+- interface: <Panel><PanelHeader/><PanelBody/><PanelFooter/></Panel>, <SectionLabel>, <DescriptionList>, <KeyValue>, <SectionHeader>
+- external: 
+- parameterise: 
+- evidence: 
+
+## getfit / stat-card-bucket-row  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: StatCard, BucketList/BucketRow and BandBar
+- paths: src/ui/StatCard.tsx, src/ui/Bucket.tsx, src/components/dashboard/BandBar.tsx, src/components/dashboard/BucketFigure.tsx
+- summary: The dashboard vocabulary: a stat card with a stretched link and pointer-events layering so inner popovers still work, and 56px bucket rows with a chevron (3 columns on desktop); BandBar is the stacked proportion bar.
+- interface: <StatCard label value delta href>, <BucketList><BucketRow label value href/>, <BandBar segments>
+- external: 
+- parameterise: 
+- evidence: Visible in the dashboard screenshots; self-explaining-figure e2e case.
+
+## isw / ui-button-cva  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Button + buttonVariants (cva)
+- paths: packages/ui/src/components/button-variants.ts, packages/ui/src/components/button.tsx
+- summary: Variants primary (orange gradient, ink text), secondary, dark, ghost, destructive, outlineDestructive, link; sizes sm h-7, md h-9, lg h-11, icon h-9, icon-sm h-7; loading spinner; asChild via Radix Slot. buttonVariants lives in a non-client file so server components can style links as buttons.
+- interface: <Button variant size loading asChild/>, buttonVariants({variant,size})
+- external: class-variance-authority ^0.7.1, @radix-ui/react-slot, lucide-react (Loader2)
+- parameterise: Change the primary gradient and text colour; keep sizes and the server-safe split.
+- evidence: Used across all console screens; documented rationale for ink-on-orange (white on orange is 2.73:1).
+
+## nitksaa / ui-feedback-alert-empty-skeleton  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Alert, EmptyState, Skeleton (Spinner unused)
+- paths: src/components/ui/feedback.tsx
+- summary: The feedback trio the conventions mandate instead of bare spinners or toasts: Alert tones neutral/info/success/warning/danger (role=alert for danger and warning, role=status otherwise), EmptyState (icon, title, description, action) and Skeleton (animate-pulse on surface-sunken). The result is inline feedback everywhere; sonner is mounted but never called.
+- interface: <Alert tone title>, <EmptyState icon title description action/>, <Skeleton className/>
+- external: 
+- parameterise: Add a toast adapter on top of sonner for transient success messages and delete or wire the unused Spinner.
+- evidence: Alert 155 uses, Skeleton 97, EmptyState 35; BUILD-CONVENTIONS forbids bare spinners
+
+## cohost / use-dialog-hook  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: useDialog accessible modal hook
+- paths: lib/hooks/useDialog.ts, components/automations/useDialogFocus.ts
+- summary: One hook for modal behaviour: Escape closes, focus moves in, Tab is trapped, focus returns to the trigger, body scroll is locked, and dialogProps supplies role=dialog, aria-modal, aria-labelledby and tabIndex -1. A near-duplicate useDialogFocus exists for the automations drawers.
+- interface: const { ref, dialogProps } = useDialog(open, onClose, labelledById)
+- external: react
+- parameterise: None needed; merge the duplicates and add a Modal wrapper component that renders the overlay.
+- evidence: Used by Sidebar drawer, DashboardTour, NewAddonButton, ImportFromUrlModal, BookingEditor, NewBookingModal, BlockDatesButton and the expenses and maintenance pages; referenced by four wiring tests. The lightbox in DirectBookingPage hand-rolls a third version; the calendar BookingDrawer is not an acc…
+
+## cohost / status-tone-badges  [experience]  reuse=5 maturity=4 coupling=medium effort=M
+- name: Status to tone to badge system
+- paths: lib/automations/status.ts, components/automations/LogStatusBadge.tsx, components/dashboard/logStatus.ts, components/bookings/BookingCard.tsx, components/admin/plan-meta.ts, components/notifications/NotificationItem.tsx
+- summary: Pattern of a pure status table (label, tone neutral/info/success/warning/danger, plain-language description) feeding badge and dot class strings, with honest wording (Queued, Sending..., Sent, Waiting for you, Failed, Skipped, Cancelled) and describeSendFailure() that never leaks raw exception text.
+- interface: describeLogStatus(status) -> LogStatusInfo, LOG_STATUSES, type LogTone, classifySendError(err), describeSendFailure(err, {keptText}), LOG_TONE_DOT, <LogStatusBadge status/>
+- external: lucide-react
+- parameterise: Collapse all maps into one tone -> class table; keep per-domain status tables as data only.
+- evidence: automations-status.test.ts, log-status-consistency.test.ts (keeps two class maps in sync), automations-ui-copy.test.ts. At least five separate colour maps exist for statuses (BookingCard, LogStatusBadge+logStatus, PLAN_META, CleanerPortal STATUS_FLOW, NotificationItem).
+
+## content-machine / cm-component-css  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Core component stylesheet
+- paths: dashboard/src/styles/components.css
+- summary: 776 lines of BEM-ish classes for buttons, forms, switch, slider, segmented, tabs, chips, badges, cards, lists, empty states, skeletons, spinner, progress, overlays, callouts, tables, command palette, stepper, toast overrides and the app shell, with mobile rules. Mixed with domain pieces (post frames, kanban, calendar, studio, carousel) that should be split out.
+- interface: Class names .btn, .field, .input, .select, .switch, .segmented, .tabs, .chip, .badge, .card, .list, .empty, .skeleton, .callout, .table, .dialog, .sheet, .popover, .menu, .tooltip, .shell, .sidebar, .toolbar, .page
+- external: 
+- parameterise: Split core vs domain; replace hardcoded #fff/#7A7A80/#111 with tokens; add breakpoint variables via build-time or documented constants.
+- evidence: Used across all pages; 24px tap-target rules, status silhouettes at 480px, scroll-edge fades, focus ring rules.
+
+## content-machine / cm-ui-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: React UI primitives
+- paths: dashboard/src/ui/primitives.jsx
+- summary: Button, IconButton, Badge, Chip, Kbd, Spinner, Skeleton, EmptyState, StatTile, Card, Field (auto id and aria wiring), Input, Textarea, native Select, Switch, Slider, Segmented, Tabs, Callout, ProgressBar, Stepper, with consistent loading, error and a11y behaviour.
+- interface: Named exports Button, IconButton, Badge, Chip, Kbd, Spinner, Skeleton, SkeletonRows, EmptyState, StatTile, Card, CardHeader, PanelTitle, Field, Input, Textarea, Select, Switch, Slider, Segmented, Tabs, TabPanel, Callout, ProgressBar, Stepper
+- external: @radix-ui/react-switch, @radix-ui/react-slider, @radix-ui/react-toggle-group, @radix-ui/react-tabs, lucide-react
+- parameterise: Icon library import; add custom Select/combobox, date picker, data table; typed props if moving to TypeScript.
+- evidence: 319 lines used throughout; Field wires htmlFor, aria-describedby, role=alert and sr-only required marks; Button loading sets aria-busy and disabled; Segmented selects on focus.
+
+## content-machine / cm-ui-overlays  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Dialog, Sheet, Popover, Menu, Tooltip with focus restore
+- paths: dashboard/src/ui/overlays.jsx
+- summary: Radix-based Dialog (sizes 560/880/1100), ConfirmDialog (undo-over-confirm principle), right Sheet, Popover, non-modal Menu with separators and headings, TooltipProvider with tap-to-open on touch, Explained, and a focus-restore hook with MutationObserver fallback.
+- interface: Dialog, ConfirmDialog, Sheet, Popover, Menu, TooltipProvider, Tooltip, Explained, useDisclosure, useRestoreFocusOnClose
+- external: @radix-ui/react-dialog, @radix-ui/react-dropdown-menu, @radix-ui/react-popover, @radix-ui/react-tooltip
+- parameterise: Z-index tokens; size set.
+- evidence: 221 lines; used by dozens of dialogs and sheets; z-index scale documented so portals outrank sheets.
+
+## content-machine / cm-query-state-and-errors  [experience]  reuse=5 maturity=4 coupling=medium effort=S
+- name: Fetch-state and error UX contract
+- paths: dashboard/src/ui/query.jsx, dashboard/src/ui/ai.jsx, dashboard/src/api/errors.js, dashboard/src/app/ErrorBoundary.jsx
+- summary: QueryState renders failed, then loading skeleton, then empty, then children with a stale-error compact banner; QueryError offers Retry with a 'Tried again at' line; readFailure writes copy per status class; ErrorBoundary/RouteError/PageError separate in-shell and frame-level crashes and detect chunk-load errors; friendlyAiError/friendlyImageError map provider codes to titles, bodies and Settings deep links.
+- interface: QueryState({query, empty, skeleton, children}), QueryError, failed(), retryOf(), readFailure(), ErrorBoundary, RouteError, PageError, friendlyAiError, friendlyImageError
+- external: @tanstack/react-query, react-router-dom
+- parameterise: Error-code catalogue in errors.js is AI-provider specific; keep shape and swap codes; Settings deep-link targets.
+- evidence: Used by every data page; copy rules documented in comments; chunk-load detection copy 'This page needs a reload'.
+
+## evntx / tailwind-merge-cn  [experience]  reuse=4 maturity=5 coupling=low effort=S
+- name: Extended cn() with custom size and label classes
+- paths: packages/ui/src/lib/utils.ts
+- summary: clsx plus tailwind-merge extended with the custom type sizes (text-dense, text-meta, text-2xs, text-fig-*) and label voices so conflicting classes resolve correctly; also humanize and initials helpers.
+- interface: cn(...inputs), humanize(), initials()
+- external: clsx, tailwind-merge 3
+- parameterise: The list of custom class groups.
+- evidence: Imported by every component in the UI package.
+
+## evntx / ui-navigation-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Navigation primitives
+- paths: packages/ui/src/components/tabs.tsx, packages/ui/src/components/breadcrumb.tsx, packages/ui/src/components/pagination.tsx, packages/ui/src/components/accordion.tsx, packages/ui/src/components/collapsible.tsx, packages/ui/src/components/scroll-area.tsx, apps/web/src/components/nav-tabs.tsx
+- summary: Tabs with segmented and underline variants (2px signal underline), breadcrumb, pagination, accordion, collapsible, scroll area and a URL-driven NavTabs wrapper.
+- interface: Tabs({variant}), NavTabs({items})
+- external: radix-ui
+- parameterise: Token file; NavTabs routing hook.
+- evidence: Navigation section in the specimen page; used on detail pages.
+
+## evntx / link-abstraction-seam  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Framework-agnostic link and navigation seam
+- paths: packages/ui/src/components/link.tsx, apps/web/src/components/providers.tsx
+- summary: LinkProvider, AppLink and useNavigate let the UI package avoid importing next/*; the host app injects next/link and the router through a RouterBridge.
+- interface: LinkProvider({component}), AppLink, useNavigate()
+- external: 
+- parameterise: Provide the router adapter per host framework.
+- evidence: Every navigational component in the UI package uses it.
+
+## evntx / status-glyph-grammar  [experience]  reuse=4 maturity=5 coupling=medium effort=S
+- name: Status glyph grammar and lifecycle map
+- paths: packages/ui/src/components/glyph.tsx, packages/ui/src/components/status-badge.tsx, packages/ui/src/components/badge.tsx, packages/ui/src/lib/status.ts
+- summary: Seven hand-drawn SVG glyph shapes (hollow, square, circle, check, triangle, diamond, half) paired with a word so status never relies on colour, a StatusBadge, tone maps and a LIFECYCLES registry for 12 event-finance kinds with graceful degradation for unknown statuses.
+- interface: Glyph({shape}), StatusBadge({kind,status}), statusDef(kind,status), statusOptions(kind), glyphOf(), LIFECYCLES
+- external: 
+- parameterise: Replace LIFECYCLES with an app-supplied registry; keep glyph set.
+- evidence: Used in tables, board, timelines; status-trace.test.ts covers the map (156 lines).
+
+## evntx / empty-error-loading-states  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Empty, error and loading states
+- paths: packages/ui/src/components/empty-state.tsx, packages/ui/src/components/inline-alert.tsx, packages/ui/src/components/skeleton.tsx, apps/web/src/components/status-screens.tsx, apps/web/src/components/icon-empty-state.tsx, apps/web/src/components/page-skeletons.tsx, apps/web/src/app/global-error.tsx
+- summary: Left-aligned empty states with drawn glyphs and skeleton column heads, inline alerts with a 2px rule and live-region roles, a StatusScreen for 404/500/forbidden, static skeletons, and a global-error page styled with inline Datum hexes so it renders if CSS fails.
+- interface: EmptyState({glyph,title,hint,action,columns}), InlineAlert({tone}), StatusScreen({code,title})
+- external: 
+- parameterise: Copy and glyph choice; make skeletons density-aware.
+- evidence: Used across pages; page-skeletons is off-system (fixed h-11, bg-muted, rounded-md) and should be rewritten when lifting.
+
+## evntx / toast-feedback  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Toast system
+- paths: packages/ui/src/components/sonner.tsx, apps/web/src/app/globals.css
+- summary: Sonner themed as an inverse toast: bottom-left, 380px, 6s, 2px draining bar when an action is offered, offset by the sidebar width and lifted above sticky footers via data-sticky-footer.
+- interface: Toaster, toast()
+- external: sonner
+- parameterise: Position, duration; CSS offsets depend on the sidebar variable names.
+- evidence: Used by all server-action flows; Feedback section in specimen.
+
+## getfit / a11y-naming-and-focus-helpers  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Accessible-name helpers and scroll-region wrapper
+- paths: src/lib/a11y.ts, src/ui/ScrollRegion.tsx
+- summary: nameWithCount() builds 'Label, N' accessible names for filter chips and tabs (so the visible count is part of the name); ScrollRegion turns a horizontally scrolling table or strip into a focusable, named region.
+- interface: nameWithCount(label, count), <ScrollRegion label>
+- external: 
+- parameterise: 
+- evidence: Heading and accessible-name assertions in e2e/design-system.spec.ts.
+
+## getfit / overlay-drawer-dialog  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Drawer (right/left/bottom) and Dialog with focus trap and scroll lock
+- paths: src/ui/Overlay.tsx
+- summary: useFocusTrap, SCRIM, CloseButton, Drawer (md/lg/xl widths, three edges, bottom sheet on phones) and Dialog; focus is trapped and restored, Escape closes, onClose is held in a ref so re-renders do not reset focus. URL-driven opening (?new=1, ?record=1) is the usual caller pattern.
+- interface: <Drawer open onClose side size title>, <Dialog open onClose title>, useFocusTrap(ref, active)
+- external: 
+- parameterise: None.
+- evidence: Overlay focus e2e case; 25 component files use Dialog. Weakness: comment says the page behind is made inert but the code does not set inert; body overflow lock is set inline per overlay.
+
+## getfit / menu-system  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: useMenu hook and Menu panel/items
+- paths: src/ui/Menu.tsx, src/components/shell/useMenu.ts
+- summary: Disclosure menu with roving tabindex, arrow/Home/End/Escape handling, click-outside, MenuPanel, MenuItem, MenuRadioItem, MenuLink, MenuSeparator, MenuLabel.
+- interface: useMenu() -> {open, triggerProps, panelProps}, <MenuPanel>, <MenuItem>, <MenuRadioItem>
+- external: 
+- parameterise: 
+- evidence: 
+
+## getfit / toast-note-meter  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Toast provider, inline Note and Meter
+- paths: src/ui/Feedback.tsx
+- summary: ToastProvider/useToast with two live regions (role status and role alert); risk toasts never auto-dismiss, others last 5s and pause on hover or focus. Note is the inline callout; Meter is the labelled progress bar.
+- interface: useToast().push({tone,title,body}), <Note tone>, <Meter value max label>
+- external: 
+- parameterise: 
+- evidence: 47 aria-live uses in the repo; toast behaviour is documented in docs/DESIGN.md.
+
+## getfit / badge-state-cell  [experience]  reuse=4 maturity=5 coupling=medium effort=S
+- name: Badge pill, StateCell plain-word status and tone maps
+- paths: src/ui/Badge.tsx
+- summary: Tone enum (neutral, ok, warn, risk, info, accent) rendered as a pill only for exceptions; StateCell prints the ordinary state as a plain grey word. STATE_TONE maps domain states to tones and healthTone maps a health band.
+- interface: <Badge tone>, <StateCell state>, STATE_TONE, healthTone()
+- external: 
+- parameterise: STATE_TONE and healthTone import gym domain enums from @/modules and @/lib/enums; replace with the new domain's state map. Badge itself is generic.
+- evidence: Pill-vs-word rule asserted in the pills e2e case.
+
+## getfit / data-table-kit  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Table primitives, sticky head, sortable TH, edge-fade scroll rail
+- paths: src/ui/Table.tsx, src/ui/ScrollRail.tsx, src/ui/ScrollRegion.tsx
+- summary: TableWrap, THead, TH (sortable with aria-sort), TBody, TR, TD, PrimaryCell on a 48px row pitch; sticky head is opt-in via max-height; ScrollRail/useEdgeRail adds literal-class edge fades on horizontal overflow.
+- interface: <TableWrap><THead><TH sort>..., useEdgeRail(), <EdgeRail>
+- external: 
+- parameterise: 
+- evidence: Row-pitch e2e assertion. Tailwind needs literal class names, hence the explicit rail-fade-* masks.
+
+## getfit / tabs-link-and-state  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: LinkTabs, Tabs, TabPanel and the section-tab wrappers
+- paths: src/ui/Tabs.tsx, src/components/shell/AccessTabs.tsx, src/components/settings/SettingsTabs.tsx, src/components/reports/ReportTabs.tsx
+- summary: Route-driven LinkTabs (tabs are links, so the URL is the state) plus a client Tabs/TabPanel pair; count pills in the label feed nameWithCount. Section tab bars in settings, access and reports are thin wrappers.
+- interface: <LinkTabs items=[{href,label,count}]>, <Tabs>, <TabPanel>
+- external: 
+- parameterise: 
+- evidence: Section-tab e2e case. Tabs and LinkTabs duplicate the count-pill markup.
+
+## getfit / figure-metric-explainer  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Figure, Stat, Delta and the self-explaining MetricLabel popover
+- paths: src/ui/Metric.tsx
+- summary: Tabular large-figure typography (36/28/24px) with a unit rule: no figure without its unit or denominator. MetricLabel dotted-underlines the label and opens a non-modal disclosure that defines the metric.
+- interface: <Figure>, <Stat label value unit>, <Delta value>, <MetricLabel definition>
+- external: 
+- parameterise: 
+- evidence: Self-explaining-figure e2e case. Popover closes only on Escape and click-outside; some comments still mention a retired serif.
+
+## getfit / empty-skeleton-states  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: EmptyState (server component) and Skeleton family
+- paths: src/ui/EmptyState.tsx, src/ui/Skeleton.tsx
+- summary: EmptyState says which kind of empty it is and offers the action ('Add the first one' versus 'Clear the filters'); deliberately not a client component so it can render in server pages. SkeletonBar, SkeletonCard, PageSkeleton use a skeleton-sweep keyframe.
+- interface: <EmptyState title body action>, <SkeletonBar>, <SkeletonCard>, <PageSkeleton>
+- external: 
+- parameterise: 
+- evidence: Empty-state e2e case. Sections still re-declare local Empty and skeleton components (duplication).
+
+## getfit / avatar-icon-caret  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Avatar, Icon wrapper and Caret
+- paths: src/ui/Avatar.tsx, src/ui/Icon.tsx, src/ui/Caret.tsx
+- summary: Initial-letter avatar, Phosphor icon wrapper with sm 14 / md 16 / lg 20 / xl 28 sizes and aria-hidden by default, and the disclosure caret.
+- interface: <Avatar name>, <Icon as size>, <Caret open>
+- external: @phosphor-icons/react ^2.1
+- parameterise: Swap the icon import if not Phosphor.
+- evidence: 
+
+## harness / ui-controls-core  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Core control primitives (Button, Switch, Segmented, Select, Tabs, Kbd)
+- paths: src/components/ui/Button.tsx, src/components/ui/Switch.tsx, src/components/ui/Segmented.tsx, src/components/ui/Select.tsx, src/components/ui/Tabs.tsx, src/components/ui/Kbd.tsx, src/components/ui/styles/controls.css
+- summary: Keyboard-operable controls with sizes 26/32/40: Button (primary/secondary/ghost/danger, loading LED loader, kbd, icon), IconButton (label required), LinkButton, Switch (breaker), Checkbox (indeterminate), Segmented (radio group), Select (custom listbox with type-ahead), Tabs (roving tabindex), Kbd (mac/pc glyphs).
+- interface: barrel src/components/ui/index.ts; props variant, size, loading, icon, iconRight, kbd, block, pressed, badge
+- external: react 19, lucide-react (icons via renderIcon)
+- parameterise: Kbd imports formatKeys from src/lib/shortcuts.ts; rename ui- prefix and #harness-layer; chamfer-diag is a skin choice.
+- evidence: ui README inventory, living styleguide at #/styleguide, rendered in dark and light; no per-component DOM tests seen
+
+## harness / ui-overlay-system  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Overlay system (Modal, ConfirmDialog, Drawer, Popover, Menu, Tooltip, internals)
+- paths: src/components/ui/Overlay.tsx, src/components/ui/Popover.tsx, src/components/ui/Menu.tsx, src/components/ui/Tooltip.tsx, src/components/ui/internal.tsx, src/components/ui/styles/surfaces.css
+- summary: Portal-based overlays with focus trap and focus return, top-most Esc only, presence exit animations, scrim blur, Modal sizes 420/560/760/1040, ConfirmDialog danger starting on Cancel, right Drawer, anchored Popover that flips and clamps, role=menu with type-ahead, Tooltip. Hooks: useFocusTrap, usePresence, useAnchoredPosition, useOutsidePress, useControllable, mergeRefs.
+- interface: Modal, ConfirmDialog, Drawer, Popover, Menu, Tooltip, Portal (#harness-layer), useFocusTrap, usePresence
+- external: react 19
+- parameterise: Rename portal root id; make scrim blur optional (software-GL caveat).
+- evidence: used for all dialogs and menus; z-index ladder in tokens; styleguide
+
+## harness / toast-notice-system  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Toasts, notices and live-region announcer
+- paths: src/lib/toast.ts, src/components/ui/Toast.tsx, src/components/ui/Display.tsx, src/components/ui/announce.ts
+- summary: Store-backed toasts: coalesce repeats to xN, cap 5, severity durations (4500/4500/7000/9000 ms), 10-segment fuse that pauses on hover/focus, optional action, errors role=alert; Notice banners (info/success/warning/error, compact, dismiss); announce() polite live region.
+- interface: toast API in src/lib/toast.ts, <ToastViewport/>, <Notice/>, announce(msg)
+- external: 
+- parameterise: Position offset assumes bottom ticker (above 26px ticker); expose as var.
+- evidence: used by every mutation failure via actions.ts; styleguide
+
+## harness / data-table-keyboard  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Keyboard-first DataTable with list navigation and reorder
+- paths: src/components/ui/DataTable.tsx, src/components/ui/useListNavigation.ts, src/components/ui/useReorder.ts, src/components/ui/reorder.ts, tests/pages/reorder.test.ts
+- summary: Sortable table with J/K/Home/End, Enter open, Space/X select, row tone stripe, dense 28px vs 34px rows, minTableWidth column hiding, data-row-ignore; useListNavigation roving focus; useReorder drag (4px threshold) with keyboard and menu alternatives for WCAG 2.5.7.
+- interface: DataTable, Table/THead/TBody/TR/TH/TD, useListNavigation, useReorder, reorder helpers
+- external: 
+- parameterise: No virtualisation; add for large tables.
+- evidence: reorder pure helpers tested in tests/pages/reorder.test.ts; DataTable used in Work, Projects, Artifacts and UsagePanel
+
+## harness / display-readouts  [experience]  reuse=5 maturity=4 coupling=medium effort=S
+- name: Display primitives (Panel, Stat, Money, EmptyState, Skeleton, Chip, Swatch, CopyChip, Checker, Ring)
+- paths: src/components/ui/Display.tsx, src/components/ui/Panel.tsx, src/components/ui/Ring.tsx, src/components/ui/Swatch.tsx, src/components/ui/CopyChip.tsx, src/components/ui/Checker.tsx, src/components/ui/styles/display.css, src/components/ui/styles/visual.css
+- summary: Panel (eyebrow, count, tone strip, scroll, inset/raised), Divider, Stat with delta and LED, Countdown, RelativeTime, Money (INR/USD), EmptyState (neutral/celebrate), scanning Skeleton, removable Chip, Swatch, CopyChip (Shift+click alt), Checker transparency pattern, Ring.
+- interface: components listed; Countdown/RelativeTime use useNowMs from src/lib/store.ts
+- external: 
+- parameterise: Inject a now-tick hook instead of importing the app store; Money locale from config.
+- evidence: styleguide; used on every page
+
+## harness / shortcut-registry  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Keyboard shortcut registry and cheat sheet
+- paths: src/lib/shortcuts.ts, src/app/ShortcutSheet.tsx, src/app/GlobalShortcuts.tsx, tests/foundation/routes-shortcuts.test.ts
+- summary: Registry with chords (mod+k), sequences (g h, 1200ms timeout), typing guard, aria-modal suppression unless allowInModal, repeat control, mac/pc glyph formatting and a listing hook that feeds the '?' sheet.
+- interface: useShortcut, formatKeys, useShortcutListing
+- external: 
+- parameterise: Move app bindings out of GlobalShortcuts.
+- evidence: routes-shortcuts and new-job-shortcut tests; used across the shell
+
+## isw / ui-kit-shadcn-package  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: @isw/ui shared component package (shadcn style)
+- paths: packages/ui/src/components, packages/ui/src/index.ts, packages/ui/src/lib, apps/web/components/shared
+- summary: Radix-based primitives: avatar, button, card, command palette, data table, dialog, dropdown, empty state, form (react-hook-form), kanban, logo, metric tile, page header, pagination, popover, scroll area, select, sheet, skeleton, status pill, tabs, toast, tooltip, plus cn, format and use-return-focus helpers. Visual detail is for the design lens.
+- interface: Named exports from @isw/ui.
+- external: @radix-ui/*, class-variance-authority, tailwind-merge, lucide-react, sonner, @tanstack/react-table, react-hook-form
+- parameterise: Brand tokens only.
+- evidence: Used by all apps; a11y project checks key flows.
+
+## isw / ui-overlay-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Overlay and navigation primitives (Dialog, Sheet, Popover, DropdownMenu, Tooltip, Select, Tabs, ScrollArea)
+- paths: packages/ui/src/components/dialog.tsx, packages/ui/src/components/sheet.tsx, packages/ui/src/components/popover.tsx, packages/ui/src/components/dropdown-menu.tsx, packages/ui/src/components/tooltip.tsx, packages/ui/src/components/select.tsx, packages/ui/src/components/tabs.tsx, packages/ui/src/components/scroll-area.tsx, packages/ui/src/lib/use-return-focus.ts
+- summary: Radix-based wrappers styled to the tokens. Dialog has sm/md/lg sizes and Header/Title/Description/Body/Footer parts and returns focus on close; Sheet is the right-side panel (sm/md/lg/xl) that the PRD uses instead of stacking modals; Tabs use a 2px orange underline.
+- interface: Dialog*, Sheet*, Popover*, DropdownMenu*, Tooltip/SimpleTooltip, Select*, Tabs/TabsList/TabsTrigger/TabsContent, ScrollArea, useReturnFocus
+- external: @radix-ui/react-dialog, @radix-ui/react-popover, @radix-ui/react-dropdown-menu, @radix-ui/react-tooltip, @radix-ui/react-select, @radix-ui/react-tabs, @radix-ui/react-scroll-area
+- parameterise: Token swap only.
+- evidence: Used throughout apps/web; Radix supplies keyboard and ARIA behaviour; web e2e and axe suites run over screens that use them.
+
+## isw / ui-surface-kit  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Surface kit (Card, Skeleton, EmptyState, Avatar)
+- paths: packages/ui/src/components/card.tsx, packages/ui/src/components/skeleton.tsx, packages/ui/src/components/empty-state.tsx, packages/ui/src/components/avatar.tsx
+- summary: Card with optional interactive hover lift (motion-reduce aware) and Header/Title(as h2-h4)/Description/Content/Footer; shimmer Skeleton; dashed-border EmptyState with icon, title, description, action; Avatar with hash-picked palette and initials fallback, decorative aria-hidden.
+- interface: Card*, Skeleton, EmptyState({icon,title,description,action}), Avatar
+- external: @radix-ui/react-avatar
+- parameterise: Token swap; add a required-action lint for EmptyState (35 of 62 empty states give no action per docs/prd-conformance.md).
+- evidence: Used on nearly every console page; PRD rule 'never a blank screen' implemented through EmptyState.
+
+## isw / ui-data-table  [experience]  reuse=5 maturity=4 coupling=medium effort=M
+- name: DataTable (TanStack) with progressive disclosure and mobile card list
+- paths: packages/ui/src/components/data-table.tsx
+- summary: Table with defaultVisibleCount (PRD 'six columns by default, thirty on request') and a Columns menu, sticky header, keyboard row activation, skeleton rows, EmptyState integration, and a card-list rendering below the sm breakpoint.
+- interface: <DataTable columns data onRowClick isLoading emptyTitle emptyDescription emptyAction defaultVisibleCount getRowId stickyHeader/>; re-exports ColumnDef
+- external: @tanstack/react-table ^8.20.6 (not declared in packages/ui/package.json)
+- parameterise: Declare the dependency; expose column-visibility persistence.
+- evidence: Implements PRD section 3.1 rule 2; used by list pages.
+
+## isw / ui-command-palette  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Command palette (cmdk)
+- paths: packages/ui/src/components/command-palette.tsx, apps/web/components/shell/command-palette-provider.tsx
+- summary: Cmd/Ctrl+K palette with 150ms exit animation, focus return, aria-modal, Tab trap, shouldFilter=false (the app filters), empty state 'No results. Try a different search.' The web provider adds Actions (Go to Today, Create deal ...) filtered by role and entity search from two letters.
+- interface: <CommandPaletteShell open onOpenChange placeholder value onValueChange/>, CommandGroup, CommandItem, CommandEmpty
+- external: cmdk ^1.0.4
+- parameterise: Provider: replace role-filtered actions and entity search.
+- evidence: PRD keyboard-first rule; guide documents behaviour; the provider is app-specific.
+
+## isw / site-safe-motion-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Reveal, CountUp, Countdown, Marquee (never hide content)
+- paths: apps/site/src/components/ui/reveal.tsx, apps/site/src/components/ui/count-up.tsx, apps/site/src/components/ui/countdown.tsx, apps/site/src/components/ui/marquee.tsx
+- summary: Scroll and number effects built so content is visible without JS or with reduced motion: Reveal arms its hidden state only below the fold, CountUp ships the final value in markup plus sr-only text, Countdown is role=timer and renders after mount, Marquee runs 45px/s, pauses off-screen and becomes a swipeable region under reduced motion.
+- interface: <Reveal delay/>, <CountUp value/>, <Countdown to label/>, <Marquee reverse label gap decorative/> (MARQUEE_SPEED 45)
+- external: IntersectionObserver
+- parameterise: None.
+- evidence: Axe-clean under reducedMotion 'reduce'; comments explain each rule.
+
+## nitksaa / ui-button-cva  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Button (cva variants, sizes, asChild)
+- paths: src/components/ui/button.tsx
+- summary: class-variance-authority button: variants primary, secondary, ghost, danger, danger-outline, success, link; sizes sm h-8, md h-9, lg h-10, public min-h-12, icon size-9, icon-sm size-8; asChild via Radix Slot; defaults secondary/md and type=button so it never submits a form by accident. No loading prop (call sites compose Loader2 by hand 33 times).
+- interface: <Button variant size asChild /> and exported buttonVariants()
+- external: class-variance-authority, @radix-ui/react-slot, tailwind-merge
+- parameterise: Add a loading prop that swaps in the (currently unused) Spinner and disables the button.
+- evidence: used on nearly every screen; rendered in all six screenshots
+
+## nitksaa / ui-badge-and-status-tone-registries  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Badge plus status-to-tone registries
+- paths: src/components/ui/badge.tsx, src/lib/submissions/state-machine.ts, src/lib/outreach/shared.ts, src/components/campaigns/status-badge.tsx, src/components/queue/badges.tsx
+- summary: Pill badge with tones neutral, brand, success, warning, danger, info, solid, plus the pattern of one registry mapping each domain state to a tone and a plain-words label (STATE_LABELS_INTERNAL, STATE_TONES, CAMPAIGN_STATUS_TONES). AgeBadge shows a short value ('4d') with a screen-reader phrase and goes amber at warn, red at SLA.
+- interface: <Badge tone>; const XXX_TONES: Record<State, Tone>; const XXX_LABELS: Record<State, string>
+- external: 
+- parameterise: Keep Badge and the registry pattern; replace the domain state lists.
+- evidence: 95 Badge uses; colour is never the sole carrier (text always present)
+
+## nitksaa / ui-page-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: PageHeader, Stat, Section, DescriptionList
+- paths: src/components/ui/page.tsx
+- summary: The page-composition kit: PageHeader (full-width bar on surface with border-b px-6 py-4; truncating h1 text-lg font-semibold, description, actions, and a children slot that settings uses for its tab bar), Stat (label/value/hint/tone, tabular-nums text-2xl), Section (30 uses) and DescriptionList. Gives every internal screen the same skeleton.
+- interface: <PageHeader title description actions/>, <Stat label value hint tone/>, <Section/>, <DescriptionList items/>
+- external: 
+- parameterise: Add a responsive breadcrumb slot; title size is currently fixed text-lg.
+- evidence: PageHeader 41 uses, Stat 69 uses, Section 30 uses
+
+## nitksaa / ui-dialog-family  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Dialog, Header, Body, Footer (Radix)
+- paths: src/components/ui/dialog.tsx
+- summary: Radix dialog with a blurred 45% ink overlay (hard-coded oklch, not a token), content max-w-lg rounded-xl with the slide-up animation, DialogHeader/Body/Footer and hideClose. Reused as the mobile navigation drawer (w-[17rem]) and for every confirmation. No bottom-sheet variant.
+- interface: <Dialog><DialogContent hideClose>...</DialogContent></Dialog>
+- external: @radix-ui/react-dialog
+- parameterise: Promote the overlay colour to a --color-scrim token; add side="left/bottom" variants.
+- evidence: 35 uses; keyboard-only journeys cover dialogs
+
+## picasso / button-and-icon-button  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Button and IconButton
+- paths: src/components/ui/button.tsx, src/components/ui/icon-button.tsx, src/components/ui/button-variants.ts
+- summary: Six variants (primary, secondary, ghost, outline, danger, subtle), four sizes (xs h-6 to lg h-11), block, asChild, icon and iconRight, loading that keeps the label; IconButton requires aria-label by type.
+- interface: <Button variant size block loading asChild icon iconRight>, <IconButton aria-label size>
+- external: @radix-ui/react-slot ^1.1.2, class-variance-authority
+- parameterise: 
+- evidence: Variants covered by tests/unit/ui/variants.test.ts; rendered in system screenshots.
+
+## picasso / layout-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Layout primitives (Panel, Stack, Grid, Section, SplitPane)
+- paths: src/components/ui/panel.tsx, src/components/ui/stack.tsx, src/components/ui/grid.tsx, src/components/ui/section.tsx, src/components/ui/toolbar.tsx, src/components/ui/separator.tsx, src/components/ui/scroll-area.tsx, src/components/ui/split-pane.tsx
+- summary: Panel family with default/inset/flush variants, Stack/Row/Spacer with named gap ladder, Grid with columns 1-6 or auto-fit minItemWidth, Section with heading level, Toolbar, labelled Separator, ScrollArea, and a keyboard-operable SplitPane.
+- interface: Panel, PanelHeader, PanelTitle, PanelDescription, PanelContent, PanelFooter, Stack, Row, Spacer, Grid, Section, Toolbar, Separator, ScrollArea, SplitPane
+- external: @radix-ui/react-scroll-area, @radix-ui/react-separator
+- parameterise: 
+- evidence: Used across every surface; rendered in system screenshots.
+
+## picasso / overlay-kit  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Dialog, AlertDialog, Sheet, Popover, HoverCard, Tooltip, DropdownMenu
+- paths: src/components/ui/dialog.tsx, src/components/ui/alert-dialog.tsx, src/components/ui/sheet.tsx, src/components/ui/popover.tsx, src/components/ui/hover-card.tsx, src/components/ui/tooltip.tsx, src/components/ui/dropdown-menu.tsx
+- summary: Radix wrappers styled from overlay-styles. Dialog requires a title (hideTitle for visual hide) and has four sizes; AlertDialog takes tone, confirmLabel and a confirming state; Sheet slides from right, left or bottom (mobile drawer); Tooltip is composed with its provider; DropdownMenu has a destructive item.
+- interface: Dialog/DialogContent(title, size, hideTitle), AlertDialog(tone, confirmLabel, confirming), Sheet(side, size), Popover, HoverCard, Tooltip, DropdownMenu
+- external: @radix-ui/react-dialog, @radix-ui/react-alert-dialog, @radix-ui/react-popover, @radix-ui/react-hover-card, @radix-ui/react-tooltip, @radix-ui/react-dropdown-menu
+- parameterise: 
+- evidence: Used in review, settings, ops and shell; accessible names type-enforced.
+
+## picasso / feedback-states  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Empty, error, unavailable, callout, skeleton, spinner
+- paths: src/components/ui/empty-state.tsx, src/components/ui/error-state.tsx, src/components/ui/unavailable-state.tsx, src/components/ui/callout.tsx, src/components/ui/skeleton.tsx, src/components/ui/spinner.tsx, src/components/ui/visually-hidden.tsx
+- summary: The state set that carries the system's character: EmptyState requires a headline, ErrorState is role=alert with an optional support reference, UnavailableState is role=status and lists what still works, Callout picks note or alert, Skeleton replaces page spinners, Spinner is inline only.
+- interface: EmptyState(headline, size), ErrorState(reference), UnavailableState(stillAvailable), Callout(tone, urgent), Skeleton(rect/text/circle), Spinner, VisuallyHidden
+- external: 
+- parameterise: 
+- evidence: 27 loading.tsx, 5 error.tsx and 7 not-found.tsx files built on these; shots/system-light.png.
+
+## picasso / status-and-display-atoms  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Badge, Chip, Stat, Meter, Progress, Avatar, Timeline, KeyValue, CodeBlock, Kbd
+- paths: src/components/ui/badge.tsx, src/components/ui/chip.tsx, src/components/ui/stat.tsx, src/components/ui/meter.tsx, src/components/ui/progress.tsx, src/components/ui/progress-math.ts, src/components/ui/avatar.tsx, src/components/ui/timeline.tsx, src/components/ui/definition-list.tsx, src/components/ui/code-block.tsx, src/components/ui/kbd.tsx, src/components/ui/color-swatch.tsx
+- summary: Data-display atoms. Badge and Chip share a tone x variant x size matrix with dot and onMedia; Stat leaves the delta tone to the caller; Meter has a threshold marker and over-state with role=meter; Progress has an indeterminate sweep; Avatar uses seeded hue; CodeBlock has copy and line numbers.
+- interface: Badge(tone, variant, size, dot, onMedia), Chip(label, value, onClick, onRemove), Stat(delta, size, chart), Meter(threshold), Progress, Avatar, AvatarStack, Timeline, DefinitionList, CodeBlock, Kbd, ColorSwatch
+- external: @radix-ui/react-avatar, @radix-ui/react-progress
+- parameterise: 
+- evidence: progress-math 5 tests; variants 14 tests; known defect: AvatarStack initials clip at size sm.
+
+## picasso / data-table  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: DataTable (sortable, dense, accessible)
+- paths: src/components/ui/data-table.tsx, src/components/ui/data-table-sort.ts, tests/unit/ui/data-table-sort.test.ts
+- summary: Dense generic table with tri-state sort and aria-sort, required caption (accessible name), sticky header, loading skeleton rows, required empty content, keyboard-selectable rows (onRowSelect, selectedKey), maxHeight, no zebra striping. Sort logic is pure and tested. Not virtualised.
+- interface: <DataTable columns rows rowKey caption empty sort defaultSort onSortChange stickyHeader dense loading loadingRows onRowSelect selectedKey maxHeight>, sortRows, nextSortState, compareValues, ariaSort
+- external: 
+- parameterise: Add row virtualisation for large sets; add responsive card fallback below md.
+- evidence: 13 sort tests; used in ledger, members and audit tables.
+
+## planet-group / neo-content-card  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Content card with media, badges and footer
+- paths: apps/site/src/styles/brisk.css, apps/site/src/components/RegistryHub.astro, apps/site/src/pages/guides/index.astro
+- summary: Card with 200px media area (object-fit cover, hover zoom 1.04), top-left uppercase badge, bottom-right pill badge, body (title, accent subtitle, muted description) and a ruled footer with chips and a full-width ghost button. Falls back to a gradient initials placeholder when no image.
+- interface: .b-card > .b-card-media(.tall) + .b-badge-tl/.b-badge-br + .b-card-body(.b-card-title .b-card-sub .b-card-desc .b-card-foot); .b-placeholder (initials)
+- external: 
+- parameterise: Make props explicit (image, badgeTL, badgeBR, title, subtitle, description, chips, cta), add width/height or aspect-ratio to stop CLS, make the whole card a single link target, add srcset.
+- evidence: Rendered for guides, registries, events and related-items across 6 cities with audit 100/100 on every build.
+
+## planet-group / faq-accordion  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: FAQ accordion on native <details> with FAQPage JSON-LD
+- paths: apps/site/src/styles/brisk.css, apps/site/src/components/RegistryDetail.astro, apps/site/src/pages/guides/[slug].astro, apps/site/src/lib/registries.ts
+- summary: Bordered details/summary rows with +/minus glyph via ::after, first item open; the same faqs[] array feeds faqSchema() so UI and structured data cannot drift.
+- interface: .b-faq > details > summary + p; faqSchema(faqs, pageUrl)
+- external: 
+- parameterise: Animate open/close with reduced-motion guard, deep-link by id.
+- evidence: Keyboard and screen-reader behaviour comes free from <details>; schema validated by audit.mjs.
+
+## planet-group / breadcrumbs-jsonld  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Breadcrumb trail with BreadcrumbList JSON-LD
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/guides/[slug].astro, apps/site/src/components/RegistryDetail.astro
+- summary: Slash-separated crumb row ('Home / Guides / Title') in bold muted small type with a matching BreadcrumbList schema built per page by hand.
+- interface: .b-crumbs; BreadcrumbList items
+- external: 
+- parameterise: Single component that renders both UI and schema from one items array; aria-current on last item.
+- evidence: Present on all inner pages; schema hand-duplicated 6+ times.
+
+## stridez / ui-core-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: UI core primitives: Button, Chip, Badge, Card, SectionHeading, Avatar and utils
+- paths: src/components/ui/button.tsx, src/components/ui/chip.tsx, src/components/ui/badge.tsx, src/components/ui/card.tsx, src/components/ui/section-heading.tsx, src/components/ui/avatar.tsx, src/components/ui/go-arrow.tsx, src/components/ui/visually-hidden.tsx, src/components/ui/prose.tsx, src/components/ui/index.ts, src/lib/utils.ts, tests/components/primitives.test.tsx
+- summary: Hand-built, token-only primitives using cva. Button has 5 variants, 3 sizes (36/44/52px with a 44px hit area on sm), iconOnly, block and a loading state that keeps the label. Chip has 4 variants by 7 tones by 3 sizes with caps, numeric and swatch. Card has 5 variants and sub-parts. Avatar derives monogram tints from a hash.
+- interface: Button({variant,size,iconOnly,block,loading}), buttonVariants(), Chip({variant,tone,size,caps,numeric,swatch}), Card/CardHeader/CardTitle/CardMeta/CardBody/CardFooter, cn(), hashString(), rng().
+- external: class-variance-authority ^0.7.1, clsx ^2.1.1, tailwind-merge ^3.0.0
+- parameterise: None beyond tokens; drop the racing-flavoured tones in docs; remove transition-[...]! overrides once sz-press is adopted everywhere.
+- evidence: tests/components/primitives.test.tsx (429 lines); gallery coverage; axe e2e over pages built from them.
+
+## stridez / ui-overlay-system  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Overlay system: Dialog, Sheet, Popover, Tooltip with shared layer hooks
+- paths: src/components/ui/dialog.tsx, src/components/ui/sheet.tsx, src/components/ui/popover.tsx, src/components/ui/tooltip.tsx, src/components/ui/use-modal-layer.ts, src/components/ui/use-layer-transition.ts, tests/components/sheet.test.tsx
+- summary: useModalLayer gives focus trap, Escape, focus restore and scroll lock; useLayerTransition runs enter 200ms and exit 140ms with no lingering state under reduced motion and applies inert while closing. Sheet is a bottom sheet on mobile and a side drawer from sm, in md/lg/wide sizes; Dialog has neutral and negative tones.
+- interface: Dialog, Sheet({size}), Popover, Tooltip, useModalLayer(), useLayerTransition(), LAYER_ENTER_MS, LAYER_EXIT_MS.
+- external: 
+- parameterise: Replace absolute top/bottom Tooltip and Popover positioning with collision-aware placement; remove hard-coded max-w-108 in Dialog; translate sr-only words.
+- evidence: tests/components/sheet.test.tsx; gallery overlays section.
+
+## stridez / ui-navigation-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Navigation primitives: Tabs, SegmentedControl, Pagination, Breadcrumbs, Disclosure
+- paths: src/components/ui/tabs.tsx, src/components/ui/segmented-control.tsx, src/components/ui/pagination.tsx, src/components/ui/breadcrumbs.tsx, src/components/ui/disclosure.tsx, tests/components/tabs.test.tsx
+- summary: Tabs with roving tabindex and Arrow/Home/End keys and an underline rail; SegmentedControl as radiogroup; Pagination as real links with an ellipsis window (pageWindow); Breadcrumbs; Disclosure on native <details> with Accordion single-open via the name attribute and height animation through interpolate-size.
+- interface: Tabs/TabList/Tab/TabPanel, SegmentedControl, Pagination, pageWindow(), Breadcrumbs, Disclosure, Accordion.
+- external: 
+- parameterise: None; document the browser baseline for interpolate-size.
+- evidence: tests/components/tabs.test.tsx plus primitives tests.
+
+## stridez / ui-feedback-states  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Feedback states: Banner, EmptyState, ErrorState, Skeleton, Spinner, data-honesty banners
+- paths: src/components/ui/banner.tsx, src/components/ui/empty-state.tsx, src/components/ui/error-state.tsx, src/components/ui/skeleton.tsx, src/components/ui/spinner.tsx, src/components/shell/staleness-banner.tsx, src/components/shell/synthetic-data-notice.tsx, tests/shell/staleness-banner.test.tsx, tests/shell/synthetic-data-notice.test.tsx, tests/shell/global-states.test.tsx
+- summary: Banner (info, warning, negative, positive, live region plus sr-only tone word); EmptyState as a printed band with an optional live specimen; ErrorState with role=alert, last-good time and a code; Skeleton, SkeletonText, SkeletonSilk and Shimmer; StalenessBanner naming the source and an IST last-good time; a server-rendered demo-data notice hidden pre-paint once dismissed.
+- interface: Banner({tone}), EmptyState, ErrorState({lastGoodAt,code}), Skeleton*, Spinner, StalenessBanner({source,lastGoodAt}), SyntheticDataNotice.
+- external: 
+- parameterise: Remove the IST assumption from StalenessBanner via a formatter prop; rename the synthetic notice storage key; route copy through the catalogue.
+- evidence: Three shell tests plus primitives tests; copy rules: name the problem, then the recovery, never apologise.
+
+## tcktng / filter-chips-search-pager  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: URL-driven filter chips, search form and pager
+- paths: src/app/organizer/ui.tsx, src/app/admin/ui.tsx
+- summary: Server-component helpers: FilterChips (links, aria-current), SearchForm (GET form with role=search), Pager and pageOf, hrefWith (merge query params), CsvLink, first(). State lives in the URL so pages stay server-rendered and shareable.
+- interface: hrefWith(base, params), <FilterChips>, <SearchForm>, <Pager>, pageOf(sp, size), <CsvLink>.
+- external: next/link
+- parameterise: Generic already; only the Tailwind classes are brand-specific.
+- evidence: Used on every organiser and admin list page.
+
+## tcktng / console-ui-kit  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Console UI kit (Panel, PageHeader, Kpi, Delta, Pill, Empty, Fill, table classes, Icon)
+- paths: src/app/organizer/ui.tsx, src/app/admin/ui.tsx
+- summary: Server-component kit for dashboards: Panel (rounded-2xl border border-white/[0.08] bg-white/[0.025]), PageHeader (h1 with .accent-rule), Kpi (icon tile + tabular-nums value), Delta (emerald up / rose down, 'New' when no prior), TONES + Pill (7 tones), Empty, Fill (bar turns accent at >=85%), TABLE/TH/TD/TR class strings, an ICONS path map (Heroicons-outline 24px, strokeWidth 1.6) and Icon, plus IST-pinned formatters. Admin copy is a near duplicate without BTN classes.
+- interface: Panel, PageHeader, Kpi, Delta, Pill, TONES, Empty, Fill, TABLE, TH, TD, TR, Icon, ICONS, fmtINR, fmtNum, fmtPct, fmtDay, relAgo.
+- external: 
+- parameterise: Merge the two copies into one package, move colours to semantic tokens, move formatters out into the locale module, make currency and timezone parameters.
+- evidence: Two consoles (organiser 122 files, admin 27 files) are built from it.
+
+## tcktng / hold-countdown-timer  [experience]  reuse=4 maturity=5 coupling=medium effort=S
+- name: Server-clock-corrected hold countdown
+- paths: src/components/seating/HoldCountdown.tsx
+- summary: Countdown to a server expiry corrected for client clock skew; WARN at 120000 ms and DANGER at 30000 ms; progress bar goes brand gradient, amber-300, red-400; the visual timer is aria-hidden while role=timer summarises per minute and a polite live region announces at 2:00 and 0:30; one +3 minute extend.
+- interface: <HoldCountdown expiresAt serverNow onExpire onExtend />
+- external: 
+- parameterise: Thresholds and copy as props; lift to a generic <Countdown> for OTP resend and offers.
+- evidence: Spec and perf budget in docs/reserved-seating/ux-buyer.md; shipped on checkout and seat picker.
+
+## tcktng / cookie-consent-notice  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Cookie consent notice with essential-only option
+- paths: src/components/CookieNotice.tsx, src/lib/consent.ts, scripts/test-consent.ts
+- summary: Non-blocking bottom notice (fixed bottom-[4.75rem] lg:bottom-4) with 'Accept all' and 'Essential only', consent cookie plus CONSENT_EVENT = 'eb-consent-change' for listeners, hidden on /embed and /checkout.
+- interface: <CookieNotice />, readConsent / CONSENT_EVENT in lib/consent.ts.
+- external: 
+- parameterise: Copy and cookie name.
+- evidence: Tested by scripts/test-consent.ts.
+
+## tcktng / motion-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Motion primitives and provider
+- paths: src/components/MotionProvider.tsx, src/components/hero/Motion.tsx, src/app/inside-events-nearby/Reveal.tsx
+- summary: MotionConfig reducedMotion='user' at the root; StageScope (useInView + visibilitychange + mouse-only pointer parallax via CSS vars --px/--py), Layer, Rise (spring 120/17/0.9), Float, Glint, Spin, Bars. Ambient loops pause offscreen, hidden tab, or reduced motion; only transform and opacity animate; hero text is never hidden. House easing [0.22, 1, 0.36, 1].
+- interface: <MotionProvider>, <StageScope>, <Layer>, <Rise>, <Float>, <Glint>, <Spin>, <Bars>, <Reveal>.
+- external: motion@12.40.0
+- parameterise: Export easing and spring presets as tokens; keep the pause-offscreen logic.
+- evidence: 22 files import motion; reduced-motion handled in both CSS and JS.
+
+## web-design / button-badge-pill-set  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Button, badge and filter pill set
+- paths: websites/prettyumakeovers/assets/css/style.css, websites/mysore-yoga/styles.css, websites/brev-theme/src/input.css, websites/HOR/assets/theme.css, index.html
+- summary: Tracked-uppercase pill buttons (primary, secondary, gold, glossy, magnetic, minimal underline link), nested icon-circle button, luxury badge, eyebrow label and filter pills; min-height 52px on the main workshop button.
+- interface: Classes .btn-primary/.btn-secondary/.btn-gold, .btn, .btn-icon-circle, .brev-btn-primary/-secondary, .btn-minimal*, .link-line, .badge-luxury, .eyebrow, .filter-pill/.filter-btn.
+- external: 
+- parameterise: Drive colour, radius and tracking from tokens; one shared class vocabulary.
+- evidence: Used across all seven sites with the same shape; pure CSS.
+
+## web-design / glass-spotlight-bezel-card-kit  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Glass, spotlight and double-bezel card kit
+- paths: styles.css, websites/brev-theme/src/input.css, websites/restaurant-theme/src/input.css, websites/demo-site/src/styles/global.css, websites/mysore-yoga/styles.css, websites/prettyumakeovers/assets/css/style.css
+- summary: Frosted glass panel, mouse-following spotlight card (--mouse-x/--mouse-y radial glow plus masked 1.5px border), border-glow, double-bezel frame, arch image frame, image card with gradient overlay, noise grain overlay at 2.5-3.2 percent opacity.
+- interface: Classes .glass-panel, .glassmorphism(-light), .border-glow, .spotlight-card, .double-bezel, .arch-image-frame, .image-card-container, .image-overlay-gradient; JS sets --mouse-x/--mouse-y.
+- external: 
+- parameterise: Gate spotlight behind (hover:hover) and (pointer:fine); remove forced white text !important.
+- evidence: Same card idea implemented in six places; spotlight and bezel are the most polished.
+
+## content-machine / cm-shortcuts  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Keyboard shortcut engine
+- paths: dashboard/src/app/theme.js, dashboard/src/app/AppShell.jsx, dashboard/src/pages/settings/SettingsPage.jsx
+- summary: useShortcuts with mod+shift combos and shortcutBlocked rules (typing, overlays, key repeat except j/k/arrows), g-then-key chords with a 900ms window, and a Settings reference table using Kbd chords (table is hardcoded, not generated).
+- interface: useShortcuts(map), shortcutBlocked(event), Kbd, KbdChord
+- external: 
+- parameterise: Single registry feeding both behaviour and the help table.
+- evidence: Used in AppShell and ReviewPage (j k a r e); documented in Settings.
+
+## content-machine / cm-brand-widgets  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Brand identity widgets and colour utilities
+- paths: dashboard/src/ui/brand.jsx, dashboard/src/lib/format.js
+- summary: BrandMark (logo or initials on a hashed-hue tile with luminance-chosen text), ColorSwatch, PaletteStrip, ContrastPill (AA/AAA/Large), FontPreview, LogoTile (checker/white/black), and relLuminance/contrastRatio/textOn/hashHue/initials helpers.
+- interface: 
+- external: 
+- parameterise: useGoogleFont should be replaced by self-hosted font loading.
+- evidence: Used on Home, Brands, Brand page, wizard; helpers pure and small.
+
+## evntx / consequence-approval-dialogs  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Consequence list, approval and reason dialogs
+- paths: packages/ui/src/components/consequence.tsx, packages/ui/src/components/confirm-approve.tsx, packages/ui/src/components/reason-dialog.tsx
+- summary: Maker-checker interaction kit: Ledger rows with operator gutter, ConsequenceList and sticky ConsequenceFooter, ConfirmApprove (consequences, amount restated on the primary, ack checkbox, blockedReason, Ctrl/Cmd+Enter, error keeps dialog open) and ReasonDialog (min 10 chars, suggestion chips, audit notice).
+- interface: ConfirmApprove({consequences,amount,onConfirm,blockedReason,tone}), ReasonDialog({minLength,suggestions,onSubmit}), ConsequenceFooter
+- external: radix-ui AlertDialog
+- parameterise: Copy slots, tone map, minimum reason length.
+- evidence: Used in bill approval, payouts, invoice and estimate flows; Instruments section in specimen (shots/02).
+
+## evntx / command-palette  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Command palette
+- paths: packages/ui/src/components/command.tsx, apps/web/src/components/shell/command-palette.tsx
+- summary: cmdk dialog skin (17px input with signal caret, 3px signal edge on the selected item, commandScore ranking) plus a 484-line app palette with scope chips (All, Actions, Pages, Records, Settings), match highlighting with a signal underline, preview pane and latency footer.
+- interface: Command* primitives; CommandPalette consuming nav model and record search
+- external: cmdk
+- parameterise: Provide sources (pages, actions, records, settings) through a provider interface; make preview and latency optional.
+- evidence: Production use; shortcuts dialog documents it.
+
+## evntx / timeline-stepper  [experience]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Timeline and stepper
+- paths: packages/ui/src/components/timeline.tsx, packages/ui/src/components/stepper.tsx, apps/web/src/components/audit-timeline.tsx, apps/web/src/components/portal/approval-timeline.tsx
+- summary: Horizontal stepper with a 3px rule track and CURRENT tag, vertical square-marker stepper, rule-based timeline, plus audit and approval timeline compositions.
+- interface: Stepper({steps,current,orientation}), Timeline({items})
+- external: 
+- parameterise: Item shapes; audit compositions are domain-specific.
+- evidence: 230-line stepper; used in onboarding, opportunity detail, portal.
+
+## evntx / small-utility-components  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Small utility components
+- paths: packages/ui/src/components/copy-button.tsx, packages/ui/src/components/relative-time.tsx, packages/ui/src/components/avatar-stack.tsx, packages/ui/src/components/description-list.tsx, packages/ui/src/components/metric-delta.tsx, packages/ui/src/components/kbd.tsx, packages/ui/src/hooks/use-platform.ts
+- summary: Copy-to-clipboard button, relative time, avatar stack, description list, signed metric delta, and platform-aware keycaps drawn as SVG.
+- interface: Kbd, Shortcut({keys:['mod','k']}), CopyButton, RelativeTime, DescriptionList
+- external: 
+- parameterise: None needed.
+- evidence: Used widely; Shortcut keys prop drives the shortcuts dialog.
+
+## getfit / india-money-date-formatters  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Money/Count/Percent components and INR/IST formatters
+- paths: src/ui/Money.tsx, src/lib/money.ts, src/lib/dates.ts, src/ui/PageGreeting.tsx
+- summary: bigint paise to rupees with Indian digit grouping (12,34,567.89), compact L/Cr form, a real minus sign (U+2212); Percent always carries n/d and prints no data on a zero denominator; dates are formatted in Asia/Kolkata with en-IN and an ordinal greeting date.
+- interface: formatINR(paise, {compact}), <Money>, <Count>, <Percent num den>, formatDate/DateTime/Time, <PageGreeting>
+- external: 
+- parameterise: Make currency code, minor-unit exponent, grouping locale and time zone config; keep the n/d rule.
+- evidence: Unit tests exist for money, dates and PageGreeting.
+
+## getfit / loop-video-and-motion-toggle  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: LoopVideo with poster, MotionToggle, Slot/Rise helpers
+- paths: src/app/welcome/LoopVideo.tsx, src/app/welcome/MotionToggle.tsx, src/app/welcome/Slot.tsx
+- summary: Looping hero video that always renders its poster, pauses or unmounts under reduced motion, and has a user-visible Pause/Play toggle; priority flag controls preload.
+- interface: <LoopVideo src poster priority>, <MotionToggle>
+- external: 
+- parameterise: 
+- evidence: welcome.spec.ts e2e.
+
+## isw / ui-toast-sonner  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Toast (sonner) with token overrides
+- paths: packages/ui/src/components/toast.tsx
+- summary: Sonner Toaster bottom-right with important-class overrides so toasts match the card, border and action-button styling (orange action with ink text).
+- interface: <Toaster/>, toast() from sonner
+- external: sonner ^1.7.1 (not declared in packages/ui/package.json)
+- parameterise: Declare sonner in the package; token swap.
+- evidence: Used by optimistic UI paths (pipeline stage move rollback toast).
+
+## isw / ui-status-pill  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: StatusPill and GateHealthDot
+- paths: packages/ui/src/components/status-pill.tsx
+- summary: Tone-mapped pill (neutral, orange, green, red, gold, navy, blue) with optional dot and pulse, plus a RED/AMBER/GREEN GateHealthDot. Apps map domain enums to tones with small lookup tables (for example ATTENDEE_TONE).
+- interface: <StatusPill tone dot pulse/>, <GateHealthDot health='RED/AMBER/GREEN'/>
+- external: 
+- parameterise: Define semantic tones (success/warning/danger/info) instead of colour names.
+- evidence: Used by delegates, sponsorship, comms, club; blue tone is not a brand token.
+
+## isw / ui-pagination  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Server-friendly Pagination
+- paths: packages/ui/src/components/pagination.tsx
+- summary: Prev/next links driven by searchParams (no client state), linkAs prop for next/link, aria-live status text.
+- interface: <Pagination page pageSize total hrefForPage linkAs itemLabel/>
+- external: 
+- parameterise: None.
+- evidence: Used in apps/web leads list page with searchParams filters.
+
+## isw / site-ui-bits  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Marketing UI bits (btn, Eyebrow, SectionHeading, Container, PageHero, Steps)
+- paths: apps/site/src/components/ui/bits.tsx, apps/site/src/components/ui/page-hero.tsx
+- summary: Pill-shaped btn() variants (accent, dark, light, ghost; md min-h-11, lg min-h-14), Eyebrow, SectionHeading, Container (max-w-7xl px-5 sm:px-8), EmptyBlock, StatusBadge, navy PageHero and numbered Steps.
+- interface: btn({variant,size}), <Container/>, <PageHero/>
+- external: 
+- parameterise: Merge with ui-button-cva (two parallel button systems today).
+- evidence: Used on every public page; a11y.spec.ts audits all of them.
+
+## isw / framer-motion-reveal-stagger  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Framer Motion Reveal/Stagger with MotionConfig
+- paths: apps/club/src/components/motion/reveal.tsx, apps/club/app/providers.tsx
+- summary: Reveal (0.55s, 22px rise, viewport margin -80px, once), Stagger and StaggerItem; MotionConfig reducedMotion='user' at the root so every framer animation obeys the OS setting.
+- interface: <Reveal/>, <Stagger/>, <StaggerItem/>
+- external: framer-motion ^13.4.0
+- parameterise: None.
+- evidence: Used across the club landing page.
+
+## isw / site-media-facades  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Photo (self-removing on failure) and VideoEmbed (click-to-load)
+- paths: apps/site/src/components/ui/photo.tsx, apps/site/src/components/ui/video-embed.tsx, apps/club/src/components/home/photo.tsx
+- summary: Photo removes itself on load failure and uses next/image only for allow-listed hosts; VideoEmbed shows a poster and loads youtube-nocookie only on click.
+- interface: <Photo .../>, <VideoEmbed id title/>
+- external: next/image
+- parameterise: Allow-list hosts.
+- evidence: Used on home, microsite, press; privacy-by-default embed.
+
+## nitksaa / ui-card-family  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Card family
+- paths: src/components/ui/card.tsx
+- summary: Card, CardHeader, CardTitle (0.9375rem), CardDescription, CardContent, CardFooter on surface with line border and shadow-xs. Used 42 times.
+- interface: <Card><CardHeader><CardTitle/>...
+- external: 
+- parameterise: None.
+- evidence: 
+
+## nitksaa / ui-disclosure-details  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Disclosure (native details/summary)
+- paths: src/components/ui/disclosure.tsx
+- summary: A native <details> accordion with a rotating chevron, closed by default, working with JS disabled. Chosen over the declared-but-unused Radix accordion; 31 uses for 'What this changes' style progressive disclosure.
+- interface: <Disclosure summary defaultOpen>
+- external: 
+- parameterise: 
+- evidence: 31 uses; works on the no-JS public form (Add more detail)
+
+## nitksaa / command-palette-aria-combobox  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Command palette (ARIA combobox/listbox)
+- paths: src/components/app-shell/command-palette.tsx, src/components/app-shell/nav.ts, src/components/app-shell/icons.tsx
+- summary: Ctrl/Cmd+K or / opens a modal palette built on the ARIA combobox/listbox pattern: ranked score 0-6 over label, keywords and description, arrow/Home/End/Enter, grouped headings, extra commands (toggle sidebar, shortcuts, sign out). Items come from the same role-filtered nav registry as the sidebar, so it never offers a forbidden page.
+- interface: <CommandPalette items commands open onOpenChange/>; item = {href,label,description,keywords,icon key}
+- external: 
+- parameterise: Inject items and commands via props; icon-by-string-key map is needed because server components cannot pass component references.
+- evidence: screenshot 06; no dedicated test located (tests/unit/auth/navigation.test.ts covers the registry that feeds it)
+
+## nitksaa / status-timeline-and-audit-trail  [experience]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Status stepper and audit-trail timeline
+- paths: src/components/public/status-timeline.tsx, src/components/queue/audit-trail.tsx
+- summary: Two timelines: a public four-step stepper that says 'Done', 'Where it is now', 'Still to come' or 'Not reached' in words with aria-current=step and Asia/Kolkata en-GB dates, and an internal vertical audit trail, newest first.
+- interface: <StatusTimeline steps/>, <AuditTrail events/>
+- external: 
+- parameterise: 
+- evidence: tests/unit/public/pages.test.tsx
+
+## picasso / file-drop  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: FileDrop with keyboard path and validation
+- paths: src/components/ui/file-drop.tsx, src/components/ui/file-validation.ts, tests/unit/ui/file-validation.test.ts
+- summary: Drag and drop zone with a keyboard-operable alternative (WCAG 2.5.7), accept-list and size validation, human-readable byte formatting and per-file rejection reasons. No upload logic.
+- interface: <FileDrop accept maxBytes onFiles>, validateFiles, matchesAccept, describeAccept, formatBytes
+- external: 
+- parameterise: 
+- evidence: 10 unit tests on validation.
+
+## picasso / keyboard-grid-navigation  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Keyboard-first grid navigation model
+- paths: src/components/review/keys.ts, src/components/review/shortcuts.tsx, src/components/review/grid-plan.ts, tests/unit/review/keys.test.ts, tests/unit/review/grid-plan.test.ts
+- summary: A reusable pattern for high-frequency review: j/k/h/l and arrows, Home/End, single-letter actions, Enter/Space to open, slash to search, question mark for a shortcut sheet, one tab stop for the whole grid, ownsActivation() to stop double activation on focused buttons, and a density planner that picks solo/strip/compare/contact layouts by item count.
+- interface: key-to-intent map in keys.ts, ownsActivation(), reviewGridPlan(), reviewGridTemplate(), reviewColumnsAt() in grid-plan.ts, ShortcutSheet, ShortcutBar
+- external: 
+- parameterise: Replace candidate/approve/reject with generic item and action names; make the key map configurable.
+- evidence: 24 grid-plan and 5 keys tests; review is the product's highest-frequency task.
+
+## planet-group / masthead-brand-lockup  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Brand lockup (4-quadrant emblem + eyebrow + wordmark)
+- paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro
+- summary: Brand mark built from a 2x2 CSS grid in blue/yellow/green/red with ink border and hard shadow, stacked with spaced uppercase eyebrow ('PLANET'), display wordmark and strapline. Replaced by an uploaded logo image when logoUrl is set; mini variant in the sticky nav.
+- interface: brand.logoEyebrow, brand.logoText, brand.logoUrl; .pm-masthead-* , .nav-logo-mini, .b-logo-mark
+- external: 
+- parameterise: Brand tokens (accent quadrants as variables), SVG lockup component, size variants.
+- evidence: Used for all 6 cities; same emblem is generated as favicon.svg by tools/assets.mjs.
+
+## stridez / ui-toast-system  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Toast system: zustand store plus Toaster
+- paths: src/components/ui/toast.tsx, src/components/ui/toast-store.ts, tests/components/toast.test.tsx
+- summary: Imperative toast.success/error/warn/info backed by a zustand store; limit 4 on screen, default 5000ms, errors persist until dismissed; Toaster mounted once in the shell at z-toast 60.
+- interface: toast.success(msg), toast.error(msg), toast.warn(msg), toast.info(msg); <Toaster/>.
+- external: zustand ^5.0.2
+- parameterise: Translate the sr-only status words; consider replacing zustand with a tiny external store if the dependency is unwanted.
+- evidence: tests/components/toast.test.tsx; the only place zustand is used in the app.
+
+## stridez / icon-system-line-24  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Line icon system on a 24px grid
+- paths: src/components/icons/Icon.tsx, src/components/icons/paths.tsx, tests/components/icons.test.tsx
+- summary: About 72 hand-drawn 1.5px round-cap line icons as path data in one 389-line file, an Icon component (currentColor; a title prop switches from aria-hidden to role=img), named wrapper components via makeIcon, and ICON_GROUPS for the gallery. Roughly 45 are generic (chevrons, close, search, filter, bell, user, share, info, check, alert, menu, calendar, clock, star, arrows, trend, refresh, settings, copy, eye, help, sun, moon) and about 27 are racing glyphs.
+- interface: <Icon name size title/>, named exports from makeIcon, ICON_GROUPS.
+- external: 
+- parameterise: Split generic from domain glyphs into two files; add new domain glyphs per app.
+- evidence: tests/components/icons.test.tsx; gallery icon section.
+
+## stridez / motion-reveal-ambient  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Motion kit: Reveal, ArmOnView, Parallax, AmbientVideo, press and scroll-spine helpers
+- paths: src/components/media/reveal.tsx, src/components/media/parallax.tsx, src/components/media/ambient-video.tsx, src/components/media/pattern.tsx, src/styles/globals.css, tests/components/reveal.test.tsx, tests/components/arm-on-view.test.tsx, tests/components/parallax.test.tsx
+- summary: Reveal and ArmOnView share one useArmed hook and never hide content before it reveals; Parallax; AmbientVideo loads only past four gates (reduced motion, saveData, 4g or better, in view; D16); sz-press, sz-spine (scroll-driven fill), sz-anim-rise/fade, a global reduced-motion block; keyframes only inside no-preference media queries with the final state as base.
+- interface: <Reveal/>, <ArmOnView/>, <Parallax/>, <AmbientVideo/>, classes sz-press, sz-spine, sz-anim-*.
+- external: 
+- parameterise: None; keep the never-hide-before-reveal contract.
+- evidence: Three test files; D16 recorded; broadsheet.module.css applies the same rule.
+
+## tcktng / accent-badge-dot  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: AccentBadge and AccentDot
+- paths: src/components/AccentBadge.tsx
+- summary: Small pill badge with three tones (soft, solid, photo) over a shared ACCENT_BADGE_BASE string, plus a pulsing AccentDot (accent-ping keyframe, motion-reduce:hidden). Solid tone uses dark text on orange (.text-on-accent) because white on orange is 2.5:1.
+- interface: <AccentBadge tone='soft'/'solid'/'photo'>, <AccentDot />, ACCENT_BADGE_BASE.
+- external: 
+- parameterise: Rename to Badge, make tone map data-driven (success/warning/danger/info/accent).
+- evidence: Used on event cards, nav and consoles; contrast rule pinned by scripts/test-accent.ts.
+
+## tcktng / smart-image  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: SmartImage (next/image wrapper with host allowlist and fallback)
+- paths: src/components/SmartImage.tsx, src/lib/image-hosts.ts
+- summary: Wraps next/image, sets unoptimized unless canOptimizeImage(src) (allowlist in image-hosts.ts), and swaps to fallbackSrc once on error.
+- interface: <SmartImage src fallbackSrc ...next/image props>; canOptimizeImage(src).
+- external: next/image
+- parameterise: Replace host allowlist; keep the single-shot fallback swap.
+- evidence: Used for every poster and gallery image.
+
+## tcktng / optimistic-toggle-button  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Optimistic toggle button (save / follow)
+- paths: src/components/SaveButton.tsx, src/components/profile/FollowButton.tsx
+- summary: 44px round toggle with optimistic state, revert on failure, 401 redirect to /login?redirect=..., active:scale-90 press feedback.
+- interface: <SaveButton eventId initialSaved />
+- external: fetch API route
+- parameterise: Take endpoint and icon as props.
+- evidence: Heart on every card.
+
+## clinicos / stat-kpi-card-and-sparkline  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: KPI stat card with tone map and sparkline
+- paths: frontend/src/pages/Home.jsx, frontend/src/pages/superadmin/SuperAdminDashboard.jsx, frontend/src/pages/IPD.jsx
+- summary: Card with icon tile, uppercase micro-label, large font-display number, optional delta badge and bottom-aligned recharts AreaChart sparkline (opacity 30/60); tone chosen from colorMap bg-50/text-600/badge triplets.
+- interface: Inline per page.
+- external: recharts, framer-motion, lucide-react
+- parameterise: <StatCard label value delta tone icon trend/> with tone tokens and tabular numerals.
+- evidence: Home.jsx colorMap and delay idx*0.07 stagger; SuperAdminDashboard 6 KPI cards.
+
+## clinicos / faq-accordion  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: FAQ accordion
+- paths: frontend/src/pages/marketing/LandingPage.jsx, frontend/src/pages/marketing/PricingPage.jsx
+- summary: FAQS array rendered as an accordion with AnimatePresence height animation and chevron rotation; the same Q&A content is mirrored in index.html FAQPage JSON-LD.
+- interface: Inline with openIndex state.
+- external: framer-motion, lucide-react
+- parameterise: <Accordion items allowMultiple/> with aria-expanded and optional JSON-LD generator.
+- evidence: Code read in both files.
+
+## cohost / stat-card-grid  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: KPI stat tile grid
+- paths: app/(dashboard)/dashboard/page.tsx, app/(dashboard)/analytics/page.tsx
+- summary: Six-up responsive grid (grid-cols-2 sm:grid-cols-3 lg:grid-cols-6) of bg-white rounded-xl border-gray-100 p-5 shadow-sm tiles with a 9x9 tinted icon tile, text-3xl font-black value, label and optional YoY badge; occupancy colour thresholds at 70 and 40.
+- interface: Inline JSX; props would be {label, value, icon, tint, delta?, href?}
+- external: lucide-react
+- parameterise: Extract <StatCard> and <StatGrid>; fix min width and number wrapping; use tabular-nums (only 9 files do today).
+- evidence: Pattern repeated across dashboard, analytics and admin pages; audit UI-desktop-2 shows tiles squeezed to 157px at 1280px.
+
+## cohost / marketing-sections-kit  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Marketing sections: FAQ, comparison, marquee, pricing, bento
+- paths: app/page.tsx, components/marketing/CommissionCalculator.tsx, components/marketing/BlogImagePlaceholder.tsx
+- summary: Reusable section patterns living inside the landing page: aria-expanded FAQ accordion, scroll-region comparison table with sr-only caption, auto-scrolling testimonial strip with a Pause button and reduced-motion fallback (WCAG 2.2.2), 2-card pricing, bento grid with varied tints, watermark step numerals via CSS attr().
+- interface: Inline JSX today; target props {items}, {rows}, {plans}
+- external: framer-motion
+- parameterise: Move content to arrays and replace stock portraits and unverifiable claims.
+- evidence: Testimonial marquee uses useReducedMotion; FAQ feeds FAQPage JSON-LD. Not yet extracted to components.
+
+## isw / ui-form-controls  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Form controls (Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch)
+- paths: packages/ui/src/components/form.tsx
+- summary: Console-density controls: Input h-9 with 13px text, Label with required asterisk, FieldError and FieldHint helpers, Radix Checkbox and Switch.
+- interface: Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch
+- external: @radix-ui/react-checkbox, @radix-ui/react-switch
+- parameterise: Raise the control border to a 3:1 token before reuse; add a 16px text variant for mobile.
+- evidence: Border uses border-line (#E2DED2) which is 1.35:1 on white, below the 3:1 non-text contrast target; the site's inputCls uses border-ink/30 instead.
+
+## planet-group / neo-editorial-primitives  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: Neo-editorial primitives (button, pill, chip, sticker, badge, panel)
+- paths: apps/site/src/styles/brisk.css, apps/dashboard/src/app/globals.css
+- summary: Hand-written CSS primitives sharing one signature: 2px ink border plus hard offset shadow that 'pops' on hover (translate -1px/-1px, shadow +1px). Button (blue default, ghost, green, yellow, red), filter pill with .active, status chip, rotated sticker label, badge-tag, panel, section head.
+- interface: .b-btn(.ghost/.green/.yellow) .b-pill(.active) .b-chip(.green/.amber/.blue) .b-sticker(.blue/.green/.red) .badge-tag(.gold/.royal) .b-panel .b-section-head; dashboard: .btn(.ghost/.yellow/.green/.red/.sm) .chip(.live/.preview/.draft/.rejected) .panel
+- external: 
+- parameterise: Merge the site and dashboard copies into one package, add real states (focus-visible, active, disabled, loading), size scale (sm/md/lg with 44px touch target), a11y-safe colour pairs (white on #0a84d0 is 4.02:1), remove the !important colour hack, convert to React and Astro components with variant props.
+- evidence: Core of all pages; hover feedback is the only interaction state; no :focus-visible, :active or :disabled styles on the site (dashboard has :disabled only).
+
+## planet-group / copy-link-share-actions  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Copy-link / copy-brief buttons with transient feedback
+- paths: apps/site/src/layouts/Base.astro, apps/site/src/pages/index.astro, apps/site/src/components/RegistryDetail.astro
+- summary: [data-copy-url] buttons copy a URL or HTML badge snippet via navigator.clipboard and swap their label for 1.6-1.8s ('Link Copied', 'Copied Brief', 'Copy Unsupported').
+- interface: button[data-copy-url]
+- external: 
+- parameterise: Toast instead of label swap, aria-live announcement, Web Share API.
+- evidence: Used on guides, profiles, itineraries, shortlist.
+
+## planet-group / admin-ui-primitives  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Admin UI primitives (button, chip, input, table, tabs, log)
+- paths: apps/dashboard/src/app/globals.css, apps/dashboard/src/components/TopBar.tsx
+- summary: Dashboard CSS kit: .btn variants + .sm, status chips (live/preview/draft/rejected), .input/.select (12px radius, 2px ink), yellow-header table, pill tabs, terminal-style .log, media cards, modal. The same visual language as the site in 254 lines.
+- interface: .btn .chip .input .select .panel .kpi .tabs .tab table .log .media-card .modal-*
+- external: 
+- parameterise: Merge with site primitives into one package; React components with variants; table dense mode; label/aria-support.
+- evidence: Screenshot 05; 205 inline style objects supplement it.
+
+## tcktng / dialog-sheet-pattern  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: Bottom-sheet / modal dialog pattern
+- paths: src/app/events/EventFilterSheet.tsx, src/components/CityPicker.tsx, src/app/account/tickets/TicketQRSheet.tsx
+- summary: Reference implementations of the portal dialog: createPortal after mount, backdrop z-[60] rgba(0,0,0,0.6) with 2px blur, panel z-[61] rounded-t-3xl, maxHeight min(85vh, 85dvh), safe-area bottom padding, body scroll lock, focus into panel, Escape to close, Tab trap, focus restored to the trigger, spring (stiffness 320, damping 32). CityPicker centres on sm and up. EventFilterSheet is the most complete (fieldset/legend, aria-pressed chips, count badge, apply/clear).
+- interface: open, onClose, trigger ref, title, children, footer actions.
+- external: motion/react
+- parameterise: Extract one <Dialog> / <Sheet> with the full trap, labelled-by title, and variant='sheet'/'center'; replace native confirm() with a <ConfirmDialog>.
+- evidence: Hand-rolled in 11+ files (CityPicker, EventFilterSheet, TicketQRSheet, Refund/Badge/Transfer/ShareGroup/Resale buttons, SeatPicker, CancelEventButton, PayoutRequestButton, PublishDialog, ShowQrModal, ResultOverlay); this repetition is the strongest signal for a shared Dialog primitive.
+
+## tcktng / menu-popover-dropdown  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: Menu / popover dropdown (menuitemradio pattern)
+- paths: src/components/ThemeSwitcher.tsx, src/components/NotificationBell.tsx, src/components/Header.tsx
+- summary: ThemeSwitcher menu variant is the correct reference (role=menu, menuitemradio, aria-haspopup, Escape, outside click). NotificationBell and the Header mobile menu lack these behaviours and should be rebuilt on it.
+- interface: trigger button + menu items with roving focus.
+- external: 
+- parameterise: Extract <Menu>, <MenuItem>, <Popover> with focus management and Escape/outside-click.
+- evidence: Gaps documented in the Inconsistencies section.
+
+## tcktng / button-system  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Button class system and gradient CTA
+- paths: src/app/organizer/ui.tsx, src/components/HomeHero.tsx, src/app/globals.css
+- summary: BTN, BTN_PRIMARY (bg-brand-500 hover:bg-brand-600), BTN_GHOST and BTN_SMALL (min-h-11 on touch, sm:min-h-9) strings in the organiser kit, plus the hero CTA gradient linear-gradient(135deg,#7c3aed,#9b60fa) that is hand-typed in 75 places. No Button component exists.
+- interface: className strings today; target <Button variant size loading icon>.
+- external: 
+- parameterise: Promote to a <Button> with variants primary/secondary/ghost/danger, sizes, loading state, and the gradient as a token (--gradient-cta).
+- evidence: 75 hand-typed gradients prove the need.
+
+## web-design / accordion-faq-component  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Accordion and FAQ component
+- paths: app.js, websites/brev-theme/js/animations.js, websites/mysore-yoga/app.js, websites/mysore-yoga/styles.css
+- summary: Single-open FAQ accordion with max-height from scrollHeight and an .open class; Mysore 'FAQ vault' variant with sticky two-column editorial layout.
+- interface: DOM: .faq-item with question and answer; class .open toggled by click.
+- external: 
+- parameterise: Rebuild on button aria-expanded/aria-controls and grid-template-rows 0fr to 1fr; honour prefers-reduced-motion.
+- evidence: Three independent JS implementations; no aria-expanded in two of them.
+
+## web-design / modal-dialog-overlay  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Modal and dialog overlay
+- paths: app.js, styles.css, dashboard.html, websites/mysore-yoga/app.js
+- summary: Overlay modal with .active state, ESC and backdrop close, form-group styling, and the Mysore search dialog (role=dialog aria-modal).
+- interface: Classes .modal-overlay(.active); open and close functions; ESC and click-outside listeners.
+- external: 
+- parameterise: Use native dialog or a focus trap; restore focus on close.
+- evidence: Used for lead form, admin site editor and command palette; no focus trap anywhere.
+
+## web-design / motion-rig-lenis-gsap  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Motion rig (Lenis, GSAP, ScrollSmoother, magnetic, cursor, tilt)
+- paths: websites/restaurant-theme/js/animations.js, websites/restaurant-theme/js/navigation.js, websites/demo-site/src/pages/index.astro, websites/brev-theme/js/animations.js, app.js, architecture/reusable_design_blueprints.md
+- summary: Smooth scroll (Lenis 1.0.42 or ScrollSmoother smooth 1.5), GSAP section reveals, magnetic buttons (80px threshold, factor 0.38), quickTo cursor ring (32/56/72px with GO and VIEW labels), 3D tilt (+-8deg), SplitText kinetic type, clip-path curtain transition.
+- interface: Init functions bound on DOMContentLoaded; data hooks on buttons and cards.
+- external: gsap 3.12.5 / ^3.15.0, ScrollTrigger, ScrollSmoother, SplitText, @studio-freight/lenis ^1.0.42
+- parameterise: Single initMotion(config) with reduced-motion and pointer gates; effects opt-in per element.
+- evidence: Three working implementations; no prefers-reduced-motion handling anywhere; GSAP plugins vendored as minified files in restaurant-theme/js.
+
+## clinicos / segmented-tabs-and-filter-pills  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Segmented tab control and filter pills
+- paths: frontend/src/pages/Analytics.jsx, frontend/src/pages/patient/PatientApp.jsx, frontend/src/pages/Billing.jsx, frontend/src/pages/Appointments.jsx
+- summary: Pill container (bg-slate-100 rounded-xl or rounded-2xl p-1) with active tab bg-white shadow-sm, TIME_RANGES pills (7D/30D/90D/1Y, active bg-slate-900 text-white), status filter tabs with count badges. Copy-pasted five times in Analytics alone.
+- interface: Inline JSX per page.
+- external: framer-motion (optional)
+- parameterise: <Segmented options value onChange size/> and <FilterPills/> with keyboard and aria-selected support.
+- evidence: Direct code reads; no role=tablist or arrow-key support.
+
+## clinicos / command-palette-spotlight  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Cmd/Ctrl+K spotlight search modal
+- paths: frontend/src/pages/superadmin/SuperAdminLayout.jsx
+- summary: Global keyboard shortcut opens a centered search modal with debounced cross-tenant query, grouped results and Escape to close; the only keyboard-accessible overlay in the app.
+- interface: Local component inside layout; keydown listener on window.
+- external: lucide-react, useSuperAdmin search hook
+- parameterise: Generic <CommandPalette providers=[{id,label,search,render,onSelect}]/> with arrow-key navigation and recent items.
+- evidence: Code read in SuperAdminLayout.jsx; results are tied to clinic/user entities.
+
+## clinicos / pagination-and-empty-state  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Pagination footer and empty/loading states
+- paths: frontend/src/pages/Patients.jsx, frontend/src/pages/Appointments.jsx, frontend/src/pages/IPD.jsx, frontend/src/pages/Queue.jsx
+- summary: 5-page windowed pagination with prev/next, and centred empty states (icon circle, bold title, helper text; distinct copy for searching vs none yet). About 55 ad-hoc empty states and 191 Loader2 spinners versus roughly one skeleton.
+- interface: Inline JSX.
+- external: lucide-react
+- parameterise: <Pagination page pages onChange/>, <EmptyState icon title hint action/>, <Skeleton rows/> primitives.
+- evidence: Patients.jsx: 'No patients found' vs 'No patients yet' branching; spinner colors vary (blue, sky, indigo, purple).
+
+## clinicos / time-slot-picker  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Time-slot picker with Morning/Afternoon/Evening buckets
+- paths: frontend/src/pages/patient/DoctorDirectory.jsx, frontend/src/pages/patient/ClinicBooking.jsx
+- summary: Slot grid grouped into Morning, Afternoon and Evening tabs (emoji labels), selected-slot highlight and instant-booking drawer; documented in findings.md lesson 29.
+- interface: Inline in InstantBookingDrawer and ClinicBooking.
+- external: date-fns
+- parameterise: <SlotPicker slots value onChange buckets locale/> with configurable bucket boundaries and disabled/booked states.
+- evidence: Same bucketing duplicated in two files.
+
+## cohost / status-banners  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Plan, verify-email and conflict banners
+- paths: components/layout/TrialBanner.tsx, components/layout/VerifyEmailBanner.tsx, components/calendar/ConflictBanner.tsx
+- summary: Full-width status banners above page content: amber/red trial and plan banner driven by planBanner(), a verify-email banner with resend and cooldown that never claims an email was delivered, and a collapsible red conflict banner.
+- interface: <TrialBanner plan trialDaysLeft trialEndsAt/> (server component), <VerifyEmailBanner email linkState/>, <ConflictBanner conflicts/>
+- external: lucide-react
+- parameterise: Generalise to a single <Banner tone title action dismissible> primitive fed by the tone map.
+- evidence: signup-verification-banner.test.ts covers the verify banner wording and cooldown rules.
+
+## cohost / toggle-switch  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Toggle switch (role=switch) with optimistic revert
+- paths: components/settings/NotificationToggles.tsx, components/automations/RecipeCard.tsx
+- summary: 44x24 pill toggle with role=switch and aria-checked; NotificationToggles is the only optimistic update in the app and reverts on a failed save. RecipeCard has a second, separately-styled toggle.
+- interface: <Toggle checked onChange disabled label/> (local to NotificationToggles)
+- external: 
+- parameterise: Extract to components/ui/Switch with label, busy state and error revert hook.
+- evidence: role=switch appears in 2 files; two divergent implementations.
+
+## cohost / copy-button  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Copy-to-clipboard button
+- paths: components/ui/CopyButton.tsx, components/guest/GuestPortal.tsx
+- summary: Default and ghost variants, clipboard API with an execCommand fallback and a 'Copied!' state that resets after 2 seconds. GuestPortal has a separate useCopy hook that also shows an honest failed state.
+- interface: <CopyButton text variant='default'/'ghost'/>; useCopy() inside GuestPortal
+- external: lucide-react
+- parameterise: Add aria-live, use a contrast-safe success colour, merge useCopy into the shared component.
+- evidence: Imported only by OnboardingWizard; GuestPortal re-implements it. Copied state is white on emerald-500 (2.54:1) and has no aria-live.
+
+## cohost / guided-product-tour  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Spotlight product tour
+- paths: components/onboarding/DashboardTour.tsx, components/onboarding/TourCallout.tsx, components/onboarding/tour-steps.ts, components/onboarding/tour-placement.ts
+- summary: Measured spotlight ring plus callout card with pure placement maths (tour-placement.ts), step data in tour-steps.ts, dialog semantics via useDialog. Hard-codes #E8441A and #d63c16.
+- interface: <DashboardTour/>; placeTourCard({...}) -> {left, top} with types TourBox, TourAnchor, TourPlacement in tour-placement.ts
+- external: framer-motion
+- parameterise: Step list, selectors, accent colour variable.
+- evidence: signup-tour.test.ts covers placement and steps.
+
+## cohost / embed-booking-widget  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Embeddable booking button and iframe page
+- paths: public/embed/booking-button.js, app/embed/booking/[propertyId]/page.tsx, app/embed/layout.tsx, app/embed/not-found.tsx
+- summary: Drop-in script that renders a floating pill button (data-color default #E8441A, data-label 'Book Now') and opens the booking page in an iframe, with frame-ancestors opened for embeds in next.config.js.
+- interface: <script src data-property data-color data-label>
+- external: 
+- parameterise: Endpoint path, default colour, label, position.
+- evidence: Read from source (script, embed layout, EmbedBookingClient uses DateRangePicker); not exercised in the scratch dev server. frame-ancestors is relaxed for embeds in next.config.js.
+
+## cohost / photo-lightbox  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Photo lightbox dialog
+- paths: components/properties/DirectBookingPage.tsx
+- summary: PhotoLightbox inside DirectBookingPage with prev/next, close and keyboard handling written by hand rather than with useDialog.
+- interface: PhotoLightbox (local to DirectBookingPage): photos, index, onClose
+- external: next/image
+- parameterise: Rebuild on useDialog; add swipe and preloading.
+- evidence: Part of the public page that carries wiring tests.
+
+## content-machine / cm-calendar-suite  [experience]  reuse=3 maturity=4 coupling=medium effort=L
+- name: Content calendar (month, week, list, queue, plan)
+- paths: dashboard/src/pages/calendar/
+- summary: Month, week, list, queue and plan views with dnd-kit drag between days, dashed idea chips, group-by-idea, '+N more' popover, status silhouettes for colour-blind users at narrow widths, and add-concept actions.
+- interface: 
+- external: @dnd-kit/core, @dnd-kit/sortable, date-fns
+- parameterise: Item renderer, status map, zone provider, drag handlers.
+- evidence: MonthView, WeekView, CalendarItem read; ties to job/idea model and brand zone.
+
+## evntx / diff-table  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Version diff table
+- paths: packages/ui/src/components/diff-table.tsx
+- summary: Before-to-after comparison table with N/M/R gutter letters, struck-through old values, v-to-v header and a total row; works for any versioned line-item document.
+- interface: DiffTable({rows,columns,from,to})
+- external: 
+- parameterise: Column definitions and value formatters.
+- evidence: 262 lines; used in estimate compare dialog and portal change orders.
+
+## evntx / money-components  [experience]  reuse=3 maturity=4 coupling=high effort=M
+- name: Money display, money strip and tax trace
+- paths: packages/ui/src/components/money.tsx, packages/ui/src/components/money-strip.tsx, packages/ui/src/components/tax-trace.tsx, packages/ui/src/lib/trace.ts
+- summary: Money renders integer paise with Indian grouping, compact L/Cr, true minus and ink-3 decimals; MoneyStrip is a seven-number event money chain (625 lines); TaxTrace shows GST/TDS working.
+- interface: Money({paise,compact,tone,wholeRupees}), MoneyStrip({layout}), TaxTrace
+- external: 
+- parameterise: Keep Money in core; make MoneyStrip and TaxTrace an optional ledger pack with currency and locale injected.
+- evidence: status-trace.test.ts covers trace; used on every money screen.
+
+## getfit / qr-code-and-scanner  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Server-drawn SVG QR code and BarcodeDetector scanner
+- paths: src/components/door/QrCode.tsx, src/components/kiosk/QrScanner.tsx
+- summary: QR rendered as inline SVG (printable, no canvas) and a tablet camera scanner built on the browser BarcodeDetector API (no polyfill, so unsupported browsers need another path).
+- interface: 
+- external: 
+- parameterise: None.
+- evidence: 
+
+## gmblr / speech-and-preferences-kit  [platform]  reuse=3 maturity=4 coupling=low effort=S
+- name: Browser speech synthesis helper and safe preference storage
+- paths: src/speech.ts, src/speech.test.ts, src/preferences.ts
+- summary: planSpeech(language, english, kannada?) chooses text and BCP-47 lang and reports englishFallback when no reviewed translation exists; speakText cancels the previous utterance with a token, waits for voices (voiceschanged with 2 s timeout), never gives English words to a Kannada voice, returns spoken/unavailable/no-voice, rate 0.9, ignores 'canceled'/'interrupted' errors; stopSpeech. savedPreferences(read) reads localStorage defensively (blocked storage returns defaults, JSON or raw value). Voice output is always the same typed payload shown on screen.
+- interface: planSpeech, speakText(text, lang, onSpeaking, onError), stopSpeech, hasKannadaScript, isSpeechFailure, savedPreferences(read).
+- external: window.speechSynthesis, localStorage
+- parameterise: Language list and script regexes, storage keys (gmblr-language, gmblr-large), rate; add i18n lookup.
+- evidence: src/speech.test.ts (9 tests); verify-browser.mjs covers speech and focus behaviour; no real-device speech test.
+
+## harness / status-vocabulary  [experience]  reuse=3 maturity=4 coupling=high effort=M
+- name: Status vocabulary (LED, pills, priority, confidence, tags)
+- paths: src/components/ui/Status.tsx, src/components/ui/Identity.tsx, src/lib/labels.ts
+- summary: Square LED (running glows, needs-you breathes), StatusPill for task/job kinds, P0-P4 PriorityTag, ConfidenceBadge (live/high/estimated/stale/unknown readable in grayscale), Badge, Tag (pixel, dashed), plus provider/district/project identity tags and tone maps.
+- interface: Led, StatusPill, PriorityTag, ConfidenceBadge, Badge, Tag, ProviderBadge, DistrictTag, ProjectTag; TONE_VAR
+- external: 
+- parameterise: Generic Led/Badge/Tag/ConfidenceBadge are portable; StatusPill kinds and identity tags are domain.
+- evidence: styleguide screenshots shots/sg-status-dark.png; label dictionaries centralised
+
+## harness / gallery-justified-virtual-grid  [experience]  reuse=3 maturity=4 coupling=medium effort=M
+- name: Justified gallery with scroll window
+- paths: src/features/gallery/justified.ts, src/features/gallery/useScrollWindow.ts, src/features/gallery/Gallery.tsx, src/features/gallery/Tile.tsx, tests/pages/justified.test.ts, tests/pages/gallery-model.test.ts
+- summary: Justified-row layout algorithm, virtual scroll window hook, tiles with placeholder visuals and thumbnail drain.
+- interface: justified(), useScrollWindow(), Gallery
+- external: 
+- parameterise: Generic once the item type is abstracted.
+- evidence: justified and gallery model tests
+
+## isw / ui-kanban-board  [experience]  reuse=4 maturity=3 coupling=low effort=M
+- name: Kanban primitives (board, column, card)
+- paths: packages/ui/src/components/kanban.tsx
+- summary: Horizontal board with ResizeObserver edge fades, columns with drop highlight, count-flash and role=group aria-label, draggable cards that also open on Enter/Space. Drag-drop is mouse only; keyboard users can open but not move a card.
+- interface: KanbanBoard, KanbanColumn, KanbanCard
+- external: HTML5 drag events (no dnd library)
+- parameterise: Add a keyboard 'move to stage' menu to meet WCAG 2.1.1 for drag operations.
+- evidence: Drives the sponsorship pipeline; no keyboard move path.
+
+## isw / sticky-mobile-cta-bars  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Sticky mobile CTA bars (join bar, ticket bar)
+- paths: apps/club/src/components/home/join-bar.tsx, apps/site/src/components/microsite/blocks.tsx
+- summary: Phone-only bottom bars that hide over the hero, final CTA and footer via IntersectionObserver, respect safe-area inset, and set visibility:hidden when hidden so they leave the tab order.
+- interface: <JoinBar priceLabel/>, <StickyTicketBar city dates from href label/>
+- external: IntersectionObserver
+- parameterise: Label, href and hide-targets.
+- evidence: Landing-page e2e in apps/club/e2e/landing-page.spec.ts.
+
+## nitksaa / ui-radix-wrappers-switch-progress-tabs-tooltip-popover  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Radix wrappers: Switch, Progress, Tooltip, Popover, Separator (Tabs and Select unused)
+- paths: src/components/ui/misc.tsx, src/components/ui/select.tsx
+- summary: Thin styled wrappers over Radix: Switch h-5 w-9, Progress with tones brand/success/warning/danger (duration-300), Tooltip that also opens on focus (delay 200), Popover w-72, Separator, plus Tabs and a Radix Select that have zero call sites because the app hand-builds link tab bars and uses native selects.
+- interface: Switch, Progress(tone), Tooltip/TooltipProvider, Popover, Separator, Tabs*, Select*
+- external: @radix-ui/react-switch, @radix-ui/react-progress, @radix-ui/react-tooltip, @radix-ui/react-popover, @radix-ui/react-tabs, @radix-ui/react-select, @radix-ui/react-separator
+- parameterise: Ship Switch/Progress/Tooltip/Popover; treat Tabs/Select as untested and exercise them in the Foundry gallery before trusting.
+- evidence: Progress 11 uses, Switch 7, Popover 4, Tooltip 4; Tabs and Radix Select 0 uses
+
+## nitksaa / ui-dropdown-menu  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Dropdown menu (Radix)
+- paths: src/components/ui/dropdown-menu.tsx
+- summary: Radix dropdown with Item (tone danger), CheckboxItem, Label, Separator and Sub* parts; used by the user menu and the roster export menu.
+- interface: DropdownMenu, DropdownMenuItem tone, CheckboxItem, Sub*
+- external: @radix-ui/react-dropdown-menu
+- parameterise: 
+- evidence: 
+
+## nitksaa / ui-table-primitives  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Table primitives and sortable header links
+- paths: src/components/ui/table.tsx, src/components/roster/roster-table.tsx
+- summary: Table, THead, TBody, TRow (interactive variant) and TableWrap at text-[0.8125rem] with px-3 py-2 cells, plus a server-rendered sort header made of links. No sticky header, virtualization, column resize, selection or density toggle; some dashboard table cells truncate at 1440px.
+- interface: <TableWrap><Table><THead/><TBody><TRow interactive/>
+- external: 
+- parameterise: Add sticky header, row selection and a density prop before it can stand in for a data-grid.
+- evidence: 34 Table uses
+
+## nitksaa / keyboard-shortcuts-registry-and-dialog  [experience]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Shortcut registry with visible alternatives and help dialog
+- paths: src/components/app-shell/shortcuts-dialog.tsx, src/components/queue/shortcuts.ts, src/components/app-shell/app-shell.tsx
+- summary: Shortcuts are declared as {keys, what, alsoAt} so the help dialog can print where each is also reachable by mouse; handlers ignore keystrokes while typing; ? opens the dialog; a/r/i/p in the queue use aria-keyshortcuts plus a visible kbd hint strip. Rule: no shortcut-only functionality.
+- interface: SHORTCUTS: {keys, what, alsoAt}[]; aria-keyshortcuts on buttons
+- external: 
+- parameterise: Lift the global handler into a useShortcuts(registry) hook.
+- evidence: tests/unit/queue/review-actions.test.tsx; docs/ACCESSIBILITY.md reports a 198-keystroke keyboard-only journey with 0 pointer events (tests/a11y/keyboard.spec.ts)
+
+## nitksaa / link-tab-bars-and-segmented-controls  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Link-based tab bars and segmented controls
+- paths: src/components/queue/queue-tabs.tsx, src/components/merge-review/queue-tabs.tsx, src/components/settings/settings-tabs.tsx, src/app/(app)/users/users-tabs.tsx, src/components/coverage/controls.tsx
+- summary: Five hand-built tab bars that are plain <Link>s with aria-current and URL-as-state (queue tabs add a mask-image fade for horizontal scroll; coverage has ViewTabs and MeasureTabs as segmented controls). Works without JS and every tab is an address.
+- interface: <LinkTabs items activeHref/> (to be extracted)
+- external: 
+- parameterise: Extract one LinkTabs component with scrollable and segmented variants.
+- evidence: 5 copies; Radix Tabs wrapper unused
+
+## nitksaa / pager-link-based  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Link-based pager
+- paths: src/components/queue/pager.tsx, src/components/roster/pager.tsx, src/components/assets/pager.tsx, src/components/imports/pager.tsx, src/components/merge-review/pager.tsx
+- summary: Server-friendly previous/next pager with page counts, copied five times (assets, imports, merge-review, queue, roster). Pure links so pagination state lives in the URL.
+- interface: <Pager page pageSize total hrefFor/>
+- external: 
+- parameterise: Extract once; take a hrefFor callback.
+- evidence: 5 copies
+
+## nitksaa / copy-to-clipboard-controls  [experience]  reuse=3 maturity=4 coupling=low effort=S
+- name: Copy-to-clipboard with textarea and manual-select fallbacks
+- paths: src/components/batches/copy-link.tsx, src/components/assets/copy-url.tsx
+- summary: Copy button that tries navigator.clipboard, then a hidden textarea execCommand fallback, then selects the text for manual copy, announcing the result in an aria-live region.
+- interface: <CopyLink value label/>
+- external: 
+- parameterise: 
+- evidence: 
+
+## nitksaa / review-action-bar-and-decision-dialogs  [experience]  reuse=3 maturity=4 coupling=high effort=L
+- name: Review action bar with decision dialogs
+- paths: src/components/queue/action-bar.tsx, src/components/merge-review/decision-bar.tsx, src/components/queue/use-action.ts
+- summary: Sticky bottom action bar (Approve, Reject, Request info, Publish, Archive, Reopen) where each action opens a dialog that names the recipient and the reference, states 'This cannot be unsent', and runs refusal logic before any round trip with a field-level error. Shortcuts a/r/i/p with a visible hint strip. Roughly 700 and 473 lines; the pattern is gold, the code is domain-bound.
+- interface: 
+- external: 
+- parameterise: Extract the confirm-dialog shell (names target, irreversible warning, field error from ActionResult) and leave domain actions behind.
+- evidence: tests/unit/queue/review-actions.test.tsx, tests/unit/merge-review/screen.test.tsx
+
+## picasso / disclosure-and-tabs  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Tabs, Accordion, Collapsible
+- paths: src/components/ui/tabs.tsx, src/components/ui/accordion.tsx, src/components/ui/collapsible.tsx
+- summary: Thin Radix wrappers; Tabs has line and enclosed variants with icon and badge slots.
+- interface: Tabs(variant), TabsList, TabsTrigger(icon, badge), Accordion, Collapsible
+- external: @radix-ui/react-tabs, @radix-ui/react-accordion, @radix-ui/react-collapsible
+- parameterise: 
+- evidence: Used across surfaces; no dedicated tests.
+
+## picasso / honest-status-patterns  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Honest-state status components
+- paths: src/components/job/live-cost.tsx, src/components/shell/inference-pill.tsx, src/components/shell/inference-status.ts, src/components/shell/cap-readout.ts, tests/unit/shell/cap-readout.test.ts
+- summary: Patterns that refuse to fake certainty: live cost with no invented ETA, a status pill whose popover says what is switched off and what still works, and a cap readout that shows a sentence instead of an empty bar when the month has no spend.
+- interface: InferencePill(status), inferenceStatusFrom(switches), capReadout(input), monthLabel
+- external: 
+- parameterise: Replace inference/cap nouns and the STILL_WORKS list; cap-readout uses an English MONTH_NAMES array.
+- evidence: 8 cap-readout tests; pattern documented in code comments.
+
+## planet-group / prose-markdown-article-styles  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Prose styles for rendered Markdown
+- paths: apps/site/src/styles/brisk.css, apps/site/src/lib/city.ts
+- summary: Typography for long-form HTML: 1.05rem base, bordered rounded tables with yellow-tint header, bordered images, h2/h3 scale; pipeline gray-matter + marked in guides().
+- interface: .b-prose; guides(): Guide[] {html,words,...}
+- external: marked ^14, gray-matter ^4
+- parameterise: Add code block, blockquote, list, callout styles; sanitise; table overflow scroll on mobile.
+- evidence: Guides include comparison tables that rely on these styles.
+
+## planet-group / cover-story-with-side-stack  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Cover story hero with curator side stack
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: 1.6fr/1fr grid: large cover card (350px image, gradient scrim, yellow flagship badge, meta row, display title, excerpt, CTAs) beside a bordered list of 6 thumbnail + category + title rows with count pill.
+- interface: .cover-story-card + .editor-side-stack
+- external: 
+- parameterise: Props-driven; single h1 rule (the cover title is the page h1).
+- evidence: Screenshot 01.
+
+## planet-group / icon-hub-card-grid  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Colour-coded icon hub cards
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: Four-up grid (2 at 1100px, 1 at 600px) of cards with a tinted 44px icon tile, uppercase status badge, title, muted description and bold link; colour class chooses tint.
+- interface: .pm-hub-grid > a.pm-hub-card.hub-(yellow/red/blue/green)
+- external: 
+- parameterise: Accept any icon set (inline SVG today), colour as prop.
+- evidence: Screenshot 01.
+
+## planet-group / photo-overlay-card-grid  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Photo cards with gradient overlay (pillar, filmstrip, ranked)
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: Full-bleed image cards with bottom gradient and text overlay: pillar hubs (auto-fit 260px), dark '35mm' filmstrip section with location badge and caption, and ranked trending thumbs with 01-04 numerals.
+- interface: .pm-pillar-card, .filmstrip-card, .trending-ranked-item
+- external: 
+- parameterise: Single card with overlay variant; lazy + sized images.
+- evidence: Home page; text-on-image contrast relies on a 0.88-0.96 alpha scrim.
+
+## planet-group / shortlist-bookmarks  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Saved shortlist (bookmark) with modal and brief export
+- paths: apps/site/src/layouts/Base.astro, apps/site/src/components/RegistryDetail.astro
+- summary: Header pill with live count, toggle buttons on every profile and guide, modal listing saved items with remove, Copy Brief for WhatsApp and Clear; per-city localStorage and a window.PlanetShortlist API.
+- interface: window.PlanetShortlist.toggle({url,title,type}); [data-shortlist-btn]
+- external: 
+- parameterise: Escape output (textContent), cross-tab sync via storage event, sync to account.
+- evidence: Works on built site; renders list with innerHTML from stored title/url (XSS-prone if storage is tampered).
+
+## planet-group / reading-progress-bar  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Reading progress bar
+- paths: apps/site/src/layouts/Base.astro
+- summary: Fixed 3px blue bar whose width tracks scroll percentage; aria-hidden; passive scroll listener.
+- interface: #b-read-progress
+- external: 
+- parameterise: Use scroll-timeline where supported, honour reduced motion, token colour.
+- evidence: Every page.
+
+## planet-group / city-map-leaflet-explorer  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Leaflet map explorer with filter pills and synced list
+- paths: apps/site/src/pages/map/index.astro
+- summary: Map page: Leaflet 1.9.4 with CARTO Voyager tiles, colour-coded circle markers (hubs #0a84d0, events #f50a0a, tech #0bc5a5, culture #ffa90f), filter pills, search box, scrolling pin list that flies to marker and opens popup, deterministic FNV-style offsets when coordinates are missing.
+- interface: pins: {id,group,badge,title,subtitle,href,lat,lng}
+- external: leaflet 1.9.4 (unpkg CDN, no SRI), CARTO basemap tiles
+- parameterise: Real coordinates only, SRI/self-host Leaflet, escape popup HTML, marker clustering, keyboard access to pins.
+- evidence: Built for 6 cities; markers for registries are synthetic (hash offsets), not real addresses.
+
+## planet-group / terminal-log-panel  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Terminal-style log panel
+- paths: apps/dashboard/src/app/globals.css, apps/dashboard/src/components/CityDetailClient.tsx
+- summary: Dark mono pre block (max 260px, scroll) used for operation output; timestamp + action header; Clear button.
+- interface: .log
+- external: 
+- parameterise: ANSI colour, copy button, streaming via SSE, aria-live=polite.
+- evidence: Used in 3 screens.
+
+## stridez / ui-table-primitive  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Accessible table primitive
+- paths: src/components/ui/table.tsx
+- summary: Table, THead, TBody, TFoot, TR, TH, TD with a required caption, a focusable horizontally scrolling container, numeric columns on tabular figures, and a density prop (note: compact only shrinks text).
+- interface: Table({caption,density}), TH({scope,numeric}), TD({numeric}).
+- external: 
+- parameterise: Add sorting, sticky header and column visibility if the next app needs a data grid.
+- evidence: Used across race card, results, ops; axe e2e covers it.
+
+## tcktng / brand-logo-themeable-svg  [experience]  reuse=3 maturity=4 coupling=high effort=S
+- name: Themeable inline-SVG brand logo
+- paths: src/lib/brand-logo.ts, src/components/BrandLogo.tsx
+- summary: Inline SVG (viewBox '24 12 686 356') whose word and dot colours come from CSS variables --logo-word and --logo-dot, so one asset serves dark and light themes; BRAND_ORANGE and BRAND_GREY exported for OG images.
+- interface: <BrandLogo />, BRAND_ORANGE, BRAND_GREY, logo path constants.
+- external: 
+- parameterise: Replace path data and the two colour variables; the pattern (CSS-variable fills) is the reusable part.
+- evidence: Used in header, footer, OG route.
+
+## tcktng / skeleton-loading-patterns  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Skeleton and loading.tsx patterns
+- paths: src/app/organizer/Skeleton.tsx, src/app/(home)/loading.tsx, src/app/events/(browse)/loading.tsx
+- summary: ConsoleSkeleton with animate-pulse, motion-reduce:animate-none, role=status and aria-label=Loading; per-route loading.tsx files shaped like the final layout using bg-white/6 and bg-white/8 blocks.
+- interface: <ConsoleSkeleton />; loading.tsx convention.
+- external: 
+- parameterise: Create <Skeleton> primitive with shape props; use token colour instead of white alpha.
+- evidence: Many per-route loading.tsx files.
+
+## tcktng / status-verdict-overlay  [experience]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Full-screen verdict overlay (admit / warn / deny)
+- paths: src/app/organizer/events/[id]/checkin/ResultOverlay.tsx, src/lib/door-result.ts
+- summary: Full-screen result with colour (#047857 admit, #b45309 warn, #b91c1c deny, white text), a glyph (check / ! / X) and a word so it never relies on colour; 12 ms entrance; auto-dismiss with a draining bar (holdMs); focus on primary button; Escape.
+- interface: <ResultOverlay result onDismiss holdMs />, OverlayResult type.
+- external: 
+- parameterise: Generalise THEME map to success/warning/danger and make the primary action a prop.
+- evidence: Used at doors in production; verdict logic in door-result.ts is covered by scripts/test-door-logic.ts (pure, no DB, no browser).
+
+## tcktng / combobox-search-bar  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: ARIA combobox search bar with recents
+- paths: src/components/SearchBar.tsx
+- summary: Proper ARIA 1.2 combobox (role=combobox, aria-expanded, aria-controls, aria-autocomplete=list, aria-activedescendant, listbox/option), 220 ms debounce, recent searches in localStorage (max 5), trending list. Uses an emoji category map that contradicts the no-emoji rule.
+- interface: <SearchBar />; /api/search contract.
+- external: localStorage
+- parameterise: Inject fetcher, result renderer and recents key.
+- evidence: Primary search entry on every page.
+
+## tcktng / quantity-stepper  [experience]  reuse=3 maturity=4 coupling=low effort=S
+- name: Quantity stepper with live count
+- paths: src/app/events/[slug]/TicketSelector.tsx
+- summary: 44px round minus/plus buttons with specific aria-labels ('Add one {name} ticket'), aria-live=polite count, max = min(10, remaining), fill bar and fee note.
+- interface: inline in TicketSelector (719 lines); extract <Stepper value min max onChange label>.
+- external: 
+- parameterise: Extract as a standalone component.
+- evidence: Core of the buy flow.
+
+## tcktng / poster-event-card  [experience]  reuse=3 maturity=4 coupling=high effort=M
+- name: 2:3 poster card (EventCard and PosterCard)
+- paths: src/app/events/EventCard.tsx, src/components/HomeEventSections.tsx
+- summary: Poster-ratio card with category chip, status badges (Sold Out, N left, Almost full, Today, Tomorrow), price in accent, going count, and a 2px capacity bar (>=80% amber). PosterCard adds spring hover (y -6, scale 1.015). Duplicated with different helper copies.
+- interface: <EventCard event />, <PosterCard />.
+- external: SmartImage
+- parameterise: Generalise to <MediaCard> with badge slots, price slot and progress slot.
+- evidence: Primary browse surface.
+
+## web-design / lightbox-gallery-with-filter-pills  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Lightbox gallery with filter pills and compare tabs
+- paths: websites/prettyumakeovers/assets/js/main.js, websites/prettyumakeovers/assets/css/style.css, websites/prettyumakeovers/portfolio.html
+- summary: Portfolio filter pills (opacity and scale transition), lightbox with prev, next, ESC and arrow keys, HD versus Airbrush compare tab switcher.
+- interface: Classes .filter-pill, .lightbox-modal, data attributes for category; JS init on DOMContentLoaded.
+- external: 
+- parameterise: Add focus trap, swipe, lazy loading and reduced-motion.
+- evidence: 290-line main.js and 551-line style.css in a deployed static site.
+
+## web-design / marquee-countdown-progress-widgets  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Marquee, countdown and progress widgets
+- paths: websites/prettyumakeovers/assets/css/style.css, websites/brev-theme/src/input.css, global-alumni-convention-2026.html, app.js, websites/mysore-yoga/app.js
+- summary: Straight marquee (35s, pause on hover), slanted ribbon marquee (rotate -1.5deg, 25s), countdown hero card, reading progress bar (#readingProgressBar), scroll progress bar, pulsing status dot.
+- interface: Classes .marquee-container, .countdown, #readingProgressBar.
+- external: 
+- parameterise: Countdown takes a target ISO date; reduced-motion pauses marquees.
+- evidence: Small, self-contained CSS and JS pieces; root app.js countdown is a fake 24h loop.
+
+## web-design / scroll-snap-carousel-testimonials  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Scroll-snap carousel and testimonial slider
+- paths: index.html, app.js, websites/HOR/assets/theme.js
+- summary: CSS scroll-snap carousel with 320px cards and 46px prev/next buttons, JS testimonial slider, HOR hero fade slider.
+- interface: Container with overflow-x scroll-snap; button handlers scroll by card width.
+- external: 
+- parameterise: Dots, keyboard support, aria roles for carousel.
+- evidence: Live in the Investoday page; root app.js slider is orphaned.
+
+## web-design / budget-currency-calculator  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Budget and multi-currency calculator
+- paths: websites/mysore-yoga/gokulam-budget-cost-of-living-calculator.html, websites/mysore-yoga/app.js, findings.md
+- summary: Tier-button calculator with CURRENCY_RATES conversion, formatted totals and GA4 events (budget_calculator_*, gokulam_budget_tier_select); grid overflow fix documented (min-width:0, ellipsis, collapse to 1fr at 640px).
+- interface: Tier selection; currency dropdown; computed totals.
+- external: 
+- parameterise: Rates and line items from config or API.
+- evidence: Live page; HOR theme.js has a parallel currencyRates for INR, USD, GBP, EUR, AED.
+
+## clinicos / status-badge-system  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Status badge / chip system
+- paths: frontend/src/pages/Appointments.jsx, frontend/src/pages/QueueBoard.jsx, frontend/src/pages/Billing.jsx, frontend/src/pages/Home.jsx, frontend/src/pages/Patients.jsx, frontend/src/pages/IPD.jsx, frontend/src/pages/superadmin/SuperAdminClinics.jsx
+- summary: At least six independent implementations of colored status pills (STATUS_CONFIG maps, getStatusConfig, getStatusBadge switch, GENDER_COLORS, colorMap) with consistent visual recipe (bg-50 text-700 ring/border-200, rounded-full, text-[10px] uppercase) but mismatched vocabularies.
+- interface: No shared component; each page defines its own map.
+- external: 
+- parameterise: One <StatusBadge tone label dot/> with semantic tones (neutral, info, success, warning, danger, accent) and a per-domain status-to-tone map.
+- evidence: Counted by reading each file; Home.jsx renders queue statuses with an appointment map (bug). Chart status hex map in Analytics.jsx gives the canonical tone-to-hex pairing.
+
+## clinicos / modal-drawer-bottom-sheet  [experience]  reuse=5 maturity=2 coupling=low effort=M
+- name: Modal, drawer and bottom-sheet overlays
+- paths: frontend/src/components/CSVImportWizard.jsx, frontend/src/pages/Encounter.jsx, frontend/src/pages/IPD.jsx, frontend/src/pages/Settings.jsx, frontend/src/pages/patient/PatientApp.jsx, frontend/src/pages/superadmin/SuperAdminClinics.jsx
+- summary: About 64 hand-rolled fixed inset-0 overlays (centered dialogs, right-hand drawers in Encounter, bottom sheets items-end sm:items-center rounded-t-3xl in PatientApp) animated with AnimatePresence. Visual language is consistent (backdrop blur, rounded-2xl/3xl, shadow-2xl) but none has role=dialog, focus trap or Escape handling.
+- interface: Inline JSX; no shared component.
+- external: framer-motion
+- parameterise: Single <Overlay variant='dialog/drawer/sheet'> with portal, focus trap, Escape, scroll lock, aria-modal and size tokens.
+- evidence: Grep: 64 fixed inset-0, 0 role=dialog, 0 aria-modal, 1 Escape handler app-wide (SuperAdminLayout).
+
+## planet-group / modal-dialog-primitive  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Modal / dialog shell
+- paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro, apps/dashboard/src/app/globals.css, apps/dashboard/src/components/cms/ItemModal.tsx
+- summary: Site .b-modal (fixed scrim rgba(16,17,20,.56), 680px card, yellow-tint head with 'Esc' pill, scroll list) used for search, network switcher and shortlist; dashboard .modal-backdrop/.modal-card (860px) for the editor.
+- interface: .b-modal[hidden] > .b-modal-card > .b-modal-head + body; .modal-backdrop > .panel.modal-card
+- external: 
+- parameterise: Rebuild on <dialog> or Radix Dialog: focus trap, aria-labelledby, Esc, scroll lock, return focus, size variants, drawer variant for mobile.
+- evidence: Only the search modal handles Escape; the network and shortlist modals show an 'Esc' button but ignore the key; none trap focus or restore it; dashboard modal has no role=dialog.
+
+## clinicos / progress-ring-and-score-bar  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Progress ring and score bar
+- paths: frontend/src/pages/patient/PatientApp.jsx, frontend/src/pages/superadmin/SuperAdminDashboard.jsx
+- summary: Zero-dependency SVG adherence ring (r=28, circumference 175.9, stroke-dashoffset animation) and a Platform Health Index score bar; findings.md lessons favor SVG-only visuals.
+- interface: Inline SVG with computed dashoffset.
+- external: 
+- parameterise: <ProgressRing value size stroke tone label/> and <ScoreBar value thresholds/>.
+- evidence: Code read; constants verified.
+
+## clinicos / resource-occupancy-grid  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Resource occupancy grid (ward bed map)
+- paths: frontend/src/pages/IPD.jsx
+- summary: Responsive grid (grid-cols-2 sm:grid-cols-4 lg:grid-cols-6) of tiles with available, occupied and maintenance states shown by colour dots and hover overlay actions; reusable for rooms, tables, seats or desks.
+- interface: Inline in IPD map tab.
+- external: lucide-react
+- parameterise: <ResourceGrid items states renderActions/> with touch-visible actions.
+- evidence: Code read; overlay actions are hover-only.
+
+## clinicos / phone-chat-mockup  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Phone-frame chat mockup (WhatsApp style)
+- paths: frontend/src/pages/patient/WhatsAppDemo.jsx
+- summary: max-w-[400px] h-[800px] rounded-[3rem] border-[8px] device frame with #008069 header, #e5ddd5 background, #d9fdd3 outgoing bubbles, #53bdeb ticks and a scripted typing sequence; a trust-building product-demo widget (findings.md lesson 30).
+- interface: Page component with scripted messages array.
+- external: framer-motion
+- parameterise: <PhoneMockup><ChatThread script/></PhoneMockup> with brand colors and message script as props.
+- evidence: Hex palette read from the file.
+
+## cohost / goal-progress-widgets  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Revenue goal, setup checklist and progress widgets
+- paths: components/dashboard/RevenueGoal.tsx, app/(dashboard)/dashboard/page.tsx, app/(dashboard)/billing/page.tsx
+- summary: RevenueGoal (role=progressbar with on-track logic), setup checklist with progress bar, and the billing trial countdown ring.
+- interface: <RevenueGoal goal actual monthLabel dayOfMonth daysInMonth/>
+- external: 
+- parameterise: Currency formatter, target period, thresholds.
+- evidence: Audit REV-dashboard-analytics-honesty-14 says What's New overclaims the goal tracker.
+
+## cohost / week-strip-smart-cards  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Week strip and dismissible suggestion cards
+- paths: components/dashboard/WeekStrip.tsx, components/dashboard/SmartActionCards.tsx
+- summary: A 7-day strip of check-in/out dots with aria-labelled day buttons, and dismissible suggestion cards whose dismissals persist in guarded localStorage with key pruning.
+- interface: <WeekStrip days/>, <SmartActionCards cards/>
+- external: lucide-react
+- parameterise: Generic event type and card schema.
+- evidence: Audit REV-dashboard-analytics-honesty-5 (cards hard to read and dismiss on phones); enquiries counted as departures (D6).
+
+## cohost / calendar-month-grid  [experience]  reuse=3 maturity=3 coupling=high effort=L
+- name: Calendar month grid with booking drawer
+- paths: components/calendar/CalendarView.tsx, components/calendar/BookingDrawer.tsx, components/calendar/NewBookingModal.tsx, components/calendar/BlockDatesButton.tsx, components/calendar/GapAlerts.tsx, components/calendar/CalendarSyncStatus.tsx
+- summary: Month grid with per-property colour chips, hatched unavailable days, conflict ring and '+N more' overflow, plus a side drawer and modals. Today is marked bg-blue-600 (not brand) and prev/next are text arrows without aria-labels.
+- interface: <CalendarView bookings properties blockedRanges conflictIds todayIso/>
+- external: 
+- parameterise: Event model, colour source, week start, locale.
+- evidence: Core screen; audit UI-desktop-19 (drawer not an accessible dialog), UI-mobile-23 (div date cells).
+
+## content-machine / cm-layer-editor  [experience]  reuse=3 maturity=3 coupling=high effort=L
+- name: Canvas layer editor
+- paths: dashboard/src/pages/layers/, dashboard/src/styles/layers.css
+- summary: Full-screen design editor with a pure geometry/snap/align/history model (about 780 lines), pointer-gesture canvas with smart guides, marquee, pinch/zoom, Alt free-place, layer list, inspector, check chip, AI job overlay, and bottom-sheet panels on phones.
+- interface: 
+- external: 
+- parameterise: Layer document format (cm.layers) and server renderer.
+- evidence: model.js and LayerCanvas.jsx headers read; no JS unit tests found in dashboard/.
+
+## content-machine / cm-responsive-table-cards  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Tables that collapse to cards
+- paths: dashboard/src/styles/components.css, dashboard/src/styles/pages.css
+- summary: .table and .table-wrap plus plan-table (cards at 720px) and channels table (cards at 640px via grid-template-areas); a pattern to turn into a real DataTable primitive.
+- interface: 
+- external: 
+- parameterise: Column spec to grid areas.
+- evidence: CSS read; tables are hand-written per page, no shared component.
+
+## evntx / kanban-board  [experience]  reuse=3 maturity=3 coupling=high effort=M
+- name: Pipeline kanban board
+- paths: apps/web/src/app/(app)/pipeline/_components/pipeline-board.tsx
+- summary: dnd-kit board with pointer and keyboard sensors, drag overlay, six stages with parked column, list/board toggle, stale-in-stage cues and a detail sheet; stage logic and actions are domain-bound.
+- interface: PipelineBoard({opportunities})
+- external: @dnd-kit/core
+- parameterise: Extract a generic Board shell with stage config and a card renderer.
+- evidence: Single large client component; e2e crm spec exists.
+
+## evntx / spreadsheet-grid-editor  [experience]  reuse=3 maturity=3 coupling=high effort=L
+- name: Virtualised spreadsheet-style line editor
+- paths: apps/web/src/app/(app)/estimates/[id]/_components/grid.tsx, apps/web/src/app/(app)/estimates/[id]/_components/cells.tsx, apps/web/src/app/(app)/estimates/[id]/_components/editor-store.ts, apps/web/src/app/(app)/estimates/[id]/_components/tsv.ts
+- summary: Density-sized virtualised grid with sections, zustand editor store, TSV paste in and out, inline per-line issue highlighting, vendor/code pickers and rate hints; coupled to the estimating engine. Missing formula bar, fill handle and per-cell diff tint.
+- interface: Grid({codes,vendors,issues}), EditorStoreContext, linesFromTsv/linesToTsv
+- external: @tanstack/react-virtual, zustand
+- parameterise: Column model, compute function and pickers must be injected.
+- evidence: 1092-line grid plus 469-line cells; estimating e2e spec.
+
+## nitksaa / export-menu-with-consent-dialog  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Export menu with consent dialog
+- paths: src/components/roster/export-menu.tsx
+- summary: Dropdown listing export formats; choosing one opens a Dialog that states what personal data leaves the system before the download starts.
+- interface: <ExportMenu formats consentText/>
+- external: 
+- parameterise: 
+- evidence: 
+
+## nitksaa / wordmark-and-brand-lockup  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Wordmark and masthead lockup
+- paths: src/components/app-shell/wordmark.tsx, src/components/public/masthead.tsx
+- summary: No image assets exist; the mark is a bg-brand 'NA' tile (size-7 internal, size-10 public) beside a two-line name. The public masthead is deliberately not a link.
+- interface: <Wordmark compact/>, <PublicMasthead/>
+- external: 
+- parameterise: Replace the monogram with a configured logo slot and an org-name constant.
+- evidence: 
+
+## planet-group / story-avatars-reel  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Story avatars reel
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: Horizontally scrolling row of 74px circular images in an amber gradient ring with a black pill badge and two-line label, Instagram-stories style entry points into hubs, guides, dishes and events.
+- interface: .story-avatar-item > .story-avatar-ring > .story-avatar-img-wrap img + .story-avatar-badge
+- external: 
+- parameterise: Seen/unseen ring state, keyboard scroll affordance, off-palette amber gradient (#d97706..#92400e) should become tokens.
+- evidence: Screenshot 01; images use loading=eager (8 at once).
+
+## planet-group / pull-quote-card  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Pull-quote card with author deck
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: Cream card with oversized yellow quote mark (text-shadow ink), display-font quote, initials avatar, name and title; stacks at 640px.
+- interface: .curator-quote-card
+- external: 
+- parameterise: Testimonial component with avatar image, rating, source.
+- evidence: Home page; the quote is just the brand tagline.
+
+## planet-group / interactive-checklist-progress  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Interactive checklist with progress bar (localStorage)
+- paths: apps/site/src/styles/brisk.css, apps/site/src/pages/index.astro
+- summary: Grid of toggle buttons with checkbox, number and text; green fill progress track and 'n / total Completed' counter; state persisted per city in localStorage.
+- interface: #bucket-grid[data-total] .bucket-item[data-bucket-id]; localStorage key planet_bucket_<city>
+- external: 
+- parameterise: aria-pressed, role=progressbar, multi-list support, server sync.
+- evidence: Home page.
+
+## planet-group / itinerary-pill-tabs-share  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Itinerary tabs with WhatsApp copy
+- paths: apps/site/src/pages/index.astro, apps/site/src/styles/brisk.css
+- summary: Pill tabs switch panes of time-stamped stop cards; a button composes plain text from the visible pane and copies it for WhatsApp, with transient 'Copied' feedback.
+- interface: city.itineraries[{id,label,summary,stops[{time,place,note}]}]
+- external: 
+- parameterise: Proper tab semantics; share via Web Share API fallback to clipboard.
+- evidence: Home page of 6 cities; tabs lack role=tab/aria-selected.
+
+## planet-group / live-pulse-topbar-clock-weather  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Live pulse utility strip (IST clock + Open-Meteo temperature)
+- paths: apps/site/src/layouts/Base.astro
+- summary: Dark strip text updated to 'City Live . HH:MM IST . 28 C' from the browser clock and a no-key Open-Meteo call, with Switch City and Shortlist pills on the right.
+- interface: #b-city-pulse[data-lat][data-lng][data-city]
+- external: api.open-meteo.com
+- parameterise: Timezone from config, interval tick, cache, locale formatting.
+- evidence: Screenshot 01.
+
+## tcktng / location-scope-picker  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: City / location scope picker
+- paths: src/components/CityPicker.tsx
+- summary: Dialog that persists a chosen city in a cookie, offers opt-in geolocation and announces status with role=status. Bottom sheet on mobile, centred on sm. No Tab trap.
+- interface: <CityPicker cities />
+- external: navigator.geolocation
+- parameterise: Rename scope; data-driven options.
+- evidence: Used in header.
+
+## tcktng / profile-page-parts  [experience]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Public profile page parts
+- paths: src/components/profile/parts.tsx, src/components/profile/Gallery.tsx, src/components/profile/SectionNav.tsx, src/components/profile/ShareButton.tsx
+- summary: Shared surface class, Section, StatStrip (dl grid), Facilities (regex to Lucide icon), Hours with IST today marker, Player (Spotify/YouTube iframe sandbox with host allowlist), ClaimBanner (accent-glow), ClaimedBadge, PendingBanner (role=status).
+- interface: Section, StatStrip, Facilities, Hours, Player, ClaimBanner, ClaimedBadge, PendingBanner.
+- external: lucide-react, lib/page-links.ts
+- parameterise: Domain nouns and icon regex map.
+- evidence: Used by venue and artist pages.
+
+## web-design / svg-map-commute-engine  [platform]  reuse=3 maturity=3 coupling=high effort=M
+- name: SVG vector map with Haversine commute matrix
+- paths: websites/mysore-yoga/app.js, websites/mysore-yoga/gokulam-mysore-yoga-interactive-map.html
+- summary: Interactive SVG map with node coordinates and a Haversine commute-time matrix.
+- interface: 
+- external: 
+- parameterise: Coordinates, nodes, travel speeds.
+- evidence: Live; data embedded in script; no tests.
+
+## tcktng / notification-bell-dropdown  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Notification bell dropdown
+- paths: src/components/NotificationBell.tsx
+- summary: Polls /api/notifications every 30 s, shows unread dot and count badge, 80-wide dropdown. Missing aria-expanded, menu role and Escape; carries a dead isDark prop and inline JS hover handlers.
+- interface: <NotificationBell />
+- external: 
+- parameterise: Use for the idea and API shape, not the markup.
+- evidence: Works but is the weakest a11y component; needs rebuild on the menu pattern.
+
+## clinicos / drag-reorder-queue-board  [experience]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Drag-to-reorder queue board with wait-time chips
+- paths: frontend/src/pages/Queue.jsx, frontend/src/pages/QueueBoard.jsx
+- summary: Queue.jsx (691 lines, imported but never routed) holds the richer board: framer-motion Reorder.Group/Reorder.Item, token circles with renumbering, wait chips (green under 15 min, amber over 15, red over 30), urgent flag, walk-in modal with search/register tabs. QueueBoard.jsx is the routed simpler table with role-based hover-only actions.
+- interface: Page components; useQueue hooks.
+- external: framer-motion
+- parameterise: Generic <ReorderList items onReorder renderItem/> and <WaitChip minutes thresholds/>.
+- evidence: App.jsx routes QueueBoard only; shots/app-queue.jpg renders the routed version.
+
+## clinicos / digital-id-pass-card  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Digital ID / emergency pass card with QR
+- paths: frontend/src/pages/patient/PatientApp.jsx
+- summary: Metallic dark card modal with UHID, blood group, key facts and QR. The QR is generated by an external service (api.qrserver.com) with the patient id in the URL, and the card hard-codes No Known Drug Allergies and Verified Insurance Active.
+- interface: Inline modal.
+- external: api.qrserver.com (third party, should be replaced by client-side QR)
+- parameterise: <IdCard fields qrValue tone/> with client-side QR generation and explicit unknown/none states.
+- evidence: URL pattern and hard-coded strings verified in PatientApp.jsx.
+
+## clinicos / video-call-room-ui  [experience]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Video call room UI (waiting room, PIP, control bar)
+- paths: frontend/src/pages/TeleConsult.jsx, frontend/src/pages/patient/PatientTelemedicine.jsx, frontend/src/pages/patient/PatientWaitingRoom.jsx
+- summary: Dark video layout with picture-in-picture self view, rounded-full control bar (bg-slate-800/80), waiting-room screen, and a top-right toast. UI only; media transport is outside this lens.
+- interface: Page components.
+- external: socket.io-client, lucide-react
+- parameterise: <CallRoom local remote controls onEnd/> and <WaitingRoom position/> separated from signalling.
+- evidence: Read in slices; Telemedicine.jsx and TeleConsult.jsx overlap.
+
+## clinicos / image-viewer-lightbox  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Image viewer with zoom, brightness and contrast
+- paths: frontend/src/components/ImageViewer.jsx
+- summary: Full-screen viewer with zoom, drag-pan, brightness and contrast sliders. Contains a hard-coded fake AI Radiologist finding (suspected hairline fracture, 94%) and an Unsplash fallback image that must be removed before reuse.
+- interface: <ImageViewer src onClose/>.
+- external: lucide-react, Unsplash (fallback image URL)
+- parameterise: Remove demo finding, accept annotations prop, add keyboard controls and focus trap.
+- evidence: Code read; undefined tooltip/data-tip classes.
+
+## cohost / skeleton-set  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Skeleton loading placeholders
+- paths: components/ui/Skeleton.tsx, app/blog/(index)/loading.tsx
+- summary: Skeleton, CalendarSkeleton, BookingListSkeleton and DrawerSkeleton with animate-pulse. Only CalendarSkeleton is used (Suspense in the calendar page); the repo has a single loading.tsx.
+- interface: <Skeleton className/>, <CalendarSkeleton/>
+- external: 
+- parameterise: Provide generic table/card/list skeletons and per-route loading.tsx scaffolding.
+- evidence: animate-pulse appears 16 times, animate-spin 51 times (spinners dominate).
+
+## cohost / settings-tabs-forms  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Settings tabs and profile/preferences forms
+- paths: components/settings/SettingsTabs.tsx, components/settings/ProfileForm.tsx, components/settings/PreferencesForm.tsx, components/settings/BrandForm.tsx, components/settings/DeleteAccountButton.tsx
+- summary: Button-based tab strip (no tablist/tab roles, danger tab styled red) and form panels; BrandForm submit uses bg-purple-600, off-palette.
+- interface: <SettingsTabs defaultTab>{panels}</SettingsTabs>
+- external: 
+- parameterise: Replace with an ARIA tabs primitive and a shared form field set.
+- evidence: Audit UI-desktop-15 (tab strip clips Danger zone). role=tab count in the repo is 0.
+
+## getfit / browser-barcode-scanner  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Camera QR scan via BarcodeDetector
+- paths: src/components/kiosk/QrScanner.tsx
+- summary: A client component that scans QR codes with the browser BarcodeDetector API and no library.
+- interface: QrScanner React component
+- external: 
+- parameterise: Callback and styling.
+- evidence: Only the head was read; BarcodeDetector is not available in all browsers (add a fallback decoder).
+
+## getfit / membership-card-canvas  [experience]  reuse=2 maturity=3 coupling=high effort=M
+- name: Canvas-rendered CR80 membership card
+- paths: src/components/members/MembershipCard.tsx
+- summary: Draws a printable ID card on a canvas: member photo cropped to a disc (initials on the disc when there is no photo) plus text; one of two places with hard-coded hex values (white and black for print).
+- interface: 
+- external: 
+- parameterise: Card text and layout are gym-specific.
+- evidence: 
+
+## isw / tab-strip-url-state  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Server-rendered URL-state tab strips
+- paths: apps/web/components/editions/edition-tab-strip.tsx, apps/web/components/finance/finance-tab-strip.tsx, apps/web/components/vendors/vendors-tab-strip.tsx, apps/web/components/club/club-card-tab-strip.tsx
+- summary: Tab links that set ?tab= so the state is shareable and server-rendered, with an orange underline for the active tab. The same markup is copied four times.
+- interface: <XTabStrip current/> (per feature)
+- external: 
+- parameterise: Collapse into one <TabLinks items current/> in the UI package.
+- evidence: Duplicated per feature; Tabs in @isw/ui covers client tabs only.
+
+## planet-group / shortlist-and-share-widgets  [platform]  reuse=2 maturity=3 coupling=medium effort=S
+- name: localStorage shortlist, copy-for-WhatsApp, city pulse clock/weather bar
+- paths: apps/site/src/layouts/Base.astro (PlanetShortlist, city pulse, network switcher, copy-link), apps/site/src/pages/index.astro (itinerary copy, bucket list)
+- summary: Client-only utilities: a localStorage shortlist (key planet_shortlist_<cityId>) with toggle/has/render, modal list and a copy-as-text brief for WhatsApp; a city-pulse bar (IST clock plus Open-Meteo current temperature, no key); reading-progress bar; copy-share-link buttons; itinerary copy and a bucket-list checklist in localStorage. Gotchas: The shortlist modal builds HTML by string concatenation from stored title and url (self-XSS if a title carries markup; titles come from data attributes). The Open-Meteo fetch has no timeout or cache. IST and en-IN hard-coded.
+- interface: window.PlanetShortlist {toggle, has, render}; attributes data-shortlist-btn, data-sl-url/title/type, data-copy-url.
+- external: Open-Meteo API (no key), localStorage
+- parameterise: Namespace the storage key, timezone and copy; escape output; ship as a framework-agnostic module.
+- evidence: Present on all six tenants. Tests: none
+
+## planet-group / city-map-leaflet-page  [platform]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Leaflet map page with grouped pins, filters and fly-to cards
+- paths: apps/site/src/pages/map/index.astro
+- summary: Leaflet 1.9.4 (unpkg CDN) with CARTO Voyager tiles: pins for hubs, the first 35 events, 8 startups/industries and 8 legends/creators, group filter chips, text search and click-card-to-fly with popup. Gotchas: Hubs, registry entities and events without venue coordinates get hash-derived pseudo-random offsets around the city centre (deterministicOffset, FNV-1a), so most pins are not real locations (data-honesty risk). Popups concatenate unescaped titles into HTML. Leaflet is loaded from unpkg without SRI.
+- interface: Build-time pins array injected with define:vars.
+- external: leaflet 1.9.4 (CDN), CARTO tiles
+- parameterise: Require real coordinates or hide the pin; self-host Leaflet with SRI; escape popups; add a geocoding step to the data pipeline.
+- evidence: Route is in the sitemap and audited. Tests: none
+
+## planet-group / mega-dropdown-nav  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Mega dropdown nav with coloured link dots
+- paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro
+- summary: Pill nav items with a pulsing red live dot, and two 440px dropdown panels (tinted header strip + 2-column grid of dot/title/subtitle links). Opens on hover and on click; click-away closes.
+- interface: .pm-has-dropdown > button.pm-dropdown-trigger + .pm-dropdown-menu(.pm-dropdown-head .pm-dropdown-grid a.pm-dropdown-link)
+- external: 
+- parameterise: Rebuild on a disclosure/popover pattern with correct aria and focus handling; data-driven.
+- evidence: aria-expanded is hard-coded false and never updated, role=menu without arrow-key handling, no Escape.
+
+## web-design / procedural-web-audio  [platform]  reuse=2 maturity=3 coupling=medium effort=S
+- name: Procedural Web Audio drone, bell and tanpura
+- paths: websites/mysore-yoga/app.js
+- summary: Oscillator-based OM (136.1/272.2 Hz), bell (432/864 Hz) and tanpura synthesis (YoganagariAudio, YoganagariTanpura, initChantingStudio).
+- interface: 
+- external: 
+- parameterise: 
+- evidence: Live in production; needs a user gesture; no tests.
+
+## web-design / webgl-canvas-fx  [experience]  reuse=3 maturity=2 coupling=medium effort=M
+- name: WebGL and canvas effects (bubbles, pointer trail, scroll scene)
+- paths: websites/brev-theme/js/animations.js, websites/demo-site/src/pages/index.astro, websites/demo-site/src/styles/global.css, architecture/webgl_performance_optimization_sop.md
+- summary: Canvas bubble background (#bubble-canvas), pointer trail (#pointer-canvas, #cursor-trail-canvas), Three.js torus-knot scroll scene with lime, cyan and gold lerp; cursor-hiding class.
+- interface: Canvas elements by id; requestAnimationFrame loops.
+- external: three ^0.184.0
+- parameterise: Lazy-load, pause when hidden, off by default on touch and reduced-motion.
+- evidence: Working demos; no reduced-motion or pause-offscreen; demo-site hides cursor globally.
+
+## web-design / web-audio-procedural-sound-engine  [experience]  reuse=2 maturity=3 coupling=medium effort=S
+- name: Procedural Web Audio sound engine
+- paths: websites/mysore-yoga/app.js, projects/mysore-yoga/app.js
+- summary: Asset-free synthesis: Om 136.1 Hz and 272.2 Hz with 4 Hz LFO, bell 432 and 864 Hz at Q8, tanpura drone; user-gesture start.
+- interface: Classes YoganagariAudio, YoganagariTanpura; start and stop methods.
+- external: 
+- parameterise: Generalise to a sound-pack config (frequencies, envelopes).
+- evidence: YoganagariAudio and YoganagariTanpura classes in a 1447-line app.js.
+
+## clinicos / toast-and-confirm-feedback  [experience]  reuse=5 maturity=1 coupling=low effort=S
+- name: Toast notifications (extract) and confirm dialogs (missing)
+- paths: frontend/src/pages/InvoiceDetail.jsx, frontend/src/pages/TeleConsult.jsx, frontend/src/pages/superadmin/SuperAdminClinics.jsx
+- summary: The only toast is an inline fixed top-6 right-6 green card with framer-motion and auto-hide in InvoiceDetail (TeleConsult has a second copy); everything else uses 146 native alert/confirm/prompt calls. There is no toast provider or confirm dialog component.
+- interface: showToast/toastMessage local state per page.
+- external: framer-motion
+- parameterise: Global ToastProvider + useToast() with success/error/info tones, aria-live region, and useConfirm() promise dialog replacing window.confirm.
+- evidence: Grep counts: 146 alert/confirm/prompt, no toast library in package.json.

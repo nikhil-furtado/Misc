@@ -1,0 +1,663 @@
+# Hard-won lessons (from the repos' own docs)
+
+## assetbot (platform)
+- Service accounts have zero Drive storage quota. A regular My Drive folder shared with a service account still fails uploads with 'Service Accounts do not have storage quota' because Drive bills the creator, not the folder owner. Use a Shared Drive, pass its ID as GDRIVE_FOLDER_ID, and add the service account as Content Manager (gdrive.py docstring lines 5-11, .env.example lines 13-18).
+- Every Drive request on a Shared Drive needs supportsAllDrives=true or items 404 or misbehave silently; this was verified empirically against the live API (gdrive.py lines 13-14; used in upload URL, permissions, metadata and cleanup calls).
+- Content Manager (fileOrganizer) can trash but not permanently delete Shared Drive files (canTrashChildren yes, canDeleteChildren no; delete needs Manager). The retention job therefore trashes, which also leaves Google's recovery window (gdrive_cleanup.py docstring lines 6-11).
+- Envato authentication is Cloudflare protected and IP-bound: cookies exported from a browser on a different network than the VPS are rejected (README lines 32-34, assetbot.py 136-140, 431-433, 290-292). Cookies also expire and downloads then fail silently, so re-export (README lines 38-39).
+- Run Chromium headful under xvfb-run, not headless, because headless is more likely to be flagged by Envato's bot detection (README lines 16-18, assetbot.py 138-140, assetbot.service ExecStart).
+- EditThisCookie exports need two fixes before Playwright add_cookies accepts them: lowercase sameSite values (lax, strict, no_restriction, unspecified) must map to Lax, Strict, None, and the id field must be removed; session cookies need expires=-1 (assetbot.py 158-203).
+- Envato markup changes, so selectors are role and text based (button named /download/i, text ^download$) rather than CSS classes; adjust _click_through_download first when the flow breaks. A licence confirmation modal commonly appears after the first click (assetbot.py 299-312).
+- Envato may deliver the file either as a native browser download or via a signed CDN URL fetched by XHR; capture both paths (download event, and a response listener for envatousercontent.com / envato-downloadable) (assetbot.py 242-285).
+- Freepik/Magnific has two endpoint families, /v1/resources/{id}/download for photos, vectors and PSDs and /v1/videos/{id}/download for stock video, chosen by URL path. The video regex must match both the /videos/ category path and item slugs such as /premium-video/...; the latest commit (9eaa17c) fixed exactly that omission (assetbot.py 59-73).
+- Magnific authentication is a single x-magnific-api-key header with no client secret, verified against docs.magnific.com/authentication (assetbot.py 46-50, 59-65).
+- Telegram bot uploads are capped at 50 MB (TG_MAX_BYTES), so larger files go to Drive and the bot replies with a link (assetbot.py 41, 525-545).
+- Only one process may long-poll a bot token. Manage the process exclusively through systemd; restart via restart.sh, never nohup, which fights systemd for the poll connection. The unit also pre-kills stale assetbot.py processes and the app starts with drop_pending_updates=True (restart.sh 2-4, assetbot.service ExecStartPre, assetbot.py 581).
+- Telegram group chat IDs are negative, and the allowlist is chat-based, not per user (assetbot.py 25-27, .env.example 6-7, README 69-70).
+- Blocking clients (requests, sync Playwright, Google upload) must run in an executor so the Telegram event loop keeps answering (assetbot.py 480-482, 516-523, 533).
+- A Drive public link uses role reader, type anyone: viewable by anyone with the link, not indexed, not editable (gdrive.py line 85 comment).
+- Gathos image generation is an async job API (submit, poll, base64 result) whose error JSON carries error and retry_after_seconds; the client polls every 3 s with a 300 s ceiling (gathos.py).
+- The oc prototype showed the browserless route to Envato: item UUID via the public items JSON, then a download.data POST per guessed itemType returning a signed envatousercontent.com URL; and a streaming size cap (MAX_FILE_MB) plus an in-memory sliding-window limiter (10 requests per hour per chat and user) and a groups-only policy (oc assetbot.py).
+- REVIEW (not author-recorded): the main bot's allowlist is fail-open and does not strip whitespace; 'a, b' locks out 'b'. Foundry's guard must fail closed and normalise input.
+- REVIEW: main has no rate limiting and no local file cleanup or size cap; oc has the limiter and the cap but is not runnable. Foundry should combine the two.
+- REVIEW: Markdown parse_mode with unescaped titles can turn a successful download into a reported failure.
+- REVIEW: is_video can misclassify a photo whose slug contains the word video (verified by running the regex), and extract_slug rejects Envato URLs with a query string or trailing slash (verified).
+- REVIEW: the cleanup timer is not covered by the README install steps, and the sweeper handles at most 100 top-level files per run.
+- REVIEW: the systemd unit runs as root and uses Chromium --no-sandbox and ignore_https_errors=True; a non-root user would remove the need for --no-sandbox.
+
+## clinicos (platform)
+- Tests that call services and SQL directly miss route-level bugs; every route-level defect here (route order, booked_by string, impersonation claims, plan enum) passed its service test. Foundry test kits must exercise HTTP.
+- Row-level tenancy enforced only by WHERE tenant_id in app code is one forgotten filter from a leak; add Postgres RLS with a per-request tenant setting.
+- Keep every enumerated value in one source: DB CHECK constraints, API validation, price maps and UI labels drifted (plan names, appointment and queue statuses, communication log types, constraint names caught in error handlers).
+- Per-tenant counters via UPDATE ... RETURNING are the correct numbering pattern; Date.now() slices collide; pass the transaction client into nested calls or the transaction deadlocks.
+- Run migrations per file inside their own transaction, behind an advisory lock, never at every boot of every instance; checksum applied files and provide a real down path.
+- Make triggers and seeds idempotent: DROP TRIGGER IF EXISTS before CREATE TRIGGER; TRUNCATE CASCADE in seed scripts wipes reference tables, so re-seed them from SQL files.
+- Never ship stubs that fabricate success (payment links, delivery metrics, AI output, ABHA OTP, ratings); stubs must be explicit, flagged and impossible to enable in production.
+- Webhooks need raw-body HMAC verification and event-id idempotency, and must reconcile amount against the stored record; never trust ids and amounts from the body.
+- Unauthenticated patient or customer routes guarded only by UUID secrecy are a PHI leak; use signed expiring tokens or OTP sessions.
+- Quotas, maintenance mode and feature flags are worthless unless enforced by middleware on the server; build the enforcement together with the admin UI.
+- Split liveness from readiness; an optional dependency (Redis) must not fail the deploy healthcheck.
+- A global per-IP rate limit collides with client polling and shared NAT; use per-user or per-route limits and prefer sockets or SSE for live boards.
+- Offline-first needs a complete design: queue PATCH, remap temporary ids, scope caches per user, clear PHI on logout, surface replay failures, and test the real code rather than a copy.
+- Impersonation must mint tokens with exactly the claims the auth middleware reads, keep the operator token for return, and write an audit entry.
+- Phone normalisation by regex strips valid numbers (leading 91 treated as country code); use libphonenumber with a region.
+- Auth needs refresh and revocation, password reset, MFA and per-tenant email disambiguation from day one; localStorage tokens widen XSS impact.
+- Static audit scripts pay for themselves: route-contract audit (201 calls, 0 unmatched) and JSX missing-import audit caught whole classes of runtime crashes; run them in CI.
+- Windows dev gotchas: localhost resolves to IPv6 ::1 and drops local Postgres connections; use 127.0.0.1. Hardcoded absolute dev paths made 46 tests non-portable.
+- WebRTC signaling races: register handlers before emitting join-room, tolerate the caller joining first, authenticate sockets and scope room events; add TURN for real networks.
+- The four-file memory protocol (constitution, plan, findings, progress) worked for agent continuity but docs drifted from code; add a verification step so claims (encryption, S3, '500+ molecules', ratings) are checked before publishing.
+- Do not seed fake reviews, campaigns or demo data in migrations that run in production; keep demo data in explicit seed scripts with an environment guard.
+- Transactions through a pool must use a checked-out client; query('BEGIN') on the pool lands statements on different connections and silently gives no atomicity.
+
+## clinicos (experience)
+- Define tokens and enforce them: ClinicOS shipped shadcn-style HSL variables yet uses raw slate/blue/indigo classes (0 semantic-class uses vs 7537 slate), so there is no theming or dark-mode path and the dark-to-light switch in Sept 2026 meant a mass rewrite. Foundry should ship semantic classes only and lint raw palette usage.
+- Pin the CSS framework version and verify generated CSS: v4-only names (shadow-xs 149 uses, shadow-2xs 64) on Tailwind 3.4, plus nonexistent shades (text-slate-650, border-slate-250), tailwindcss-animate names without the plugin and undefined classes (custom-scrollbar, hide-scrollbar, btn, card) silently generate nothing. Add a CI check that diffs used classes against built CSS.
+- Build primitives before pages: 64 hand-rolled overlays, 6 status-badge forks, 5 copy-pasted segmented tabs, 146 native alert/confirm/prompt calls and 191 spinners versus 1 skeleton show what happens without Modal, Toast, Badge, Tabs, EmptyState and Skeleton components.
+- Bake accessibility into primitives: 0 role=dialog, 1 Escape handler, 3 aria attributes, 5 htmlFor against 332 labels, 0 prefers-reduced-motion, hover-only actions, text-[10px] used 664 times. Primitives should provide focus trap, Escape, labels, reduced-motion and a 12px type floor.
+- Never ship fabricated trust or clinical content in components: hard-coded No Known Drug Allergies and Verified Insurance Active, a fixed fake AI fracture finding, a simulated ABHA Identity Verified, invented ratings and review counts, inconsistent social proof (500+ clinics vs 1,200+ doctors vs 4.9/540). Foundry demo content must be clearly labelled and null states must distinguish unknown from none.
+- Keep one source of truth for marketing facts: pricing plans are duplicated in LandingPage and PricingPage, hero and CTA counts disagree, and JSON-LD carries its own numbers. Drive copy, pricing, FAQ and structured data from one config.
+- Centralise formatting: currency uses toFixed(2) (33 uses) next to toLocaleString('en-IN') (44 uses), and dates mix en-IN, en-GB and en-US. Ship one Intl-based formatter set (currency with lakh grouping, date, time) and a locale setting.
+- Do not hard-code a device frame or h-screen for mobile: PatientApp uses a 400px frame with a 7-tab bottom nav and 56 h-screen uses with no dvh or safe-area handling. Mobile shell should cap tabs at 5 and respect safe areas.
+- Offline-first needs UI and plumbing together: the OfflineBanner + localStorage queue + axios interceptors + service worker that bypasses /api and socket.io is a portable pattern (findings.md lessons 13-15), but it needs a manifest, conflict handling and tests.
+- Avoid leaking identifiers to third parties: QR codes are generated through api.qrserver.com with patient and ABHA IDs in the URL, which contradicts the repo's own data-residency rule; generate QR client-side.
+- Decide on the theme strategy up front: the repo built a dark navy landing (2026-06-16) then converted everything to light (2026-09-08/09) while leaving dark islands (Encounter header, health pass, video call, ImageViewer).
+- Split mega-files: PatientApp 4781, Encounter 4538, LandingPage 3679, PatientProfile 3098 and Settings 2648 lines with inline modals make extraction expensive; Foundry templates should be thin pages composed from section modules.
+- Optimise assets and chunks from the start: public/assets holds 9 unoptimised PNG/JPG hero images (about 5.9MB) with only 9 loading=lazy, and vendor-charts is 502KB; use responsive formats, lazy-load charts and self-host fonts.
+- The SEO/AEO/GEO static bundle (robots allowing AI crawlers, llms.txt, JSON-LD @graph with FAQPage, sitemap) is cheap, portable and high-value; templatize it per app but avoid unverifiable ratings.
+- Keep dead code out of the template: unrouted Queue.jsx (691 lines), Vite-template App.css and assets, default Vite favicon used as the brand logo, and stale Supabase env names in frontend/.env.example.
+
+## cohost (platform)
+- Never put a request-body value into a Prisma where unvalidated: a JSON object becomes a filter ({"not": ...} matched any tenant's row, enabling cross-tenant writes and token binary search). Use isUuid() on every id and token.
+- Prisma ignores undefined in where: deleteMany({where:{session_id: undefined}}) deletes everything. Triage and validate webhook event ids before any query.
+- Prisma contains and mode:'insensitive' compile to LIKE/ILIKE, so %, _ and backslash are wildcards; pass user text through escapeLike().
+- NUL bytes and lone UTF-16 surrogates caused unhandled 500s on about 20 routes; fixed centrally by a $use middleware that cleans every query argument. Still cut strings by code points.
+- The Edge middleware bundle imports auth.ts then db.ts, and PrismaClient is a throwing stub in Edge: auth callbacks must not touch the DB. Keep a production-build smoke test (scripts/smoke-middleware.mjs).
+- NextAuth re-stamps iat on refresh, so session revocation after a password change needs a custom authTimeMs claim checked Node-side against a cached snapshot, with explicit cache eviction on password, role, is_admin change and account deletion.
+- Login throttles must count failures only and use several buckets (pair, IP, email); counting every attempt locks out real users and lets attackers lock out victims. The remaining check-then-act race (parallel bursts, bcrypt thread blocking) is an open HIGH item.
+- Request bodies need a size cap and a bracket-flood guard before JSON.parse; a 25 MB nested-array body blocks the single thread for about 5 s. The bounded reader exists but is used by no route yet (open HIGH).
+- X-Forwarded-For's leftmost entry is client-controlled: count TRUSTED_PROXY_HOPS from the right and ignore cf-connecting-ip unless explicitly trusted.
+- Stripe: derive plan state from the customer's current subscriptions, not from event payloads; re-read after a change because handlers overlap and arrive out of order; notify on a transition once via atomic compare-and-set; past_due stays entitled.
+- Stripe: do not filter subscription quantity sync on status 'active' (trialing was invisible); bucket idempotency keys per minute because Stripe caches a keyed response including 5xx for 24 h; bound Stripe calls (8 s, no retries) because the SDK timeout does not cover connect.
+- Stripe: Checkout expires_at needs a clock margin over the 30-minute floor (35 min used); signed non-event bodies (null, []) must answer 400, and permanent data errors (P2025, P2002, P2003) must be acknowledged with 200 so Stripe stops redelivering.
+- Guest paid-stay handling: use SERIALIZABLE with an 8-attempt jittered P2034 retry; a paid stay that clashes with an earlier booking is recorded but never announced as confirmed; the webhook should also take the stay lock (open MEDIUM).
+- Check-then-act on shared rows is a race: serialise with pg_advisory_xact_lock(hashtext(ns), hashtext(id)) inside an interactive $transaction, taken first. It needs a direct Postgres connection or pgbouncer in session mode.
+- prisma db push without --accept-data-loss means only additive, nullable changes; a new UNIQUE constraint on an existing table stops the app booting (use an index plus an atomic claim). Never run db push at build time; pin it with tests/test_deploy_config.py and simulate the upgrade first.
+- NEXT_PUBLIC_* values must be literal process.env.NEXT_PUBLIC_X accesses and are inlined at build time, so rebuild after changing them; NEXT_PUBLIC_MOCK_AIRBNB must be false in production.
+- Token-in-URL credentials need lifecycle: rotate the token when a holder is removed, expire links (30 days after the job), gate secrets by stay state, noindex the pages, and rate limit lookups. An anonymous enquiry used to expose the door code.
+- SSRF: a lexical blocklist plus validate-after-fetch was bypassed ([::ffff:127.0.0.1], DNS rebinding, CGNAT). Resolve and validate all addresses, pin the IP, re-validate every redirect hop, cap bytes and time.
+- Regexes and parsers on user input must be linear: ^[^\s@]+@[^\s@]+\.[^\s@]+$ is quadratic. Judge type and length first, then match, and add performance-guard tests with ascending sizes.
+- Dates: the server runs UTC and the market is IST. Use date-only UTC-midnight values and IST helpers, never new Date('YYYY-MM-DD') or split('-'), and never compare a @db.Date value with the browser clock; GST slabs depend on the date.
+- Public pages must be bounded (reviews 24, add-ons 100, properties 60, /stay 300, sitemap under 50k URLs, availability 730 days / 2,000 rows); per-tenant creation caps are the root cause fix for several open DoS findings.
+- Host-typed keys break object lookups ('__proto__', AMENITY_MAP[x]): use ownValue() or a Map for anything user-controlled.
+- Never store or show exception text to users; provider and DB messages leaked into host-visible log rows. Use fixed sentences (describeSendFailure, friendlyLogReason).
+- A platform email sender is an open-relay risk: cap per host per day, per address, per mailbox; normalise Gmail aliases against referral abuse; make Reply-To opt-in per call and never set it on reset, verification, billing or cleaner mail.
+- A cap derived from notifications (referral_joined) is silently broken by a retention job; document such couplings next to the data.
+- Cancelled-by provenance (cancelled_by = 'sync' / 'host') lets sync revive only its own cancellations; an empty feed is a suspicious state confirmed after 90 minutes, not an instant mass-cancel.
+- Output encoding rules: JSON-LD must escape <, >, & and U+2028/9; blog links must be classified (javascript: blocked); CSV cells must be formula-escaped; a loading.tsx above blog/[slug] turns a 404 into a soft 200; ISR can cache a 404.
+- Honesty rule: UI copy may only claim what the code does. tests/unit/public-site-honesty.test.ts pins sentences, and unverifiable marketing claims were left for the owner.
+- In-memory limiters, caches and cleanup timers are per process and reset on restart: fine for one Railway instance, wrong for scale-out. Switch them to a shared store before adding instances.
+- Switch off features that lack a real model instead of faking them (team invites disabled because there is no permission system).
+
+## cohost (experience)
+- The strongest pieces are pure, import-free leaf modules with unit tests (color.ts, inline-markup.ts, nav/active.ts, format.ts, response-error.ts, status.ts); extract those first, they carry no framework coupling.
+- Wiring-guard tests that read component source and assert key lines still exist are a cheap way to protect UI fixes from refactors; Foundry modules should ship with them.
+- Honest-copy discipline is a design asset: never claim delivery, never show raw exception text, separate what the app did from what the host must do (Outbox), and test the wording.
+- Accessibility was added by audit rounds (focus ring, skip link, reduced motion, dialog hook, aria-current, sr-only count text) and not by primitives, so the same fix is repeated per page; a design system should bake it into Button, Input, Modal, Tabs and Banner once.
+- Tokens are not tokenised: one Tailwind ramp plus #E8441A hard-coded in about 48 TSX files, globals.css, email, embed script, manifest and tour; Foundry should start from a single token source feeding Tailwind, CSS variables, email and the embed.
+- No shared Button, Input, Select, Card, Badge, Modal, Tabs, Toast or Table primitives exist, so class strings are copy-pasted (card pattern 127 + 45 times, 12+ input ring variants); this is the biggest reuse gap and the biggest opportunity.
+- Status colours live in at least five separate maps; a single tone vocabulary (neutral, info, success, warning, danger) mapped once to classes removes the drift and a contrast bug source.
+- Contrast was only partly enforced: filled CTAs on brand-500 (3.98:1) are used 32 times despite the written rule to use brand-600, and text-gray-400 appears 439 times (2.54:1); bake contrast-safe pairs into tokens and lint for them.
+- Per-tenant accent colour needs a derivation layer (accentForText, accentOnTint, heroGradient) rather than raw inline styles; this module generalises to any white-label product.
+- Deterministic date and money formatting (no Intl dependence) removed SSR hydration mismatches; keep that convention and centralise it, because three date formatters and two INR formatters still coexist.
+- Marketing tools (calculators with FAQ JSON-LD, 15 legal pages, blog with JSON-LD and OG images) are an effective SEO shell that is largely product-independent and cheap to carry into a new app.
+- Missing feedback primitives (toast, confirm dialog, optimistic UI, skeletons) force window.confirm in 15 files and inline Saved! spans; include them in the first Foundry release.
+
+## content-machine (platform)
+- A lost response after the network accepted a post is not a failure: the original retry loop produced up to 3 copies. Introduce an Unconfirmed state, never auto-retry, look the post up on the network and let a person resolve it.
+- Claim before you send: write an atomic claim marker before the irreversible call, heartbeat long uploads, and sweep stale claims, otherwise long uploads get settled as dead and doubled.
+- Keep every kill switch in the database, not in memory: the in-memory publishing pause reset on restart and posts went out.
+- Refuse to boot unsafely (no password on a public bind, no volume, damaged DB) and pause before exit so the platform cannot restart-loop; state written outside the mounted volume is wiped on every deploy.
+- PID 1 must be a signal-forwarding init (tini) and the app must execvp into the server, or SIGTERM never reaches it and shutdown is never graceful.
+- A constant 'healthy' health check is a lie: report healthy/degraded/unhealthy from real probes and return 503 when it cannot do its job.
+- Never classify a 403 as an expired token without reading the body: duplicate-post, quota and permission refusals must not trigger reconnect; only a dead token does.
+- Analytics must not invent zeros: store NULL for not-reported, merge new readings over old ones so a fast poll cannot blank a slow one, and treat 'average of nothing' as nothing.
+- OAuth state must be stored (hashed, with a TTL) not held in memory; refresh tokens that rotate must be persisted before use and refreshed under a per-channel lock.
+- A reconnect must not silently demote a Live channel to Test: fingerprint the account identity.
+- Scrub secrets from logs by value and by shape, and add every new token shape (fb_exchange_token, upload_id, JSON-form bodies leaked); keep regexes ReDoS-safe.
+- Do the SSRF check on the connected peer address, not just the resolved name, and re-validate every redirect.
+- A restore can double-post: pause publishing after restore and carry over the record of what already went out.
+- Store UTC and convert through the tenant's IANA zone; a '9am' post defaulting to UTC went out at 14:30 IST.
+- LLM drafts invent clients, quotes and results: run a deterministic honesty check at generation and again at send time; a critic that rewards phrases like 'case study' trains the model to lie.
+- Silent auto-remake of AI images doubled cost versus the UI figure: every model call, including retries, must land in one cost ledger; unpriced models are recorded as unpriced, never zero.
+- Provider keys that are placeholders or billing-held look 'configured': validate prefix shape and remember a refusal.
+- Pages that branch on 'loading' alone show empty states under a failed request: order failed, loading, empty, ready.
+- Fail tests that touch the real network even when the code swallows the exception: a socket-level, proxy, requests and http.client guard catches it.
+- Keep unverified vendor claims in a register (direct-connections-brief Appendix B) instead of building on them: YouTube private-upload forcing, Meta dev-mode visibility, X reply restrictions.
+- Telegram buttons need a webhook or polling loop inside the server, a revision stamp on every callback and a check that only the saved chat may press.
+- Google OAuth apps left in 'Testing' expire tokens after 7 days; LinkedIn tokens last 60 days and cannot refresh: surface expiry as days left and alert before it lapses.
+
+## content-machine (experience)
+- Keep brand-neutral chrome: one accent, neutral surface tiers, so tenant colours are the only saturated thing and public pages can be restyled safely.
+- Write tokens with measured contrast in comments, and make the focus ring opaque and !important so no component can weaken it.
+- Stamp the saved theme in a separate pre-paint script so CSP needs no unsafe-inline; support System with no attribute and mirror dark tokens from one source to avoid drift.
+- Prefer undo (10 second toast) to confirmation dialogs; reserve ConfirmDialog for irreversible actions.
+- Enforce a fixed fetch-state order (failed, loading, empty, data) and never show zero before data loads; show a dash.
+- Keep a vocabulary layer between API nouns and UI nouns in one map (client to Brand, job to Post, Rejected to Sent back).
+- Suppress single-key shortcuts while typing, in overlays and on key repeat; generate the shortcuts help table from the same registry (this repo hardcodes it).
+- Never encode status by colour alone: add shapes at narrow widths, text with deltas, and table fallbacks for charts.
+- Be honest about uncertainty and cost in copy: 'Too few posts to compare', 'Stop waiting still counts toward usage', 'What these numbers do not prove'.
+- Ship every font weight the CSS uses (this repo ships only 400 and 700 yet uses 500/600), and tokenise breakpoints, motion and hardcoded colours from the start.
+- Declare only dependencies you import (framer-motion, scroll-area and select are unused here) and build a real Select, DatePicker and DataTable primitive.
+- Put i18n in on day one: locale and currency from config, string catalogue, html lang; this app hardcodes en, en-US and en-IN.
+
+## evntx (platform)
+- Unify idempotency keys across systems: sync had three key formats; the fix is one canonical key <documentId>:<version> used for sync_job, Tally REMOTEID/GUID, Zoho reference_number, sync_ack and the Bridge ack file.
+- RLS policies must wrap current_setting in NULLIF(..., '') because a finished set_config(..., true) leaves an empty string on pooled connections.
+- Make the grants script fail the migration for any unclassified new table so a table can never ship without RLS and grants.
+- Append-only must be enforced in the database for every role including the owner (grants plus mutation-forbid triggers); cascading deletes from parents erase evidence, so parents are anonymised instead of deleted (consent_log fix).
+- A tenant admin could strip a user's global MFA factor (cross-tenant reset). Fix: tenant-scoped reset plus an operator-only path; global identity data needs its own authority.
+- Client IP from the leftmost X-Forwarded-For entry is spoofable. Use a trusted-hop count (rightmost-N, TRUSTED_PROXY_HOPS, default 1, 0 ignores the header) and set it deliberately per deployment.
+- A webhook route that fell back to a public sandbox secret and had no rate limit is a hole. It now fails closed, the production boot guard refuses the sandbox secret, and webhooks are rate limited with a 1 MB body cap.
+- Shared provider webhook routes must try every registered handler before answering 401, because one URL serves several tenants and providers.
+- Inside a webhook savepoint, a DomainError should be recorded as failed and answered 200 (stop provider retries) while unexpected errors roll back to 500 (retry).
+- CSV and XLSX exports need a formula-injection guard (prefix a quote on = + - @ tab CR; keep plain negative numbers numeric); bank files strip the prefix instead; XLSX text must be string cells. The guard was implemented four times and should be one helper.
+- postLedger idempotency originally ignored differing lines: the same posting key with different lines must raise CONFLICT, not silently succeed.
+- Ledger rules around closed events and locked months need explicit entry dates and reasons; a month lock must still let a retry of an already-posted entry return the original.
+- When parallel agent branches merge, migration and post-SQL numbers collide (0010 to 0014, 090 to 100): renumber with byte-identical SQL, regenerate the snapshot, and assign number ranges in the briefs.
+- React SSR inside a Next server-component graph: load react-dom/server with require at call time; PDF templates need the automatic JSX runtime pragma and core tsconfig jsx react-jsx, or the worker crashes with React is not defined under tsx.
+- Embedded viewers (bill PDF in an iframe) need the file route to allow frame-ancestors 'self' while the rest of the app keeps X-Frame-Options SAMEORIGIN and a strict CSP.
+- Maker-checker with a resource cannot be a plain capProcedure (it would always forbid); use canAccess with the resource inside the service and mirror it with a DB CHECK.
+- Tax and policy values must never be hard-coded: rule sets are versioned data, signed in the DB, tamper-checked on load, and only publishable after the golden suite passes; mark unreviewed seeds verify:true.
+- Keep legal timelines and bank layouts honest: they are tagged VERIFY with counsel or partner samples until proven; do not present them as certified.
+- Mock-only verification is a risk: Tally REMOTEID alter-not-duplicate, Zoho, Cashfree and bank formats were never verified against real systems; track this as an explicit known gap.
+- The approval table's decided_at column was really created_at, which broke the approval stamp; name columns for what they hold and test the display of derived stamps.
+- A TDS deposit posting hit a party-type check constraint; builders and constraints must be exercised together in integration tests, not separately.
+- e2e must run against next dev because the production guard refuses MANCH_DEV_AUTH; accept dev-server memory restarts (one CI retry) or provide a production-safe test auth path.
+- Worker integration tests need an isolated queue prefix; a dev worker on the same Redis steals jobs and causes timeouts.
+- XLSX output is not byte-deterministic because of zip timestamps; normalise them before golden comparison.
+- Stale docs mislead later agents: hardening.md still says there are no Dockerfiles and web-shell.md still lists placeholder data seams that later modules replaced.
+- Seeds and demo data must drive the real services (not raw inserts) so ledger, audit and balances stay consistent; make dates relative to the seed day.
+- Brand and domain coupling (MANCH_ prefix, manch_session cookie, manch_owner/manch_app roles, @manch/* names, IST and INR assumptions) is cheap to avoid if parameterised on day one.
+- Recipient addresses on notification, outbox and magic-link rows are stored in plaintext; decide early which PII columns are encrypted.
+- Encrypt PII from the start and back it with a database guard: legacy plaintext columns are only ever cleared by the backfill, and the manch_no_plaintext_pii trigger makes any code that still writes plaintext fail loudly.
+
+## evntx (experience)
+- A single tokens file (hex custom properties on :root,.theme-light and .dark) aliased to the shadcn contract and mapped with @theme inline lets every legacy utility still render in the house palette; combined with a custom dark variant that excludes .theme-light, any subtree can be forced into either theme.
+- A pure-text contrast test over the CSS file (about 40 WCAG pairs per theme) turns design tokens into a CI-enforced contract; every new token pair must be added to it.
+- Status as glyph shape plus a word, one signal colour, and no cards or shadows in flow gives a distinctive and accessible identity; a written never/instead table and a grep-able review checklist make it enforceable by agents.
+- Treat density as a per-user preference driven by data-density and CSS variables (row, control, cell padding) applied before paint; per-region defaults let one component serve both a phone portal and a dense grid.
+- Keep the UI package framework-agnostic with a LinkProvider seam and ship it as TypeScript source; never import next/* from shared components.
+- Every chart should ship with a Chart / Table twin and a headline aria-label; validate the categorical palette and give dark mode a reversed sequential ramp.
+- Show consequences before the button and restate the amount on the primary action; make reasons first-class (minimum length, suggestions, audit notice).
+- Docs rot: docs/modules/ui.md still describes an indigo/Geist/shadows design after the Datum redesign, and a code comment still cites emerald/rose; generate API docs from code and keep one canonical design spec.
+- Legacy utility vocabulary persisted after the redesign (text-muted-foreground x550, text-xs x437, 73 rounded-md/lg/full); finish migrations or add a lint rule instead of relying on an alias layer.
+- Print, email and PDF layers drifted into a different visual language (Inter, slate, indigo, gradients, pills); a brand-token helper shared by web, email and PDF would have prevented it.
+- No i18n mechanism exists although Indian products need Hindi eventually; build a message-catalogue seam and locale registry from day one.
+- Large, domain-coupled components (estimate grid 1092 lines, money strip 625, specimens 1410) are expensive to lift; extract generic shells with injected config before reuse.
+
+## getfit (platform)
+- Compact money format: truncating 11,09,042.55 printed 11L and 99,95,000 printed 100L because the unit was chosen before rounding; round with mulDivRound first, then promote with CRORE_PROMOTION_PAISE and LAKH_PROMOTION_PAISE.
+- Date.getHours() depends on the server timezone (UTC on hosts, IST on dev machines) and put evening classes in the afternoon, a 5.5 hour error; compute minutesOfDay in the product timezone with fixed-offset arithmetic.
+- Two never-do rule lists drifted with different ids so three named rules could never fail on the approval screen; keep one definition with no imports (retention/neverDo.ts).
+- The Inbox derived its reply-mode badge from message data and contradicted Settings; make the ai_conversation flag the only source of truth (reply-mode.ts).
+- The billing preview counted debits the run would refuse; make the preview reuse the run's own helpers and add a test that runs the real run over the whole seeded gym and compares.
+- Report presets disagreed (this month ran to the 31st and drew empty bars; this FY stopped at today); every preset now stops at today except dues (wholeMonth).
+- A palette redesign produced 632 axe contrast failures on 18 routes that looked fine in screenshots; run axe on rendered pages in both themes in e2e.
+- Rebuilding into .next while serving takes the server down mid-request, hence NEXT_DIST_DIR side-by-side builds; with a named PLAYWRIGHT_BASE_URL do not start a dev server at all.
+- Sign-in e2e cannot run twice against the same servers (in-memory limits and the once-only setup key), so scripts/e2e-auth.sh starts three fresh servers per run.
+- e2e defects to avoid: assuming the first roster row is on page 1, sending one invoice 8 times and tripping a 10 minute repeat guard, and reading shared inventory stock (flaked 3 vs 9); make tests own their data.
+- Screen-reader-only text in a table slid a phone page 16px sideways, and extra headings in a panel broke a messaging suite that counts headings.
+- A default secret written in source is public, so reject the retired default in production; a random per-process key is right for links and sessions but wrong for snapshots (it would sign what no agent can verify), so leave snapshots unsigned and say so in the console.
+- Phone numbers are not identity in India (shared handsets, recycled numbers): never merge on a phone match; findMembersByPhone returns everyone.
+- Do not give a per-number wrong-try budget (a stranger could lock the person out); bound guessing with the send limit and per-code attempts.
+- Make unknown-number responses indistinguishable: same words and limits, a decoy code in demo, passkey decoy credentials, timing-equalised hashing, and do not await the send.
+- Never build bearer links from the request Host header; use PUBLIC_ORIGIN only.
+- middleware.ts must run on the nodejs runtime because instrumentation.ts imports node:crypto and an edge middleware would compile it for the edge.
+- A simulated payment aggregator must honour idempotency keys or tests hide double charging; map unknown aggregator reasons to a retryable technical_decline since being wrong that way is cheaper.
+- Waitlists should take credits at join (not promotion) so promotion cannot fail halfway; compact positions; keep a cancelled booking's number as a demand signal.
+- Dedupe work-queue tasks by dedupeKey and escalate in place or the queue stops being read; index tables once per run to avoid quadratic scans in bulk jobs.
+- A consent ledger needs a per-member sequence because several writes can share one millisecond timestamp.
+- Tally sign convention: a negative amount is a debit, so store credit notes as negative amounts and one expression is correct for both.
+- Helvetica has no rupee sign: draw it as a vector mark, free-text rupee prints as 'Rs.', non-Latin-1 prints '?' and Devanagari does not render in the PDF without an embedded font.
+- A guardrail that only runs when inference is enabled is a guardrail nobody tested, so run it on templated messages as well.
+- Omit the service worker deliberately: an offline copy of a signed-in page is a risk.
+- Be honest in the UI while no sender exists: 'Recorded for N' rather than 'Sent to N' (messagesCarried() is false).
+- Return not_measured with a reason from a metric rather than a fabricated zero.
+- A source-reading test is a cheap, effective way to enforce architecture (no can() call sites, no account-standing check in export, every page has a nav rule).
+- Dead dependencies and doc drift accumulate when the runtime is in-memory: @sentry/nextjs, @opentelemetry/api and postgres are declared but unused, and ARCHITECTURE.md names a seedTestDatabase() that does not exist.
+
+## getfit (experience)
+- Author tokens once as CSS variables and map them with Tailwind v4 @theme inline so components never hold hex; keep light, dark and a scoped landing set side by side.
+- Teach tailwind-merge the custom text-* size and colour groups and the rounded key, or cn() silently drops classes.
+- Use ink steps, not opacity, for text hierarchy; document the contrast ratio of every ink/ground pair (lowest here is 4.95:1).
+- Boot the theme with a synchronous inline script that also rewrites meta theme-color; the meta must follow the class, not the media query.
+- Reduced motion needs a per-animation override in addition to the global 0.01ms clamp, because an infinite animation at 0.01ms flickers.
+- Spend a Badge pill only on exceptions; show the ordinary state as a plain word (status is a word first, colour second).
+- No figure without its unit or denominator; zero denominators print 'no data'; money lives as integer minor units and is formatted at the edge.
+- Make URL the state for filters, ranges, tabs and drawers so every view is shareable and server-rendered.
+- Give chips and tabs a written accessible name that includes the count (nameWithCount); wrap scrolling tables in a named focusable region.
+- Disable submit buttons until hydration so an early tap cannot post natively; never reveal whether an identifier is registered.
+- Keep onClose in a ref inside focus-trap hooks and apply real inert plus a shared scroll lock (the repo documents inert but does not apply it).
+- Tailwind needs literal class names: spell out edge-fade masks and tone maps instead of building class strings.
+- Keep presentational blocks like EmptyState as server components; avoid hooks in them.
+- One NAV data tree should feed sidebar, mobile sheet, bottom bar and command palette; filter once by permission and never grey out.
+- Assert computed styles, roles and axe in e2e (type scale, radii, row pitch, touch targets, focus ring, both themes) instead of screenshot diffs; add every new route to the route lists.
+- Write the design doc from what shipped, with principles, tokens, contrast ratios, lessons and retired directions; stale comments from retired directions are the main drift risk.
+- Resist per-section duplication (PrintButton, Empty, skeletons, QuickAdd button classes): export small shared pieces from the barrel early.
+- Self-host variable fonts with unicode-range splits, one companion face per script, and tabular numerals for tables and inputs; add preload hints for the first-paint face.
+
+## gmblr (platform)
+- CI can be silently dead: every GitHub Actions run since 24 Sep 2026 failed within seconds with no job logs (account billing or spending limit), so the full local run (npm run lint, test, build, test:server, test:research, test:browser; ruff; pytest) was the only signal. Docs forbid claiming CI success without inspecting a later run, and CI never builds either Docker image.
+- The web image failed to build until 12 Oct 2026 because .dockerignore (deny all, then allowlist) hid vite.config.js, which the Dockerfile COPYs; the API image (infrastructure/api/Dockerfile) had still never been built by 20 Oct. Every file a Dockerfile needs must be on the allowlist, and an image build belongs in CI.
+- A successful 'railway up' upload is not a healthy deployment: watch that exact deployment to a terminal state, then verify through the public origin (/health, /api/meetings/active, 404 on /api/operator/events). The Railway CLI worked while the Railway MCP connection returned Unauthorized.
+- Railway private networking needs the API to listen on IPv6 and IPv4 (api/serve.py binds a dual-stack socket). The web service reaches it via API_ORIGIN = http://${{api.RAILWAY_PRIVATE_DOMAIN}}:${{api.PORT}} with the API PORT set to 8080, and the web service must be redeployed to pick up the reference.
+- Least-privilege database: the one-time provisioning script granted only the first revision's tables to the serving role, so market_books and results needed a manual GRANT SELECT, INSERT after migrating. Migration credentials (MIGRATION_DATABASE_URL) never go in the API environment, and a temporary TCP proxy used for migrations must be deleted and the empty proxy list verified.
+- Archive triggers make database downgrade impossible by design (downgrade() raises in every revision). Rollback is a code rollback to a schema-compatible image because revisions only add nullable columns; a bad data load is fixed by a reviewed restore or a corrective import, never a downgrade. Add a new revision for every change and never edit an applied one.
+- Never auto-adopt an existing unversioned schema: migrate_engine refuses when owned tables exist without alembic_version (tested); take a backup and write a reviewed adoption migration rather than stamping by table names.
+- SQLite legacy mode commits DDL before the first DML, so the migrator issues BEGIN IMMEDIATE on SQLite and takes pg_advisory_xact_lock(714092026) on PostgreSQL to serialise concurrent migration runs.
+- Auto-increment sequences do not give commit-ordered visibility: a client polling /events?after=N can skip an event committed late. The fix is a stream_cursor row updated with UPDATE ... RETURNING inside the transaction so the row lock is held to commit; it is proven only by a PostgreSQL test that pauses the first insert with a before_cursor_execute hook, which SQLite cannot show.
+- SQLite results do not establish PostgreSQL behaviour (commit visibility, triggers, locks) and a skipped PG test is not passing evidence, so the fixture calls pytest.fail when GMBLR_TEST_ALL_ON_POSTGRES is set without a *_test database rather than falling back to SQLite.
+- To serialise 'publish forecast or book' against 'race starts', use a no-op guarded UPDATE (SET state_version = state_version WHERE status IN (upcoming, open, delayed)) to take the row lock first; for identity writes use SELECT ... FOR UPDATE on PostgreSQL and the same no-op UPDATE on SQLite.
+- SQLite drops timezone info: normalise every incoming datetime to UTC in the Pydantic base class and re-attach UTC when reading rows, otherwise naive/aware comparisons fail only in local tests.
+- Pydantic validation errors echo the input; a NaN in the echo cannot be serialised and turned a 422 into a 500, so the 422 handler returns only type, loc and msg.
+- A Content-Length limit does not hold for chunked bodies: non-GET requests without a numeric Content-Length get 411, over 1 MiB gets 413, and operator routes are refused (401/503) in middleware before any body is read.
+- Lax parsing is a bug source: a lax date reads a number as a Unix time and accepts datetime strings (foaling_date now requires YYYY-MM-DD text), and \d and str.isdigit() accept other scripts' digits, so parsers write [0-9] explicitly.
+- The API rebuilds the whole meeting board on every request even when answering 304, so cost must follow the data, not the number of open desks: the web proxy shares identical reads for 1.5 s, allows 8 uncached upstream reads at once (503 with Retry-After), and strips query names a route does not read so ?cb=1, ?cb=2 cannot bypass the share. 600 simulated desks polling together produced no failures.
+- Proxy allowlists must test the exact still-encoded path that is forwarded (%2e %2f %5c %00 refused outright); upstream redirects are treated as missing pages; only complete, small 200 JSON replies without no-store, private, cookie or unexpected Vary are kept.
+- Brotli quality 11 stalls the event loop for about half a second on a first request. Compress at level 9 once per content, cache the pending job so a herd of first requests waits for one, precompress hashed assets in the background after listen, and use fast levels for uncacheable bodies.
+- Service worker safety: a captive portal answers every URL with a well-formed HTML page, so never store HTML as a script/style/font, store the page only if it contains id=root and a /assets/*.js reference, fill a build-named cache and commit the page last, prune only after success, delete what a failed attempt added, and run syncs serially. skipWaiting is safe only because the new cache is complete first. Still open: no 'new version' bar and open tabs keep old scripts.
+- Offline-first on weak links: a navigation waits SLOW_MS=3000 for the network, then serves the cached shell (a returning visitor on a link stalled for 15 s gets the app in about 3.4 s instead of 15.4 s); 5xx also falls back to the cache and the network request keeps going to refresh it.
+- Strict CSP without unsafe-inline: inline critical styles are allowed by sha256 computed from the served HTML. Pages built from operator settings (CONTACT_EMAIL, PUBLIC_ORIGIN) are omitted or 404 rather than guessed when a setting is missing or invalid; values are validated, escaped and never logged.
+- Logging hygiene: one JSON line per event, never addresses, headers, query strings or tokens; on exceptions log only error.name because a message can carry a request path or body; health checks and successful asset requests are not logged.
+- Fixed-date test fixtures rot: the browser fixture computes the current card as now plus 2 days and derives every other date, because the desk labels a race whose time has passed 'Start not confirmed'.
+- Test counts get inflated by stray copies: an earlier note quoting 451 tests counted copies of the test files in working folders; pytest testpaths are pinned in pyproject.toml.
+- Review process that worked: seven parallel reviewers reported 129 problems (5 blockers, 29 high); fixes ran in file-disjoint streams; four fresh reviewers re-tested every finding (97 fixed, 28 partly, 3 not, 1 n/a, 35 new, none high); a mutation-style pass broke the code on purpose in 28 places and tests caught 24; the survivors got tests each proved to fail when the fix is removed.
+- Which meeting is current must be a pure function of the data (no clock, no state change): the desk first opened on a Sep 2024 race marked 'Upcoming' because eight old races with no result counted as active. Now the newest meeting that has begun supersedes older ones and tomorrow's declared card never displaces a meeting in progress; operators declare one day's card at a time.
+- Names are weak identifiers: horse ids derive from published names, so namesakes collide and renames split histories. Microchips are stored as identifiers but never public (15-digit guard on public text, including the horse's own chips), never merged; conflicts never overwrite and surface as needs-review with exit code 1. No correction endpoint exists yet.
+- Do not repair source data: parsers refuse and record problems. 106 of 509 races (21%) listed runners with no placing and no code, so they are excluded from scoring until a second official file resolves them (126 runners resolved, 520 of 538 races scorable); page times disagreed with the official programme in 63 of 83 races (50 by 30 minutes), so the programme time wins and an operator-keyed time overrides both.
+- Look-ahead is easy to introduce: the first walk-forward built features on the final field (withdrawn runners included) while the publisher used the declared field. Fixed 24 Sep 2026, moved headlines by at most 0.001 log loss, and a test now pins identical probabilities between the two paths.
+- Selection bias is real: eight published methods gained 2% to 3% on development days but only +0.05% to +0.50% on 25 held-back days (none significant); the adoption rule (Holm over three primaries) was written before the holdout look and the holdout is now spent. A +11.9% value-bet return in doubtful-book races was an artefact of withdrawn runners still being priced.
+- Honesty gates as product features: advice_enabled=false and model_status='unvalidated_research' on every payload, deterministic template narration, 'retrospective, not prospective' labels, fictional demo behind ?view=demo that never falls back into the real desk, and a standing rule that deployment, passing tests or a demo are no evidence of predictive value.
+- Source terms matter: the club's terms forbid copying, so the adapter refuses without --authorisation and operator data (cache, history, results files, microchips) is excluded from git, Docker and Railway uploads. Only an unverified operator attestation is on file; the launch runbook makes written permission a hard gate.
+- Staging was deployed from local source with railway up (no GitHub link), went 81 commits stale and must not be promoted; the web service needs RAILWAY_DEPLOYMENT_DRAINING_SECONDS of at least 10 because server.mjs force-exits 10 s after SIGTERM.
+- A result id hashes placings but not times, so rebuilding a day imported before time capture reports results as present and adds no times; a corrected source yields a new id and therefore a new version by construction.
+
+## harness (platform)
+- [windows] whichAll() checked extensionless files first, so resolveCommand('codex') read a #!/bin/sh shim and failed with ENOENT spawn /bin/sh. Fix: PATHEXT first, then locate the package bin and run it via node (ADR-0003).
+- [windows] A case collision between StyleBuilder.tsx and styleBuilder.ts, a temporal-dead-zone bug in server/control/exposure.ts, and a Windows temp-dir lock cleanup in tests/runtime/helpers.ts were all found only by running on Windows.
+- [macos] A Finder-launched app has no shell-profile PATH (Homebrew, ~/.local/bin); node-pty needs the arm64 prebuild and spawn-helper chmod 755; a DMG can only be built and tested on a macOS runner (ADR-0019).
+- [providers] Antigravity headless: async image-generator subagents never resolve at stdin EOF, so a prompt that forbade writing code produced no picture. Fix: forbid async subagents, require scripted rendering, add a zero-dependency PNG synthesiser fallback built on node:zlib.
+- [providers] Passing --dangerously-skip-permissions on every agy run let read-only research steps run commands. ADR-0017: pass it only when the step may edit and has tools, and only if --help lists the flag.
+- [providers] Provider enable gating: Codex quota was hidden because p.enabled was false and polling was gated on enabled. ADR-0016: switch on a signed-in CLI once (settled list in meta), never switch on paid APIs by discovery, respect a user's off switch.
+- [providers] Nested Claude Code sessions refuse to start; delete CLAUDECODE (and strip *_API_KEY, cloud credentials and ELECTRON_RUN_AS_NODE) from the child environment.
+- [security] cookieValue() in server/access.ts must not throw on a broken %-escape, because cookies are shared across ports on localhost (otherwise a 500 on every page).
+- [security] A policy bypass: submit_job accepted 'paid API is fine up to $500' text through costPolicy: o.costPolicy ?? intent.costPolicy, and answer_question could approve paid overflow. Fix: grants and a human-only decision matrix (judgeAnswer, clampSubmit).
+- [security] The MCP hub reopened a dropped connection and re-sent a write call, which could do the change twice. Fix: reopen only for reads. A tool's structuredContent also reached the screen unmasked and unbounded; it is now masked and size-dropped.
+- [security] Hermes does not expand ${VAR} in a webhook route secret and would silently accept the literal placeholder. The pairing flow writes the real secret and runs a negative test (forged and placeholder-signed events must get 401).
+- [privacy] Chromium's spellchecker silently downloads a dictionary from Google. A desktop smoke test that fails on any non-127.0.0.1 request caught it; fix: disable the spellchecker on session-created.
+- [concurrency] Two editing steps on one folder overwrote each other and tested a half-changed tree. ADR-0018 folderLock.ts: one editing step per folder, the others wait with a stated reason.
+- [loops] The refine loop was unbounded: a model that answered with a change list produced 300 model calls in 150 ticks. Fix: skip the critic on change lists, bound the history, cap at 5 rounds. Every loop needs a hard cap.
+- [loops] The daily prompt cycle sent 5 prompts a day to background jobs blindly (150 jobs per 30 days). Fix: hasFreshEvidence and promptEvidenceHash, never review the same evidence twice; watched files are handled once by content hash; the routine-unread pause suggestion waits for 4 unread results.
+- [memory] Memory injected a note on one shared word (the Answer shape note on every question). Fix: a relevance floor (2 shared stems, or a title hit, or a brand/constraint note), a weak_match skip reason, and no scaffold text in the query (-35% memory characters).
+- [prompts] Truncation at the end of a prompt lost the conclusions. Fix: cut from the middle (fitMiddle); a CONTEXT_LIMIT failure is remembered per provider and notes shrink too on retry.
+- [cost] Housekeeping calls ran on the full model with full tools. Fix: lightRun (Haiku, no tools). Background AI spend is gated by bgBudget and metered at a single adapter choke point.
+- [quality] Mechanical slips (missing viewport tag, trailing JSON commas, unclosed fence) were regenerated by a model. Fix: autoRepair in code, kept only if the structural checks then pass.
+- [quality] The Accept/Reject click blamed every step, and a changed verdict was counted twice in skill and workflow stats. Fix: brain/blame.ts makerTaskIds and retract-before-recount.
+- [quality] Website intent detection had 51 of 204 false positives ('blog post announcing our new website'). Fix: participle and noun clause rules, with a sweep measuring 0 of 204.
+- [rendering] PDF table breaking left an empty bordered strip. Fix: draw the outline on the cells, not on an overflow:hidden clipping box.
+- [testing] The test suite filled disks with temp folders. Fix: tests/tmp-cleanup.ts preload deletes mkdtemp folders at process end; a failing run keeps its folders.
+- [testing] Real providers are only tested against scripted fakes and recorded CLI streams; the docs say plainly 'never run against a real Codex or Claude'. Label unverified integrations as such.
+- [ci] The GitHub Actions artifact quota filled up. Fix: publish installers to an installer-<branch> GitHub Release. node_modules was once tracked as a symlink in a worktree.
+- [docs] Counts in README (about 930 tests) and TESTING.md (about 980) are stale against about 7,554 test declarations; every doc number needs a generation step or a date.
+- [process] Evidence discipline: every audit finding was reproduced first, research specs label claims verified, docs or inferred, and savings counters distinguish measured from modelled.
+
+## harness (experience)
+- Write contrast tests against the CSS token file itself: tests/pages/theme-css.test.ts caught --faint at 2.98:1 and a light-theme gauge specificity bug, so every token change is gated by WCAG ratios in both themes.
+- Make confidence visible without colour: four distinct encodings (solid, hatched with ~, desaturated with clock, dotted with ?) plus a rule never to present an estimate as fact.
+- Chamfered clip-path housings need rules written down: the element cannot scroll itself, owns ::after, takes shadows only via a wrapper drop-shadow filter, and focus must thicken the edge.
+- Let code decide layout, CSS and SEO and let the model fill text slots only; it cut output tokens by about 73 percent and made output golden-testable.
+- Derive palettes by construction (OKLCH solver with enforced pair ratios) instead of eyeballing; add colour-blind simulation for chart series and avoid the violet 270-330 degree band.
+- Lint generated output for 'AI tells' (ST01-ST17 for sites, a separate list for decks) and for banned or hedging phrases; weights and phrase lists live in code.
+- A living in-app styleguide route doubles as docs and as the visual-regression surface; render it in both themes.
+- Wrap every mutation so it never throws, toasts the server message and resolves null; pair with useAction for a busy flag and unmount safety.
+- Tooltip-only information is banned: essential info must be visible; shortcuts, drag-reorder and drag alternatives are always offered as keyboard or menu equivalents (WCAG 2.5.2/2.5.7).
+- Full-screen backdrop blur over a WebGL canvas stalls software-GL machines; the repo's own overlays disagree (ui-scrim blurs, Night Shift is opaque), so make blur an opt-in token.
+- Avoid name drift: the product was renamed Taskmith but harness-* keyframes, #harness-layer, harness.theme storage keys and harnessDesktop remain; parameterise a project prefix from day one.
+- Hand-copying tokens into canvas and overlay code (share kit C, Night Shift .ns) breaks theme propagation; read tokens with cssVar() or generate the constants.
+- Localisation was bolted on as formatting (Indian grouping and rupee) with no i18n layer, latin-only fonts and no RTL; a reusable foundation should ship a locale argument and font subset option up front.
+- Stage surfaces for user imagery (inset stage, flat veil band, checker, 24px hit target, brand colour only as data) keep user content legible under any theme.
+
+## isw (platform)
+- DISABLE_AUTH was left ON in the live site; the owner keeps it, so the repo warns at boot, fails the preflight and never deletes the synthetic user. Treat any auth bypass as a launch blocker needing an owner sign-off line.
+- NODE_ENV is not a production signal on Railway (next build/start force 'production'); detect production from RAILWAY_ENVIRONMENT_NAME.
+- Railway health checks gate a new deploy only; /api/health must return 503 only when the DB is down, and config problems must only warn (boot checks WARN, never throw).
+- The destructive-migration guard once blocked every later deploy after one applied destructive migration; scan only PENDING migrations against _prisma_migrations, fail closed if history is unreadable. 'pnpm --filter @isw/db deploy' collides with pnpm's built-in deploy; use 'run deploy'.
+- The PRD was lost to context compaction in a long agent session, so the first schema plan invented modules (ADR 0007, corrected by 0008); keep PRD and decisions in the repo and re-read them.
+- Conformance audit method: 16 independent audits plus an adversarial second pass overturned 79 'Done' claims and found 172 missed requirements; some finding ids lost their text and could not be fixed, so keep audit artifacts in the repo.
+- The AI worker was never deployed, so every AI feature sat 'processing' forever in production; add a fail-fast readiness check, a stall display and list every process in the deploy plan.
+- A made-up model id (claude-haiku-5) gave a silent 404 that degraded 7 of 11 AI features to 'needs review'; newer models reject a forced tool_choice. Keep model ids env-overridable, add an AI self-test and an AI_TOOL_CHOICE switch.
+- Inline sends caused a slow webhook subscriber to hold up every badge, and a badge owed but never attempted was invisible; record the obligation at creation time and let a retry job find it.
+- Payments: the browser redirect is not proof; claim PENDING to PAID with a conditional update together with capacity, match amount and currency, one gateway payment id per order, reconcile on read, durable POST_PAYMENT markers for recoverable follow-up.
+- Consent: ticked website boxes once overwrote consent and undid STOP; use a single changeConsent rule function over an append-only ledger. Unsubscribe GET links must show a confirm page because mail scanners prefetch them.
+- Rate limiting: leftmost X-Forwarded-For is attacker controlled (use the rightmost hop with TRUSTED_PROXY_HOPS); per-IP limits throttle whole websites behind one server, so limit per API key; counting valid callers in the failed-auth bucket silently dropped webhooks; in-memory limiters need a sweep and LRU cap and are per replica.
+- Prisma's default pool is CPUs x 2 + 1 per process and sees host CPUs in containers; bound it (10 in production) and budget connections across services.
+- Next.js redacts thrown server-action messages in production but next dev does not, so no e2e noticed; wrap actions with withUserFacingErrors (digest-carried message) and enforce it with an ESLint rule; keep a prod-mode test project.
+- lib/rbac.ts imports a Next internal and needs experimental.authInterrupts for forbidden(); next-auth is a v5 beta pin; re-check both on every bump.
+- Signing secrets that are placeholders or shorter than 32 characters must count as unset in production, and the preflight must FAIL on them.
+- Money: 32-bit Int minor units cap near 21.4M INR (unresolved); never blend currencies in a total; a switched-off currency needs one source of truth (two lists are kept identical by a spec).
+- Quiet-hours WhatsApp is held and only sent by a flush job that nothing runs, and held messages expire after 24 hours; a deferred-send design needs a scheduler or it silently drops messages.
+- Idempotency keys must be scoped per API key (they are global here) and audit rows should be written inside the same transaction as the change.
+- Railway: a committed railway.json would override dashboard values, the pre-deploy command must be set by hand or new code runs on an old schema, PR environments must not inherit live secrets, and services tracked the wrong default branch.
+- CI never ran (GitHub Actions billing) so no check ever gated a merge; prove the pipeline early and keep a local sharded gate script (verify-all.sh) that reruns failures once.
+- A deploy must never wedge on a data-dependent constraint: migrations are additive, unique integrity indexes are skipped with a NOTICE when duplicates exist, and the preflight then prints the CREATE UNIQUE INDEX.
+- CSP cannot be enforced while Next streams inline scripts; ship Report-Only plus the enforceable directives and document the nonce plus strict-dynamic path; form-action cannot be enforced because Chrome applies it to post redirects (breaks Google sign-in).
+- In-app staff guide copy overpromised ('Mark sent' only changes status, 'retried automatically' only when someone runs the job); test documentation claims against behaviour.
+- Parallel-agent process: isolated git worktrees on wip/<package> branches pushed early (the machine restarts without warning), a failing-first Playwright spec for every behaviour change proved by reverting the fix, structured per-package reports (FIXED, ALREADY_OK, NOT_FIXED, OWNER_DECISION, HANDED_OFF), never pkill -f, about 20 spec files per run.
+- Code duplicated between apps (config rules byte-identical, rate limiter, payment gateways, signing secret, phone, audit) is kept in step by hand and will drift; extract shared packages from day one.
+- Soft-failure contract: automations, sends and AI must never break the user's own write; every failure becomes a visible row (AutomationRun, Message status, AiRun needs-review).
+
+## isw (experience)
+- Keep buttonVariants in a file without 'use client' so server components can style links as buttons; the interactive Button wraps it.
+- Encode content policy as e2e assertions (no em dash in tool copy, never name the internal product on public pages, no mailto or email address, no horizontal scroll at 390px) so voice survives future edits.
+- White text on brand orange is 2.73:1 and fails; the system uses ink (#191510) on orange (6.66:1). Document and test such pairs; ink-3 (#7C8794) at 3.40:1 on paper shows what happens when it is not enforced.
+- Derive tenant accents from one hex: compute on-accent, accent-text (>=4.5:1 on paper) and accent-on-dark (>=4.5:1 on navy) and apply as inline CSS variables on a wrapper; fall back to brand colour on invalid input.
+- Make numbers carry provenance (definition, formula, source, as-of) and render 'Not captured' instead of zero or blank; never blend currencies in totals.
+- Scroll and count-up effects must never hide content: arm the hidden state only below the fold and outside reduced motion, ship the final value in markup, gate all decorative motion with prefers-reduced-motion: no-preference.
+- Carry the user-facing error message in the error digest (withUserFacingErrors) so it survives Next.js production redaction; strip zod and Prisma dumps to one plain sentence.
+- Format money and numbers with deterministic toFixed-based code (compact Cr/L/K) to avoid SSR/client hydration mismatches.
+- Run axe on every public page and on every form with its errors showing, under reducedMotion 'reduce'; add a mock API (pnpm dev:site:mock) so the public site can be audited and screenshotted without the backend.
+- Field tools need offline-first UX: IndexedDB queue, service-worker shell, honest intermediate states ('Saved on this device'), haptics and an aria-live result banner.
+- Put marketing copy in typed content modules (apps/site/src/content/site.ts) and generate llms.txt, sitemap, JSON-LD and .ics from the same data.
+- Write the staff guide as typed data and derive who-can-open-what from nav-config so documentation cannot drift from permissions.
+- Debt to avoid in Foundry: two button systems and two input systems, base CSS copied into three apps, off-token hex scattered in components, no semantic token layer or dark mode, undeclared deps in the UI package (@tanstack/react-table, sonner), four copies of the tab strip, mouse-only kanban drag, control borders at 1.35:1 contrast, no shared chart theme.
+
+## legalflow (platform)
+- Schema drift incident (progress.md 2026-05-14): sqlite3.OperationalError for missing is_deleted column fixed by re-initialising the DB; create_all never alters tables and tools/db_init.py keeps a stale second copy of the models. Use Alembic from day one and a single model source.
+- No official eCourts API exists and the portal uses CAPTCHAs (findings.md); scraping risks IP bans and IT Act 2000 exposure. Phase it: manual entry, then commercial API (Surepass/Attestr/eCourtsIndia/Qlerk), then user-initiated extraction.
+- Court data is late (24-48 h) and wrong sometimes, so sync is manual-trigger only, never overwrites on empty/error, and logs what changed (gemini.md, ecourts_sync.py docstring).
+- Use a stateless webhook instead of infinity_polling for deployment (case_management.md); but register it in code (set_webhook with secret token), the repo never does.
+- Ship mock/fallback integrations so the app runs without paid keys: local uploads/ instead of S3, deterministic mock sync (+14 days).
+- Production rules: no SQLite in prod, HTTPS only, weekly Postgres backup, set WEBAPP_URL after first deploy (deployment.md).
+- Ignore build output before the first commit: the only commit removed node_modules from the repo.
+- Dev-mode affordances must not fail open: missing TELEGRAM_BOT_TOKEN disables initData verification and /api/dev/seed is public and returns a boss JWT (main.py L106-135, L605-623).
+- Keep one secret name end to end: render.yaml sets JWT_SECRET but auth.py reads SECRET_KEY, so Render would sign with the public default key; ADMIN_TELEGRAM_ID bootstrap documented but never implemented.
+- Telegram Mini App needs telegram-web-app.js: static/index.html never loads it, so window.Telegram.WebApp is undefined and Telegram login cannot work.
+- Browser downloads cannot send Authorization headers: UI opens /download?token=<JWT> but the API reads only the header; use fetch-to-blob or short-lived signed URLs.
+- Full-replace PUT with optional defaults wipes data: edit form omits case_type/court_level (saved as NULL), omits Evidence/Arguments statuses (reset to Active), sends cnr_number='' into a unique column. Use PATCH/exclude_unset and normalise empty strings.
+- Escape all interpolated server data before innerHTML; the SPA has no escaping and keeps the JWT in localStorage (stored XSS).
+- Service worker cache-first with fixed cache name and unversioned asset URLs serves stale UI after deploys; manifest icons were never committed.
+- Scheduled work needs an actual scheduler: reminder_engine.py is a CLI with no cron/Render job; failed sends insert duplicate unsent rows; use IST-aware dates and a unique (event_id, reminder_type) constraint.
+- Notification fan-out was copy-pasted three times with different libraries and Markdown styles; build one notifier with escaping, retries and a delivery log.
+- Docs drifted from code (employee delete rights, 12-hour auto sync vs manual-only, S3 vs local disk, webhook auto-set, Sheets 'read-only fallback', lawyers 'add hearing notes, upload docs' vs read-only lawyer role in code); add checks that diff the constitution against code.
+- Dead references: App.openEditHearingModal is called but never defined; four unused dependencies (boto3, requests, passlib, watchfiles); pin versions.
+- Fail-soft fallbacks are right for outbound integrations (skip, lazy import, mock provider) but must never apply to security checks, and mock data written into real tables needs an is_mock/source tag; surface which integrations are live at startup.
+
+## nitksaa (platform)
+- D0 blocker: unanchored .gitignore entries swallowed source (storage/ ignored src/lib/storage/, 7 files never committed, clean checkout failed typecheck with 43 errors). Anchor patterns with a leading slash and run a fresh-clone job first in CI (scripts/check-tracked-tree.mjs).
+- A committed type error passes vitest because vitest does not typecheck; CI must run tsc --noEmit, plus format:check, lint and a production build.
+- A 'use client' component must never import a @/lib barrel that pulls server-only at runtime (build failure that tsc and unit tests miss). Pattern: a sibling shared.ts or *-constants.ts with no imports, and top-level import type.
+- Plain-Node entry points (worker, cron, evals) need tsx --conditions=react-server or server-only throws, and tsx --env-file-if-exists=.env or they silently ignore .env and hit the default database (D23).
+- Scheduled work nothing triggers is silent failure (D11): handlers existed and were idempotent but nothing called POST /api/cron. Ship the scheduler in the repo and check logs the morning after the first deploy.
+- Secrets and config drift: CRON_SECRET had a published default compared with === (now no default, timingSafeEqual, production placeholder and length check); SESSION_SECRET is dead config because sessions are random DB tokens; .env.example omitted five variables the code read. Diff every process.env read against .env.example (ENV_KEYS exported for this).
+- Rate limiters keyed on the left-most X-Forwarded-For are client-controlled; read from the right by TRUSTED_PROXY_HOPS. In-memory limiters are per process and reset on deploy.
+- A valid SNS signature proves Amazon signed it, not that your topic did: require TopicArn equal to a configured SES_TOPIC_ARN.
+- Dev auth bypass flags must supply an identity, not skip checks: phantom admin satisfied the last-admin guard, ignored active, received mail at .invalid, and had no production refusal (AUDIT-2 D1-D10).
+- Drizzle correlated-subquery trap: an interpolated Column in a single-table select serialises without its table prefix and resolves to the inner table (always 0 rows); use sql.raw with a qualified name and assert values, not just headers (D5).
+- Vacuous tests: several tests passed regardless of behaviour (auth-disabled tests calling pure can(), unmerge test editing the wrong field, audit test asserting only append). Tests named for a requirement must assert the behaviour.
+- AI gates run with AI_DRIVER=local were SKIPPED with exit 0, so CI was green and never gated; make the job three-outcome (real scores, explicit waiver variable, or fail). Perf suites behind describe.runIf(RUN_PERF) never ran until a CI step set it.
+- Audit trails need database enforcement: BEFORE UPDATE OR DELETE trigger plus FK RESTRICT; TRUNCATE is not blocked and the table owner can disable the trigger, so production should use a grants-restricted role.
+- Mirror business rules as CHECK constraints (rejection needs reason, publish needs URL, consent required, contact required) so a future code path cannot violate them.
+- Email safety must fail closed: sendable-if-any-valid logic ignored suppressed rows (D2); suppression is keyed on value not person; the circuit breaker must compare the raw quotient, lowercase bounce_type, count distinct messages; resuming a paused campaign must only count unsent recipients; a default daily cap equal to the confirm threshold made confirmation unreachable (D14); never send to .invalid.
+- Identity resolution: keys must round-trip their own output (94ME-118 mis-normalised), evidence floors must be monotonic (adding a shared email lowered a score), hard non-match on differing roll numbers is unrecoverable, name-only pairs auto-merged past the cap on the golden set, unmerge may only restore a field if the merge's own value still stands.
+- Railway: do not pin next start -p 3000, one config file per service because root railway.json applies to every service, run migrations only from the web service preDeployCommand, container filesystem is ephemeral so use S3, managed Postgres must allow CREATE EXTENSION.
+- One test runner per database: unit tests TRUNCATE between tests so two concurrent runs (or vitest plus npm start) on one DB produce scattered misleading failures; use db:migrate not db:push because push creates no extensions.
+- Parse booleans strictly: z.coerce.boolean() treats 'false', 'off' and '0' as true; consent needs three values and honest event wording when no tick was captured.
+- Playwright and axe: strict-mode locator ambiguity broke acceptance tests, dev-server artefacts differ from production builds (run auth specs against a production build), and axe 'passed' rules must be checked not just 'no violations' (a --color-warning at 3.52:1 failed contrast).
+- Keep every external dependency optional with a local twin so dev, CI and e2e need no credentials, and report 'not configured' on a Settings screen instead of failing.
+
+## nitksaa (experience)
+- Treat density as a first-class mode: the same primitives serve a dense 14px staff UI and an 18px/44px-target public UI, switched by one wrapper class rather than a second component set.
+- Colour is never the only carrier: every tone ships with words, an icon or an aria phrase (AgeBadge 4d plus sr-only text, the 'optional' word instead of a red asterisk, heat-grid figures printed in every cell).
+- Measure contrast instead of trusting tokens: paint a pixel in the browser because oklch breaks regex-on-rgb, keep a measured table, and keep thin margins (info 4.60:1, success 4.68:1) documented so nobody lightens them.
+- Decide the unused-dependency policy: recharts, sonner calls, date-fns, Radix Select/Tabs/accordion/radio-group were declared or wrapped and never used; a Foundry gallery should exercise every shipped primitive so dead wrappers are visible.
+- Extract before copying: use-action x6, pager x5, filter-rail x4, tab bars x5, format.ts x9, auto-refresh x3 were each pasted per feature and are the first things to hoist into shared modules.
+- Define spacing, type-scale and breakpoint tokens: 14 arbitrary text sizes (text-[0.8125rem] 361 times) show the missing scale; colours are tokenised, type and spacing are not.
+- Non-text contrast needs its own check: line (1.30:1) and line-strong (1.60:1) borders fail WCAG 1.4.11 even though every text pair passes.
+- Public pages must work with JavaScript off: server-action forms with noValidate, echoed values after refusal, native details for disclosure, no loading.tsx under public routes, no CAPTCHA, password or time limit.
+- Confirmation UX for irreversible work: dialogs name the recipient and reference, say 'This cannot be unsent', re-count or re-cost on open, and require typing the count for large sends; refuse before the round trip with a field-level error.
+- Derive menus and permission matrices from the same can() function the server enforces, so documentation and navigation cannot drift from authorisation.
+- Prefer an honest third state to a fake zero: guardrails show within, breached or unmeasured; heat-grid cells show no records, nobody identified or no registrar figure.
+- Write copy rules down: plain, calm, specific; never 'invalid', 'forbidden' or 'error' on public surfaces; every shortcut has a visible alternative; failure screens say what happened and what to do next.
+- Keep email on the same palette programmatically: the email layout hard-codes its own hex values that already drifted from the oklch tokens; generate them.
+- Assert axe rules passed, not merely absent, and state what is not covered (screen readers, WebKit/Firefox, real device, text-spacing override) so the green badge is honest.
+- A client/server boundary rule keeps the bundle clean: client components never import lib barrels at runtime; share constants through sibling no-import shared.ts files and use top-level import type.
+
+## picasso (platform)
+- A kill switch can resolve correctly and stop nothing: INFERENCE_ENABLED=0 showed 'off' while provider calls still billed the customer key. Enforce at chokepoints (guardAdapter on submit ...
+- Architecture-test rules that can never fail: rule 3 grepped openSecret( while the real path was openSecretBuffer(; rule 7 matched withSystem( while every call site used withSystemDb(. Add companion checks (3b ...
+- Tenant cap hole under RLS: summing cost_ledger inside withTenant covered only the actor's brands, so the tenant monthly cap never refused ...
+- A shared_read RLS policy on brand-carrying Craft tables gave no brand isolation inside an agency; brand B could read and overwrite brand A. Use a dedicated policy shape (apply_craft_rls).
+- Under FORCE RLS a FOR SELECT-only policy rejects every write: canon_verifications failed closed and silently until INSERT and UPDATE policies were added.
+- Negative or NaN cost rows manufacture cap headroom: derive cost only in computeCostMinor, add DB CHECK constraints (migration 0002) and bound float columns (< 'Infinity'; NaN sorts above all numbers in Postgres).
+- isolation_incidents FKs defaulted to no action and made any brand that had raised an incident undeletable; use ON DELETE SET NULL (migration 0001) and write incidents through a privileged transaction so they survive the caller's ...
+- Parallel reservations all passed a cap they collectively breached: serialise with SELECT ... FOR UPDATE on the tenant+brand budget scope, commit the block and alert before throwing ...
+- pg-boss: singleton keys do not enforce uniqueness under the default queue policy (derive the job id from name+singletonKey); v10 requires createQueue before send and retry policy is per queue ...
+- Registering workers from instrumentation.ts broke next dev (21 module-not-found errors) because that bundle ignores serverExternalPackages; register workers lazily from producers with a memoised promise.
+- A .gitignore line storage/ without a leading slash silently excluded src/lib/storage and the object route (eight files a fresh clone lacked); use /storage/ and add a test that every keepable source file is tracked.
+- reset.ts must drop the drizzle journal schema as well as public, otherwise migrate reports success, applies nothing, and RLS then fails on missing tables.
+- Redaction must be idempotent and length-preserving, must use label-based detectors for credentials in URL query strings, must not blank every field whose name contains key (gate_key, model_key, storage_key ...
+- A security claim the code does not keep is worse than none: the custody page said 'held in a managed KMS' while the KEK was derived in process from an env secret ...
+- A scorer outage must never pass: the neural client returns unavailable (blocking). An earlier version folded the kill switch into scorerConfigured and removed the very gates holding candidates ...
+- tesseract.js: a failed job rethrows from the worker message callback and kills the process; a language pack that will not load leaves createWorker pending forever (load core first, then packs, with an error handler) ...
+- Railway deploy: plain Postgres lacks pgvector (use the template or pgvector/pgvector:pg16 with a volume and PGDATA subdirectory); set PORT=3000; local storage on container disk is data loss at the next deploy ...
+- Session-dependent pages must export dynamic = 'force-dynamic' or the build prerenders them and /brands fails.
+- Alert dedupe keys must encode the condition (brand+period, credential+health, job), not the moment; installer and reader must agree on field names (declared_tier vs trust_tier left every installed skill with a null tier) ...
+- Process: record open questions in OPEN-QUESTIONS.md and build the seam instead of a plausible default; generate requirement traceability from source and gate CI on it; require five golden cases and fail if one is dropped ...
+
+## picasso (experience)
+- Put every colour in semantic CSS variables defined in OKLCH for two themes and map them with Tailwind v4 @theme inline; components then never need a dark: variant (used once in this repo).
+- Measure contrast in a test that parses the CSS, but test every ground the tokens sit on; this repo only tests canvas, surface and canvas-deep, so dark ink-3 on surface-2 (4.19:1) and solid warn (3.08:1) slip through.
+- Carry a status tone with wash, hairline and dot and keep the label in ink; a solid tone fill breaks that rule and fails contrast for warn.
+- Shifting Tailwind's radius scale (rounded-lg = 12px) is a hidden coupling: any app that adopts these primitives must adopt the scale.
+- Make accessibility names a type requirement (IconButton aria-label, DialogContent title, EmptyState headline, DataTable empty) instead of a review checklist.
+- Enforce the design-system import boundary with a test (ui imports only lib/utils); it keeps primitives liftable.
+- A vocabulary registry plus a retired-word lint is the right idea, but the lint must scan single-line JSX text; otherwise renames leave stale labels (Client DNA still appears in about a dozen files) and find-and-replace leaves broken sentences (no the published brand profile).
+- A helper created to unify a pattern (PageTitle, Eyebrow) must be enforced by lint or it stays half-adopted (7 PageTitle uses versus about 21 inline h1s; the eyebrow class string repeated 91 times).
+- Honest-state UX is a repeatable pattern: no ETA without data, UnavailableState that says what still works, rates beside denominators, empty month shows a sentence not an empty bar, identical not-found for missing and forbidden.
+- Generate reference UI from the source of truth (permission matrix from ROLES and ROLE_PERMISSIONS) so documentation surfaces cannot drift from enforcement.
+- Keep chart code dependency-free when charts are small (sparkline, stacked bar, trend), but give each a spoken summary or hidden table.
+- Generate hard-coded meta values from tokens: viewport themeColor was typed by hand and drifted from the real dark canvas.
+- Dense 11px UI needs a density or text-size control and a responsive table pattern from the start; neither exists here and there is no bottom nav on mobile.
+- Marketing claims backed by data (claims test) and imagery regenerated from real product output make a landing page checkable, but the landing page then hard-codes demo client data that must be parameterised for reuse.
+
+## planet-group (platform)
+- [doc] Railway container disk is ephemeral and the dashboard writes content to it: attach a Volume or commit edits back, otherwise approvals, leads and uploads vanish on redeploy (docs/DEPLOYMENT.md).
+- [doc] The dashboard needs a persistent Node host (it spawns child processes and writes files); it cannot run on serverless/edge hosting. Static sites go to Cloudflare Pages, admin goes to a long-lived host.
+- [doc + code comment] Always build with --publish-only before deploying and run --dry-run first; preview builds include drafts, production must not.
+- [doc] status 'preview' means meta noindex plus robots Disallow: /; only status 'live' emits indexable pages and the AI-bot allow-list. Gate go-live on one field.
+- [doc] Hard gates that pay off: zero-emoji content rule (use inline SVG icons) and brand.domain must be a bare hostname (no scheme, no slash); both are checked by validate.mjs.
+- [code comment] AllEvents sometimes returns the organizer as a stringified Python dict; unwrap it by regex before display.
+- [code comment] Materialise only the next two occurrences of a recurring event fixture, not the full series, or the calendar floods.
+- [code] Wikimedia calls need a descriptive User-Agent with a contact URL, a bad-title filter (map, flag, logo, seal, emblem), Wikidata P18 as the first image source, and a short sleep between calls.
+- [code] Validate downloaded images by magic bytes (JPEG, PNG, WebP, AVIF) and a minimum size, never by Content-Type; stock sites and CDNs return HTML error pages with 200.
+- [inferred] Use Web Crypto (crypto.subtle) for session HMACs in Next edge middleware; node:crypto is unavailable there.
+- [doc] Keep the shared template free of tenant copy: choose the tenant with an env var (CITY) at build time and keep every word of content in the data pack.
+- [code] A cross-origin lead form on static pages needs CORS plus a silent honeypot (return ok:true so bots learn nothing) and a short-timeout webhook mirror that never blocks the response.
+- [inferred] A preview proxy that serves a static site under a sub-path must rewrite root-relative URLs, which is fragile (srcset, CSS url(), inline JS); build previews with a base path instead.
+- [inferred] The tools/*.mjs import gray-matter only through npm-workspace hoisting although the root package.json declares no dependencies: keep dependencies explicit in each package.
+- [bug found in review] Substring keyword classifiers misfire ('startup' contains 'art', 'rainy' contains 'ai'): anchor with word boundaries or use a taxonomy/LLM.
+- [bug found in review] A comment promising 'keep prior events on failure' was not implemented: a network blip wipes scraped data; write the fallback and test it.
+- [bug found in review] newsletter.mjs uses a const (shortName) before its declaration inside a map callback: a latent crash for events without venue name or neighbourhood; no tests existed to catch it.
+- [bug found in review] GitHub Actions: a step's own env is not visible to that step's if:, so the optional GSC and deploy steps probably never run; use job-level env or a prior step output.
+- [bug found in review] SVG og:image cards are ignored by Facebook, LinkedIn and X; generate PNG for social previews.
+- [bug found in review] Fabricated data creeps in under deadline: hash-derived map coordinates and cities x 28,000 'reach' multipliers present guesses as facts; label estimates or leave them out.
+- [bug found in review] Status defaults diverge between dashboard (missing status counts as published) and site (PUBLISH_ONLY requires === 'published'); define the default once in a shared lib.
+
+## planet-group (experience)
+- A distinctive brand needs very few tokens: the whole Brisk look is about ten values (ink, cream, four accents with -tint/-ink, 3 hard shadows, pill radius, 2 fonts). Foundry should ship it as a semantic token file and generate site CSS, dashboard CSS, OG/favicon SVG and email colours from the same source instead of the four hand-copied palettes found here.
+- One template plus per-tenant JSON (city.json brand fields, registries, FAQs) scales to six portals with zero template forks; add per-tenant accent tokens, otherwise every tenant looks identical.
+- The same faqs[] and entity arrays drive both visible UI (details/summary, cards) and JSON-LD (FAQPage, ItemList, TouristDestination), so SEO structured data cannot drift from content.
+- Build-time quality gates (validate.mjs schema + emoji regex, audit.mjs one-H1, canonical, og:image, JSON-LD types, broken links, score 100 - 10*issues - 2*warnings) keep six sites consistent and are a reusable pattern, but they missed a duplicated lead-form block (4 forms per guide page), so add DOM-count assertions for singleton components.
+- A preview/live status flag that drives banner, robots Disallow and noindex in one place is a safe release switch worth reusing.
+- Data-attribute client filtering (data-title/data-tags + a tiny inline script) and a command palette over a static search-index.json give app-like UX without a framework or server.
+- Mobile-first Indian UX: floating bottom dock with a search action, WhatsApp-ready plain-text share/copy, IST clock, INR with en-IN grouping, horizontal scroll rails; the dock is the only touch-target-compliant control (72x44), pills are 36px.
+- Hand-pasted inline SVG icons and 283 + 205 inline style attributes made restyling and theming painful: Foundry needs an Icon component, variant props, and a rule that inline style is only for dynamic values.
+- Declare every token you reference: --line is undefined in the dashboard (borders vanish), --ease-pop is undefined on the site; lint for undefined custom properties and for classes that have no CSS rule (.b-btn.primary, .b-sticker.amber).
+- Do not duplicate the design system across apps: the dashboard copy already drifted (--muted vs --ink-muted, different cream-2, no shadows/--line); share one package.
+- Accessibility must be baked into primitives: no :focus-visible, no prefers-reduced-motion, no aria-live on form status, placeholders as labels, tablist without tab roles, modals without focus trap or Esc on two of three, white on #0a84d0 at 4.02:1 and on #f50a0a at 4.26:1.
+- Destructive and publish actions need confirmation and undo: the admin console deletes queue items, media, events and leads immediately and uses alert() for errors; Foundry's admin primitives should include ConfirmDialog, Toast and aria-live regions.
+- Naming debt compounds: legacy Planet Mysuru class names (.mysuru-*, .pm-*) coexist with .b-* and kebab names, and 'Mysuru' copy leaked into a Goa-era page; keep module names neutral from day one.
+- Images are the weight (74MB repo, 182 avif/161 jpg/4 png, 1.9MB PNG) with no srcset or Astro Image and 0 of 15 img tags carrying width/height; media modules should include a responsive image component and an optimiser step.
+- String-built HTML (shortlist modal innerHTML from localStorage, Leaflet popups) is an XSS risk; shared client modules should render with textContent or a tiny escaping helper.
+
+## stridez (platform)
+- D1: PGlite is real Postgres, so trigger-enforced integrity walls (append-only, immutable-after-publish, gapless sequences) can be tested in-process with no database service; accept the single-writer limit (one test worker, never run the seeder beside a dev server).
+- D8, D23, D24: run CI on the production database driver as well as the fast embedded one. The first managed-Postgres deploy died with UNSAFE_TRANSACTION because the postgres-js path had never executed; a postgres:16 CI job now runs the migration runner and bootstrap. A diagnostic replay must run in an always-rolled-back transaction or it leaves a half-built schema.
+- D19 and D20: fail loud at boot. A production deploy with an embedded DB, localhost APP_URL and no AUTH_SECRET came up healthy and served every page; the startup hook now exits 1 per missing variable (and is tested one variable at a time), and /api/health must round-trip the database, not just return 200.
+- D7 and D18: test the other side of every gate. A stub entitlement resolver returned 'free' for everyone, so subscriber payloads were byte-identical (776,173 bytes) and the e2e only asserted the closed side. Gate by REMOVING premium keys from the server payload (not nulling them) and assert both entitled and unentitled payloads from the wire.
+- D12 and rule 5a: a loading.tsx above a route that can 404 yields 200 soft-404s at scale, invisible in next dev. Verify with curl -w '%{http_code}' on next start; do an exists check above Suspense and co-locate a skeleton.
+- D13: an accessibility gate that flaps is worse than none. axe sampled a fading banner at 4.09:1 versus 5.46:1 at rest; fix the tool (wait for animations to settle), do not retry until green.
+- D14: an offline shell must precache its own hashed build output (parse the served HTML), and its test must collect ChunkLoadError separately or a broken shell passes.
+- D11: reading a locale cookie makes the whole route group dynamic, so cache the data, not the page; a cached read model must not depend on the wall clock.
+- D21: revalidate on a sitemap prerenders it at build against an empty database (5 URLs versus 1,096); use force-dynamic plus an application cache.
+- D22: a test-reset helper imported from a tsx script truncated the dev database; destructive helpers must refuse unless the path or URL contains 'test'.
+- D15: adversarial eval corpora need the forbidden phrasing, so allow-list exactly one data-only file and assert its shape by test; never allow-list UI files.
+- D16, D17 and D25: measure contrast over photographs (axe reports 'incomplete', not violations), gate hero video behind reduced-motion, Data Saver, connection speed and on-screen checks, and inspect the frames of media, not the description (a clip carried a rival operator's signage).
+- D5 and D6: when a library is not available (charting, AWS SDK, pg_trgm) a small hand-built, well-tested implementation can beat the dependency; search was built with plain B-tree indexes and a phonetic ladder because PGlite lacked extensions.
+- Docs claim versus code reality: pg-boss, Redis, a scheduler, /api/ai/ask, AI rate limiting and email or web-push delivery are described in docs but exist only as seams or not at all. A framework must mark each module's real maturity and keep the seam list honest.
+- Run one replica until the queue and shared cache exist: the in-process job runner and in-memory rate limiter duplicate work and weaken limits across replicas. A demo deployment also ages out (seeded 'today' goes stale), so schedule bootstrap daily.
+- Entitlement and compliance logic belongs in data tables (CAPABILITIES, CONSENT_NOTICES, RETENTION_SCHEDULE), with the privacy page and docs generated from them, so policy text cannot drift from behaviour.
+- A check that passes on re-run teaches re-running: flaky Playwright chrome-headless-shell crashes (4 of 41) were fixed by channel 'chromium', not by retries.
+- Money is integer paise, distance integer metres, duration integer ms; time stored UTC and rendered through one IST module; ids are prefixed ULIDs frozen as a one-way door.
+
+## stridez (experience)
+- Tokens-only contract: components use semantic CSS variables, never hex or arbitrary px; the few exceptions are documented hero "cinema" values. A grep audit is enough to police it (about 8 literals found).
+- Pre-paint inline script plus a provider that adopts the stamped value avoids theme flash and hydration mismatch; make "system" clear the stored key so the OS keeps control; duplicate the script in global-error so the error page themes too.
+- Measure contrast and keep numbers beside the token: the going ramp was rebuilt in OKLCH to be strictly monotonic in lightness, and the board gradient mix was capped at 12 percent because 26 percent dropped muted ink to 4.03:1.
+- Dark theme is its own composition: widening the dark elevation ramp from 13.5 to 18.3 L* and lifting dark lines from 1.14:1 to a visible boundary were needed before the theme stopped reading as light with swapped tokens.
+- Axe allowances should require a written reason and report dead ones (e2e/helpers/a11y.ts); contrast scripts must wait for animations to settle (D13) and composite pixels over photos (D17) or they report false failures.
+- A display serif without tabular figures forces a data face for every number: route numerics by attribute and guard it with a font-features CI check; the visible cost is serif and sans numerals side by side.
+- Ship subsets as separate font families chained for per-glyph fallback, and preload only the latin faces; script fonts (Devanagari) load only when the page language needs them.
+- Cookie-based locale with no URL prefix keeps shared URLs canonical but makes the whole route group dynamic (D11); cache data with TTLs rather than pages.
+- Do not put loading.tsx above a route that can 404 (D12): streaming locks the status at 200.
+- Gate heavy media on reduced motion, saveData, connection type and visibility (D16); never hide content before a reveal and leave no lingering animation state under reduced motion.
+- Offline shell must precache its own hashed assets (D14) or it works only until the first deploy.
+- Honesty as UI rules: absent values stay in layout as an em dash, losses use the same chip as wins, AI output is labelled, provisional values are hollow, staleness names its source and time, charts refuse to shade without enough data.
+- Keep navigation in one list (NAV_ITEMS) feeding header, tab bar and footer; the one place that copied the shell (methodology layout) already carries a sync-by-hand warning, so use a layout slot instead.
+- Compliance as code: a CI guard with a denylist that also scans comments keeps product rules (information, not betting) from drifting, and fixed legal statements live in one constant.
+- Do not mount infrastructure you do not use: TanStack Query is wired app-wide with no query hooks, and zustand serves only toasts.
+- A design gallery route doubles as documentation, unit-test target and axe route; it should include every token step (the fluid 6xl and 7xl are missing here).
+- Duplicates creep in when two surfaces are built in parallel (two ThemeToggle, Prose, FactList, RecordStrip); consolidate at extraction time and write the canonical one into the module docs.
+- Hard-coded English and storage keys (stridez-*) leak through components even when a catalogue and a BRAND object exist; extraction should replace both with generated constants.
+
+## tcktng (platform)
+- Webhook-only payment fulfilment stranded buyers. Confirm through three independent paths (browser /api/checkout/verify, webhook, 5-minute reconcile-payments job) that all call one idempotent fulfilPaidOrder built on conditional updateMany claims (src/lib/fulfil.ts).
+- payment.failed for attempt 1 can arrive after the capture of attempt 2 (in-modal retry). Never fail an order that has a capture, and let a verified capture reclaim a Failed order. The expire-orders job once failed Pending orders after 1 hour, inside Razorpay's ~24 h webhook retry window; it now waits 25 hours and skips any order with a payment id.
+- A promo cap was bypassed by check-then-act (maxUses 2 redeemed 6 times). Reserve the use atomically at order creation with a conditional update (reservePromoUse) and release it only where Pending to Failed actually happened.
+- The payout balance paid organizers for door, cash and import orders the platform never collected. Order.paymentMethod null means platform-collected; an online order must carry a real razorpayPaymentId to count; open refunds and Pending payouts are held back (src/lib/finance.ts).
+- Rate limits were bypassed by a spoofed leftmost X-Forwarded-For (14 of 14 requests passed). Trust only vendor or configured proxy headers, count hops from the right, default 0 hops. A global ceiling charged before the per-IP bucket lets one IP lock out everyone, so use rateLimitChain with the narrowest bucket first.
+- SSRF: a hostname screen is not enough because of redirects and DNS rebinding. Resolve, reject any private answer (including ::ffff: and NAT64 forms), pin the dialled address and re-check every redirect hop; web-push endpoints are attacker URLs too (src/lib/ssrf-agent.ts, event-extraction.ts).
+- Stored XSS through JSON-LD dangerouslySetInnerHTML: JSON.stringify leaves < unescaped. Escape <, >, &, U+2028 and U+2029 (src/lib/structured-data.tsx); print pages use a nonce-only CSP.
+- CSV formula injection: one shared csvCell escapes cells starting with = + - @ (src/lib/csv.ts).
+- A transfer API leaked the recipient's new QR and ticket listings showed the other holder's QR. Always scope tickets to the current holder (Ticket.userId); a transfer marks the old row transferred=true and creates a new Ticket on the same order.
+- Demo sign-in once let anyone forge any session in production, admins included. Gate it by environment, print boot warnings (demoModeWarnings) and show an admin checklist; POST /api/seed was unauthenticated and wiped data, now admin plus ALLOW_SEED in production.
+- The Razorpay webhook once accepted unsigned payloads when the secret was unset. It now fails closed (503). A signed webhook still needs amount and currency checks against the order.
+- Account takeover came from taking the phone from the request body and from folding the last 10 digits (+44 landed on +91). Take the phone only from the verified token claim and require exactly +91 plus 10 digits.
+- The JWT/HMAC secret fell back to a public constant in production. It now derives from DATABASE_URL with a warning; set JWT_SECRET explicitly.
+- Timezone bug class: toISOString().slice(0,16) into datetime-local moved events 5.5 hours, a planner date defaulted to yesterday between 00:00 and 05:30 IST, and non-IST viewers got hydration errors. Fix: TZ=Asia/Kolkata in instrumentation.ts, istLocalInputValue/parseIstInput, every client formatter pinned, and the date suites re-run under UTC, Asia/Dubai and America/New_York.
+- Postgres NOT(col > x) over a NULL column drops rows. Write 'past' queries positively (OR [{endAt:null},{endAt:{lte:now}}]); the same applies to notOverWhere.
+- Input edge cases that became 500s: a NUL byte in text, a half surrogate pair after truncation, a JSON null body, and Number(NaN) surviving Math.min/max into a NaN-total order. Hence plausibleId, boundedText, clipText, readJsonObject, finiteNumber, wholeNumber.
+- Next middleware buffers a clone of the request body (10 MB) and silently truncates it; next.config sets experimental.middlewareClientMaxBodySize to 11 MB and test-upload-body-cap keeps the limits in step.
+- A module-scope new Anthropic() throws without a key and made the planner always 500. Use getAnthropic() returning null and give every AI route a non-AI fallback or a 503.
+- Soft 404: a notFound() thrown below a loading.tsx Suspense boundary still answers 200 and gets indexed. Put the check in a segment layout above the boundary (src/lib/route-gates.ts); never add a global loading.tsx above it. Match lookup tables on their own keys only (CITY_META['constructor'] was truthy).
+- A service worker controllerchange reload fired on first visit and jumped the scroll position; caching React Server Component payloads served stale pages; the image cache grew without a cap. sw.js now versions caches, caps images at 60 entries and applies updates only on SKIP_WAITING.
+- An embed widget was never frameable because of the global X-Frame-Options. Exempt /embed/* with frame-ancestors * via a negative-lookahead header source in next.config.ts.
+- Permissions-Policy camera=() blocked the QR scanner; use camera=(self) plus the payment origins the gateway needs.
+- A suspended admin kept power because session cookies are never re-validated. Read suspended from the database on every request (isAdminUser) and run the suspension guard on every write route and money or door action.
+- A team invite granted access before it was accepted. Membership now needs Pending to Active, and the lookup is ordered explicitly (createdAt then id) because an unordered findFirst picked a random membership.
+- Reserved seating: verify counters with DB triggers at COMMIT, take locks in one global order with FOR NO KEY UPDATE (never FOR UPDATE), lock seats once per transaction, and never run prisma migrate dev, db push, migrate reset or prisma format on a DB that holds the hand-written guards.
+- Scraping ethics and cost: identify the bot, obey robots.txt, never disguise or bypass a block, treat fetched text as data in prompts, let AI label but never write facts, and do not store events that are already over (start more than 7 days ago counts as over). The first sweep after deploy purges a backlog, so preview it.
+- Marketing copy drifted from code (Refer and Earn, a 5 percent resale fee, WhatsApp delivery were promised with no code). Pin it with test-copy-claims, test-legal-pages (cookie inventory), a COMING_NEXT list of roadmap items that may not be claimed, and take fee numbers from pricing.ts.
+- A fan-out 'told once' job must write the claim and the notification in one db.$transaction (unique userId,eventId,kind), otherwise a transient error loses the message; walking jobs keep a cursor in JobRun.lastResult.
+- Account deletion must anonymise order buyer fields (orders keep their own copy of name, phone, email, custom answers) while keeping financial figures, and every new money or PII table needs a line in anonymiseAccount and in /api/me/export.
+- Webhook handlers have no try/catch (an exception becomes a 500 and Razorpay redelivery behaviour is unverified) and the rate limiter is per-process; both assume a single instance or need follow-up before scaling out. Jobs, in contrast, are replica-safe through leases.
+- Process lesson: payout rules (T-01), paid resale (T-02) and referral credit (T-03) are fully designed in docs/designs but deliberately NOT built; ship money features dark behind flags (PAYMENT_WINDOW_MODE off/shadow/enforce, PAID_RESALE_ENABLED, REFERRAL_CREDIT) after a Razorpay test-mode rehearsal.
+
+## tcktng (experience)
+- Token-first beats retrofit: this app needed a 2176-line generator, 174 !important inline-style rules and a 61-check test to get a light theme because colours were literals (1072 hex, 2199 rgba in tsx). Start a new app with semantic CSS-variable tokens per theme and a lint that bans colour literals.
+- Make the secondary accent a governed policy: orange only for fills, borders, icons and graphics at about 10 percent of a page, never a button or link, dark text on orange fills (white on #f68712 is 2.5:1), deepened accent-400 (#b65410, 5.4:1) for text on light; enforce with a contrast-math test (scripts/test-accent.ts, 67 checks).
+- Run an axe-core sweep on real pages early (19 pages produced 321 violations here) and fix with a codemod: lifting secondary text alpha to 0.55 and 0.65 across 141 files was a single mechanical change that removed most contrast failures.
+- Treat marketing copy like code: a scan test (test-copy-claims) bans risky claims and pins numbers to the source of truth; compute worked examples from priceWithFees and fee label constants so copy cannot drift from checkout.
+- State is never colour alone: seats use ring, fill, hatching and glyph; door verdicts use glyph, word and colour; charts ship a 'View as table' fallback.
+- Never CSS-invert or filter QR codes and photos for themes; solid #fff stays physical white; use dark islands (data-theme=dark) for door tools, embeds and photo scrims.
+- Resolve the theme on the server from a cookie and patch the remainder with a tiny inline pre-paint script; update meta theme-color in the same script; expose one window function for the switcher.
+- Mobile touch rules that paid off: 44px targets (min-h-11), 16px inputs on coarse pointers to stop iOS zoom, no maximumScale, safe-area insets, touch-action manipulation, bottom nav plus sticky booking bar offsets.
+- Reduced motion belongs in both layers: CSS media query (durations to 0.01ms) and MotionConfig reducedMotion='user'; ambient loops should also pause offscreen and on hidden tabs; animate only transform and opacity; never hide hero text during entrance.
+- Time and money: store paise, format with one shared helper, show 'Free' only for zero and 'See details' for unknown, pin dates to the business timezone, render time-dependent text after mount to avoid hydration mismatches, and correct countdowns with the server clock.
+- Duplication is the failure mode: the organiser and admin UI kits, three fmtPrice copies, four categorical palettes, four icon systems and 11 hand-rolled dialogs all drifted. Extract a Dialog, Menu, Button, Field and Icon primitive and one format module before the second app.
+- Rules written in prose drift: 'icons are SVG, no emoji' is in CLAUDE.md yet 366 emoji characters live in 100 files. Back every design rule with a test or lint.
+- Service worker update UX: only skipWaiting when the user approves the update, and reload only if a controller already existed so first install never loops.
+- Spec before code: ux-buyer.md (house conventions, state table, keyboard map, performance budgets) made the seat map reviewable; clone that template.
+
+## vep (platform)
+- Never trust a dev identity header in production: x-sso-subject was honoured on the public internet and one curl read the distress queue. Fix was a signed session cookie plus trustsSsoHeader() failing closed in production plus a readiness blocker.
+- An ephemeral signing secret (SESSION_SECRET, PASSPORT_SIGNING_KEY_PEM) generated per boot logs everyone out and makes issued credentials unverifiable after restart; surface it as a readiness blocker and a boot warning.
+- One shared admin key makes the audit log useless (it could only say Superadmin); give each operator a named key and keep the shared one as break-glass.
+- An audit log nobody can read is not an audit log: ship the query API, filters, facets and UI with the table, and name erased actors.
+- Do not use toISOString().slice(0,10) for a business date: Railway runs UTC so the day rolled at 05:30 IST and students got yesterday's plan. Use an explicit institution timezone (the Python gateway limiter still has this bug).
+- count(*)+1 serials collide under concurrency (money taken, receipt refused) and reuse printed numbers after deletes; use an atomic counter upsert seeded from the existing max.
+- Check-then-insert races need either SELECT FOR UPDATE in a transaction or a DB constraint; a row lock cannot protect an invariant spanning rows locked by different actors, so add a partial unique index (one active bed per student).
+- A silent error handler hides production 500s; log method, path and stack but never the request body when the data is children's schoolwork or distress text.
+- Validation errors must be 400 not 500: map ZodError to invalid_request with issues.
+- Put a deadline on every upstream call: a slow gateway accumulated held handlers while students retried; per-call AbortSignal.timeout mapped to 503 fixed it.
+- Never run background jobs as bare setInterval(() => void job()): one unhandled rejection killed the API. Wrap with overlap skip, try/catch/finally and unref.
+- An outbox row with no handler must count as a failure with backoff and a max attempt count, otherwise it is re-read forever; cap batch size and read oldest first so an outage backlog does not load into memory.
+- Per-student loops explode at demo scale (classMastery 281 queries, mentorDigest 322, duesReport 161); rewrite as set-based SQL and budget query counts, not milliseconds, in tests.
+- A query-counting test hook must be verified to count something: wrapping execute counted zero so every budget passed; the right hook is session.prepareQuery.
+- Filter and limit in SQL before truncating: listStudents capped at 500 before filtering so staff rows consumed the page and the 5000-row CSV export was wrong (duesReport and erpOverview still do this).
+- An index nobody reads is still written on every insert: migration 0005 added hot-path indexes and 0006 dropped one that was unused.
+- Railway watchPatterns must include /packages/** or a migration-only commit is skipped and looks deployed; force a redeploy through the serviceInstanceRedeploy GraphQL mutation. The fix is not in the committed railway.json.
+- Railway private networking is IPv6 only so the API listens on '::', but uvicorn bound to '::' is v6-only on that kernel and failed the gateway healthcheck, so the gateway binds 0.0.0.0.
+- A DSR export built table by table covered 7 of 27 person-keyed tables and erasure left guardian name, distress text, health and discipline rows; adopt the inversion rule (export everything keyed to the person unless a stated exclusion) and an explicit keep-list with reasons, and test completeness.
+- Omitting courseId from a tutoring request silently dropped the verified-answer library, losing the cost floor and giving Kannada students abstentions; fall back to enrolled courses and take the best match.
+- CSV exports need formula-injection defusal (prefix cells starting with = + - @ tab CR) but apply it to strings only: the current cell() corrupts negative numbers (-500 becomes '-500).
+- Make the posture visible: a readiness report of blockers, warnings and ok items (never values) at boot and on the admin dashboard stops 'it deployed' being mistaken for 'it is safe'; DEMO_MODE=true is a blocker.
+- Confirm actions must be idempotent: a double-click on confirmGrade filed a second grading exemplar.
+- Accessibility audit late is expensive: the first axe run found 335 failing nodes (2.6:1 contrast, 16px touch targets); add a CI gate early.
+- Design decisions worth copying: guardrails block rather than annotate; enforcement must not depend on the model behaving (stub markers prove the guardrail); cascade falls down never up; a sensitive audience (parent) is excluded structurally by having no code path; evals come first with auto-rollback; no fine-tuning, human overrides become retrieved exemplars; architectural bans (biometrics, model SDKs outside the gateway) are enforced by a repo-wide scan in CI.
+- Documentation drift is real: README says 57 and 42 tests, the traceability doc says 82 and 48, the code has about 197 vitest it() blocks and 48 pytest defs; generate counts from CI.
+
+## web-design (platform)
+- Vercel cleanUrls:true makes every .html URL a 308; canonicals, og:url, JSON-LD, sitemap, search-index, llms.txt and internal links must be extensionless (fix_clean_urls.py, 101 pages, 2026-12-03); emulate cleanUrls locally with an http.server subclass.
+- A Vercel project with Root Directory '.' and the Git repo connected to the wrong project deployed the wrong site; set Root Directory to the site folder and reconnect the right repo (2026-11-20).
+- One GA4 tag per page: a placeholder ID (G-YOGAMYSORE) shipped and a GTM tag must not co-exist; exactly one gtag/js and one gtag config, pre-scan raises on unexpected IDs.
+- Version registry schemas and normalise on read: legacy v1 auto_event_engine.py overwrote the registry with a flat array while the reader expected v2.0.0 {events:[...]}, leaving the events page with 0 cards (2026-11-19).
+- Field-name mismatches (poster_url vs poster_img) render empty src; hotlinked allevents.in .avif posters were low-res or blocked, so self-host images and render text in HTML, not baked into images with PIL.
+- CSS grid 1fr is minmax(auto,1fr): a select with long options or nowrap text blew past 390px (452px scrollWidth); fix with min-width:0, max-width:100%, single column below 640px, display:none for off-canvas drawers; add a 1201-1360px breakpoint for nav at 1280px.
+- WordPress redirect_canonical 301s /<hub>/<slug>/ to /<hub>/ unless filtered off when a custom query var is present; return a real 404 for invalid slugs.
+- FAQ extraction: no lazy-optional regex that can match empty; strip svg/tags and html_entity_decode(ENT_QUOTES/ENT_HTML5) before wp_json_encode to avoid &#8377; artifacts.
+- A static robots.txt in /public_html/ bypasses the WP robots_txt filter; sync static robots.txt and llms files on every deploy.
+- Elementor: never string-replace _elementor_data; decode, mutate, wp_slash(json_encode(...)), flush CSS; keep autoload under 800KB (target 400KB); update plugins one at a time after wp db export; rename the plugin folder to fix a white screen.
+- Push HTML into WordPress via SFTP plus wp post update <id> file.html, not inline shell quoting; back up post_title and post_content to .tmp first.
+- Hard-coded counts in templates and strings ('97 verified guides') go stale; generate them. A change to a global fact needs a repo-wide regex pass (Global Scope Mutation Mandate).
+- Static-host lead capture silently loses leads: POST to a non-existent /api/leads is swallowed and only the visitor's localStorage is written while the UI claims success; the contact form submits nowhere.
+- Docs drift from code: monitoring SOP says 5-minute cron (code 24h), search 'fuzzy' (code includes()), analytics 'live' (code mock), event engine 'operational' (code absent); verify every module against code before reuse.
+- express.static(__dirname) on the repo root publishes the inventory file and server source; never serve the repo root, and never keep credentials in the same file as data.
+- immutable 1-year Cache-Control on non-fingerprinted app.js/styles.css leaves returning visitors on stale assets after a deploy; fingerprint or shorten.
+- After a Vercel deploy poll live URLs with a cache-buster for up to 60 seconds before declaring a change live.
+- Technical SEO cleanliness does not produce organic growth without off-page authority; GSC data (160,879 impressions, 2,332 clicks over 90 days, 2026-11-19) showed single-entity guides with timings, prices, route and parking win.
+
+## web-design (experience)
+- No shared token source: ten independent palettes, five font stacks and a dozen breakpoint sets drifted apart. Foundry needs one token contract (primitive, semantic, component) emitted to CSS variables and a Tailwind preset.
+- Doctrine without enforcement decays: Zero Emoji, no-dash and banned-font rules are all violated in shipped code. Turn the written rules into lint and CI checks.
+- A late CSS @import is silently ignored: Mysore's Google Fonts import sits after the first rules, so its brand fonts never load on 101 pages. Load fonts with link, preload or self-hosting and test that fonts actually load.
+- Settings that are not wired are worse than none: HOR's settings_schema colours are never read by theme.css, and its docs describe a different palette from the code.
+- Bake accessibility into each component once: no prefers-reduced-motion, no focus traps, no aria-expanded on accordions, aria-hidden never toggled, cursor:none on a whole site, and a nav hidden with no mobile menu.
+- Mirrored directories (root, projects, websites) force every change to be made twice; use a single source and generated output.
+- Do not inline images as base64 into a 3.2MB single-file page; ship assets as files and use a build step if a standalone file is needed.
+- Mock UI must be marked or data-driven: static SVG charts, a fake 24h countdown and response-time-derived telemetry look real but are not.
+- Never render data with innerHTML without escaping (dashboard table rows from site.domain and site.id).
+- Global regex edits cause copy damage (typo '2026ust') and unchecked facts ('four-hour' versus 90 minutes); require diff review for copy changes.
+- Committed inventory.json carries plaintext SSH passwords for hosted sites; keep inventories and credentials out of version control and generate from a secrets manager.
+- Documentation outpaces code: design-systems registry lists libraries that are not in the repo, and many replicated projects exist only as schemas; mark source-of-truth and missing sources explicitly.
+- The strongest reusable assets are the conversion patterns (WhatsApp quote form, sticky mobile CTA, command palette plus static index, calculators and quiz) and the SEO and AEO checklist, not the pixel styling.

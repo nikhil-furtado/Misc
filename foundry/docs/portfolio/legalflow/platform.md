@@ -16,7 +16,7 @@ Lens: PLATFORM (everything that is not visual design). Repo: /home/user/legalflo
 
 | Layer | Choice | Version evidence |
 |---|---|---|
-| Language | Python (type syntax `dict | None` requires 3.10+) | render.yaml `PYTHON_VERSION: 3.10.0`; sandbox ran 3.13 |
+| Language | Python (type syntax `dict | None` and `list[str] | None` requires 3.10+) | render.yaml `PYTHON_VERSION: 3.10.0`; `datetime.utcnow()` used throughout (deprecated from 3.12) |
 | Web framework | FastAPI + uvicorn[standard] | unpinned in requirements.txt; app title "Legal Flow API" v1.0.0 |
 | Validation | pydantic (transitive; v2 would deprecate `.dict()` used throughout) | unpinned |
 | ORM / DB | SQLAlchemy `declarative_base`, SQLite locally (`sqlite:///./legal_flow.db`), PostgreSQL in cloud via psycopg2-binary | unpinned |
@@ -44,7 +44,7 @@ tools/reminder_engine.py (CLI, meant for daily cron) --> Telegram sendMessage
 
 Layering by the author (architecture/case_management.md): Navigation layer (LLM/admin interpreting requests), Architecture layer (`architecture/` SOPs), Tool layer (`tools/` deterministic scripts). In code the layers collapse into one `main.py` plus scripts that share `database.py` and `models.py` via a `sys.path.append` hack.
 
-Route inventory (main.py, 25 decorated handlers):
+Route inventory (main.py: 24 route decorators on 23 handler functions, because `serve_frontend` carries two, plus one `@app.on_event("startup")` hook that runs `init_db()` and creates `uploads/`):
 
 | Method + path | Access |
 |---|---|
@@ -172,9 +172,10 @@ None. No test files, fixtures, e2e, evals or CI configuration exist. Verificatio
 8. **Service-worker staleness.** Cache-first with a fixed cache name and unversioned URLs keeps users on old JS/CSS; manifest icons are not committed.
 9. **Reminders never run.** The scheduled job has no scheduler; failed sends insert duplicate unsent rows; date math uses server time rather than IST.
 10. **Notification logic copied three times** with different libraries and Markdown styles; consolidate into one notifier.
-11. **Docs vs code drift.** Employee delete rights, 12-hour auto sync vs manual-only, S3 storage vs local disk, "bot engine will auto set the webhook", status enums, and the "read-only fallback" Sheets claim all disagree with the code.
+11. **Docs vs code drift.** Employee delete rights, 12-hour auto sync vs manual-only, S3 storage vs local disk, "bot engine will auto set the webhook", status enums, and the "read-only fallback" Sheets claim all disagree with the code. Also gemini.md says a lawyer can "add hearing notes, upload docs", but every write route (`add_hearing`, `update_hearing`, `upload_document`, case create/update) is `require_role("boss", "employee")`, so the lawyer role is read-only in code and the UI hides the add/upload buttons for it.
 12. **Dead UI handler.** The hearing "Edit" button calls `App.openEditHearingModal(...)` (static/app.js L433), which is defined nowhere in the repo (grep: single hit), so editing a hearing from the UI throws although `PUT /api/hearings/{id}` exists.
 13. **Unpinned dependencies and dead packages.** Four unused packages (boto3, requests, passlib, watchfiles); unpinned versions make deploys non-reproducible.
+14. **Fail-soft is not fail-open.** Skipping Sheets or Telegram when a key is missing is a sound convention, but the same shortcut applied to authentication (no bot token means no initData verification) is a security hole, and mock data written into real tables is marked only by a text suffix. Keep integrations fail-soft, security fail-closed, and tag mock rows.
 
 ## Module inventory
 
@@ -205,6 +206,7 @@ None. No test files, fixtures, e2e, evals or CI configuration exist. Verificatio
 | project-constitution-doc | dev-process-agents | gemini.md | 5 | 3 | low | S |
 | phased-plan-findings-progress-logs | dev-process-agents | task_plan.md; findings.md; progress.md | 5 | 3 | low | S |
 | three-layer-sop-architecture | dev-process-agents | architecture/case_management.md; architecture/user_roles.md; architecture/deployment.md; tools/*.py | 4 | 2 | low | S |
+| key-optional-integration-fallbacks | third-party-integrations | tools/sheets_sync.py; tools/sync_engine.py; tools/reminder_engine.py; tools/ecourts_sync.py; main.py; architecture/case_management.md | 4 | 2 | low | S |
 
 Scores: reuse 1-5 (usefulness in a different future app), maturity 1-5 (battle-testedness; nothing here exceeds 3 because there are no tests and no production evidence), coupling to this repo's domain, effort S/M/L to extract and generalise.
 
@@ -359,6 +361,7 @@ Telegram bot /start launcher for a Mini App (polling + webhook). pyTelegramBotAP
   - No code ever calls set_webhook although deployment.md says the bot engine 'will automatically try to set the webhook'.
   - A new TeleBot is built per request; bot_engine raises ValueError at import without a token; WEBAPP_URL falls back to https://google.com.
   - Only /start is handled in the webhook; echo handler exists only in polling mode.
+  - The webhook is `async def` but calls the blocking `bot.send_message` and imports `telebot` inside the handler, so each update blocks the event loop; there is no try/except, so a Telegram API error or malformed update surfaces as HTTP 500 and Telegram will redeliver the same update (inferred from code, not run).
   - Button is a persistent reply keyboard, not a menu or inline button.
 - **Tests / evidence that exist:** Token verified for the live bot and polling engine marked ready (progress.md); webhook path not live-tested; no tests.
 - **Scores:** reuse 4, maturity 2, coupling low, effort S, category messaging-notifications
@@ -425,6 +428,8 @@ Provider-chain poll, diff, history and notify engine. Tries a paid API first and
   - sync_engine.py is effectively dead: main.py imports ecourts_sync, and sync_engine.real_ecourts_sync is a TODO that only prints, so setting a key there does nothing.
   - The 5-second sleep runs after every scrape attempt and is the only rate limiter; output uses print, not logging.
   - Only next_hearing_date and an empty court_name are ever updated.
+  - `notify_update` always formats `new_date`; if only an empty `court_name` was filled in, `changed` is true while `new_date` may be `None` or unchanged, so bosses and lawyers get a "Next Hearing: None" message (inferred from code, not run).
+  - `run_sync` calls `sync_case` with no per-case try/except (only the fetchers catch their own errors), so one database or logic exception aborts the rest of the batch.
   - VAKIL_SEARCH_API_KEY is read but no provider uses it.
   - sys.path.append hack and direct SessionLocal use.
   - No tests.
@@ -556,7 +561,7 @@ Searchable, filterable, role-scoped list endpoint + debounced UI. List endpoint 
 - **Parameterise:** Generic list builder (searchable columns, filter map, sort, page/limit); FTS on Postgres.
 - **Gotchas:**
   - No pagination or limit; ilike '%x%' is unindexed; LIKE wildcards in user input are not escaped.
-  - case_type is supported server-side but the UI never sends it; the query string is built without URL-encoding.
+  - case_type is supported server-side but the UI never sends it; the request URL is built by raw string interpolation (`/api/cases?search=${search}&...`), so `&`, `#` or `%` in a search term corrupt the query. A correctly encoded `qs = new URLSearchParams(params).toString()` is computed at the top of `loadCases` but never used. The search term is also interpolated unescaped into the input's `value="..."` attribute.
   - Status filter options in the UI (Stayed) differ from the dashboard distribution (Evidence, Arguments).
   - No tests.
 - **Tests / evidence that exist:** Used in local dev; no tests.
@@ -625,6 +630,23 @@ Three-layer SOP architecture (Navigation / Architecture SOPs / Tools). Layering:
   - No SOP index; the Navigation layer is conceptual and not implemented in code.
 - **Tests / evidence that exist:** Three SOPs written; partially reflected in tools/.
 - **Scores:** reuse 4, maturity 2, coupling low, effort S, category dev-process-agents
+
+### key-optional-integration-fallbacks
+
+Convention that every outbound integration degrades gracefully when its credential is absent, so the app boots and the flow can be exercised without paid accounts. Instances in code: Google Sheets sync logs a warning and returns when `GOOGLE_SHEET_ID` or `GOOGLE_CREDENTIALS` is missing and imports `gspread` lazily inside the try block (tools/sheets_sync.py L13-24); the Telegram bot object is `None` without `TELEGRAM_BOT_TOKEN` and senders return False (tools/reminder_engine.py L18-26, tools/sync_engine.py L19-26); `run_sync` picks the deterministic mock when `SUREPASS_API_KEY` is unset (tools/sync_engine.py L92-100); the eCourts engine tries Surepass first and falls back to the free scrape (tools/ecourts_sync.py L219-230); uploads fall back to local `uploads/` instead of S3. The rule is written down in architecture/case_management.md ("Fallback & Mock Integrations").
+
+- **Paths:** tools/sheets_sync.py (L13-24); tools/sync_engine.py (mock_ecourts_sync L52-85, run_sync L92-100); tools/reminder_engine.py (L18-26); tools/ecourts_sync.py (sync_case provider order L219-230); main.py (upload to local `uploads/`); architecture/case_management.md ('Fallback & Mock Integrations')
+- **Interface:** Convention, not a library: read the credential with `os.getenv`, return early with a logged reason when missing, lazy-import the vendor SDK, keep a deterministic mock provider behind the same function signature.
+- **External deps and env var names:** env: GOOGLE_SHEET_ID, GOOGLE_CREDENTIALS, TELEGRAM_BOT_TOKEN, SUREPASS_API_KEY
+- **Parameterise:** A provider registry with `is_configured()` and `mode` (live, mock, disabled); one startup log or `/api/health` field listing which integrations are live; mock data tagged in the database (an `is_mock` or `source` column) instead of only a text suffix; a production guard that refuses mock mode when `ENV=production`.
+- **Gotchas:**
+  - Fail-soft is right for outbound integrations but the repo applies the same idea to authentication (no bot token disables initData verification), which is a fail-open hole; keep the two concerns separate and make security checks fail closed.
+  - The mock sync writes fake hearings into the real tables, marked only by the purpose text "Further Arguments (Mocked Sync)" and `added_by=None`, so mock rows are indistinguishable from real data once users edit them.
+  - Missing credentials produce only a log line (`logger.warning` or `print`), so a misconfigured production silently stops notifications and mirroring.
+  - `sync_engine.run_sync` takes the Surepass branch whenever a key is set, but `real_ecourts_sync` is a TODO that prints and does nothing, so setting the key in that script silently disables syncing (main.py uses tools/ecourts_sync.py instead).
+  - No tests.
+- **Tests / evidence that exist:** The pattern is documented in the SOP and visible in four scripts; no automated tests and no evidence of the live (non-mock) branches ever running.
+- **Scores:** reuse 4, maturity 2, coupling low, effort S, category third-party-integrations
 
 ## Not reusable
 

@@ -71,7 +71,7 @@
         "architecture/user_roles.md",
         "architecture/case_management.md ('User Roles & Permissions')"
       ],
-      "summary": "Two-layer RBAC: route-level require_role(*roles) dependency factory (boss/lawyer/employee) plus row-level scoping through an assignment join table (CaseLawyer). Lawyers only see assigned cases and only documents flagged is_shared_with_lawyer. Single-tenant: there is no org/tenant id. Gotchas: Scoping is hand-repeated per route (no central query filter), so it is easy to miss: download_document checks the share flag but not that the lawyer is assigned to the case. GET /api/users and /api/users/lawyers return telegram_id/usernames to employees (and lawyers) despite the do-not rule about lawyer contact info. Docs say employees cannot delete, but delete_case, delete_hearing and delete_document allow boss and employee.",
+      "summary": "Two-layer RBAC: route-level require_role(*roles) dependency factory (boss/lawyer/employee) plus row-level scoping through an assignment join table (CaseLawyer). Lawyers only see assigned cases and only documents flagged is_shared_with_lawyer. Single-tenant: there is no org/tenant id. Gotchas: Scoping is hand-repeated per route (no central query filter), so it is easy to miss: download_document checks the share flag but not that the lawyer is assigned to the case. GET /api/users and /api/users/lawyers return telegram_id/usernames to employees (and lawyers) despite the do-not rule about lawyer contact info. Docs say employees cannot delete, but delete_case, delete_hearing and delete_document allow boss and employee. The lawyer role is read-only in code (every write route is require_role('boss','employee')) although gemini.md says lawyers add hearing notes and upload documents.",
       "coupling": "medium",
       "maturity": 2,
       "reuse": 4,
@@ -204,7 +204,7 @@
         "main.py (telegram_webhook L150-181)",
         "architecture/case_management.md ('Webhook Logic')"
       ],
-      "summary": "pyTelegramBotAPI bot whose /start replies with a ReplyKeyboard WebAppInfo button that opens the Mini App. Two run modes: long polling (tools/bot_engine.py, infinity_polling) and a stateless webhook route POST /api/telegram/webhook, documented as the deploy-time choice. Gotchas: The webhook has no secret_token (X-Telegram-Bot-Api-Secret-Token) check, so anyone can post forged updates and make the bot message arbitrary chat ids. No code ever calls set_webhook although deployment.md says the bot engine 'will automatically try to set the webhook'. A new TeleBot is built per request; bot_engine raises ValueError at import without a token; WEBAPP_URL falls back to https://google.com.",
+      "summary": "pyTelegramBotAPI bot whose /start replies with a ReplyKeyboard WebAppInfo button that opens the Mini App. Two run modes: long polling (tools/bot_engine.py, infinity_polling) and a stateless webhook route POST /api/telegram/webhook, documented as the deploy-time choice. Gotchas: The webhook has no secret_token (X-Telegram-Bot-Api-Secret-Token) check, so anyone can post forged updates and make the bot message arbitrary chat ids. No code ever calls set_webhook although deployment.md says the bot engine 'will automatically try to set the webhook'. A new TeleBot is built per request; bot_engine raises ValueError at import without a token; WEBAPP_URL falls back to https://google.com. The webhook is async def but calls blocking bot.send_message and has no try/except, so a Telegram API error returns HTTP 500 and Telegram redelivers (inferred from code, not run).",
       "coupling": "low",
       "maturity": 2,
       "reuse": 4,
@@ -289,7 +289,7 @@
         "tools/ecourts_sync.py (sync_case L209-273, run_sync L276-313)",
         "tools/sync_engine.py (mock_ecourts_sync L52-85)"
       ],
-      "summary": "Tries a paid API first and a free scraper second, normalises to an internal dict, diffs against stored values, and on change writes a history row (Hearing 'Auto-synced from eCourts on <date>'), updates the denormalised next_hearing_date, notifies, and returns per-status stats {updated, no_change, error, skipped}. Rules: never overwrite on empty/error, log changes. Mock mode produces deterministic dummy updates (+14 days) so the pipeline runs without keys. Gotchas: sync_engine.py is effectively dead: main.py imports ecourts_sync, and sync_engine.real_ecourts_sync is a TODO that only prints, so setting a key there does nothing. The 5-second sleep runs after every scrape attempt and is the only rate limiter; output uses print, not logging. Only next_hearing_date and an empty court_name are ever updated.",
+      "summary": "Tries a paid API first and a free scraper second, normalises to an internal dict, diffs against stored values, and on change writes a history row (Hearing 'Auto-synced from eCourts on <date>'), updates the denormalised next_hearing_date, notifies, and returns per-status stats {updated, no_change, error, skipped}. Rules: never overwrite on empty/error, log changes. Mock mode produces deterministic dummy updates (+14 days) so the pipeline runs without keys. Gotchas: sync_engine.py is effectively dead: main.py imports ecourts_sync, and sync_engine.real_ecourts_sync is a TODO that only prints, so setting a key there does nothing. The 5-second sleep runs after every scrape attempt and is the only rate limiter; output uses print, not logging. Only next_hearing_date and an empty court_name are ever updated. notify_update always formats new_date, so filling only an empty court_name can send 'Next Hearing: None' (inferred). run_sync has no per-case try/except, so one DB error aborts the batch.",
       "coupling": "medium",
       "maturity": 2,
       "reuse": 3,
@@ -456,7 +456,7 @@
         "main.py (list_cases L242-275)",
         "static/app.js (loadCases L250-309, debouncedSearch L311-314, applyFilters L316-322)"
       ],
-      "summary": "List endpoint with free-text ilike across three columns, exact filters (status, priority, case_type), role scoping and ordering by next date with nulls last; UI with 300 ms debounced search and filter selects. Gotchas: No pagination or limit; ilike '%x%' is unindexed; LIKE wildcards in user input are not escaped. case_type is supported server-side but the UI never sends it; the query string is built without URL-encoding. Status filter options in the UI (Stayed) differ from the dashboard distribution (Evidence, Arguments).",
+      "summary": "List endpoint with free-text ilike across three columns, exact filters (status, priority, case_type), role scoping and ordering by next date with nulls last; UI with 300 ms debounced search and filter selects. Gotchas: No pagination or limit; ilike '%x%' is unindexed; LIKE wildcards in user input are not escaped. case_type is supported server-side but the UI never sends it; the request URL is built by raw string interpolation (an encoded URLSearchParams string is computed but never used) so & # % in a search term corrupt the query, and the term is interpolated unescaped into the input value attribute. Status filter options in the UI (Stayed) differ from the dashboard distribution (Evidence, Arguments).",
       "coupling": "low",
       "maturity": 2,
       "reuse": 3,
@@ -552,6 +552,30 @@
       ],
       "interface": "architecture/<concern>.md SOP files + tools/<verb>_<noun>.py scripts",
       "parameterize": "SOP template (trigger, inputs, steps, failure mode, owner); script naming; shared library package instead of sys.path hacks."
+    },
+    {
+      "id": "key-optional-integration-fallbacks",
+      "name": "Graceful degradation when integration keys are absent (skip, lazy import, mock provider)",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/sheets_sync.py (L13-24)",
+        "tools/sync_engine.py (mock_ecourts_sync L52-85, run_sync L92-100)",
+        "tools/reminder_engine.py (L18-26)",
+        "tools/ecourts_sync.py (provider order L219-230)",
+        "main.py (local uploads/ instead of S3)",
+        "architecture/case_management.md ('Fallback & Mock Integrations')"
+      ],
+      "summary": "Convention that every outbound integration degrades gracefully when its credential is missing so the app boots and flows can be exercised without paid accounts: Sheets sync logs a warning and returns and lazy-imports gspread; the Telegram bot is None and senders return False without a token; run_sync picks a deterministic mock (+14 days, 'Adjourned') when SUREPASS_API_KEY is unset; eCourts tries Surepass then the free scrape; uploads fall back to local disk instead of S3. Gotchas: the same idea is misapplied to authentication (missing bot token disables initData verification: fail-open); mock rows are written into real tables marked only by the text 'Further Arguments (Mocked Sync)' and added_by=None; missing credentials produce only a log line so a misconfigured production silently stops notifications and mirroring; sync_engine.real_ecourts_sync is a TODO so a key set in that script silently disables syncing (main.py uses ecourts_sync.py instead).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Pattern is documented in the SOP and visible in four scripts; no automated tests and no evidence the live (non-mock) branches ever ran.",
+      "external": [
+        "env: GOOGLE_SHEET_ID, GOOGLE_CREDENTIALS, TELEGRAM_BOT_TOKEN, SUREPASS_API_KEY"
+      ],
+      "interface": "Convention, not a library: read credential with os.getenv, return early with a logged reason when missing, lazy-import the vendor SDK, keep a deterministic mock provider behind the same function signature.",
+      "parameterize": "Provider registry with is_configured() and mode (live, mock, disabled); startup log or /api/health field listing live integrations; tag mock data in the database (is_mock or source column); refuse mock mode when ENV=production; keep security checks fail-closed."
     }
   ],
   "lessons": [
@@ -571,8 +595,9 @@
     "Service worker cache-first with fixed cache name and unversioned asset URLs serves stale UI after deploys; manifest icons were never committed.",
     "Scheduled work needs an actual scheduler: reminder_engine.py is a CLI with no cron/Render job; failed sends insert duplicate unsent rows; use IST-aware dates and a unique (event_id, reminder_type) constraint.",
     "Notification fan-out was copy-pasted three times with different libraries and Markdown styles; build one notifier with escaping, retries and a delivery log.",
-    "Docs drifted from code (employee delete rights, 12-hour auto sync vs manual-only, S3 vs local disk, webhook auto-set, Sheets 'read-only fallback'); add checks that diff the constitution against code.",
-    "Dead references: App.openEditHearingModal is called but never defined; four unused dependencies (boto3, requests, passlib, watchfiles); pin versions."
+    "Docs drifted from code (employee delete rights, 12-hour auto sync vs manual-only, S3 vs local disk, webhook auto-set, Sheets 'read-only fallback', lawyers 'add hearing notes, upload docs' vs read-only lawyer role in code); add checks that diff the constitution against code.",
+    "Dead references: App.openEditHearingModal is called but never defined; four unused dependencies (boto3, requests, passlib, watchfiles); pin versions.",
+    "Fail-soft fallbacks are right for outbound integrations (skip, lazy import, mock provider) but must never apply to security checks, and mock data written into real tables needs an is_mock/source tag; surface which integrations are live at startup."
   ],
   "secrets_found": [
     {
@@ -584,5 +609,5 @@
       "kind": "hard-coded insecure default JWT signing key literal used when SECRET_KEY is unset (line 10)"
     }
   ],
-  "coverage": "All 27 tracked files covered (git ls-files listing checked): read in full static/app.js, gemini.md, findings.md, progress.md, task_plan.md, architecture/{user_roles,deployment,case_management}.md, auth.py, database.py, models.py, main.py, all 7 tools/*.py, static/{index.html,sw.js,manifest.json}, requirements.txt, render.yaml, .gitignore, .env.example (names only). static/style.css only header, :root tokens and @media rules (visual design is the experience lens). Absent: tests, CI, Dockerfile, README, CLAUDE.md, AGENTS.md, PRD, docs/, icons, migrations, any AI/LLM usage. Skipped: git history (shallow, 1 commit). Nothing was executed; 'inferred' claims are from code reading only."
+  "coverage": "All 27 tracked files covered (git ls-files listing checked). Read in full: static/app.js, gemini.md, findings.md, progress.md, task_plan.md, architecture/{user_roles,deployment,case_management}.md, auth.py, database.py, models.py, main.py, all 7 tools/*.py, static/{index.html,sw.js,manifest.json}, requirements.txt, render.yaml, .gitignore, .env.example (names only; values not copied). static/style.css only header, :root tokens and @media rules (visual design is the experience lens). Absent (searched): tests, CI, Dockerfile, README, CLAUDE.md, AGENTS.md, PRD, docs/, icons, migrations, any AI/LLM usage. Skipped: git history (shallow, 1 commit). Nothing was executed; claims marked inferred are from code reading only."
 }
