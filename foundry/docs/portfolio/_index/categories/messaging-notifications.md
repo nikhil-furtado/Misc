@@ -1,4 +1,4 @@
-# messaging-notifications  (49 modules in 20 repos)
+# messaging-notifications  (50 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -253,6 +253,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: python-telegram-bot, env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, WEBAPP_URL
 - parameterise: Recipient resolution by role from the DB; one formatter with escaping (HTML mode plus html.escape); event templates; retry with backoff; delivery log table; multiple approvers.
 - evidence: Exercised by the live flow; no tests; about 40 lines use legacy Markdown parse mode with no escaping; two parallel implementations differ.
+
+## expenseflow / telegram-notification-templates  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Telegram notification, welcome and list message templates with inline keyboards
+- paths: tools/notify.py, bot/handlers/status_handler.py, bot/handlers/start_handler.py, bot/handlers/callback_handler.py, app.py:346-447
+- summary: Consistent pattern: bold headline, blank line, one emoji-prefixed bold-label line per field, closing next-step sentence, short ID in backticks, money as rupee sign plus :,.2f. Photo-caption variant with text fallback. Keyboards: Approve/Reject, Mark as Paid, Open Dashboard plus Request Login Link, per-role welcome with command list. Actor confirmation echoes carry a dashboard link. Lists truncate at 4000 chars.
+- interface: notify_boss, notify_accounts, notify_employee_approved/rejected/paid(bot, expense); _expense_line; get_dashboard_markup(); _notify(chat_id, text, button_text, button_url, button_data)
+- external: python-telegram-bot 21.x
+- parameterise: Template registry keyed by event with typed fields, single parse mode (HTML with escaping), shared status map and Intl-style formatters, domain nouns (expense, narration, boss, accounts) from config, locale files.
+- evidence: In production; progress.md lists the inline dashboard buttons. Mixed parse modes (legacy Markdown and HTML) with unescaped user text; western grouping differs from dashboard lakh grouping; status emoji colours disagree with dashboard badges; developer 'Local Testing Notice' copy shown to users.
 
 ## getfit / owner-morning-summary  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Owner morning summary message

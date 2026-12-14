@@ -1,4 +1,4 @@
-# layout-page-template  (95 modules in 19 repos)
+# layout-page-template  (98 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -515,6 +515,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract a <DashboardLayout hero stats main aside/> composition component with slots and Suspense boundaries per card; time-aware greeting; remove PRD ids from subtitles.
 - evidence: Rendered in light and dark at 1440 (exp-01, exp-02); stacks cleanly at 390. Uses force-dynamic with a single Promise.all so nothing paints until every query returns; no Suspense/skeletons; fixed AS_OF demo clock and a hard-coded 'Good morning'.
 
+## expenseflow / settings-form-page  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Settings page with grouped cards, toggles and inline save status
+- paths: dashboard/index.html:320-344, dashboard/index.html:852-896, dashboard/index.html:1514-1552
+- summary: Save button row with inline status text (Saved successfully or Save failed, clears after 3s, colour set inline), 2-column cards (Telegram configuration, Google Sheets), an Approval Rules card with two toggles and numeric fields, categories textarea; loads and saves a flat key/value map.
+- interface: loadSettings(), saveSettings(); ids s-boss s-accounts s-webapp s-sheet s-sync-interval s-currency s-max-resub s-categories s-require-receipt s-approval-required
+- external: 
+- parameterise: Schema-driven fields (type, label, help, validation), toast feedback, dirty-state tracking, bound labels.
+- evidence: Rendered via mock API. Settings are not consumed by the Mini App (categories hard-coded there) and the Currency field is ignored by every formatter.
+
 ## getfit / dashboard-page-template  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: Dashboard: greeting, stat-card grid, bucket columns, today list
 - paths: src/app/(console)/page.tsx, src/components/dashboard/TodayList.tsx, src/components/dashboard/OpeningChecklistCard.tsx, src/components/dashboard/touch.ts
@@ -676,6 +685,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Replace steps; keep wizard shell and progress strip.
 - evidence: Axe-covered route list includes onboarding flows in e2e; PRD section 8 first-run flow.
+
+## expenseflow / reports-page-template  [experience]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Reports page template (actions, filter bar, stat row, chart cards)
+- paths: dashboard/index.html:274-318, dashboard/index.html:391-394, dashboard/index.html:789-849, dashboard/index.html:1276-1308
+- summary: Action row (Export CSV primary, Print outline), filter bar (date from/to, category), three stat tiles, a 2-up card row (by category, top spenders) and two full-width cards (monthly, status); 2-up grid collapses at 1100px.
+- interface: renderReports(); classes .report-actions .report-filters .report-stat-row .report-grid .report-card .report-card-full .report-title
+- external: 
+- parameterise: Section schema (title, chart type, data endpoint), shared formatters, print stylesheet, server-side aggregation.
+- evidence: Rendered in exp-03. Aggregation is client-side over the 500 fetched rows; Print Report calls window.print() with no print stylesheet; average prints three decimals.
+
+## expenseflow / glass-login-telegram-approval  [experience]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Glass login overlay with two-path passwordless Telegram login
+- paths: dashboard/index.html:347-380, dashboard/index.html:622-646, dashboard/index.html:945-1058, dashboard/login_pattern.png
+- summary: Full-screen overlay (#08080a plus pattern at 60% opacity) with a centred 380px glass card (rgba(26,26,32,0.75), blur 12px saturate 180%, 20px radius, 0 30px 60px shadow): logo, title, /login instruction, status line, username request form, polling state with spinner. Flow: ?login_token exchange, or username request then Approve in Telegram while the page polls every 2s; token stripped from the URL.
+- interface: checkAuth(), requestTelegramLogin(), startPolling(token); endpoints /api/auth/token, /api/auth/request-link, /api/auth/poll
+- external: Telegram bot (approval button)
+- parameterise: Brand assets and copy, auth endpoint paths, theme-safe colours, form semantics, aria-live status, remove duplicate instructions.
+- evidence: Rendered (exp-01). In light theme the title uses var(--white) (#111) on the dark card, contrast 1.09 measured; inputs not in a form so Enter does nothing; mostly inline styles; competing instructions.
 
 ## isw / today-view-cards  [experience]  reuse=3 maturity=3 coupling=high effort=M
 - name: Today view (role-specific to-do cards, setup checklist)

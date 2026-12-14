@@ -1,4 +1,4 @@
-# admin-console  (49 modules in 16 repos)
+# admin-console  (50 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -334,6 +334,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: unpkg lucide@latest, Google Fonts Inter, REST API in app.py
 - parameterise: Split into components or a framework; escaping helper; strings and role-to-nav map in config; schema-driven tables; pin and self-host icon library; server-side pagination.
 - evidence: Live UI; no tests; stored XSS through unescaped innerHTML of employee-controlled fields while the session token sits in sessionStorage; Lucide loaded as @latest without SRI; data capped at 500 rows.
+
+## expenseflow / users-role-admin-table  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Users admin table with inline role select and delete
+- paths: dashboard/index.html:898-918, dashboard/index.html:1206-1273
+- summary: Table of name, @username, Telegram ID, role select (employee/boss/accounts, saved on change), delete icon button guarded by confirm(); boss only.
+- interface: loadUsers(), renderUsers(users), changeRole(userId, role), deleteUser(userId)
+- external: lucide (icons)
+- parameterise: Role list from config, confirm-dialog component, optimistic update with undo, real styles, escaping.
+- evidence: Uses undefined CSS classes (.fw-bold .font-mono .text-xs .action-btn .danger-btn; .data-table has no rules) so the delete button is unstyled; native alert and confirm; unescaped user names in innerHTML; role change has no confirmation.
 
 ## legalflow / invite-only-user-admin  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Invite-only team management (boss provisions users by Telegram id)

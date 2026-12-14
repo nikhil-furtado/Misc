@@ -37,6 +37,10 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 ## expenseflow (platform)
 - `dashboard/index.html`: possible real Telegram numeric user id in Settings placeholder text, lines 861-862 (identifier, not a credential; value not recorded)
 
+## expenseflow (experience)
+- `.env.example`: real-looking Telegram numeric IDs (BOSS_TELEGRAM_ID user id and ACCOUNTS_CHAT_ID negative group chat id); identifiers rather than credentials, values not reproduced
+- `dashboard/index.html`: real-looking Telegram numeric ID used as input placeholder text (lines 861-862); identifier rather than credential, value not reproduced
+
 ## getfit (platform)
 - `scripts/trigger-deploy.js`: hardcoded Railway API token (36-character literal) plus Railway project/service/environment ids; rotate and purge from history
 - `scripts/check-deploy-status.js`: hardcoded Railway API token (36-character literal) plus Railway ids; rotate and purge from history

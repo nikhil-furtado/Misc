@@ -1,4 +1,4 @@
-# forms-validation  (62 modules in 19 repos)
+# forms-validation  (63 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -379,6 +379,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: lucide-react, framer-motion, useBulkImportPatients (hooks/useMigration.js)
 - parameterise: Accept fields schema (key, label, required, validator, aliases) and onSubmit(rows) as props instead of the hard-wired hook; extract the CSV parser as a util.
 - evidence: Read in full; used from Patients.jsx; no unit tests for the parser.
+
+## expenseflow / telegram-miniapp-expense-form  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Telegram Mini App single-column form kit
+- paths: webapp/index.html
+- summary: Centred gradient title and subtitle, three section cards (Basic Details, Amount, Attendees) with uppercase accent section titles, labelled fields with red asterisks, currency-prefixed amount, native date defaulting to today, fixed bottom gradient CTA (0 4px 20px shadow, scale on press), toast validation, submit via Telegram.WebApp.sendData with a dev fallback when the SDK is absent.
+- interface: submitForm(), showToast(); payload {date, category, narration, amount, people_present}; Telegram.WebApp ready(), expand(), sendData(), colorScheme
+- external: telegram.org/js/telegram-web-app.js, Google Fonts Inter
+- parameterise: Schema-driven fields (categories and currency from settings), Telegram themeParams, safe-area inset, MainButton, inline field errors, bound labels.
+- evidence: Rendered at 390px (exp-06). In production use. Gaps: no themeParams/themeChanged/MainButton/BackButton/safe-area, select chevron removed, no inputmode on amount, categories hard-coded (not from settings), button stuck on Submitting... if sendData fails, 0 aria attributes.
 
 ## nitksaa / smart-contact-input-parser  [experience]  reuse=3 maturity=4 coupling=medium effort=S
 - name: One-box email-or-phone parser

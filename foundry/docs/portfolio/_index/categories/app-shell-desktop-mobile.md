@@ -1,4 +1,4 @@
-# app-shell-desktop-mobile  (65 modules in 18 repos)
+# app-shell-desktop-mobile  (66 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -361,6 +361,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: next ^16.3.1, lucide-react ^1.31.0, react ^19.2.8
 - parameterise: Make brand mark, tenant label, external-surface links and footer slots props; add skip link, aria-current, Escape + focus trap (or Radix Dialog) for the drawer; replace `import * as Icons` with an explicit icon registry; add a bottom-nav variant for parent/mobile apps and a collapsible rail for density.
 - evidence: Rendered at 1440 and 390 (drawer screenshot) in both themes. Defects verified in the browser: nav active-state uses startsWith so /fees/reconciliation highlights both Fees & ledger and Reconciliation; no aria-current, no skip link; drawer has no Escape handling, focus trap or inert background; nav …
+
+## expenseflow / collapsible-sidebar-shell  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: Collapsible sidebar plus sticky topbar app shell with mobile drawer
+- paths: dashboard/index.html:51-177, dashboard/index.html:396-560, dashboard/index.html:649-708, dashboard/index.html:1446-1478
+- summary: Fixed sidebar 150px expanded / 52px collapsed (persisted in localStorage['sb']) / 240px off-canvas drawer under 768px with 50% scrim, grouped nav sections (Views, Analytics, Admin), icon-only collapsed mode with CSS data-tip tooltip, footer action button, sticky topbar (title, live date, user chip, logout, live pulse dot, clock chip, theme toggle). Label fade via max-width plus opacity over 0.22s cubic-bezier(0.4,0,0.2,1).
+- interface: Markup aside.sidebar > .brand, nav (.nav-section, a[data-tip], .sidebar-divider), .sidebar-footer; .main; .topbar; toggleSidebar(), toggleMobileSidebar(), closeMobileSidebar()
+- external: lucide (icons)
+- parameterise: Slot-based brand, nav groups and footer action; nav items as data; widths as tokens; aria attributes; Esc and focus management for the drawer; replace inline handlers with component events.
+- evidence: Rendered at 1280, 390 and other widths. Gaps: no aria-expanded/aria-current, hover-only tooltip, inline onclick handlers, 150px width truncates brand name, page overflows horizontally at 769-1279px because of the table.
 
 ## picasso / command-palette-nav-config  [experience]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Command palette driven by one nav config

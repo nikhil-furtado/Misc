@@ -1,4 +1,4 @@
-# analytics-reporting  (69 modules in 19 repos)
+# analytics-reporting  (71 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -272,6 +272,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Register catalogue; keep the spec shape and the scoped-read pattern.
 - evidence: Three core reporting test files plus e2e reporting.spec.ts; docs/modules/reporting.md
 
+## expenseflow / css-bar-list-chart  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Dependency-free horizontal bar list chart with aggregators
+- paths: dashboard/index.html:288-296, dashboard/index.html:1310-1368
+- summary: renderBars draws label (150px, ellipsis), 6px track with fill width proportional to max (0.4s transition), value and count (Nx); groupBy helpers for category, top 8 employees, last 12 months and status in fixed order. Two fills only: red and #555.
+- interface: renderBars(elId, entries, useRed), groupBy(data, key), groupByEmployee, groupByMonth, groupByStatus
+- external: 
+- parameterise: Series palette tokens, value formatter via Intl, accessible summary, optional real time-series and chart-library wrapper with this as the no-JS-chart fallback; move aggregation to the API.
+- evidence: Rendered in exp-03. Monthly Spend Trend is a bar list not a time series (single month fills full width), no legend, axis, tooltip or text alternative, only two series colours.
+
 ## getfit / holdout-lift-attribution  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Holdout cohorting and lift attribution statistics
 - paths: src/modules/retention/cohort.ts, src/modules/retention/attribution.ts, src/modules/retention/outcomes.ts, src/modules/retention/run.ts, src/lib/hash.ts, src/modules/retention/cohort.test.ts, src/modules/retention/outcomes.test.ts, src/modules/retention/run.test.ts
@@ -478,6 +487,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: recharts 3
 - parameterise: Use as worked examples only.
 - evidence: 522 lines; reports pages.
+
+## expenseflow / client-csv-export-print  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Client-side CSV export and print buttons
+- paths: dashboard/index.html:297-311, dashboard/index.html:790-793, dashboard/index.html:1370-1384
+- summary: Builds a CSV from the fetched rows, downloads via Blob and temporary anchor named expenses_YYYY-MM-DD.csv; adjacent outline button calls window.print().
+- interface: exportCSV()
+- external: 
+- parameterise: Column spec, RFC 4180 quoting, BOM option, shared export helper, print stylesheet.
+- evidence: Only the narration field is quoted, so names or attendees containing commas or quotes corrupt rows; no BOM for Excel; no print CSS.
 
 ## gmblr / conditional-logit-fitter  [platform]  reuse=2 maturity=4 coupling=low effort=S
 - name: Ridge-regularised conditional logit by Newton-Raphson (stdlib)

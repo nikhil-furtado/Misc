@@ -1,4 +1,4 @@
-# design-tokens-theme  (90 modules in 17 repos)
+# design-tokens-theme  (93 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -506,6 +506,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Ship as a drop-in `base.css` in Foundry; add a skip-link style; replace the unused .rule/.sr-only-focusable or demonstrate them; add `min-width:0` helper for grid children.
 - evidence: Focus ring and reduced-motion are global so every control gets them. .scroll-x is what keeps /fees/reconciliation from scrolling sideways at 390px (verified scrollWidth 375), but the same rule failed on /fees because a grid child lacked min-w-0 (scrollWidth 652). .sr-only-focusable, .rule are defin…
 
+## expenseflow / theme-toggle-persist  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Light/dark toggle with data-theme attribute and localStorage
+- paths: dashboard/index.html:167-174, dashboard/index.html:706, dashboard/index.html:1402-1421
+- summary: Pill button that sets or removes data-theme on <html>, stores 'dark' or 'light' in localStorage['theme'], swaps its own label (sun/moon glyph), restores at end of script. Default is dark regardless of OS preference.
+- interface: toggleTheme(); localStorage key 'theme'; html[data-theme]
+- external: 
+- parameterise: Storage key; add prefers-color-scheme default, color-scheme property, inline head script against flash, aria-pressed, and a Telegram themeChanged adapter for Mini Apps.
+- evidence: Works in the rendered dashboard (screenshots exp-02 and exp-04). No prefers-color-scheme, no color-scheme property, no theme-color meta, possible first-paint flash.
+
 ## gmblr / css-custom-property-token-baseline  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: CSS custom-property token baseline
 - paths: src/styles.css:1-15, src/research.css:1-7, index.html:42-57, public/about.html:21-29, public/404.html:16-23
@@ -577,6 +586,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Unify into one brandTokens(accent) helper emitting CSS variables, email-safe inline colours and a validated input type; replace the indigo default.
 - evidence: Used in shipped portal, 7 PDF documents and the email layout; no dedicated tests seen.
+
+## expenseflow / ef-color-tokens-dark-light  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: CSS variable palette with dark default and light override
+- paths: dashboard/index.html:11-47, webapp/index.html:11-23
+- summary: Dashboard :root variables (bg #0a0a0a, surface #111111, surface2 #1a1a1a, surface3 #222222, border #2a2a2a, border2 #333333, red #c0392b, red-light #e74c3c, red-dim rgba(192,57,43,0.12), red-glow rgba(192,57,43,0.25), text #f0f0f0, text-muted #888888, text-dim #aaaaaa, white #ffffff, radius 10px, sidebar-w 150px, sidebar-collapsed 52px) overridden under html[data-theme='light'] (bg #f4f4f5, surface #ffffff, text #111111, text-muted #777777, text-dim #444444, white #111111). Mini App has a second divergent set (accent #e74c3c, success #2ecc71, error #e74c3c, radius 12px) with light overrides a…
+- interface: CSS custom properties --bg --surface --surface2 --surface3 --border --border2 --red --red-light --red-dim --red-glow --text --text-muted --text-dim --white --radius --radius-lg --shadow --sidebar-w --sidebar-collapsed; attribute html[data-theme='light']
+- external: 
+- parameterise: Rename --red* to --primary*, --white to --text-strong; add semantic success/warning/danger/info with dim and border variants per theme, chart series 1-8, spacing, type, radius, shadow, motion and z-index scales; unify the Mini App onto the same token file; fix contrast failures; make brand hue a parameter.
+- evidence: In production use by about 30 users per gemini.md; no tests. Measured defects: dead tokens --shadow and --radius-lg, misnamed --white, badge and status colours hard-coded outside tokens, light-theme contrast failures (badges 1.67-2.54, login title 1.09).
 
 ## gmblr / warm-utility-palette-and-contrast-pairs  [experience]  reuse=3 maturity=4 coupling=medium effort=S
 - name: Warm sports-utility palette with audited contrast pairs
@@ -793,6 +811,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: ImageKit CDN URL for the logo (hardcoded)
 - parameterise: Brand-specific. Keep the mechanism (a tri-segment rule, one pattern per surface tone) and regenerate the artwork and logo URL per project.
 - evidence: Used on every surface; halftone selectors section[class*='bg-navy']::before are fragile string matches.
+
+## expenseflow / brand-assets-red-network-pattern  [experience]  reuse=2 maturity=2 coupling=high effort=S
+- name: ExpenseFlow logo and red-on-charcoal network login pattern
+- paths: dashboard/Logo.png, dashboard/login_pattern.png
+- summary: 1000x1000 transparent PNG logo (grey rolled receipt, red panel with three dots and check mark, red gradient #eb0000 to #b32e2e); 1024x1024 JPEG (named .png, 618KB) of thin red geometric network lines on charcoal used as a login backdrop at 60% opacity.
+- interface: Static files referenced by relative URL
+- external: 
+- parameterise: Brand-specific; keep only as an example login backdrop; re-encode as compressed WebP or SVG with correct extension; do not ship as the Foundry default.
+- evidence: Used on the login card (64px) and sidebar (30px). 75KB logo for a 30px slot; pattern wrongly named and uncompressed; no wordmark lockup or favicon.
 
 ## dd / shadcn-hsl-theme-vars-unused  [experience]  reuse=3 maturity=1 coupling=low effort=S
 - name: shadcn-style HSL variable theme with .dark variant (present, not wired)

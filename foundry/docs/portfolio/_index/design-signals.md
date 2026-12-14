@@ -88,6 +88,14 @@
 - ui libs: shadcn/ui new-york (adapted), radix-ui (unified package), class-variance-authority, tailwind-merge 3 (extended), lucide-react, cmdk, sonner, vaul, recharts 3, @tanstack/react-table, @tanstack/react-virtual, react-hook-form, zod 4, react-day-picker 9, input-otp, @dnd-kit/core, next-themes, tw-animate-css
 - dark mode: Fully designed stepped dark palette (not an inversion) for every token including washes, viz and sequential ramp; documents and emails stay on paper (email is light-only)
 
+## expenseflow
+- language: English only (Latin script), locale en-IN, INR fixed with the rupee sign prefixed and 2 decimals, Indian (lakh) grouping on the web and western grouping in Python; ISO YYYY-MM-DD dates; no i18n mechanism. Personality: sober dark-first premium fintech admin with hairline borders, one crimson accent, uppercase micro-labels with wide tracking, large bold numerals, compact density (most text 11.5-14p…
+- palette: #0a0a0a bg dark, #f4f4f5 bg light, #111111 surface dark, #ffffff surface light, #1a1a1a surface2 dark, #f1f1f2 surface2 light, #222222 surface3 dark, #e8e8ea surface3 light, #2a2a2a border dark, #e0e0e2 border light, #333333 border2 dark, #ccccce border2 light, #c0392b primary / brand red (both themes), #e74c3c primary hover, danger text, rejected (both themes), rgba(192,57,43,0.12) primary-dim dark / 0.08 light, rgba(192,57,43,0.25) primary-glow dark / 0.18 light, #f0f0f0 text dark, #111111 text light, #888888 text-muted dark, #777777 text-muted light, #aaaaaa text-dim dark, #444444 text-dim light, #6fcf97 success (paid badge, hard-coded), #fbbf24 warning (pending badge, hard-coded), #9ca3af neutral (approved badge, hard-coded), #3b82f6 info (Mark Paid hover only), #22c55e live dot, #555555 chart series 2 / KPI accent, #c0392b chart series 1, #2ecc71 Mini App success, #e74c3c Mini App accent and error
+- fonts: Inter (Google Fonts; dashboard weights 300-800 loaded, 500/600/700/800 used; Mini App 400-700), fallback generic sans-serif, Courier New / monospace for short reference IDs
+- theming: CSS custom properties on :root with an html[data-theme] attribute override; no Tailwind, next-themes or CSS-in-JS; separate, divergent variable sets for the dashboard and the Mini App; sidebar collapse state in localStorage['sb']; breakpoints 1100, 768, 600 and 480px; motion 0.15s/0.2s/0.22s with c…
+- ui libs: Lucide icons (unpkg UMD, lucide@latest), Telegram WebApp SDK, No component library, no Tailwind, no framework
+- dark mode: Dark is the default. Light theme via html[data-theme='light'] overrides, toggled manually and persisted in localStorage['theme']; no prefers-color-scheme, no color-scheme property; status badges, pai…
+
 ## getfit
 - language: TypeScript (strict)
 - palette: #2463eb, #2f6bea, #0f172a, #f7f8fa, #e4e7ec, #0b1220, #111a2e

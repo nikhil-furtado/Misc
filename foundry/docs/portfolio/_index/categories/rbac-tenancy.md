@@ -1,4 +1,4 @@
-# rbac-tenancy  (28 modules in 15 repos)
+# rbac-tenancy  (29 modules in 15 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -235,6 +235,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generic org -> site -> period; add Postgres RLS with a per-request tenant setting. Gaps: familyGraph(familyId) and schoolHeadcount take bare ids; reconciliationStatus webhook counts are not school-scoped; getActiveSchool picks an arbitrary first school for group roles; locked years are not enforced in code.
 - evidence: Fixtures create isolated tenants per test. The promised tenancy fuzz test does not exist. No RLS, CHECK or trigger in the migration (grep confirmed).
+
+## expenseflow / role-gated-navigation-ui  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Role-adaptive navigation and row actions (client hint)
+- paths: dashboard/index.html:665-679, dashboard/index.html:1060-1088, dashboard/index.html:1090-1110, dashboard/index.html:1170-1171
+- summary: applyRoleUI hides nav entries and toolbar actions per role (employee: no Reports/Settings/Sync/Sheet link; accounts: no Settings; boss: plus Admin/Users); row actions render only for the right role and status (boss on submitted: Approve/Reject; accounts on approved: Mark Paid). Server-side bearer-token RBAC is authoritative.
+- interface: applyRoleUI(); doAction(id, action); currentUser.role
+- external: 
+- parameterise: Declarative roles: [] on nav items and actions; role vocabulary from config; keep as UX hint only.
+- evidence: Used in production; imperative style.display toggles; no tests.
 
 ## harness / workspace-scoped-engines  [platform]  reuse=2 maturity=4 coupling=high effort=M
 - name: Two-workspace isolation (demo and local engines)

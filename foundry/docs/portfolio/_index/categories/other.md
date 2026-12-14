@@ -1,4 +1,4 @@
-# other  (48 modules in 18 repos)
+# other  (49 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -370,6 +370,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Review target entity, moderation, aggregation.
 - evidence: Seed migrations insert fake reviews into production tenants.
+
+## expenseflow / inr-money-date-formatters  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Rupee money, date, clock and short-id formatters
+- paths: dashboard/index.html:1115-1124, tools/notify.py:15-20
+- summary: JS fmt uses toLocaleString('en-IN', {minimumFractionDigits: 2}) with a rupee prefix; tick() renders long en-IN date and 12-hour clock every second; Python _fmt_amount uses :,.2f; short ID is the last 8 characters of the UUID.
+- interface: fmt(n); tick(); _fmt_amount(amount); _short_id(expense_id)
+- external: 
+- parameterise: Single Intl-based formatter pair (JS and Python) with locale, currency, min and max fraction digits and grouping from config; shared short-id helper.
+- evidence: Measured bugs: report average prints 3 decimals (rupee 4,868.641); JS uses lakh grouping while Python uses million grouping; short ID is uppercase in the dashboard and lowercase in Telegram; Currency setting ignored; rupee sign hard-coded in at least 8 places.
 
 ## legalflow / fastapi-spa-host-skeleton  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: FastAPI app + static SPA host skeleton

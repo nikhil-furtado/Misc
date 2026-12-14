@@ -331,6 +331,22 @@
 - [REVIEW] Wire every settings field or remove it: of ten Settings-page fields only WEBAPP_URL and GOOGLE_SHEETS_ID have effect; categories are hard-coded in the Mini App (webapp/index.html lines 145-152).
 - [REVIEW] The advertised resubmission feature is not implemented: resubmission_count is never incremented and reject_expense contains the no-op resubmission_count+0 (expense_crud.py line 89).
 
+## expenseflow (experience)
+- Never let the browser see the Telegram bot token: proxy receipt image bytes through the API instead of redirecting to the raw Telegram file URL (findings.md), and return an SVG placeholder with HTTP 200 when the image is missing so the lightbox never breaks.
+- A dark-first, near-monochrome UI with a single accent can be built from about 15 CSS variables and looks premium cheaply, but the accent must not double as the danger colour; reserve separate success, warning, danger and info scales.
+- Keep one tokens file for every surface (web dashboard, Telegram Mini App, print, email). Here the Mini App and dashboard drifted into two incompatible variable sets (--red #c0392b vs --accent #e74c3c, radius 10 vs 12) within the same week.
+- Colours that are hard-coded outside tokens (status badges, paid tag, glass login card) break the light theme: measured contrast 1.67-2.54 for badges on white and 1.09 for the login title. Theme every semantic colour, and never name a token --white if it flips to black.
+- CSS-only table-to-card collapse (td::before { content: attr(data-label) }) is an effective mobile pattern, but inline styles on cells defeat it (the Narration label overlaps its value at 390px).
+- A table with no scroll container makes the whole page overflow: measured 1326px document width at every viewport from 769px to 1279px. Always wrap data tables in an overflow container and test at 1280.
+- Locale formatting must be shared between channels: JS en-IN gives lakh grouping and Python :,.2f gives million grouping; omitting maximumFractionDigits printed an average as 4,868.641.
+- Keep one status map (label, tone, emoji) for web, chat and sheet; here approved is grey on the web but green in chat, and paid is green on the web but purple in chat.
+- Native alert, prompt and confirm are used for failures, the rejection reason and user deletion; a shared toast and dialog system should be part of the design system from day one.
+- Role-adaptive UI (hide nav and actions by role) is good UX only if the server enforces RBAC, which this project does with bearer tokens; keep the roles declarative.
+- Telegram-native passwordless login works well for Telegram-first products: single-use link valid 5 minutes, or username request approved by a bot button with 2s polling and a spinner state.
+- Telegram Mini Apps need themeParams, themeChanged, safe-area insets, MainButton and an error path for sendData; this form only toggles six variables once and can leave the button disabled.
+- Escape all user text in the view layer: names and narrations are interpolated into innerHTML and attributes, and into legacy-Markdown Telegram messages, which is both an XSS risk and a formatting bug.
+- Pin and integrity-check CDN dependencies (lucide@latest is unpinned) and compress brand images (75KB logo for a 30px slot, 618KB JPEG misnamed .png).
+
 ## getfit (platform)
 - Compact money format: truncating 11,09,042.55 printed 11L and 99,95,000 printed 100L because the unit was chosen before rounding; round with mulDivRound first, then promote with CRORE_PROMOTION_PAISE and LAKH_PROMOTION_PAISE.
 - Date.getHours() depends on the server timezone (UTC on hosts, IST on dev machines) and put evening classes in the afternoon, a 5.5 hour error; compute minutesOfDay in the product timezone with fixed-offset arithmetic.

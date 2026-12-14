@@ -491,7 +491,7 @@ Inventory root (`git ls-files | cut -d/ -f1-3` shows 32 files, one per row):
 
 | Path | Treatment |
 |---|---|
-| `dashboard/index.html` | Fully read (CSS, HTML, JS); rendered at 1280, 1440, 1600, 1920 and 390px; light and dark; measured overflow, contrast and touch targets |
+| `dashboard/index.html` | Fully read (CSS, HTML, JS); rendered at 390, 769, 900, 1024, 1100, 1200, 1280, 1440, 1600 and 1920px; light and dark; measured overflow, contrast and touch targets |
 | `dashboard/Logo.png`, `dashboard/login_pattern.png` | Viewed; dimensions and file format checked (pattern is a JPEG named .png) |
 | `webapp/index.html` | Fully read; rendered at 390px |
 | `tools/notify.py` | Fully read (message templates and keyboards) |

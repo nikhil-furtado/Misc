@@ -1,4 +1,4 @@
-# ui-component  (262 modules in 18 repos)
+# ui-component  (273 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -1091,6 +1091,51 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Add size variants (inline/page), illustration slot, role=status; move the copy to a message catalogue.
 - evidence: Used on all three pages, but only for 'no data / run pnpm db:reset' developer messages and 'Nothing to reconcile'; the copy is dev-facing, not user-facing.
 
+## expenseflow / kpi-stat-card-grid  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: KPI stat card, amount card and report stat tile
+- paths: dashboard/index.html:179-211, dashboard/index.html:312-318, dashboard/index.html:712-755
+- summary: Cards with 10.9px uppercase 0.1em label, 35px 800-weight value (-0.03em tracking, line-height 1), muted sub-line, optional 2px top accent bar (red/grey/silver/dark), 1px hover lift; money card variant with right-aligned status tag; 4 columns collapsing to 2 (1100px) and 1 (480px).
+- interface: Classes .kpi-grid .kpi .kpi-accent.{red/grey/silver/dark} .kpi-label .kpi-value .kpi-sub .amount-row .amount-card .amount-tag.{paid/pending} .report-stat .rs-label .rs-value .rs-sub
+- external: 
+- parameterise: Semantic tone prop (neutral/success/warning/danger) instead of four greys; trend delta; skeleton; tabular numerals; radius token.
+- evidence: Rendered in screenshots exp-02/03/04/05. Accent bars are four near-identical greys plus red; values not tabular-nums; no loading skeleton; cards have no radius.
+
+## expenseflow / status-badge-chip  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Status badge (tinted pill) with cross-channel status map
+- paths: dashboard/index.html:256-267, bot/handlers/status_handler.py:11-24
+- summary: Uppercase 10.4px 700-weight badge, 2px radius, tinted fill plus 1px border: submitted (shown as PENDING) amber #fbbf24, approved grey #9ca3af, paid green #6fcf97, rejected var(--red-light). Telegram uses a different mapping (blue, green, red, purple circle emoji).
+- interface: span.badge.{submitted/approved/paid/rejected}; STATUS_EMOJI dict in status_handler.py
+- external: 
+- parameterise: Tone prop (neutral/success/warning/danger/info) with theme-aware tokens; one status-to-label-tone-emoji map shared by web, chat and sheet.
+- evidence: Rendered; text plus colour so not colour-only. Colours not themed: contrast on white 1.67 (amber), 1.90 (green), 2.54 (grey). Cross-channel colour semantics disagree.
+
+## expenseflow / button-variants-css  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Button set with async label-swap pattern
+- paths: dashboard/index.html:125-137, dashboard/index.html:231-237, dashboard/index.html:297-311, dashboard/index.html:378-389, dashboard/index.html:1386-1400
+- summary: Primary link-button (.btn-sheet), primary (.btn-export), outline (.btn-export-outline), compact row action (.btn-action with approve/reject/pay hover tints), sidebar sync button, pill toggles; async pattern where the label swaps to Syncing..., Synced or Failed and resets after 2.5s.
+- interface: Classes .btn-sheet .btn-export .btn-export-outline .btn-action(.approve/.reject/.pay) .sync-btn .theme-toggle .ctrl
+- external: 
+- parameterise: Size scale with 44px touch size, focus-visible ring, destructive and loading variants, aria-busy, icon slot.
+- evidence: Rendered. No :focus-visible or :active styles, no aria-busy, destructive variant conveyed only by hover colour, row action height 22px and Logout/theme 26px at mobile (measured) below 44px touch guideline.
+
+## expenseflow / form-controls-field  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Text, select, date and textarea controls with label and field wrapper
+- paths: dashboard/index.html:224-230, dashboard/index.html:322-330, webapp/index.html:60-96
+- summary: Dashboard .ctrl (toolbar, 12.5px) and .sinput (settings, 13.1px) with uppercase 11px label (.slabel), 10px radius, red border on focus; Mini App inputs 15.2px, 8px radius, 12px/14px padding, accent border plus 3px glow ring on focus, red asterisk for required, currency-prefixed amount input.
+- interface: Classes .ctrl .sfield .slabel .sinput; Mini App .field label input select textarea .amount-wrap .amount-prefix .req
+- external: 
+- parameterise: Use the Mini App 3px glow ring as the standard focus style; bind labels; add error and helper text slots, aria-invalid, 16px font on touch devices, chevron for select.
+- evidence: Rendered on both surfaces. outline:none on all text inputs; labels not associated with inputs (no for, not wrapping); Mini App appearance:none removes the select chevron; font sizes below 16px trigger iOS focus zoom; no inputmode on amount.
+
+## expenseflow / responsive-filter-table  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Data table with toolbar, search, status filter and role-gated row actions
+- paths: dashboard/index.html:213-254, dashboard/index.html:757-777, dashboard/index.html:1148-1204
+- summary: Table wrapper with toolbar (title and count, search input, status select, link-button), uppercase 10.4px sticky-less header, hover row, mono short-ID column, tabular-nums amount column, receipt chip, status badge, per-row actions; client-side filter over the fetched rows; empty-state message.
+- interface: renderTable(data), filterTable(), allExpenses[]; classes .table-wrap .table-toolbar .toolbar-right .table-title .table-count table th td.emp td.amt td.mono
+- external: 
+- parameterise: Column definitions, escaping, overflow container at all widths, right-aligned numerics, sticky header, sort, pagination, debounced search, row selection, empty/loading/error slots.
+- evidence: Rendered with 7 mock rows. Defects: no scroll container above 768px so the page is 1326px wide at 769-1279px; amounts left-aligned; no sort, pagination or sticky header; search re-renders innerHTML on every keystroke; unescaped interpolation of employee_name and narration (XSS risk); hard-coded col…
+
 ## isw / ui-form-controls  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Form controls (Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch)
 - paths: packages/ui/src/components/form.tsx
@@ -1414,6 +1459,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Keep Money in core; make MoneyStrip and TaxTrace an optional ledger pack with currency and locale injected.
 - evidence: status-trace.test.ts covers trace; used on every money screen.
+
+## expenseflow / toggle-switch  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Apple-style toggle switch
+- paths: dashboard/index.html:331-344, dashboard/index.html:880-887
+- summary: 42x24 pill over a visually hidden checkbox, 18px knob sliding 18px over 0.2s, off colour surface3, on colour red.
+- interface: label.stoggle > input[type=checkbox] + span.sslider
+- external: 
+- parameterise: Primary colour token, focus ring, role=switch, disabled state, size prop.
+- evidence: Used for Require Receipt Photo and Boss Approval Required settings. Native checkbox keeps keyboard operability but there is no visible focus ring and no role=switch.
+
+## expenseflow / table-to-card-collapse-mobile  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: CSS-only table to stacked card collapse under 600px
+- paths: dashboard/index.html:562-617, dashboard/index.html:1154-1169
+- summary: At 600px the table elements become blocks, the header row is moved off-screen, each row becomes a 12px-radius card, and each cell shows its label via td::before { content: attr(data-label) } with the value right-aligned.
+- interface: Cells need data-label attributes; scoped to #tableWrap
+- external: 
+- parameterise: Generic selector (data-table), breakpoint token, remove inline cell styles, keep header accessible instead of top:-9999px.
+- evidence: Rendered at 390px (exp-05). Known defect: the Narration cell's inline max-width:180px and white-space:nowrap defeats the 45% left padding so the label overlaps the value.
 
 ## getfit / qr-code-and-scanner  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Server-drawn SVG QR code and BarcodeDetector scanner
@@ -1838,6 +1901,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Adopt cva (or a typed variant map), add loading + leftIcon/rightIcon, add polymorphic asChild for next/link, default type='button', raise sm/IconButton to 40px on coarse pointers, replace text-white/brightness hover on danger with tokens.
 - evidence: Neither component is imported anywhere; pages hand-roll equivalent links (fees/page.tsx Reconciliation button) which breaks CLAUDE.md's own rule. No loading state, no icon slot, no asChild/link rendering, does not default type='button'. IconButton is 36px, below the 40px touch rule the file header …
 
+## expenseflow / state-message-spinner-pulse  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Loading, empty and error state message plus spinner and pulse indicator
+- paths: dashboard/index.html:158-166, dashboard/index.html:269, dashboard/index.html:539-542, dashboard/index.html:641, dashboard/index.html:776
+- summary: Centred muted .state-msg (56px padding) used for Loading records..., No records match the current filter., No data, Failed to load data.; 24px 3px-border spinner (1s linear); 7px green live dot with 2s opacity pulse.
+- interface: div.state-msg; @keyframes spin and pulse
+- external: 
+- parameterise: EmptyState (icon, title, action), ErrorState with retry, Skeleton, Spinner with role=status, reduced-motion media query.
+- evidence: Text-only states, no skeletons, no retry action, no icon, no role=status or aria-live, no prefers-reduced-motion handling.
+
+## expenseflow / toast-pill-notification  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Toast pill (success and error)
+- paths: webapp/index.html:120-127, webapp/index.html:204-209
+- summary: Fixed top-centre pill, 20px radius, success #2ecc71 or error #e74c3c background, white 13.6px 600-weight text, opacity fade 0.3s, auto-hide after 2.5s; used for the form validation messages.
+- interface: showToast(msg, isError)
+- external: 
+- parameterise: Queue, tones, action button, aria-live region, timer cleanup, tokens; adopt on the dashboard to replace alert().
+- evidence: Only in the Mini App; dashboard uses alert(). White on #2ecc71 is 2.10 and on #e74c3c is 3.82 contrast; no aria-live; overlapping timers are not cleared; single instance only.
+
 ## planet-group / modal-dialog-primitive  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Modal / dialog shell
 - paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro, apps/dashboard/src/app/globals.css, apps/dashboard/src/components/cms/ItemModal.tsx
@@ -1954,6 +2035,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @tanstack/react-virtual, zustand
 - parameterise: Column model, compute function and pickers must be injected.
 - evidence: 1092-line grid plus 469-line cells; estimating e2e spec.
+
+## expenseflow / image-fallback-placeholder-svg  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Image-unavailable placeholder SVG served by the API
+- paths: app.py:450-475
+- summary: 400x300 inline SVG (bg #111214, circle #1c1d21, red exclamation stroke #ef4444, text Receipt Image Not Found and a hint line) returned with 200 for missing, invalid or unfetchable receipt ids so the modal never shows a broken image.
+- interface: FALLBACK_SVG constant, GET /api/receipt/{file_id}
+- external: 
+- parameterise: Token colours, copy string, title for accessibility, reuse as generic image-unavailable asset.
+- evidence: In production per progress.md (receipt proxy fix). Colours hard-coded for dark only, no title element.
 
 ## gmblr / identity-number-tile  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Saddlecloth/identity number tile
@@ -2143,6 +2233,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
 - parameterise: Use next/image, call utils.initials, add tint palette via stableIndex, add status dot and group stack.
 - evidence: Unused; the shell re-implements initials inline for the actor button, and the Avatar's own initials logic duplicates utils.initials() (which handles single-word names better).
+
+## expenseflow / image-lightbox-modal  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Image lightbox modal
+- paths: dashboard/index.html:780-786, dashboard/index.html:1185-1195
+- summary: Fixed scrim rgba(0,0,0,0.85), image up to 90% wide and 85vh high with 12px radius and large shadow, close pill button, click backdrop to close, zoom-out cursor.
+- interface: viewReceipt(fileId), closeReceipt(); #receiptModal #receiptImg
+- external: 
+- parameterise: Generic Dialog and Lightbox components with a11y behaviour, image error and loading states, token-based scrim.
+- evidence: Used for receipts. Entirely inline-styled; no Esc, focus trap, role=dialog or focus return; no image error state (server returns an SVG fallback with HTTP 200).
 
 ## tcktng / notification-bell-dropdown  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Notification bell dropdown

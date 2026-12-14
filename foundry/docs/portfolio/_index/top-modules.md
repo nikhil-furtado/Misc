@@ -757,6 +757,13 @@
 | 15 | domain-vertical | evntx | tax-rule-engine-signed-rulesets | Pure GST and TDS engine (AST-checked to contain no numeric literals other than 0, 1, 2) driven by versioned JSON rule sets with v… |
 | 15 | rbac-tenancy | expenseflow | bearer-session-rbac | _authenticate_request(request, required_roles) validates an Authorization: Bearer token against a sessions table with expiry, ret… |
 | 15 | jobs-queues-cron | expenseflow | scheduled-jobs-fastapi-lifespan | AsyncIOScheduler created in the lifespan context manager with one interval job and a non-waiting shutdown. |
+| 15 | design-tokens-theme | expenseflow | theme-toggle-persist | Pill button that sets or removes data-theme on <html>, stores 'dark' or 'light' in localStorage['theme'], swaps its own label (su… |
+| 15 | app-shell-desktop-mobile | expenseflow | collapsible-sidebar-shell | Fixed sidebar 150px expanded / 52px collapsed (persisted in localStorage['sb']) / 240px off-canvas drawer under 768px with 50% sc… |
+| 15 | ui-component | expenseflow | kpi-stat-card-grid | Cards with 10.9px uppercase 0.1em label, 35px 800-weight value (-0.03em tracking, line-height 1), muted sub-line, optional 2px to… |
+| 15 | ui-component | expenseflow | status-badge-chip | Uppercase 10.4px 700-weight badge, 2px radius, tinted fill plus 1px border: submitted (shown as PENDING) amber #fbbf24, approved … |
+| 15 | ui-component | expenseflow | button-variants-css | Primary link-button (.btn-sheet), primary (.btn-export), outline (.btn-export-outline), compact row action (.btn-action with appr… |
+| 15 | ui-component | expenseflow | form-controls-field | Dashboard .ctrl (toolbar, 12.5px) and .sinput (settings, 13.1px) with uppercase 11px label (.slabel), 10px radius, red border on … |
+| 15 | ui-component | expenseflow | responsive-filter-table | Table wrapper with toolbar (title and count, search input, status select, link-button), uppercase 10.4px sticky-less header, hove… |
 | 15 | database-data | getfit | postgres-rls-migration-kit | Hand-written RLS: app_user role, fail-closed app_current_tenant()/app_require_tenant(), transaction-local set_config('app.tenant_… |
 | 15 | third-party-integrations | getfit | whatsapp-sms-gateway-transport | Contract: POST {channel, to, text, category:'transactional'} with a Bearer token, 8 second timeout, redirect:'error' and https-or… |
 | 15 | design-tokens-theme | gmblr | css-custom-property-token-baseline | The 8-variable token layer (--blue, --ink, --muted, --line, --paper, --canvas, --side, --control-border) plus the same five colou… |
@@ -956,6 +963,14 @@
 | 12 | third-party-integrations | expenseflow | google-sheets-service-account-client | _get_worksheet(name) authorises with a service account given as a file path or an inline JSON string, opens the spreadsheet by ke… |
 | 12 | devops-deploy | expenseflow | telegram-webhook-admin-scripts | Three tiny CLI scripts that call setWebhook, deleteWebhook (needed before local polling) and getWebhookInfo (url, pending count, … |
 | 12 | devops-deploy | expenseflow | env-config-and-url-normalisation | dotenv config with a documented .env.example, WEBAPP_URL trailing-slash and scheme normalisation (copied into three handlers), ht… |
+| 12 | design-tokens-theme | expenseflow | ef-color-tokens-dark-light | Dashboard :root variables (bg #0a0a0a, surface #111111, surface2 #1a1a1a, surface3 #222222, border #2a2a2a, border2 #333333, red … |
+| 12 | ui-component | expenseflow | toggle-switch | 42x24 pill over a visually hidden checkbox, 18px knob sliding 18px over 0.2s, off colour surface3, on colour red. |
+| 12 | ui-component | expenseflow | table-to-card-collapse-mobile | At 600px the table elements become blocks, the header row is moved off-screen, each row becomes a 12px-radius card, and each cell… |
+| 12 | analytics-reporting | expenseflow | css-bar-list-chart | renderBars draws label (150px, ellipsis), 6px track with fill width proportional to max (0.4s transition), value and count (Nx); … |
+| 12 | layout-page-template | expenseflow | settings-form-page | Save button row with inline status text (Saved successfully or Save failed, clears after 3s, colour set inline), 2-column cards (… |
+| 12 | forms-validation | expenseflow | telegram-miniapp-expense-form | Centred gradient title and subtitle, three section cards (Basic Details, Amount, Attendees) with uppercase accent section titles,… |
+| 12 | messaging-notifications | expenseflow | telegram-notification-templates | Consistent pattern: bold headline, blank line, one emoji-prefixed bold-label line per field, closing next-step sentence, short ID… |
+| 12 | auth-identity | expenseflow | telegram-access-request-gate-ux | Unregistered user sees Access Restricted with a Request Access button; admin receives a New Access Request card with stacked butt… |
 | 12 | third-party-integrations | getfit | payment-rail-adapter | PaymentRail interface (createMandate, verifyMandate, revokeMandate, executeDebit, refund, synchronous parseWebhook) with a closed… |
 | 12 | payments-billing | getfit | recurring-billing-run-engine | 1,157-line engine with ordered gates: skip non-billable, require a live mandate, require a delivered pre-debit notice at least 24… |
 | 12 | database-data | getfit | gapless-document-numbering | app_next_invoice_number(p_financial_year) and app_next_sale_number use a counter row locked FOR UPDATE (not a sequence) so number… |
