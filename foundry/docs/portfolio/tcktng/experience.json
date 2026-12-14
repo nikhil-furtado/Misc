@@ -1,0 +1,1158 @@
+{
+  "repo": "tcktng",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/tcktng/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/tcktng/experience.json",
+  "one_liner": "Dark-first violet and logo-orange event-ticketing UI (Syne + DM Sans, Tailwind 4 CSS-first, motion) with a cookie-SSR theme switcher, a generated light-theme layer, no shared primitives, and strong a11y/copy guard tests.",
+  "stack": [
+    "Next.js 15.5.14 (App Router)",
+    "React 19.2.4",
+    "TypeScript 5.9.3 (strict)",
+    "Tailwind CSS 4.2.2 (CSS-first @theme, @tailwindcss/postcss, no config file)",
+    "motion 12.40.0 (motion/react)",
+    "lucide-react 1.61.0 (14 files)",
+    "next/font/google (Syne, DM Sans)",
+    "next/image",
+    "qrcode 1.5.4",
+    "jsqr 1.4.0",
+    "Service worker + PWA manifest (hand-written)",
+    "Node 20",
+    "Prisma/Postgres, Firebase phone OTP, Razorpay, Resend, web-push, passkit-generator, cloudinary, sharp (backend, out of lens)"
+  ],
+  "modules": [
+    {
+      "id": "tokens-brand-accent-neutral",
+      "name": "Tailwind v4 colour and font token set (brand violet, accent orange, violet-tinted neutral)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/app/layout.tsx"
+      ],
+      "summary": "CSS-first Tailwind 4 @theme block with three 10-11 step scales (brand 50-900, accent 50-900, neutral 50-950) plus --font-display (Syne) and --font-sans (DM Sans) wired through next/font/google variables. Body defaults to bg #070711 / text #f0eeff.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by every one of 377 tsx files; the only token layer in the app; no tailwind.config exists.",
+      "interface": "@theme { --color-brand-*, --color-accent-*, --color-neutral-*, --font-display, --font-sans }; next/font variables --font-syne, --font-dm-sans on <html>.",
+      "external": [
+        "tailwindcss@4.2.2",
+        "@tailwindcss/postcss",
+        "next/font/google"
+      ],
+      "parameterize": "Replace the three hex ramps and the two font families. Add the missing pieces before reuse: brand-950, semantic tokens (success/warning/danger/info, surface, border, text-muted), and radius, spacing, shadow, z-index and motion scales."
+    },
+    {
+      "id": "a11y-baseline-css",
+      "name": "Accessibility baseline CSS (focus ring, touch targets, reduced motion, iOS zoom guard, safe areas)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/app/layout.tsx"
+      ],
+      "summary": "Global rules that carry the WCAG 2.1 AA posture: :focus-visible outline 2px #7c3aed offset 2px, touch-action manipulation, form controls forced to 16px on (pointer: coarse), prefers-reduced-motion durations to 0.01ms, safe-area inset usage, viewport without maximumScale, 44px target convention (min-h-11).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "axe-core sweep of 19 pages found 321 violations, all fixed (CHANGELOG); accessibility statement page exists and says no independent audit yet.",
+      "interface": "Plain CSS in globals.css; Viewport export in layout.tsx; Tailwind utilities min-h-11 / min-h-12 / focus-visible:*.",
+      "external": [],
+      "parameterize": "None beyond swapping the focus colour for the new brand primary."
+    },
+    {
+      "id": "theme-switcher-ssr-cookie",
+      "name": "Light/dark/system theme switcher with SSR cookie and pre-paint script",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/lib/theme.ts",
+        "src/components/ThemeSwitcher.tsx",
+        "src/app/layout.tsx"
+      ],
+      "summary": "Cookie eb_theme (1 year, SameSite=Lax) drives html[data-theme] and data-theme-pref on the server; an inline ES5 head script resolves 'system' via matchMedia before first paint, exposes window.__ebTheme(pref) and updates meta theme-color. ThemeSwitcher ships a segmented radiogroup (arrow/Home/End keys, roving tabindex, 44px buttons) and a menu variant (menuitemradio, Escape, outside click), backed by useSyncExternalStore + MutationObserver.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "scripts/test-theme.ts (61 checks) covers the generated layer; mechanism is in production in root layout; no flash of wrong theme by design.",
+      "interface": "THEME_COOKIE, THEME_MAX_AGE, THEME_PREFERENCES, THEME_COLORS, parseTheme, themePreference, serverTheme, resolveTheme, themeAttributes(pref), themeCookieString, themeInitScript(); <ThemeSwitcher variant='segmented'|'menu' />.",
+      "external": [
+        "next/headers cookies()"
+      ],
+      "parameterize": "Rename cookie and window global, set the two theme-color values, point the init script at the new palette."
+    },
+    {
+      "id": "light-theme-generator-layer",
+      "name": "Generated light-theme layer (colour-literal scanner and CSS generator)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "scripts/gen-theme-css.ts",
+        "scripts/lib/theme-css.ts",
+        "scripts/test-theme.ts",
+        "scripts/theme-allowlist.ts",
+        "src/app/theme.css",
+        "src/app/theme.generated.css"
+      ],
+      "summary": "Retrofit tool that scans src/** for colour literals and emits theme.generated.css (2176 lines: 98 palette variables, 160 class rules, 174 inline-style rules, 20 svg rules) so a dark-first codebase gets a light theme without touching components. Remaps white to ink rgb(26 21 48), neutral-950 to #faf8f4, and so on; dark islands restore originals. A test fails if the file is stale or a colour cannot be remapped.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Production light theme for the whole app; 61-check test; CLAUDE.md documents the rules (never edit generated file, never filter: invert()).",
+      "interface": "npm script runs gen-theme-css.ts; theme.css holds hand-written --eb-* tokens; data-theme='dark' marks dark islands.",
+      "external": [
+        "tsx"
+      ],
+      "parameterize": "Use only as a migration aid for an existing dark-first app. A new Foundry app should skip it and define semantic CSS-variable tokens (surface, text, border, accent) per theme from day one."
+    },
+    {
+      "id": "surface-effects-utilities",
+      "name": "Surface effects: shadows, glass, gradients, grain, ticket-dash, scrollbar, keyframes",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/app/theme.css"
+      ],
+      "summary": "Class utilities for .shadow-card/.shadow-card-hover/.shadow-float/.shadow-glow/.shadow-glow-sm/.shadow-glow-gold, .glass/.glass-purple/.glass-card, .text-gradient/.text-gradient-fire/.text-gradient-cool, .accent-rule, .accent-glow, .ticket-dash, film-grain overlay (opacity 0.028), 6px scrollbar, and keyframes float-slow/med/fast, blob, shimmer-x, spin-slow, pulse-glow, ticker, accent-ping, seat-shake. Light overrides live in theme.css.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used across hero, cards, headers and consoles.",
+      "interface": "CSS class names and @keyframes; values in the Tokens section of this report.",
+      "external": [],
+      "parameterize": "Turn the literal rgba values into tokens (--shadow-card, --glass-bg, --glass-blur) so both themes share one definition."
+    },
+    {
+      "id": "categorical-series-palettes",
+      "name": "Categorical colour palettes (seat tiers, lineup stages, category tints)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/components/seating/tierPalette.ts",
+        "src/app/events/[slug]/LineupSchedule.tsx",
+        "src/components/hero/CategoryRail.tsx",
+        "src/components/HomeEventSections.tsx"
+      ],
+      "summary": "Contrast-checked categorical sets: six seat-tier colours (all >=3:1 on #070711, violet deliberately excluded because it means selected), eight lineup-stage hues, ten category tints (Music #c084fc ... Theatre #f87171). Currently defined in four places.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tierPalette.ts documents its contrast rule; used in live seat maps and lineup grids.",
+      "interface": "TIER_COLORS, SELECTED_COLOR, per-file CATEGORY_COLORS and stage colour arrays.",
+      "external": [],
+      "parameterize": "Consolidate into one categorical-palette module with a contrast test; key by semantic role not by domain noun."
+    },
+    {
+      "id": "accent-badge-dot",
+      "name": "AccentBadge and AccentDot",
+      "category": "ui-component",
+      "paths": [
+        "src/components/AccentBadge.tsx"
+      ],
+      "summary": "Small pill badge with three tones (soft, solid, photo) over a shared ACCENT_BADGE_BASE string, plus a pulsing AccentDot (accent-ping keyframe, motion-reduce:hidden). Solid tone uses dark text on orange (.text-on-accent) because white on orange is 2.5:1.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used on event cards, nav and consoles; contrast rule pinned by scripts/test-accent.ts.",
+      "interface": "<AccentBadge tone='soft'|'solid'|'photo'>, <AccentDot />, ACCENT_BADGE_BASE.",
+      "external": [],
+      "parameterize": "Rename to Badge, make tone map data-driven (success/warning/danger/info/accent)."
+    },
+    {
+      "id": "brand-logo-themeable-svg",
+      "name": "Themeable inline-SVG brand logo",
+      "category": "ui-component",
+      "paths": [
+        "src/lib/brand-logo.ts",
+        "src/components/BrandLogo.tsx"
+      ],
+      "summary": "Inline SVG (viewBox '24 12 686 356') whose word and dot colours come from CSS variables --logo-word and --logo-dot, so one asset serves dark and light themes; BRAND_ORANGE and BRAND_GREY exported for OG images.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used in header, footer, OG route.",
+      "interface": "<BrandLogo />, BRAND_ORANGE, BRAND_GREY, logo path constants.",
+      "external": [],
+      "parameterize": "Replace path data and the two colour variables; the pattern (CSS-variable fills) is the reusable part."
+    },
+    {
+      "id": "dialog-sheet-pattern",
+      "name": "Bottom-sheet / modal dialog pattern",
+      "category": "ui-component",
+      "paths": [
+        "src/app/events/EventFilterSheet.tsx",
+        "src/components/CityPicker.tsx",
+        "src/app/account/tickets/TicketQRSheet.tsx"
+      ],
+      "summary": "Reference implementations of the portal dialog: createPortal after mount, backdrop z-[60] rgba(0,0,0,0.6) with 2px blur, panel z-[61] rounded-t-3xl, maxHeight min(85vh, 85dvh), safe-area bottom padding, body scroll lock, focus into panel, Escape to close, Tab trap, focus restored to the trigger, spring (stiffness 320, damping 32). CityPicker centres on sm and up. EventFilterSheet is the most complete (fieldset/legend, aria-pressed chips, count badge, apply/clear).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Hand-rolled in 11+ files (CityPicker, EventFilterSheet, TicketQRSheet, Refund/Badge/Transfer/ShareGroup/Resale buttons, SeatPicker, CancelEventButton, PayoutRequestButton, PublishDialog, ShowQrModal, ResultOverlay); this repetition is the strongest signal for a shared Dialog primitive.",
+      "interface": "open, onClose, trigger ref, title, children, footer actions.",
+      "external": [
+        "motion/react"
+      ],
+      "parameterize": "Extract one <Dialog> / <Sheet> with the full trap, labelled-by title, and variant='sheet'|'center'; replace native confirm() with a <ConfirmDialog>."
+    },
+    {
+      "id": "menu-popover-dropdown",
+      "name": "Menu / popover dropdown (menuitemradio pattern)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ThemeSwitcher.tsx",
+        "src/components/NotificationBell.tsx",
+        "src/components/Header.tsx"
+      ],
+      "summary": "ThemeSwitcher menu variant is the correct reference (role=menu, menuitemradio, aria-haspopup, Escape, outside click). NotificationBell and the Header mobile menu lack these behaviours and should be rebuilt on it.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Gaps documented in the Inconsistencies section.",
+      "interface": "trigger button + menu items with roving focus.",
+      "external": [],
+      "parameterize": "Extract <Menu>, <MenuItem>, <Popover> with focus management and Escape/outside-click."
+    },
+    {
+      "id": "button-system",
+      "name": "Button class system and gradient CTA",
+      "category": "ui-component",
+      "paths": [
+        "src/app/organizer/ui.tsx",
+        "src/components/HomeHero.tsx",
+        "src/app/globals.css"
+      ],
+      "summary": "BTN, BTN_PRIMARY (bg-brand-500 hover:bg-brand-600), BTN_GHOST and BTN_SMALL (min-h-11 on touch, sm:min-h-9) strings in the organiser kit, plus the hero CTA gradient linear-gradient(135deg,#7c3aed,#9b60fa) that is hand-typed in 75 places. No Button component exists.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "75 hand-typed gradients prove the need.",
+      "interface": "className strings today; target <Button variant size loading icon>.",
+      "external": [],
+      "parameterize": "Promote to a <Button> with variants primary/secondary/ghost/danger, sizes, loading state, and the gradient as a token (--gradient-cta)."
+    },
+    {
+      "id": "filter-chips-search-pager",
+      "name": "URL-driven filter chips, search form and pager",
+      "category": "ui-component",
+      "paths": [
+        "src/app/organizer/ui.tsx",
+        "src/app/admin/ui.tsx"
+      ],
+      "summary": "Server-component helpers: FilterChips (links, aria-current), SearchForm (GET form with role=search), Pager and pageOf, hrefWith (merge query params), CsvLink, first(). State lives in the URL so pages stay server-rendered and shareable.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on every organiser and admin list page.",
+      "interface": "hrefWith(base, params), <FilterChips>, <SearchForm>, <Pager>, pageOf(sp, size), <CsvLink>.",
+      "external": [
+        "next/link"
+      ],
+      "parameterize": "Generic already; only the Tailwind classes are brand-specific."
+    },
+    {
+      "id": "console-ui-kit",
+      "name": "Console UI kit (Panel, PageHeader, Kpi, Delta, Pill, Empty, Fill, table classes, Icon)",
+      "category": "ui-component",
+      "paths": [
+        "src/app/organizer/ui.tsx",
+        "src/app/admin/ui.tsx"
+      ],
+      "summary": "Server-component kit for dashboards: Panel (rounded-2xl border border-white/[0.08] bg-white/[0.025]), PageHeader (h1 with .accent-rule), Kpi (icon tile + tabular-nums value), Delta (emerald up / rose down, 'New' when no prior), TONES + Pill (7 tones), Empty, Fill (bar turns accent at >=85%), TABLE/TH/TD/TR class strings, an ICONS path map (Heroicons-outline 24px, strokeWidth 1.6) and Icon, plus IST-pinned formatters. Admin copy is a near duplicate without BTN classes.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Two consoles (organiser 122 files, admin 27 files) are built from it.",
+      "interface": "Panel, PageHeader, Kpi, Delta, Pill, TONES, Empty, Fill, TABLE, TH, TD, TR, Icon, ICONS, fmtINR, fmtNum, fmtPct, fmtDay, relAgo.",
+      "external": [],
+      "parameterize": "Merge the two copies into one package, move colours to semantic tokens, move formatters out into the locale module, make currency and timezone parameters."
+    },
+    {
+      "id": "skeleton-loading-patterns",
+      "name": "Skeleton and loading.tsx patterns",
+      "category": "ui-component",
+      "paths": [
+        "src/app/organizer/Skeleton.tsx",
+        "src/app/(home)/loading.tsx",
+        "src/app/events/(browse)/loading.tsx"
+      ],
+      "summary": "ConsoleSkeleton with animate-pulse, motion-reduce:animate-none, role=status and aria-label=Loading; per-route loading.tsx files shaped like the final layout using bg-white/6 and bg-white/8 blocks.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Many per-route loading.tsx files.",
+      "interface": "<ConsoleSkeleton />; loading.tsx convention.",
+      "external": [],
+      "parameterize": "Create <Skeleton> primitive with shape props; use token colour instead of white alpha."
+    },
+    {
+      "id": "smart-image",
+      "name": "SmartImage (next/image wrapper with host allowlist and fallback)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/SmartImage.tsx",
+        "src/lib/image-hosts.ts"
+      ],
+      "summary": "Wraps next/image, sets unoptimized unless canOptimizeImage(src) (allowlist in image-hosts.ts), and swaps to fallbackSrc once on error.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for every poster and gallery image.",
+      "interface": "<SmartImage src fallbackSrc ...next/image props>; canOptimizeImage(src).",
+      "external": [
+        "next/image"
+      ],
+      "parameterize": "Replace host allowlist; keep the single-shot fallback swap."
+    },
+    {
+      "id": "optimistic-toggle-button",
+      "name": "Optimistic toggle button (save / follow)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/SaveButton.tsx",
+        "src/components/profile/FollowButton.tsx"
+      ],
+      "summary": "44px round toggle with optimistic state, revert on failure, 401 redirect to /login?redirect=..., active:scale-90 press feedback.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Heart on every card.",
+      "interface": "<SaveButton eventId initialSaved />",
+      "external": [
+        "fetch API route"
+      ],
+      "parameterize": "Take endpoint and icon as props."
+    },
+    {
+      "id": "hold-countdown-timer",
+      "name": "Server-clock-corrected hold countdown",
+      "category": "ui-component",
+      "paths": [
+        "src/components/seating/HoldCountdown.tsx"
+      ],
+      "summary": "Countdown to a server expiry corrected for client clock skew; WARN at 120000 ms and DANGER at 30000 ms; progress bar goes brand gradient, amber-300, red-400; the visual timer is aria-hidden while role=timer summarises per minute and a polite live region announces at 2:00 and 0:30; one +3 minute extend.",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Spec and perf budget in docs/reserved-seating/ux-buyer.md; shipped on checkout and seat picker.",
+      "interface": "<HoldCountdown expiresAt serverNow onExpire onExtend />",
+      "external": [],
+      "parameterize": "Thresholds and copy as props; lift to a generic <Countdown> for OTP resend and offers."
+    },
+    {
+      "id": "status-verdict-overlay",
+      "name": "Full-screen verdict overlay (admit / warn / deny)",
+      "category": "ui-component",
+      "paths": [
+        "src/app/organizer/events/[id]/checkin/ResultOverlay.tsx",
+        "src/lib/door-result.ts"
+      ],
+      "summary": "Full-screen result with colour (#047857 admit, #b45309 warn, #b91c1c deny, white text), a glyph (check / ! / X) and a word so it never relies on colour; 12 ms entrance; auto-dismiss with a draining bar (holdMs); focus on primary button; Escape.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used at doors in production; verdict logic in door-result.ts is covered by scripts/test-door-logic.ts (pure, no DB, no browser).",
+      "interface": "<ResultOverlay result onDismiss holdMs />, OverlayResult type.",
+      "external": [],
+      "parameterize": "Generalise THEME map to success/warning/danger and make the primary action a prop."
+    },
+    {
+      "id": "combobox-search-bar",
+      "name": "ARIA combobox search bar with recents",
+      "category": "ui-component",
+      "paths": [
+        "src/components/SearchBar.tsx"
+      ],
+      "summary": "Proper ARIA 1.2 combobox (role=combobox, aria-expanded, aria-controls, aria-autocomplete=list, aria-activedescendant, listbox/option), 220 ms debounce, recent searches in localStorage (max 5), trending list. Uses an emoji category map that contradicts the no-emoji rule.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Primary search entry on every page.",
+      "interface": "<SearchBar />; /api/search contract.",
+      "external": [
+        "localStorage"
+      ],
+      "parameterize": "Inject fetcher, result renderer and recents key."
+    },
+    {
+      "id": "quantity-stepper",
+      "name": "Quantity stepper with live count",
+      "category": "ui-component",
+      "paths": [
+        "src/app/events/[slug]/TicketSelector.tsx"
+      ],
+      "summary": "44px round minus/plus buttons with specific aria-labels ('Add one {name} ticket'), aria-live=polite count, max = min(10, remaining), fill bar and fee note.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Core of the buy flow.",
+      "interface": "inline in TicketSelector (719 lines); extract <Stepper value min max onChange label>.",
+      "external": [],
+      "parameterize": "Extract as a standalone component."
+    },
+    {
+      "id": "notification-bell-dropdown",
+      "name": "Notification bell dropdown",
+      "category": "ui-component",
+      "paths": [
+        "src/components/NotificationBell.tsx"
+      ],
+      "summary": "Polls /api/notifications every 30 s, shows unread dot and count badge, 80-wide dropdown. Missing aria-expanded, menu role and Escape; carries a dead isDark prop and inline JS hover handlers.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Works but is the weakest a11y component; needs rebuild on the menu pattern.",
+      "interface": "<NotificationBell />",
+      "external": [],
+      "parameterize": "Use for the idea and API shape, not the markup."
+    },
+    {
+      "id": "location-scope-picker",
+      "name": "City / location scope picker",
+      "category": "ui-component",
+      "paths": [
+        "src/components/CityPicker.tsx"
+      ],
+      "summary": "Dialog that persists a chosen city in a cookie, offers opt-in geolocation and announces status with role=status. Bottom sheet on mobile, centred on sm. No Tab trap.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used in header.",
+      "interface": "<CityPicker cities />",
+      "external": [
+        "navigator.geolocation"
+      ],
+      "parameterize": "Rename scope; data-driven options."
+    },
+    {
+      "id": "cookie-consent-notice",
+      "name": "Cookie consent notice with essential-only option",
+      "category": "ui-component",
+      "paths": [
+        "src/components/CookieNotice.tsx",
+        "src/lib/consent.ts",
+        "scripts/test-consent.ts"
+      ],
+      "summary": "Non-blocking bottom notice (fixed bottom-[4.75rem] lg:bottom-4) with 'Accept all' and 'Essential only', consent cookie plus CONSENT_EVENT = 'eb-consent-change' for listeners, hidden on /embed and /checkout.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Tested by scripts/test-consent.ts.",
+      "interface": "<CookieNotice />, readConsent / CONSENT_EVENT in lib/consent.ts.",
+      "external": [],
+      "parameterize": "Copy and cookie name."
+    },
+    {
+      "id": "motion-primitives",
+      "name": "Motion primitives and provider",
+      "category": "ui-component",
+      "paths": [
+        "src/components/MotionProvider.tsx",
+        "src/components/hero/Motion.tsx",
+        "src/app/inside-events-nearby/Reveal.tsx"
+      ],
+      "summary": "MotionConfig reducedMotion='user' at the root; StageScope (useInView + visibilitychange + mouse-only pointer parallax via CSS vars --px/--py), Layer, Rise (spring 120/17/0.9), Float, Glint, Spin, Bars. Ambient loops pause offscreen, hidden tab, or reduced motion; only transform and opacity animate; hero text is never hidden. House easing [0.22, 1, 0.36, 1].",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "22 files import motion; reduced-motion handled in both CSS and JS.",
+      "interface": "<MotionProvider>, <StageScope>, <Layer>, <Rise>, <Float>, <Glint>, <Spin>, <Bars>, <Reveal>.",
+      "external": [
+        "motion@12.40.0"
+      ],
+      "parameterize": "Export easing and spring presets as tokens; keep the pause-offscreen logic."
+    },
+    {
+      "id": "poster-event-card",
+      "name": "2:3 poster card (EventCard and PosterCard)",
+      "category": "ui-component",
+      "paths": [
+        "src/app/events/EventCard.tsx",
+        "src/components/HomeEventSections.tsx"
+      ],
+      "summary": "Poster-ratio card with category chip, status badges (Sold Out, N left, Almost full, Today, Tomorrow), price in accent, going count, and a 2px capacity bar (>=80% amber). PosterCard adds spring hover (y -6, scale 1.015). Duplicated with different helper copies.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Primary browse surface.",
+      "interface": "<EventCard event />, <PosterCard />.",
+      "external": [
+        "SmartImage"
+      ],
+      "parameterize": "Generalise to <MediaCard> with badge slots, price slot and progress slot."
+    },
+    {
+      "id": "profile-page-parts",
+      "name": "Public profile page parts",
+      "category": "ui-component",
+      "paths": [
+        "src/components/profile/parts.tsx",
+        "src/components/profile/Gallery.tsx",
+        "src/components/profile/SectionNav.tsx",
+        "src/components/profile/ShareButton.tsx"
+      ],
+      "summary": "Shared surface class, Section, StatStrip (dl grid), Facilities (regex to Lucide icon), Hours with IST today marker, Player (Spotify/YouTube iframe sandbox with host allowlist), ClaimBanner (accent-glow), ClaimedBadge, PendingBanner (role=status).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Used by venue and artist pages.",
+      "interface": "Section, StatStrip, Facilities, Hours, Player, ClaimBanner, ClaimedBadge, PendingBanner.",
+      "external": [
+        "lucide-react",
+        "lib/page-links.ts"
+      ],
+      "parameterize": "Domain nouns and icon regex map."
+    },
+    {
+      "id": "site-header-nav",
+      "name": "Sticky site header with desktop nav and mobile menu",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/Header.tsx"
+      ],
+      "summary": "Sticky z-50 header with blur(24px) saturate(200%) over rgba(7,7,17,0.75); desktop nav with active pill (bg-brand-500/15 text-brand-300) and accent underline; mobile dropdown; hides on /embed; gradient CTA. Fetches /api/me on every pathname change.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Root of every public page.",
+      "interface": "<Header />",
+      "external": [
+        "usePathname",
+        "/api/me"
+      ],
+      "parameterize": "Nav items as config; share auth state via a provider instead of per-component fetches."
+    },
+    {
+      "id": "bottom-nav-mobile",
+      "name": "Mobile bottom tab bar",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/BottomNav.tsx"
+      ],
+      "summary": "Fixed lg:hidden bar with Home, Explore, Tickets, Account or Sign in; accent top bar on active; unread badge; padding max(0.25rem, env(safe-area-inset-bottom)); hidden on organiser, admin, checkout, embed and check-in.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Primary mobile navigation.",
+      "interface": "<BottomNav />",
+      "external": [
+        "usePathname",
+        "/api/me"
+      ],
+      "parameterize": "Items and hidden-route list as config."
+    },
+    {
+      "id": "site-footer-legal-payments",
+      "name": "Footer with legal links and payment badges",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/Footer.tsx",
+        "src/components/PaymentBadges.tsx",
+        "src/assets/payments"
+      ],
+      "summary": "Four-column footer with accent hairline, legal hub links, payment-method badges (server component, PNG assets), 'Made in Bangalore, India'. Uses new Date().getFullYear() in a client component.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Every public page.",
+      "interface": "<Footer payments={<PaymentBadges />} /> (client Footer takes the server-rendered badges as a slot prop).",
+      "external": [],
+      "parameterize": "Columns from config; compute the year on the server."
+    },
+    {
+      "id": "console-shell-sidebar-nav",
+      "name": "Console shell with role-gated sidebar",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/app/organizer/ConsoleFrame.tsx",
+        "src/app/organizer/layout.tsx",
+        "src/lib/organizer-console.ts",
+        "src/app/admin/AdminNav.tsx",
+        "src/app/admin/page.tsx"
+      ],
+      "summary": "lg:grid-cols-[224px_minmax(0,1fr)] sticky sidebar that becomes a horizontal scroll strip on phones; avatar initials gradient, role label (Owner, Manager or Staff access), amber count badges (99+), active = bg-brand-500/20 ring-1 ring-inset ring-brand-400/40 with accent marker; sections from CONSOLE_SECTIONS filtered by sectionsFor(role); server layout gates access and falls back to bare children for door tools. Admin uses ?tab= tabs with shared attention counts.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Two shipped consoles.",
+      "interface": "<ConsoleFrame sections role org>, CONSOLE_SECTIONS, activeSection, isFocusPath, sectionsFor(role).",
+      "external": [
+        "next/navigation"
+      ],
+      "parameterize": "Section registry and role map as config; count providers as props."
+    },
+    {
+      "id": "pwa-offline-kit",
+      "name": "PWA kit (offline bar, install prompt, SW update flow, service worker, offline page)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/OfflineBar.tsx",
+        "src/components/PWAInstallPrompt.tsx",
+        "src/components/ServiceWorkerRegistration.tsx",
+        "public/sw.js",
+        "public/offline.html",
+        "src/app/manifest.ts"
+      ],
+      "summary": "Offline/online banner with spring (red offline, green 'Back online' 3 s); beforeinstallprompt prompt after 2 s with iOS Add-to-Home-Screen tip after 3 s and 14-day dismissal; update banner that only skipWaiting on user approval and reloads only if a controller already existed; sw.js with versioned caches (eventsnearby-v7, static v5, img v1 capped at 60), RSC guard, 6000 ms tickets timeout; offline.html shows saved tickets as door passes.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Saved-ticket offline path is a core feature; update flow avoids reload loops.",
+      "interface": "<OfflineBar>, <PWAInstallPrompt>, <ServiceWorkerRegistration>, manifest(), sw.js cache names.",
+      "external": [
+        "Service Worker API"
+      ],
+      "parameterize": "Cache names, offline page content, install copy; fix manifest theme_color mismatch."
+    },
+    {
+      "id": "error-not-found-pages",
+      "name": "Error, not-found and global-error pages",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/error.tsx",
+        "src/app/not-found.tsx",
+        "src/app/global-error.tsx",
+        "src/app/checkout/error.tsx"
+      ],
+      "summary": "Centered max-w-sm layout, red icon circle for errors, gradient 404, 'Try again' and 'Go home' actions.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Standard Next.js error boundaries.",
+      "interface": "default exports for app router boundaries.",
+      "external": [],
+      "parameterize": "Copy only."
+    },
+    {
+      "id": "auth-login-card-template",
+      "name": "Auth layout and phone-OTP login card",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(auth)/layout.tsx",
+        "src/app/(auth)/login/page.tsx"
+      ],
+      "summary": "Full-height centred layout with a dimmed photo background and gradient; two-step card (phone then OTP) with +91 prefix input, 6-digit OTP in tracking-[0.4em] font-mono, 30 s resend countdown, friendlyError() mapping to human copy, role=alert, demo mode, safeRedirect, invisible reCAPTCHA.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Production login.",
+      "interface": "page default export; friendlyError(code).",
+      "external": [
+        "firebase auth",
+        "reCAPTCHA"
+      ],
+      "parameterize": "Swap provider, prefix, OTP length; the layout and copy mapping carry over."
+    },
+    {
+      "id": "checkout-flow-ui",
+      "name": "Checkout page with stepper, summary and hold timer",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/checkout/page.tsx"
+      ],
+      "summary": "845-line page: stepper, sign-in nudge, group-discount banner, HoldCountdown, order summary (collapsed card on phones). Stepper uses emoji icons and a hard-coded current step.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Production checkout; lessons in Inconsistencies.",
+      "interface": "page default export.",
+      "external": [
+        "Razorpay"
+      ],
+      "parameterize": "Split into Stepper, SummaryCard, Banner; drive step from state."
+    },
+    {
+      "id": "embed-widget-shell",
+      "name": "Embeddable widget shell",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/embed/[slug]/page.tsx",
+        "next.config.ts"
+      ],
+      "summary": "Page with its own inline style block, forced data-theme='dark', Header/Footer/BottomNav/Cookie notice suppressed, frame-ancestors * header while the rest of the app sends X-Frame-Options SAMEORIGIN.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Documented header split in next.config.ts.",
+      "interface": "/embed/[slug].",
+      "external": [],
+      "parameterize": "Replace content; keep the header and chrome-suppression recipe."
+    },
+    {
+      "id": "catalog-home-sections",
+      "name": "Home page sections (rails, organiser band, city tiles)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/components/HomeEventSections.tsx",
+        "src/app/(home)/page.tsx"
+      ],
+      "summary": "708-line section library: SectionHeader (pulsing dot, font-display text-xl, 'See all'), event rails, organiser band, city tiles.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Home page.",
+      "interface": "SectionHeader, PosterCard, rails.",
+      "external": [],
+      "parameterize": "Section registry from config; remove duplicated helpers."
+    },
+    {
+      "id": "marketing-hero-home",
+      "name": "Marketing hero (backdrop, stage, category rail)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/components/HomeHero.tsx",
+        "src/components/hero/HeroBackdrop.tsx",
+        "src/components/hero/HeroStage.tsx",
+        "src/components/hero/CategoryRail.tsx",
+        "src/components/hero/icons.tsx",
+        "src/components/hero/art.ts",
+        "src/components/hero/Motion.tsx"
+      ],
+      "summary": "Hero with clamp-sized headline (clamp(2.25rem,7.4vw+0.5rem,3.4rem) up to lg:clamp(2.6rem,4.4vw,4.25rem), letter-spacing -0.035em), gradient word with hand-drawn orange SVG underline, one-shot sheen CTA, trust badges, layered radial/conic backdrop with 64px grid at 3.5% opacity, poster-fan stage with parallax, and a snap-x category rail with mask-image fade edges and 44px tinted chips.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Home hero in production.",
+      "interface": "<HomeHero>, <HeroBackdrop>, <HeroStage>, <CategoryRail>.",
+      "external": [
+        "motion/react"
+      ],
+      "parameterize": "Headline, art, trust badges, categories."
+    },
+    {
+      "id": "host-landing-page",
+      "name": "Organiser / host landing page",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/organizer/HostLanding.tsx"
+      ],
+      "summary": "Hero (text-5xl sm:text-6xl lg:text-7xl), features, 'Live in 4 steps', event types, FAQ and final CTA. Worked examples are computed from priceWithFees(100_000), PLATFORM_FEE_PERCENT_LABEL and GST_PERCENT_LABEL so copy cannot drift from checkout.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Copy-claims tests cover it.",
+      "interface": "<HostLanding />",
+      "external": [
+        "lib/pricing"
+      ],
+      "parameterize": "Content arrays; keep the computed-from-code pattern."
+    },
+    {
+      "id": "product-tour-page",
+      "name": "Product tour page (phone and browser frames)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/inside-events-nearby/page.tsx",
+        "src/app/inside-events-nearby/features.ts",
+        "src/app/inside-events-nearby/shots.ts",
+        "src/app/inside-events-nearby/Frames.tsx",
+        "src/app/inside-events-nearby/Showcase.tsx",
+        "src/app/inside-events-nearby/Reveal.tsx",
+        "src/app/inside-events-nearby/SectionNav.tsx",
+        "src/app/inside-events-nearby/ShotZoom.tsx",
+        "src/app/inside-events-nearby/tour.css",
+        "scripts/test-tour.ts"
+      ],
+      "summary": "Data-driven tour (features.ts sections, shots.ts WebP manifest with a 4 MB budget, phone 600x1298, desktop 1440 wide) rendered in PhoneFrame/BrowserFrame; unlisted and noindex; 41-check test. Copy rule: only what the app does today, roadmap goes in COMING_NEXT.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "scripts/test-tour.ts (41 checks).",
+      "interface": "features.ts section schema; <PhoneFrame>, <BrowserFrame>, <Showcase>.",
+      "external": [],
+      "parameterize": "Replace features and screenshots."
+    },
+    {
+      "id": "legal-doc-renderer",
+      "name": "Data-driven legal / FAQ document renderer",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/components/legal/LegalDoc.tsx",
+        "src/lib/legal-docs.ts",
+        "src/lib/legal.ts",
+        "src/app/help/page.tsx",
+        "src/app/accessibility/page.tsx"
+      ],
+      "summary": "Block = string | {ul} | {ol} | {note, tone?} | {table} | {dl} | {node}; inline() parses **bold**, `code` and [label](href) with a safe scheme allowlist (/, mailto:, tel:, https:). Registry (LEGAL_DOCS, LEGAL_HUB) and legalEntity() / siteUrl() drive terms, privacy, refunds, accessibility and FAQ pages.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Registry lists 14 documents plus the /legal hub (terms, privacy, cookies, refund-policy, fees, resale-policy, community-guidelines, copyright, security, data-rights, grievance, accessibility, organizer-terms, contact); also renders the help FAQ.",
+      "interface": "<LegalDoc doc />, LEGAL_DOCS, LEGAL_HUB, legalEntity(), LEGAL_UPDATED.",
+      "external": [],
+      "parameterize": "Entity details, document list; add tests for link allowlist."
+    },
+    {
+      "id": "og-image-icon-routes-shaped-text",
+      "name": "Open Graph image, icon routes and Indic text shaping",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/api/og/route.tsx",
+        "src/app/api/icon/route.tsx",
+        "src/lib/shaped-text.ts",
+        "src/lib/certificate-image.tsx"
+      ],
+      "summary": "Edge ImageResponse 1200x630 with gradient #0f0f0f to #1a0b2e, clipped params (MAX_TITLE 200), 120 req/min/IP rate limit; shaped-text.ts renders Indic scripts through Pango with Noto fonts because Satori mis-shapes them (used by certificate, badge and organiser poster routes, not by the OG route).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Default OG image for every page.",
+      "interface": "/api/og?title=..., /api/icon, shapedText().",
+      "external": [
+        "next/og",
+        "sharp",
+        "pango (system)"
+      ],
+      "parameterize": "Brand gradient and logo; keep param clipping and rate limit."
+    },
+    {
+      "id": "structured-data-seo",
+      "name": "Structured data, robots, sitemap and llms.txt",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/lib/structured-data.tsx",
+        "src/app/robots.ts",
+        "src/app/sitemap.ts",
+        "src/app/llms.txt/route.ts",
+        "src/app/layout.tsx"
+      ],
+      "summary": "JsonLd component with orgSchema, websiteSchema, eventSchema, breadcrumbSchema, eventListSchema; exact-form private-path robots; sitemap; llms.txt route; title template '%s | Events Nearby'; og:locale en_IN.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Covered by copy-claims scan of structured data.",
+      "interface": "<JsonLd data>, schema builders.",
+      "external": [],
+      "parameterize": "Entity type and base URL."
+    },
+    {
+      "id": "blog-prose-and-index",
+      "name": "Blog index and prose styling",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/blog/(list)/page.tsx",
+        "src/app/blog/[slug]/page.tsx",
+        "src/app/blog/[slug]/layout.tsx",
+        "src/lib/blog-posts.ts"
+      ],
+      "summary": "Category-chip index, .prose-eb inline style block for article body, notFound gate in layout, dynamicParams=false, 9 posts in a TS array.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "9 published posts.",
+      "interface": "blog-posts.ts array; /blog, /blog/[slug].",
+      "external": [],
+      "parameterize": "Move prose styles into globals as a .prose token set."
+    },
+    {
+      "id": "form-field-styles-inputs",
+      "name": "Form field conventions and input patterns",
+      "category": "forms-validation",
+      "paths": [
+        "src/app/globals.css",
+        "src/app/(auth)/login/page.tsx",
+        "src/app/organizer/ui.tsx"
+      ],
+      "summary": "There is no Field component; the conventions are: dark color-scheme, autofill override, >=16px on coarse pointers, 44px min height, +91 prefix input, monospaced OTP input, role=alert error box above the control, friendly error mapping, server-rendered GET search form.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Applied across login, checkout and consoles.",
+      "interface": "CSS rules plus patterns; target <Field label hint error>.",
+      "external": [],
+      "parameterize": "Extract <Field>, <Input>, <Select>, <Textarea> with label/hint/error wiring."
+    },
+    {
+      "id": "charts-svg-lite",
+      "name": "Dependency-free SVG chart set",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/app/organizer/charts.tsx"
+      ],
+      "summary": "Server components: BarChart (3 y labels, optional peak in accent, projected bars dashed), LineChart (viewBox 100x40, solid #a78bfa plus dashed accent projection, capacity line), HBars, HeatStrip (rgba(124,58,237, 0.14 + v/max*0.62)), Sparkline, and AsTable ('View as table' details) for non-visual access.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "All organiser analytics.",
+      "interface": "BarChart, LineChart, HBars, HeatStrip, Sparkline, AsTable.",
+      "external": [],
+      "parameterize": "Series colours to tokens; add legend and more axis ticks."
+    },
+    {
+      "id": "analytics-panels-kit",
+      "name": "Analytics panels",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/app/organizer/AnalyticsPanels.tsx",
+        "src/app/organizer/events/[id]/checkin/CheckinVelocityChart.tsx",
+        "src/app/admin/AdminRevenueChart.tsx",
+        "src/app/organizer/page.tsx"
+      ],
+      "summary": "SalesOverTime, SourcesPanel, TicketTypesPanel, PromosPanel, TimingPanel, BuyersPanel, RefundsPanel, AddonsPanel, overview with 5 KPIs and sparklines, range filter chips 7/30/90.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Organiser overview screenshot in shots/.",
+      "interface": "Panel components taking pre-aggregated rows.",
+      "external": [],
+      "parameterize": "Domain labels and aggregations."
+    },
+    {
+      "id": "seat-map-kit",
+      "name": "Reserved-seating canvas kit",
+      "category": "domain-vertical",
+      "paths": [
+        "src/components/seating/SeatCanvas.tsx",
+        "src/components/seating/usePanZoom.ts",
+        "src/components/seating/useSeatAvailability.ts",
+        "src/components/seating/pick.ts",
+        "src/components/seating/model.ts",
+        "src/components/seating/SeatLegend.tsx",
+        "src/components/seating/SeatIcons.tsx",
+        "src/components/seating/tierPalette.ts",
+        "src/app/events/[slug]/seating/SeatPicker.tsx",
+        "src/app/globals.css"
+      ],
+      "summary": "Pan/zoom seat grid (44px pitch, 36px seat, zoom bands far/overview/select), modes buy/door/live/preview, role=grid with roving tabindex, state glyphs, hatching and spoken labels so state is never colour alone (A available, M held for you, O waitlist offer, H in someone's cart, S sold, B blocked, L loading), ETag polling with backoff, perf budgets. CSS in globals.css lines 371-481.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Full UX spec docs/reserved-seating/ux-buyer.md with keyboard map and budgets.",
+      "interface": "<SeatCanvas mode seats ...>, usePanZoom, useSeatAvailability.",
+      "external": [],
+      "parameterize": "Useful for any seat, table or slot grid after removing event nouns."
+    },
+    {
+      "id": "lineup-schedule-grid",
+      "name": "Festival lineup schedule grid",
+      "category": "domain-vertical",
+      "paths": [
+        "src/app/events/[slug]/LineupSchedule.tsx",
+        "src/app/events/[slug]/LineupPoster.tsx"
+      ],
+      "summary": "Day tabs, time grid (HOUR_PX 76), per-stage colours, starred sets in localStorage (en:lineup-stars:<eventId>), clash detection, ICS export.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Screens in shots-out/lineup.",
+      "interface": "<LineupSchedule event />",
+      "external": [
+        "localStorage"
+      ],
+      "parameterize": "Generic timetable if domain nouns removed."
+    },
+    {
+      "id": "door-pass-ticket-ui",
+      "name": "Ticket, door pass and QR sheet",
+      "category": "domain-vertical",
+      "paths": [
+        "src/app/account/tickets/TicketQRSheet.tsx",
+        "src/app/account/tickets/TicketPoster.tsx",
+        "src/app/account/tickets/EventCountdown.tsx",
+        "src/app/account/tickets/WalletButtons.tsx"
+      ],
+      "summary": "QR sheet with status chips (good #d1fae5/#065f46, info #dbeafe/#1e3a8a, warn #fef3c7/#78350f, bad #fee2e2/#7f1d1d, muted #e5e7eb/#374151), poster, countdown and wallet buttons; solid white QR panel is never inverted.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Offline pass in offline.html mirrors it.",
+      "interface": "<TicketQRSheet ticket />",
+      "external": [
+        "qrcode",
+        "passkit-generator"
+      ],
+      "parameterize": "Domain nouns."
+    },
+    {
+      "id": "checkin-scanner-ui",
+      "name": "Door check-in scanner UI",
+      "category": "domain-vertical",
+      "paths": [
+        "src/app/organizer/events/[id]/checkin/CheckinScanner.tsx",
+        "src/app/organizer/events/[id]/checkin/CameraScanner.tsx",
+        "src/app/organizer/events/[id]/checkin/AttendeeList.tsx",
+        "src/app/organizer/events/[id]/checkin/ShowQrModal.tsx",
+        "src/app/organizer/events/[id]/checkin/BarMode.tsx",
+        "src/app/organizer/events/[id]/checkin/useDoorFeedback.ts"
+      ],
+      "summary": "776-line scanner with camera (jsqr), manual code entry, roster list views, offline queue and retry, haptic/sound feedback, bar mode, forced dark island.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "Logic modules lib/door-queue.ts, door-roster.ts, door-result.ts are pure and covered by scripts/test-door-logic.ts; scripts/test-checkin-flow.ts, test-door-phone.ts and test-door-shift.ts exist.",
+      "interface": "<CheckinScanner eventId initialTickets ...>",
+      "external": [
+        "jsqr",
+        "getUserMedia"
+      ],
+      "parameterize": "Heavy; reuse the offline-queue and verdict ideas."
+    },
+    {
+      "id": "formatters-en-in-ist",
+      "name": "en-IN currency and IST date formatters",
+      "category": "other",
+      "paths": [
+        "src/lib/format.ts",
+        "src/lib/dates.ts"
+      ],
+      "summary": "fmtPrice ('Free' for 0, 'See details' for PRICE_UNKNOWN -1, whole rupees unless paise present), fmtPriceOnwards, fmtAmount (always 2 decimals); Intl.DateTimeFormat('en-IN', {timeZone:'Asia/Kolkata'}); istDayKey, istDayOffset, publicName, istLocalInputValue, parseIstInput; times render after mount to stay hydration-safe.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used app-wide; three duplicate copies elsewhere show drift risk.",
+      "interface": "fmtPrice, fmtAmount, fmtPriceOnwards, fmtDate, fmtDateFull, fmtDateTime, istDayKey, istDayOffset.",
+      "external": [],
+      "parameterize": "locale, currency, timezone as config."
+    },
+    {
+      "id": "design-guard-tests",
+      "name": "Design and copy guard tests",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/test-theme.ts",
+        "scripts/test-accent.ts",
+        "scripts/test-copy-claims.ts",
+        "scripts/test-tour.ts"
+      ],
+      "summary": "test-theme (61 checks) fails when theme.generated.css is stale or a colour cannot be remapped; test-accent (67 checks) computes WCAG contrast from real tokens and greps rules (CTAs stay purple, orange never on text); test-copy-claims scans all pages, components, blog and structured data for banned marketing claims and pins numbers to code; test-tour (41 checks).",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Run in CI (ci.yml: typecheck, lint, tests, build on Node 20).",
+      "interface": "tsx scripts/test-*.ts exit codes.",
+      "external": [
+        "tsx"
+      ],
+      "parameterize": "Swap banned-phrase list and token file paths."
+    },
+    {
+      "id": "ui-ux-pro-max-skill",
+      "name": "Vendored ui-ux-pro-max design skill",
+      "category": "dev-process-agents",
+      "paths": [
+        ".claude/skills/ui-ux-pro-max/SKILL.md"
+      ],
+      "summary": "Third-party agent skill with 14 CSV datasets (styles, colors, typography, charts, landing, icons, products, ux-guidelines, web-interface, react-performance, ui-reasoning plus 13 stack CSVs) and Python search/design_system scripts. License file not found; committed __pycache__ files.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Referenced in CLAUDE.md.",
+      "interface": "SKILL.md; scripts/search.py, design_system.py.",
+      "external": [
+        "python3"
+      ],
+      "parameterize": "Verify license before redistributing; strip __pycache__."
+    },
+    {
+      "id": "ux-spec-template",
+      "name": "UX spec document template (house conventions, state tables, keyboard map)",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/reserved-seating/ux-buyer.md",
+        "CLAUDE.md"
+      ],
+      "summary": "Spec structure worth cloning: house conventions, wireframes, state table with non-colour cues, tier palette, keyboard map, performance budgets; CLAUDE.md carries design rules (theme, accent, tour, 'STOP and ask' business rules) in agent-readable form.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Spec was implemented as written.",
+      "interface": "Markdown template.",
+      "external": [],
+      "parameterize": "Replace seating content."
+    }
+  ],
+  "lessons": [
+    "Token-first beats retrofit: this app needed a 2176-line generator, 174 !important inline-style rules and a 61-check test to get a light theme because colours were literals (1072 hex, 2199 rgba in tsx). Start a new app with semantic CSS-variable tokens per theme and a lint that bans colour literals.",
+    "Make the secondary accent a governed policy: orange only for fills, borders, icons and graphics at about 10 percent of a page, never a button or link, dark text on orange fills (white on #f68712 is 2.5:1), deepened accent-400 (#b65410, 5.4:1) for text on light; enforce with a contrast-math test (scripts/test-accent.ts, 67 checks).",
+    "Run an axe-core sweep on real pages early (19 pages produced 321 violations here) and fix with a codemod: lifting secondary text alpha to 0.55 and 0.65 across 141 files was a single mechanical change that removed most contrast failures.",
+    "Treat marketing copy like code: a scan test (test-copy-claims) bans risky claims and pins numbers to the source of truth; compute worked examples from priceWithFees and fee label constants so copy cannot drift from checkout.",
+    "State is never colour alone: seats use ring, fill, hatching and glyph; door verdicts use glyph, word and colour; charts ship a 'View as table' fallback.",
+    "Never CSS-invert or filter QR codes and photos for themes; solid #fff stays physical white; use dark islands (data-theme=dark) for door tools, embeds and photo scrims.",
+    "Resolve the theme on the server from a cookie and patch the remainder with a tiny inline pre-paint script; update meta theme-color in the same script; expose one window function for the switcher.",
+    "Mobile touch rules that paid off: 44px targets (min-h-11), 16px inputs on coarse pointers to stop iOS zoom, no maximumScale, safe-area insets, touch-action manipulation, bottom nav plus sticky booking bar offsets.",
+    "Reduced motion belongs in both layers: CSS media query (durations to 0.01ms) and MotionConfig reducedMotion='user'; ambient loops should also pause offscreen and on hidden tabs; animate only transform and opacity; never hide hero text during entrance.",
+    "Time and money: store paise, format with one shared helper, show 'Free' only for zero and 'See details' for unknown, pin dates to the business timezone, render time-dependent text after mount to avoid hydration mismatches, and correct countdowns with the server clock.",
+    "Duplication is the failure mode: the organiser and admin UI kits, three fmtPrice copies, four categorical palettes, four icon systems and 11 hand-rolled dialogs all drifted. Extract a Dialog, Menu, Button, Field and Icon primitive and one format module before the second app.",
+    "Rules written in prose drift: 'icons are SVG, no emoji' is in CLAUDE.md yet 366 emoji characters live in 100 files. Back every design rule with a test or lint.",
+    "Service worker update UX: only skipWaiting when the user approves the update, and reload only if a controller already existed so first install never loops.",
+    "Spec before code: ux-buyer.md (house conventions, state table, keyboard map, performance budgets) made the seat map reviewable; clone that template."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in substance: CLAUDE.md, TODO.md, docs/reserved-seating/ux-buyer.md, globals.css, theme.css, first 120 lines of theme.generated.css, root layout, theme.ts, scripts/lib/theme-css.ts, all src/components shell/nav/switcher/badge/sheet/banner/PWA/hero/legal/profile files, organizer and admin ui kits, charts, AnalyticsPanels, ConsoleFrame, AdminNav, EventCard, EventFilterSheet, StickyBookingBar, HoldCountdown, ResultOverlay, login, checkout structure, error pages, HostLanding, LegalDoc, help, tour files, sw.js, offline.html, manifest, next.config.ts, formatters, SEO routes, ui-ux-pro-max SKILL.md. Skimmed or not read in full: CheckinScanner/CameraScanner/BarMode internals, SeatPicker/SeatCanvas bodies, LineupSchedule body, MapView, account page bodies, TicketPoster, WalletButtons, Ask-AI widgets, EventMenu, CalendarSubscribe, venue/artist page bodies, most admin sections, event page.tsx, TicketSelector beyond the stepper, features.ts after line 90, SearchBar render body after line 140, theme.generated.css beyond line 120, test-theme/test-accent bodies. Skipped as out of lens: src/app/api/** (except og and icon), backend src/lib, prisma, backend test scripts, docs/designs, CHANGELOG (grepped only), lockfile, binaries. The app was not rendered (needs a database); six screenshots copied to shots/ are the repo's own captures from shots-out/accent/, not fresh renders. Secret scan: none committed (.env.example holds placeholders; .mcp.json references $RAILWAY_API_TOKEN by name only).",
+  "design": {
+    "palette": [
+      "brand violet 500 #7c3aed (scale 50 #f5f0ff to 900 #2e0b5a)",
+      "accent logo orange 500 #f68712 (scale 50 #fff7ed to 900 #773a14)",
+      "neutral violet-tinted 950 #070711 (scale 50 #f8f7ff to 900 #100f1e)",
+      "dark page bg #070711, text #f0eeff",
+      "light page bg #faf8f4, ink #1a1530",
+      "seat tier set #fcd34d #7dd3fc #6ee7b7 #f9a8d4 #fdba74 #bef264",
+      "door verdicts admit #047857, warn #b45309, deny #b91c1c"
+    ],
+    "fonts": [
+      "Syne (display, 400-800)",
+      "DM Sans (body, 300-700)"
+    ],
+    "ui_libs": [
+      "Tailwind CSS 4.2.2",
+      "motion 12.40.0",
+      "lucide-react 1.61.0 (14 files)",
+      "next/font",
+      "next/image",
+      "qrcode 1.5.4",
+      "jsqr 1.4.0"
+    ],
+    "dark_mode": "Dark-first. html[data-theme=dark|light] plus data-theme-pref=system|light|dark; default is dark with system resolved before first paint. Light theme is a generated layer (theme.generated.css, 2176 lines) over dark-authored components; data-theme=dark islands for door tools, embed widget and photo scrims.",
+    "theming": "Cookie eb_theme (1 year, SameSite=Lax) read by the server in the root layout (themeAttributes), inline ES5 head script resolves 'system' via matchMedia and updates meta theme-color, window.__ebTheme(pref) for the switcher; hand-written --eb-* tokens in theme.css plus generated rules from scripts/gen-theme-css.ts guarded by scripts/test-theme.ts (61 checks); accent contrast guarded by scripts/test-accent.ts (67 checks).",
+    "language": "English only (lang=en, og:locale en_IN); en-IN number and date formats, rupees in paise, all dates in Asia/Kolkata; no i18n library; Indic script shaping only for generated images (Pango + Noto)."
+  }
+}

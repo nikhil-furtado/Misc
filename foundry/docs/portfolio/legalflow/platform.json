@@ -1,0 +1,588 @@
+{
+  "repo": "legalflow",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/legalflow/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/legalflow/platform.json",
+  "one_liner": "Legal Flow: single-tenant FastAPI + SQLAlchemy Telegram Mini App (vanilla-JS PWA) for tracking Indian court cases, hearings, documents and lawyer assignments with Telegram reminders and eCourts sync; local-dev only, no tests, several fail-open auth paths, but a good source of Telegram auth, role/assignment scoping, notifier, reminder and dev-process patterns.",
+  "stack": [
+    "Python 3.10+ (render.yaml pins 3.10.0)",
+    "FastAPI + uvicorn[standard], pydantic v2 (transitive), python-multipart (all unpinned)",
+    "SQLAlchemy declarative_base; SQLite dev (sqlite:///./legal_flow.db), PostgreSQL prod via psycopg2-binary; no Alembic",
+    "python-jose[cryptography] JWT HS256 (30-day); Telegram WebApp initData HMAC-SHA256; passlib[bcrypt] listed but unused",
+    "pytelegrambotapi (telebot) + raw urllib Telegram Bot API; webhook route and long-polling script",
+    "gspread + oauth2client (Google Sheets mirror); boto3, requests, watchfiles listed but unused",
+    "Vanilla JS SPA (no build step), Chart.js unpinned via jsDelivr, Phosphor Icons via unpkg, Google Fonts Inter/Outfit, PWA manifest + service worker",
+    "Deploy: Render Blueprint (render.yaml, free Postgres) or Railway GraphQL script; no Dockerfile, no CI, no tests",
+    "Dev process: Gemini/Antigravity agent workflow (gemini.md constitution, task_plan.md, findings.md, progress.md, architecture/ SOPs)"
+  ],
+  "modules": [
+    {
+      "id": "telegram-webapp-auth",
+      "name": "Telegram Mini App initData login (invite-only)",
+      "category": "auth-identity",
+      "paths": [
+        "auth.py (verify_telegram_init_data L16-44)",
+        "main.py (telegram_auth L106-135, get_me L138-145)",
+        "static/app.js (App.telegramLogin L46-56)",
+        "architecture/user_roles.md"
+      ],
+      "summary": "Verifies Telegram Mini App initData with the documented HMAC-SHA256 scheme (secret = HMAC('WebAppData', bot_token); hash over sorted key=value lines; hmac.compare_digest), then maps telegram_id to a pre-provisioned users row (unknown id returns 403 'Access not granted. Contact admin.') and issues a JWT. Invite-only by design. Gotchas: No auth_date freshness check, so a captured initData string stays valid forever. parse_qsl(unquote(init_data)) double-decodes; values containing & = or + may mis-parse (inferred from code, not run). Fails open: if TELEGRAM_BOT_TOKEN is unset, /api/auth/telegram skips verification and accepts raw JSON {id,name,username} to log in as ANY existing telegram_id.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Bot token verified for the bot (progress.md 2026-05-14); local dev 'fully functional' per progress.md; no automated tests; no production evidence.",
+      "external": [
+        "env: TELEGRAM_BOT_TOKEN",
+        "python stdlib hmac/hashlib/urllib.parse",
+        "Telegram WebApp JS (telegram-web-app.js, missing)"
+      ],
+      "interface": "verify_telegram_init_data(init_data: str) -> dict | None; POST /api/auth/telegram {init_data} -> {token, role, name}; GET /api/auth/me -> {user_id, name, role, telegram_id}",
+      "parameterize": "Settings object for the bot token; max auth_date age; provisioning policy (invite-only vs auto-create with default role); remove or hard-gate the dev bypass behind an explicit ENV=dev; configurable role claim."
+    },
+    {
+      "id": "fastapi-jwt-session",
+      "name": "FastAPI JWT session + current-user dependency",
+      "category": "auth-identity",
+      "paths": [
+        "auth.py (create_access_token L47-53, decode_token L56-60)",
+        "main.py (get_current_user L41-51)"
+      ],
+      "summary": "HS256 JWT {sub, role, exp} (30 days) via python-jose. get_current_user parses the Bearer header, decodes, reloads the User row on every request and rejects inactive users, so deactivation is instant revocation; the role claim is not trusted, the DB role is. Gotchas: SECRET_KEY falls back to the literal 'dev-insecure-key-change-this' and the app boots silently with it. render.yaml generates JWT_SECRET but the code reads SECRET_KEY, so the generated secret is never used and a Render deploy would run on the insecure default. ALGORITHM and ACCESS_TOKEN_EXPIRE_MINUTES in .env.example are dead; expiry is hard-coded 30 days, no refresh or rotation.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Exercised in local dev only; no tests.",
+      "external": [
+        "env: SECRET_KEY (render.yaml uses JWT_SECRET)",
+        "python-jose[cryptography]"
+      ],
+      "interface": "create_access_token(user_id, role) -> str; decode_token(token) -> dict | None; get_current_user(authorization: Header, db) -> User",
+      "parameterize": "Fail-fast on missing/default secret; configurable algorithm and TTL; access+refresh pair; swap lib to PyJWT; cookie or header transport."
+    },
+    {
+      "id": "role-guard-and-assignment-scoping",
+      "name": "Role guard + assignment-based row scoping",
+      "category": "rbac-tenancy",
+      "paths": [
+        "main.py (require_role L54-59; lawyer scoping L192-195, L248-251, L326-330, L336-338, L532-533)",
+        "models.py (CaseLawyer L51-60)",
+        "architecture/user_roles.md",
+        "architecture/case_management.md ('User Roles & Permissions')"
+      ],
+      "summary": "Two-layer RBAC: route-level require_role(*roles) dependency factory (boss/lawyer/employee) plus row-level scoping through an assignment join table (CaseLawyer). Lawyers only see assigned cases and only documents flagged is_shared_with_lawyer. Single-tenant: there is no org/tenant id. Gotchas: Scoping is hand-repeated per route (no central query filter), so it is easy to miss: download_document checks the share flag but not that the lawyer is assigned to the case. GET /api/users and /api/users/lawyers return telegram_id/usernames to employees (and lawyers) despite the do-not rule about lawyer contact info. Docs say employees cannot delete, but delete_case, delete_hearing and delete_document allow boss and employee.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Documented in architecture/user_roles.md and gemini.md invariant 8; drifts from code; no tests.",
+      "external": [
+        "sqlalchemy"
+      ],
+      "interface": "require_role(*roles) -> FastAPI dependency returning User; pattern: q.filter(Case.case_id.in_(assigned_ids)) for scoped roles",
+      "parameterize": "Role enum + permission map; generic assignment table (resource_id, user_id); a single scoped_query(user, Model) helper; per-resource visibility flags."
+    },
+    {
+      "id": "invite-only-user-admin",
+      "name": "Invite-only team management (boss provisions users by Telegram id)",
+      "category": "admin-console",
+      "paths": [
+        "main.py (list_users L552-559, list_lawyers L562-565, create_user L568-586, deactivate_user L589-600)",
+        "static/app.js (App.loadUsers L687-710, openAddUserModal L712-741)",
+        "static/index.html (nav item with role-boss/role-employee classes)"
+      ],
+      "summary": "Boss-only creation of users (telegram_id, name, username, role) and soft deactivation (is_active=False); users page with add-user modal and role badges; role-based nav hiding in the SPA. Gotchas: Bootstrap gap: ADMIN_TELEGRAM_ID is documented (deployment.md) and set in render.yaml but never read by code, so the first boss can only be created through the unauthenticated /api/dev/seed or a manual DB insert. No role validation, no reactivate, no role change, no guard against deactivating the last boss or yourself. Employees can list all users with telegram ids.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in local dev UI; no tests.",
+      "external": [
+        "env: ADMIN_TELEGRAM_ID (unused)"
+      ],
+      "interface": "GET /api/users (boss, employee); GET /api/users/lawyers (any authed); POST /api/users (boss); PUT /api/users/{id}/deactivate (boss)",
+      "parameterize": "Bootstrap-admin-from-env on startup; role enum; invite tokens/links; reactivation and role-change endpoints; audit entry per change."
+    },
+    {
+      "id": "sqlalchemy-session-kit",
+      "name": "SQLAlchemy engine/session kit (SQLite dev, Postgres prod)",
+      "category": "database-data",
+      "paths": [
+        "database.py (24 lines)",
+        "requirements.txt (sqlalchemy, psycopg2-binary)"
+      ],
+      "summary": "Env-driven engine: DATABASE_URL default sqlite:///./legal_flow.db, check_same_thread=False only for SQLite, SessionLocal(autocommit=False, autoflush=False), get_db() generator dependency, init_db() = Base.metadata.create_all. Gotchas: No migrations: create_all never alters existing tables; this caused the recorded is_deleted OperationalError incident. No postgres:// to postgresql:// normalisation (SQLAlchemy 1.4+ rejects the short scheme; whether Render emits it was not verified). No pool_pre_ping or pool sizing; versions unpinned.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Runs locally on SQLite (progress.md); imported by main.py and four tools/ scripts; no tests.",
+      "external": [
+        "env: DATABASE_URL",
+        "sqlalchemy",
+        "psycopg2-binary"
+      ],
+      "interface": "engine, SessionLocal, get_db() -> Iterator[Session], init_db()",
+      "parameterize": "Settings-driven URL with scheme normalisation; Alembic wiring instead of create_all; pool options; async variant."
+    },
+    {
+      "id": "soft-delete-audit-model-pattern",
+      "name": "Soft-delete + audit-column model conventions",
+      "category": "database-data",
+      "paths": [
+        "models.py (generate_uuid L8-9; columns on Case L26-48, Hearing L63-78, Document L81-94)",
+        "main.py (delete_case L401-413, delete_hearing L474-484, delete_document L537-547)",
+        "gemini.md (invariant 4: no data is deleted)"
+      ],
+      "summary": "Conventions: string UUID primary keys, created_by/updated_by FK to users plus created_at/updated_at (onupdate), is_deleted boolean filtered at query time, JSON column for tags, ISO date strings (YYYY-MM-DD) for dates. Gotchas: The is_deleted filter is hand-repeated in every query (no mixin or global filter); delete endpoints do not check it and hearing/document deletes silently succeed for missing ids. Dates are String columns; next_hearing_date on cases is denormalised and not recomputed when a hearing is deleted. tools/db_init.py keeps a second hand-copied model set that lacks is_deleted and CaseLawyer; running it yields a broken schema (root cause of the recorded incident).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "In use in local dev; the schema-drift incident is recorded in progress.md; no tests.",
+      "external": [
+        "sqlalchemy"
+      ],
+      "interface": "Declarative pattern (no shared mixin yet): id, created_at, updated_at, created_by, updated_by, is_deleted",
+      "parameterize": "Extract BaseModelMixin + SoftDeleteMixin with a default query filter; timezone-aware timestamps; real Date columns; audit-log table."
+    },
+    {
+      "id": "fastapi-spa-host-skeleton",
+      "name": "FastAPI app + static SPA host skeleton",
+      "category": "other",
+      "paths": [
+        "main.py (app setup L19-36, serve_frontend L685-694)",
+        "render.yaml (startCommand)",
+        "requirements.txt"
+      ],
+      "summary": "Single-file FastAPI app: CORSMiddleware, StaticFiles at /static, startup hook running init_db and makedirs('uploads'), all JSON under /api/*, and a catch-all GET that returns static/index.html (SPA fallback). Pydantic request models are declared inline. Gotchas: CORS allow_origins=['*'] combined with allow_credentials=True. The catch-all returns index.html with HTTP 200 for any unknown GET including mistyped /api paths. 695-line main.py with no routers; @app.on_event is deprecated (use lifespan); pydantic v2 deprecates .dict() used throughout.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Runs locally on port 8000 (progress.md); deploy unverified; no tests.",
+      "external": [
+        "fastapi",
+        "uvicorn[standard]",
+        "python-multipart",
+        "pydantic (transitive)"
+      ],
+      "interface": "uvicorn main:app --host 0.0.0.0 --port $PORT; mounts /static; GET /{full_path:path} SPA fallback",
+      "parameterize": "Routers per domain; settings module; lifespan; /healthz and /readyz; CORS origin list; API-prefix 404 instead of SPA fallback; pinned lockfile."
+    },
+    {
+      "id": "local-file-upload-store",
+      "name": "Case document upload/download (local disk, S3 planned)",
+      "category": "storage-media",
+      "paths": [
+        "main.py (upload_document L489-522, download_document L525-534, delete_document L537-547)",
+        "models.py (Document L81-94)",
+        "static/app.js (renderTab documents L439-453, openUploadDocModal L654-682)",
+        "architecture/case_management.md ('Data Storage Invariants', 'Fallback & Mock Integrations')"
+      ],
+      "summary": "Multipart upload with extension allow-list {pdf, doc, docx, jpg, jpeg, png, xlsx, xls}; files stored at uploads/{case_id}/{uuid8}_{filename}; metadata row (doc_type, description, uploaded_by, is_shared_with_lawyer); authenticated download via FileResponse; soft delete leaves the file. Planned cloud key scheme cases/{case_id}/{doc_id}_{filename} was never built even though boto3 is installed. Gotchas: Client filename is embedded in the disk path unsanitised (path-traversal risk; verify before trusting). No size limit (whole file read into memory), no MIME sniffing, extension-only check; case existence and caller scope are not verified on upload. file_url stores a local path; Render free-tier disk is ephemeral, so uploads vanish on redeploy (deployment.md mandates cloud storage).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Used in local dev; S3 mock rule documented; no tests.",
+      "external": [
+        "env (unused): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET, AWS_REGION",
+        "python-multipart",
+        "boto3 (unused)"
+      ],
+      "interface": "POST /api/cases/{case_id}/documents (multipart: file, doc_type, description, is_shared_with_lawyer); GET /api/documents/{doc_id}/download; DELETE /api/documents/{doc_id}",
+      "parameterize": "StorageBackend interface (local, S3, R2) with key scheme; size and MIME allow-list; filename sanitising; short-lived signed download URLs; virus-scan hook."
+    },
+    {
+      "id": "telegram-bot-webapp-launcher",
+      "name": "Telegram bot /start launcher for a Mini App (polling + webhook)",
+      "category": "messaging-notifications",
+      "paths": [
+        "tools/bot_engine.py (45 lines)",
+        "main.py (telegram_webhook L150-181)",
+        "architecture/case_management.md ('Webhook Logic')"
+      ],
+      "summary": "pyTelegramBotAPI bot whose /start replies with a ReplyKeyboard WebAppInfo button that opens the Mini App. Two run modes: long polling (tools/bot_engine.py, infinity_polling) and a stateless webhook route POST /api/telegram/webhook, documented as the deploy-time choice. Gotchas: The webhook has no secret_token (X-Telegram-Bot-Api-Secret-Token) check, so anyone can post forged updates and make the bot message arbitrary chat ids. No code ever calls set_webhook although deployment.md says the bot engine 'will automatically try to set the webhook'. A new TeleBot is built per request; bot_engine raises ValueError at import without a token; WEBAPP_URL falls back to https://google.com.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Token verified for the live bot and polling engine marked ready (progress.md); webhook path not live-tested; no tests.",
+      "external": [
+        "env: TELEGRAM_BOT_TOKEN, WEBAPP_URL (.env.example also lists TWA_URL, unused)",
+        "pytelegrambotapi"
+      ],
+      "interface": "python tools/bot_engine.py (polling); POST /api/telegram/webhook (Telegram Update JSON)",
+      "parameterize": "Bot username/welcome copy; setWebhook bootstrap with secret token on startup; command registry; one shared bot client."
+    },
+    {
+      "id": "telegram-notifier-fanout",
+      "name": "Role + assignment notification fan-out via Telegram",
+      "category": "messaging-notifications",
+      "paths": [
+        "tools/ecourts_sync.py (_send_telegram L170-183, notify_update L186-204)",
+        "tools/reminder_engine.py (send_reminder L23-55)",
+        "tools/sync_engine.py (notify_users L24-50)",
+        "architecture/user_roles.md ('Notification Logic')"
+      ],
+      "summary": "Resolves recipients as all active bosses plus the lawyers assigned to the case, then sends a Telegram message with a deep link back to the Mini App. Implemented three times: raw urllib JSON POST to the Bot API (ecourts_sync) and telebot (reminder_engine, sync_engine). Docs define alert tiers: High immediate, Medium 7/3/1-day reminders, Low digest. Gotchas: Markdown parse_mode with unescaped user text (titles containing _ * [ or backtick can make sendMessage fail). reminder_engine and sync_engine use **bold**, which is not legacy Markdown bold (likely renders literal asterisks or errors; not run). No retry or backoff, errors only printed, no per-recipient delivery record (Reminder.sent is a single flag for all recipients).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Sync notification described as implemented (progress.md 2026-09-01); no live delivery evidence beyond token verification; no tests.",
+      "external": [
+        "env: TELEGRAM_BOT_TOKEN, WEBAPP_URL",
+        "pytelegrambotapi or urllib"
+      ],
+      "interface": "notify_update(db, case, new_date); send_reminder(db, hearing, case, reminder_type); notify_users(db, case, date) (three separate copies)",
+      "parameterize": "Notifier interface per channel (telegram, email, WhatsApp); recipient resolver (role + assignment); templates with proper MarkdownV2/HTML escaping; delivery-log table; retry queue."
+    },
+    {
+      "id": "date-offset-reminder-engine",
+      "name": "Date-offset reminder engine with idempotency table",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "tools/reminder_engine.py (check_reminders L57-104)",
+        "models.py (Reminder L97-107)",
+        "architecture/case_management.md ('Telegram Reminders')"
+      ],
+      "summary": "Daily scan: for offsets 7, 3 and 1 days compute the target date, select events on that date, skip when a Reminder row (hearing_id, reminder_type, sent=True) already exists, send, then insert a Reminder row with sent/sent_at. The Reminder table makes re-runs safe. Gotchas: Not scheduled anywhere: docs say 08:00 daily but render.yaml has no cron job and there is no APScheduler or systemd timer; it only runs as 'python tools/reminder_engine.py'. Uses datetime.now() (server timezone, usually UTC) instead of IST. A failed send inserts a new sent=False row on every run (unbounded duplicates); no catch-up for a missed day; does not check case status.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Designed in SOP; manual-run script only; no tests.",
+      "external": [
+        "env: TELEGRAM_BOT_TOKEN, WEBAPP_URL, DATABASE_URL",
+        "pytelegrambotapi"
+      ],
+      "interface": "python tools/reminder_engine.py; check_reminders(); Reminder(hearing_id, reminder_type, sent, sent_at)",
+      "parameterize": "Offsets list; event query (any dated entity); timezone; channel list; scheduler binding (Render cron job, APScheduler, systemd timer); unique constraint on (event_id, reminder_type)."
+    },
+    {
+      "id": "manual-trigger-background-sync",
+      "name": "Boss-only manual trigger + status for background jobs",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "main.py (trigger_ecourts_sync L629-655, ecourts_sync_status L658-682; BackgroundTasks use at L281, L316, L651)"
+      ],
+      "summary": "POST endpoint queues a job through FastAPI BackgroundTasks (optionally scoped to one case_id) and returns immediately; a GET status endpoint reports readiness counts. The same BackgroundTasks mechanism mirrors cases to Google Sheets after create/update. Gotchas: In-process only: jobs are lost on restart, no retry, no job table, no result retrieval ('check next_hearing_date after a few seconds'). The job uses a blocking time.sleep(5) per case inside the worker thread. Docs contradict: case_management.md specifies a 12-hour automatic sync while gemini.md says never auto-sync (code follows manual-only).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Implemented 2026-09-01 (progress.md); no tests.",
+      "external": [
+        "fastapi BackgroundTasks"
+      ],
+      "interface": "POST /api/sync/ecourts[?case_id=] (boss); GET /api/sync/ecourts/status (boss)",
+      "parameterize": "Persisted job table (id, status, started, finished, stats); queue/worker (RQ, Arq, Celery or DB-polling); scheduler; progress endpoint."
+    },
+    {
+      "id": "external-source-sync-engine",
+      "name": "Provider-chain poll, diff, history and notify engine",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/ecourts_sync.py (sync_case L209-273, run_sync L276-313)",
+        "tools/sync_engine.py (mock_ecourts_sync L52-85)"
+      ],
+      "summary": "Tries a paid API first and a free scraper second, normalises to an internal dict, diffs against stored values, and on change writes a history row (Hearing 'Auto-synced from eCourts on <date>'), updates the denormalised next_hearing_date, notifies, and returns per-status stats {updated, no_change, error, skipped}. Rules: never overwrite on empty/error, log changes. Mock mode produces deterministic dummy updates (+14 days) so the pipeline runs without keys. Gotchas: sync_engine.py is effectively dead: main.py imports ecourts_sync, and sync_engine.real_ecourts_sync is a TODO that only prints, so setting a key there does nothing. The 5-second sleep runs after every scrape attempt and is the only rate limiter; output uses print, not logging. Only next_hearing_date and an empty court_name are ever updated.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Written 2026-09-01; Surepass key still awaited per task_plan.md so the paid path is unproven; no tests.",
+      "external": [
+        "env: SUREPASS_API_KEY, VAKIL_SEARCH_API_KEY (unused), TELEGRAM_BOT_TOKEN, WEBAPP_URL",
+        "urllib"
+      ],
+      "interface": "run_sync(case_ids: list[str] | None) -> dict; sync_case(db, case) -> 'updated'|'no_change'|'error'|'skipped'; CLI: python tools/ecourts_sync.py [case_id ...]",
+      "parameterize": "Provider interface fetch(id) -> Normalized; configurable diff rules and history writer; notifier; token-bucket rate limiter; structured logging."
+    },
+    {
+      "id": "ecourts-cnr-lookup",
+      "name": "eCourts CNR lookup (Surepass client + HTML scrape)",
+      "category": "domain-vertical",
+      "paths": [
+        "tools/ecourts_sync.py (fetch_via_surepass L41-61, _parse_surepass L64-82, scrape L85-165)",
+        "findings.md (eCourts research)"
+      ],
+      "summary": "India-specific: POST https://kyc-api.surepass.io/api/v1/courts/court-case-details with {id_number: cnr} and a Bearer key; DD-MM-YYYY/DD/MM/YYYY date normalisation; and an HTML scrape of services.ecourts.gov.in cnr_search/getCNRDetails using regex extraction. Gotchas: findings.md itself records the portal uses CAPTCHAs and has no official API, so the scrape fallback is unverified and probably brittle. The catch-all regex >(\\d{2}-\\d{2}-\\d{4})< can capture any date on the page and write a wrong next hearing date (the stated reason sync is manual: 'courts data can be wrong'). Surepass response field names (case_status, hearing_details, etc.) are untested without a key.",
+      "coupling": "high",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "No keys, no recorded successful run; no tests.",
+      "external": [
+        "env: SUREPASS_API_KEY",
+        "services: Surepass, services.ecourts.gov.in"
+      ],
+      "interface": "fetch_via_surepass(cnr) -> dict | None; fetch_via_ecourts_scrape(cnr) -> dict | None",
+      "parameterize": "Only useful for Indian court products; generalise as an 'ID lookup provider' plugin of external-source-sync-engine."
+    },
+    {
+      "id": "google-sheets-mirror",
+      "name": "Google Sheets write-through mirror",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/sheets_sync.py (89 lines)"
+      ],
+      "summary": "Write-through upsert of a record to the first worksheet of a Google Sheet: service-account JSON from an env var, find the row by id in column A (sheet.find), update A:L or append, lazy gspread import, and a graceful skip with a warning when not configured. Positioned as the 'secondary read-only fallback database' (gemini.md invariant 7). Gotchas: 2-3 Sheets API calls per write (find, range, update_cells): quota and latency, run in BackgroundTasks. Only cases are mirrored (no hearings, documents or deletes) and there is no read-back path, so it is a mirror, not a fallback database. oauth2client is long deprecated (gspread supports service-account auth natively; general knowledge).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Has a __main__ smoke test stub; credentials never supplied per task_plan.md; no automated tests.",
+      "external": [
+        "env: GOOGLE_SHEET_ID, GOOGLE_CREDENTIALS (service-account JSON string)",
+        "gspread",
+        "oauth2client"
+      ],
+      "interface": "sync_case_to_sheet(case_data: dict) -> None",
+      "parameterize": "Column map from schema; batch/queue writes; support multiple entity tabs and soft-deletes; native gspread auth."
+    },
+    {
+      "id": "render-blueprint-fastapi-postgres",
+      "name": "Render Blueprint + deployment SOP for FastAPI/Postgres",
+      "category": "devops-deploy",
+      "paths": [
+        "render.yaml",
+        "architecture/deployment.md",
+        ".env.example",
+        "requirements.txt"
+      ],
+      "summary": "Render Blueprint: python web service (pip install -r requirements.txt; uvicorn main:app --host 0.0.0.0 --port $PORT), free Postgres wired by fromDatabase connectionString, secrets as sync:false prompts, generateValue for the JWT secret, PYTHON_VERSION 3.10.0. SOP covers infra requirements, env vars, migration steps, webhook activation, post-deploy verification and safety rules (no SQLite in prod, HTTPS only, weekly DB backup). Gotchas: JWT_SECRET in the blueprint vs SECRET_KEY in the code (generated secret never used). ADMIN_TELEGRAM_ID provisioned but unused; TWA_URL/ALGORITHM/ACCESS_TOKEN_EXPIRE_MINUTES in .env.example are dead. No healthCheckPath, no cron job for reminders, no plan/region for the web service; deps unpinned while Python is pinned.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Authored; deploy not confirmed.",
+      "external": [
+        "Render.com",
+        "env: DATABASE_URL, TELEGRAM_BOT_TOKEN, WEBAPP_URL, JWT_SECRET, ADMIN_TELEGRAM_ID, PYTHON_VERSION"
+      ],
+      "interface": "render.yaml services[web] + databases[]; env var contract: DATABASE_URL, TELEGRAM_BOT_TOKEN, WEBAPP_URL, SECRET_KEY/JWT_SECRET, ADMIN_TELEGRAM_ID, PYTHON_VERSION",
+      "parameterize": "Service/DB names, plan, health check path, cron jobs, region, one env-var name per secret shared with code (single settings module)."
+    },
+    {
+      "id": "railway-graphql-deployer",
+      "name": "Railway GraphQL deploy script",
+      "category": "devops-deploy",
+      "paths": [
+        "tools/railway_deploy.py (209 lines)"
+      ],
+      "summary": "Script driving Railway's GraphQL API (backboard.railway.app/graphql/v2): verify token (me), inspect project, find or create a service, connect a GitHub repo (serviceSourceUpdate), upsert every .env var except DATABASE_URL (variableCollectionUpsert), trigger deploy with serviceInstanceRedeploy fallback. Gotchas: A Railway API token and project id are hard-coded in the file (committed secret: rotate, read from env). Executes at import (no __main__ guard). Pushes ALL .env values (including secrets) to Railway.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "No evidence of a successful run; no tests.",
+      "external": [
+        "Railway GraphQL API",
+        "env (should be): RAILWAY_TOKEN, RAILWAY_PROJECT_ID"
+      ],
+      "interface": "python tools/railway_deploy.py (steps 1-6 print progress)",
+      "parameterize": "Token/project/repo from env or CLI; dry-run; variable allow-list; main guard."
+    },
+    {
+      "id": "pwa-shell-manifest-sw",
+      "name": "PWA shell (manifest + service worker + registration)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "static/manifest.json",
+        "static/sw.js (22 lines)",
+        "static/index.html (L7 manifest link, L91 registration)"
+      ],
+      "summary": "Installable PWA: manifest (standalone, theme/background colours, 192/512 icons), service worker with install-time precache of ['/', style.css, app.js], activate cleanup of old caches, and a cache-first GET handler that bypasses /api/. Gotchas: icon-192.png and icon-512.png are referenced but not in the repo (no png in git ls-files). Cache-first with fixed CACHE name 'legalflow-v1' and unversioned URLs means returning users keep stale app.js, style.css and '/' until the name is bumped. No offline fallback page; no Push API or IndexedDB although findings.md lists both as PWA requirements.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "No tests; installability never recorded as verified (task_plan.md: 'Final PWA verification' unchecked).",
+      "external": [
+        "browser Service Worker / Cache API"
+      ],
+      "interface": "navigator.serviceWorker.register('/static/sw.js'); manifest at /static/manifest.json",
+      "parameterize": "App name/colours/icons; asset list from build manifest; versioned cache name (build hash); stale-while-revalidate for shell; offline page."
+    },
+    {
+      "id": "spa-api-client-session-shell",
+      "name": "Vanilla-JS API client + session + navigation core",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "static/app.js (API L2-27, App core L29-133, toast L744-751, debouncedSearch L311-314)",
+        "static/index.html (screens, modal, toast container)"
+      ],
+      "summary": "Dependency-free front-end core: API.request wrapper (Bearer token, JSON or FormData, 401 triggers logout, server detail becomes Error.message), localStorage session (lf_token, lf_user), role-based nav visibility via CSS classes, page switcher, modal and toast primitives; page loaders attached as App.loadX. Gotchas: No output escaping anywhere: server data (case titles, notes, names) is interpolated into innerHTML, giving stored XSS, and the JWT sits in localStorage. Inline onclick handlers with interpolated ids; the 829-line file is four concatenated 'Part N' blocks sharing a global App. No URL router or back-button support; devLogin button and Telegram login are both always rendered.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in local dev; no tests.",
+      "external": [
+        "browser fetch/localStorage"
+      ],
+      "interface": "API.get/post/put/delete/postForm; App.init/setSession/logout/showApp/navigate/openModal/closeModal; toast(msg, type)",
+      "parameterize": "Escape helper or a template library; hash router; token storage strategy; role-to-nav map from config; retire globals."
+    },
+    {
+      "id": "role-scoped-dashboard-stats",
+      "name": "Role-scoped KPI + upcoming-list dashboard endpoint",
+      "category": "analytics-reporting",
+      "paths": [
+        "main.py (dashboard L186-237)",
+        "static/app.js (loadDashboard L137-217, renderDashboardCharts L219-247)"
+      ],
+      "summary": "One endpoint returns KPI counts (total, active, upcoming 30 days, high priority), a status distribution and an upcoming list, scoped by role; the frontend renders stat cards and a Chart.js doughnut (findings.md also plans bar and radar charts). Gotchas: Loads all cases into Python and counts in memory (fine at ~20 cases, not at scale). N+1 query per upcoming hearing; status_distribution keys hard-coded; days_away uses naive local time. Chart.js is loaded unpinned from jsDelivr.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used in local dev; no tests.",
+      "external": [
+        "Chart.js (CDN)"
+      ],
+      "interface": "GET /api/dashboard -> {stats{total_cases, active_cases, upcoming_hearings, high_priority, status_distribution}, upcoming[]}",
+      "parameterize": "Declarative KPI definitions (entity, filter, group-by); SQL aggregation; configurable window."
+    },
+    {
+      "id": "filterable-list-endpoint",
+      "name": "Searchable, filterable, role-scoped list endpoint + debounced UI",
+      "category": "search-filtering",
+      "paths": [
+        "main.py (list_cases L242-275)",
+        "static/app.js (loadCases L250-309, debouncedSearch L311-314, applyFilters L316-322)"
+      ],
+      "summary": "List endpoint with free-text ilike across three columns, exact filters (status, priority, case_type), role scoping and ordering by next date with nulls last; UI with 300 ms debounced search and filter selects. Gotchas: No pagination or limit; ilike '%x%' is unindexed; LIKE wildcards in user input are not escaped. case_type is supported server-side but the UI never sends it; the query string is built without URL-encoding. Status filter options in the UI (Stayed) differ from the dashboard distribution (Evidence, Arguments).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used in local dev; no tests.",
+      "external": [
+        "sqlalchemy ilike"
+      ],
+      "interface": "GET /api/cases?search=&status=&priority=&case_type=",
+      "parameterize": "Generic list builder (searchable columns, filter map, sort, page/limit); FTS on Postgres."
+    },
+    {
+      "id": "case-hearing-tracker-domain",
+      "name": "Case / hearing / lawyer-assignment tracker (legal domain)",
+      "category": "domain-vertical",
+      "paths": [
+        "models.py (Case, CaseLawyer, Hearing, Document)",
+        "main.py (cases L240-413, hearings L416-484)",
+        "static/app.js (case detail L326-471, forms L474-651, calendar L753-826)",
+        "architecture/case_management.md",
+        "gemini.md (schemas)"
+      ],
+      "summary": "The legal-case domain: Case (unique CNR key, court, level, status, priority, tags), Hearing history that updates denormalised cases.next_hearing_date, lawyer assignment, milestone tracker and month calendar. Generalises as a 'tracked matter with dated events and assigned experts' template. Gotchas: PUT /api/cases/{id} is a full replace: the edit form omits case_type and court_level, so saving an edit sets them to None (data loss); use exclude_unset/PATCH semantics. The edit form sends cnr_number='' and update_case does not normalise it to None (create does), so after editing two cases that have no CNR the second save violates the unique index on cnr_number (IntegrityError, HTTP 500; inferred from code, not run). Edit-form status list omits Evidence/Arguments, so editing a case in those statuses silently resets it to Active.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "Core app of the repo, used in local dev; no tests.",
+      "external": [
+        "none beyond sqlalchemy/fastapi"
+      ],
+      "interface": "/api/cases CRUD, /api/cases/{id}/hearings, /api/hearings/{id}",
+      "parameterize": "Rename entities (matter, event, expert); configurable status workflow and milestone stages; court list as data."
+    },
+    {
+      "id": "project-constitution-doc",
+      "name": "Project constitution file (gemini.md pattern)",
+      "category": "dev-process-agents",
+      "paths": [
+        "gemini.md (147 lines)"
+      ],
+      "summary": "Single source of truth for an agent-built project: overview and roles, JSON schemas for every entity, numbered architectural invariants, integrations table with status, a 'Behavioral Rules (Do-Not Rules)' list and a dated maintenance log. Governing rule: 'Nothing is coded until it is defined here first.' Gotchas: Drifted from the code (schema marked v0.1 'Pending Discovery Answers', never bumped; status enums, delete rights, auto-sync and storage claims no longer match). Filename is agent-specific; Foundry equivalent is CLAUDE.md/AGENTS.md. Maintenance log has only 3 entries (2026-05-08 to 2026-05-15).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Consistently referenced by tools (ecourts_sync.py docstring cites its rules); drift observed.",
+      "external": [
+        "none"
+      ],
+      "interface": "Markdown sections: Project Overview, Data Schema, Architectural Invariants, External Integrations, Behavioral Rules, Maintenance Log",
+      "parameterize": "Template with placeholders; add a CI check that diffs schema block against models; agent-file name per tool."
+    },
+    {
+      "id": "phased-plan-findings-progress-logs",
+      "name": "Phased task plan + findings + progress logs",
+      "category": "dev-process-agents",
+      "paths": [
+        "task_plan.md",
+        "findings.md",
+        "progress.md"
+      ],
+      "summary": "Three-file working memory: task_plan.md has five phases (Blueprint, Link, Architect, Stylize, Trigger) with [x]/[ ]/[/] markers; findings.md is the research log (API options table, constraints and risks, competitor gaps); progress.md is a dated log with Critical Fix entries and Current Status / Next Step. Gotchas: progress.md links to a machine-local agent artifact (a walkthrough.md under a Windows user profile, .gemini/antigravity path) that will not exist elsewhere. findings.md has an empty '## eCourts API Research' heading directly followed by another H2 (edit residue). Last entry 2026-09-01; Phase 2 and Phase 5 items still open.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used throughout this repo's life (2026-05-08 to 2026-09-01).",
+      "external": [
+        "none"
+      ],
+      "interface": "Markdown checklists and dated log sections",
+      "parameterize": "Phase names per project type; template generators; rule to update progress.md on every fix."
+    },
+    {
+      "id": "three-layer-sop-architecture",
+      "name": "Three-layer SOP architecture (Navigation / Architecture SOPs / Tools)",
+      "category": "dev-process-agents",
+      "paths": [
+        "architecture/case_management.md (L5-9)",
+        "architecture/user_roles.md",
+        "architecture/deployment.md",
+        "tools/*.py"
+      ],
+      "summary": "Layering: Navigation (an LLM interprets requests and routes to SOPs), Architecture (markdown SOPs per concern holding logic, triggers, alert levels, fallback/mock rules) and Tools (deterministic Python scripts for DB, sync, messaging, deploy). SOPs include 'Fallback & Mock Integrations' so the app boots without third-party keys. Gotchas: tools/ mixes importable libraries used by the API (ecourts_sync, sheets_sync) with CLI utilities, forcing sys.path.append hacks. SOPs contradict code in several places (see Hard-won lessons B). No SOP index; the Navigation layer is conceptual and not implemented in code.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Three SOPs written; partially reflected in tools/.",
+      "external": [
+        "none"
+      ],
+      "interface": "architecture/<concern>.md SOP files + tools/<verb>_<noun>.py scripts",
+      "parameterize": "SOP template (trigger, inputs, steps, failure mode, owner); script naming; shared library package instead of sys.path hacks."
+    }
+  ],
+  "lessons": [
+    "Schema drift incident (progress.md 2026-05-14): sqlite3.OperationalError for missing is_deleted column fixed by re-initialising the DB; create_all never alters tables and tools/db_init.py keeps a stale second copy of the models. Use Alembic from day one and a single model source.",
+    "No official eCourts API exists and the portal uses CAPTCHAs (findings.md); scraping risks IP bans and IT Act 2000 exposure. Phase it: manual entry, then commercial API (Surepass/Attestr/eCourtsIndia/Qlerk), then user-initiated extraction.",
+    "Court data is late (24-48 h) and wrong sometimes, so sync is manual-trigger only, never overwrites on empty/error, and logs what changed (gemini.md, ecourts_sync.py docstring).",
+    "Use a stateless webhook instead of infinity_polling for deployment (case_management.md); but register it in code (set_webhook with secret token), the repo never does.",
+    "Ship mock/fallback integrations so the app runs without paid keys: local uploads/ instead of S3, deterministic mock sync (+14 days).",
+    "Production rules: no SQLite in prod, HTTPS only, weekly Postgres backup, set WEBAPP_URL after first deploy (deployment.md).",
+    "Ignore build output before the first commit: the only commit removed node_modules from the repo.",
+    "Dev-mode affordances must not fail open: missing TELEGRAM_BOT_TOKEN disables initData verification and /api/dev/seed is public and returns a boss JWT (main.py L106-135, L605-623).",
+    "Keep one secret name end to end: render.yaml sets JWT_SECRET but auth.py reads SECRET_KEY, so Render would sign with the public default key; ADMIN_TELEGRAM_ID bootstrap documented but never implemented.",
+    "Telegram Mini App needs telegram-web-app.js: static/index.html never loads it, so window.Telegram.WebApp is undefined and Telegram login cannot work.",
+    "Browser downloads cannot send Authorization headers: UI opens /download?token=<JWT> but the API reads only the header; use fetch-to-blob or short-lived signed URLs.",
+    "Full-replace PUT with optional defaults wipes data: edit form omits case_type/court_level (saved as NULL), omits Evidence/Arguments statuses (reset to Active), sends cnr_number='' into a unique column. Use PATCH/exclude_unset and normalise empty strings.",
+    "Escape all interpolated server data before innerHTML; the SPA has no escaping and keeps the JWT in localStorage (stored XSS).",
+    "Service worker cache-first with fixed cache name and unversioned asset URLs serves stale UI after deploys; manifest icons were never committed.",
+    "Scheduled work needs an actual scheduler: reminder_engine.py is a CLI with no cron/Render job; failed sends insert duplicate unsent rows; use IST-aware dates and a unique (event_id, reminder_type) constraint.",
+    "Notification fan-out was copy-pasted three times with different libraries and Markdown styles; build one notifier with escaping, retries and a delivery log.",
+    "Docs drifted from code (employee delete rights, 12-hour auto sync vs manual-only, S3 vs local disk, webhook auto-set, Sheets 'read-only fallback'); add checks that diff the constitution against code.",
+    "Dead references: App.openEditHearingModal is called but never defined; four unused dependencies (boto3, requests, passlib, watchfiles); pin versions."
+  ],
+  "secrets_found": [
+    {
+      "path": "tools/railway_deploy.py",
+      "kind": "hard-coded Railway API bearer token (line 11) and Railway project id (line 13); rotate and read from env"
+    },
+    {
+      "path": "auth.py",
+      "kind": "hard-coded insecure default JWT signing key literal used when SECRET_KEY is unset (line 10)"
+    }
+  ],
+  "coverage": "All 27 tracked files covered (git ls-files listing checked): read in full static/app.js, gemini.md, findings.md, progress.md, task_plan.md, architecture/{user_roles,deployment,case_management}.md, auth.py, database.py, models.py, main.py, all 7 tools/*.py, static/{index.html,sw.js,manifest.json}, requirements.txt, render.yaml, .gitignore, .env.example (names only). static/style.css only header, :root tokens and @media rules (visual design is the experience lens). Absent: tests, CI, Dockerfile, README, CLAUDE.md, AGENTS.md, PRD, docs/, icons, migrations, any AI/LLM usage. Skipped: git history (shallow, 1 commit). Nothing was executed; 'inferred' claims are from code reading only."
+}

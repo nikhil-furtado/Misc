@@ -1,0 +1,1544 @@
+{
+ "repo": "harness",
+ "lens": "platform",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/harness/platform.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/harness/platform.json",
+ "one_liner": "harness is Taskmith (npm package harness-desktop 0.3.0), a local-first Electron desktop AI workload OS: a TypeScript, Express 5 and node:sqlite core with a pure deterministic scheduler and a React 19 + Pixi UI, and a rich set of reusable security, integration, subprocess, ledger, memory, test-infra and dev-process modules.",
+ "stack": [
+  "Node >=22.13 with built-in node:sqlite (WAL)",
+  "TypeScript 5.9.3 strict, server run with tsx 4.23.15 using explicit .ts import extensions",
+  "Express 5.2.1",
+  "zod 3.25.76",
+  "esbuild 0.25.12 (bundles dist-server/index.js)",
+  "Vite 6.4.3",
+  "React 19.3.0",
+  "pixi.js 8.21.0",
+  "Electron 44.4.5 with electron-builder 26.15.3",
+  "node-pty 1.1.0 (optional)",
+  "tesseract.js 7.0.0 (optional)",
+  "pptxgenjs 4.0.1",
+  "@resvg/resvg-wasm 2.6.2",
+  "fontkit 2.0.4",
+  "@xterm/xterm 6",
+  "marked 18.0.14 and dompurify 3.4.16",
+  "Playwright 1.56.1",
+  "node:test run through tsx --test",
+  "Prettier 3.9.9",
+  "about 50 @fontsource font packages",
+  "GitHub Actions (ci.yml, windows-installer.yml, macos-installer.yml)"
+ ],
+ "modules": [
+  {
+   "id": "loopback-service-guard",
+   "name": "Loopback service guard (Host, origin, CSRF header, access token, CSP)",
+   "category": "auth-identity",
+   "paths": [
+    "server/access.ts",
+    "server/http.ts",
+    "shared/api.ts"
+   ],
+   "summary": "Door for a local-first service with no user accounts: loopback-only Host check, same-origin check, a custom CSRF header required on every non-GET request regardless of path case, a per-install access token (file 0600 or env, regex /^[A-Za-z0-9_-]{24,256}$/, timingSafeEqual) accepted via header or an HttpOnly SameSite=Strict cookie issued from a one-time /?token= link, plus nosniff, no-referrer, COOP and a strict CSP (default-src 'self', object-src 'none', frame-ancestors 'none'; artifact pages get their own CSP and a sandboxed iframe) and 256 KB zod-validated JSON bodies.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/http-hardening.test.ts, http.test.ts, security-small-fixes.test.ts, control-door-hardening.test.ts; scripts/service-auth.mjs end-to-end check. Documented in docs/ARCHITECTURE.md non-negotiables; in daily use as the desktop app's own door.",
+   "external": [
+    "express 5.2.1",
+    "zod 3.25.76",
+    "env HARNESS_ACCESS_TOKEN",
+    "env HARNESS_API_PORT"
+   ],
+   "interface": "server/access.ts exports the token loader and checker, the cookie reader (cookieValue) and the LOOPBACK_HOSTS list; http.ts security() is the Express middleware; shared/api.ts exports API_HEADER (X-Harness-Client: desktop), ACCESS_TOKEN_HEADER (X-Harness-Token) and DEFAULT_PORT 4317.",
+   "parameterize": "Rename the X-Harness-* headers, harness-<port> cookie and HARNESS_* env prefix; pass the dev-origin allowance (Vite) in as an option; lift the CSP string into config. GOTCHAS: cookieValue() must not throw on a broken %-escape because cookies are shared across ports on localhost (a throw gave a 500 on every page); the Vite dev origin must be trusted only when running from source; the CSRF header check must be case-insensitive on the path."
+  },
+  {
+   "id": "scoped-api-keys-and-grants",
+   "name": "Scoped API keys with grants, caps, expiry and a human-only decision matrix",
+   "category": "auth-identity",
+   "paths": [
+    "server/control/tokens.ts",
+    "server/control/store.ts",
+    "server/brain/control.ts",
+    "server/control/schemas.ts"
+   ],
+   "summary": "Remote-control keys shaped hct_<6-char id>_<43 base64url>, stored only as SHA-256 hashes and shown once. Each key carries scopes and grants (approve_paid, approve_publish, see_sensitive, edit_files, schedule, accept_memory, pair_phone) with spend caps and expiry; rotation grace 10 minutes, default expiry 90 days, at most 20 keys; a legacy hmcp_ MCP key is registered as tok_legacy. Pure decision functions (judgeAnswer, clampSubmit) refuse choices that only a human may make, so a key cannot approve paid overflow or raise its own cost policy.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/control-tokens.test.ts, control-legacy.test.ts, api-restricted-keys.test.ts, control-private-jobs.test.ts, tests/brain/control.test.ts. ADRs and docs/specs/mcp-api-both-ways.md and hermes-control.md explain the design.",
+   "external": [
+    "node:crypto",
+    "env HARNESS_MCP_TOKEN (legacy key)"
+   ],
+   "interface": "Token store API (create, rotate, revoke, verify by hash), grant names as a string-literal union in shared/api.ts, and the pure brain/control.ts gate functions that take (key, request) and return allow/deny with a reason.",
+   "parameterize": "Replace the grant list with the new app's privileged actions; keep hashing, one-time display, rotation grace and the human-only matrix. GOTCHAS: a policy bypass existed where submit_job accepted 'paid API is fine up to $500' text via costPolicy: o.costPolicy ?? intent.costPolicy (jobs.ts:512), so any free text a key can send must be clamped, not trusted; the matrix lives in a pure function precisely so a test can enumerate it."
+  },
+  {
+   "id": "phone-remote-signed-requests",
+   "name": "Phone remote: QR pairing and HMAC-signed LAN requests",
+   "category": "auth-identity",
+   "paths": [
+    "server/remote.ts",
+    "server/remoteCrypto.ts",
+    "server/remotePage.ts"
+   ],
+   "summary": "A separate LAN server (default port 47821) for a phone browser. Pairing by QR with an HMAC proof, a masked per-device secret, every request signed (HMAC over method, path, time and body hash) and accepted only within +/-5 minutes and never twice, at most 10 devices, ntfy push for notifications.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/remote.test.ts, remote-hardening.test.ts, control-phone.test.ts.",
+   "external": [
+    "node:crypto",
+    "ntfy.sh (default push server)",
+    "env HARNESS_URL"
+   ],
+   "interface": "remoteCrypto.ts holds the signing and verify primitives (pure); remote.ts owns pairing state and the HTTP server; remotePage.ts is the served single-page client.",
+   "parameterize": "Swap the routes served to the phone; keep remoteCrypto.ts as is. GOTCHAS: replay protection needs a seen-nonce store sized to the +/-5 min window; the LAN server must stay a separate listener from the loopback door."
+  },
+  {
+   "id": "workspace-scoped-engines",
+   "name": "Two-workspace isolation (demo and local engines)",
+   "category": "rbac-tenancy",
+   "paths": [
+    "server/index.ts",
+    "server/engine/engine.ts",
+    "server/engine/demo.ts",
+    "server/db.ts"
+   ],
+   "summary": "Tenancy is only workspace isolation: a ?ws= parameter plus a workspace column; one Engine per workspace ('demo' simulated, 'local' real), each with its own Clock. No user accounts exist. The demo workspace trims at 60,000 events and 1,200 jobs.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 2,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/demo-switch.test.ts, demo-flow.test.ts, tests/foundation/demo-switch.test.ts.",
+   "external": [],
+   "interface": "startServer(options) returns RunningServer; engines looked up by workspace id.",
+   "parameterize": "Only the pattern transfers (scoping column plus per-scope engine and clock); real multi-user RBAC would need new design. GOTCHAS: simulated and real adapters must never share state."
+  },
+  {
+   "id": "sqlite-entity-store",
+   "name": "SQLite entity store (JSON rows, queued writes, WAL)",
+   "category": "database-data",
+   "paths": [
+    "server/db.ts"
+   ],
+   "summary": "node:sqlite (built-in, Node >=22.13) store at <dataDir>/harness.sqlite with WAL, synchronous=NORMAL and busy_timeout=5000. 19 entity tables share the shape (workspace, id, ref, status, at, data JSON) with indexes on ref, at and status, plus a meta key/value table (workspace '*' for globals) and an append-only events table with archive to JSONL beyond 250,000 events. Writes are queued and flushed in one transaction at most every 250 ms and on shutdown; reads flush first. Data dir 0700, files 0600. SCHEMA_VERSION 8 with an if-chain migrate().",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/persistence.test.ts, shutdown-order.test.ts, memory-store.test.ts. Eight schema versions migrated in the field.",
+   "external": [
+    "node:sqlite",
+    "env HARNESS_DATA_DIR"
+   ],
+   "interface": "Db class with typed EntityTable accessors (put, get, list, remove), meta get/set, appendEvent, flush(), close(), migrate().",
+   "parameterize": "Replace the 19 table names with the new domain; keep the generic table shape. GOTCHAS: reads must flush the write queue first or tests see stale data; shut down in order (flush before close, see shutdown-order test); JSON-in-a-column means queries are by indexed ref/status/at only."
+  },
+  {
+   "id": "sqlite-migration-ladder-sidecar",
+   "name": "Sidecar SQLite with an append-only migration array",
+   "category": "database-data",
+   "paths": [
+    "server/integrations/store.ts",
+    "server/integrations/canonical.ts",
+    "server/integrations/privateFile.ts"
+   ],
+   "summary": "A second database (<dataDir>/integrations.sqlite, lazily created) whose schema is an append-only MIGRATIONS array applied by PRAGMA user_version; it refuses a file written by a newer version. Tables tool_approvals, tool_calls, api_idempotency. canonical.ts gives a stable JSON form for hashing; privateFile.ts writes 0600 files.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/integrations-store.test.ts.",
+   "external": [
+    "node:sqlite"
+   ],
+   "interface": "openStore(dir) returning typed table helpers; MIGRATIONS array; canonicalJson(value); writePrivateFile(path, data).",
+   "parameterize": "Replace table definitions. GOTCHAS: never edit a shipped migration, only append; downgrade must refuse rather than guess."
+  },
+  {
+   "id": "secret-store-and-redactor",
+   "name": "Secret store and output redactor",
+   "category": "observability-security",
+   "paths": [
+    "server/secrets.ts",
+    "server/redact.ts",
+    "electron/main.cjs"
+   ],
+   "summary": "SecretStore backed by the OS keychain through Electron safeStorage with in-memory and environment fallbacks, plus a redactor that remembers every secret value it has seen and also pattern-matches key shapes (sk-ant-, sk-, AIza, gh*_, github_pat_, xox*, shp*, hmcp_, hct_, hgw_/hak_/hhk_, whsec_, Telegram bot tokens, JWTs, fal keys, Bearer, password=). An optional personal mode also redacts emails, IPs and home-folder usernames. Used on logs, diagnostics, tool output and events.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/diagnostics.test.ts, control-audit.test.ts, terminals-secrets.test.ts, hindsight.test.ts, memory-documents-hardening.test.ts. Fixtures use fake or documented-example keys only.",
+   "external": [
+    "electron safeStorage",
+    "env HARNESS_ANTHROPIC_API_KEY, HARNESS_OPENAI_API_KEY, HARNESS_GEMINI_API_KEY, HARNESS_FAL_API_KEY, HARNESS_FREELLM_API_KEY"
+   ],
+   "interface": "secrets.ts: get/set/delete by string key (names such as connector:<id>:<name>, hosting:<target>, hindsight:apiKey) and an env-name map; redact.ts: redact(text), remember(secret), personal-mode toggle.",
+   "parameterize": "Rename env prefix and key namespaces; keep pattern list extensible per app. GOTCHAS: pattern matching alone misses unknown key shapes, so the learn-every-secret-seen behaviour is the important part; add new vendor prefixes when adding connectors."
+  },
+  {
+   "id": "ssrf-safe-net-gate",
+   "name": "SSRF-safe outbound network gate",
+   "category": "observability-security",
+   "paths": [
+    "server/net/gate.ts",
+    "server/net/cidr.ts",
+    "server/control/ssrf.ts"
+   ],
+   "summary": "The single outbound door for user-configured URLs. Resolves every A/AAAA answer, judges each with a BlockList (private, loopback, link-local, 169.254/16, 100.100.100.200 and others), connects only to the validated address through a pinned lookup so DNS rebinding cannot swap it, applies scheme, port and userinfo policy, host allow and deny lists, a redirect policy, size and time caps, and keeps an attribution log of who fetched what. control/ssrf.ts is a smaller variant for webhook callbacks.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/net-gate.test.ts (cidr), control-ssrf.test.ts, fixtures fake-dns.ts; used by connectors, MCP hub and push, each with tests. 931-line gate.ts with a documented threat model in head comments.",
+   "external": [
+    "node:dns",
+    "node:net BlockList",
+    "node:http/https"
+   ],
+   "interface": "NetGate class: fetch-like request(url, opts) returning a bounded body plus attribution; cidr.ts exports range parsing helpers; ssrf.ts exports a simpler assertPublicUrl-style check.",
+   "parameterize": "Inject the allow and deny lists and attribution sink; drop the Taskmith attribution strings. GOTCHAS: pin the connection to the validated IP but keep the Host header and SNI of the original name; re-validate on every redirect hop; enforce the body cap while streaming, not after."
+  },
+  {
+   "id": "hash-chained-audit-log",
+   "name": "Hash-chained JSONL audit log with retention",
+   "category": "observability-security",
+   "paths": [
+    "server/control/audit.ts"
+   ],
+   "summary": "Append-only audit log, one JSONL line per call, each line hash-chained to the previous; monthly files control/audit-YYYY-MM.jsonl, a head file, gzip of past months, 12-month or 50 MB retention that leaves an anchor so the chain stays verifiable.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/control-audit.test.ts.",
+   "external": [
+    "node:crypto",
+    "node:zlib"
+   ],
+   "interface": "append(entry), verify(), rotate/retain; entry holds key id, route, outcome and a redacted summary.",
+   "parameterize": "Parameterise directory and retention numbers. GOTCHAS: always redact before hashing so the log can be shared; keep the anchor when pruning or verification breaks."
+  },
+  {
+   "id": "rate-limit-and-lockout",
+   "name": "Token-bucket rate limits with sign-in lockout",
+   "category": "observability-security",
+   "paths": [
+    "server/control/limits.ts",
+    "server/integrations/api/ratelimit.ts"
+   ],
+   "summary": "Per-key token buckets (read 120/min burst 60, write 30/min burst 10; public tunnels 60/10; whole install 600/min) and an escalating lockout (ten failed sign-ins in a minute causes 60 s doubling to 15 min). The API layer emits RateLimit-Policy, RateLimit and Retry-After headers.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/control-limits.test.ts, api-problem.test.ts, api-openapi.test.ts.",
+   "external": [],
+   "interface": "bucketTake(bucket, now) style pure function taking an explicit clock; limits.ts wraps it per key and per route class.",
+   "parameterize": "Move the numeric limits into config. GOTCHAS: takes explicit now so tests need no timers; report remaining quota in headers or clients will retry blindly."
+  },
+  {
+   "id": "diagnostics-report-and-problem-ring",
+   "name": "Problem ring buffer and redacted diagnostics report",
+   "category": "observability-security",
+   "paths": [
+    "server/problems.ts",
+    "server/engine/diagnostics.ts",
+    "server/engine/diagnosticsUsage.ts",
+    "server/quiet.ts"
+   ],
+   "summary": "No telemetry by hard rule. Instead an in-memory ring of the last 200 problems (repeats counted, not duplicated) and a one-click redacted Markdown diagnostics report the user can read and send themselves.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/diagnostics.test.ts, diagnostics-usage.test.ts.",
+   "external": [],
+   "interface": "record(problem), list(), buildDiagnostics(engine) returning Markdown.",
+   "parameterize": "Swap the sections of the report for the new app's state. GOTCHAS: run the redactor over the whole report, not per section."
+  },
+  {
+   "id": "exposure-tunnel-guard",
+   "name": "Public-exposure guard for tunnels",
+   "category": "observability-security",
+   "paths": [
+    "server/control/exposure.ts",
+    "server/control/listener.ts"
+   ],
+   "summary": "Detects whether a URL is publicly exposed (a public-tunnel suffix list) and tightens limits accordingly; prints the Tailscale or Cloudflare commands instead of running them; a dedicated listener on 127.0.0.1:4319 serves only /mcp and /control/v1/*.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/control-exposure.test.ts, control-host.test.ts, control-door-hardening.test.ts.",
+   "external": [
+    "Tailscale or Cloudflare tunnels (user-run)"
+   ],
+   "interface": "classifyExposure(url) and a listener factory restricting the path set.",
+   "parameterize": "Update the tunnel suffix list. GOTCHAS: a temporal-dead-zone bug was once fixed in exposure.ts; keep module-level constants above their first use."
+  },
+  {
+   "id": "event-bus-sse-stream",
+   "name": "In-process event bus with SSE StreamHub and snapshot store",
+   "category": "realtime-sync",
+   "paths": [
+    "server/engine/bus.ts",
+    "server/http.ts",
+    "src/lib/store.ts",
+    "src/lib/api.ts"
+   ],
+   "summary": "One snapshot plus an SSE event stream: EventBus (engine/bus.ts) fans typed events out; StreamHub in server/http.ts pushes state at most once per second; the React client store (src/lib/store.ts) merges snapshot and events with equality checks to avoid re-renders.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/foundation/store.test.ts, api.test.ts, tests/shell/events-notify.test.ts, tests/runtime/control-events.test.ts.",
+   "external": [
+    "express",
+    "browser EventSource"
+   ],
+   "interface": "EventBus.emit/on; GET snapshot and GET events (SSE) routes; client store subscribe/select.",
+   "parameterize": "Replace the event type union in shared/domain.ts. GOTCHAS: cap per-second state pushes or the UI thrashes; send a fresh snapshot on reconnect."
+  },
+  {
+   "id": "api-platform-registry-openapi",
+   "name": "Declarative API platform: operation registry, OpenAPI 3.1, RFC 9457 errors, rate-limit headers",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/integrations/api/registry.ts",
+    "server/integrations/api/platform.ts",
+    "server/integrations/api/openapi.ts",
+    "server/integrations/api/problem.ts",
+    "server/integrations/api/headers.ts",
+    "server/integrations/api/docsPage.ts",
+    "server/integrations/api/catalog.ts",
+    "server/integrations/api/dto.ts",
+    "server/integrations/api/system.ts",
+    "tests/runtime/fixtures/openapi-v1.golden.json"
+   ],
+   "summary": "A public REST surface defined once as a declarative operation registry; from it come the routes, an OpenAPI 3.1 document (checked against a golden file), an offline docs page, RFC 9457 application/problem+json errors (type urn:harness:problem:*), and RateLimit-Policy / RateLimit / Retry-After headers. Keys are scoped per operation.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/api-registry.test.ts, api-openapi.test.ts, api-problem.test.ts, api-platform.test.ts, api-contract.test.ts, api-restricted-keys.test.ts; golden file tests/runtime/fixtures/openapi-v1.golden.json; tests/runtime/openapi-check.ts. Spec: docs/specs/mcp-api-both-ways.md.",
+   "external": [
+    "zod 3.25.76",
+    "express 5.2.1"
+   ],
+   "interface": "registry.ts: declare operations (id, method, path, scopes, zod input/output, handler); platform.ts mounts them; openapi.ts renders the document; problem.ts builds problem+json.",
+   "parameterize": "Replace the operation catalog (catalog.ts) and the urn prefix; keep registry, openapi generator and problem helpers. GOTCHAS: regenerate the golden file deliberately in the same commit as an API change; the token-priced tool list for MCP is derived from the same registry and has a size budget test."
+  },
+  {
+   "id": "idempotency-keys",
+   "name": "Idempotency-Key store with fingerprint check",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/integrations/api/idempotency.ts",
+    "server/integrations/store.ts"
+   ],
+   "summary": "Idempotency-Key handling persisted in api_idempotency: 24 h retention, request-fingerprint comparison, 409 while the first request is in flight, 422 when the key is reused with a different body, and an Idempotent-Replayed response header on replay.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/api-idempotency.test.ts.",
+   "external": [
+    "node:sqlite"
+   ],
+   "interface": "begin(key, fingerprint) returning proceed, replay or conflict; complete(key, response).",
+   "parameterize": "Plug in the store of the new app. GOTCHAS: fingerprint over the canonical JSON body (integrations/canonical.ts), not raw bytes."
+  },
+  {
+   "id": "api-connector-runtime",
+   "name": "API connector runtime with consent policy and templates",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/integrations/connectors/runtime.ts",
+    "server/integrations/connectors/engine.ts",
+    "server/brain/connectorPolicy.ts",
+    "server/brain/connectorRequest.ts",
+    "server/brain/connectorTemplates.ts",
+    "server/seed/connectorTemplates.ts"
+   ],
+   "summary": "User-defined connectors to outside HTTP APIs with auth kinds none, bearer, basic, header, query, oauth2_cc and oauth2_refresh. Secrets are stored as connector:<id>:<name>. Policy: GET and HEAD by default, writes and deletes need explicit consent, GraphQL risk is read from the document (mutation or not), size and rate limits, idempotency, and retry only when safe. Templates (2,289 lines) for WordPress REST (Application Passwords), Shopify Admin GraphQL, a Shopify app (client secret and refresh token), Google Analytics, Google Ads, Meta Ads and YouTube. All traffic goes through the NetGate.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/connectors.test.ts, connector-routes.test.ts, connector-templates.test.ts, connector-upload.test.ts, connector-marketing.test.ts, connector-youtube.test.ts, connector-workflows.test.ts, tests/brain/connector-policy.test.ts, connector-request.test.ts, connector-templates.test.ts. Fakes: fake-wordpress, fake-shopify, fake-youtube, fake-google, fake-meta fixtures. Never run against live vendors.",
+   "external": [
+    "ssrf-safe-net-gate",
+    "secret-store-and-redactor",
+    "vendor APIs (WordPress, Shopify, Google, Meta, YouTube)"
+   ],
+   "interface": "brain/connectorPolicy.ts: judge(request, connector) returning allow, needs-consent or deny with reason (pure); connectors/runtime.ts executes; templates are data.",
+   "parameterize": "Keep policy and runtime; swap template catalog per app. GOTCHAS: templates were verified only against fakes, so mark vendor fields unverified; OAuth refresh tokens must be written back to the secret store atomically."
+  },
+  {
+   "id": "mcp-client-hub",
+   "name": "MCP client hub with approval-by-hash, safety scan and tool selection",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/integrations/mcp/hub.ts",
+    "server/integrations/mcp/client.ts",
+    "server/integrations/mcp/wire.ts",
+    "server/integrations/mcp/catalog.ts",
+    "server/integrations/mcp/sse.ts",
+    "server/brain/mcpSafety.ts",
+    "server/brain/toolSelect.ts",
+    "server/engine/toolHost.ts"
+   ],
+   "summary": "Client for external MCP servers over stdio and HTTP/SSE speaking both the 2025 protocol family (initialize) and the 2026-07-28 era (server/discover). No-model health check, hash-based approval of every tool definition (a changed definition needs re-approval: rug-pull protection), a safety scan of tool descriptions, top-K tool selection by intent, a test console, and masked, size-capped structuredContent.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/mcp-hub.test.ts, mcp-wire.test.ts, mcp-routes.test.ts, tool-selection.test.ts, tests/brain/mcp-safety.test.ts, tool-select.test.ts, tool-planner.test.ts. Fakes: fake-mcp-http and fake-mcp-stdio fixtures.",
+   "external": [
+    "node:child_process",
+    "ssrf-safe-net-gate",
+    "secret-store-and-redactor"
+   ],
+   "interface": "hub.ts: connect, list tools, approve, call; wire.ts holds the JSON-RPC framing; mcpSafety.ts scans definitions (pure).",
+   "parameterize": "Keep as is. GOTCHAS: the hub once reopened a dropped connection and re-sent a write call, which could do the change twice (fix: reopen only for reads); structuredContent once reached the screen unmasked and unbounded."
+  },
+  {
+   "id": "mcp-server-control-surface",
+   "name": "MCP server and REST mirror for remote control",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/mcp.ts",
+    "server/control/mcpRpc.ts",
+    "server/control/tools.ts",
+    "server/control/rest.ts",
+    "server/control/plane.ts",
+    "server/control/service.ts",
+    "server/control/events.ts",
+    "server/control/routes.ts"
+   ],
+   "summary": "Exposes the app to outside agents as an MCP server (dedicated listener 127.0.0.1:4319 serving only /mcp and /control/v1/*) and as the same operations over REST. The tool list is token-priced and size-budgeted by a test; every call goes through key scopes, rate limits and the audit log; events can be subscribed.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/control-mcp.test.ts, mcp.test.ts, control-service.test.ts, control-events.test.ts, control-sdk.test.ts, control-http.ts helper.",
+   "external": [
+    "scoped-api-keys-and-grants",
+    "hash-chained-audit-log",
+    "rate-limit-and-lockout"
+   ],
+   "interface": "tools.ts: the tool catalog with zod schemas; mcpRpc.ts: JSON-RPC handler; rest.ts: mirror routes.",
+   "parameterize": "Replace the tool catalog. GOTCHAS: keep a test that fails if the tool list grows past its token budget; human-only choices must be refused for remote keys."
+  },
+  {
+   "id": "hermes-agent-link",
+   "name": "Agent-link pairing helpers (dependency-free YAML reader, safe config merge)",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/control/miniYaml.ts",
+    "server/control/hermesConfigMerge.ts",
+    "server/control/hermes.ts",
+    "server/control/hermesDetect.ts",
+    "server/control/hermesSkill.ts",
+    "server/control/hermesSnippets.ts",
+    "server/control/routesHermes.ts"
+   ],
+   "summary": "Links a local agent runtime (Hermes) to the app: detect an install, merge configuration with a backup, read-back verification and restore, write the real webhook secret, and run a negative test that forged and placeholder-signed events get 401. miniYaml.ts is a dependency-free YAML reader. The generic parts (miniYaml, config merge with backup and restore) are reusable; the rest is Hermes-specific.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/control-hermes-merge.test.ts, control-hermes-apply.test.ts, control-hermes-checks.test.ts, control-hermes-detect.test.ts, control-hermes-delivery.test.ts, control-hermes-poller.test.ts, control-hermes-probe.test.ts, control-hermes-routes.test.ts, control-hermes-skill.test.ts. Fakes: fake-hermes fixtures.",
+   "external": [
+    "env HERMES_HOME",
+    "env HERMES_BIN"
+   ],
+   "interface": "miniYaml: parse(text); hermesConfigMerge: merge(existing, patch) with backup, readback and restore.",
+   "parameterize": "Extract miniYaml and the merge-with-restore pattern into a generic 'edit another tool's config safely' module. GOTCHAS: Hermes does not expand ${VAR} in a webhook route secret and would silently accept the literal placeholder; always run a negative signature test after pairing."
+  },
+  {
+   "id": "picture-finder",
+   "name": "Picture finder across open image sources",
+   "category": "third-party-integrations",
+   "paths": [
+    "server/pictures/sources.ts",
+    "server/pictures",
+    "server/engine/pictureRefs.ts",
+    "server/brain/pictures.ts"
+   ],
+   "summary": "Finds licence-clear pictures from Wikipedia, Wikimedia Commons, Wikidata, Openverse, Simple Icons, a company's own site, and optionally Google PSE or Pexels keys, with attribution kept per image.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/pictures.test.ts, pictures-fetch.test.ts, image-attribution.test.ts, tests/brain/pictures.test.ts, real-pictures.test.ts.",
+   "external": [
+    "Wikimedia APIs",
+    "Openverse",
+    "optional Google PSE key, Pexels key"
+   ],
+   "interface": "findPictures(query, options) returning candidates with licence and attribution.",
+   "parameterize": "Make source list pluggable. GOTCHAS: all fetches pass through the NetGate; keep attribution with the file."
+  },
+  {
+   "id": "signed-webhook-push-outbox",
+   "name": "Signed outbound webhooks with disk queue, retry ladder and circuit breaker",
+   "category": "messaging-notifications",
+   "paths": [
+    "server/control/push.ts",
+    "server/control/pushQueue.ts",
+    "server/control/callbacks.ts",
+    "server/control/webapps.ts"
+   ],
+   "summary": "Outbound event push signed as Standard Webhooks (webhook-id, webhook-timestamp, webhook-signature: v1,<b64>) or Hermes V2 HMAC. On-disk queue, retry ladder 5 s, 30 s, 5 min, 30 min, 2 h with jitter, circuit breaker opening after 5 failures for 10 minutes, cap of 20 pushes a minute with burst coalescing, and callback_url jobs restricted by a callbackHosts allowlist (through the SSRF gate).",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/control-push.test.ts, control-webapps.test.ts, control-ssrf.test.ts.",
+   "external": [
+    "ssrf-safe-net-gate",
+    "node:crypto",
+    "env HARNESS_WEBHOOK_SECRET"
+   ],
+   "interface": "push.ts: enqueue(event) and a worker; pushQueue.ts: durable queue; callbacks.ts: job callback delivery.",
+   "parameterize": "Rename header prefix and secret env var; reuse as the generic outbound-webhook module. GOTCHAS: sign over the exact bytes sent; coalesce bursts or the receiver gets flooded."
+  },
+  {
+   "id": "telegram-bot-skeleton",
+   "name": "Telegram bot skeleton with one-time-code linking",
+   "category": "messaging-notifications",
+   "paths": [
+    "server/telegram.ts"
+   ],
+   "summary": "The user's own Telegram bot (token kept in the secret store). The chat is linked by a one-time code, private work is never named in messages, 60 messages per hour cap, and a /lockdown command.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/telegram.test.ts, control-telegram.test.ts.",
+   "external": [
+    "Telegram Bot API",
+    "secret-store-and-redactor"
+   ],
+   "interface": "start(botToken), link(code), send(text) with privacy filter.",
+   "parameterize": "Swap the command set and the message formatter. GOTCHAS: long-poll offset must be persisted or restarts replay updates."
+  },
+  {
+   "id": "engine-tick-dag-job-runner",
+   "name": "Tick-driven DAG job runner with restart recovery",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/engine/engine.ts",
+    "server/engine/dispatch.ts",
+    "server/engine/lifecycle.ts",
+    "server/engine/actions.ts",
+    "server/engine/execution.ts",
+    "server/engine/graph.ts",
+    "server/engine/recovery.ts",
+    "server/engine/processes.ts",
+    "server/engine/clock.ts",
+    "server/engine/state.ts",
+    "server/brain/graph.ts",
+    "server/brain/jobs.ts"
+   ],
+   "summary": "A 500 ms tick drives everything in a fixed order: quota, DAG, opportunity engine, night shift, scheduler, executions, validation and recovery, jobs, derived views. Jobs hold tasks with dependsOn edges (14 task statuses, 9 job statuses); graph steps support when, repeat (capped at 5 rounds) and pause. All time comes from an injected Clock so tests drive a ManualClock. Restart recovery: read-only tasks become retry_pending, edit tasks become waiting_user with an interrupted approval; a process sweep kills stray children from run records in <dataDir>/run/<ws>/.",
+   "coupling": "high",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/actions.test.ts, recovery.test.ts, processes.test.ts, stall.test.ts, job-action-integrity.test.ts, graph-steps.test.ts, rerun.test.ts, tests/brain/jobs.test.ts, graph.test.ts. 523 test files overall; docs/ARCHITECTURE.md describes the tick order.",
+   "external": [
+    "node:child_process"
+   ],
+   "interface": "Engine class with tick(), submitJob(), per-task executions, EventBus; Clock interface (now(), ManualClock in tests).",
+   "parameterize": "The tick skeleton, injected Clock and restart-recovery policy transfer; job and task vocabulary is domain-specific. GOTCHAS: a refine loop once produced 300 model calls in 150 ticks, so every loop needs a hard round cap; two editing steps on one folder overwrote each other (see folder lock)."
+  },
+  {
+   "id": "deterministic-explainable-scheduler",
+   "name": "Deterministic scheduler with signed ranking factors and wait-as-decision",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/brain/scheduler.ts",
+    "server/brain/constraints.ts",
+    "server/brain/folderLock.ts",
+    "server/brain/estimates.ts",
+    "server/brain/progression.ts",
+    "server/brain/planner.ts"
+   ],
+   "summary": "Pure scheduler (2,182 lines, no I/O, takes now explicitly) that ranks ready tasks by signed factors with aging and deadline pressure, enforces hard constraints (privacy, cost policy, quota, concurrency), treats 'wait' as a first-class decision with a reason and reservations, and applies per-folder editing locks (ADR-0018). Every decision is explained in plain language.",
+   "coupling": "high",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/brain/scheduler.test.ts, folder-lock.test.ts, runout-routing.test.ts, free-models.test.ts, estimate-tokens.test.ts, planner.test.ts, constraints via brain-hardening.test.ts. ADR-0001 (code decides, models only write), ADR-0018.",
+   "external": [],
+   "interface": "scheduler.ts: plan(state, now) returning start, wait and skip decisions each with a factor list; folderLock.ts: one editing step per folder.",
+   "parameterize": "The pattern (pure function, explicit now, explanation per decision, wait as a decision) transfers to any job router; the factors and provider vocabulary are domain-specific. GOTCHAS: two editing steps on one folder overwrote each other and tested a half-changed tree, hence the lock."
+  },
+  {
+   "id": "quota-buckets-and-reservations",
+   "name": "Quota buckets, confidence levels and reservations",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/brain/quota.ts",
+    "server/engine/quota.ts",
+    "server/adapters/quota",
+    "server/brain/lightRun.ts"
+   ],
+   "summary": "Models subscription and API allowances as buckets with confidence (live, high, estimated, stale, unknown), polls providers every 5 minutes (Codex via codex app-server JSON-RPC, Antigravity via agy -p /usage, Claude from the account usage feed) and lets the scheduler reserve capacity.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/brain/quota.test.ts, runout-routing.test.ts, tests/runtime/claude-quota.test.ts, claude-usage.test.ts, antigravity-quota-resets.test.ts, quota-nightshift.test.ts.",
+   "external": [
+    "Claude, Codex, Antigravity CLIs",
+    "~/.claude/.credentials.json (read by the Claude quota poller)"
+   ],
+   "interface": "brain/quota.ts: bucket math and confidence; adapters/quota/*: per-provider pollers.",
+   "parameterize": "Generalise 'bucket' to any metered resource (API credits, rate limits). GOTCHAS: quota was hidden because polling was gated on p.enabled (ADR-0016); do not poll an account the user switched off."
+  },
+  {
+   "id": "failure-classification-recovery",
+   "name": "Failure classification and retry/failover policy",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/brain/failures.ts",
+    "server/engine/errors.ts",
+    "server/brain/contextLimit.ts",
+    "server/engine/contextLimits.ts"
+   ],
+   "summary": "Maps raw provider failures into 13 ErrorClass values (AUTH_REQUIRED, QUOTA_EXHAUSTED, RATE_LIMIT, PROVIDER_UNAVAILABLE, NETWORK_ERROR, PROCESS_CRASHED, TIMEOUT, OUTPUT_INVALID, VALIDATION_FAILED, USER_INPUT_REQUIRED, CONTEXT_LIMIT, PROVIDER_CONFIG, UNKNOWN), each with a retry, failover or ask-the-user policy; a CONTEXT_LIMIT failure is remembered per provider.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/brain/failures.test.ts, context-limit.test.ts, tests/runtime/retry-avoid.test.ts.",
+   "external": [],
+   "interface": "classify(rawError) returning ErrorClass; policyFor(class) returning next action.",
+   "parameterize": "Keep the taxonomy, replace the pattern list. GOTCHAS: classification is regex over CLI output so each provider needs recorded-stream fixtures."
+  },
+  {
+   "id": "routines-and-watch-scheduler",
+   "name": "Natural-language routines and content-hash folder watcher",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/engine/routines.ts",
+    "server/brain/recurrence.ts",
+    "server/brain/dates.ts",
+    "server/brain/time.ts",
+    "server/engine/watch.ts",
+    "server/brain/routineUnread.ts",
+    "server/engine/goals.ts",
+    "server/brain/goals.ts",
+    "server/engine/housekeeping.ts",
+    "server/engine/background.ts"
+   ],
+   "summary": "Scheduling features without a cron daemon: natural-language recurrence parsing, at most 50 routines, 'runs once when back, never a burst' after a sleep; a folder watcher polled every 30 s that handles each file once by content hash, takes a file only after it has stopped changing, at most 5 per look and 20 MB each; goals with budget gates and an auto-job cap; housekeeping every 60 s.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/routines.test.ts, watch.test.ts, watch-content.test.ts, goals.test.ts, routine-unread.test.ts, tests/brain/recurrence.test.ts, goals.test.ts, routine-unread.test.ts, intake.test.ts.",
+   "external": [],
+   "interface": "recurrence.ts: parse(text) and nextRun(rule, now); watch.ts: poll(dir, seen).",
+   "parameterize": "Parameterise limits (50 routines, 30 s poll, 20 MB). GOTCHAS: the routine-unread pause suggestion needs 4 unread results before nagging; the daily prompt cycle once ran blind 5 prompts a day (150 jobs per 30 days)."
+  },
+  {
+   "id": "night-shift-window",
+   "name": "Night Shift: unattended low-priority work window",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "server/brain/nightshift.ts",
+    "server/engine/nightshift.ts",
+    "server/brain/opportunity.ts",
+    "server/engine/opportunity.ts",
+    "electron/main.cjs"
+   ],
+   "summary": "P3 and P4 work runs unattended inside a user-set window; the opportunity engine proposes background work when quota would otherwise go unused; Electron powerSaveBlocker keeps the machine awake during the window.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/quota-nightshift.test.ts, tests/brain/opportunity.test.ts, tests/pages/nightshift.test.ts.",
+   "external": [
+    "electron powerSaveBlocker"
+   ],
+   "interface": "brain/nightshift.ts: isInWindow(now, settings); opportunity.ts: propose(state, now).",
+   "parameterize": "Pattern only. GOTCHAS: gate by budget before running anything unattended."
+  },
+  {
+   "id": "subprocess-runner-and-env-stripping",
+   "name": "Safe CLI subprocess runner with env stripping and process-tree kill",
+   "category": "ai-llm",
+   "paths": [
+    "server/adapters/process.ts",
+    "server/adapters/env.ts",
+    "server/adapters/install.ts",
+    "server/adapters/types.ts"
+   ],
+   "summary": "Runs vendor CLIs without a shell, prompt on stdin, in their own process group, with killTree (taskkill /T on Windows). providerEnvironment() strips *_API_KEY, cloud and AWS credentials, ELECTRON_RUN_AS_NODE and CLAUDECODE so a subscription CLI never silently bills an API key and nested sessions start. Command resolution honours PATHEXT first on Windows and runs npm shims via node.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/adapters.test.ts, adapters-hardening.test.ts, command-resolution-windows.test.ts, cursor-cli.test.ts, antigravity-cli.test.ts, terminals-windows-kill.test.ts, install.test.ts. ADR-0003.",
+   "external": [
+    "node:child_process",
+    "env CLAUDECODE, ELECTRON_RUN_AS_NODE (stripped)"
+   ],
+   "interface": "process.ts: run(command, args, stdin, options) with timeout and killTree; env.ts: providerEnvironment(base); types.ts: Adapter interface.",
+   "parameterize": "Keep intact; make the stripped-env list configurable. GOTCHAS: whichAll() checked extensionless files first, so resolveCommand('codex') read a #!/bin/sh shim and failed with ENOENT spawn /bin/sh (fix: PATHEXT first, find the package bin, run via node); a Finder-launched macOS app has no shell-profile PATH; nested Claude Code refuses to start unless CLAUDECODE is removed."
+  },
+  {
+   "id": "llm-provider-adapters",
+   "name": "Provider adapters: CLIs, local models and paid APIs behind one interface",
+   "category": "ai-llm",
+   "paths": [
+    "server/adapters/claude.ts",
+    "server/adapters/codex.ts",
+    "server/adapters/antigravity.ts",
+    "server/adapters/cursor.ts",
+    "server/adapters/ollama.ts",
+    "server/adapters/anthropic-api.ts",
+    "server/adapters/openai-api.ts",
+    "server/adapters/gemini-api.ts",
+    "server/adapters/freellm.ts",
+    "server/adapters/api.ts",
+    "server/adapters/models.ts",
+    "server/adapters/simulated.ts",
+    "server/adapters/simulated",
+    "server/engine/providers.ts",
+    "server/engine/settle.ts"
+   ],
+   "summary": "One Adapter interface over Claude Code (--setting-sources user --strict-mcp-config), Codex, Antigravity agy (stream-json), Cursor, Ollama (127.0.0.1:11434), Anthropic and OpenAI APIs (SSE in adapters/api.ts), Gemini API, and a FreeLLM gateway, plus a simulated adapter family that powers the demo workspace. Provider enable gating (ADR-0016): switch on a signed-in CLI once (settled list in meta), never switch on paid APIs by discovery, respect a user's off switch.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/adapters.test.ts, antigravity-cli.test.ts, cursor-cli.test.ts, claude-tools.test.ts, provider-settle.test.ts, provider-first-find.test.ts, local-cli.test.ts, model-refresh.test.ts; recorded streams under tests/runtime/fixtures (agy, claude, codex jsonl; ollama-chat.ndjson; anthropic-sse.txt; openai-sse.txt). Never tested against live providers.",
+   "external": [
+    "Claude Code, Codex, agy, Cursor CLIs",
+    "Anthropic, OpenAI, Gemini APIs",
+    "env HARNESS_ANTHROPIC_API_KEY, HARNESS_OPENAI_API_KEY, HARNESS_GEMINI_API_KEY, HARNESS_FREELLM_API_KEY"
+   ],
+   "interface": "types.ts Adapter: capabilities, run(task, prompt, ctx) streaming events, quota(), health().",
+   "parameterize": "Reuse the Adapter interface, SSE parser and recorded-stream test approach for any multi-provider app; vendor flags drift quickly. GOTCHAS: agy headless: async image-generator subagents never resolve at stdin EOF, so forbid async subagents and require scripted rendering; passing --dangerously-skip-permissions on every agy run let read-only steps run commands (ADR-0017: pass only when the step may edit and --help lists the flag)."
+  },
+  {
+   "id": "validation-verification-pipeline",
+   "name": "Three-stage output validation with discipline checks and auto-repair",
+   "category": "ai-llm",
+   "paths": [
+    "server/brain/validation.ts",
+    "server/brain/discipline.ts",
+    "server/engine/discipline.ts",
+    "server/brain/autoRepair.ts",
+    "server/brain/refine.ts",
+    "server/engine/refine.ts",
+    "server/engine/duel.ts",
+    "server/brain/blame.ts"
+   ],
+   "summary": "Every model output passes structural checks, then deterministic checks (allow-listed test command with output parsing for 8 test runners), then a semantic critic on a different provider. Discipline checks demand evidence, claims and red/green. autoRepair fixes mechanical slips in code (missing viewport tag, trailing JSON commas, unclosed fence) instead of re-asking, kept only if the structural checks then pass. Refine loops are bounded to 5 rounds; duel and council compare providers; blame and credit go only to maker steps (retract-before-recount).",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/brain/validation.test.ts, discipline.test.ts, auto-repair.test.ts, refine.test.ts, blame.test.ts, tests/runtime/critic.test.ts, auto-repair.test.ts, refine.test.ts, duel.test.ts, council.test.ts, verdict-blame.test.ts.",
+   "external": [],
+   "interface": "validate(output, rules) returning structured findings; autoRepair(text, kind) returning text or null; refine(state) returning next step with a hard cap.",
+   "parameterize": "Keep the staged design; swap the check catalogue. GOTCHAS: the Accept/Reject click blamed every step and a changed verdict was counted twice (fix: makerTaskIds, retract-before-recount); skip the critic on change lists or the loop runs away."
+  },
+  {
+   "id": "usage-ledger-metering",
+   "name": "Usage ledger with metered adapter choke point and background budget gate",
+   "category": "ai-llm",
+   "paths": [
+    "server/engine/ledger.ts",
+    "server/engine/bgBudget.ts",
+    "server/brain/usage.ts",
+    "server/engine/currency.ts",
+    "server/engine/diagnosticsUsage.ts"
+   ],
+   "summary": "A Proxy-metered adapter choke point records one UsageRecord per model call (tokens, cost, outcome); 90 days of rows with a durable daily rollup; 'saved' counters that distinguish modelled from measured savings; a background-AI budget gate stops unattended spend.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/ledger.test.ts, ledger-critic.test.ts, ledger-outcomes.test.ts, savings.test.ts, usage-parsing.test.ts, usage-route.test.ts, background-budget.test.ts, background-spend.test.ts, background-strikes.test.ts, failed-cost.test.ts, tests/brain/usage.test.ts.",
+   "external": [],
+   "interface": "ledger.ts: wrap(adapter) returning a metered adapter; record(usage); rollup(day); bgBudget.ts: allow(kind, now).",
+   "parameterize": "Reusable in any app that calls LLMs; rename vocab. GOTCHAS: meter at one choke point so no call escapes; failed calls still cost."
+  },
+  {
+   "id": "token-economy-rules",
+   "name": "Prompt economy rules (by-need prompts, middle-cut truncation, light runs)",
+   "category": "ai-llm",
+   "paths": [
+    "server/brain/assemble.ts",
+    "server/brain/upstreamView.ts",
+    "server/brain/lightRun.ts",
+    "server/brain/estimates.ts",
+    "server/brain/text.ts",
+    "server/brain/instructionParts.ts",
+    "scripts/audit-tokens.ts",
+    "scripts/audit-prompts.ts",
+    "scripts/audit-upstream.ts"
+   ],
+   "summary": "A set of measured rules for cutting model cost: prompt only what a step needs, upstream views instead of raw outputs, cut from the middle (fitMiddle) rather than the end, remember context limits per provider, lightRun (Haiku, no tools) for housekeeping, token estimates learned from reported usage, unchanged-work gates. Each rule is backed by an audit script and a change record with numbers.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/upstream-view.test.ts, tests/brain/upstream-view.test.ts, light-run.test.ts, skill-prompt-size.test.ts, estimate-tokens.test.ts, context-limit.test.ts. Change records in docs/changes/P3-light-housekeeping.md, P1-ledger-r2.md and others.",
+   "external": [],
+   "interface": "assemble.ts builds prompts from named parts with budgets; fitMiddle(text, budget).",
+   "parameterize": "Reusable as a prompt-assembly library. GOTCHAS: truncating the end of a prompt lost the conclusions; housekeeping calls had run on the full model with full tools."
+  },
+  {
+   "id": "bm25-memory-layer",
+   "name": "BM25 memory with privacy gate, relevance floor and human-accepted proposals",
+   "category": "ai-llm",
+   "paths": [
+    "server/brain/memory.ts",
+    "server/brain/memoryIndex.ts",
+    "server/brain/memoryMeaning.ts",
+    "server/engine/memory.ts",
+    "server/engine/memoryRecall.ts",
+    "server/engine/memoryDocs.ts",
+    "server/engine/memoryTidy.ts",
+    "server/engine/hindsight.ts"
+   ],
+   "summary": "Long-term memory ranked by words (BM25) plus freshness, use count and what became of the work; optional by-meaning matching with a local Ollama embedding model (ADR-0013), never a hosted service. Features: BM25 search, a privacy gate (standard, sensitive, local_only), a relevance floor (2 shared stems, or a title hit, or a brand/constraint note), a weak_match skip reason, an extracted-notes parser that treats model output as untrusted, proposals a human accepts, 180-day expiry, document memory, and an optional external Hindsight (vectorize.io) bank bounded to 6 s, best effort, standard privacy only.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "TESTS: tests/brain/memory.test.ts, memory-index.test.ts, memory-meaning.test.ts, tests/runtime/memory-store.test.ts, memory-tidy.test.ts, memory-documents.test.ts, memory-learning.test.ts, hindsight.test.ts, memory-prompts.test.ts. docs/changes/P2-memory-relevance-floor.md records the relevance fix.",
+   "external": [
+    "Hindsight API (optional)",
+    "secret key hindsight:apiKey",
+    "Ollama embedding model (optional, local)"
+   ],
+   "interface": "recall(query, memories, now) with floor; extract(output) returning proposals; Hindsight client with timeout.",
+   "parameterize": "Reusable as is for any agent app. GOTCHAS: injecting a note on one shared word (the Answer shape note on every question) needed the relevance floor and no scaffold text in the query (-35% memory characters)."
+  },
+  {
+   "id": "skills-library-and-safety-scan",
+   "name": "SKILL.md skills library with versioned safety scan",
+   "category": "ai-llm",
+   "paths": [
+    "server/brain/skills.ts",
+    "server/brain/skillSafety.ts",
+    "server/brain/skillIndex.ts",
+    "server/brain/skillSense.ts",
+    "server/brain/skillAudit.ts",
+    "server/engine/skills.ts",
+    "server/engine/skillSafety.ts",
+    "server/engine/projectSkills.ts",
+    "scripts/evals/skills.mts"
+   ],
+   "summary": "Skills in the SKILL.md format, installable from a GitHub repo with duplicate detection, scanned by a versioned rule set (SAFETY_RULES_VERSION = 1) before use, indexed for relevance, with an eval script for skill quality and a 4 MB body limit.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/skills.test.ts, skills-github.test.ts, skill-improve.test.ts, skill-review.test.ts, skill-sense.test.ts, skills-scale.test.ts, tests/brain/skill-safety.test.ts, skill-hooking.test.ts, skill-scale.test.ts.",
+   "external": [
+    "GitHub (repo install)"
+   ],
+   "interface": "skillSafety.ts: scan(skill) returning findings; engine/skills.ts: install, list, apply.",
+   "parameterize": "Make the rule list pluggable. GOTCHAS: bump SAFETY_RULES_VERSION to force a re-scan of installed skills."
+  },
+  {
+   "id": "prompt-library-evidence-loop",
+   "name": "Prompt library with an evidence-gated review loop",
+   "category": "ai-llm",
+   "paths": [
+    "server/engine/prompts.ts",
+    "server/brain/promptEvidence.ts",
+    "server/seed",
+    "scripts/audit-prompts.ts"
+   ],
+   "summary": "A prompt library with a daily review cycle that is evidence-gated: hasFreshEvidence and promptEvidenceHash mean the same evidence is never reviewed twice. The seed corpora (server/seed/prompts*.ts) are large but their provenance was not verified.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/prompts.test.ts, prompts-awesome.test.ts, prompts-sources.test.ts, prompt-evidence.test.ts, tests/brain/prompt-evidence.test.ts, prompt-rules.test.ts.",
+   "external": [],
+   "interface": "promptEvidenceHash(evidence), hasFreshEvidence(prompt, now).",
+   "parameterize": "Reuse the evidence-hash gate for any recurring background job; do not ship the seed corpora without checking licences. GOTCHAS: the cycle once sent 5 prompts a day to background jobs blindly (150 jobs per 30 days)."
+  },
+  {
+   "id": "needs-you-approvals-inbox",
+   "name": "Needs You approvals inbox (human gates)",
+   "category": "ai-llm",
+   "paths": [
+    "server/engine/approvals.ts",
+    "server/engine/questions.ts",
+    "server/brain/ask.ts"
+   ],
+   "summary": "A single inbox of items needing a human: paid_overflow, auth, clarify, failure, gate and interrupted. Each approval has options, a deadline behaviour and an audit trail; remote keys can only give advisory suggestions on human-only choices.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/needs-you.test.ts, ask-first.test.ts, ask-midjob.test.ts, tests/brain/ask-first.test.ts, questions-split.test.ts.",
+   "external": [],
+   "interface": "createApproval(kind, options), resolve(id, choice, actor).",
+   "parameterize": "Reusable as a generic human-in-the-loop queue. GOTCHAS: answer_question once approved paid overflow without a human; use the grant matrix."
+  },
+  {
+   "id": "deterministic-tool-steps",
+   "name": "Deterministic tool steps with {{steps.x.json}} templating",
+   "category": "ai-llm",
+   "paths": [
+    "server/brain/toolStep.ts",
+    "server/brain/template.ts",
+    "server/engine/toolHost.ts",
+    "server/engine/plugins.ts",
+    "server/brain/plugins.ts",
+    "server/brain/workflows.ts",
+    "server/engine/workflows.ts"
+   ],
+   "summary": "Workflow steps that call an MCP tool or connector directly with no model in between, with {{steps.<id>.json...}} templating over earlier outputs, risk read from the tool definition, and consent gates.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/tool-steps.test.ts, connector-workflows.test.ts, workflows.test.ts, workflow-draft.test.ts, tests/brain/template.test.ts, step-reads.test.ts.",
+   "external": [
+    "mcp-client-hub",
+    "api-connector-runtime"
+   ],
+   "interface": "template.ts: render(template, context); toolStep.ts: plan and policy.",
+   "parameterize": "Reusable for any pipeline with scripted steps. GOTCHAS: a write step must never be auto-retried after a dropped connection."
+  },
+  {
+   "id": "image-video-generation-engines",
+   "name": "Image and video generation engines",
+   "category": "ai-llm",
+   "paths": [
+    "server/adapters/gemini-api.ts",
+    "server/adapters/fal-images.ts",
+    "server/adapters/comfyui.ts",
+    "server/engine/videogen.ts",
+    "server/engine/comfy.ts",
+    "server/brain/falImages.ts",
+    "server/brain/video.ts",
+    "server/brain/remotionExport.ts"
+   ],
+   "summary": "Image generation (Gemini Imagen 3 predict and Nano Banana, fal.ai queue, ComfyUI) and video generation (fal.ai models including Seedance, Kling, Veo, Wan, Luma Ray 2, Minimax Hailuo; Veo and Sora via videogen.ts) with cost tracking, plus Remotion project export.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/gemini-images.test.ts, fal-images.test.ts, comfy.test.ts, native-video.test.ts, video-jobs.test.ts, video-composed.test.ts, remotion-project.test.ts, media-spend.test.ts.",
+   "external": [
+    "fal.ai",
+    "Gemini API",
+    "ComfyUI",
+    "env HARNESS_FAL_API_KEY"
+   ],
+   "interface": "adapter run() with kind image or video; FAL_MODELS map.",
+   "parameterize": "Model lists drift quickly. GOTCHAS: media calls are expensive, route through ledger and cost gate."
+  },
+  {
+   "id": "bm25-search-index",
+   "name": "BM25 text search index",
+   "category": "search-filtering",
+   "paths": [
+    "server/engine/search.ts",
+    "server/brain/memoryIndex.ts"
+   ],
+   "summary": "Small dependency-free BM25 search (153 lines) used for command search and memory.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/search.test.ts, tests/brain/memory-index.test.ts.",
+   "external": [],
+   "interface": "index(docs), search(query, k).",
+   "parameterize": "Tokeniser and stemmer language settings. GOTCHAS: words only; by-meaning matching is a separate optional local-model layer (ADR-0013)."
+  },
+  {
+   "id": "typed-api-contract-and-client",
+   "name": "Typed route table shared by server and client with zod validation",
+   "category": "forms-validation",
+   "paths": [
+    "shared/api.ts",
+    "server/schemas.ts",
+    "server/control/schemas.ts",
+    "src/lib/api.ts",
+    "shared/domain.ts"
+   ],
+   "summary": "shared/api.ts (1,710 lines) holds a ROUTES table and request and response types used by both the Express server and the React client; server/schemas.ts validates every body with zod; shared/domain.ts (3,147 lines, 163 exported types) is the vocabulary.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/foundation/api.test.ts, tests/runtime/api-contract.test.ts, http.test.ts.",
+   "external": [
+    "zod 3.25.76"
+   ],
+   "interface": "ROUTES map from route id to method, path, schema; typed fetch wrapper in src/lib/api.ts.",
+   "parameterize": "Keep the pattern, replace the route set. GOTCHAS: one file imports zod/v4 while the rest use zod 3."
+  },
+  {
+   "id": "nl-date-and-recurrence-parser",
+   "name": "Natural-language date, time and recurrence parser",
+   "category": "forms-validation",
+   "paths": [
+    "server/brain/dates.ts",
+    "server/brain/time.ts",
+    "server/brain/recurrence.ts"
+   ],
+   "summary": "Pure parsing of 'every weekday at 9', 'tomorrow noon' and similar into rules and instants with an injected now and TZ handling; no dependency.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "TESTS: tests/brain/recurrence.test.ts, intake.test.ts, brain-hardening.test.ts.",
+   "external": [],
+   "interface": "parseRecurrence(text), nextRun(rule, now), parseDate(text, now).",
+   "parameterize": "Add locales. GOTCHAS: tests run with TZ=UTC."
+  },
+  {
+   "id": "results-folder-outbox-and-event-archive",
+   "name": "Results folder outbox and event archive",
+   "category": "storage-media",
+   "paths": [
+    "server/engine/outbox.ts",
+    "server/engine/files.ts",
+    "server/engine/artifacts.ts",
+    "server/engine/attachments.ts",
+    "server/engine/officeText.ts"
+   ],
+   "summary": "Artifact and log file store: artifact bodies as files under <dataDir>/artifacts/<ws>/<id>.<ext>, size-capped append-buffered logs under logs/<ws>/<taskId>.log, attachments stored as attachments/<id>/<name> plus meta.json, and an outbox that also copies each delivered result into a user-chosen folder (OneDrive, Dropbox, Drive sync) without ever failing the job. officeText.ts reads text out of .docx/.xlsx/.pptx with a hand-rolled zip reader on node:zlib and hard caps.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/results-folder.test.ts, attachments.test.ts, office-text.test.ts, thumbs-lifecycle.test.ts.",
+   "external": [
+    "node:zlib",
+    "node:fs"
+   ],
+   "interface": "files.ts: write/read artifact body, appendLog; outbox.ts: deliver(artifact); attachments.ts: store(upload) returning an Attachment; officeText(buffer, ext) returning bounded text or null.",
+   "parameterize": "Rename directory layout constants. GOTCHAS: log writes are buffered and capped so a long-lived workspace never grows unbounded; an outbox failure is reported once as an event and swallowed by design."
+  },
+  {
+   "id": "electron-offscreen-pdf-video-renderer",
+   "name": "Electron offscreen renderer for PDF and video",
+   "category": "documents-pdf-export",
+   "paths": [
+    "electron/main.cjs",
+    "server/engine/renderDoc.ts",
+    "server/brain/renderDoc.ts",
+    "server/engine/designRender.ts"
+   ],
+   "summary": "Hidden BrowserWindows with JavaScript disabled and network-denying sessions render HTML to PDF and frames to video.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/design-render.test.ts, studio-pptx-render.test.ts, tests/brain/reportPrintFixes.test.ts.",
+   "external": [
+    "electron"
+   ],
+   "interface": "renderPdf(html), renderVideo(frames).",
+   "parameterize": "Keep. GOTCHAS: PDF table breaking left an empty bordered strip until the outline was drawn on the cells and not on an overflow:hidden box."
+  },
+  {
+   "id": "report-studio-pdf-pptx-export",
+   "name": "Report and deck studio (PDF, PPTX export)",
+   "category": "documents-pdf-export",
+   "paths": [
+    "server/report",
+    "server/report/studio",
+    "server/engine/reportStudio.ts",
+    "shared/pptx.ts",
+    "shared/deck.ts",
+    "shared/deckChecks.ts",
+    "shared/report.ts",
+    "shared/studio.ts"
+   ],
+   "summary": "Deterministic report and deck builder with layouts, charts, fonts, QA checks and PPTX export (pptxgenjs 4.0.1) and PDF via the offscreen renderer; about 37k lines in server/report. Read only at the head level.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "evidence": "TESTS: tests/brain/report*.test.ts, deck.test.ts, studio*.test.ts (about 40 studio files), tests/runtime/report.test.ts, studio-api.test.ts, studio-oracle.test.ts, studio-html-oracle.test.ts.",
+   "external": [
+    "pptxgenjs 4.0.1",
+    "@resvg/resvg-wasm 2.6.2",
+    "fontkit 2.0.4"
+   ],
+   "interface": "buildReport(spec) returning html and optional pptx.",
+   "parameterize": "Domain-heavy; extract the layout and QA engine only. GOTCHAS: not read in depth."
+  },
+  {
+   "id": "static-site-compiler",
+   "name": "Static site compiler and QA",
+   "category": "content-seo-marketing",
+   "paths": [
+    "server/site",
+    "server/brain/site",
+    "shared/site.ts",
+    "shared/siteOps.ts",
+    "shared/siteSections.ts",
+    "server/engine/siteJob.ts",
+    "server/engine/siteFiles.ts",
+    "tests/site"
+   ],
+   "summary": "Compiles a plan of sections and personalities into a static website with QA checks, merge and edit operations; about 26k lines plus 1,205 tests and 85 golden files. Intent detection was tuned from 51 of 204 false positives to 0 of 204.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 2,
+   "effort": "L",
+   "evidence": "TESTS: tests/site (1,205 declarations), tests/runtime/site-*.test.ts, tests/brain/site-*.test.ts, golden files in tests/site/golden.",
+   "external": [],
+   "interface": "compileSite(plan) returning files.",
+   "parameterize": "Domain-specific; consider for the content-seo lens. GOTCHAS: golden files must be regenerated deliberately."
+  },
+  {
+   "id": "electron-secure-shell",
+   "name": "Hardened Electron shell with embedded server",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "electron/main.cjs",
+    "electron/preload.cjs",
+    "electron/platform.cjs",
+    "server/index.ts",
+    "package.json"
+   ],
+   "summary": "Electron main embeds startServer() on a random loopback port, with a preload bridge exposing exactly openPath, pickFolder, platform and saveFile; electron-builder fuses (runAsNode false, asar integrity, onlyLoadAppFromAsar); Chromium spellchecker disabled on session-created; offline-capable CSP; powerSaveBlocker; safeStorage for secrets.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/shell/electron-main.test.ts, desktop-platform.test.ts; scripts/desktop-smoke.cjs launches the packaged app under xvfb and fails on any request that leaves 127.0.0.1 or any change to the bridge surface.",
+   "external": [
+    "electron 44.4.5",
+    "electron-builder 26.15.3",
+    "env HARNESS_EMBEDDED, HARNESS_USER_DATA, HARNESS_STATIC_DIR"
+   ],
+   "interface": "main.cjs: createWindow, startServer wiring; preload.cjs: contextBridge API; platform.cjs: OS helpers.",
+   "parameterize": "Parameterise app id (dev.harness.desktop), port, window options. GOTCHAS: Chromium's spellchecker silently downloads a dictionary from Google (caught only by the offline smoke test); Finder-launched macOS apps lack shell PATH."
+  },
+  {
+   "id": "pty-terminal-signin",
+   "name": "In-app PTY terminal for CLI sign-in",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "server/terminals.ts",
+    "server/adapters/install.ts",
+    "server/brain/signIn.ts"
+   ],
+   "summary": "Embedded xterm.js terminals backed by node-pty (optional) used to let the user sign in to provider CLIs inside the app, with secret masking and Windows tree-kill.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/terminals-secrets.test.ts, terminals-windows-kill.test.ts, install.test.ts, claude-signin-steady.test.ts, tests/brain/sign-in.test.ts.",
+   "external": [
+    "node-pty 1.1.0 (optional)",
+    "@xterm/xterm 6"
+   ],
+   "interface": "open(command), write, resize, kill.",
+   "parameterize": "Make the command allow-list configurable. GOTCHAS: macOS arm64 needs prebuild and spawn-helper chmod 755."
+  },
+  {
+   "id": "renderer-lib-routes-shortcuts-store",
+   "name": "Renderer lib: router, shortcuts, desktop bridge, store",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "src/lib/store.ts",
+    "src/lib/routes.ts",
+    "src/lib/shortcuts.ts",
+    "src/lib/desktop.ts",
+    "src/lib/api.ts",
+    "src/lib/format.ts",
+    "src/lib/theme.ts"
+   ],
+   "summary": "A small non-framework client toolkit: hash-route table, keyboard shortcut registry, desktop bridge wrapper, snapshot store with selectors, formatters and a theme switcher (dark default, light via data-theme).",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: tests/foundation/store.test.ts, routes-shortcuts.test.ts, routes-memory.test.ts, format.test.ts, selectors-ui.test.ts, api.test.ts.",
+   "external": [
+    "react 19.3.0",
+    "vite 6.4.3"
+   ],
+   "interface": "routes.ts: route table and match; shortcuts.ts: register(keys, handler).",
+   "parameterize": "Swap route list. GOTCHAS: none recorded."
+  },
+  {
+   "id": "hosting-publish-vercel-railway",
+   "name": "One-click publish to Vercel and Railway",
+   "category": "devops-deploy",
+   "paths": [
+    "server/engine/hosting.ts",
+    "server/engine/siteApi.ts"
+   ],
+   "summary": "Publishes a generated static site to Vercel (REST v13) or Railway using a token kept as hosting:<target> in the secret store; Railway has a 90,000 base64-character limit handled in code.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/hosting.test.ts, site-publish.test.ts. Only exercised against fakes.",
+   "external": [
+    "Vercel REST v13",
+    "Railway API",
+    "secret key hosting:<target>"
+   ],
+   "interface": "publish(target, files) returning URL or error.",
+   "parameterize": "Add a target per provider. GOTCHAS: Railway payload limit; tokens must not appear in problem reports."
+  },
+  {
+   "id": "installer-ci-pipeline",
+   "name": "Installer CI/CD: verify workflow, Windows and macOS installers, Release publishing",
+   "category": "devops-deploy",
+   "paths": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/windows-installer.yml",
+    ".github/workflows/macos-installer.yml",
+    "package.json",
+    ".gitattributes",
+    "docs/decisions/0019-apple-silicon-installers-are-built-and-tested-on-macos.md"
+   ],
+   "summary": "Verify Taskmith CI (format check, Playwright install, tests, build, e2e, e2e:aha, Electron smoke under xvfb with chrome-sandbox setuid); installer workflows build NSIS (unsigned, one-click, per-user) and macOS arm64 DMG and ZIP on a macos-15 runner (ad-hoc signed unless MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID are set) and publish to an installer-<branch> GitHub Release.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: the workflows are the tests. Documented in ADR-0019 and docs/TESTING.md.",
+   "external": [
+    "GitHub Actions",
+    "electron-builder",
+    "git-lfs",
+    "secrets MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (names only)"
+   ],
+   "interface": "npm run dist scripts; workflow_dispatch triggers.",
+   "parameterize": "Parameterise app name and branch naming. GOTCHAS: Actions artifact quota filled up so installers go to a Release; a DMG can only be built and tested on a macOS runner; installers/Taskmith-Setup.exe is a git-LFS pointer."
+  },
+  {
+   "id": "e2e-playwright-golden-path-harness",
+   "name": "Playwright golden-path e2e with console and network guards",
+   "category": "testing-qa",
+   "paths": [
+    "scripts/e2e.mjs",
+    "scripts/aha.mjs",
+    "scripts/service-auth.mjs",
+    "scripts/perf.mjs"
+   ],
+   "summary": "scripts/e2e.mjs (1,052 lines) drives golden paths and fails on any console error or off-loopback request; aha.mjs replays the PRD section 63 audit-by-morning flow; service-auth.mjs checks the door; perf.mjs measures.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "TESTS: run in CI as e2e and e2e:aha.",
+   "external": [
+    "playwright 1.56.1",
+    "env E2E_*, PERF_*"
+   ],
+   "interface": "npm run e2e, npm run e2e:aha.",
+   "parameterize": "Replace the paths driven. GOTCHAS: none recorded."
+  },
+  {
+   "id": "desktop-offline-smoke-test",
+   "name": "Packaged-app offline smoke test",
+   "category": "testing-qa",
+   "paths": [
+    "scripts/desktop-smoke.cjs"
+   ],
+   "summary": "Launches the real Electron app under xvfb, fails if any request leaves 127.0.0.1 and verifies the preload bridge exposes exactly the four expected functions.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "TESTS: it is the test, run in CI.",
+   "external": [
+    "env HARNESS_SMOKE*"
+   ],
+   "interface": "node scripts/desktop-smoke.cjs.",
+   "parameterize": "Rename bridge function list. GOTCHAS: caught the Google spellchecker dictionary download."
+  },
+  {
+   "id": "test-infra-fixtures-and-cleanup",
+   "name": "Test infrastructure: ManualClock, temp cleanup, fake services",
+   "category": "testing-qa",
+   "paths": [
+    "tests/tmp-cleanup.ts",
+    "tests/runtime/helpers.ts",
+    "tests/brain/fixtures.ts",
+    "tests/runtime/fixtures",
+    "tests/runtime/control-fixture.ts"
+   ],
+   "summary": "node:test via tsx with a preload that deletes mkdtemp folders at process end (the suite once filled a disk with tens of thousands), a ManualClock, tempDir helper, fake long-running adapter, a fixed NOW, and a family of fake services (dns, api, mcp http and stdio, wordpress, shopify, youtube, google, meta, hermes) plus recorded CLI streams and an OpenAPI golden.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "evidence": "TESTS: tests/foundation/tmp-cleanup.test.ts; the harness runs 523 test files (about 7,554 declarations).",
+   "external": [
+    "node:test",
+    "tsx 4.23.15"
+   ],
+   "interface": "npm test runs tsx --import ./tests/tmp-cleanup.ts --test 'tests/**/*.test.ts'.",
+   "parameterize": "Lift tmp-cleanup.ts and helpers into a Foundry test kit. GOTCHAS: a failing run keeps its folders; Windows temp-dir lock cleanup needed a fix."
+  },
+  {
+   "id": "simulated-provider-demo-workspace",
+   "name": "Simulated providers and demo workspace",
+   "category": "testing-qa",
+   "paths": [
+    "server/adapters/simulated.ts",
+    "server/adapters/simulated",
+    "server/engine/demo.ts",
+    "server/seed"
+   ],
+   "summary": "A simulated adapter family and seeded demo workspace so the product can be shown and tested end to end with a frozen clock and no real provider.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/runtime/demo-flow.test.ts, demo-switch.test.ts, demo-filler.test.ts, simulated-pictures.test.ts.",
+   "external": [],
+   "interface": "demo engine creation with seed data.",
+   "parameterize": "Pattern only. GOTCHAS: demo and local must be isolated."
+  },
+  {
+   "id": "agent-protocol-files-kit",
+   "name": "Agent protocol files kit (CLAUDE.md, AGENTS.md, A.N.T. constitution, phase memory files)",
+   "category": "dev-process-agents",
+   "paths": [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "gemini.md",
+    "task_plan.md",
+    "findings.md",
+    "progress.md",
+    "architecture/SOP_SERVER_CORE.md",
+    "architecture/SOP_DESKTOP_SHELL.md"
+   ],
+   "summary": "A set of repo-root files that steer coding agents: identical CLAUDE.md and AGENTS.md (read ARCHITECTURE and PRD first, follow ADRs, code decides and models only write, MADR 4.0, every behaviour change has a test, never commit secrets), a project constitution (A.N.T. 3-layer protocol, non-negotiables, core schema), phase checklists and SOPs.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "In use across phases 0 to 12 per progress.md.",
+   "external": [],
+   "interface": "Markdown conventions only.",
+   "parameterize": "Replace project names and rules. GOTCHAS: findings.md here contains personal data and a local path; do not copy it."
+  },
+  {
+   "id": "adr-decision-records",
+   "name": "ADR tooling and MADR 4.0 records",
+   "category": "dev-process-agents",
+   "paths": [
+    "docs/decisions",
+    "shared/adr.ts",
+    "server/brain/adr.ts",
+    "server/engine/adr.ts",
+    "server/engine/adrFiles.ts"
+   ],
+   "summary": "MADR 4.0 decision records 0001 to 0019, each with a Confirmation section naming tests, plus code that lists and reads them in-app.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "TESTS: tests/runtime/adr.test.ts, tests/brain/adr.test.ts, adr-docs.test.ts.",
+   "external": [],
+   "interface": "listAdrs(dir), parseAdr(text).",
+   "parameterize": "Copy the template. GOTCHAS: none recorded."
+  },
+  {
+   "id": "change-record-and-spec-templates",
+   "name": "Change records, specs and architecture ownership table",
+   "category": "dev-process-agents",
+   "paths": [
+    "docs/changes",
+    "docs/specs",
+    "docs/research",
+    "docs/ARCHITECTURE.md",
+    "docs/TESTING.md"
+   ],
+   "summary": "Per-work-package change records (The problem, What changed, Measured, Tests, Not done), research specs with verified/docs/inferred labels, a file-ownership table for parallel agents and a verification checklist, and honest 'current boundaries' sections.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "About 8.5k lines under docs/changes. Some counts in README and TESTING.md are stale.",
+   "external": [],
+   "interface": "Markdown templates.",
+   "parameterize": "Copy templates. GOTCHAS: docs drift (README says about 930 tests, actual about 7,554)."
+  },
+  {
+   "id": "agent-checkpoint-script",
+   "name": "Agent checkpoint commit script",
+   "category": "dev-process-agents",
+   "paths": [
+    "scripts/checkpoint.sh"
+   ],
+   "summary": "Commits only the given paths, retries on index.lock and push races.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "None beyond use.",
+   "external": [],
+   "interface": "scripts/checkpoint.sh <message> <paths...>",
+   "parameterize": "Remove the hard-coded trailer containing a session URL and model name. GOTCHAS: do not copy trailer as is."
+  },
+  {
+   "id": "spec-driven-pipeline",
+   "name": "Spec-driven development pipeline",
+   "category": "dev-process-agents",
+   "paths": [
+    "server/brain/specdriven.ts",
+    "server/engine/specFiles.ts",
+    "shared/dev.ts"
+   ],
+   "summary": "Pure decisions for spec-first requests (specify, clarify, plan, tasks, analyze under a constitution) with a consistency check: every rule has a task, every task serves a rule, sections present, no [needs answer] left.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "TESTS: tests/brain/specdriven.test.ts, tests/runtime/spec-driven.test.ts.",
+   "external": [],
+   "interface": "specdriven.ts: plan and analyze functions (pure).",
+   "parameterize": "Rename. GOTCHAS: none recorded."
+  },
+  {
+   "id": "creative-direction-engine",
+   "name": "Creative direction engine (design and brand)",
+   "category": "domain-vertical",
+   "paths": [
+    "server/brain/creative",
+    "server/engine/creative",
+    "shared/creative.ts",
+    "server/brain/brand.ts",
+    "server/engine/brand.ts"
+   ],
+   "summary": "Brand and creative direction logic (about 91 files in brain/creative, 18 in engine/creative); domain vertical, belongs to the experience lens.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 1,
+   "effort": "L",
+   "evidence": "TESTS: tests/runtime/creative-*.test.ts, tests/brain/creative-*.test.ts, brand*.test.ts.",
+   "external": [],
+   "interface": "n/a",
+   "parameterize": "Not reused. GOTCHAS: not read in depth."
+  },
+  {
+   "id": "city-world-visualization",
+   "name": "Pixi isometric city visualisation",
+   "category": "domain-vertical",
+   "paths": [
+    "src/world",
+    "tests/world"
+   ],
+   "summary": "A Pixi.js 8 isometric 'city' that visualises jobs and providers; design lens territory.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 1,
+   "effort": "L",
+   "evidence": "TESTS: tests/world/*.test.ts (input, inspector, render, roads, scene).",
+   "external": [
+    "pixi.js 8.21.0"
+   ],
+   "interface": "n/a",
+   "parameterize": "Not reused. GOTCHAS: not read in depth."
+  }
+ ],
+ "lessons": [
+  "[windows] whichAll() checked extensionless files first, so resolveCommand('codex') read a #!/bin/sh shim and failed with ENOENT spawn /bin/sh. Fix: PATHEXT first, then locate the package bin and run it via node (ADR-0003).",
+  "[windows] A case collision between StyleBuilder.tsx and styleBuilder.ts, a temporal-dead-zone bug in server/control/exposure.ts, and a Windows temp-dir lock cleanup in tests/runtime/helpers.ts were all found only by running on Windows.",
+  "[macos] A Finder-launched app has no shell-profile PATH (Homebrew, ~/.local/bin); node-pty needs the arm64 prebuild and spawn-helper chmod 755; a DMG can only be built and tested on a macOS runner (ADR-0019).",
+  "[providers] Antigravity headless: async image-generator subagents never resolve at stdin EOF, so a prompt that forbade writing code produced no picture. Fix: forbid async subagents, require scripted rendering, add a zero-dependency PNG synthesiser fallback built on node:zlib.",
+  "[providers] Passing --dangerously-skip-permissions on every agy run let read-only research steps run commands. ADR-0017: pass it only when the step may edit and has tools, and only if --help lists the flag.",
+  "[providers] Provider enable gating: Codex quota was hidden because p.enabled was false and polling was gated on enabled. ADR-0016: switch on a signed-in CLI once (settled list in meta), never switch on paid APIs by discovery, respect a user's off switch.",
+  "[providers] Nested Claude Code sessions refuse to start; delete CLAUDECODE (and strip *_API_KEY, cloud credentials and ELECTRON_RUN_AS_NODE) from the child environment.",
+  "[security] cookieValue() in server/access.ts must not throw on a broken %-escape, because cookies are shared across ports on localhost (otherwise a 500 on every page).",
+  "[security] A policy bypass: submit_job accepted 'paid API is fine up to $500' text through costPolicy: o.costPolicy ?? intent.costPolicy, and answer_question could approve paid overflow. Fix: grants and a human-only decision matrix (judgeAnswer, clampSubmit).",
+  "[security] The MCP hub reopened a dropped connection and re-sent a write call, which could do the change twice. Fix: reopen only for reads. A tool's structuredContent also reached the screen unmasked and unbounded; it is now masked and size-dropped.",
+  "[security] Hermes does not expand ${VAR} in a webhook route secret and would silently accept the literal placeholder. The pairing flow writes the real secret and runs a negative test (forged and placeholder-signed events must get 401).",
+  "[privacy] Chromium's spellchecker silently downloads a dictionary from Google. A desktop smoke test that fails on any non-127.0.0.1 request caught it; fix: disable the spellchecker on session-created.",
+  "[concurrency] Two editing steps on one folder overwrote each other and tested a half-changed tree. ADR-0018 folderLock.ts: one editing step per folder, the others wait with a stated reason.",
+  "[loops] The refine loop was unbounded: a model that answered with a change list produced 300 model calls in 150 ticks. Fix: skip the critic on change lists, bound the history, cap at 5 rounds. Every loop needs a hard cap.",
+  "[loops] The daily prompt cycle sent 5 prompts a day to background jobs blindly (150 jobs per 30 days). Fix: hasFreshEvidence and promptEvidenceHash, never review the same evidence twice; watched files are handled once by content hash; the routine-unread pause suggestion waits for 4 unread results.",
+  "[memory] Memory injected a note on one shared word (the Answer shape note on every question). Fix: a relevance floor (2 shared stems, or a title hit, or a brand/constraint note), a weak_match skip reason, and no scaffold text in the query (-35% memory characters).",
+  "[prompts] Truncation at the end of a prompt lost the conclusions. Fix: cut from the middle (fitMiddle); a CONTEXT_LIMIT failure is remembered per provider and notes shrink too on retry.",
+  "[cost] Housekeeping calls ran on the full model with full tools. Fix: lightRun (Haiku, no tools). Background AI spend is gated by bgBudget and metered at a single adapter choke point.",
+  "[quality] Mechanical slips (missing viewport tag, trailing JSON commas, unclosed fence) were regenerated by a model. Fix: autoRepair in code, kept only if the structural checks then pass.",
+  "[quality] The Accept/Reject click blamed every step, and a changed verdict was counted twice in skill and workflow stats. Fix: brain/blame.ts makerTaskIds and retract-before-recount.",
+  "[quality] Website intent detection had 51 of 204 false positives ('blog post announcing our new website'). Fix: participle and noun clause rules, with a sweep measuring 0 of 204.",
+  "[rendering] PDF table breaking left an empty bordered strip. Fix: draw the outline on the cells, not on an overflow:hidden clipping box.",
+  "[testing] The test suite filled disks with temp folders. Fix: tests/tmp-cleanup.ts preload deletes mkdtemp folders at process end; a failing run keeps its folders.",
+  "[testing] Real providers are only tested against scripted fakes and recorded CLI streams; the docs say plainly 'never run against a real Codex or Claude'. Label unverified integrations as such.",
+  "[ci] The GitHub Actions artifact quota filled up. Fix: publish installers to an installer-<branch> GitHub Release. node_modules was once tracked as a symlink in a worktree.",
+  "[docs] Counts in README (about 930 tests) and TESTING.md (about 980) are stale against about 7,554 test declarations; every doc number needs a generation step or a date.",
+  "[process] Evidence discipline: every audit finding was reproduced first, research specs label claims verified, docs or inferred, and savings counters distinguish measured from modelled."
+ ],
+ "secrets_found": [
+  {
+   "path": "findings.md",
+   "kind": "personal data: a git user email, a Google account email and a local Windows username path (values not copied)"
+  },
+  {
+   "path": "tests/runtime/connector-youtube.test.ts",
+   "kind": "fake Google-style API key prefix used as a test fixture (not a real key)"
+  },
+  {
+   "path": "tests/runtime/fixtures/fake-youtube.ts",
+   "kind": "fake Google-style API key prefix used as a test fixture (not a real key)"
+  },
+  {
+   "path": "tests/runtime/hindsight.test.ts",
+   "kind": "documented AWS example access key id used as a redaction fixture (not a real key)"
+  },
+  {
+   "path": "tests/brain/control.test.ts",
+   "kind": "fake sk-ant style string used as a test fixture (not a real key)"
+  },
+  {
+   "path": "installers/Taskmith-Setup.exe",
+   "kind": "git-LFS pointer to a 106 MB unsigned installer binary (not a secret; binary absent from the clone)"
+  }
+ ],
+ "coverage": "Read in full or nearly in full: CLAUDE.md, AGENTS.md, gemini.md, task_plan.md, findings.md, progress.md, PRODUCT.md, README.md, package.json, tsconfig.json, vite.config.ts, .gitignore, .gitattributes, architecture/SOP_*.md, docs/ARCHITECTURE.md (976 lines), docs/TESTING.md, .github/workflows/ci.yml, server/access.ts, server/db.ts (to line 330 plus migration notes), server/secrets.ts, server/redact.ts, electron/preload.cjs, electron/platform.cjs, tests/runtime/helpers.ts, tests/tmp-cleanup.ts.\nRead at head or key-section level: server/http.ts, server/index.ts, server/net/*, server/control/*, server/integrations/*, server/adapters/*, server/engine/* (heads of about 25 files), server/brain/* (heads of about 20 files), server/remote*.ts, server/telegram.ts, server/terminals.ts, server/mcp.ts, shared/domain.ts and shared/api.ts (identifiers), electron/main.cjs, scripts/*, src/lib/*, windows-installer.yml and macos-installer.yml (heads), ADRs 0001, 0002, 0003, 0008, 0009, 0011, 0013, 0016, 0017, 0018, 0019, about 20 docs/changes records, docs/specs and docs/research heads.\nListed and sized only (design or domain lens, or too large): server/brain/creative (91 files), server/report and server/report/studio (88 files), server/site (sections, personalities, qa, targets), server/brain/site, server/engine/creative, src/components/ui, src/world, src/features/*, src/app/*, src/styles (tokens.css head only), tests/site/golden (85 generated files), tests/site/fixtures.\nSkipped with reason: legacy/v0 (superseded prototype, excluded from tsconfig, imported by nothing), server/seed prompt corpora (very large, provenance unverified), package-lock.json (versions resolved by grep only), docs/*.png and docs/brand images, installers/Taskmith-Setup.exe (git-LFS pointer, binary absent), node_modules and build output.\nCounts measured: 1,937 tracked files; about 586k lines of ts and tsx; 523 test files with about 7,554 it/test declarations (brain 3,218, runtime 2,613, site 1,205, pages 335).\nNot found: TODO.md and WORK_LOG.md named in the task do not exist in this repo; PRD exists only as docs/PRD.md (3,129 lines) and was read at heading level only.\nSecret scan: grep of tracked files for key-shape patterns found only test fixtures; no .env files are tracked. Personal data was found in findings.md (path and kind recorded only).",
+ "design": {
+  "palette": [
+   "#070b16 (--bg dark default)",
+   "#ff8a3d (--action)",
+   "Blueprint Paper light theme via [data-theme=light]"
+  ],
+  "fonts": [
+   "Inter Variable (--font-ui)",
+   "Space Grotesk Variable (--font-display)",
+   "JetBrains Mono Variable (--font-mono)",
+   "Silkscreen (--font-pixel)"
+  ],
+  "ui_libs": [
+   "react 19.3.0",
+   "pixi.js 8.21.0",
+   "lucide-react",
+   "@xterm/xterm 6",
+   "marked",
+   "dompurify"
+  ],
+  "language": "TypeScript strict with plain CSS (src/styles/tokens.css)",
+  "dark_mode": "Dark by default; light 'Blueprint Paper' theme through the data-theme attribute; motion modes Full, Reduced and Static",
+  "theming": "CSS custom properties in src/styles/tokens.css, chamfered-panel system (--chamfer 8px); design lens owned by another agent"
+ }
+}

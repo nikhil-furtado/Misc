@@ -1,0 +1,1000 @@
+{
+  "repo": "harness",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/harness/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/harness/experience.json",
+  "one_liner": "Taskmith (package harness-desktop) ships a complete hand-built 'Night Grid Control Room' design system (about 40 React primitives, dark plus Blueprint Paper light tokens, chamfered pixel-accented look, keyboard-first) and three code-driven generative design engines (website compiler, deck/report studio with 16-kind chart engine, creative engine) with contrast-by-construction palettes and anti-AI-tells linters.",
+  "stack": [
+    "Electron 44.4.5 + electron-builder 26",
+    "Vite 6",
+    "React 19",
+    "TypeScript 5.7 strict",
+    "Pixi.js 8.21 (World canvas)",
+    "plain CSS custom properties (no Tailwind, no CSS-in-JS)",
+    "lucide-react 0.468",
+    "@fontsource-variable inter/space-grotesk/jetbrains-mono + @fontsource silkscreen",
+    "marked 18 + dompurify 3.4",
+    "@xterm/xterm 6",
+    "zod 3.24",
+    "express 5 + node:sqlite (Node >= 22.13)",
+    "pptxgenjs 4, @resvg/resvg-wasm, @jsquash/webp, fontkit, jszip, ag-psd, qrcode",
+    "node:test via tsx (about 980 tests) + Playwright 1.56 e2e"
+  ],
+  "modules": [
+    {
+      "id": "night-grid-tokens",
+      "name": "Night Grid / Blueprint Paper token system",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/styles/tokens.css",
+        "src/styles/base.css",
+        "src/styles/stage.css"
+      ],
+      "summary": "Complete dark default plus light override token set: neutrals, action/focus/link, state, confidence, district, provider, priority, field colours, type scale, spacing, radius, control heights, layout sizes, motion durations and easings, z-index ladder, elevation, hatch, stage tokens. Contrast ratios guarded by tests.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "tests/pages/theme-css.test.ts (4.5:1 text, 3:1 control border, light gauge specificity, stage tokens in both themes); --faint contrast bug found and fixed; styleguide renders both themes",
+      "external": [
+        "@fontsource-variable/inter",
+        "@fontsource-variable/space-grotesk",
+        "@fontsource-variable/jetbrains-mono",
+        "@fontsource/silkscreen"
+      ],
+      "interface": "CSS custom properties on :root and :root[data-theme=\"light\"]; classes .grid-bg .mono .num .h1 .h2 .h3",
+      "parameterize": "Add generic semantic roles (success, warning, danger, info) over the st-* set; move d-*, p-*, f-* families to an app layer; rename harness-* keyframes; make the pixel font optional."
+    },
+    {
+      "id": "theme-motion-switcher",
+      "name": "Theme and motion switcher (data attributes, no-flash init)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/lib/theme.ts",
+        "index.html"
+      ],
+      "summary": "html data-theme dark/light and data-motion full/reduced/static, meta theme-color sync, initTheme before first paint, OS reduced-motion cap, cssVar() reader and MutationObserver hooks, inline html background to avoid flash.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "used app-wide; motion tokens go to 0ms under reduced and static; tests/foundation and tests/pages theme tests",
+      "external": [],
+      "interface": "initTheme(), applyTheme(), useThemeSync(), effectiveMotion(), cssVar(), useAppliedTheme(), useAppliedMotion(); localStorage keys harness.theme and harness.motion",
+      "parameterize": "Rename storage-key prefix; replace Settings coupling in useThemeSync with an injected getter; theme-color values from tokens."
+    },
+    {
+      "id": "chamfer-surface-kit",
+      "name": "Chamfered housing surfaces (clip-path + ring + lift)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/styles/base.css"
+      ],
+      "summary": "CSS-only octagonal housings: clip-path cut with an even-odd ::after hairline that follows the cut, size and diagonal variants, per-corner knobs, and a drop-shadow lift wrapper because clip-path forbids box-shadow.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "used on every panel, modal and button; documented rules in DESIGN.md and ui README",
+      "external": [],
+      "interface": ".chamfer .chamfer-sm .chamfer-lg .chamfer-diag .chamfer-tab .chamfer-none-edge .lift .lift-sm; vars --ch --ch-tl --ch-tr --ch-br --ch-bl --ch-edge --ch-w",
+      "parameterize": "Brand-distinctive: ship as an optional skin; the element cannot scroll itself and shadows need a wrapper."
+    },
+    {
+      "id": "contrast-solving-palette",
+      "name": "Contrast-by-construction palette solver",
+      "category": "design-tokens-theme",
+      "paths": [
+        "server/site/tokens.ts",
+        "server/report/studio/palette.ts",
+        "shared/color.ts",
+        "server/brain/creative/color.ts"
+      ],
+      "summary": "OKLab/OKLCH solver that derives 17 colour roles with enforced pair ratios (ink 7:1, mute and accentText 4.5:1, control 3:1), four switchable tones, ensureContrast, colour-blind-safe series colours via protan/deutan/tritan simulation, ramps and harmonies.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "tests/site/tokens.test.ts, tokens-out.test.ts and 85 golden files under tests/site/golden; used by site compiler and deck studio in production paths",
+      "external": [],
+      "interface": "solvePalette, PAIR_RULES, contrastMatrix, buildTokens, brandLook, paletteFixes, undefinedVars; ensureContrast, buildPalette, brandRoles, seriesColors; ramp, oklchCss, inferRoles",
+      "parameterize": "Lift out of server/site into a package; rename roles from paper/ink vocabulary to neutral semantic names."
+    },
+    {
+      "id": "fluid-type-space-scale",
+      "name": "Fluid type and space scale (Utopia clamp)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "server/site/type.ts",
+        "tests/site/type.test.ts"
+      ],
+      "summary": "Utopia-style fluid clamp scale from 360 to 1440px (steps -2..5 plus display-l/xl), space steps 3xs..3xl (2,4,8,12,20,32,52,84,136px at ratio 1.55), gutter 16 to 48px, with typeSpecProblems guards and a zoom-risk check.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "tests/site/type.test.ts; consumed by golden-tested site output",
+      "external": [],
+      "interface": "type scale builder, SPACE_STEPS, typeSpecProblems, zoomRisk",
+      "parameterize": "Expose min/max viewport, base size and ratio as config; emit CSS vars for any app."
+    },
+    {
+      "id": "font-bank",
+      "name": "Open-licence font bank (45 families)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "shared/fontBank.ts",
+        "shared/brandFonts.ts",
+        "scripts/list-font-bank.mjs",
+        "tests/pages/bank-fonts.test.ts",
+        "tests/pages/brand-fonts-style.test.ts"
+      ],
+      "summary": "45 @fontsource families by category with weights, italics, licence and feel; FLAGGED_FONTS list of overused defaults; CSS stack builder with fallbacks; electron-builder file exclusions to trim packaged fonts (latin .woff only); script prints package.json lines and licence table.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/runtime/creative-packaging.test.ts checks package.json matches the bank; bank-fonts tests",
+      "external": [
+        "@fontsource/* (97 package.json matches)"
+      ],
+      "interface": "FONT_BANK, FLAGGED_FONTS, findBankFont, bankCss, facesOf, fontFileExclusions",
+      "parameterize": "Latin-only today; add subset (Devanagari, etc.) option; decouple from electron-builder."
+    },
+    {
+      "id": "brand-kit-token-export",
+      "name": "Brand kit export (DTCG JSON, CSS vars, Tailwind v4)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "shared/brandExport.ts"
+      ],
+      "summary": "Pure builders that turn a brand kit into Design Tokens Community Group JSON (2025.10), CSS custom properties and a Tailwind v4 theme with an 11-step ramp (50-950) per colour, safe slugging and font stacks from the bank.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/pages/brand-model.test.ts and brand tests; used by BrandBook export menu",
+      "external": [],
+      "interface": "tokenColors(kit), fontStack(), DTCG/CSS/Tailwind builders",
+      "parameterize": "Replace BrandKit domain type with a minimal colour+font input."
+    },
+    {
+      "id": "design-language-presets",
+      "name": "Design-language presets (12 site personalities, 10 deck languages)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "server/site/personalities/",
+        "server/report/studio/languages/"
+      ],
+      "summary": "Data-only coherent looks: palette, font pair, radius, motifs, grid, forbidden tells. Sites: swiss, editorial, soft-local, brutal, monolith, blueprint, gallery, zine, civic, market, menucard, playbill. Decks: blueprint, fieldnotes, gallery, ledger, monument, newsprint, riso, specimen, swiss, terminal.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "golden-tested site output (tests/site/golden); deck QA rules",
+      "external": [],
+      "interface": "Personality and DesignLanguage typed objects",
+      "parameterize": "Unify the two schemas into one theme preset format that also targets the app CSS tokens."
+    },
+    {
+      "id": "ui-controls-core",
+      "name": "Core control primitives (Button, Switch, Segmented, Select, Tabs, Kbd)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/Button.tsx",
+        "src/components/ui/Switch.tsx",
+        "src/components/ui/Segmented.tsx",
+        "src/components/ui/Select.tsx",
+        "src/components/ui/Tabs.tsx",
+        "src/components/ui/Kbd.tsx",
+        "src/components/ui/styles/controls.css"
+      ],
+      "summary": "Keyboard-operable controls with sizes 26/32/40: Button (primary/secondary/ghost/danger, loading LED loader, kbd, icon), IconButton (label required), LinkButton, Switch (breaker), Checkbox (indeterminate), Segmented (radio group), Select (custom listbox with type-ahead), Tabs (roving tabindex), Kbd (mac/pc glyphs).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "ui README inventory, living styleguide at #/styleguide, rendered in dark and light; no per-component DOM tests seen",
+      "external": [
+        "react 19",
+        "lucide-react (icons via renderIcon)"
+      ],
+      "interface": "barrel src/components/ui/index.ts; props variant, size, loading, icon, iconRight, kbd, block, pressed, badge",
+      "parameterize": "Kbd imports formatKeys from src/lib/shortcuts.ts; rename ui- prefix and #harness-layer; chamfer-diag is a skin choice."
+    },
+    {
+      "id": "ui-form-fields",
+      "name": "Form field primitives",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/ui/Field.tsx"
+      ],
+      "summary": "Field wrapper (label, hint, error with role=alert, aria-invalid, aria-describedby), Input, auto-sizing TextArea, NumberField stepper (Shift x10, PageUp/PageDown), DateTimeField (ISO in and out, showRelative).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "used in WatchFolderDialog, JobHeader, brand ImagerySection and ColourPopover, ShareDialog and ReportView; styleguide demos",
+      "external": [],
+      "interface": "Field, Input, TextArea, NumberField, DateTimeField",
+      "parameterize": "Pair with a schema validator (zod is already a dependency) for field-level error plumbing."
+    },
+    {
+      "id": "use-action-pending-toast",
+      "name": "Never-throwing mutation wrapper and useAction",
+      "category": "forms-validation",
+      "paths": [
+        "src/lib/actions.ts"
+      ],
+      "summary": "Pattern: every mutation resolves to result or null, toasts the server message on failure, refetches the snapshot when the live stream is down; useAction(fn) returns [trigger, pending] with re-entry guard and unmount safety.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "header comment documents contract; used by buttons across pages (e.g. Home markAllSeen)",
+      "external": [],
+      "interface": "useAction(fn): [(...args) => Promise<R|undefined>, boolean]; domain wrappers createJob, updateJob, jobAction, etc.",
+      "parameterize": "Extract useAction and a wrapper factory; leave domain-specific wrappers behind."
+    },
+    {
+      "id": "ui-overlay-system",
+      "name": "Overlay system (Modal, ConfirmDialog, Drawer, Popover, Menu, Tooltip, internals)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/Overlay.tsx",
+        "src/components/ui/Popover.tsx",
+        "src/components/ui/Menu.tsx",
+        "src/components/ui/Tooltip.tsx",
+        "src/components/ui/internal.tsx",
+        "src/components/ui/styles/surfaces.css"
+      ],
+      "summary": "Portal-based overlays with focus trap and focus return, top-most Esc only, presence exit animations, scrim blur, Modal sizes 420/560/760/1040, ConfirmDialog danger starting on Cancel, right Drawer, anchored Popover that flips and clamps, role=menu with type-ahead, Tooltip. Hooks: useFocusTrap, usePresence, useAnchoredPosition, useOutsidePress, useControllable, mergeRefs.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "used for all dialogs and menus; z-index ladder in tokens; styleguide",
+      "external": [
+        "react 19"
+      ],
+      "interface": "Modal, ConfirmDialog, Drawer, Popover, Menu, Tooltip, Portal (#harness-layer), useFocusTrap, usePresence",
+      "parameterize": "Rename portal root id; make scrim blur optional (software-GL caveat)."
+    },
+    {
+      "id": "toast-notice-system",
+      "name": "Toasts, notices and live-region announcer",
+      "category": "ui-component",
+      "paths": [
+        "src/lib/toast.ts",
+        "src/components/ui/Toast.tsx",
+        "src/components/ui/Display.tsx",
+        "src/components/ui/announce.ts"
+      ],
+      "summary": "Store-backed toasts: coalesce repeats to xN, cap 5, severity durations (4500/4500/7000/9000 ms), 10-segment fuse that pauses on hover/focus, optional action, errors role=alert; Notice banners (info/success/warning/error, compact, dismiss); announce() polite live region.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "used by every mutation failure via actions.ts; styleguide",
+      "external": [],
+      "interface": "toast API in src/lib/toast.ts, <ToastViewport/>, <Notice/>, announce(msg)",
+      "parameterize": "Position offset assumes bottom ticker (above 26px ticker); expose as var."
+    },
+    {
+      "id": "data-table-keyboard",
+      "name": "Keyboard-first DataTable with list navigation and reorder",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/DataTable.tsx",
+        "src/components/ui/useListNavigation.ts",
+        "src/components/ui/useReorder.ts",
+        "src/components/ui/reorder.ts",
+        "tests/pages/reorder.test.ts"
+      ],
+      "summary": "Sortable table with J/K/Home/End, Enter open, Space/X select, row tone stripe, dense 28px vs 34px rows, minTableWidth column hiding, data-row-ignore; useListNavigation roving focus; useReorder drag (4px threshold) with keyboard and menu alternatives for WCAG 2.5.7.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "reorder pure helpers tested in tests/pages/reorder.test.ts; DataTable used in Work, Projects, Artifacts and UsagePanel",
+      "external": [],
+      "interface": "DataTable, Table/THead/TBody/TR/TH/TD, useListNavigation, useReorder, reorder helpers",
+      "parameterize": "No virtualisation; add for large tables."
+    },
+    {
+      "id": "status-vocabulary",
+      "name": "Status vocabulary (LED, pills, priority, confidence, tags)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/Status.tsx",
+        "src/components/ui/Identity.tsx",
+        "src/lib/labels.ts"
+      ],
+      "summary": "Square LED (running glows, needs-you breathes), StatusPill for task/job kinds, P0-P4 PriorityTag, ConfidenceBadge (live/high/estimated/stale/unknown readable in grayscale), Badge, Tag (pixel, dashed), plus provider/district/project identity tags and tone maps.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "styleguide screenshots shots/sg-status-dark.png; label dictionaries centralised",
+      "external": [],
+      "interface": "Led, StatusPill, PriorityTag, ConfidenceBadge, Badge, Tag, ProviderBadge, DistrictTag, ProjectTag; TONE_VAR",
+      "parameterize": "Generic Led/Badge/Tag/ConfidenceBadge are portable; StatusPill kinds and identity tags are domain."
+    },
+    {
+      "id": "display-readouts",
+      "name": "Display primitives (Panel, Stat, Money, EmptyState, Skeleton, Chip, Swatch, CopyChip, Checker, Ring)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/Display.tsx",
+        "src/components/ui/Panel.tsx",
+        "src/components/ui/Ring.tsx",
+        "src/components/ui/Swatch.tsx",
+        "src/components/ui/CopyChip.tsx",
+        "src/components/ui/Checker.tsx",
+        "src/components/ui/styles/display.css",
+        "src/components/ui/styles/visual.css"
+      ],
+      "summary": "Panel (eyebrow, count, tone strip, scroll, inset/raised), Divider, Stat with delta and LED, Countdown, RelativeTime, Money (INR/USD), EmptyState (neutral/celebrate), scanning Skeleton, removable Chip, Swatch, CopyChip (Shift+click alt), Checker transparency pattern, Ring.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "styleguide; used on every page",
+      "external": [],
+      "interface": "components listed; Countdown/RelativeTime use useNowMs from src/lib/store.ts",
+      "parameterize": "Inject a now-tick hook instead of importing the app store; Money locale from config."
+    },
+    {
+      "id": "confidence-gauge-sparkline",
+      "name": "Segmented gauge, progress bar, sparkline, factor bars",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/ui/Gauge.tsx",
+        "src/components/ui/Charts.tsx",
+        "tests/pages/theme-css.test.ts"
+      ],
+      "summary": "20-segment capacity Gauge with four confidence encodings (solid, hatched, desaturated plus clock, dotted) distinguishable in grayscale; 24-segment ProgressBar with indeterminate scan; SVG Sparkline with gaps, step and markers; signed FactorBars for 'Why?' explanations.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "pure gaugeSegments() and sparkPaths(); light-theme gauge specificity guarded by test; screenshots shots/sg-gauges-dark.png",
+      "external": [],
+      "interface": "Gauge, ProgressBar, Sparkline, sparkPaths, gaugeSegments, FactorBars, FactorBar",
+      "parameterize": "Confidence state names are domain terms; rename to estimated/stale generic data-quality states."
+    },
+    {
+      "id": "shortcut-registry",
+      "name": "Keyboard shortcut registry and cheat sheet",
+      "category": "ui-component",
+      "paths": [
+        "src/lib/shortcuts.ts",
+        "src/app/ShortcutSheet.tsx",
+        "src/app/GlobalShortcuts.tsx",
+        "tests/foundation/routes-shortcuts.test.ts"
+      ],
+      "summary": "Registry with chords (mod+k), sequences (g h, 1200ms timeout), typing guard, aria-modal suppression unless allowInModal, repeat control, mac/pc glyph formatting and a listing hook that feeds the '?' sheet.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "routes-shortcuts and new-job-shortcut tests; used across the shell",
+      "external": [],
+      "interface": "useShortcut, formatKeys, useShortcutListing",
+      "parameterize": "Move app bindings out of GlobalShortcuts."
+    },
+    {
+      "id": "format-library",
+      "name": "Locale-aware formatting library (INR/Indian grouping, relative time)",
+      "category": "other",
+      "paths": [
+        "src/lib/format.ts",
+        "tests/foundation/format.test.ts"
+      ],
+      "summary": "Pure formatters: num (western/Indian grouping), money (INR with K/L/Cr compact, USD K/M/B, U+2212 minus, approx), pct, confidenceLabel, countdown, duration, relTime, dayLabel, 24-hour clock, fullDate, bytes, plural, truncate, initials.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/foundation/format.test.ts",
+      "external": [],
+      "interface": "named exports in src/lib/format.ts",
+      "parameterize": "Replace hard-coded en-IN with a locale argument or Intl-backed config; keep Indian grouping as an option."
+    },
+    {
+      "id": "styleguide-living-docs",
+      "name": "Living styleguide page and component README",
+      "category": "dev-process-agents",
+      "paths": [
+        "src/components/ui/Styleguide.tsx",
+        "src/components/ui/StyleguideVisual.tsx",
+        "src/components/ui/styles/styleguide.css",
+        "src/components/ui/README.md"
+      ],
+      "summary": "In-app #/styleguide route that renders every primitive and token live (hero, swatches, gauges, status, overlays) plus a README inventory with rules; acts as the visual regression surface and as docs.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "rendered successfully standalone in dark and light for this survey (shots/*)",
+      "external": [],
+      "interface": "route #/styleguide; sections section.sg-section",
+      "parameterize": "Generate sections from component metadata instead of a 2031-line hand-written file."
+    },
+    {
+      "id": "app-shell-grid",
+      "name": "Responsive app shell (top bar, nav rail, quota rail, dock, ticker)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/app/Shell.tsx",
+        "src/app/NavRail.tsx",
+        "src/app/TopBar.tsx",
+        "src/app/Dock.tsx",
+        "src/app/Ticker.tsx",
+        "src/app/Connection.tsx",
+        "src/app/DemoOffBanner.tsx",
+        "src/app/NotFound.tsx",
+        "src/app/useViewport.ts",
+        "src/app/uiStore.ts"
+      ],
+      "summary": "CSS-grid frame with skip link, lazy routes under Suspense, collapsible 60/184px nav, rail overlay under 1200px, narrow top bar under 1100px, phone bottom nav (4 primary + More menu) and dock sheet under 900px, boot screen and connection banner.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "L",
+      "evidence": "tests/shell/*, Playwright e2e, desktop smoke; viewport thresholds in useViewport.ts",
+      "external": [
+        "lucide-react"
+      ],
+      "interface": "<Shell/>, NAV_ITEMS, useViewport()",
+      "parameterize": "18 domain nav items and workspace store wiring must become config; keep grid, skip link and overlay behaviours."
+    },
+    {
+      "id": "hash-router",
+      "name": "Hash router with titles and shortcuts",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/lib/routes.ts",
+        "src/app/App.tsx",
+        "tests/foundation/routes-memory.test.ts",
+        "tests/foundation/routes-shortcuts.test.ts"
+      ],
+      "summary": "Tiny hash router (#/home etc.) with ROUTE_TITLES setting document.title to '<Route> · Taskmith', href/navigate helpers and route-memory behaviour; works under file:// and Electron.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "route tests under tests/foundation",
+      "external": [],
+      "interface": "href, navigate, ROUTE_TITLES",
+      "parameterize": "Make route table and product name injectable."
+    },
+    {
+      "id": "desktop-shell-electron",
+      "name": "Electron desktop shell (UI-facing bridge)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "electron/main.cjs",
+        "electron/platform.cjs",
+        "electron/preload.cjs",
+        "scripts/desktop-smoke.cjs",
+        "scripts/mac-after-pack.cjs",
+        "src/lib/desktop.ts"
+      ],
+      "summary": "Sandboxed renderer with context isolation and a tiny preload bridge (platform, pickFolder, openPath, saveFile, savePdf), embedded loopback service, HttpOnly cookie auth, safeStorage secrets, tray hide-on-close, single instance, powerSaveBlocker, notifications, min window 900x620.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "tests/shell/electron-main.test.ts, desktop-platform.test.ts; CI runs desktop smoke under xvfb; cross-reference platform lens",
+      "external": [
+        "electron 44.4.5",
+        "electron-builder 26"
+      ],
+      "interface": "window.harnessDesktop preload API",
+      "parameterize": "Rename harnessDesktop bridge and app id; most of the shell overlaps the platform lens."
+    },
+    {
+      "id": "page-frame-op-pattern",
+      "name": "Operations page frame (.op, .op-head, .op-grid with container queries)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/styles/app.css"
+      ],
+      "summary": "Page template: container-type inline-size, max-width 1560px, header with eyebrow square, h1, 78ch lede and action cluster over a hairline, 1.5fr/1fr and halves grids that collapse at a container width of 980px.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "used by Home, Work, Needs You, Job pages",
+      "external": [],
+      "interface": "classes .op .op--center .op-head .op-head__titles .op-head__eyebrow .op-head__lede .op-head__actions .op-grid .op-grid--2 .op-grid--halves",
+      "parameterize": "Extract from the 2480-line app.css into its own file."
+    },
+    {
+      "id": "needs-you-inbox",
+      "name": "Decision inbox with option keys and celebrate empty state",
+      "category": "layout-page-template",
+      "paths": [
+        "src/pages/NeedsYou.tsx",
+        "src/app/panels/Approvals.tsx"
+      ],
+      "summary": "Inbox of items waiting on the user: J/K selection, 1-4 option keys, calm AllClear celebrate state ('Nothing needs you. The city is handling it.'), badge in nav.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "shell tests and e2e; nav badge counts",
+      "external": [],
+      "interface": "page component; Approval domain type",
+      "parameterize": "Abstract the Approval type into a generic decision-card schema."
+    },
+    {
+      "id": "onboarding-checklist",
+      "name": "State-derived onboarding checklist",
+      "category": "layout-page-template",
+      "paths": [
+        "src/features/onboarding/Onboarding.tsx",
+        "src/features/onboarding/steps.ts",
+        "src/features/onboarding/onboarding.css",
+        "tests/pages/onboarding.test.ts"
+      ],
+      "summary": "Checklist computed from live app state (onboardingModel) rather than a stored wizard, so progress cannot drift.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/pages/onboarding.test.ts",
+      "external": [],
+      "interface": "onboardingModel(state), steps list",
+      "parameterize": "Steps and predicates are domain; the derived-model pattern is the reusable part."
+    },
+    {
+      "id": "command-bar-intent-editor",
+      "name": "Command bar with field-coloured intent segments",
+      "category": "forms-validation",
+      "paths": [
+        "src/features/intake/",
+        "src/lib/savedRequests.ts",
+        "src/lib/history.ts"
+      ],
+      "summary": "Global command panel (z 90) with block caret, mirror layer behind a transparent textarea that underlines recognised fields in field colours, slash menu, chips, draft store, history, plan preview DAG strip.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "tests/shell/intake.test.ts, tests/pages/saved-requests.test.ts, pasted-name tests; CommandPanel.tsx is 1033 lines",
+      "external": [],
+      "interface": "CommandPanel, IntentEditor, segments.ts",
+      "parameterize": "The mirror-layer highlight technique is generic; the intent grammar is domain."
+    },
+    {
+      "id": "site-generator-engine",
+      "name": "Code-driven website generator (sections, personalities, plates, SEO)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "server/site/",
+        "shared/site.ts",
+        "shared/siteSections.ts",
+        "server/brain/site/",
+        "docs/specs/websites.md"
+      ],
+      "summary": "About 26k lines: 23 section kinds, 15 archetypes, 12 personalities, slot schema driving prompt, validation, WordPress patterns and Shopify schema; procedural SVG plates, seo, og card, favicon, font embedding, static and token targets. Code decides layout, CSS and SEO; the model fills text slots only (about 73% less output).",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "spec doc, 85 golden files under tests/site/golden, fixtures, variants/tokens/type tests",
+      "external": [],
+      "interface": "compile.ts, targets/static.ts, targets/tokensOut.ts, section renderers under server/site/sections/",
+      "parameterize": "Decouple from the harness job and model-routing layer (server/brain/site/slots.ts)."
+    },
+    {
+      "id": "site-qa-tells-copy-lint",
+      "name": "Anti-AI-tells and copy linter",
+      "category": "content-seo-marketing",
+      "paths": [
+        "server/site/qa/",
+        "server/brain/site/slots.ts",
+        "shared/pageChecks.ts",
+        "shared/deckChecks.ts"
+      ],
+      "summary": "Tells ST01-ST17 (e.g. violet/blue gradient, small label over most headings, three equal cards, centred hero with two buttons, cream plus warm accent, pill buttons, fade-up everywhere, hedging copy) with weights; copy lint with BANNED phrases and HEDGES, no emoji or exclamation marks, headlines at most 8 words, claim lint for unsupported numbers and credentials.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "golden and unit tests in tests/site; phrase lists maintained in code",
+      "external": [],
+      "interface": "qa/tells.ts, qa/copy.ts, qa/lint.ts, BANNED_PHRASES",
+      "parameterize": "Make phrase lists and weights configurable per brand voice."
+    },
+    {
+      "id": "deck-report-studio",
+      "name": "Deck and report studio (10 design languages, layout recipes, pptx/pdf)",
+      "category": "documents-pdf-export",
+      "paths": [
+        "server/report/studio/",
+        "src/features/report/",
+        "docs/specs/reports-decks.md",
+        "scripts/studio-sheet.ts"
+      ],
+      "summary": "88-file engine: design languages with office-safe pptx fonts, layout recipes (cover, claim, compare, number, process, image, chart), emit to html/svg/png/pptx/sheet, export pdf and pptx, QA (rules, tells, autofix, pixels, ink) and a deck tells list.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "tests/brain/deck.test.ts, deckFit, reportLayouts, reportTables, reportPrintFixes, page-studio and related report tests; CI runs Chromium oracle for HTML deck and PDF export",
+      "external": [
+        "pptxgenjs 4",
+        "@resvg/resvg-wasm",
+        "playwright (PDF)",
+        "fontkit"
+      ],
+      "interface": "studio emit and export entry points; DesignLanguage type",
+      "parameterize": "Replace harness report data model with a neutral document model."
+    },
+    {
+      "id": "chart-engine-insight",
+      "name": "Chart engine with form selection and no-model insights",
+      "category": "analytics-reporting",
+      "paths": [
+        "server/report/studio/chart/",
+        "scripts/studio-charts.ts"
+      ],
+      "summary": "16 chart kinds (column, bar, stacked, line, area, slope, dumbbell, waterfall, bullet, small multiples, scatter, heat-table, part-to-whole, donut, pie); select.ts chooses the form from the data; insight.ts computes action-title headline and alt text with en-IN and en-US number locales; colour-blind-safe series colours.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "chart behaviour exercised through the tests/brain report and deck tests (a dedicated chart test file was not confirmed); used in deck output and sheet export",
+      "external": [],
+      "interface": "ChartKind (spec.ts), select.ts, insight.ts, SVG emit",
+      "parameterize": "Expose theme tokens from the app CSS so dashboards can reuse the same engine."
+    },
+    {
+      "id": "markdown-artifact-renderer",
+      "name": "Safe markdown, code highlight, diff and print renderer",
+      "category": "documents-pdf-export",
+      "paths": [
+        "src/features/artifacts/markdown.ts",
+        "src/features/artifacts/highlight.ts",
+        "src/features/artifacts/pdfDoc.ts",
+        "src/features/artifacts/artifacts.css",
+        "tests/pages/artifacts-rendering.test.ts",
+        "tests/pages/word-diff.test.ts",
+        "tests/pages/tables-csv.test.ts",
+        "tests/pages/read-aloud.test.ts"
+      ],
+      "summary": "marked plus DOMPurify pipeline, zero-dependency tokenisers for TS/JS/Py/HTML/CSS/SQL/Bash/YAML/JSON, GitHub-style callouts, word diff viewer, tables to CSV, print CSS for PDF, read-aloud, sandboxed PagePreview iframe, fullscreen viewer.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "four dedicated test files under tests/pages",
+      "external": [
+        "marked 18",
+        "dompurify 3.4"
+      ],
+      "interface": "markdown.ts render function, highlight.ts tokenisers",
+      "parameterize": "Artifact domain type in the viewer; core renderer is generic."
+    },
+    {
+      "id": "share-card-canvas-kit",
+      "name": "Canvas share-card kit (1200x675)",
+      "category": "documents-pdf-export",
+      "paths": [
+        "src/features/share/",
+        "tests/pages/share.test.ts"
+      ],
+      "summary": "Canvas-rendered shareable cards with fixed dark palette C and fonts F, chamfer frame, wordmark, segmented gauge and procedural skyline; renderers, card data builders and a ShareDialog.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "tests/pages/share.test.ts",
+      "external": [],
+      "interface": "kit.ts (C, F, helpers), renderers.ts, cardData.ts",
+      "parameterize": "Read colours from tokens instead of the hand-copied C constant."
+    },
+    {
+      "id": "night-shift-report-overlay",
+      "name": "Night Shift completion overlay",
+      "category": "domain-vertical",
+      "paths": [
+        "src/features/nightshift/",
+        "tests/pages/nightshift.test.ts"
+      ],
+      "summary": "Full-screen 'NIGHT SHIFT COMPLETE / WHILE YOU WERE AWAY' summary with skyline and opaque scrim, built to avoid backdrop blur over the WebGL canvas.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "tests/pages/nightshift.test.ts",
+      "external": [],
+      "interface": "NightShiftOverlay, reports.ts",
+      "parameterize": "A generic 'while you were away' digest layout can be lifted; branding is domain."
+    },
+    {
+      "id": "world-isometric-city",
+      "name": "Pixi.js procedural isometric city",
+      "category": "domain-vertical",
+      "paths": [
+        "src/world/",
+        "src/app/CityPage.tsx",
+        "world-dev.html",
+        "docs/city-style-reference.png"
+      ],
+      "summary": "57 files, about 18k lines: Pixi v8 renderer with palette, camera, iso math, sky and day cycle, traffic, buildings and signs; pure scene model (buildScene); software-GL detection (MSAA off, 4 batch slots); hidden accessible building list; no-WebGL fallback; dev harness.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "tests/world (scene, roads, render, inspector, input); perf notes on software GL in repo",
+      "external": [
+        "pixi.js 8.21"
+      ],
+      "interface": "WorldView, buildScene, WorldRenderer",
+      "parameterize": "Visual metaphor is product-specific; extract the renderer scaffold, camera and software-GL guard only."
+    },
+    {
+      "id": "job-dag-stepper-timeline",
+      "name": "Job detail views (DAG graph, progression stepper, timeline, task log)",
+      "category": "domain-vertical",
+      "paths": [
+        "src/features/job/",
+        "src/features/timeline/",
+        "tests/pages/progression-stepper.test.ts",
+        "tests/pages/timeline.test.ts"
+      ],
+      "summary": "SVG DAG graph, progression stepper with keyboard scrubbing, timeline lanes with drag-to-hold, xterm task log, follow-up chips, Timeline/DAG segmented switch.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "progression-stepper and timeline tests; job.css is 1444 lines",
+      "external": [
+        "@xterm/xterm 6"
+      ],
+      "interface": "JobPage, DagGraph, JobProgressionStepper, Timeline lanes",
+      "parameterize": "DagGraph and stepper are generic workflow visualisers once the Job type is abstracted."
+    },
+    {
+      "id": "explain-why-drawer",
+      "name": "Explainability drawer ('Why?')",
+      "category": "domain-vertical",
+      "paths": [
+        "src/features/explain/",
+        "src/components/ui/Charts.tsx"
+      ],
+      "summary": "Drawer that shows signed factor bars for any automated decision so the user sees why a choice was made.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "tests/shell/dag-explain.test.ts",
+      "external": [],
+      "interface": "ExplainDrawer, explain.ts model, FactorBars",
+      "parameterize": "Replace router-specific factors with a generic {label, weight, note} list."
+    },
+    {
+      "id": "capacity-quota-rail",
+      "name": "Capacity reservoirs and quota rail",
+      "category": "domain-vertical",
+      "paths": [
+        "src/features/capacity/",
+        "tests/pages/capacity.test.ts",
+        "tests/pages/usage-model.test.ts"
+      ],
+      "summary": "Right-hand quota rail, reservoirs, usage panel and chart, observation form; shows capacity with explicit confidence.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "capacity and usage-model tests",
+      "external": [],
+      "interface": "QuotaRail, UsagePanel, UsageChart, ObservationForm",
+      "parameterize": "Pattern reusable for any metered-resource dashboard; model is AI-provider specific."
+    },
+    {
+      "id": "brand-book-and-health",
+      "name": "Brand book UI and deterministic brand health",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/features/brand/",
+        "shared/brandHealth.ts",
+        "shared/brandLexicon.ts",
+        "shared/logoGeometry.ts",
+        "src/pages/BrandBook.tsx",
+        "tests/pages/brand-model.test.ts",
+        "tests/pages/brand-slots.test.ts"
+      ],
+      "summary": "Brand book with colour, type, logo, voice, rules, imagery, health and export sections; about 35 deterministic health checks; voice lexicon; logo geometry with clear-space defaults.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "brand-model and brand-slots tests; brand.css is 2294 lines",
+      "external": [],
+      "interface": "brandHealth checks, BrandBook sections, ExportMenu",
+      "parameterize": "BrandKit type shared with domain.ts; split UI from checks."
+    },
+    {
+      "id": "image-analysis-toolkit",
+      "name": "Image analysis (OKLab palette, dhash, ThumbHash)",
+      "category": "storage-media",
+      "paths": [
+        "shared/imageAnalysis.ts",
+        "shared/vendor/thumbhash.ts"
+      ],
+      "summary": "k-means palette in OKLab, perceptual dhash, ThumbHash placeholders and pixel utilities used by brand analysis and gallery.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "used by useBrandAnalysis and gallery visuals; tests/pages/gallery-visuals.test.ts",
+      "external": [],
+      "interface": "palette, dhash, thumbhash encode/decode",
+      "parameterize": "None needed."
+    },
+    {
+      "id": "creative-engine-knowledge",
+      "name": "Creative engine (post and image direction knowledge base)",
+      "category": "ai-llm",
+      "paths": [
+        "server/brain/creative/",
+        "server/engine/creative/",
+        "tests/pages/media-generation.test.ts"
+      ],
+      "summary": "91 plus 18 files of palettes, type pairs, formulas, hooks, tells, territories; layout compose and recipes; post-processing (grade, grain, halftone, halation); QA (contrast, saliency, palette, cohesion); render adapters for flux, gemini, gpt, midjourney.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "creative-packaging runtime test; media-generation tests",
+      "external": [
+        "image-generation provider APIs (env names not inspected)"
+      ],
+      "interface": "compose, recipes, qa, render adapters",
+      "parameterize": "Knowledge tables are reusable data; adapters depend on harness provider routing."
+    },
+    {
+      "id": "gallery-justified-virtual-grid",
+      "name": "Justified gallery with scroll window",
+      "category": "ui-component",
+      "paths": [
+        "src/features/gallery/justified.ts",
+        "src/features/gallery/useScrollWindow.ts",
+        "src/features/gallery/Gallery.tsx",
+        "src/features/gallery/Tile.tsx",
+        "tests/pages/justified.test.ts",
+        "tests/pages/gallery-model.test.ts"
+      ],
+      "summary": "Justified-row layout algorithm, virtual scroll window hook, tiles with placeholder visuals and thumbnail drain.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "justified and gallery model tests",
+      "external": [],
+      "interface": "justified(), useScrollWindow(), Gallery",
+      "parameterize": "Generic once the item type is abstracted."
+    },
+    {
+      "id": "design-editor",
+      "name": "Layered design editor",
+      "category": "domain-vertical",
+      "paths": [
+        "src/features/design/",
+        "tests/pages/design-keys.test.ts",
+        "tests/pages/quick-tweaks.test.ts"
+      ],
+      "summary": "Layers, inspector and export (PSD/PNG) for creative designs.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "design-keys and quick-tweaks tests",
+      "external": [
+        "ag-psd"
+      ],
+      "interface": "editor, layers, inspector, export",
+      "parameterize": "Not examined in depth."
+    },
+    {
+      "id": "theme-css-contrast-tests",
+      "name": "Theme contrast and CSS regression tests plus CI",
+      "category": "testing-qa",
+      "paths": [
+        "tests/pages/theme-css.test.ts",
+        "scripts/e2e.mjs",
+        "scripts/aha.mjs",
+        ".github/workflows/ci.yml"
+      ],
+      "summary": "Tests that parse CSS tokens and assert WCAG contrast (4.5:1 text, 3:1 control border), stage tokens in both themes, gauge specificity, checker from tokens; CI runs format check, tests, build, e2e and Electron smoke with screenshots upload.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "tests/pages/theme-css.test.ts lines 37-203; CI workflow",
+      "external": [
+        "playwright 1.56",
+        "tsx"
+      ],
+      "interface": "node:test files; npm scripts test, e2e, test:desktop",
+      "parameterize": "Make the token file path and surface list parameters."
+    },
+    {
+      "id": "brand-wordmark-icon-kit",
+      "name": "Wordmark, app icon and brand asset generation",
+      "category": "design-tokens-theme",
+      "paths": [
+        "public/taskmith.svg",
+        "src/app/TopBar.tsx",
+        "src/styles/app.css",
+        "scripts/genicons.cjs",
+        "scripts/make-brand.mjs",
+        "docs/brand/"
+      ],
+      "summary": "Chamfered orange plate mark with city glyph, pixel-font wordmark styled in CSS, icon generation script and light/dark lockups.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "docs/brand taskmith-icon sizes and lockups",
+      "external": [],
+      "interface": "svg mark, .app-wordmark classes, genicons script",
+      "parameterize": "Template the glyph and wordmark text."
+    }
+  ],
+  "lessons": [
+    "Write contrast tests against the CSS token file itself: tests/pages/theme-css.test.ts caught --faint at 2.98:1 and a light-theme gauge specificity bug, so every token change is gated by WCAG ratios in both themes.",
+    "Make confidence visible without colour: four distinct encodings (solid, hatched with ~, desaturated with clock, dotted with ?) plus a rule never to present an estimate as fact.",
+    "Chamfered clip-path housings need rules written down: the element cannot scroll itself, owns ::after, takes shadows only via a wrapper drop-shadow filter, and focus must thicken the edge.",
+    "Let code decide layout, CSS and SEO and let the model fill text slots only; it cut output tokens by about 73 percent and made output golden-testable.",
+    "Derive palettes by construction (OKLCH solver with enforced pair ratios) instead of eyeballing; add colour-blind simulation for chart series and avoid the violet 270-330 degree band.",
+    "Lint generated output for 'AI tells' (ST01-ST17 for sites, a separate list for decks) and for banned or hedging phrases; weights and phrase lists live in code.",
+    "A living in-app styleguide route doubles as docs and as the visual-regression surface; render it in both themes.",
+    "Wrap every mutation so it never throws, toasts the server message and resolves null; pair with useAction for a busy flag and unmount safety.",
+    "Tooltip-only information is banned: essential info must be visible; shortcuts, drag-reorder and drag alternatives are always offered as keyboard or menu equivalents (WCAG 2.5.2/2.5.7).",
+    "Full-screen backdrop blur over a WebGL canvas stalls software-GL machines; the repo's own overlays disagree (ui-scrim blurs, Night Shift is opaque), so make blur an opt-in token.",
+    "Avoid name drift: the product was renamed Taskmith but harness-* keyframes, #harness-layer, harness.theme storage keys and harnessDesktop remain; parameterise a project prefix from day one.",
+    "Hand-copying tokens into canvas and overlay code (share kit C, Night Shift .ns) breaks theme propagation; read tokens with cssVar() or generate the constants.",
+    "Localisation was bolted on as formatting (Indian grouping and rupee) with no i18n layer, latin-only fonts and no RTL; a reusable foundation should ship a locale argument and font subset option up front.",
+    "Stage surfaces for user imagery (inset stage, flat veil band, checker, 24px hit target, brand colour only as data) keep user content legible under any theme."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in depth: DESIGN.md, PRODUCT.md, CLAUDE.md/AGENTS.md, findings.md, progress.md, task_plan.md, docs/ARCHITECTURE.md section 4, docs/specs/websites.md and reports-decks.md, tokens/base/stage CSS in full, all of src/components/ui (README, index, TSX, controls/surfaces CSS partly), lib theme/toast/shortcuts/format/labels/routes/actions, app Shell/NavRail/App/useViewport, NeedsYou and Home, server/site tokens/type/personalities/qa, report studio languages/palette/chart spec and insight, shared colour/font/brand helpers, theme-css test, CI workflow. Skimmed by name or size: Settings.tsx, other pages, features job/timeline/explain/capacity/design/gallery/memory/connect/improve/report/terminal, server/brain/creative (91 files), server/engine/creative, src/world beyond render heads, docs/changes, docs/decisions, docs/research. Skipped on purpose (platform lens or non-experience): server/adapters, server/engine (non-creative), server/brain scheduler and usage, server/integrations, server root files (db, http, mcp, secrets, remote, telegram, terminals, control, net, pictures, seed), tests/runtime, tests/brain (deck/report tests only noted by name), tests/shell internals, audit/perf/evals scripts, legacy/v0 (31 files, 3.5 MB, earlier version), installers/Taskmith-Setup.exe (binary), package-lock.json, PNG assets. Rendered the real #/styleguide route in dark and light from a scratch copy to 5 screenshots under shots/. No secrets seen; .env files and the installer binary were not opened.",
+  "design": {
+    "palette": [
+      "#070b16 bg",
+      "#0d1426 panel",
+      "#121b32 raised",
+      "#1c2745 line",
+      "#e8edf8 text",
+      "#ff8a3d action (sodium orange)",
+      "#7dd3fc focus",
+      "#4ade80 running",
+      "#fb7185 needs-you",
+      "#f5c542 estimated/waiting",
+      "#efe9dd light bg (Blueprint Paper)",
+      "#e2621b light action"
+    ],
+    "fonts": [
+      "Inter Variable (UI)",
+      "Space Grotesk Variable (display)",
+      "JetBrains Mono Variable (mono)",
+      "Silkscreen (pixel eyebrows, wordmark)"
+    ],
+    "ui_libs": [
+      "lucide-react 0.468",
+      "in-repo ui- primitives (src/components/ui)",
+      "pixi.js 8.21",
+      "@xterm/xterm 6",
+      "marked 18 + dompurify 3.4"
+    ],
+    "dark_mode": "Dark 'Night Grid' is the default :root; light 'Blueprint Paper' via :root[data-theme=\"light\"]; both fully tokenised and contrast-tested",
+    "theming": "html data-theme dark|light plus data-motion full|reduced|static; CSS custom properties; src/lib/theme.ts persists to localStorage (harness.theme, harness.motion), syncs meta theme-color, initTheme before first paint, follows workspace settings",
+    "language": "English only; Indian-first formatting (INR with Indian grouping, 24-hour clock); no i18n layer, latin-only fonts"
+  }
+}

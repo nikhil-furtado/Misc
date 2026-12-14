@@ -1,0 +1,1162 @@
+{
+  "repo": "picasso",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/picasso/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/picasso/platform.json",
+  "one_liner": "Multi-tenant, bring-your-own-key AI creative production harness (Next.js 15 + Postgres RLS + pg-boss) whose platform core (RLS tenancy, custom auth and RBAC, envelope-encrypted credential vault, cost ledger with spend caps, job queue, observability, kill switches, architecture tests, golden set, degraded-mode e2e, Railway CI/deploy) is unusually well tested and extractable.",
+  "stack": [
+    "Next.js ^15.5.4 App Router (turbopack dev), React ^19, TypeScript ^5.7.3 strict, Node >=22, ESM, npm",
+    "Tailwind CSS ^4.0.9, Radix UI primitives, cva, clsx, tailwind-merge, cmdk, lucide-react, sonner, next-themes, framer-motion ^12",
+    "zustand ^5 (sidebar and command palette only); @tanstack/react-query ^5.66 declared but unused",
+    "PostgreSQL 16 with pgvector (HNSW cosine indexes), uuid-ossp; Row Level Security",
+    "Drizzle ORM ^0.39.3, drizzle-kit ^0.30.4, postgres-js ^3.4.5 (53 tables, 3 migrations)",
+    "pg-boss ^10.1.6 plus an in-process inline queue driver",
+    "zod ^3.24.2, sharp ^0.33.5, tesseract.js ^6.0.0, server-only, nanoid",
+    "Custom auth (scrypt + opaque session cookie), custom envelope encryption (local KMS driver, AWS stub), no auth or payment library",
+    "Python 3.11 services: scorer (FastAPI>=0.115, pydantic>=2.9, numpy, pillow) and forge (psycopg>=3.2)",
+    "vitest ^3.0.7 (165 test files, about 1885 cases), @playwright/test ^1.50.1 (4 specs), pytest (26 tests), jsdom",
+    "GitHub Actions (check, python, nightly drift), Docker Compose (pgvector/pgvector:pg16, optional scorer), Railway with Railpack",
+    "ESLint ^9 + eslint-config-next, Prettier ^3.5.2"
+  ],
+  "modules": [
+    {
+      "id": "tenant-rls-scoped-db",
+      "name": "Tenant and brand scoped Postgres access with RLS",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/lib/db/client.ts",
+        "src/lib/db/rls.sql",
+        "src/lib/db/schema/tenancy.ts",
+        "src/lib/db/schema/enums.ts"
+      ],
+      "summary": "Two-connection Postgres client. Every tenant-facing query runs inside withTenant(ctx, fn): a transaction that drops to the NOLOGIN NOBYPASSRLS role creative_director_app and sets app.tenant_id, app.brand_ids ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "withTenant(ctx: TenantContext{tenantId, brandIds, role, userId}, fn(tx)); withSystem(fn) (privileged, allowlisted by architecture test); pingDb() ...",
+      "external": [
+        "drizzle-orm ^0.39.3",
+        "drizzle-kit ^0.30.4",
+        "postgres ^3.4.5",
+        "DATABASE_URL",
+        "DB_POOL_MAX (default 12)"
+      ],
+      "parameterize": "Rename the role and the app.* GUC prefix; generalise brand to a configurable sub-scope (workspace/project/site) ...",
+      "evidence": "tests/unit/security/{isolation,rls-craft}.test.ts, DB-backed *.db.test.ts, tests/e2e/isolation.spec.ts ..."
+    },
+    {
+      "id": "session-auth-stepup",
+      "name": "Custom session auth with step-up and revoke-all",
+      "category": "auth-identity",
+      "paths": [
+        "src/lib/auth/session.ts",
+        "src/lib/auth/context.ts",
+        "src/lib/auth/errors.ts",
+        "src/lib/auth/db.ts",
+        "src/lib/auth/index.ts",
+        "src/server/actions/session.ts",
+        "src/lib/crypto/password.ts",
+        "src/lib/crypto/hash.ts",
+        "src/app/(app)/layout.tsx"
+      ],
+      "summary": "No auth library. Opaque 256-bit session token in the cd_session cookie (httpOnly, sameSite lax, secure in production, 30-day TTL); only the SHA-256 digest is stored in sessions ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "getActor(), requireActor(), actorFromSession, actorTenantContext(actor), assertBrandAccess(actor, brandId), assertAssetVisible ...",
+      "external": [
+        "node:crypto (scrypt, randomBytes, timingSafeEqual)",
+        "next/headers cookies",
+        "AUTH_SECRET",
+        "NEXT_PUBLIC_APP_URL"
+      ],
+      "parameterize": "Cookie name, TTLs and step-up window to config; users/memberships/sessions tables are generic ...",
+      "evidence": "tests/unit/security/{session,password,rbac}.test.ts; DB-backed session tests; e2e login walkthrough in tests/e2e/fixtures.ts ..."
+    },
+    {
+      "id": "rbac-permission-matrix",
+      "name": "Role and permission matrix with load-time invariants",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/lib/auth/rbac.ts",
+        "src/lib/domain/enums.ts",
+        "src/lib/db/schema/tenancy.ts"
+      ],
+      "summary": "Six roles (owner, admin, creative_director, designer, account, external_reviewer) with ROLE_RANK and a per-role matrix of 29 permissions. can() and assertCan() are the only checks ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "can(role, permission), canAll, permissionsFor(role), assertCan(ctx with role, permission, detail?), assertCanAll, isPermission; PERMISSIONS ...",
+      "external": [
+        "zod ^3.24.2"
+      ],
+      "parameterize": "Replace the permission and role names; keep the load-time invariant pattern for the lowest-privilege role.",
+      "evidence": "tests/unit/security/rbac.test.ts."
+    },
+    {
+      "id": "envelope-encryption-kms",
+      "name": "Envelope encryption with per-tenant KEK and KMS driver seam",
+      "category": "observability-security",
+      "paths": [
+        "src/lib/crypto/kms.ts",
+        "src/lib/crypto/envelope.ts",
+        "src/lib/crypto/errors.ts",
+        "src/lib/crypto/index.ts"
+      ],
+      "summary": "LocalKmsDriver derives a per-tenant key-encryption key by HKDF-SHA256 from KMS_LOCAL_ROOT_KEY with the tenant id as salt, wraps data keys with AES-256-GCM (AAD tenantId|kekId, version byte 0x01) ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "KmsDriver (data-key generation and unwrap; types GeneratedDataKey, WrappedDataKey), LocalKmsDriver, AwsKmsDriver (refuses), getKms(); sealSecret ...",
+      "external": [
+        "node:crypto",
+        "KMS_DRIVER (local|aws)",
+        "KMS_LOCAL_ROOT_KEY",
+        "KMS_KEY_ARN",
+        "AWS_REGION"
+      ],
+      "parameterize": "Implement the AWS (or GCP/Vault) driver behind the existing interface; rotate root key story ...",
+      "evidence": "tests/unit/security/{envelope,custody-claim}.test.ts. AWS driver is not implemented (refuses)."
+    },
+    {
+      "id": "byok-credential-vault",
+      "name": "BYOK provider credential vault with health halting",
+      "category": "third-party-integrations",
+      "paths": [
+        "src/lib/credentials/store.ts",
+        "src/lib/credentials/resolve.ts",
+        "src/lib/credentials/health.ts",
+        "src/lib/credentials/leak-guard.ts",
+        "src/lib/credentials/index.ts",
+        "src/lib/db/schema/providers.ts"
+      ],
+      "summary": "Customers bring their own provider keys. provider_credentials stores envelope-encrypted bytea plus a masked 4-char suffix, health and haltedAt. withCredential is the only decrypt path (architecture rule 3) ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "L",
+      "interface": "addCredential(tx, input), listCredentials, getCredentialSummary, removeCredential, markHealth; withCredential(...) (the only decrypt path) ...",
+      "external": [
+        "envelope-encryption-kms",
+        "tenant-rls-scoped-db",
+        "audit-log",
+        "kill-switch-flags",
+        "provider_credentials table"
+      ],
+      "parameterize": "Provider id enum to config; alert channel; step-up requirement (assertCredentialAuthority) wiring to your auth module.",
+      "evidence": "tests/unit/security/credentials.test.ts, redaction.test.ts, DB-backed credential tests; architecture rules 3 and 3b."
+    },
+    {
+      "id": "secret-redaction-leak-guard",
+      "name": "Idempotent secret redaction with fallback chain",
+      "category": "observability-security",
+      "paths": [
+        "src/lib/crypto/redaction.ts",
+        "src/lib/observability/redaction.ts",
+        "src/lib/credentials/leak-guard.ts"
+      ],
+      "summary": "Ordered detectors (bearer, URL query credential, labelled credential, basic auth, sk- keys, AKIA ids, JWT, prefixed tokens, long hex blobs, high-entropy strings) replace matches with [redacted:<n>chars] ...",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "crypto/redaction.ts: redactString(input) -> RedactionResult, redact(value), redactValue, isSensitiveKey, containsCredentialShape ...",
+      "external": [
+        "none (pure TypeScript)"
+      ],
+      "parameterize": "Add provider-specific prefixes; tune the entropy threshold; keep label-based detectors.",
+      "evidence": "tests/unit/security/redaction.test.ts, tests/unit/platform/observability.test.ts (fixtures are fake credential-shaped strings)."
+    },
+    {
+      "id": "audit-log",
+      "name": "Append-only audit log with redacted diffs",
+      "category": "observability-security",
+      "paths": [
+        "src/lib/audit/log.ts",
+        "src/lib/audit/diff.ts",
+        "src/lib/db/schema/governance.ts"
+      ],
+      "summary": "writeAudit(tx, entry) appends to audit_log inside the caller's transaction, redacts before and after, and stores a changed-paths diff. The table is append-only (no UPDATE or DELETE policy).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "writeAudit(tx, AuditEntry) -> WrittenAudit; diffState(before, after) -> ChangedPath[]; summariseDiff(changes, max).",
+      "external": [
+        "observability redaction",
+        "audit_log table"
+      ],
+      "parameterize": "Entity and action vocabularies to config; retention policy.",
+      "evidence": "tests/unit/security/audit.test.ts."
+    },
+    {
+      "id": "typed-env-config",
+      "name": "Zod-validated env reader with consistency problems",
+      "category": "devops-deploy",
+      "paths": [
+        "src/lib/config/env.ts",
+        "src/lib/config/problems.ts",
+        "src/lib/config/index.ts",
+        "src/instrumentation.ts",
+        ".env.example"
+      ],
+      "summary": "EnvReader parses with zod and never throws; it collects EnvProblem{key, severity, message}. readEnv(source) is pure and testable. Cross-field checks: s3 needs bucket and keys, local KMS needs a root key ...",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "readEnv(source) -> EnvSnapshot (pure), getEnv(), envProblems(), envErrors(), envIsValid(), resetEnvCache(), assertEnvValid(), EnvironmentError ...",
+      "external": [
+        "zod ^3.24.2",
+        "all env names in .env.example"
+      ],
+      "parameterize": "Replace the schema; keep problems.ts severity model and the secret-by-length rule.",
+      "evidence": "tests/unit/platform/env.test.ts."
+    },
+    {
+      "id": "kill-switch-flags",
+      "name": "Module flags and kill switches enforced at chokepoints",
+      "category": "observability-security",
+      "paths": [
+        "src/lib/flags/flags.ts",
+        "src/lib/flags/tenant.ts",
+        "src/lib/flags/capabilities.ts",
+        "src/lib/flags/errors.ts",
+        "src/lib/adapters/guard.ts",
+        "tests/e2e/kill-switch.spec.ts"
+      ],
+      "summary": "Five modules (inference, image, video_generative, video_assembly, learning) resolved from an env layer (INFERENCE_ENABLED, MODULE_*) and a per-tenant jsonb kill_switches map; the more restrictive wins ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "flagFor(module, switches) -> FlagState {module, enabled, source, envEnabled, tenantKilled, reason, envVar}, isModuleEnabled, inferenceEnabled ...",
+      "external": [
+        "INFERENCE_ENABLED",
+        "MODULE_IMAGE",
+        "MODULE_VIDEO_GENERATIVE",
+        "MODULE_VIDEO_ASSEMBLY",
+        "MODULE_LEARNING"
+      ],
+      "parameterize": "Module list; the chokepoints are domain-specific (adapter submit, credential resolve) and must be rediscovered per app.",
+      "evidence": "tests/unit/platform/{flags,kill-switch-enforcement}.test.ts; tests/e2e/kill-switch.spec.ts counts provider calls and ledger rows ..."
+    },
+    {
+      "id": "job-queue-pgboss-inline",
+      "name": "Job queue abstraction: pg-boss driver, inline driver, deterministic ids, fairness",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "src/lib/jobs/queue.ts",
+        "src/lib/jobs/inline.ts",
+        "src/lib/jobs/names.ts",
+        "src/lib/jobs/start.ts",
+        "src/lib/jobs/ids.ts",
+        "src/lib/jobs/types.ts",
+        "src/lib/jobs/limits.ts",
+        "src/lib/jobs/fairness.ts",
+        "src/lib/jobs/index.ts"
+      ],
+      "summary": "JobQueue interface (send, work, schedule, stop) with two drivers: PgBossQueue (pg-boss ^10.1.6, schema pgboss, per-queue retry policy, batchSize 1 with N workers ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "getQueue(), currentQueue(), setQueue(), stopQueue(), queueStatus(); JobQueue {driver, send(name, data, opts) -> id or null, work(name, handler ...",
+      "external": [
+        "pg-boss ^10.1.6",
+        "JOB_DRIVER (inline|pgboss)",
+        "DATABASE_URL",
+        "IMAGE_CONCURRENCY",
+        "VIDEO_CONCURRENCY"
+      ],
+      "parameterize": "Queue names and JOB_POLICY; timezone for schedules; the group key for fairness (brand today) ...",
+      "evidence": "tests/unit/platform/{jobs-inline,fairness}.test.ts; tests/setup.ts forces JOB_DRIVER=inline so all tests run without pg-boss."
+    },
+    {
+      "id": "observability-tracing-logging-health",
+      "name": "Structured logger, spans, OTLP export, and honest health endpoint",
+      "category": "observability-security",
+      "paths": [
+        "src/lib/observability/logger.ts",
+        "src/lib/observability/trace.ts",
+        "src/lib/observability/otlp.ts",
+        "src/lib/observability/recent.ts",
+        "src/lib/observability/types.ts",
+        "src/lib/observability/index.ts",
+        "src/instrumentation.ts",
+        "src/app/api/health/route.ts",
+        "src/server/queries/platform-health.ts"
+      ],
+      "summary": "JSON-line logger with scoped child loggers and redaction at the transport boundary. withSpan/withSpanSync use AsyncLocalStorage trace context with setCost and markUnavailable ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "createLogger(scope, bound), logger, emitLog, setLogSink; withSpan(name, opts, fn), withSpanSync, currentTraceId ...",
+      "external": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_EXPORTER_OTLP_HEADERS",
+        "OTEL_SERVICE_NAME",
+        "LOG_LEVEL",
+        "TRACE_BUFFER_SIZE"
+      ],
+      "parameterize": "Replace the five check names with your dependencies; the ring buffer feeds an in-app operations page that you may not need.",
+      "evidence": "tests/unit/platform/observability.test.ts; tests/e2e/degradation.spec.ts exercises the health shape."
+    },
+    {
+      "id": "object-storage-drivers",
+      "name": "Storage driver interface with local and fetch-only S3 (SigV4)",
+      "category": "storage-media",
+      "paths": [
+        "src/lib/storage/driver.ts",
+        "src/lib/storage/local.ts",
+        "src/lib/storage/s3.ts",
+        "src/lib/storage/sigv4.ts",
+        "src/lib/storage/keys.ts",
+        "src/lib/storage/errors.ts",
+        "src/lib/storage/index.ts",
+        "src/app/api/storage/[...key]/route.ts"
+      ],
+      "summary": "StorageDriver (put, get, getStream, head, url, delete, list) with a local driver (objects/ and meta/ trees, sha256 etag) and an S3 driver using fetch and a hand-written SigV4 (about 166 lines ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "getStorage(), createStorage(kind), resetStorage(); StorageDriver {put, get, getStream, head, url, delete, list} with ObjectHead, StoredObject ...",
+      "external": [
+        "STORAGE_DRIVER (local|s3)",
+        "STORAGE_LOCAL_DIR",
+        "S3_REGION",
+        "S3_BUCKET",
+        "S3_ENDPOINT"
+      ],
+      "parameterize": "Key layout (tenant/brand segments) to your hierarchy; authorisation callback in the delivery route.",
+      "evidence": "tests/unit/platform/{sigv4,storage-local}.test.ts; tests/unit/security/share-object-access.test.ts."
+    },
+    {
+      "id": "api-route-helpers-and-webhook-tokens",
+      "name": "API error mapping, JSON helpers, HMAC capability tokens, inbound webhook route",
+      "category": "third-party-integrations",
+      "paths": [
+        "src/app/api/_lib/http.ts",
+        "src/app/api/_lib/webhook-token.ts",
+        "src/app/api/webhooks/providers/[provider]/route.ts",
+        "src/app/api/jobs/[jobId]/cancel/route.ts"
+      ],
+      "summary": "apiOk / apiError / apiErrorFrom map typed domain errors (security, budget, provenance, storage) to HTTP; unknown errors return a generic 500 string. readJson and invalidInput(zod) ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "apiError(...), apiOk(body, init), apiErrorFrom(err, ...), invalidInput(zodError, what), searchParamsOf(request), readJson(request, ...), NO_STORE ...",
+      "external": [
+        "AUTH_SECRET",
+        "zod"
+      ],
+      "parameterize": "Claim fields; error-class to status mapping; separate secret for webhook tokens instead of reusing AUTH_SECRET.",
+      "evidence": "Used by every route handler and by the provider webhook path (settle exactly once, 200 on redelivery) ..."
+    },
+    {
+      "id": "signed-outbound-webhooks",
+      "name": "Signed outbound webhooks with retries and verify helper",
+      "category": "messaging-notifications",
+      "paths": [
+        "src/lib/delivery/webhooks.ts",
+        "src/app/api/webhooks/outbound/test/route.ts"
+      ],
+      "summary": "HMAC-SHA256 over timestamp.body with headers x-creative-director-signature, -timestamp, -event-id and -event. Four event types (asset.internally_approved, asset.client_approved, asset.delivered ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "deliverWebhook(...), buildWebhookEvent(input), signWebhook(secret, timestamp, body), webhookHeaders(...), verifyWebhookSignature(...) ...",
+      "external": [
+        "node:crypto",
+        "tenants.settings.webhooks[]"
+      ],
+      "parameterize": "Header prefix and event names; move the secret to envelope-encrypted storage; add endpoint create/edit UI and a delivery log.",
+      "evidence": "tests/unit/compliance/webhooks.test.ts. Signing and verification are covered; secret storage is plaintext (risk)."
+    },
+    {
+      "id": "share-links-external-review",
+      "name": "Tokenised share links for external reviewers",
+      "category": "auth-identity",
+      "paths": [
+        "src/lib/delivery/share.ts",
+        "src/lib/auth/context.ts",
+        "src/lib/db/schema/tenancy.ts"
+      ],
+      "summary": "256-bit share token stored only as a digest in share_links. getShareActor turns a token into an external_reviewer actor scoped to an explicit asset list (an empty list shares nothing) ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "createShareLink(input), resolveShareLink(token) -> ShareLinkContext, revokeShareLink, loadShareView(...), SHARE_VIEW_FORBIDDEN_KEYS ...",
+      "external": [
+        "share_links table",
+        "rbac external_reviewer role"
+      ],
+      "parameterize": "Scope (asset ids today) to a generic resource list; expiry and password options.",
+      "evidence": "tests/unit/compliance/share-link.test.ts, tests/unit/security/share-object-access.test.ts; e2e surfaces."
+    },
+    {
+      "id": "cost-ledger-and-spend-caps",
+      "name": "Integer-minor-unit cost ledger, reservations and caps",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/lib/ledger/caps.ts",
+        "src/lib/ledger/decide.ts",
+        "src/lib/ledger/record.ts",
+        "src/lib/ledger/snapshot.ts",
+        "src/lib/ledger/period.ts",
+        "src/lib/ledger/report.ts",
+        "src/lib/ledger/economics.ts",
+        "src/lib/ledger/errors.ts",
+        "src/lib/ledger/index.ts",
+        "src/lib/db/schema/governance.ts",
+        "src/lib/db/rls.sql"
+      ],
+      "summary": "cost_ledger stores integer minor units with three CHECK constraints (non-negative). computeCostMinor is the only place cost is derived (half-up) ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "L",
+      "interface": "computeCostMinor(units, unitPriceMinor), estimateCall, sumEstimates, recordCall, recordCallOnce, recordCancelledCall, capState, capSnapshot ...",
+      "external": [
+        "tenant-rls-scoped-db",
+        "alerts-dedupe-sweep",
+        "tenants.monthly_cap_minor",
+        "per_asset_ceiling_minor",
+        "currency and timezone settings"
+      ],
+      "parameterize": "Call kinds (orchestration, generation, evaluation, repair, finishing) and the brand scope; currency and period rules ...",
+      "evidence": "tests/unit/ledger/{caps.db,record.db,snapshot.db,alerts.db,economics.db}.test.ts plus decide, period, report, reporting-period ..."
+    },
+    {
+      "id": "alerts-dedupe-sweep",
+      "name": "Alert table with condition-keyed dedupe and sweep",
+      "category": "messaging-notifications",
+      "paths": [
+        "src/lib/ledger/alerts.ts",
+        "src/lib/ledger/raise.ts",
+        "src/server/queries/ops.ts",
+        "src/lib/db/schema/governance.ts"
+      ],
+      "summary": "alerts has a unique (tenant, dedupe_key). raiseAlert upserts by a key that encodes the condition (brand + period, credential + health, job), not the moment ...",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "raiseAlert(tx, AlertInput) -> RaisedAlert; sweepAlerts(tx, SweepArgs) -> SweepResult; openAlerts(...); BLOCKED_JOB_ALERT_AFTER_MS (1 hour).",
+      "external": [
+        "JOB_BLOCKED_ALERT_MINUTES",
+        "alerts table"
+      ],
+      "parameterize": "Alert kinds; delivery channel (none today, in-app only: no email or push).",
+      "evidence": "tests/unit/ledger/alerts.db.test.ts."
+    },
+    {
+      "id": "provider-adapter-registry-routing",
+      "name": "Provider adapter contract, HTTP helpers, model registry and routing table",
+      "category": "ai-llm",
+      "paths": [
+        "src/lib/adapters/types.ts",
+        "src/lib/adapters/base.ts",
+        "src/lib/adapters/http.ts",
+        "src/lib/adapters/guard.ts",
+        "src/lib/adapters/index.ts",
+        "src/lib/adapters/pricing.ts",
+        "src/lib/adapters/result-store.ts",
+        "src/lib/registry/models.ts",
+        "src/lib/registry/queries.ts",
+        "src/lib/registry/routing-table.ts",
+        "src/lib/registry/types.ts",
+        "src/lib/pipeline/route.ts",
+        "src/lib/pipeline/eligibility.ts"
+      ],
+      "summary": "GenerationAdapter interface (compileCraft, compileCast, validateCredential, estimateCost, submit, poll, handleWebhook, cancel) with a ModelCapabilities block ...",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "interface": "GenerationAdapter, ModelCapabilities; adapterRegistry, getAdapter(modelKey), requireAdapter, listAdapters, adapterModelKeys; guardAdapter ...",
+      "external": [
+        "fetch only",
+        "sharp ^0.33.5",
+        "provider credentials via byok-credential-vault",
+        "SCORER_URL"
+      ],
+      "parameterize": "Replace image-specific methods (compileCraft, compileCast) with a task-agnostic compile; add an LLM text adapter ...",
+      "evidence": "tests/unit/adapters/{adapter-registry,registry-routing,http-redaction,craft-compilation,reference-conditioning,references}.test.t ..."
+    },
+    {
+      "id": "quality-gate-runner",
+      "name": "Deterministic and neural gate runner with unavailable-never-pass",
+      "category": "testing-qa",
+      "paths": [
+        "src/lib/gates/runner.ts",
+        "src/lib/gates/result.ts",
+        "src/lib/gates/thresholds.ts",
+        "src/lib/gates/types.ts",
+        "src/lib/gates/applicable.ts",
+        "src/lib/domain/gates.ts",
+        "src/lib/gates/deterministic/"
+      ],
+      "summary": "Runs 15 deterministic and 8 neural gate keys over a candidate. The runner re-stamps blocking from one definition, and any throw or missing input becomes status unavailable, never pass ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "runGateSuite(context) -> GateSuiteResult, resolveSuiteOverrides, refusedOverrides; GATE_THRESHOLDS, thresholdSpec, decideOverride(s), tighten ...",
+      "external": [
+        "scorer-http-service-and-client (neural gates)",
+        "gate_overrides table"
+      ],
+      "parameterize": "Gate keys and measurement functions are creative-QA specific; the runner contract (unavailable never passes ...",
+      "evidence": "tests/unit/gates/{runner,thresholds,repair,constraints,codec,canon-gates,compliance-gates,craft-gates,logo-gate,palette-gate,text ..."
+    },
+    {
+      "id": "bandit-routing-and-feedback-learning",
+      "name": "Bandit routing, feedback capture, holdout calibration",
+      "category": "ai-llm",
+      "paths": [
+        "src/lib/learning/bandit.ts",
+        "src/lib/pipeline/bandit.ts",
+        "src/lib/learning/feedback.ts",
+        "src/lib/learning/holdout.ts",
+        "src/lib/learning/traces.ts",
+        "src/lib/learning/ranking.ts",
+        "src/lib/scorer/calibration.ts",
+        "src/lib/scorer/calibration-store.ts"
+      ],
+      "summary": "Bandit routing with a 0.1 exploration floor and a static-table warm start (routing_policies.bandit_state jsonb). Feedback capture requires a rejection reason code from a fixed taxonomy ...",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "selectArm(state, options), updateArm, rewardFor(outcome) (penalties repair 0.15, overspend 0.2, slowness 0.1), warmStart, rankedChain ...",
+      "external": [
+        "feedback_events table",
+        "routing_policies",
+        "MODULE_LEARNING"
+      ],
+      "parameterize": "Reward definition and taxonomy; the pattern (record the unbackfillable signal first, learn later) generalises.",
+      "evidence": "tests/unit/learning/{bandit,feedback,holdout,traces,ranking,proposals}.test.ts, tests/unit/scorer/calibration.test.ts ..."
+    },
+    {
+      "id": "scorer-http-service-and-client",
+      "name": "Python FastAPI scorer service and fail-closed client",
+      "category": "ai-llm",
+      "paths": [
+        "scorer/",
+        "src/lib/scorer/client.ts",
+        "src/lib/scorer/neural-client.ts",
+        "src/lib/scorer/cache.ts",
+        "src/lib/scorer/content-hash.ts",
+        "src/lib/scorer/gates.ts",
+        "src/lib/scorer/thresholds.ts"
+      ],
+      "summary": "FastAPI service (/health, /score/adherence, /score/preference, /score/rubric, likeness, trademark, video consistency) with a heuristic backend and an optional torch/open-clip neural backend ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "Service: GET /health, POST /score/adherence, /score/preference, /score/rubric plus likeness, trademark and video-consistency routes ...",
+      "external": [
+        "fastapi>=0.115",
+        "uvicorn",
+        "pydantic>=2.9",
+        "numpy",
+        "pillow"
+      ],
+      "parameterize": "Score endpoints to your model tasks; add authentication (none today).",
+      "evidence": "scorer/tests/test_backends.py (6 tests), tests/unit/scorer/client.test.ts, tests/unit/gates/neural-client.test.ts, CI python job."
+    },
+    {
+      "id": "forge-offline-program-compiler",
+      "name": "Offline prompt-program compiler with guarded promotion",
+      "category": "ai-llm",
+      "paths": [
+        "forge/",
+        "scripts/promote-program.ts",
+        "src/lib/learning/programs.ts",
+        "src/lib/learning/program-artifact.ts",
+        "src/lib/learning/program-score.ts",
+        "src/lib/learning/program-store.ts"
+      ],
+      "summary": "Python batch compiler that reads traces with SELECT-only DB access, splits train and holdout by content hash, ranks with a Wilson lower bound ...",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "L",
+      "interface": "forge CLI (compile), npm run programs:promote -- --brand --margin; compiled_prompt_programs table.",
+      "external": [
+        "psycopg[binary]>=3.2",
+        "FORGE_ARTIFACT_DIR",
+        "DATABASE_URL"
+      ],
+      "parameterize": "Program format and scoring metric.",
+      "evidence": "forge/tests/{test_cli,test_compile}.py (20 tests); tests/unit/learning/{programs,program-promotion,promote-script}.test.ts."
+    },
+    {
+      "id": "agent-skills-loader",
+      "name": "Agent Skills loader with trust tiers and tightening-only directives",
+      "category": "dev-process-agents",
+      "paths": [
+        "src/lib/learning/skills.ts",
+        "src/lib/learning/skill-frontmatter.ts",
+        "src/lib/learning/skill-directives.ts",
+        "src/lib/db/schema/craft.ts"
+      ],
+      "summary": "Parses SKILL.md-style front matter, stores skills and skill_versions, assigns a trust tier (first_party, tenant_authored ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "parseFrontMatter, parseYamlSubset, parseSkillMetadata, parseSkillContents, effectiveTrustTier, installSkill, confirmSkill, listSkillMetadata ...",
+      "external": [
+        "skills, skill_versions tables"
+      ],
+      "parameterize": "Directive vocabulary and what 'tighten' means in your domain.",
+      "evidence": "tests/unit/learning/skills.test.ts, tests/unit/settings/{skill-install.db,skill-manifest}.test.ts ..."
+    },
+    {
+      "id": "knowledge-classes-ingest-firewall",
+      "name": "Typed knowledge classes with ingestion proposals and signal firewall",
+      "category": "ai-llm",
+      "paths": [
+        "src/lib/knowledge/",
+        "src/lib/db/schema/knowledge.ts",
+        "scripts/reverify-canon.ts"
+      ],
+      "summary": "Three typed classes (canon, practice, signals) in knowledge_sources, canon_records, practice_items, signals. Ingestion only creates proposals; instruction-shaped content is flagged and shown, not obeyed ...",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "See src/lib/knowledge/index.ts; runCanonReverification(fetcher), listCanon, confirmCanonChange; npm run canon:reverify [--offline].",
+      "external": [
+        "pgvector",
+        "fetch",
+        "canon_verifications table"
+      ],
+      "parameterize": "Class definitions and sources.",
+      "evidence": "tests/unit/knowledge/{canon,firewall,ingest,injection,practice,reverify,signals,sources,structure,efficacy}.test.ts."
+    },
+    {
+      "id": "provenance-xmp-c2pa-disclosure",
+      "name": "Provenance embedding (XMP, EXIF, C2PA-shaped sidecar) and delivery gate",
+      "category": "documents-pdf-export",
+      "paths": [
+        "src/lib/provenance/embed.ts",
+        "src/lib/provenance/xmp.ts",
+        "src/lib/provenance/assertion.ts",
+        "src/lib/provenance/gate.ts",
+        "src/lib/provenance/disclosure.ts",
+        "src/lib/provenance/record.ts",
+        "src/lib/provenance/store.ts"
+      ],
+      "summary": "Embeds XMP metadata (plus conditional EXIF) and a C2PA-shaped JSON sidecar in delivered assets, records provenance_records, and assertDeliverable blocks deliver, export or share without complete provenance ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "embedProvenance(request) -> EmbedResult, buildXmpPacket(record, sidecarRef), buildXmpDescription, checkDeliverable, assertDeliverable(assetId ...",
+      "external": [
+        "sharp ^0.33.5",
+        "provenance_records table"
+      ],
+      "parameterize": "Metadata schema and disclosure copy.",
+      "evidence": "tests/unit/compliance/{embed,disclosure,provenance-gate,provenance-preservation,manifest}.test.ts."
+    },
+    {
+      "id": "ocr-roundtrip-verification",
+      "name": "Tesseract OCR round-trip text verification",
+      "category": "testing-qa",
+      "paths": [
+        "src/lib/gates/ocr.ts",
+        "src/lib/typography/ocr.ts",
+        "src/lib/consent/ocr.ts"
+      ],
+      "summary": "Renders text, reads it back with tesseract.js and requires exact match. A language pack that cannot load returns unavailable (blocking) rather than a pass.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "interface": "createLocalOcrReader(options) -> GateOcrReader, ocrLanguagesFor(scripts), OCR_LANGUAGE_FOR_SCRIPT, cropForOcr, normaliseForOcrComparison ...",
+      "external": [
+        "tesseract.js ^6.0.0",
+        "eng.traineddata and hin.traineddata (tracked at repo root)"
+      ],
+      "parameterize": "Languages and tolerance.",
+      "evidence": "tests/unit/gates/{ocr-reader,text-ocr-gate}.test.ts."
+    },
+    {
+      "id": "ciede2000-colour-library",
+      "name": "Colour science: CIEDE2000, contrast, k-means palette",
+      "category": "other",
+      "paths": [
+        "src/lib/colour/ciede2000.ts",
+        "src/lib/colour/convert.ts",
+        "src/lib/colour/contrast.ts",
+        "src/lib/colour/extract.ts",
+        "src/lib/colour/kmeans.ts",
+        "src/lib/colour/prng.ts",
+        "src/lib/colour/types.ts"
+      ],
+      "summary": "Pure TypeScript colour conversions, CIEDE2000 verified against the 34-pair reference table to 1e-4, WCAG contrast, and deterministic seeded k-means dominant-colour extraction.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "ciede2000, deltaE2000Hex, nearestByDeltaE, hexToLab, hexToRgb, rgbToLab, labToHex and the rest of the exact sRGB/linear/XYZ/Lab conversions ...",
+      "external": [
+        "sharp ^0.33.5 (pixel measurement only)"
+      ],
+      "parameterize": "None; copy as a package.",
+      "evidence": "tests/unit/gates/{ciede2000,colour,palette-gate,palette-photographic}.test.ts; 34-pair published reference table to 1e-4."
+    },
+    {
+      "id": "image-finishing-chain",
+      "name": "Recorded image finishing chain with measured digests",
+      "category": "storage-media",
+      "paths": [
+        "src/lib/finishing/chain.ts",
+        "src/lib/finishing/image.ts",
+        "src/lib/finishing/profiles.ts",
+        "src/lib/finishing/ceiling.ts",
+        "src/lib/finishing/preservation.ts",
+        "src/lib/finishing/steps/"
+      ],
+      "summary": "A recorded processing chain (upscale, background removal, canvas expand, colour space, crop, composite, transcode) where every step records its input and output digest measured from the bytes ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "applyChain(options), extendChain(...); profiles.ts, ceiling.ts, preservation.ts, steps/.",
+      "external": [
+        "sharp ^0.33.5"
+      ],
+      "parameterize": "Step set and profiles.",
+      "evidence": "tests/unit/compliance/finishing-chain.test.ts."
+    },
+    {
+      "id": "video-assembly-renderer",
+      "name": "Resumable video assembly with storyboard driver",
+      "category": "storage-media",
+      "paths": [
+        "src/lib/video/",
+        "src/lib/video/assembly/"
+      ],
+      "summary": "Shot list, generative orchestration and an assembly render with resumable per-shot segments. LocalStoryboardDriver is real (sharp plus optional ffmpeg) ...",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "L",
+      "interface": "LocalStoryboardDriver, RemotionLambdaDriver (stub), REMOTION_ENV, applyMove, renderPlate, wrapMeasured, RenderManifest/SegmentRecord (resume.ts) ...",
+      "external": [
+        "sharp",
+        "ffmpeg (optional, via railpack aptPackages or FFMPEG)",
+        "MODULE_VIDEO_ASSEMBLY",
+        "MODULE_VIDEO_GENERATIVE"
+      ],
+      "parameterize": "Driver port is reusable; compositions are domain-specific.",
+      "evidence": "tests/unit/media/{generative,render,shotlist,voice-captions,script,safe-regions,typography}.test.ts."
+    },
+    {
+      "id": "local-deterministic-renderer",
+      "name": "Keyless in-process deterministic renderer adapter",
+      "category": "domain-vertical",
+      "paths": [
+        "src/lib/adapters/local-render/"
+      ],
+      "summary": "local.render.v1: an in-process renderer with no provider key, used as the last link of routing chains and for tests, seeds and the demo corpus.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "interface": "Adapter conforming to GenerationAdapter.",
+      "external": [
+        "sharp",
+        "fonts-noto-core (railpack apt package)"
+      ],
+      "parameterize": "Rendering specifics.",
+      "evidence": "tests/unit/adapters/local-render-{determinism,motifs,palette,video}.test.ts."
+    },
+    {
+      "id": "consent-likeness-refusal",
+      "name": "Likeness, consent and trademark refusal before provider calls",
+      "category": "domain-vertical",
+      "paths": [
+        "src/lib/consent/",
+        "src/lib/db/schema/governance.ts"
+      ],
+      "summary": "Detects likeness and trademarks, records consent_records and refusal_records, and refuses before any provider call. consentDecisionFromGate is shared by the internal and client paths.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "interface": "See src/lib/consent/index.ts (likeness.ts, marks.ts, match.ts, refusals.ts, trademark.ts, delivery.ts, figures.ts, store.ts); consentDecisionFromGate.",
+      "external": [
+        "tesseract.js",
+        "scorer likeness endpoints"
+      ],
+      "parameterize": "Policy rules and the entity types.",
+      "evidence": "tests/unit/compliance/{consent,delivery-consent,refusals,trademark}.test.ts; golden likeness-refusal."
+    },
+    {
+      "id": "isolation-incident-guard",
+      "name": "Pre-call tenant/brand ownership assertion with incident record",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/lib/isolation/assert.ts",
+        "src/lib/isolation/partition.ts",
+        "src/lib/pipeline/isolation-check.ts",
+        "src/lib/pipeline/isolation-port.ts"
+      ],
+      "summary": "assertBrandOwnership(tx, brandId, refs[]) is called before any provider call. A violation writes a P1 isolation_incidents row ...",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "assertBrandOwnership(tx, brandId, refs), checkBrandOwnership, partitionByBrand, dedupeRefs, refKey, describePartition, ISOLATION_ENTITY_KINDS.",
+      "external": [
+        "tenant-rls-scoped-db",
+        "audit-log",
+        "alerts-dedupe-sweep"
+      ],
+      "parameterize": "Resource kinds checked.",
+      "evidence": "tests/unit/security/isolation.test.ts; golden brand-isolation."
+    },
+    {
+      "id": "app-shell-workspace-guard",
+      "name": "Authenticated app shell: guard layouts, thin actions, scoped queries",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/app/(app)/layout.tsx",
+        "src/app/b/[brandSlug]/layout.tsx",
+        "src/server/actions/",
+        "src/server/queries/",
+        "src/stores/sidebar.ts",
+        "src/stores/command-palette.ts",
+        "src/lib/utils.ts",
+        "src/lib/vocabulary.ts"
+      ],
+      "summary": "Layout-level guard (getActor then redirect to /login), brand layout resolves the slug against what the actor may reach and calls notFound() on a miss so existence never leaks ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "ActionResult{ok,message,detail,needsStepUp}; query modules per area; export const dynamic = 'force-dynamic' on session-dependent layouts.",
+      "external": [
+        "next ^15.5.4",
+        "zustand ^5",
+        "next-themes ^0.4.4",
+        "cmdk ^1.0.4"
+      ],
+      "parameterize": "Route names (/brands, /b/[brandSlug]); replace brand with your sub-scope.",
+      "evidence": "tests/unit/shell/{cap-readout,collapse-changes}.test.ts, tests/e2e/surfaces.spec.ts."
+    },
+    {
+      "id": "ops-admin-surfaces",
+      "name": "Operations and settings admin pages",
+      "category": "admin-console",
+      "paths": [
+        "src/app/settings/audit/",
+        "src/app/settings/credentials/",
+        "src/app/settings/models/",
+        "src/app/settings/operations/",
+        "src/app/settings/skills/",
+        "src/app/settings/team/",
+        "src/components/ops/",
+        "src/components/settings/"
+      ],
+      "summary": "Settings area: audit viewer, credential management with masked suffix and step-up, model registry view, operations page (queue status, health, trace buffer, alert sweep), skills, team and roles.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "Next routes under /settings/*.",
+      "external": [
+        "modules listed above"
+      ],
+      "parameterize": "Strip domain-specific panels (models, skills); keep audit, credentials, team and operations.",
+      "evidence": "tests/unit/settings/{skill-install.db,skill-manifest}.test.ts, tests/e2e/surfaces.spec.ts."
+    },
+    {
+      "id": "architecture-tests-import-rules",
+      "name": "Architecture tests that enforce import and security rules",
+      "category": "dev-process-agents",
+      "paths": [
+        "tests/unit/architecture.test.ts",
+        "docs/ARCHITECTURE.md"
+      ],
+      "summary": "A 552-line test file asserting: domain is pure; no provider brand names outside adapters and registry; only src/lib/credentials may call decrypt entry points (3b: the names still exist) ...",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "vitest test file; edit the lists of allowed modules and forbidden patterns.",
+      "external": [
+        "vitest ^3.0.7",
+        "node:fs"
+      ],
+      "parameterize": "Rule list, directory names and the allowlist.",
+      "evidence": "The file is the test."
+    },
+    {
+      "id": "requirements-traceability",
+      "name": "Requirement citation scanner and CI gate",
+      "category": "dev-process-agents",
+      "paths": [
+        "scripts/trace.ts",
+        "docs/REQUIREMENTS-TRACE.md",
+        "tests/unit/traceability/"
+      ],
+      "summary": "Collects FR-nnn citations across src, scripts, forge, scorer and tests and writes docs/REQUIREMENTS-TRACE.md (101 of 101 cited requirements are named in a test) ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "npm run trace; npm run trace -- --check; PRD_PATH env.",
+      "external": [
+        "tsx",
+        "PRD_PATH"
+      ],
+      "parameterize": "Citation pattern and PRD location; the default PRD path points to a non-repo upload.",
+      "evidence": "tests/unit/traceability/uncovered-requirements.test.ts; CI runs npm run trace -- --check."
+    },
+    {
+      "id": "golden-set-harness",
+      "name": "Golden-case harness with required cases",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/golden.ts",
+        "tests/golden/harness.ts",
+        "tests/golden/db.ts",
+        "tests/golden/types.ts",
+        "tests/golden/index.ts",
+        "scripts/verify-craft.ts"
+      ],
+      "summary": "Runs five required golden cases (indic-typography, likeness-refusal, brand-isolation, budget-cap, craft-reproducibility) against a real database. missingRequiredCases() prevents a case being silently dropped ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "npm run golden; npm run craft:verify; missingRequiredCases().",
+      "external": [
+        "Postgres via DATABASE_URL"
+      ],
+      "parameterize": "Replace the five cases with your own invariants.",
+      "evidence": "Runs in CI check job and nightly drift job."
+    },
+    {
+      "id": "degraded-mode-e2e",
+      "name": "Playwright e2e for kill switch, isolation and degradation",
+      "category": "testing-qa",
+      "paths": [
+        "tests/e2e/fixtures.ts",
+        "tests/e2e/degradation.spec.ts",
+        "tests/e2e/kill-switch.spec.ts",
+        "tests/e2e/isolation.spec.ts",
+        "tests/e2e/surfaces.spec.ts",
+        "playwright.config.ts"
+      ],
+      "summary": "Four specs: degradation (outage of a dependency must be visible), kill-switch (no provider call and zero ledger rows, measured from the export), isolation, and a surfaces walk. Single worker, chromium ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "npm run test:e2e, npm run test:e2e:degraded; E2E_BASE_URL, E2E_NO_SERVER.",
+      "external": [
+        "@playwright/test ^1.50.1",
+        "E2E_BASE_URL",
+        "E2E_NO_SERVER",
+        "PORT"
+      ],
+      "parameterize": "Specs; login helper in fixtures.ts holds a demo credential literal.",
+      "evidence": "Four specs plus fixtures."
+    },
+    {
+      "id": "ci-railway-deploy",
+      "name": "CI pipeline, Railway deploy and boot script",
+      "category": "devops-deploy",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "railway.json",
+        "railpack.json",
+        "scripts/start.sh",
+        "docker-compose.yml",
+        "next.config.ts",
+        "docs/DEPLOY.md",
+        "probe.mjs"
+      ],
+      "summary": "GitHub Actions check job with a pgvector service (npm ci, db:setup, typecheck, test, craft:verify, golden, trace --check, playwright install, build, test:e2e, test:e2e:degraded, lint last ...",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "ci.yml jobs: check, python, drift; scripts/start.sh; railway.json.",
+      "external": [
+        "GitHub Actions",
+        "Railway",
+        "pgvector/pgvector:pg16",
+        "PORT",
+        "SEED_ON_BOOT"
+      ],
+      "parameterize": "Names of npm scripts; pgvector requirement; fonts; remove probe.mjs hard-coded hostname.",
+      "evidence": "CI itself."
+    },
+    {
+      "id": "db-migrate-reset-seed-scripts",
+      "name": "Idempotent migrate, reset and seed scripts",
+      "category": "database-data",
+      "paths": [
+        "scripts/migrate.ts",
+        "scripts/reset.ts",
+        "scripts/seed.ts",
+        "scripts/seed-data/",
+        "drizzle.config.ts",
+        "drizzle/"
+      ],
+      "summary": "migrate.ts creates the vector and uuid-ossp extensions, runs drizzle migrate, applies rls.sql and prints a friendly message on ECONNREFUSED ...",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "npm run db:migrate | db:reset | db:seed | db:setup.",
+      "external": [
+        "drizzle-kit",
+        "tsx",
+        "DATABASE_URL"
+      ],
+      "parameterize": "Seed content; extension list.",
+      "evidence": "Used in CI db:setup."
+    },
+    {
+      "id": "open-questions-and-vocabulary",
+      "name": "Open-questions protocol and retired-vocabulary guard",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/OPEN-QUESTIONS.md",
+        "src/lib/vocabulary.ts",
+        "tests/unit/marketing/landing-claims.test.ts"
+      ],
+      "summary": "Unknown decisions are written to OPEN-QUESTIONS.md with a seam built instead of a plausible default. vocabulary.ts holds RETIRED_TERMS that tests keep out of UI strings ...",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "docs convention; RETIRED_TERMS list; claim tests.",
+      "external": [
+        "vitest"
+      ],
+      "parameterize": "Terms and claims.",
+      "evidence": "RETIRED_TERMS is enforced from tests/unit/architecture.test.ts; tests/unit/marketing/landing-claims.test.ts checks landing claims ..."
+    },
+    {
+      "id": "enums-single-source-of-truth",
+      "name": "Zod enums mirrored as Postgres enums",
+      "category": "forms-validation",
+      "paths": [
+        "src/lib/domain/enums.ts",
+        "src/lib/db/schema/enums.ts"
+      ],
+      "summary": "Taxonomies (roles, deliverable categories, production paths, field provenance, craft scope, licence classes, rejection reasons ...",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "export const ROLES = [...]; export const roleSchema = z.enum(ROLES); same pattern for deliverableCategorySchema, productionPathSchema ...",
+      "external": [
+        "zod ^3.24.2",
+        "drizzle-orm"
+      ],
+      "parameterize": "Taxonomy contents.",
+      "evidence": "tests/unit (domain via architecture rule 1)."
+    },
+    {
+      "id": "planner-orchestrator-seam",
+      "name": "Orchestrator port with deterministic default and model-backed seam",
+      "category": "ai-llm",
+      "paths": [
+        "src/lib/planner/orchestrator.ts",
+        "src/lib/planner/ports.ts",
+        "src/lib/planner/index.ts"
+      ],
+      "summary": "Orchestrator interface (plan drafting, failure diagnosis, candidate ranking) with a DeterministicOrchestrator that needs no model and a ModelOrchestrator that calls an OrchestrationModelPort and records each ...",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "Orchestrator, DeterministicOrchestrator, ModelOrchestrator(deps), getOrchestrator(input), planningSurfaceState(orchestrator), OrchestrationModelPort ...",
+      "external": [
+        "MODULE flags via inference kill switch",
+        "cost-ledger-and-spend-caps"
+      ],
+      "parameterize": "Plan, diagnosis and ranking shapes are creative-production specific; the pattern (deterministic default ...",
+      "evidence": "tests/unit/planner/orchestrator.test.ts plus 14 other planner test files."
+    }
+  ],
+  "lessons": [
+    "A kill switch can resolve correctly and stop nothing: INFERENCE_ENABLED=0 showed 'off' while provider calls still billed the customer key. Enforce at chokepoints (guardAdapter on submit ...",
+    "Architecture-test rules that can never fail: rule 3 grepped openSecret( while the real path was openSecretBuffer(; rule 7 matched withSystem( while every call site used withSystemDb(. Add companion checks (3b ...",
+    "Tenant cap hole under RLS: summing cost_ledger inside withTenant covered only the actor's brands, so the tenant monthly cap never refused ...",
+    "A shared_read RLS policy on brand-carrying Craft tables gave no brand isolation inside an agency; brand B could read and overwrite brand A. Use a dedicated policy shape (apply_craft_rls).",
+    "Under FORCE RLS a FOR SELECT-only policy rejects every write: canon_verifications failed closed and silently until INSERT and UPDATE policies were added.",
+    "Negative or NaN cost rows manufacture cap headroom: derive cost only in computeCostMinor, add DB CHECK constraints (migration 0002) and bound float columns (< 'Infinity'; NaN sorts above all numbers in Postgres).",
+    "isolation_incidents FKs defaulted to no action and made any brand that had raised an incident undeletable; use ON DELETE SET NULL (migration 0001) and write incidents through a privileged transaction so they survive the caller's ...",
+    "Parallel reservations all passed a cap they collectively breached: serialise with SELECT ... FOR UPDATE on the tenant+brand budget scope, commit the block and alert before throwing ...",
+    "pg-boss: singleton keys do not enforce uniqueness under the default queue policy (derive the job id from name+singletonKey); v10 requires createQueue before send and retry policy is per queue ...",
+    "Registering workers from instrumentation.ts broke next dev (21 module-not-found errors) because that bundle ignores serverExternalPackages; register workers lazily from producers with a memoised promise.",
+    "A .gitignore line storage/ without a leading slash silently excluded src/lib/storage and the object route (eight files a fresh clone lacked); use /storage/ and add a test that every keepable source file is tracked.",
+    "reset.ts must drop the drizzle journal schema as well as public, otherwise migrate reports success, applies nothing, and RLS then fails on missing tables.",
+    "Redaction must be idempotent and length-preserving, must use label-based detectors for credentials in URL query strings, must not blank every field whose name contains key (gate_key, model_key, storage_key ...",
+    "A security claim the code does not keep is worse than none: the custody page said 'held in a managed KMS' while the KEK was derived in process from an env secret ...",
+    "A scorer outage must never pass: the neural client returns unavailable (blocking). An earlier version folded the kill switch into scorerConfigured and removed the very gates holding candidates ...",
+    "tesseract.js: a failed job rethrows from the worker message callback and kills the process; a language pack that will not load leaves createWorker pending forever (load core first, then packs, with an error handler) ...",
+    "Railway deploy: plain Postgres lacks pgvector (use the template or pgvector/pgvector:pg16 with a volume and PGDATA subdirectory); set PORT=3000; local storage on container disk is data loss at the next deploy ...",
+    "Session-dependent pages must export dynamic = 'force-dynamic' or the build prerenders them and /brands fails.",
+    "Alert dedupe keys must encode the condition (brand+period, credential+health, job), not the moment; installer and reader must agree on field names (declared_tier vs trust_tier left every installed skill with a null tier) ...",
+    "Process: record open questions in OPEN-QUESTIONS.md and build the seam instead of a plausible default; generate requirement traceability from source and gate CI on it; require five golden cases and fail if one is dropped ..."
+  ],
+  "secrets_found": [
+    {
+      "path": "scripts/seed-data/brands.ts",
+      "kind": "demo owner password literal in seed data"
+    },
+    {
+      "path": "tests/e2e/fixtures.ts",
+      "kind": "demo owner password literal in e2e login helper"
+    },
+    {
+      "path": "scripts/seed.ts",
+      "kind": "fallback DEMO_PASSWORD constant, printed on seed"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "kind": "dummy KMS_LOCAL_ROOT_KEY and AUTH_SECRET values, CI only"
+    },
+    {
+      "path": "tests/unit/security/redaction.test.ts",
+      "kind": "fake credential-shaped fixtures, not real"
+    },
+    {
+      "path": "tests/unit/platform/sigv4.test.ts",
+      "kind": "public AWS docs example key pair used as SigV4 test vector"
+    },
+    {
+      "path": "tenants.settings.webhooks[].secret (runtime data)",
+      "kind": "webhook signing secrets stored plaintext in jsonb, not envelope-encrypted"
+    },
+    {
+      "path": "probe.mjs",
+      "kind": "hard-coded production Railway hostname (identifier, not a secret)"
+    }
+  ],
+  "coverage": "Read: all docs, package/config/CI/deploy files, scripts (migrate, reset, start, golden, trace, promote, reverify), src/lib/{db,auth,crypto,credentials,audit,isolation,config,flags,jobs,observability,storage,ledger,delivery}, src/app/api, schema and rls.sql, interfaces of adapters, registry, gates, scorer, learning, planner, provenance, finishing, colour, video, and key platform/security tests. Skimmed (headers only): per-provider adapters, per-gate bodies, knowledge, consent, video compositions, pipeline execute/live-deps. Skipped: public/landing media, *.traineddata, package-lock.json, drizzle/meta, src/components/ui and other visual components and globals.css (experience lens), src/app/(marketing), landing scripts, seed corpus bodies. PRD not in repo. Repo not modified."
+}

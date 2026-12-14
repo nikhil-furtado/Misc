@@ -1,0 +1,1012 @@
+{
+  "repo": "cohost",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/cohost/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/cohost/experience.json",
+  "one_liner": "Hostivate (cohost): a warm, bold orange-red (#E8441A) Tailwind UI for Indian Airbnb hosts with a dark gray-950 sidebar shell, hand-rolled primitives (no component library, no dark mode, one Inter font), a strong accessibility and honest-copy discipline, and a very reusable WCAG-safe tenant accent engine, but almost no extracted design tokens or shared Button/Input/Card components.",
+  "stack": [
+    "Next.js 14.2.35 (App Router)",
+    "React 18",
+    "TypeScript",
+    "Tailwind CSS 3.4.19 + postcss + autoprefixer",
+    "framer-motion 12.40.0",
+    "lucide-react 1.17.0",
+    "next/font/google (Inter) and next/image with sharp 0.34.5",
+    "next-auth 5.0.0-beta.31",
+    "Prisma 5.22 + PostgreSQL (Railway)",
+    "Stripe 17",
+    "Resend (inline-styled HTML email)",
+    "playwright-core",
+    "Node built-in test runner (--experimental-strip-types)"
+  ],
+  "modules": [
+    {
+      "id": "brand-palette-tailwind",
+      "name": "Brand colour ramp in Tailwind theme",
+      "category": "design-tokens-theme",
+      "paths": [
+        "tailwind.config.ts",
+        "postcss.config.js"
+      ],
+      "summary": "The only custom token in the repo: theme.extend.colors.brand with 50-900 plus DEFAULT (500 = #E8441A). Everything else is Tailwind's default palette. Content globs scan app/, components/ and pages/.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Six brand shades alone account for 584 class uses (text-brand-600 156, bg-brand-500 116, text-brand-700 86, bg-brand-600 86, bg-brand-50 80, ring-brand-500 60). No dedicated test. #E8441A is still hard-coded in about 48 TSX places.",
+      "interface": "Utilities brand-50..900 and brand (DEFAULT); content globs ./app/**, ./components/**, ./pages/**",
+      "external": [
+        "tailwindcss 3.4.19",
+        "postcss",
+        "autoprefixer"
+      ],
+      "parameterize": "Swap the ten hex values; add semantic roles (success/warning/danger/info/surface/ink) and CSS-variable indirection so one token source feeds Tailwind, globals.css, email and the embed script."
+    },
+    {
+      "id": "a11y-base-css",
+      "name": "Global accessibility base CSS and skip link",
+      "category": "design-tokens-theme",
+      "paths": [
+        "app/globals.css",
+        "lib/public-site/skip-link.ts",
+        "app/layout.tsx"
+      ],
+      "summary": "133-line globals.css: smooth scroll, antialiased gray-50 body, 16px inputs below 768px (stops iOS zoom), global :focus-visible 2px brand ring (lighter on gray-950/gray-900 surfaces), sr-only and skip-link utilities, and a prefers-reduced-motion backstop. skip-link.ts exports SKIP_TARGET_ID and a hide-when-no-target CSS rule using :has().",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Skip-link constants are asserted in public-seo-wiring.test.ts and signup-dashboard-shell.test.ts; five audit rounds fixed focus contrast on dark surfaces. Two classes used in code (no-scrollbar, prose-custom) are not defined here.",
+      "interface": "Classes .sr-only .not-sr-only .skip-link; exports SKIP_TARGET_ID='main-content', SKIP_LINK_HIDE_CSS",
+      "external": [],
+      "parameterize": "Read ring colours from CSS variables instead of #e8441a / #f79f82; define or delete the dead utility classes."
+    },
+    {
+      "id": "accent-contrast-engine",
+      "name": "WCAG-safe tenant accent colour engine",
+      "category": "design-tokens-theme",
+      "paths": [
+        "lib/public-site/color.ts",
+        "tests/unit/public-color.test.ts",
+        "tests/unit/public-accent-wiring.test.ts"
+      ],
+      "summary": "Pure functions that turn any user-chosen hex into legible UI: contrastRatio, blendOver, legibleOn (darkens until AA 4.5), accentForText, accentOnTint, heroGradient, with FALLBACK_ACCENT '#C93A15' and AA_NORMAL 4.5. Lets a host pick any property colour (default #6ab5e0) without breaking readability on the public booking page.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Zero-import leaf with unit tests (public-color.test.ts) plus a wiring test (public-accent-wiring.test.ts); consumed by DirectBookingPage and HostPortfolioPage, while DateRangePicker receives the host colour as a prop. Admin user-detail still splices raw property colour into inline styles (audit REV-dashboard-analytics-security-2).",
+      "interface": "accentForText(hex), accentOnTint(hex, alpha), heroGradient(hex), legibleOn(fg, bg?, min?), contrastRatio(a,b), blendOver(fg,bg,alpha)",
+      "external": [],
+      "parameterize": "Make FALLBACK_ACCENT a parameter; add a sanitizer that rejects non-hex strings before they reach inline styles."
+    },
+    {
+      "id": "root-layout-font-metadata",
+      "name": "Root layout: Inter font, metadata and viewport",
+      "category": "content-seo-marketing",
+      "paths": [
+        "app/layout.tsx",
+        "lib/site.ts"
+      ],
+      "summary": "Inter via next/font/google (latin, display swap, preload, adjustFontFallback, variable --font-inter) applied as body className; title template '%s — Hostivate', OG/Twitter metadata, en_IN locale, viewport themeColor #E8441A, WebSite JSON-LD, skip link, preconnect to images.unsplash.com.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Production root layout; metadata and JSON-LD guarded by public-seo-wiring.test.ts. The --font-inter variable is declared but not mapped into tailwind fontFamily (unused).",
+      "interface": "export metadata, viewport; RootLayout({children}); SITE_NAME, getAppUrl(), OPERATOR, CONTACT from lib/site.ts",
+      "external": [
+        "next/font/google"
+      ],
+      "parameterize": "SITE_NAME, locale, font family, theme colour, JSON-LD publisher; wire the CSS variable into Tailwind; add a Devanagari subset if Hindi is needed."
+    },
+    {
+      "id": "seo-jsonld-sitemap-kit",
+      "name": "JSON-LD escaping, sitemap, robots and llms.txt",
+      "category": "content-seo-marketing",
+      "paths": [
+        "lib/json-ld.ts",
+        "app/sitemap.ts",
+        "app/robots.ts",
+        "public/llms.txt",
+        "lib/public-site/site-url.ts",
+        "lib/public-site/sitemap-limits.ts"
+      ],
+      "summary": "jsonLdScript() serialises structured data safely for <script> tags (escapes <, >, &, U+2028/9 so a guest review cannot break out); sitemap and robots routes with listing caps; llms.txt for AI crawlers. Used for Organization, SoftwareApplication, FAQPage, BlogPosting and BreadcrumbList schemas.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Security-motivated and tested: public-seo-wiring.test.ts, public-sitemap-limits.test.ts, public-site-url.test.ts.",
+      "interface": "jsonLdScript(data: unknown): string; sitemap(), robots() route handlers",
+      "external": [],
+      "parameterize": "Site URL, indexable route list, schema publisher details."
+    },
+    {
+      "id": "brand-asset-generator-pwa",
+      "name": "Brand asset generator and PWA manifest",
+      "category": "content-seo-marketing",
+      "paths": [
+        "scripts/generate-brand-assets.mjs",
+        "public/manifest.json",
+        "public/icon-192.png",
+        "public/icon-512.png",
+        "public/icon-maskable-512.png",
+        "app/icon.svg",
+        "app/apple-icon.png",
+        "app/opengraph-image.png",
+        "app/twitter-image.png",
+        "app/favicon.ico"
+      ],
+      "summary": "One sharp-based script renders the logo mark (roof over an H), favicons, apple icon, PWA icons (incl. maskable) and the 1200x630 OG/Twitter card from BRAND #E8441A and BRAND_DARK #B8300F using Inter 800/600/500. manifest.json is standalone with theme #E8441A and two shortcuts.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Assets are committed and served in production; no automated test of the script. The logo SVG path is duplicated inline in 18 files.",
+      "interface": "node scripts/generate-brand-assets.mjs; public/manifest.json fields",
+      "external": [
+        "sharp 0.34.5"
+      ],
+      "parameterize": "BRAND colours, wordmark, logo path; emit a single exported Logo component instead of inlining the SVG."
+    },
+    {
+      "id": "responsive-sidebar-shell",
+      "name": "Responsive dashboard shell (rail, labelled sidebar, drawer, bottom nav)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "components/layout/Sidebar.tsx",
+        "lib/nav/active.ts",
+        "app/(dashboard)/layout.tsx",
+        "components/layout/PageWrapper.tsx",
+        "components/layout/SessionWrapper.tsx"
+      ],
+      "summary": "Dark gray-950 navigation: 64px icon rail at md, 192px labelled sidebar at lg, mobile top bar with a dialog-based hamburger drawer (w-72) and a 5-item bottom nav. Role-filtered nav arrays, count badges with sr-only text, exactly-one aria-current via activeHref, main#main-content skip target, Framer fade+8px entrance with MotionConfig reducedMotion='user'.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Every host page renders through it; nav/active.ts is unit-tested (dashboard-ui-helpers.test.ts). Open audit items: UI-desktop-1 (badges and OWNER pill clipped at lg width), UI-desktop-22 (stale name after profile save), NEW-signup-verification-1 (initials split a UTF-16 pair).",
+      "interface": "<Sidebar unreadCount urgentMaintenanceCount outboxCount/> (reads the session with useSession); matchesPath(pathname, href), activeHref(pathname, hrefs), badgeText(count) -> null | '1'..'99+'; <PageWrapper>",
+      "external": [
+        "framer-motion",
+        "lucide-react",
+        "next/navigation"
+      ],
+      "parameterize": "Nav item arrays and roles, logo, badge sources, widths; fix label/badge overflow; extract the Avatar and logo into shared components."
+    },
+    {
+      "id": "status-banners",
+      "name": "Plan, verify-email and conflict banners",
+      "category": "ui-component",
+      "paths": [
+        "components/layout/TrialBanner.tsx",
+        "components/layout/VerifyEmailBanner.tsx",
+        "components/calendar/ConflictBanner.tsx"
+      ],
+      "summary": "Full-width status banners above page content: amber/red trial and plan banner driven by planBanner(), a verify-email banner with resend and cooldown that never claims an email was delivered, and a collapsible red conflict banner.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "signup-verification-banner.test.ts covers the verify banner wording and cooldown rules.",
+      "interface": "<TrialBanner plan trialDaysLeft trialEndsAt/> (server component), <VerifyEmailBanner email linkState/>, <ConflictBanner conflicts/>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Generalise to a single <Banner tone title action dismissible> primitive fed by the tone map."
+    },
+    {
+      "id": "admin-console-shell",
+      "name": "Admin console shell, nav and users table",
+      "category": "admin-console",
+      "paths": [
+        "components/admin/AdminShell.tsx",
+        "components/admin/AdminNav.tsx",
+        "components/admin/plan-meta.ts",
+        "components/admin/UsersTable.tsx",
+        "components/admin/BroadcastForm.tsx",
+        "components/admin/PlanChanger.tsx",
+        "app/admin/layout.tsx",
+        "app/admin/page.tsx"
+      ],
+      "summary": "Separate admin chrome with section nav, plan badge map (PLAN_META, planMeta(), CHURNED_PLANS), GET-form search with plan-filter pill links, broadcast form and plan changer. Overview and forecasting use hand-rolled signup bars, activation funnel and segmented plan bar.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "In use by the platform operator; audit items UI-desktop-29 (own-row Remove admin enabled but refused), RV-dashboard-analytics-D8 (/admin/revenue overflows 17px at 390px).",
+      "interface": "<AdminShell>{children}</AdminShell>, <AdminNav/>, planMeta(plan), PLAN_META, CHURNED_PLANS",
+      "external": [],
+      "parameterize": "Nav items, plan table, row actions; replace window.confirm with a dialog."
+    },
+    {
+      "id": "use-dialog-hook",
+      "name": "useDialog accessible modal hook",
+      "category": "ui-component",
+      "paths": [
+        "lib/hooks/useDialog.ts",
+        "components/automations/useDialogFocus.ts"
+      ],
+      "summary": "One hook for modal behaviour: Escape closes, focus moves in, Tab is trapped, focus returns to the trigger, body scroll is locked, and dialogProps supplies role=dialog, aria-modal, aria-labelledby and tabIndex -1. A near-duplicate useDialogFocus exists for the automations drawers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by Sidebar drawer, DashboardTour, NewAddonButton, ImportFromUrlModal, BookingEditor, NewBookingModal, BlockDatesButton and the expenses and maintenance pages; referenced by four wiring tests. The lightbox in DirectBookingPage hand-rolls a third version; the calendar BookingDrawer is not an accessible dialog (audit UI-desktop-19).",
+      "interface": "const { ref, dialogProps } = useDialog(open, onClose, labelledById)",
+      "external": [
+        "react"
+      ],
+      "parameterize": "None needed; merge the duplicates and add a Modal wrapper component that renders the overlay."
+    },
+    {
+      "id": "status-tone-badges",
+      "name": "Status to tone to badge system",
+      "category": "ui-component",
+      "paths": [
+        "lib/automations/status.ts",
+        "components/automations/LogStatusBadge.tsx",
+        "components/dashboard/logStatus.ts",
+        "components/bookings/BookingCard.tsx",
+        "components/admin/plan-meta.ts",
+        "components/notifications/NotificationItem.tsx"
+      ],
+      "summary": "Pattern of a pure status table (label, tone neutral/info/success/warning/danger, plain-language description) feeding badge and dot class strings, with honest wording (Queued, Sending..., Sent, Waiting for you, Failed, Skipped, Cancelled) and describeSendFailure() that never leaks raw exception text.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "automations-status.test.ts, log-status-consistency.test.ts (keeps two class maps in sync), automations-ui-copy.test.ts. At least five separate colour maps exist for statuses (BookingCard, LogStatusBadge+logStatus, PLAN_META, CleanerPortal STATUS_FLOW, NotificationItem).",
+      "interface": "describeLogStatus(status) -> LogStatusInfo, LOG_STATUSES, type LogTone, classifySendError(err), describeSendFailure(err, {keptText}), LOG_TONE_DOT, <LogStatusBadge status/>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Collapse all maps into one tone -> class table; keep per-domain status tables as data only."
+    },
+    {
+      "id": "toggle-switch",
+      "name": "Toggle switch (role=switch) with optimistic revert",
+      "category": "ui-component",
+      "paths": [
+        "components/settings/NotificationToggles.tsx",
+        "components/automations/RecipeCard.tsx"
+      ],
+      "summary": "44x24 pill toggle with role=switch and aria-checked; NotificationToggles is the only optimistic update in the app and reverts on a failed save. RecipeCard has a second, separately-styled toggle.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "role=switch appears in 2 files; two divergent implementations.",
+      "interface": "<Toggle checked onChange disabled label/> (local to NotificationToggles)",
+      "external": [],
+      "parameterize": "Extract to components/ui/Switch with label, busy state and error revert hook."
+    },
+    {
+      "id": "copy-button",
+      "name": "Copy-to-clipboard button",
+      "category": "ui-component",
+      "paths": [
+        "components/ui/CopyButton.tsx",
+        "components/guest/GuestPortal.tsx"
+      ],
+      "summary": "Default and ghost variants, clipboard API with an execCommand fallback and a 'Copied!' state that resets after 2 seconds. GuestPortal has a separate useCopy hook that also shows an honest failed state.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Imported only by OnboardingWizard; GuestPortal re-implements it. Copied state is white on emerald-500 (2.54:1) and has no aria-live.",
+      "interface": "<CopyButton text variant='default'|'ghost'/>; useCopy() inside GuestPortal",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Add aria-live, use a contrast-safe success colour, merge useCopy into the shared component."
+    },
+    {
+      "id": "skeleton-set",
+      "name": "Skeleton loading placeholders",
+      "category": "ui-component",
+      "paths": [
+        "components/ui/Skeleton.tsx",
+        "app/blog/(index)/loading.tsx"
+      ],
+      "summary": "Skeleton, CalendarSkeleton, BookingListSkeleton and DrawerSkeleton with animate-pulse. Only CalendarSkeleton is used (Suspense in the calendar page); the repo has a single loading.tsx.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "animate-pulse appears 16 times, animate-spin 51 times (spinners dominate).",
+      "interface": "<Skeleton className/>, <CalendarSkeleton/>",
+      "external": [],
+      "parameterize": "Provide generic table/card/list skeletons and per-route loading.tsx scaffolding."
+    },
+    {
+      "id": "stat-card-grid",
+      "name": "KPI stat tile grid",
+      "category": "ui-component",
+      "paths": [
+        "app/(dashboard)/dashboard/page.tsx",
+        "app/(dashboard)/analytics/page.tsx"
+      ],
+      "summary": "Six-up responsive grid (grid-cols-2 sm:grid-cols-3 lg:grid-cols-6) of bg-white rounded-xl border-gray-100 p-5 shadow-sm tiles with a 9x9 tinted icon tile, text-3xl font-black value, label and optional YoY badge; occupancy colour thresholds at 70 and 40.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Pattern repeated across dashboard, analytics and admin pages; audit UI-desktop-2 shows tiles squeezed to 157px at 1280px.",
+      "interface": "Inline JSX; props would be {label, value, icon, tint, delta?, href?}",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Extract <StatCard> and <StatGrid>; fix min width and number wrapping; use tabular-nums (only 9 files do today)."
+    },
+    {
+      "id": "css-bar-charts",
+      "name": "Hand-rolled CSS/SVG charts",
+      "category": "analytics-reporting",
+      "paths": [
+        "app/(dashboard)/dashboard/page.tsx",
+        "app/(dashboard)/analytics/page.tsx",
+        "app/(dashboard)/expenses/page.tsx",
+        "app/admin/page.tsx",
+        "app/admin/forecasting/page.tsx",
+        "app/(dashboard)/billing/page.tsx"
+      ],
+      "summary": "Monthly bar chart with rupee labels, confirmed vs projected 12-week forecast with hatched projected bars, source progress bars, occupancy heatmap, length-of-stay and lead-time histograms, segmented plan bar, activation funnel, spend-by-category bars and an SVG trial countdown ring (r=28). No chart library, axes, tooltips or legends.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Production dashboards; open audit UI-mobile-4 (monthly chart clipped), RV-dashboard-analytics-D8. Wide chart sits in a role=region tabIndex=0 scroller.",
+      "interface": "Inline; data shape is arrays of {label, value} with max-normalised heights",
+      "external": [],
+      "parameterize": "Extract <BarChart>, <ProgressBar>, <Heatmap>, <Ring> with axis, tooltip, legend, data-table fallback and token-driven series colours."
+    },
+    {
+      "id": "goal-progress-widgets",
+      "name": "Revenue goal, setup checklist and progress widgets",
+      "category": "ui-component",
+      "paths": [
+        "components/dashboard/RevenueGoal.tsx",
+        "app/(dashboard)/dashboard/page.tsx",
+        "app/(dashboard)/billing/page.tsx"
+      ],
+      "summary": "RevenueGoal (role=progressbar with on-track logic), setup checklist with progress bar, and the billing trial countdown ring.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Audit REV-dashboard-analytics-honesty-14 says What's New overclaims the goal tracker.",
+      "interface": "<RevenueGoal goal actual monthLabel dayOfMonth daysInMonth/>",
+      "external": [],
+      "parameterize": "Currency formatter, target period, thresholds."
+    },
+    {
+      "id": "week-strip-smart-cards",
+      "name": "Week strip and dismissible suggestion cards",
+      "category": "ui-component",
+      "paths": [
+        "components/dashboard/WeekStrip.tsx",
+        "components/dashboard/SmartActionCards.tsx"
+      ],
+      "summary": "A 7-day strip of check-in/out dots with aria-labelled day buttons, and dismissible suggestion cards whose dismissals persist in guarded localStorage with key pruning.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Audit REV-dashboard-analytics-honesty-5 (cards hard to read and dismiss on phones); enquiries counted as departures (D6).",
+      "interface": "<WeekStrip days/>, <SmartActionCards cards/>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Generic event type and card schema."
+    },
+    {
+      "id": "date-range-picker",
+      "name": "Accessible date range picker with host accent",
+      "category": "forms-validation",
+      "paths": [
+        "components/booking/DateRangePicker.tsx",
+        "lib/guest/date-range-rules.ts"
+      ],
+      "summary": "253-line range picker with real button days, aria-labels from pure rules in lib/guest/date-range-rules.ts, an aria-live hint, strikethrough for booked ranges, 'today' taken in the host's India day, and a color prop carrying the host accent.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Rules are unit-tested (guest-date-range.test.ts, guest-availability.test.ts); used by DirectBookingPage and the embed booking client.",
+      "interface": "<DateRangePicker checkIn checkOut onCheckIn onCheckOut bookedRanges color/>",
+      "external": [],
+      "parameterize": "Locale labels, today source, disabled-date predicate, min/max nights, accent colour."
+    },
+    {
+      "id": "calendar-month-grid",
+      "name": "Calendar month grid with booking drawer",
+      "category": "ui-component",
+      "paths": [
+        "components/calendar/CalendarView.tsx",
+        "components/calendar/BookingDrawer.tsx",
+        "components/calendar/NewBookingModal.tsx",
+        "components/calendar/BlockDatesButton.tsx",
+        "components/calendar/GapAlerts.tsx",
+        "components/calendar/CalendarSyncStatus.tsx"
+      ],
+      "summary": "Month grid with per-property colour chips, hatched unavailable days, conflict ring and '+N more' overflow, plus a side drawer and modals. Today is marked bg-blue-600 (not brand) and prev/next are text arrows without aria-labels.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Core screen; audit UI-desktop-19 (drawer not an accessible dialog), UI-mobile-23 (div date cells).",
+      "interface": "<CalendarView bookings properties blockedRanges conflictIds todayIso/>",
+      "external": [],
+      "parameterize": "Event model, colour source, week start, locale."
+    },
+    {
+      "id": "url-driven-filter-bar",
+      "name": "URL-driven filter bar with pager",
+      "category": "search-filtering",
+      "paths": [
+        "components/bookings/BookingsFilter.tsx",
+        "components/bookings/BookingsPager.tsx",
+        "components/addons/CategoryFilter.tsx",
+        "components/addons/StatusFilter.tsx"
+      ],
+      "summary": "Server-side filtering through search params: useTransition, 400ms debounced search, status pills with counts, aria-busy plus opacity-60 while pending, 'Clear filters', and a pager nav (aria-label 'Bookings pages').",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "BookingsFilter and BookingsPager are used by the bookings page; the add-ons list uses its own CategoryFilter and StatusFilter built the same way. Not covered by a dedicated unit test.",
+      "interface": "<BookingsFilter query properties counts>{children}</BookingsFilter>, <BookingsPager query pageCount/>",
+      "external": [
+        "next/navigation"
+      ],
+      "parameterize": "Filter schema, labels, debounce delay."
+    },
+    {
+      "id": "notification-feed-item",
+      "name": "Notification feed item and list",
+      "category": "messaging-notifications",
+      "paths": [
+        "components/notifications/NotificationItem.tsx",
+        "components/notifications/NotificationsClient.tsx",
+        "components/notifications/MarkAllReadButton.tsx"
+      ],
+      "summary": "Type-to-icon/border/tint config map, timeAgo(), mark-all-read, with count surfaced in the sidebar badge.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "NotificationItem derives read state from the server (is_read) and shows an inline failure message; misc-forms-feedback.test.ts asserts host forms surface server errors.",
+      "interface": "<NotificationItem notification/>, <NotificationsClient/>, <MarkAllReadButton/>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Type map and routes."
+    },
+    {
+      "id": "guided-product-tour",
+      "name": "Spotlight product tour",
+      "category": "ui-component",
+      "paths": [
+        "components/onboarding/DashboardTour.tsx",
+        "components/onboarding/TourCallout.tsx",
+        "components/onboarding/tour-steps.ts",
+        "components/onboarding/tour-placement.ts"
+      ],
+      "summary": "Measured spotlight ring plus callout card with pure placement maths (tour-placement.ts), step data in tour-steps.ts, dialog semantics via useDialog. Hard-codes #E8441A and #d63c16.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "signup-tour.test.ts covers placement and steps.",
+      "interface": "<DashboardTour/>; placeTourCard({...}) -> {left, top} with types TourBox, TourAnchor, TourPlacement in tour-placement.ts",
+      "external": [
+        "framer-motion"
+      ],
+      "parameterize": "Step list, selectors, accent colour variable."
+    },
+    {
+      "id": "onboarding-wizard",
+      "name": "Step wizard with progress nav",
+      "category": "layout-page-template",
+      "paths": [
+        "components/onboarding/OnboardingWizard.tsx",
+        "app/onboarding/page.tsx"
+      ],
+      "summary": "822-line four-step wizard (property, calendar, guide, messages, done) with a labelled progress nav (aria-current=step), focus moved to each step heading, per-step skip, and shared inputCls/primaryBtn/skipBtn class strings.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Audit UI-desktop-31a (h1 focus ring visible after step change).",
+      "interface": "<OnboardingWizard firstName appUrl propertyId propertyName .../>",
+      "external": [
+        "framer-motion",
+        "lucide-react"
+      ],
+      "parameterize": "Step definitions array; extract a generic <Stepper> and step container."
+    },
+    {
+      "id": "landing-page-template",
+      "name": "Marketing landing page",
+      "category": "layout-page-template",
+      "paths": [
+        "app/page.tsx"
+      ],
+      "summary": "1,191-line landing: fixed nav with mobile drawer, hero ('Host more. Worry less.'), floating notification cards, OTA chips, dark pain section with phone mock, stats row, 12-col bento feature grid, testimonials marquee, before/after, India section over photo, 3-step how-it-works, guides, commission calculator, comparison table, FAQ accordion (17 items), 2-card pricing, final CTA, 6-column footer, JSON-LD.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Screenshots captured (landing-hero-desktop, landing-features-desktop, landing-hero-mobile). Single monolithic file with its own inline nav and footer duplicating MarketingNav/MarketingFooter; unverifiable stats listed in TODO.md.",
+      "interface": "Default page component; PHOTOS const for Unsplash URLs",
+      "external": [
+        "framer-motion",
+        "lucide-react",
+        "images.unsplash.com"
+      ],
+      "parameterize": "Split into data-driven sections (see marketing-sections-kit); copy, photos, brand and pricing as config."
+    },
+    {
+      "id": "marketing-sections-kit",
+      "name": "Marketing sections: FAQ, comparison, marquee, pricing, bento",
+      "category": "ui-component",
+      "paths": [
+        "app/page.tsx",
+        "components/marketing/CommissionCalculator.tsx",
+        "components/marketing/BlogImagePlaceholder.tsx"
+      ],
+      "summary": "Reusable section patterns living inside the landing page: aria-expanded FAQ accordion, scroll-region comparison table with sr-only caption, auto-scrolling testimonial strip with a Pause button and reduced-motion fallback (WCAG 2.2.2), 2-card pricing, bento grid with varied tints, watermark step numerals via CSS attr().",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Testimonial marquee uses useReducedMotion; FAQ feeds FAQPage JSON-LD. Not yet extracted to components.",
+      "interface": "Inline JSX today; target props {items}, {rows}, {plans}",
+      "external": [
+        "framer-motion"
+      ],
+      "parameterize": "Move content to arrays and replace stock portraits and unverifiable claims."
+    },
+    {
+      "id": "marketing-nav-footer",
+      "name": "Marketing nav and footer",
+      "category": "layout-page-template",
+      "paths": [
+        "components/marketing/MarketingNav.tsx",
+        "components/marketing/MarketingFooter.tsx"
+      ],
+      "summary": "Sticky h-14 nav (max-w-6xl) and dark four-column footer used by tool, blog and legal pages. The landing page re-implements both inline.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Screenshot shows nav container wider than max-w-5xl tool content so edges do not align.",
+      "interface": "<MarketingNav/>, <MarketingFooter/>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Link lists, logo, container width."
+    },
+    {
+      "id": "tool-page-shell-calculators",
+      "name": "SEO tool-page shell and calculators",
+      "category": "content-seo-marketing",
+      "paths": [
+        "components/marketing/ToolPage.tsx",
+        "components/marketing/CalcSlider.tsx",
+        "components/marketing/CommissionCalculator.tsx",
+        "components/marketing/GstCalculator.tsx",
+        "components/marketing/OccupancyCalculator.tsx",
+        "app/tools/page.tsx",
+        "app/tools/commission-calculator/page.tsx",
+        "app/tools/gst-calculator/page.tsx",
+        "app/tools/occupancy-calculator/page.tsx"
+      ],
+      "summary": "Lead-gen page template: kicker pill, h1, interactive calculator, details-based FAQ with FAQPage JSON-LD and related-tool cards. CalcSlider is a labelled range with aria-valuetext and a dark prop; CommissionCalculator has section and card variants.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Rendered in a scratch dev server (HTTP 200) and screenshotted (commission-calculator.jpg); GST slabs are date-dependent.",
+      "interface": "<ToolPage title kicker intro path faqs related>{children}</ToolPage>; <CalcSlider label value min max step onChange display hint dark/>; <CommissionCalculator variant='section'|'card'/>",
+      "external": [],
+      "parameterize": "Calculator logic, FAQ list, related tool list, brand text."
+    },
+    {
+      "id": "legal-layout",
+      "name": "Legal document layout kit",
+      "category": "content-seo-marketing",
+      "paths": [
+        "components/legal/LegalLayout.tsx",
+        "lib/legal.ts",
+        "lib/legal-meta.ts"
+      ],
+      "summary": "LegalLayout plus Section, List, A, Note and Table helpers and a LEGAL_DOCS registry that drives about 15 pages (terms, privacy, refund, shipping, cookies, DPA, sub-processors, acceptable use, grievance, data request, accessibility, security and more). Content is draft text.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "India-specific policy set (grievance, foreign guest registration); marked as drafts needing counsel review.",
+      "interface": "<LegalLayout title intro updated>{children}</LegalLayout>; exports Section, List, A, Note, Table; LEGAL_DOCS",
+      "external": [],
+      "parameterize": "Operator name, jurisdiction, doc registry; regenerate copy."
+    },
+    {
+      "id": "blog-article-engine",
+      "name": "Blog index and article template",
+      "category": "content-seo-marketing",
+      "paths": [
+        "app/blog/(index)/page.tsx",
+        "app/blog/(index)/loading.tsx",
+        "app/blog/[slug]/page.tsx",
+        "app/blog/error.tsx",
+        "lib/blog-articles.ts",
+        "lib/blog-articles-extra.ts",
+        "lib/public-site/blog-image.ts",
+        "lib/public-site/blog-slug.ts",
+        "components/marketing/BlogImagePlaceholder.tsx",
+        "app/admin/blog"
+      ],
+      "summary": "Typed Article records (keyTakeaways, isoDate, etc.) rendered with breadcrumb, key-takeaways box, CTA aside, related guides, BlogPosting and BreadcrumbList JSON-LD and a brand-gradient image placeholder; admin blog editor for authoring.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "public-blog-route.test.ts, public-blog-image.test.ts, public-blog-slug.test.ts. The blog index has the repo's only loading.tsx and the blog has its own error.tsx.",
+      "interface": "Article interface; postImageUrl(), shareImageFor(); route /blog and /blog/[slug]",
+      "external": [],
+      "parameterize": "Article store (file vs DB), brand placeholder, CTA copy."
+    },
+    {
+      "id": "markdown-lite-renderer",
+      "name": "Linear-time markdown-lite renderer",
+      "category": "content-seo-marketing",
+      "paths": [
+        "lib/public-site/inline-markup.ts",
+        "app/blog/[slug]/page.tsx"
+      ],
+      "summary": "Zero-import tokeniser (tokenizeInline, stripInlineMarkup, headingId, matchHeadingLine, matchBulletLine, matchOrderedLine) with linear-time scanners instead of regexes, consumed by ArticleBody for headings, tables, blockquotes, lists and paragraphs.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "public-inline-markup.test.ts, public-block-markup.test.ts, public-blog-route.test.ts; written to avoid regex backtracking (ReDoS).",
+      "interface": "tokenizeInline(text): InlineToken[]; headingId(text); match*Line(line)",
+      "external": [],
+      "parameterize": "Extend token set; move ArticleBody out of the page file."
+    },
+    {
+      "id": "auth-split-screen-pages",
+      "name": "Split-screen auth pages",
+      "category": "layout-page-template",
+      "paths": [
+        "app/(auth)/login/page.tsx",
+        "app/(auth)/signup/page.tsx",
+        "app/(auth)/forgot-password/page.tsx",
+        "app/(auth)/reset-password/page.tsx",
+        "app/verify-email/page.tsx"
+      ],
+      "summary": "Left 45% photo panel with gradient and live-activity mock, right form column (max-w-md), spinner button, role=alert errors, safeRedirectPath. Also forgot/reset and verify-email screens.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Screenshotted (login-desktop.jpg); audit UI-desktop-31g trust row wraps awkwardly at 1280px, confirmed.",
+      "interface": "Route pages; shared form markup duplicated between login and signup",
+      "external": [
+        "next-auth",
+        "lucide-react",
+        "images.unsplash.com"
+      ],
+      "parameterize": "Panel imagery and copy, provider buttons, redirect allow-list; extract an <AuthShell>."
+    },
+    {
+      "id": "password-field-patterns",
+      "name": "Password field, strength meter and form error conventions",
+      "category": "forms-validation",
+      "paths": [
+        "app/(auth)/signup/page.tsx",
+        "app/(auth)/login/page.tsx",
+        "lib/host-input/response-error.ts"
+      ],
+      "summary": "Eye/EyeOff toggle with aria-pressed, 3-bar PasswordStrength (length-only scoring), autoComplete and inputMode attributes, role=alert error blocks, and responseErrorMessage() that shows the server's own sentence, a fixed session-ended message for 401, and a fallback otherwise.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "response-error.ts is import-free and tested via misc-forms-feedback.test.ts; counts: role=alert 70, aria-invalid 13, autoComplete 23, inputMode 9.",
+      "interface": "responseErrorMessage(res, fallback): Promise<string>; NETWORK_ERROR_MESSAGE; SESSION_ENDED_MESSAGE",
+      "external": [],
+      "parameterize": "Strength rules; extract <PasswordInput> and <FormError> components."
+    },
+    {
+      "id": "error-and-404-pages",
+      "name": "Error, global-error and not-found pages",
+      "category": "layout-page-template",
+      "paths": [
+        "app/error.tsx",
+        "app/global-error.tsx",
+        "app/not-found.tsx",
+        "app/blog/error.tsx",
+        "app/embed/not-found.tsx",
+        "app/cleaner/[token]/not-found.tsx"
+      ],
+      "summary": "Amber icon-tile error page with Try again, Back and digest reference; giant 404 watermark (text-[9rem] text-gray-100); inline-styled global-error that works without Tailwind; minimal embed and cleaner not-found variants.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "The 404 page was rendered in the scratch dev server and screenshotted (not-found.jpg); other variants read from source. Raw exception text is never shown.",
+      "interface": "Next.js error/not-found conventions",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Brand colour, copy, support link."
+    },
+    {
+      "id": "branded-public-listing-page",
+      "name": "Per-tenant branded public listing page",
+      "category": "layout-page-template",
+      "paths": [
+        "components/properties/DirectBookingPage.tsx",
+        "components/properties/HostPortfolioPage.tsx",
+        "components/stay/StayPortal.tsx",
+        "app/p/[id]",
+        "app/h/[hostId]",
+        "app/stay/page.tsx",
+        "lib/amenities.ts"
+      ],
+      "summary": "1,589-line public page: hero gradient from the host's accent, scroll-spy section tabs, photo lightbox dialog, collapsible sections, star ratings, amenity chips, add-ons, reviews and a sticky booking form mounted twice; plus host portfolio and a searchable stay directory.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "public-booking-page-wiring.test.ts, public-polish-wiring.test.ts, public-site-honesty.test.ts. Hand-rolled lightbox focus handling; review stars have no text alternative (REV-dashboard-analytics-honesty-11).",
+      "interface": "<DirectBookingPage property/>, <HostPortfolioPage/>, <StayPortal/>",
+      "external": [
+        "lucide-react",
+        "next/image"
+      ],
+      "parameterize": "Section list, accent source, booking form slot; split the monolith."
+    },
+    {
+      "id": "guest-portal-template",
+      "name": "Mobile-first guest portal",
+      "category": "layout-page-template",
+      "paths": [
+        "components/guest/GuestPortal.tsx",
+        "app/guest/[token]/page.tsx"
+      ],
+      "summary": "902-line token-gated portal (max-w-lg) with a host-coloured top accent bar, stage badge, countdown card, tabs (no ARIA tab roles), WMO weather emoji, deterministic date formatters and a copy hook with honest failure.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Mobile-first portal fed by a server-fetched booking; remaining low-severity audit items NEW-guest-portal-5 and -6 concern add-ons and link sharing, not layout. Tabs have no ARIA tab roles.",
+      "interface": "<GuestPortal booking/> (wraps GuestPortalView({booking, now}) with a shared useNow clock)",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Tab definitions, stage model, accent source."
+    },
+    {
+      "id": "token-task-portal",
+      "name": "Token-gated mobile task portal (cleaner)",
+      "category": "layout-page-template",
+      "paths": [
+        "components/cleaning/CleanerPortal.tsx",
+        "app/cleaner/[token]/page.tsx",
+        "app/cleaner/[token]/not-found.tsx"
+      ],
+      "summary": "845-line phone-first portal for outside workers with no account: checklist, photo capture resized client-side to 800px JPEG, save queue with retry, STATUS_FLOW map and an issue report form. Hard-codes BRAND '#E8441A'.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Transition rules in lib/cleaning/status.ts are unit-tested (cleaning-status.test.ts); the portal UI itself is not. Open audit REV-cleaning-claims-4 (last-write-wins checklist writes).",
+      "interface": "<CleanerPortalClient job token/> (default export of CleanerPortal.tsx)",
+      "external": [],
+      "parameterize": "Task model, status flow, upload endpoint; extract the photo-resize and save-queue helpers."
+    },
+    {
+      "id": "embed-booking-widget",
+      "name": "Embeddable booking button and iframe page",
+      "category": "ui-component",
+      "paths": [
+        "public/embed/booking-button.js",
+        "app/embed/booking/[propertyId]/page.tsx",
+        "app/embed/layout.tsx",
+        "app/embed/not-found.tsx"
+      ],
+      "summary": "Drop-in script that renders a floating pill button (data-color default #E8441A, data-label 'Book Now') and opens the booking page in an iframe, with frame-ancestors opened for embeds in next.config.js.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Read from source (script, embed layout, EmbedBookingClient uses DateRangePicker); not exercised in the scratch dev server. frame-ancestors is relaxed for embeds in next.config.js.",
+      "interface": "<script src data-property data-color data-label>",
+      "external": [],
+      "parameterize": "Endpoint path, default colour, label, position."
+    },
+    {
+      "id": "transactional-email-shell",
+      "name": "Inline-styled HTML email shell",
+      "category": "messaging-notifications",
+      "paths": [
+        "lib/resend/emails.ts"
+      ],
+      "summary": "Private wrap(content, footer) builds a 600px table layout with a brand header bar (#E8441A), detail table on #f9fafb, CTA button #E8441A, WhatsApp button #25D366 and urgent banner #dc2626; escapeHtml() is applied to interpolated values and a settings link sits in the footer.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Imported by automations-guards.test.ts and bookings-enquiry.test.ts.",
+      "interface": "escapeHtml(value), sendEmail({...}), sendNewBookingEmail, sendAddonOrderEmail, sendMaintenanceAlertEmail, sendDirectEnquiryEmail, sendGuestBookingReceipt (wrap and sendRaw are module-private)",
+      "external": [
+        "resend"
+      ],
+      "parameterize": "Brand colours, logo, footer; move colours to the token source."
+    },
+    {
+      "id": "inr-ist-format-utils",
+      "name": "INR and IST formatting utilities",
+      "category": "other",
+      "paths": [
+        "lib/format.ts",
+        "lib/dates.ts"
+      ],
+      "summary": "formatInr() with Indian lakh/crore grouping (en-IN style) implemented without Intl so server and client output is byte-identical, minus sign handling and a paise option; IST helpers (istTodayUtc, formatIst, MONTH_SHORT_NAMES).",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "dashboard-format.test.ts, dashboard-dates.test.ts. The analytics page still defines its own formatINR with toLocaleString('en-IN').",
+      "interface": "formatInr(value, { decimals? }), istTodayUtc(at?), formatIst(...), formatDateOnly(...), todayIsoInZone(tz), addDaysUtc, monthKey, MONTH_SHORT_NAMES",
+      "external": [],
+      "parameterize": "Currency symbol, locale grouping, timezone."
+    },
+    {
+      "id": "photo-lightbox",
+      "name": "Photo lightbox dialog",
+      "category": "ui-component",
+      "paths": [
+        "components/properties/DirectBookingPage.tsx"
+      ],
+      "summary": "PhotoLightbox inside DirectBookingPage with prev/next, close and keyboard handling written by hand rather than with useDialog.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Part of the public page that carries wiring tests.",
+      "interface": "PhotoLightbox (local to DirectBookingPage): photos, index, onClose",
+      "external": [
+        "next/image"
+      ],
+      "parameterize": "Rebuild on useDialog; add swipe and preloading."
+    },
+    {
+      "id": "message-template-editor",
+      "name": "Message template editor with WhatsApp-style preview",
+      "category": "messaging-notifications",
+      "paths": [
+        "components/automations/TemplateDrawer.tsx",
+        "components/automations/TemplateEditor.tsx",
+        "components/automations/RecipeCard.tsx",
+        "components/automations/RecipePreviewModal.tsx"
+      ],
+      "summary": "Drawer with variable chips inserted into a textarea, live preview rendered like a WhatsApp bubble, recipe cards with role=switch toggles, blocker messages and Preview/Configure/Test send actions.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "automations-ui-copy.test.ts asserts honest wording; automations-wiring.test.ts.",
+      "interface": "<TemplateDrawer recipe propertyId savedRecipeId messageTemplate triggerOffsetHours onClose onSaved onTextSaved/>, <RecipeCard recipe propertyId propertyName isEnabled blockers warnings deliveryChannels savedRecipeId .../>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Variable catalogue, channel styling, recipe schema."
+    },
+    {
+      "id": "settings-tabs-forms",
+      "name": "Settings tabs and profile/preferences forms",
+      "category": "ui-component",
+      "paths": [
+        "components/settings/SettingsTabs.tsx",
+        "components/settings/ProfileForm.tsx",
+        "components/settings/PreferencesForm.tsx",
+        "components/settings/BrandForm.tsx",
+        "components/settings/DeleteAccountButton.tsx"
+      ],
+      "summary": "Button-based tab strip (no tablist/tab roles, danger tab styled red) and form panels; BrandForm submit uses bg-purple-600, off-palette.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Audit UI-desktop-15 (tab strip clips Danger zone). role=tab count in the repo is 0.",
+      "interface": "<SettingsTabs defaultTab>{panels}</SettingsTabs>",
+      "external": [],
+      "parameterize": "Replace with an ARIA tabs primitive and a shared form field set."
+    },
+    {
+      "id": "whats-new-changelog",
+      "name": "What's New release-notes page",
+      "category": "content-seo-marketing",
+      "paths": [
+        "app/(dashboard)/whats-new/page.tsx"
+      ],
+      "summary": "In-app release notes grouped by 'Wave N' with colour-coded tag pills.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Audit UI-desktop-28 (stale) and REV-dashboard-analytics-honesty-14 (overclaims).",
+      "interface": "Static data array rendered by the page",
+      "external": [],
+      "parameterize": "Move entries to a data file; add RSS or dismissible dot in nav."
+    },
+    {
+      "id": "amenity-icon-catalog",
+      "name": "Amenity and property-type catalogue with icons",
+      "category": "domain-vertical",
+      "paths": [
+        "lib/amenities.ts"
+      ],
+      "summary": "26 amenities mapped to lucide icons with AMENITY_MAP, plus PROPERTY_TYPES and REVIEW_SOURCES lists.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Imported by four unit tests (guest-stay-directory, host-input-property, properties-new-body, public-booking-rules).",
+      "interface": "AMENITIES, AMENITY_MAP, PROPERTY_TYPES, REVIEW_SOURCES",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Replace the catalogue for another vertical; keep the id-to-icon map shape."
+    }
+  ],
+  "lessons": [
+    "The strongest pieces are pure, import-free leaf modules with unit tests (color.ts, inline-markup.ts, nav/active.ts, format.ts, response-error.ts, status.ts); extract those first, they carry no framework coupling.",
+    "Wiring-guard tests that read component source and assert key lines still exist are a cheap way to protect UI fixes from refactors; Foundry modules should ship with them.",
+    "Honest-copy discipline is a design asset: never claim delivery, never show raw exception text, separate what the app did from what the host must do (Outbox), and test the wording.",
+    "Accessibility was added by audit rounds (focus ring, skip link, reduced motion, dialog hook, aria-current, sr-only count text) and not by primitives, so the same fix is repeated per page; a design system should bake it into Button, Input, Modal, Tabs and Banner once.",
+    "Tokens are not tokenised: one Tailwind ramp plus #E8441A hard-coded in about 48 TSX files, globals.css, email, embed script, manifest and tour; Foundry should start from a single token source feeding Tailwind, CSS variables, email and the embed.",
+    "No shared Button, Input, Select, Card, Badge, Modal, Tabs, Toast or Table primitives exist, so class strings are copy-pasted (card pattern 127 + 45 times, 12+ input ring variants); this is the biggest reuse gap and the biggest opportunity.",
+    "Status colours live in at least five separate maps; a single tone vocabulary (neutral, info, success, warning, danger) mapped once to classes removes the drift and a contrast bug source.",
+    "Contrast was only partly enforced: filled CTAs on brand-500 (3.98:1) are used 32 times despite the written rule to use brand-600, and text-gray-400 appears 439 times (2.54:1); bake contrast-safe pairs into tokens and lint for them.",
+    "Per-tenant accent colour needs a derivation layer (accentForText, accentOnTint, heroGradient) rather than raw inline styles; this module generalises to any white-label product.",
+    "Deterministic date and money formatting (no Intl dependence) removed SSR hydration mismatches; keep that convention and centralise it, because three date formatters and two INR formatters still coexist.",
+    "Marketing tools (calculators with FAQ JSON-LD, 15 legal pages, blog with JSON-LD and OG images) are an effective SEO shell that is largely product-independent and cheap to carry into a new app.",
+    "Missing feedback primitives (toast, confirm dialog, optimistic UI, skeletons) force window.confirm in 15 files and inline Saved! spans; include them in the first Foundry release."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in depth: CLAUDE.md, FOLDER-STRUCTURE.md, TODO.md, tailwind.config.ts, app/globals.css, app/layout.tsx, next.config.js, public/manifest.json, scripts/generate-brand-assets.mjs, lib/public-site/{color,skip-link,inline-markup,blog-image}.ts, lib/hooks/useDialog.ts, lib/nav/active.ts, lib/json-ld.ts, lib/format.ts, lib/dates.ts, lib/amenities.ts, lib/automations/status.ts, lib/resend/emails.ts, lib/host-input/response-error.ts, app/page.tsx, app/(auth)/login and signup, app/(dashboard)/layout.tsx, dashboard/page.tsx, analytics/page.tsx, app/blog/[slug]/page.tsx, error/not-found/global-error pages, and about 60 components across layout, ui, admin, automations, bookings, calendar, dashboard, settings, notifications, onboarding, marketing, legal, guest, cleaning, properties, stay and booking. Measured with grep: palette, radius, shadow, type size, breakpoint, z-index, motion and accessibility-attribute counts. Contrast ratios computed from Tailwind colours. Ran the app in a scratch copy outside the repo and captured 6 screenshots in docs/portfolio/cohost/shots. Open audit findings in docs/audit/open were grepped for UI items. Sampled by size and exports only (not read line by line): components/pricing (PricingManager, DiscountCodesManager), components/cleaning (CleanersManager, CleanerForm), components/channels (CalendarSyncManager, ChannelCard head), components/team, components/guests, components/addons, components/billing, remaining components/properties editors (PropertyEditForm, RecommendationsEditor, ReviewsManager, InventoryEditor, HouseGuideForm, ImportFromUrlModal), app/(dashboard) properties/bookings/guests/addons/maintenance/expenses/gst/channels/referrals/reviews/outbox/automations pages beyond the ones named, app/admin sub-pages beyond the overview, and the dashboard signup/verify/invite/review/foreign-guest pages. Skipped as outside the experience lens, with reason: app/api (83 route handlers, server logic), prisma schema, lib server modules (auth, payments, billing, ical, airbnb, cleaning, automations scheduler, host-input validation, guest rules), middleware.ts, auth.ts, types/, tests/unit (203 files, used only as evidence of tested UI leaf modules and wiring guards), docs/audit (read only for UI findings), package-lock.json and config files. .env.example was not opened and no secret values were read or copied; none were found.",
+  "design": {
+    "palette": [
+      "brand #E8441A (DEFAULT/500), 50 #FEF2EE, 100 #FDE4D8, 200 #FAC4B0, 300 #F79F82, 400 #F47554, 600 #C93A15, 700 #A32F11, 800 #7D240D, 900 #571908",
+      "gray-950 #030712 (sidebar and dark bands), gray-900 #111827, gray-800 #1f2937, gray-600 #4b5563, gray-500 #6b7280, gray-400 #9ca3af, gray-200 #e5e7eb, gray-100 #f3f4f6, gray-50 #f9fafb (page background)",
+      "success emerald 50 #ecfdf5, 500 #10b981, 600 #059669, 700 #047857",
+      "warning amber 50 #fffbeb, 100 #fef3c7, 500 #f59e0b, 700 #b45309",
+      "danger red 50 #fef2f2, 500 #ef4444, 600 #dc2626, 700 #b91c1c",
+      "info blue 50 #eff6ff, 600 #2563eb, 700 #1d4ed8; sky 500 #0ea5e9",
+      "OTA source colours: airbnb #FF5A5F, direct #10b981, makemytrip #f97316, booking.com #003580, vrbo #1d4ed8, google #4285f4, other #9ca3af, manual #6b7280",
+      "WhatsApp green #25D366; default per-property accent #6ab5e0; accessible fallback accent #C93A15; BRAND_DARK #B8300F; email urgent #dc2626"
+    ],
+    "fonts": [
+      "Inter (next/font/google, variable, latin subset only, display swap, applied as body className; weights used 400-900, font-semibold 563, font-bold 426, font-medium 334, font-black 273)",
+      "Fallback stack: system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+      "font-mono in 17 files for codes and tokens"
+    ],
+    "ui_libs": [
+      "tailwindcss 3.4.19",
+      "framer-motion 12.40.0",
+      "lucide-react 1.17.0",
+      "next/image and next/font",
+      "hand-rolled primitives (no Radix, shadcn, cva, clsx, headlessui, chart library, toast library or i18n library)"
+    ],
+    "dark_mode": "None. No dark: variants, no prefers-color-scheme, no next-themes. Only fixed dark surfaces: the gray-950 sidebar, dark marketing bands and bento cards, and the login photo panel.",
+    "theming": "Tailwind theme.extend.colors.brand ramp only; everything else uses the default Tailwind palette (gray dominant) and #E8441A is hard-coded in about 48 TSX places, globals.css, email, embed script, manifest and tour. Per-property runtime accent (properties.color_hex) is applied with inline styles and made WCAG-safe by lib/public-site/color.ts; the embed widget takes data-color.",
+    "language": "English (en-IN): html lang en-IN, OG locale en_IN, INR with Indian lakh/crore grouping via formatInr, IST timezone, GST, +91 WhatsApp normalisation; no i18n framework or message catalogue (strings inline) and Latin-only font subset."
+  }
+}

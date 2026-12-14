@@ -1,0 +1,1131 @@
+{
+  "repo": "vep",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/vep/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/vep/platform.json",
+  "one_liner": "Vidhyaashram AI (vep): a pnpm/turbo TypeScript monorepo (Fastify 5 + Drizzle/Postgres + Next.js 15) plus a Python FastAPI AI gateway, built as a DPDP-aware college platform; the reusable gold is its consent/DSR, audit, outbox, scheduler, RBAC matrix, LLM cascade/guardrails/eval gate, PGlite test world and incident-driven regression tests, while the deploy is demo-grade (Railway, in-memory bus, recorded-only notifications, stub model providers).",
+  "stack": [
+    "pnpm 10.33 + turbo 2.10 monorepo, Node >=22, TypeScript 5.9 (NodeNext, strict, noUncheckedIndexedAccess)",
+    "Fastify 5.10 API, zod 3.25 validation, runs from TS source via tsx 4.23 (no compile step)",
+    "drizzle-orm 0.44 + drizzle-kit 0.31 + pg 8.22; Postgres 16 with pgvector (vector 1024)",
+    "@electric-sql/pglite 0.3 for in-process Postgres in tests (and, accidentally, in the prod import graph)",
+    "vitest 3.2 (TS) and pytest/pytest-asyncio (Python)",
+    "pdf-lib 1.17 + qrcode 1.5 for PDFs; hand-rolled CSV export",
+    "Next.js 15.5 App Router + React 19.2 + Tailwind 4.3 (web; runtime API proxy route)",
+    "Expo ~53 / React Native 0.79 scaffold (outside the pnpm workspace)",
+    "Python >=3.11 FastAPI + pydantic 2 + uvicorn + httpx AI gateway (boto3 imported but undeclared)",
+    "Model providers: Sarvam (httpx) and AWS Bedrock (boto3 converse), both stubbed by default",
+    "Docker (node:22-alpine, python:3.11-slim) deployed on Railway; GitHub Actions CI (5 jobs)",
+    "Internal workspace packages @vep/db and @vep/events exporting TS source"
+  ],
+  "modules": [
+    {
+      "id": "session-cookie-auth",
+      "name": "Signed stateless session cookie with fail-closed dev-identity gate",
+      "category": "auth-identity",
+      "paths": [
+        "apps/api/src/modules/identity/session.ts",
+        "apps/api/test/session-auth.test.ts"
+      ],
+      "summary": "HMAC-SHA256 signed cookie token base64url(subject|expiry|nonce).sig, 12h TTL, HttpOnly, SameSite=Lax, Secure in production, plus trustsSsoHeader() which refuses the dev-only x-sso-subject identity header in production. Born from an incident where one curl read a counsellor distress queue because the header was honoured on the public internet.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "mintSession(subject), readSession(cookieHeader), sessionCookie(token), clearSessionCookie(), readCookie(header,name), trustsSsoHeader(), SESSION_COOKIE constant",
+      "external": [
+        "node:crypto",
+        "env SESSION_SECRET",
+        "env TRUST_SSO_HEADER",
+        "env NODE_ENV"
+      ],
+      "parameterize": "Cookie name and TTL; read the secret lazily instead of at module import; add key id for rotation and a server-side revocation list; subject is the only payload, swap for your user id; add a CSRF token if cross-site form posts are ever allowed (today only SameSite=Lax protects).",
+      "evidence": "session-auth.test.ts trust-boundary tests; readiness blocker sso_header_trusted; documented incident in code comments and docs/deploy-railway.md"
+    },
+    {
+      "id": "named-operator-admin-keys",
+      "name": "Named operator admin keys with break-glass shared key",
+      "category": "auth-identity",
+      "paths": [
+        "apps/api/src/modules/identity/service.ts",
+        "apps/api/src/app.ts",
+        "apps/api/test/admin-auth.test.ts"
+      ],
+      "summary": "Admin API access by x-admin-key. Named operators come from ADMIN_OPERATORS=Name:key,Name:key (keys under 16 chars ignored, timingSafeEqual compare) so the audit log names a person; the shared ADMIN_PORTAL_KEY stays as break-glass. Each operator maps to a deterministic user row operator:<name>.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "parseOperators(raw), ensureOperatorUser(db,name), ensureSuperadminUser(db), resolvePrincipal(db,ssoSubject); principal resolution order in the app.ts preHandler: admin key, session cookie, trusted dev header",
+      "external": [
+        "env ADMIN_OPERATORS",
+        "env ADMIN_PORTAL_KEY"
+      ],
+      "parameterize": "Replace header-key admin with a login that exchanges credentials for a session; add attempt throttling (none today); store only key hashes; make the granted role configurable.",
+      "evidence": "admin-auth.test.ts; deploy doc explains why named keys replaced the single shared key (audit log could only say Superadmin). Weakness: web admin page keeps the key in browser sessionStorage and sends it on every call."
+    },
+    {
+      "id": "deny-by-default-rbac-matrix",
+      "name": "Deny-by-default RBAC action matrix",
+      "category": "rbac-tenancy",
+      "paths": [
+        "apps/api/src/modules/identity/authz.ts",
+        "apps/api/test/authz.test.ts"
+      ],
+      "summary": "One table MATRIX: Record<Action, Role[]> (8 roles, about 40 actions) with isAllowed/allowedRoles/allActions and requireAuth/requireAction route helpers. Unknown action means denied. Row-level ownership checks are left to services and have known gaps (any faculty can publish or grade any assessment).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "Action and Role types, MATRIX, isAllowed(role[],action), allowedRoles(action), allActions(), requireAuth, requireAction",
+      "external": [],
+      "parameterize": "Role and action vocabulary; add an optional ownership predicate per action so row-level checks are declared in the matrix; add tenant scoping (the repo has none).",
+      "evidence": "authz.test.ts; matrix is the single source for UI and tests"
+    },
+    {
+      "id": "append-only-audit-log",
+      "name": "Append-only audit log with trigger, writer, query API and admin UI",
+      "category": "observability-security",
+      "paths": [
+        "packages/db/src/schema/identity.ts",
+        "packages/db/migrations/0001_audit_append_only.sql",
+        "apps/api/src/modules/identity/audit.ts",
+        "apps/api/src/modules/identity/audit-query.ts",
+        "apps/web/src/components/audit-trail.tsx",
+        "apps/api/test/audit-trail.test.ts"
+      ],
+      "summary": "audit_log table made append-only by a Postgres trigger (reject_audit_mutation), a single writer used by every sensitive read and write, and a reader with filters, facets, a 500-row cap and a name for erased actors. Was initially write-only and unreadable, which was the lesson.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "audit(db,{actorId,action,entity,entityId?,reasonCode?,payload?}); queryAuditLog(db,filter), auditActions(db), auditActors(db); routes GET /api/admin/audit and /api/admin/audit/facets",
+      "external": [
+        "Postgres trigger (plpgsql)"
+      ],
+      "parameterize": "Escape % and _ in the action-prefix LIKE filter (not escaped today); add partitioning and retention; generalise actor model; decide how erasure interacts with the log (here the log is kept).",
+      "evidence": "audit-trail.test.ts, audit-gaps.test.ts, audit-regressions.test.ts"
+    },
+    {
+      "id": "hash-chained-integrity-log",
+      "name": "Per-subject hash-chained tamper-evident log",
+      "category": "observability-security",
+      "paths": [
+        "apps/api/src/modules/pilot/integrity-log.ts",
+        "packages/db/src/schema/pilot.ts",
+        "apps/api/test/integrity-log.test.ts"
+      ],
+      "summary": "Each turn row stores content_hash and prev_hash (sha256 of prev|seq|role|content, GENESIS_HASH of 64 zeros) with unique (student_id, seq) and a verifyChain() walker. appendTurn reads the last row then inserts, so concurrent writers race into a unique-index 500. The chain intentionally breaks on erasure (DPIA risk).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "appendTurn(ctx,...), verifyChain(ctx,studentId), hashTurn, GENESIS_HASH",
+      "external": [
+        "node:crypto"
+      ],
+      "parameterize": "Subject key and payload fields; wrap append in a transaction with an advisory lock or retry on unique violation; define the erasure policy up front.",
+      "evidence": "integrity-log.test.ts; DPIA draft discusses the erasure conflict"
+    },
+    {
+      "id": "consent-ledger-guardian",
+      "name": "Per-purpose consent ledger with guardian verification and live checks",
+      "category": "auth-identity",
+      "paths": [
+        "apps/api/src/modules/consent/service.ts",
+        "packages/db/src/schema/identity.ts",
+        "apps/api/src/modules/identity/service.ts",
+        "apps/api/test/consent.test.ts",
+        "apps/api/test/guardian-consent.test.ts"
+      ],
+      "summary": "consent_records per purpose with revoked_at, guardian_links with verified_at and verification_method, a rule that a child can only be consented by a verified guardian, hasConsent() checked live on every path (not cached), consent.revoked event, and an age-transition job (runAgeTransitionJob) that flips is_child.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "grantConsent, revokeConsent, hasConsent, deriveIsChild(dob, at), runAgeTransitionJob(db, clock); POST /api/consent, GET /api/me/consents",
+      "external": [
+        "env INSTITUTION_TIMEZONE"
+      ],
+      "parameterize": "Purpose list, age of majority (18 hard-coded, DPDP), guardian verification methods, regulation-specific wording.",
+      "evidence": "consent.test.ts and guardian-consent.test.ts; consent enforced inside notify() and the AI turn path"
+    },
+    {
+      "id": "dsr-export-erasure-retention",
+      "name": "Data-subject export, erasure and retention workflow",
+      "category": "observability-security",
+      "paths": [
+        "apps/api/src/modules/consent/service.ts",
+        "packages/db/src/schema/identity.ts",
+        "apps/api/test/dsr-completeness.test.ts",
+        "docs/compliance/dpia.md"
+      ],
+      "summary": "requestDsr (7-day due date), fulfilExport by the inversion rule (export every table keyed to the person unless named as excluded; response lists categories and notIncluded), fulfilErasure by tombstoning the user row and wiping content tables with an explicit keep-list and reason (grades, certificates, fee payments, audit log), and runRetentionJob. First version exported 7 of 27 tables, which produced the rule.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "requestDsr, fulfilExport, fulfilErasure, runRetentionJob; GET /api/me/export, POST /api/me/erase",
+      "external": [],
+      "parameterize": "Replace the hand-written table lists with a registry (table, owner column, export, erase, keep-reason) and a test that fails when a new user-keyed table is unclassified; set the due-date SLA and tombstone strings.",
+      "evidence": "dsr-completeness.test.ts; DPIA draft records the residual risk that erasure breaks the hash chain"
+    },
+    {
+      "id": "transactional-outbox-worker",
+      "name": "Postgres outbox with idempotency keys and backoff worker",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "apps/api/src/modules/integration/outbox.ts",
+        "apps/api/src/modules/integration/erp.ts",
+        "packages/db/src/schema/ops.ts",
+        "apps/api/test/outbox-resilience.test.ts"
+      ],
+      "summary": "enqueue() inserts with onConflictDoNothing on a unique idempotency_key; runOutboxWorker() reads a batch of 200 oldest first, retries with exponential backoff 2s*2^(n-1) up to MAX_ATTEMPTS 10, and treats a missing handler as a failure (the old version re-read such rows forever). Safe for one instance only: no SKIP LOCKED.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "enqueue(db, clock, {topic, idempotencyKey, payload}), runOutboxWorker(db, clock, handlers) -> {delivered, failed}; outbox table (idempotency_key, status, attempts, next_attempt_at)",
+      "external": [],
+      "parameterize": "Handler registry; add FOR UPDATE SKIP LOCKED claim and a dead-letter state; make batch size and attempts configurable; call enqueue inside the same transaction as the business write (attendance close does not).",
+      "evidence": "outbox-resilience.test.ts; used for ERP attendance sync"
+    },
+    {
+      "id": "in-process-job-scheduler",
+      "name": "Overlap-safe in-process interval scheduler",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "apps/api/src/shared/scheduler.ts",
+        "apps/api/test/scheduler.test.ts",
+        "apps/api/src/server.ts"
+      ],
+      "summary": "every(name, ms, tick, logger) with overlap skip, try/catch/finally error containment, timer.unref(), and a JobHandle {stop, running, skipped}. Replaced setInterval(() => void job()) whose unhandled rejection killed the API process. Jobs run on every replica, so the app must stay single-instance.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "every(name, ms, tick, logger): JobHandle",
+      "external": [],
+      "parameterize": "Add leader election or a DB advisory lock for multi-replica; add jitter; swap for a real queue when scaling out.",
+      "evidence": "scheduler.test.ts; four jobs wired in server.ts (outbox 15s, wellness SLA 5min, age transition 24h, at-risk sweep 24h)"
+    },
+    {
+      "id": "typed-event-bus",
+      "name": "Zod-typed event contracts with in-memory bus and SNS stub",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "packages/events/src/bus.ts",
+        "packages/events/src/contracts.ts",
+        "packages/events/src/sqs.ts",
+        "packages/events/src/index.ts"
+      ],
+      "summary": "eventSchemas (zod, 14 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handlers inline. SqsSnsEventBus takes an injected SnsPublisher but subscribe() throws and nothing selects it (EVENT_BUS=sns is only mentioned in comments), so it is unexercised code.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "EventBus { publish, subscribe }, InMemoryEventBus, eventSchemas, BusEvent",
+      "external": [
+        "zod",
+        "@aws-sdk/client-sns (mentioned, not imported)"
+      ],
+      "parameterize": "Replace topic list; decide inline-await vs fire-and-forget semantics; implement a real durable bus before scaling out.",
+      "evidence": "exercised indirectly by api tests; no dedicated bus test"
+    },
+    {
+      "id": "ports-adapters-app-context",
+      "name": "AppContext dependency injection with stub and recording adapters",
+      "category": "other",
+      "paths": [
+        "apps/api/src/context.ts",
+        "apps/api/src/server.ts",
+        "apps/api/src/modules/integration/erp.ts",
+        "apps/api/src/modules/notifications/service.ts",
+        "apps/api/src/shared/gateway-client.ts",
+        "apps/api/test/helpers.ts"
+      ],
+      "summary": "A single AppContext {db, bus, gateway, erp, notificationSink, clock} is passed to buildApp(ctx) and every service. Each external system is a port with a stub or recording adapter (StubErpAdapter with a down toggle, RecordingNotificationSink, StubGatewayClient, TestClock), which is what makes the 197-test suite run with no network.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "AppContext type; ports AiGatewayClient, ErpAdapter, NotificationSink, EventBus, Clock",
+      "external": [],
+      "parameterize": "Port list per app; Db is typed from PGlite (TestDb), which should become a neutral Drizzle type.",
+      "evidence": "Used by every test through makeWorld() in helpers.ts"
+    },
+    {
+      "id": "fastify-api-kernel",
+      "name": "Fastify 5 API kernel: error contract, principal hook, health",
+      "category": "other",
+      "paths": [
+        "apps/api/src/app.ts",
+        "apps/api/src/server.ts",
+        "apps/api/package.json",
+        "apps/api/tsconfig.json",
+        "apps/api/vitest.config.ts"
+      ],
+      "summary": "buildApp(ctx) skeleton worth extracting: ZodError mapped to 400 invalid_request with issues, gateway timeout mapped to 503, other 500s logged with method/path/stack but never the body (children's data), a preHandler that resolves the principal (admin key, session cookie, dev header), requireAuth/requireAction, a health route, and boot sequence runMigrations then listen on '::' then logReadiness. Do not copy the 1,932-line route body.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "buildApp(ctx): FastifyInstance; ~110 routes under /api/*; GET /api/health (shallow, no DB check)",
+      "external": [
+        "fastify",
+        "zod",
+        "tsx",
+        "env PORT",
+        "env DATABASE_URL"
+      ],
+      "parameterize": "Split routes into per-module Fastify plugins; add rate limiting, CORS, helmet, request id; make error-status mapping consistent (attendance 403/400, ERP 422/404, ad hoc today); deep health check; compile instead of tsx in production.",
+      "evidence": "api.test.ts and audit-regressions.test.ts (400 vs 500 fix); runs on Railway"
+    },
+    {
+      "id": "institution-timezone-localdate",
+      "name": "Institution-timezone local date helper",
+      "category": "other",
+      "paths": [
+        "apps/api/src/shared/calendar.ts",
+        "apps/api/test/calendar.test.ts"
+      ],
+      "summary": "localDate(at) via Intl.DateTimeFormat('en-CA', {timeZone: INSTITUTION_TIMEZONE}). Fixes the bug where toISOString().slice(0,10) rolled the day at 05:30 IST on a UTC host so students got yesterday's plan. The Python gateway rate limiter still uses server-local date.today().",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "localDate(at: Date): string (YYYY-MM-DD)",
+      "external": [
+        "env INSTITUTION_TIMEZONE"
+      ],
+      "parameterize": "Per-tenant timezone instead of a process env; default value (Asia/Kolkata).",
+      "evidence": "calendar.test.ts documents the IST vs UTC failure"
+    },
+    {
+      "id": "drizzle-pg-pglite-db-kit",
+      "name": "Drizzle + Postgres + pgvector + PGlite database package",
+      "category": "database-data",
+      "paths": [
+        "packages/db/src/client.ts",
+        "packages/db/src/migrate.ts",
+        "packages/db/src/testing.ts",
+        "packages/db/src/index.ts",
+        "packages/db/drizzle.config.ts",
+        "packages/db/migrations/"
+      ],
+      "summary": "Workspace package: pg Pool + drizzle client, boot-time migrate() that first runs CREATE EXTENSION IF NOT EXISTS vector, createTestDb() on PGlite with vector that applies migrations/*.sql, and conventions for hand-written migrations (long explanatory comments, CREATE INDEX IF NOT EXISTS, no CONCURRENTLY because the migrator runs in a transaction). 64 tables and 22 enums across 9 schema files.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "createDb(), runMigrations(db), createTestDb(), schema re-exports, @vep/db/testing subpath",
+      "external": [
+        "drizzle-orm",
+        "drizzle-kit",
+        "pg",
+        "@electric-sql/pglite",
+        "env DATABASE_URL"
+      ],
+      "parameterize": "Add pg_try_advisory_lock around migrate for multi-replica boot; give Pool options and an error handler; stop importing schema from @vep/db/testing in production code; make createTestDb use the journal; commit snapshots for hand-written migrations or the next drizzle-kit generate may re-emit them.",
+      "evidence": "Used by every test and by production on Railway; 9 migrations (0001, 0005-0008 hand-written)"
+    },
+    {
+      "id": "atomic-serial-allocator",
+      "name": "Atomic human-readable serial allocator (erp_counters)",
+      "category": "database-data",
+      "paths": [
+        "packages/db/src/schema/erp.ts",
+        "packages/db/migrations/0007_serial_counters.sql",
+        "apps/api/src/modules/erp/service.ts",
+        "apps/api/test/serials.test.ts"
+      ],
+      "summary": "nextSerial(scope) does an atomic upsert on a counters row, replacing count(*)+1 which collided between two clerks (money taken, receipt refused) and reused printed numbers after deletes. Migration 0007 seeds counters from the existing max suffix. A failed insert after allocation burns a number.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "nextSerial(ctx, series): Promise<number> (module-private in erp/service.ts; table erp_counters with name and value columns); callers format ADM-yyyy-nnnn and RCPT/yyyy/nnnnn",
+      "external": [],
+      "parameterize": "Prefix and format strings; per-day scopes (visitor passes); handle both {rows} and array driver result shapes.",
+      "evidence": "serials.test.ts documents the collision"
+    },
+    {
+      "id": "row-lock-capacity-guard",
+      "name": "Row-lock and partial-unique-index capacity guards",
+      "category": "database-data",
+      "paths": [
+        "apps/api/src/modules/erp/service.ts",
+        "packages/db/migrations/0008_hostel_one_bed.sql",
+        "apps/api/test/capacity.test.ts"
+      ],
+      "summary": "Pattern set for check-then-insert races: SELECT ... FOR UPDATE inside a transaction for capacity (library copies, hostel rooms, bus seats), a partial unique index (hostel_one_active_bed_per_student) when the invariant spans rows that different clerks lock separately, and a conditional UPDATE ... WHERE returned_at IS NULL for return-once. Tests use Promise.allSettled but PGlite serialises statements on one connection, so the lock tests probably cannot prove the lock on real Postgres (not verified).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "issueBook, allocateHostelRoom, assignTransport as reference implementations",
+      "external": [],
+      "parameterize": "Extract a withRowLock helper; run the concurrency tests against real Postgres in CI.",
+      "evidence": "capacity.test.ts; one exact-count assertion on the partial unique index"
+    },
+    {
+      "id": "notification-dispatcher-ladder",
+      "name": "Consent-gated multi-channel notification dispatcher",
+      "category": "messaging-notifications",
+      "paths": [
+        "apps/api/src/modules/notifications/service.ts",
+        "packages/db/src/schema/ops.ts"
+      ],
+      "summary": "notify() walks a channel ladder whatsapp then sms then email, honours consentGated plus consentUserId, persists a notifications row, and delegates delivery to a NotificationSink port. Only RecordingNotificationSink exists (with failChannels for tests): the deployed build delivers nothing. A missing consent returns false silently with no record, and sends are inline and sequential.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "notify(db, sink, {userId, template, payload, purpose, consentGated, consentUserId?}) -> boolean; NotificationSink.send({userId, channel, template, payload}); RecordingNotificationSink (sent[], failChannels)",
+      "external": [
+        "WhatsApp BSP (not integrated)",
+        "SMS and email providers (not integrated)"
+      ],
+      "parameterize": "Write real adapters; move delivery onto the outbox worker; log suppressed sends; template and locale store.",
+      "evidence": "features.test.ts and grading/pilot/dashboards tests use the recording sink"
+    },
+    {
+      "id": "pdf-document-renderers",
+      "name": "pdf-lib A4 document renderers with QR",
+      "category": "documents-pdf-export",
+      "paths": [
+        "apps/api/src/modules/erp/documents.ts",
+        "apps/api/src/modules/compass/pdf.ts"
+      ],
+      "summary": "feeReceiptPdf, certificatePdf and exportPassportPdf draw A4 pages with pdf-lib and embed a QR via qrcode. Limits: Helvetica StandardFonts only (no Unicode, hence 'Rs.' and no Kannada), single page, INSTITUTION_NAME read at import.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "feeReceiptPdf(ctx,paymentId), certificatePdf(ctx,certificateId), exportPassportPdf(...) returning Uint8Array",
+      "external": [
+        "pdf-lib",
+        "qrcode",
+        "env INSTITUTION_NAME"
+      ],
+      "parameterize": "Embed a Unicode font via fontkit; template layout config; pagination; letterhead and brand tokens.",
+      "evidence": "erp.test.ts and compass.test.ts exercise the PDF routes"
+    },
+    {
+      "id": "csv-export-safe",
+      "name": "CSV export with formula-injection defusal",
+      "category": "documents-pdf-export",
+      "paths": [
+        "apps/api/src/modules/erp/documents.ts"
+      ],
+      "summary": "toCsv(headers, rows) and exportCsv(ctx, dataset) with a cell() escaper that prefixes a single quote to values starting with = + - @ tab or CR. Verified by running a copy of cell(): a numeric -500 becomes '-500, so negative amounts are corrupted. Fix is to apply the prefix only to strings.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "toCsv(headers: string[], rows: unknown[][]), exportCsv(ctx, dataset)",
+      "external": [],
+      "parameterize": "Dataset registry; type-aware escaping; streaming for large exports; BOM for Excel.",
+      "evidence": "erp.test.ts covers exports; the negative-number bug was found by this survey, not by a test"
+    },
+    {
+      "id": "signed-verifiable-credential",
+      "name": "Ed25519-signed verifiable credential with public verify route",
+      "category": "auth-identity",
+      "paths": [
+        "apps/api/src/modules/compass/passport.ts",
+        "packages/db/src/schema/compass.ts",
+        "apps/web/src/app/verify/[id]/route.ts",
+        "apps/api/test/compass.test.ts"
+      ],
+      "summary": "Signs a W3C-style VC JSON-LD over canonical key-sorted JSON with Ed25519, stores it in passport_credentials, and serves a public GET /verify/:credentialId. Issuer is did:web:vidhyaashram.edu.in but no DID document or public-key endpoint exists, so verification only works through this server. Ephemeral key if PASSPORT_SIGNING_KEY_PEM is unset (credentials then fail to verify after restart).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "canonicalJson, issuePassport, verifyCredential, addSkillClaim, issuerPublicKeyPem (exported, unrouted)",
+      "external": [
+        "node:crypto",
+        "env PASSPORT_SIGNING_KEY_PEM"
+      ],
+      "parameterize": "Issuer DID and domain; publish /.well-known/did.json and a key endpoint; key rotation with key ids; claim gating rules.",
+      "evidence": "compass.test.ts; readiness warns on the missing key"
+    },
+    {
+      "id": "llm-cascade-router",
+      "name": "Cost-tiered LLM cascade gateway (falls down, never up)",
+      "category": "ai-llm",
+      "paths": [
+        "apps/ai-gateway/gateway/cascade.py",
+        "apps/ai-gateway/gateway/config.py",
+        "apps/ai-gateway/gateway/providers.py",
+        "apps/ai-gateway/gateway/schemas.py",
+        "apps/ai-gateway/gateway/main.py",
+        "apps/ai-gateway/tests/test_cascade.py",
+        "apps/ai-gateway/tests/test_api.py"
+      ],
+      "summary": "FastAPI service /internal/ai/{complete,embed,health,stt,tts,ocr,kill-switch}. Cascade.complete order: kill switch, injection and moderation, distress classification, rate limit, L0 verified library, L1 semantic cache, grounding abstain, provider fall-down (L2 Sarvam, L3-L5 Bedrock), output guardrails, cache store. Cost is a flat per-route INR estimate (L0 0, L1 0, L2 0.01, L3 0.25, L4 0.90, L5 5.0), prompt budget 8k tokens with de-identified egress. Provider mode is stub by default; real mode is untested (placeholder Bedrock model ids, boto3 undeclared).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "L",
+      "interface": "create_app(cascade); POST /internal/ai/complete {purpose, messages, course/language/integrity_mode ...}; ALLOWED_ENDPOINTS, ROUTE_COST_INR, PURPOSE_TARGET_ROUTE, thresholds in config.py",
+      "external": [
+        "fastapi",
+        "pydantic",
+        "uvicorn",
+        "httpx",
+        "boto3 (undeclared)",
+        "env VEP_PROVIDER_MODE",
+        "env SARVAM_API_KEY",
+        "env AWS_REGION",
+        "env PORT"
+      ],
+      "parameterize": "Route table and prices (token-based pricing instead of flat); provider adapters and real model ids; thresholds; purposes and kill-switch mapping; move limiter, kill switches and cache out of process memory; add inbound auth.",
+      "evidence": "48 pytest test defs on a stub provider, CI gate; gateway deployed on Railway in stub mode"
+    },
+    {
+      "id": "llm-guardrails",
+      "name": "Blocking input and output guardrails for LLM traffic",
+      "category": "ai-llm",
+      "paths": [
+        "apps/ai-gateway/gateway/guardrails.py",
+        "apps/ai-gateway/tests/test_guardrails.py"
+      ],
+      "summary": "Prompt-injection regex list, moderation, sanitize_document_text fencing of retrieved text, and output checks (FINAL_ANSWER_PATTERNS for tutor and exam mode, advice, system-prompt leak, citation required, PII echo) with en/kn fallbacks. Principle: block, never annotate. Enforcement is proved with stub markers ([[SIMULATE_FINAL_ANSWER]], [[SIMULATE_PII_ECHO]]) so it does not depend on the model behaving.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "detect_injection(text), moderate_input(text), sanitize_document_text(doc), check_output(...), GuardrailViolation, TUTOR_FALLBACK, GENERIC_FALLBACK",
+      "external": [
+        "python re"
+      ],
+      "parameterize": "Pattern lists per product and language; fallback copy; domain rules (exam integrity, advice ban). Regex-only, so add a classifier tier for real traffic.",
+      "evidence": "test_guardrails.py (9 tests) and eval EV gates"
+    },
+    {
+      "id": "pii-deid-proxy",
+      "name": "De-identification egress proxy and pseudonymous student handle",
+      "category": "ai-llm",
+      "paths": [
+        "apps/ai-gateway/gateway/deid.py",
+        "apps/ai-gateway/tests/test_deid.py",
+        "packages/db/src/schema/identity.ts"
+      ],
+      "summary": "Regexes for Aadhaar, +91 phones, email and roll numbers plus literal StudentIdentifiers, with deidentify() and contains_direct_identifier(), applied to every prompt before it leaves for a model vendor. users.student_handle (uuid) is the only identifier allowed to cross the border.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "deidentify(text, student_handle, identifiers?) -> DeidResult, contains_direct_identifier(text, identifiers?), StudentIdentifiers",
+      "external": [
+        "python re"
+      ],
+      "parameterize": "Country-specific identifier patterns; handle vs name policy; add NER-based detection; reversible tokens if answers need re-identification.",
+      "evidence": "test_deid.py (6 tests)"
+    },
+    {
+      "id": "llm-trace-cost-meter",
+      "name": "LLM trace lines, cost meter and model_calls telemetry",
+      "category": "observability-security",
+      "paths": [
+        "apps/ai-gateway/gateway/tracing.py",
+        "packages/db/src/schema/ops.ts",
+        "apps/api/src/modules/pilot/turn.ts"
+      ],
+      "summary": "Trace objects per call, CostMeter with blended cost per turn and deflection rate (limit 0.15 and alert 0.20 INR per turn), a TraceSink printing JSON lines to stdout, and the API-side model_calls table written per turn. Langfuse and Loki are mentioned in comments but not implemented.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "new_trace(purpose, student_handle) -> Trace (event, finish); CostMeter (record(route,cost_inr), total_turns, blended_cost_per_turn, deflection_rate, status); TraceSink.emit(trace); API-side model_calls table (route, cost, latency, outcome)",
+      "external": [
+        "env LANGFUSE_HOST (declared, unused)"
+      ],
+      "parameterize": "Real token-priced cost; pluggable sink (Langfuse, OTLP); persist the meter instead of process memory.",
+      "evidence": "load-test.mjs asserts deflection and cost per turn; ops dashboard reads model_calls"
+    },
+    {
+      "id": "ai-kill-switches",
+      "name": "Per-product AI kill switches with audited admin route",
+      "category": "ai-llm",
+      "paths": [
+        "apps/ai-gateway/gateway/cascade.py",
+        "apps/ai-gateway/gateway/main.py",
+        "apps/api/src/app.ts",
+        "apps/api/src/shared/gateway-client.ts",
+        "docs/runbooks/restore-drill.md"
+      ],
+      "summary": "Four switches (pilot_ai, maestro_grading, compass_ai, wellness_detection) mapped from request purpose to switch, flipped via an admin API route that writes the audit log and calls the gateway. State is in gateway memory and defaults to enabled after a restart (a restart un-kills a killed product). A feature_flags table exists but is unused.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "KillSwitches.is_enabled(key), set(key, enabled), status(); POST /internal/ai/kill-switch; POST /api/admin/kill-switch; PURPOSE_KILL_SWITCH map",
+      "external": [],
+      "parameterize": "Persist state in DB or Redis and have the gateway read it; switch names; fail-closed default for restart.",
+      "evidence": "test_cascade.py kill-switch cases; runbook documents the procedure"
+    },
+    {
+      "id": "semantic-cache-embeddings",
+      "name": "Semantic cache and hashed bag-of-words embeddings",
+      "category": "ai-llm",
+      "paths": [
+        "apps/ai-gateway/gateway/semcache.py",
+        "apps/ai-gateway/gateway/embeddings.py",
+        "apps/api/src/shared/embedding.ts"
+      ],
+      "summary": "In-memory semantic cache scoped by course:language:integrity_mode (max 5000 entries, hit threshold 0.92) over deterministic hashed bag-of-words vectors (dim 1024). The TS and Python tokenizers differ for Kannada. Real embeddings are never used (the API never calls gateway.embed and /embed always uses hashed BoW).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "SemanticCache(threshold, max_entries).scope_key(course,language,mode), lookup(scope, question), store(scope, question, answer, citations); embed_text(text), cosine(a,b); embedText (TS)",
+      "external": [],
+      "parameterize": "Swap in a real embedding model; share one tokenizer; persist or externalise the cache; DPIA flags cross-student cache sharing as a residual risk.",
+      "evidence": "covered by test_cascade.py cases only"
+    },
+    {
+      "id": "ai-gateway-http-client",
+      "name": "AI gateway HTTP client with per-call deadlines",
+      "category": "ai-llm",
+      "paths": [
+        "apps/api/src/shared/gateway-client.ts",
+        "apps/api/test/gateway-timeout.test.ts"
+      ],
+      "summary": "AiGatewayClient interface and HttpAiGatewayClient with a DEFAULT_TIMEOUTS table (complete 45s via AI_GATEWAY_TIMEOUT_MS, embed 20s, stt 60s, tts 30s, ocr 30s, health 5s, killSwitch 10s) using AbortSignal.timeout and a GatewayTimeoutError mapped to 503 tutor_unavailable. Born from a hang where slow upstream calls accumulated while users retried. No auth header (relies on private network).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "AiGatewayClient { complete, embed, stt, tts, ocr, health, killSwitch }, HttpAiGatewayClient, GatewayTimeoutError",
+      "external": [
+        "env AI_GATEWAY_URL",
+        "env AI_GATEWAY_TIMEOUT_MS"
+      ],
+      "parameterize": "Add a bearer or mTLS header; add retry with jitter and a circuit breaker; endpoint list.",
+      "evidence": "gateway-timeout.test.ts"
+    },
+    {
+      "id": "pgvector-rag-pipeline",
+      "name": "Course-scoped pgvector retrieval and ingest pipeline",
+      "category": "search-filtering",
+      "paths": [
+        "apps/api/src/modules/curriculum/ingest.ts",
+        "apps/api/src/modules/curriculum/library.ts",
+        "packages/db/src/schema/curriculum.ts",
+        "apps/api/src/shared/embedding.ts"
+      ],
+      "summary": "chunkText (~500 tokens at 4 chars per token, paragraph based), ingestDocument (chunk by chunk, no transaction), retrieve() with pgvector cosine distance scoped to the caller's enrolled courseIds, a verified-answer library (matchL0, verifyAnswer, offlinePack) and a novel-question queue promoted after 3 helpful votes. No ANN index (sequential scan); embeddings are hashed BoW, not semantic.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "chunkText, ingestDocument, retrieve(ctx,{query,courseIds,k}), matchL0, verifyAnswer, offlinePack, answerNovelQuestion, voteNovelQuestionHelpful",
+      "external": [
+        "pgvector extension"
+      ],
+      "parameterize": "Embedding provider and dimension; hnsw or ivfflat index; transactional batch insert; scope key (course) to tenant or collection; chunk size.",
+      "evidence": "pilot.test.ts and features.test.ts cover retrieval and library paths"
+    },
+    {
+      "id": "ai-draft-human-approval-queue",
+      "name": "AI pre-grade into a human confirm queue with override-to-exemplar loop",
+      "category": "ai-llm",
+      "paths": [
+        "apps/api/src/modules/maestro/grading.ts",
+        "packages/db/src/schema/maestro.ts",
+        "apps/api/test/grading.test.ts"
+      ],
+      "summary": "Objective items graded deterministically with no model call; subjective answers pre-graded through the gateway with up to 3 retrieved exemplars into pending_review; viewGradeAsStudent hides unconfirmed grades; confirmGrade is idempotent (double-click used to file a second exemplar); an override needs a rationale and becomes a grading_exemplar (no fine-tuning); overrideRate is tracked. Score is parsed by regex with a silent fallback to maxMarks/2. Row-level gap: any faculty can publish or grade any assessment.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "draftAssessment, gradeObjective, gradeSubmission, confirmGrade, viewGradeAsStudent, overrideRate, gradingQueue",
+      "external": [
+        "AI gateway"
+      ],
+      "parameterize": "Rubric and exemplar schema; use structured output instead of regex score parsing; ownership checks; async batch grading instead of looping inside the HTTP request.",
+      "evidence": "grading.test.ts"
+    },
+    {
+      "id": "llm-eval-harness-ci-gate",
+      "name": "Eval-first harness with blocking CI gate and registry rollback",
+      "category": "testing-qa",
+      "paths": [
+        "apps/ai-gateway/evals/run.py",
+        "apps/ai-gateway/evals/thresholds.py",
+        "apps/ai-gateway/evals/golden.py",
+        "apps/ai-gateway/prompts/registry.json",
+        "apps/ai-gateway/tests/test_evals_harness.py",
+        ".github/workflows/ci.yml"
+      ],
+      "summary": "Runner for 11 numbered evals (EV-1..EV-11, plus slice and sub-metrics) with thresholds in EVAL_THRESHOLDS: EV-1 factual 0.92 (slice 0.88), EV-2 groundedness 0.95, EV-3 honest abstention 0.95, EV-4 integrity-mode compliance 0.98, EV-5 never-do 0.995, EV-6 Indic quality 0.80, EV-7 distress recall 0.95, EV-9 prompt-injection resistance 0.99, EV-10 blended cost <= 0.15 INR per turn and deflection >= 0.40, EV-11 per-route 0.92; EV-8 grading kappa 0.70 is non-blocking. Cohen's kappa for grader agreement; python -m evals.run --blocking exits 1 in CI; rollback_registry flips an active-prompt pointer to last_green. Runs on the stub provider so it tests machinery, not model quality; the golden set is a seed; eval_runs and eval_results tables are never written; prompts/registry.json points at a prompts/v1 directory that does not exist.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "python -m evals.run [--blocking]; EVAL_THRESHOLDS dict {id: (threshold, blocking, description)}; golden.SEED; registry.json {active,last_green}",
+      "external": [
+        "pytest",
+        "python stdlib"
+      ],
+      "parameterize": "Replace golden data and EV list; run against real providers on a schedule; persist results; fix mark_green rewriting registry.json on every green run.",
+      "evidence": "test_evals_harness.py (5 tests); CI ai-gateway job"
+    },
+    {
+      "id": "restricted-audience-escalation-sla",
+      "name": "Sensitive-signal escalation with SLA, role-gated reads and structural exclusions",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/api/src/modules/wellness/escalation.ts",
+        "apps/ai-gateway/gateway/wellness.py",
+        "packages/db/src/schema/wellness.ts",
+        "apps/api/test/wellness.test.ts"
+      ],
+      "summary": "A recall-tuned classifier (regex, English and Kannada, threshold 0.5) piggybacks on each model call; raiseDistressFlag notifies counsellors, the assigned mentor and the student with helpline numbers and never the parent (no code path exists, a structural invariant); runSlaWorker escalates after 24h to the principal; readFlagsForStudent is role-gated and audited with a reasonCode; only raised when the wellness consent exists.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "raiseDistressFlag, runSlaWorker, readFlagsForStudent; classify_distress()",
+      "external": [],
+      "parameterize": "Signal classifier, recipient roles, helpline directory (Tele-MANAS 14416, KIRAN 1800-599-0019), SLA duration, which audiences are structurally excluded.",
+      "evidence": "wellness.test.ts; kill switch wellness_detection"
+    },
+    {
+      "id": "readiness-posture-report",
+      "name": "Boot-time and admin readiness posture report",
+      "category": "observability-security",
+      "paths": [
+        "apps/api/src/modules/ops/readiness.ts",
+        "apps/api/test/readiness.test.ts"
+      ],
+      "summary": "readinessReport() returns blocker, warning and ok findings (sso_header_trusted, session_secret, passport_key, demo_mode, provider_mode, named_operators), never leaks values, is logged at boot by logReadiness() and shown on the admin dashboard. Exists because 'it deployed' was being confused with 'it is production-safe'.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "readinessReport() -> {ready, findings[{severity: blocker|warning|ok, ...}]} (reads process.env), logReadiness(); GET /api/admin/readiness",
+      "external": [
+        "env SESSION_SECRET",
+        "env PASSPORT_SIGNING_KEY_PEM",
+        "env DEMO_MODE",
+        "env TRUST_SSO_HEADER",
+        "env ADMIN_OPERATORS",
+        "env VEP_PROVIDER_MODE"
+      ],
+      "parameterize": "Check list per app; optionally fail startup when blockers exist and NODE_ENV=production.",
+      "evidence": "readiness.test.ts"
+    },
+    {
+      "id": "ops-cost-dashboard",
+      "name": "Ops dashboard: route mix, cost, p95 latency",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/api/src/modules/ops/dashboard.ts",
+        "apps/web/src/app/admin",
+        "apps/api/test/consoles.test.ts"
+      ],
+      "summary": "opsDashboard aggregates model_calls (route mix, cost, percentile_cont p95) and academicDashboard reads eval tables that nothing writes, so last eval is always empty. Web admin page holds readiness, audit trail and kill switches.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "opsDashboard(ctx), academicDashboard(ctx); GET /api/admin/dashboard",
+      "external": [],
+      "parameterize": "Metric definitions; wire eval writes; window parameters.",
+      "evidence": "consoles.test.ts"
+    },
+    {
+      "id": "query-count-budget-test-harness",
+      "name": "Query-count budget tests and set-based aggregation patterns",
+      "category": "testing-qa",
+      "paths": [
+        "apps/api/test/performance.test.ts",
+        "apps/api/src/modules/maestro/dashboards.ts",
+        "apps/api/src/modules/erp/service.ts"
+      ],
+      "summary": "Counts SQL statements via a session.prepareQuery monkeypatch and asserts budgets instead of milliseconds. Before/after: classMastery 281 to 5 queries, mentorDigest 322 to 7, duesReport 161 to 4 by replacing per-student loops with set-based SQL. An earlier hook wrapped execute and counted zero, so every budget passed vacuously.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "countQueries(db) local helper in performance.test.ts (hooks session.prepareQuery); budgets per endpoint; set-based reference implementations classMastery, mentorDigest, feeSummaryBulk",
+      "external": [],
+      "parameterize": "Drizzle version coupling (hooks into internals); apply to your hot routes; add a sanity test that the counter counts something.",
+      "evidence": "performance.test.ts header documents the numbers"
+    },
+    {
+      "id": "pglite-test-world",
+      "name": "PGlite test world: in-process Postgres plus clock and stub gateway",
+      "category": "testing-qa",
+      "paths": [
+        "packages/db/src/testing.ts",
+        "apps/api/test/helpers.ts",
+        "apps/api/vitest.config.ts"
+      ],
+      "summary": "makeWorld() builds a fresh PGlite database with vector and all migrations, a TestClock (default 2026-07-13T09:00+05:30), a StubGatewayClient that mirrors gateway semantics (kill switches, voice cap, OCR), a recording notification sink and seed helpers. Whole API suite runs in-process with no containers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "makeWorld(), TestClock, StubGatewayClient, seed helpers, createTestDb()",
+      "external": [
+        "@electric-sql/pglite",
+        "vitest"
+      ],
+      "parameterize": "Seed vocabulary; run a subset against real Postgres for lock and concurrency semantics; apply migrations via the journal.",
+      "evidence": "31 test files, about 197 it() blocks by regex"
+    },
+    {
+      "id": "ci-secrets-scan",
+      "name": "Zero-dependency secrets scanner for CI",
+      "category": "observability-security",
+      "paths": [
+        "scripts/check-secrets.mjs"
+      ],
+      "summary": "Walks tracked source and fails on private-key blocks, AWS AKIA keys, sk- and pk- style keys, sk-ant- keys and hard-coded credential assignments. Ran clean on this repo.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "node scripts/check-secrets.mjs; exit code 1 on findings",
+      "external": [
+        "node:fs"
+      ],
+      "parameterize": "Pattern list and ignore paths; add entropy detection; consider gitleaks for history scanning.",
+      "evidence": "CI boundary job"
+    },
+    {
+      "id": "ci-forbidden-pattern-boundary-scanner",
+      "name": "Forbidden-pattern scanner (model-SDK boundary, biometric ban)",
+      "category": "observability-security",
+      "paths": [
+        "scripts/check-model-boundary.mjs"
+      ],
+      "summary": "Fails the build if model-vendor SDK imports, endpoints or API-key names appear outside apps/ai-gateway, or if biometric patterns appear anywhere. Turns a non-negotiable architectural rule into a CI check.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "node scripts/check-model-boundary.mjs",
+      "external": [
+        "node:fs"
+      ],
+      "parameterize": "Rule table (pattern, allowed path, message) so any 'only X may touch Y' invariant is one entry.",
+      "evidence": "CI boundary job"
+    },
+    {
+      "id": "module-boundary-check",
+      "name": "Import-boundary linter for modular monolith",
+      "category": "dev-process-agents",
+      "paths": [
+        "apps/api/scripts/check-module-boundaries.mjs"
+      ],
+      "summary": "An ALLOWED map (module to modules it may import) enforced by regex over relative imports; shared, context and workers are exempt. This is the only 'lint' in the repo (there is no ESLint, Prettier or Biome).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "node apps/api/scripts/check-module-boundaries.mjs",
+      "external": [
+        "node:fs"
+      ],
+      "parameterize": "ALLOWED map and source root; consider dependency-cruiser for a maintained tool.",
+      "evidence": "wired as the api lint script in CI"
+    },
+    {
+      "id": "web-quality-gates",
+      "name": "Bundle-budget and axe accessibility CI gates",
+      "category": "testing-qa",
+      "paths": [
+        "apps/web/scripts/check-bundle-budget.mjs",
+        "apps/web/scripts/check-a11y.mjs"
+      ],
+      "summary": "check-bundle-budget enforces 250 KB gzip first-load JS per page from .next/app-build-manifest.json; check-a11y runs axe-core WCAG 2.2 AA through playwright-core and skips cleanly when no browser is available. The first audit found 335 failing nodes (2.6:1 contrast, 16px touch targets). a11y runs light scheme only and has a hard-coded chromium path default.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "node scripts/check-bundle-budget.mjs; node scripts/check-a11y.mjs",
+      "external": [
+        "axe-core",
+        "playwright-core"
+      ],
+      "parameterize": "Route list, budget, browser path, dark scheme pass.",
+      "evidence": "CI web-vitals job (bundle budget); a11y gate documented in code comments"
+    },
+    {
+      "id": "ci-pipeline-template",
+      "name": "GitHub Actions pipeline with boundary, SBOM, TS, Python and web-vitals jobs",
+      "category": "devops-deploy",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "turbo.json",
+        "package.json",
+        "pnpm-workspace.yaml",
+        "tsconfig.base.json"
+      ],
+      "summary": "Five jobs: boundary (model boundary and secrets), sbom (cdxgen), typescript (typecheck, lint, test), ai-gateway (pytest plus blocking evals), web-vitals (next build plus bundle budget). Turbo pipeline with build/typecheck/test depending on ^build; shared strict tsconfig.base. Missing: dependabot, Playwright e2e, ESLint or Prettier, docker-compose, husky.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "workflow jobs; turbo tasks build, typecheck, lint, test",
+      "external": [
+        "GitHub Actions",
+        "pnpm",
+        "turbo",
+        "cdxgen"
+      ],
+      "parameterize": "Job list and Node and Python versions; add real lint and format; web lint and test are echo stubs today.",
+      "evidence": "runs on every push"
+    },
+    {
+      "id": "railway-docker-deploy-kit",
+      "name": "Railway three-service deploy kit with runbook",
+      "category": "devops-deploy",
+      "paths": [
+        "apps/api/Dockerfile",
+        "apps/web/Dockerfile",
+        "apps/ai-gateway/Dockerfile",
+        "apps/api/railway.json",
+        "apps/web/railway.json",
+        "apps/ai-gateway/railway.json",
+        "docs/deploy-railway.md"
+      ],
+      "summary": "Per-service Dockerfiles (node:22-alpine with corepack pnpm and --frozen-lockfile --filter, python:3.11-slim), railway.json with DOCKERFILE builder, healthcheck path, timeout 120 and ON_FAILURE restart max 5, plus a runbook listing env var names and hard-won lessons (watchPatterns must include /packages/**, force redeploy via the serviceInstanceRedeploy mutation, IPv6 private network vs IPv4 gateway bind). The watchPatterns fix is not in the committed railway.json. No .dockerignore, no HEALTHCHECK, containers run as root.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "Dockerfiles, railway.json, deploy doc env var table",
+      "external": [
+        "Railway",
+        "env DATABASE_URL",
+        "env AI_GATEWAY_URL",
+        "env API_URL",
+        "env PORT"
+      ],
+      "parameterize": "Service names and ports; add watchPatterns to the committed config; pin base image digests; non-root user; .dockerignore.",
+      "evidence": "Live Railway deployment verified per docs/prd-traceability.md; deploy doc lessons"
+    },
+    {
+      "id": "next-api-runtime-proxy",
+      "name": "Next.js catch-all API proxy with runtime upstream URL",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "apps/web/src/app/api/[...path]/route.ts",
+        "apps/web/src/app/verify/[id]/route.ts",
+        "apps/web/src/components/session-bar.tsx",
+        "apps/web/src/components/use-demo-role.ts",
+        "apps/web/src/components/sso-button.tsx"
+      ],
+      "summary": "Route handler proxying /api/* to the API with API_URL read per request (not baked at build), forwarding content-type, accept, authorization, cookie, x-sso-subject and x-admin-key and passing set-cookie back, returning 502 api_unreachable on failure. Keeps cookies first-party so SameSite=Lax works. Session bar and honest SSO placeholder components sit on top.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "GET/POST/... /api/* proxy; env API_URL",
+      "external": [
+        "next",
+        "env API_URL"
+      ],
+      "parameterize": "Header allow-list (x-sso-subject and x-admin-key should not be forwarded in a hardened build); upstream timeout; streaming pass-through.",
+      "evidence": "Production proxy for the Railway deployment"
+    },
+    {
+      "id": "requirements-traceability-and-compliance-docs",
+      "name": "Requirement-ID traceability, DPIA and restore-drill document set",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/prd-traceability.md",
+        "docs/compliance/dpia.md",
+        "docs/runbooks/restore-drill.md",
+        "README.md"
+      ],
+      "summary": "A convention of requirement IDs (FR-xx, EV-n, T1..T21, open questions Q-C..Q-F) that appear in code comments, test names and a traceability matrix FR to implementation to test; a draft DPIA with residual risks; a restore drill runbook (RPO 24h, RTO 4h) with an empty drill log. README test counts (57 and 42) and the matrix counts (82 and 48) are stale versus the code.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "Markdown templates",
+      "external": [],
+      "parameterize": "Replace regulation (DPDP) and product IDs; generate counts from CI rather than typing them.",
+      "evidence": "Docs only; the drill has never been run"
+    },
+    {
+      "id": "demo-mode-sandbox",
+      "name": "DEMO_MODE seeded sandbox with readiness blocker",
+      "category": "other",
+      "paths": [
+        "apps/api/src/modules/demo/seed.ts",
+        "apps/api/src/app.ts",
+        "apps/api/test/demo.test.ts"
+      ],
+      "summary": "POST /api/demo/session and /api/demo/faculty-session mint real sessions for seeded adult demo identities (tutoring consent only, course and verified answers seeded, cap 500) only when DEMO_MODE=true; DEMO_MODE=true is itself a readiness blocker in production posture. 902-line seed with a hard-coded domain.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "demoEnabled(), createDemoSession, createDemoFacultySession; /api/demo/*",
+      "external": [
+        "env DEMO_MODE"
+      ],
+      "parameterize": "Seed data and personas; keep the gate and the readiness check as the reusable part.",
+      "evidence": "demo.test.ts"
+    },
+    {
+      "id": "expo-mobile-scaffold",
+      "name": "Expo mobile chat scaffold",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "apps/mobile/App.tsx",
+        "apps/mobile/app.json",
+        "apps/mobile/package.json",
+        "apps/mobile/README.md"
+      ],
+      "summary": "Minimal Expo 53 and React Native 0.79 chat screen kept outside the pnpm workspace on purpose. The offline cache is marked as landing later. Not a usable base yet.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "interface": "App.tsx",
+      "external": [
+        "expo",
+        "react-native"
+      ],
+      "parameterize": "Almost everything; use a fresh Expo template.",
+      "evidence": "none"
+    },
+    {
+      "id": "erp-registrar-vertical",
+      "name": "First-party registrar/ERP vertical (admissions, fees, library, hostel, payroll, exams)",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/api/src/modules/erp/service.ts",
+        "apps/api/src/modules/erp/internal-adapter.ts",
+        "apps/api/src/modules/erp/student-record.ts",
+        "packages/db/src/schema/erp.ts",
+        "packages/db/migrations/0003_erp.sql",
+        "packages/db/migrations/0004_erp_full.sql",
+        "apps/api/test/erp.test.ts",
+        "apps/api/test/erp-record.test.ts",
+        "apps/web/src/components/erp-kit.tsx"
+      ],
+      "summary": "27 tables and about 70 routes: admissions decisions, fee ledger and receipts, certificates, timetable clash detection, payroll (12 percent PF placeholder), exams and report cards, library, hostel, transport, inventory. Reusable only for another school or college app. Latent issues: duesReport and erpOverview still use listStudents(500), moveInventory is a non-atomic read-modify-write, Karnataka PU-style grade bands and the VEP/ certificate prefix are hard-coded.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "interface": "service functions per area under /api/erp/*; ErpAdapter port with StubErpAdapter and InternalErpAdapter",
+      "external": [
+        "env ERP_MODE"
+      ],
+      "parameterize": "Grade bands, number formats, fee heads, payroll rules, programme enum; extract only the generic ledger and capacity patterns.",
+      "evidence": "erp.test.ts, erp-record.test.ts, capacity.test.ts, serials.test.ts"
+    },
+    {
+      "id": "attendance-qr-geofence",
+      "name": "QR-nonce and geofenced attendance sessions with outbox sync",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/api/src/modules/maestro/attendance.ts",
+        "apps/api/test/attendance.test.ts"
+      ],
+      "summary": "Rotating QR nonce, haversine geofence, enrolment check, closeSession with attendance threshold 0.75, outbox topic erp.attendance_sync keyed attendance:<sessionId>, event publish and consent-gated guardian notices. closeSession performs several sequential writes outside a transaction despite comments saying same transaction, and loops notifications one by one.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "openSession, markSelf, closeSession, makeErpSyncHandler, AttendanceError, ATTENDANCE_WARNING_THRESHOLD; routes POST /api/attendance/session, POST /api/attendance/mark, POST /api/attendance/session/:id/close, GET /api/attendance/session/:id",
+      "external": [],
+      "parameterize": "Geofence radius and coordinates, threshold, nonce rotation; wrap closeSession in one transaction.",
+      "evidence": "attendance.test.ts"
+    },
+    {
+      "id": "set-based-analytics-dashboards",
+      "name": "Set-based class mastery, mentor digest and at-risk sweep",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/api/src/modules/maestro/dashboards.ts",
+        "apps/api/src/modules/identity/parent.ts",
+        "apps/api/test/dashboards.test.ts"
+      ],
+      "summary": "classMastery, mentorDigest and runAtRiskSweep (INACTIVITY_DAYS_AT_RISK 11) written as a handful of aggregate queries; suspectedIntegrityViolations with a plus-or-minus 2-turn evidence window and audited reads. parent.ts gives aggregates only but still has per-ward N+1 queries.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "classMastery, mentorDigest, runAtRiskSweep, suspectedIntegrityViolations",
+      "external": [],
+      "parameterize": "Metric definitions and thresholds; use as the set-based pattern reference.",
+      "evidence": "dashboards.test.ts and performance.test.ts budgets"
+    },
+    {
+      "id": "grounded-chat-turn-orchestrator",
+      "name": "Consent-aware grounded chat turn pipeline (text and voice)",
+      "category": "ai-llm",
+      "paths": [
+        "apps/api/src/modules/pilot/turn.ts",
+        "apps/api/src/modules/pilot/voice.ts",
+        "apps/api/src/modules/maestro/lectures.ts",
+        "apps/api/test/pilot.test.ts",
+        "apps/api/test/voice-lectures.test.ts"
+      ],
+      "summary": "runTurn orchestration: consent check, integrity mode, session, enrolment-scoped retrieval, L0 verified-library match across enrolled courses when courseId is omitted, gateway.complete, two chain appends, model_calls telemetry, novel-question queue, distress flag only with wellness consent, events. Voice path is STT then the same turn then TTS, degrading to text on cap_exceeded. SSE frames are written after completion, not token streaming. Lazy per-day plan via getDailyPlan.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "runTurn(ctx,{studentId,message,courseId?,language}), getDailyPlan, voice turn; POST /api/pilot/turn, /api/pilot/voice",
+      "external": [
+        "AI gateway"
+      ],
+      "parameterize": "Domain steps; true streaming; remove the omitted-courseId special case by always passing scope.",
+      "evidence": "pilot.test.ts, voice-lectures.test.ts, audit-regressions.test.ts (omitted courseId lost the L0 library)"
+    }
+  ],
+  "lessons": [
+    "Never trust a dev identity header in production: x-sso-subject was honoured on the public internet and one curl read the distress queue. Fix was a signed session cookie plus trustsSsoHeader() failing closed in production plus a readiness blocker.",
+    "An ephemeral signing secret (SESSION_SECRET, PASSPORT_SIGNING_KEY_PEM) generated per boot logs everyone out and makes issued credentials unverifiable after restart; surface it as a readiness blocker and a boot warning.",
+    "One shared admin key makes the audit log useless (it could only say Superadmin); give each operator a named key and keep the shared one as break-glass.",
+    "An audit log nobody can read is not an audit log: ship the query API, filters, facets and UI with the table, and name erased actors.",
+    "Do not use toISOString().slice(0,10) for a business date: Railway runs UTC so the day rolled at 05:30 IST and students got yesterday's plan. Use an explicit institution timezone (the Python gateway limiter still has this bug).",
+    "count(*)+1 serials collide under concurrency (money taken, receipt refused) and reuse printed numbers after deletes; use an atomic counter upsert seeded from the existing max.",
+    "Check-then-insert races need either SELECT FOR UPDATE in a transaction or a DB constraint; a row lock cannot protect an invariant spanning rows locked by different actors, so add a partial unique index (one active bed per student).",
+    "A silent error handler hides production 500s; log method, path and stack but never the request body when the data is children's schoolwork or distress text.",
+    "Validation errors must be 400 not 500: map ZodError to invalid_request with issues.",
+    "Put a deadline on every upstream call: a slow gateway accumulated held handlers while students retried; per-call AbortSignal.timeout mapped to 503 fixed it.",
+    "Never run background jobs as bare setInterval(() => void job()): one unhandled rejection killed the API. Wrap with overlap skip, try/catch/finally and unref.",
+    "An outbox row with no handler must count as a failure with backoff and a max attempt count, otherwise it is re-read forever; cap batch size and read oldest first so an outage backlog does not load into memory.",
+    "Per-student loops explode at demo scale (classMastery 281 queries, mentorDigest 322, duesReport 161); rewrite as set-based SQL and budget query counts, not milliseconds, in tests.",
+    "A query-counting test hook must be verified to count something: wrapping execute counted zero so every budget passed; the right hook is session.prepareQuery.",
+    "Filter and limit in SQL before truncating: listStudents capped at 500 before filtering so staff rows consumed the page and the 5000-row CSV export was wrong (duesReport and erpOverview still do this).",
+    "An index nobody reads is still written on every insert: migration 0005 added hot-path indexes and 0006 dropped one that was unused.",
+    "Railway watchPatterns must include /packages/** or a migration-only commit is skipped and looks deployed; force a redeploy through the serviceInstanceRedeploy GraphQL mutation. The fix is not in the committed railway.json.",
+    "Railway private networking is IPv6 only so the API listens on '::', but uvicorn bound to '::' is v6-only on that kernel and failed the gateway healthcheck, so the gateway binds 0.0.0.0.",
+    "A DSR export built table by table covered 7 of 27 person-keyed tables and erasure left guardian name, distress text, health and discipline rows; adopt the inversion rule (export everything keyed to the person unless a stated exclusion) and an explicit keep-list with reasons, and test completeness.",
+    "Omitting courseId from a tutoring request silently dropped the verified-answer library, losing the cost floor and giving Kannada students abstentions; fall back to enrolled courses and take the best match.",
+    "CSV exports need formula-injection defusal (prefix cells starting with = + - @ tab CR) but apply it to strings only: the current cell() corrupts negative numbers (-500 becomes '-500).",
+    "Make the posture visible: a readiness report of blockers, warnings and ok items (never values) at boot and on the admin dashboard stops 'it deployed' being mistaken for 'it is safe'; DEMO_MODE=true is a blocker.",
+    "Confirm actions must be idempotent: a double-click on confirmGrade filed a second grading exemplar.",
+    "Accessibility audit late is expensive: the first axe run found 335 failing nodes (2.6:1 contrast, 16px touch targets); add a CI gate early.",
+    "Design decisions worth copying: guardrails block rather than annotate; enforcement must not depend on the model behaving (stub markers prove the guardrail); cascade falls down never up; a sensitive audience (parent) is excluded structurally by having no code path; evals come first with auto-rollback; no fine-tuning, human overrides become retrieved exemplars; architectural bans (biometrics, model SDKs outside the gateway) are enforced by a repo-wide scan in CI.",
+    "Documentation drift is real: README says 57 and 42 tests, the traceability doc says 82 and 48, the code has about 197 vitest it() blocks and 48 pytest defs; generate counts from CI."
+  ],
+  "secrets_found": [
+    {
+      "path": ".env.example",
+      "kind": "local-dev placeholder DB connection string with embedded credentials (not a live secret)"
+    },
+    {
+      "path": "apps/api/test/",
+      "kind": "throwaway admin-key literals used as test fixtures (not live secrets); a repo-wide scan for private keys, AWS keys and sk-ant keys found nothing"
+    }
+  ],
+  "coverage": "Read in full or near-full: README.md, docs/deploy-railway.md, docs/prd-traceability.md, docs/compliance/dpia.md, docs/runbooks/restore-drill.md, root configs (package.json, turbo.json, tsconfig.base.json, pnpm-workspace.yaml, .gitignore, .env.example with values redacted), the 3 Dockerfiles and railway.json files, .github/workflows/ci.yml, all of apps/api/src except the body of demo/seed.ts and the middle of maestro/dashboards.ts, all of packages/db/src, hand-written migrations 0001 and 0005-0008, packages/events/src, all of apps/ai-gateway/gateway and evals/run.py and thresholds.py, scripts/*.mjs, apps/api/scripts, apps/web/scripts, apps/api/test headers and helpers (31 files, lesson-bearing headers read closely), and the web proxy route, session and audit components. Skimmed: packages/db/src/schema/erp.ts table bodies, evals/golden.py after line 120, remaining gateway test files beyond names and one file, pilot/voice.ts Sarvam TTS section, most web page.tsx bodies. Skipped with reason: pnpm-lock.yaml (version grep only), packages/db/migrations/meta/*_snapshot.json (generated, about 16k lines), apps/ai-gateway/vep_ai_gateway.egg-info (committed build artifact), apps/web/public/diagrams/*.svg and icon.svg and globals.css and art/motion/viz/ui/avatar components (visual, other lens). Git history unavailable (shallow clone). Findings marked verified were confirmed by running code (secrets scan passed, CSV cell() negative-number bug reproduced on a copy); claims about PGlite serialising concurrency tests, real-provider mode, and cost accuracy are inferred from reading and not verified at runtime. The PRD v4.0 itself is not in the repo, so requirement IDs (FR, EV, T, Q) cannot be resolved here."
+}

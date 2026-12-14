@@ -1,0 +1,410 @@
+{
+  "repo": "assetbot",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/assetbot/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/assetbot/platform.json",
+  "one_liner": "Single-process Python Telegram bot (python-telegram-bot 21.10, systemd on a root VPS, about 870 lines of Python, no database, no tests) that downloads Freepik/Magnific assets through the official REST API and Envato Elements assets through headful Playwright with exported cookies under xvfb, spills files over Telegram's 50 MB limit to a Google Shared Drive with a daily 7-day trash sweeper, and offers optional Gathos image generation; its reusable value is a set of small, well-annotated integration recipes (chat allowlist, Drive uploader and retention job, cookie-session browser download, systemd unit set), not an application framework.",
+  "stack": [
+    "Language: Python 3 (PEP 604 annotations such as 'str | None' and 'tuple[Path, str]' require 3.10 or newer; no version pinned; sandbox check used 3.13)",
+    "Telegram: python-telegram-bot==21.10 (async Application, long polling via run_polling(drop_pending_updates=True), no webhook)",
+    "HTTP: requests==2.32.3 (all REST calls, including Drive; no google-api-python-client)",
+    "Browser automation: playwright==1.50.0 (sync API, Chromium, headless=False under xvfb-run)",
+    "Google auth: google-auth>=2.35 (unpinned) service-account credentials only",
+    "Config: python-dotenv==1.0.1; env var names: TELEGRAM_BOT_TOKEN, MAGNIFIC_API_KEY, ALLOWED_CHAT_IDS, GATHOS_IMAGE_API_KEY, GDRIVE_SERVICE_ACCOUNT_JSON, GDRIVE_FOLDER_ID, GDRIVE_RETENTION_DAYS (oc variant: ENVATO_COOKIES_JSON, MAX_FILE_MB)",
+    "No ORM, no database, no queue, no cache, no web framework, no AI SDK (Gathos is called over plain REST), no payment library, no test framework, no linter or formatter config, no type checker config",
+    "Deploy: systemd units (assetbot.service, assetbot-cleanup.service, assetbot-cleanup.timer) on a Linux VPS, WorkingDirectory /root/assetbot, venv at .venv, xvfb-run wrapper; no Docker, no CI, no cloud platform config",
+    "Layout: flat single-package repo (13 tracked files), no monorepo or package boundaries; four Python modules: assetbot.py (585 lines), gathos.py (101), gdrive.py (101), gdrive_cleanup.py (86)",
+    "Companion read-only variant 'oc' (/home/user/nikhil-furtado/oc): 3 files, requirements python-telegram-bot==21.10 and requests==2.32.3 only; assetbot.py is a shell installer with heredocs, not valid Python as stored"
+  ],
+  "modules": [
+    {
+      "id": "telegram-bot-skeleton-python",
+      "name": "Telegram bot skeleton (python-telegram-bot 21, long polling, status-message UX)",
+      "category": "messaging-notifications",
+      "paths": [
+        "assetbot.py"
+      ],
+      "summary": "Polling Telegram bot shell: module-level env config, dual-sink logging, Application builder, /start /help /status /generate command handlers plus one catch-all text handler, fail-fast on a missing bot token, drop_pending_updates on start. The reusable UX pattern is: reply with a placeholder status message, run blocking work in an executor, then edit the status message into the result or an error and delete it on success. Lines 1-44, 396-585 of assetbot.py.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Runs as a systemd service on a VPS (assetbot.service, README Operations section); commands documented in README; no tests; one commit visible (shallow clone).",
+      "external": [
+        "python-telegram-bot==21.10",
+        "TELEGRAM_BOT_TOKEN",
+        "Telegram Bot API (long polling, no webhook)"
+      ],
+      "interface": "Application.builder().token(BOT_TOKEN).build(); app.add_handler(CommandHandler('start', cmd_start)) (also help, status, generate); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)); app.run_polling(drop_pending_updates=True). Handler signature async def cmd_x(update: Update, _ctx: ContextTypes.DEFAULT_TYPE). Blocking work: await asyncio.get_event_loop().run_in_executor(None, lambda: blocking()). Replies: reply_text, reply_document(document=fh, filename, caption, parse_mode), reply_photo, status_msg.edit_text / .delete(). main() raises RuntimeError if TELEGRAM_BOT_TOKEN is empty.",
+      "parameterize": "Replace the hard-coded handler wiring with a command registry (name, help text, needs_auth, handler) so /start, /help and /status are generated; move user-facing strings to constants; use asyncio.to_thread (the oc variant already does) instead of get_event_loop().run_in_executor; add app.add_error_handler; switch parse_mode to HTML or escape Markdown; offer a webhook mode behind an env flag; make concurrent_updates an explicit choice; delete the three DEBUG log lines (374, 492, 493)."
+    },
+    {
+      "id": "telegram-chat-allowlist-guard",
+      "name": "Telegram chat-ID allowlist guard (chat-level access control)",
+      "category": "auth-identity",
+      "paths": [
+        "assetbot.py",
+        "/home/user/nikhil-furtado/oc/assetbot.py"
+      ],
+      "summary": "Access control by Telegram chat ID read from the comma-separated ALLOWED_CHAT_IDS env var. Main repo: is_allowed(chat_id) returns True when the set is empty (fail-open) and replies 'Unauthorized.'. oc variant: the env var is required (fail-closed), IDs are parsed to int, private chats are ignored, and non-allowed chats get no reply at all. Merge the strict parts of both.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "In use in the deployed bot (README documents the semantics: groups have negative IDs, chat-based not per-user); oc variant adds the stricter behaviour but its file does not parse; no tests.",
+      "external": [
+        "ALLOWED_CHAT_IDS (env var name)",
+        "python-telegram-bot ChatType (oc)"
+      ],
+      "interface": "Main: ALLOWED_CHAT_IDS = set(filter(None, os.environ.get('ALLOWED_CHAT_IDS','').split(','))); def is_allowed(chat_id: int) -> bool: return not ALLOWED_CHAT_IDS or str(chat_id) in ALLOWED_CHAT_IDS (assetbot.py 25-27, 401-402); called at the top of cmd_status, cmd_generate, handle_message. oc: allowed_chat_ids() -> {int(x.strip()) ...} stored in app.bot_data['allowed']; handler returns silently if chat.type == ChatType.PRIVATE or chat.id not in allowed.",
+      "parameterize": "Default to fail-closed (empty list denies everyone, with an explicit ALLOW_ALL=1 escape hatch for dev); strip whitespace and parse ints; optional per-user allowlist and an admin role on top of chat-level allow; silent-drop vs 'Unauthorized.' as a setting; store the list in a DB table and expose /allow and /deny for admins; apply the guard through a decorator or PTB filter (filters.Chat(chat_id=...)) so no handler can forget it."
+    },
+    {
+      "id": "inmemory-sliding-window-rate-limiter",
+      "name": "In-memory sliding-window rate limiter (per chat and user)",
+      "category": "observability-security",
+      "paths": [
+        "/home/user/nikhil-furtado/oc/assetbot.py"
+      ],
+      "summary": "Class RL(window=3600, maxhits=10) with allow(chat_id, user_id): keeps a per-key list of timestamps, prunes entries older than the window on each call, rejects when the count reaches maxhits. Wired into the oc handler, which replies 'Rate limit hit. Try again later.'. Exists only in the oc prototype; the main bot has no rate limiting.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Only in the oc prototype, whose file is a shell heredoc that does not parse as Python; logic is simple and self-evidently correct but never shown running; no tests.",
+      "external": [],
+      "interface": "rl = RL(window=3600, maxhits=10); rl.allow(chat_id, user_id) -> bool; instance kept in app.bot_data['rl']. Keys are (chat_id, user_id) tuples.",
+      "parameterize": "Make the key a callable; accept limits per action (stricter for Envato browser jobs and /generate than for cheap commands); return remaining/retry-after seconds so the reply can say when to retry; use time.monotonic(); optional Redis or SQLite backing so limits survive restarts; add a periodic purge of idle keys."
+    },
+    {
+      "id": "downloader-registry-url-router",
+      "name": "Downloader contract and URL-to-platform router",
+      "category": "scraping-ingestion",
+      "paths": [
+        "assetbot.py"
+      ],
+      "summary": "The implicit plug-in contract of the bot: every source is a class with download(url, out_dir) -> (Path, title), selected by anchored regexes in detect_platform(url) ('freepik' for freepik.com and magnific.ai/.com, 'envato' for elements.envato.com), instantiated once as module singletons, dispatched by an if/else in handle_message, with the first http(s) URL pulled out of the message text. Foundry should formalise it as a registry. Lines 365-393, 499-523.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Two working implementations share the signature in production; the routing is plain if/else, not a registry; no tests.",
+      "external": [],
+      "interface": "detect_platform(url) -> 'freepik' | 'envato' | None; _freepik = FreepikDownloader(); _envato = EnvatoDownloader(); URL extraction: re.search(r'https?://\\S+', text) then .rstrip('.,)>'); unsupported URL reply 'Unsupported URL. Send a Freepik or Envato Elements link.'",
+      "parameterize": "Define a Downloader protocol (name, url_patterns, requires_credentials, download() -> DownloadResult(path, title, size, mime), status() for /status); register instances in a list; per-downloader timeout and concurrency limit (semaphore); a progress callback for status-message updates; generate the 'Supported URLs' help text from the registry."
+    },
+    {
+      "id": "freepik-magnific-api-downloader",
+      "name": "Freepik / Magnific official-API downloader",
+      "category": "third-party-integrations",
+      "paths": [
+        "assetbot.py"
+      ],
+      "summary": "FreepikDownloader (lines 53-126): extract the numeric resource ID from the URL, choose the videos or resources endpoint family from the URL path, GET info for the title, GET the download endpoint (optional /{fmt} suffix) for a signed URL and filename, then stream the file to disk. Auth is a single x-magnific-api-key header, no secret.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "The most recent commit (9eaa17c, 2026-08-19, 'Fix video detection regex missing individual item URLs like /premium-video/') shows live-use debugging; the docstring says the endpoints were verified against docs.magnific.com/authentication; no tests.",
+      "external": [
+        "requests==2.32.3",
+        "MAGNIFIC_API_KEY",
+        "https://api.magnific.com/v1"
+      ],
+      "interface": "FreepikDownloader().download(url, out_dir, fmt=None) -> (Path, title); extract_id(url) via _ID_RE r'[_/](\\d{6,})(?:\\.htm)?(?:[?#&]|$)'; is_video(url) via _VIDEO_PATH_RE r'[/-]videos?(?:[/-]|$)'; get_info(id, kind) -> data dict; endpoints GET /v1/{resources|videos}/{id}, GET /v1/{kind}/{id}/download[/{fmt}] -> data.url, data.filename; then GET data.url (timeout 120, stream, redirects).",
+      "parameterize": "Turn base URL, header name and key env var into config so the same client shape serves any 'metadata -> download-url -> stream' provider; add retry with backoff and map 401/402/403/429 to friendly messages; expose fmt through the bot UI; sanitise the API-supplied filename with Path(filename).name."
+    },
+    {
+      "id": "playwright-cookie-session-downloader",
+      "name": "Playwright logged-in-session downloader (cookie injection, download capture, signed-URL fallback)",
+      "category": "scraping-ingestion",
+      "paths": [
+        "assetbot.py"
+      ],
+      "summary": "EnvatoDownloader (lines 134-326): launches headful Chromium with injected cookies, navigates to the item page, clicks Download through role/text selectors, clicks through the licence modal, and captures the file either as a native browser download or by intercepting the signed CDN URL that the page requests (then fetching it with requests). Raises an actionable error naming expired or IP-bound cookies when neither path yields a file.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Deployed; README and docstrings record the IP-binding, cookie-expiry and Cloudflare findings; selectors deliberately text/role-based; no tests, no screenshot or trace capture on failure.",
+      "external": [
+        "playwright==1.50.0 (chromium via 'playwright install --with-deps chromium')",
+        "requests",
+        "xvfb",
+        "cookies/envato.json (secret, gitignored)"
+      ],
+      "interface": "EnvatoDownloader().download(url, out_dir) -> (Path, title); extract_slug(url) via r'elements\\.envato\\.com/(?:[^/]+/)*([^/?#]+)$'; _load_json_cookies(); _click_through_download(page) -> Path | None. Launch: pw.chromium.launch(headless=False, args=['--no-sandbox','--disable-setuid-sandbox','--disable-blink-features=AutomationControlled']); context UA Chrome/120 Linux, viewport 1920x1080, ignore_https_errors=True, accept_downloads=True; init script hides navigator.webdriver; page.on('response') records the first 200 response whose URL contains 'envatousercontent.com' or 'envato-downloadable'; goto wait_until='networkidle' timeout 45000 (on timeout wait 3 s); expect_download(timeout=20000); modal buttons tried in order: Continue, I understand, Confirm, Download without a license.",
+      "parameterize": "Extract a SiteProfile (url regex, download button selectors, modal labels, CDN host substrings, cookie file, UA) so the flow serves any cookie-gated portal (vendor invoices, stock sites you own accounts on); prefer Playwright storage_state over a hand-converted cookie list; wrap the browser in try/finally; capture a screenshot and HTML on failure into a debug dir; add a login-page detector that raises 'cookies expired' explicitly; HEADLESS and timeout values from env; a one-browser-at-a-time semaphore; drop the anti-automation evasion (init script, AutomationControlled flag, ignore_https_errors) unless a specific owned-account case demands it."
+    },
+    {
+      "id": "browser-cookie-export-to-playwright-converter",
+      "name": "Browser cookie export (EditThisCookie JSON) to Playwright cookie converter",
+      "category": "scraping-ingestion",
+      "paths": [
+        "assetbot.py",
+        "/home/user/nikhil-furtado/oc/assetbot.py"
+      ],
+      "summary": "EnvatoDownloader._load_json_cookies (lines 158-203) normalises a cookie export for Playwright add_cookies: maps sameSite (lax/strict/none/no_restriction/unspecified) to Lax/Strict/None, defaults path to '/', secure to True and httpOnly to False, maps expirationDate to an integer expires (-1 for session cookies), and drops the id field Playwright rejects. The oc variant instead reduces the export to a {name: value} dict for requests and opens the file with encoding utf-8-sig to tolerate a BOM.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Docstring documents the two format problems found in practice (sameSite casing, id field); used on every Envato download; no tests.",
+      "external": [
+        "cookies/envato.json path (gitignored)",
+        "EditThisCookie Chrome extension (export source)"
+      ],
+      "interface": "_load_json_cookies() -> list[dict] with keys name, value, domain, path, secure, httpOnly, sameSite, expires. _VALID_SAME_SITE = {'strict':'Strict','lax':'Lax','none':'None'} (line 43). oc: load_cookies(path) -> {name: value}.",
+      "parameterize": "Make it a pure function convert_cookie_export(raw: list[dict]) -> list[PlaywrightCookie] with the file path supplied by the caller (currently Path('cookies') relative to the working directory); also accept Netscape cookies.txt (.gitignore already ignores cookies/*.txt, which suggests that format was considered); output Playwright storage_state; report the earliest expiry so /status can warn before cookies lapse."
+    },
+    {
+      "id": "download-file-utils-and-size-routing",
+      "name": "Download helpers and size-based delivery routing",
+      "category": "storage-media",
+      "paths": [
+        "assetbot.py",
+        "/home/user/nikhil-furtado/oc/assetbot.py"
+      ],
+      "summary": "Small utilities plus the delivery decision. _extract_filename parses Content-Disposition (filename= and filename*=UTF-8'') with a Content-Type to extension fallback (.jpe becomes .jpg, default .zip); _extract_page_title strips ' - Envato Elements' and Freepik suffixes from <title>; _stream_to_file writes 64 KiB chunks. handle_message then routes by size: at or under 50 MiB reply_document, over it upload to Drive and send the link, over it with no Drive print the local path. The oc variant adds a streaming hard cap MAX_FILE_MB (default 500) and deletes the temp file after sending.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Exercised by every download in the deployed bot; the three-way size branch is documented in /status text ('Google Drive fallback (>50MB)'); no tests.",
+      "external": [
+        "requests",
+        "MAX_FILE_MB (oc env var name)"
+      ],
+      "interface": "_extract_filename(resp, fallback) -> str; _extract_page_title(html) -> str | None; _stream_to_file(resp, path); TG_MAX_BYTES = 50*1024*1024; branch at assetbot.py 525-555. oc: envato_download(url, cookies_path, max_mb) streams with a running total and raises when total > limit.",
+      "parameterize": "Introduce a delivery chain (telegram -> drive -> local) with a common DeliveryResult; sanitise filenames; enforce a size cap while streaming (as oc does) and check the Content-Length header first so a 2 GB file is rejected before download; always delete the local file in a finally block; percent-decode RFC 5987 filenames; make the limit an env var."
+    },
+    {
+      "id": "gdrive-shared-drive-resumable-uploader",
+      "name": "Google Drive Shared Drive resumable uploader (service account, link sharing)",
+      "category": "storage-media",
+      "paths": [
+        "gdrive.py"
+      ],
+      "summary": "GoogleDriveUploader(key_path, folder_id).upload(path) -> webViewLink. Uses a service account via google-auth and plain requests (no google-api-python-client): opens a resumable session, PUTs 8 MiB chunks with Content-Range until 200/201, grants anyone-with-link reader permission, then reads webViewLink. Every call passes supportsAllDrives=true. Documents precisely why a Shared Drive is mandatory.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Docstring states the quota and supportsAllDrives behaviour was verified empirically against the live API; deployed behind the >50 MB branch; no tests.",
+      "external": [
+        "google-auth>=2.35 (unpinned)",
+        "requests",
+        "GDRIVE_SERVICE_ACCOUNT_JSON",
+        "GDRIVE_FOLDER_ID (a Shared Drive ID)",
+        "Drive v3 REST and upload API"
+      ],
+      "interface": "GoogleDriveUploader(key_path: str, folder_id: str); .upload(file_path: Path) -> str. Constants: SCOPES=['https://www.googleapis.com/auth/drive'], UPLOAD_URL='https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', CHUNK_SIZE=8*1024*1024. Steps: POST metadata {name, parents:[folder_id]} -> Location header; PUT chunks (308 continue); POST /files/{id}/permissions {role:'reader', type:'anyone'}; GET /files/{id}?fields=webViewLink.",
+      "parameterize": "Per-chat or per-date subfolders; env switch for public link vs domain-restricted vs private; return the file ID as well so callers can delete or audit; retry with backoff and resume via a 'Content-Range: bytes */N' status query; configurable chunk size; make the link message state the retention window; optionally add a download-from-Drive counterpart."
+    },
+    {
+      "id": "gdrive-retention-cleanup-job",
+      "name": "Drive retention sweeper (trash files older than N days) with systemd timer",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "gdrive_cleanup.py",
+        "assetbot-cleanup.service",
+        "assetbot-cleanup.timer"
+      ],
+      "summary": "One-shot script run daily by a systemd timer: lists files in the Shared Drive created before now minus GDRIVE_RETENTION_DAYS (default 7), PATCHes each with trashed=true, logs each result and continues past individual failures. Deliberately trashes rather than permanently deleting.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Docstring records why trash is used (role limits and recovery window); unit and timer are complete; no tests; not documented in the README install steps.",
+      "external": [
+        "google-auth",
+        "requests",
+        "python-dotenv",
+        "GDRIVE_SERVICE_ACCOUNT_JSON",
+        "GDRIVE_FOLDER_ID",
+        "GDRIVE_RETENTION_DAYS"
+      ],
+      "interface": "python gdrive_cleanup.py (exit code 0 on success; an uncaught HTTP error exits non-zero and marks the unit failed). Query: \"'<id>' in parents and trashed=false and createdTime < '<cutoff>'\" with corpora=drive, driveId=<id>, includeItemsFromAllDrives=true, supportsAllDrives=true, pageSize=100. Timer: OnCalendar=daily, RandomizedDelaySec=1h, Persistent=true.",
+      "parameterize": "Turn it into a provider-agnostic retention sweeper (Drive, local directory, S3 prefix) with dry-run, pagination, per-run limit and a summary notification to the admin chat; add the timer enablement to the setup docs; add an alert when the unit fails."
+    },
+    {
+      "id": "systemd-service-and-timer-units",
+      "name": "systemd service, oneshot job and timer unit set with restart script",
+      "category": "devops-deploy",
+      "paths": [
+        "assetbot.service",
+        "assetbot-cleanup.service",
+        "assetbot-cleanup.timer",
+        "restart.sh"
+      ],
+      "summary": "Complete non-container deployment recipe: a long-running service (EnvironmentFile=.env, Restart=always, RestartSec=10, PYTHONUNBUFFERED=1, xvfb-run wrapper, ExecStartPre that kills stale processes), a Type=oneshot job unit plus a daily Persistent timer with randomised delay, and restart.sh that restarts through systemd and prints status.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "README gives the install and ops commands (cp to /etc/systemd/system, daemon-reload, enable --now, systemctl status, journalctl -u assetbot -f); the app is evidently run this way; no tests.",
+      "external": [
+        "systemd",
+        "xvfb-run",
+        "/root/assetbot/.env (EnvironmentFile)",
+        "venv at /root/assetbot/.venv"
+      ],
+      "interface": "[Service] Type=simple, User=root, WorkingDirectory=/root/assetbot, EnvironmentFile=/root/assetbot/.env, Environment=DISPLAY=:99, Environment=PYTHONUNBUFFERED=1, ExecStartPre=-/bin/bash -c 'pkill -9 -f assetbot.py 2>/dev/null ; sleep 2', ExecStart=/usr/bin/xvfb-run -a /root/assetbot/.venv/bin/python3 /root/assetbot/assetbot.py, Restart=always, RestartSec=10; [Install] WantedBy=multi-user.target. Cleanup: Type=oneshot unit and a timer with OnCalendar=daily, RandomizedDelaySec=1h, Persistent=true. restart.sh: systemctl restart assetbot; sleep 2; systemctl status assetbot --no-pager -l.",
+      "parameterize": "Template variables APP_NAME, APP_DIR, RUN_USER, EXEC_CMD, ENV_FILE, SCHEDULE; add a dedicated non-root user (which also lets Chromium run without --no-sandbox), NoNewPrivileges, ProtectSystem, PrivateTmp, and network-online.target ordering; drop the redundant DISPLAY=:99 when xvfb-run -a is used; add StartLimitBurst; generate the units and README commands from one manifest."
+    },
+    {
+      "id": "xvfb-headful-chromium-runtime",
+      "name": "Headful Chromium on a headless VPS (Xvfb) recipe",
+      "category": "devops-deploy",
+      "paths": [
+        "assetbot.service",
+        "README.md",
+        "assetbot.py",
+        "requirements.txt"
+      ],
+      "summary": "The environment recipe that makes Playwright run non-headless on a server: system install via 'playwright install --with-deps chromium', the process wrapped in xvfb-run -a, Chromium launched with headless=False and --no-sandbox because it runs as root. Rationale is recorded: Cloudflare-style bot detection flags headless browsers more often than ones rendering into a virtual display.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "README 'How it works' and Setup sections plus assetbot.service ExecStart; in production on the VPS; no tests.",
+      "external": [
+        "xvfb (README does not list the apt package; presumably pulled in by playwright install --with-deps, unverified)",
+        "playwright==1.50.0",
+        "Chromium"
+      ],
+      "interface": "playwright install --with-deps chromium; ExecStart=/usr/bin/xvfb-run -a <venv>/bin/python3 <app>; pw.chromium.launch(headless=False, args=_CHROMIUM_ARGS).",
+      "parameterize": "Provide an equivalent Dockerfile based on the official Playwright Python image plus xvfb-run; env flag HEADLESS=0/1; move the Chromium argument list to a shared module; version-pin check that the playwright package and installed browser match."
+    },
+    {
+      "id": "env-config-optional-integrations-status",
+      "name": "Env-driven config, optional-integration toggles and /status capability report",
+      "category": "devops-deploy",
+      "paths": [
+        ".env.example",
+        ".gitignore",
+        "assetbot.py",
+        "gdrive_cleanup.py",
+        "gathos.py"
+      ],
+      "summary": "Configuration pattern used throughout: load_dotenv() then os.environ.get(NAME, default); optional features switched on by presence of their key (GATHOS_IMAGE_API_KEY enables /generate; GDRIVE_FOLDER_ID plus an existing key file enables the Drive fallback); .env.example documents each variable with a comment including the Shared Drive pitfall; fail-fast on the bot token, warn on the Magnific key; /status prints a checklist of what is configured without showing any value; .gitignore keeps .env, cookies/*.json|*.txt, downloads/, logs and the service-account file out of git while cookies/.gitkeep preserves the directory.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Consistent across all four Python files; README refers to /status for config checks; .env.example kept in step with code (7 variables); no tests.",
+      "external": [
+        "python-dotenv==1.0.1",
+        "TELEGRAM_BOT_TOKEN",
+        "MAGNIFIC_API_KEY",
+        "ALLOWED_CHAT_IDS",
+        "GATHOS_IMAGE_API_KEY",
+        "GDRIVE_SERVICE_ACCOUNT_JSON",
+        "GDRIVE_FOLDER_ID",
+        "GDRIVE_RETENTION_DAYS",
+        "ENVATO_COOKIES_JSON (oc)",
+        "MAX_FILE_MB (oc)"
+      ],
+      "interface": "cmd_status (assetbot.py 437-460) output lines: 'Freepik/Magnific API key: ✅|❌ not set', 'Envato cookies: ✅ (N cookies)|❌ missing cookies/envato.json', 'Gathos image generation: ✅|➖ not configured', 'Google Drive fallback (>50MB): ✅|➖ not configured'. oc helper env(name, default=None) raises RuntimeError('Missing env var: NAME') when unset and no default.",
+      "parameterize": "Replace scattered os.environ.get with one typed settings object (pydantic-settings or a dataclass) that validates, reports missing-required and conditionally-required vars, and exposes a redacted dump; build /status from a registry of capabilities (each downloader/integration reports its own status); add a startup self-check that fails loudly instead of at first use; add cookie-expiry warnings."
+    },
+    {
+      "id": "gathos-async-image-job-client",
+      "name": "Gathos image-generation client (submit job, poll, typed errors)",
+      "category": "ai-llm",
+      "paths": [
+        "gathos.py"
+      ],
+      "summary": "GathosClient wraps a bearer-token requests.Session around the Gathos async job API: submit_image_job, get_image_job, and generate_image which polls every 3 s up to 300 s and returns decoded PNG bytes. GathosError carries status_code and retry_after_seconds parsed from the error body. Wired to /generate in the bot with the prompt reused as the photo caption (truncated to 1024 chars).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Docstring links the provider docs; used by the deployed /generate command; clean, typed, self-contained; no tests; unclear whether the command was ever exercised in production (the key is optional).",
+      "external": [
+        "requests",
+        "python-dotenv",
+        "GATHOS_IMAGE_API_KEY",
+        "https://gathos.com/api/v1"
+      ],
+      "interface": "GathosClient(api_key=None, base_url='https://gathos.com/api/v1'); submit_image_job(prompt, *, width=1024, height=1024, guidance_scale=1.0, steps=8, use_prompt_enhancer=True, seed=None) -> dict with job_id; get_image_job(job_id) -> dict with status and result.image_base64; generate_image(prompt, *, poll_interval=3.0, timeout=300.0, **submit_kwargs) -> bytes. Endpoints: POST /image-generation, GET /image-generation/jobs/{job_id}. Statuses seen: 'completed', 'failed'. Raises GathosError(status_code, message, retry_after_seconds) and TimeoutError.",
+      "parameterize": "Generalise to an AsyncJobClient base class (submit, poll with backoff, timeout, cancel) and an ImageProvider protocol so Gathos, fal, OpenAI or others are interchangeable; honour retry_after_seconds with an automatic wait-and-retry; add an async (httpx) variant; add per-user daily quotas and a cost ledger; make load_dotenv explicit rather than an import side effect."
+    },
+    {
+      "id": "envato-browserless-signed-url-download",
+      "name": "Browserless Envato download via internal download.data endpoint (prototype)",
+      "category": "scraping-ingestion",
+      "paths": [
+        "/home/user/nikhil-furtado/oc/assetbot.py"
+      ],
+      "summary": "The oc prototype's Envato path without a browser: look up itemUuid from https://elements.envato.com/api/v1/items/{id}.json, then POST form data itemUuid and itemType to https://app.envato.com/download.data once per candidate item type (13 guesses) with the exported cookies until a response contains an envatousercontent.com signed URL, then stream it to /tmp with a MAX_FILE_MB cap. Lighter than Playwright but depends on undocumented internal endpoints and brute-forces the item type.",
+      "coupling": "high",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Only in the oc prototype, whose assetbot.py is a shell installer (mkdir, cat > requirements.txt, cat > assetbot.py <<'PY') that is not valid Python as stored and has a mis-indented reply line; its own text says Freepik is 'not wired yet (Envato live)'; the main repo later chose Playwright instead.",
+      "external": [
+        "requests==2.32.3",
+        "ENVATO_COOKIES_JSON",
+        "MAX_FILE_MB",
+        "TELEGRAM_BOT_TOKEN",
+        "ALLOWED_CHAT_IDS"
+      ],
+      "interface": "envato_item_uuid(item_id) -> str; envato_download(url, cookies_path, max_mb) -> (tmp_path, filename); ENVATO_ITEM_RE = r'https?://(?:www\\.)?elements\\.envato\\.com/[^\\s/]+-([A-Z0-9]{6,})'; candidate_types = video-templates, wordpress, graphics, presentation-templates, fonts, photos, stock-video, music, sound-effects, add-ons, web-templates, cms-templates, 3d.",
+      "parameterize": "Keep only as a documented alternative strategy ('HTTP first, browser fallback'); the endpoint, form fields and type list are Envato specific. If revived, derive itemType from the item page instead of guessing, add retries, and use asyncio.to_thread as already done."
+    },
+    {
+      "id": "service-readme-runbook-template",
+      "name": "Service README / runbook structure (setup, credentials how-to, commands table, operations)",
+      "category": "dev-process-agents",
+      "paths": [
+        "README.md"
+      ],
+      "summary": "The only documentation in the repo, and a reusable shape for any VPS-hosted bot or worker: purpose paragraph, 'How it works' per integration (official API vs browser automation and why), Setup (venv, pip install, playwright install, cp .env.example .env), a credential-acquisition section that carries its pitfalls (same network, cookie expiry), 'Running as a service' install commands, a Commands table, an Operations block (status, journalctl, tail log, restart script) and an access-control note.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "70-line README consistent with the code (commands, env var names, paths); misses the cleanup timer and BotFather privacy mode steps.",
+      "external": [],
+      "interface": "Sections: How it works, Setup, Envato cookies, Running as a service, Commands, Operations. Commands table lists /start, /help, /status, /generate <prompt>.",
+      "parameterize": "Convert to a template with placeholders for app name, paths, commands and env vars; add Troubleshooting, Upgrade/rollback, Backup, Architecture and a Lessons section so decisions are not left only in code docstrings; generate the commands table and env var list from the code registry."
+    }
+  ],
+  "lessons": [
+    "Service accounts have zero Drive storage quota. A regular My Drive folder shared with a service account still fails uploads with 'Service Accounts do not have storage quota' because Drive bills the creator, not the folder owner. Use a Shared Drive, pass its ID as GDRIVE_FOLDER_ID, and add the service account as Content Manager (gdrive.py docstring lines 5-11, .env.example lines 13-18).",
+    "Every Drive request on a Shared Drive needs supportsAllDrives=true or items 404 or misbehave silently; this was verified empirically against the live API (gdrive.py lines 13-14; used in upload URL, permissions, metadata and cleanup calls).",
+    "Content Manager (fileOrganizer) can trash but not permanently delete Shared Drive files (canTrashChildren yes, canDeleteChildren no; delete needs Manager). The retention job therefore trashes, which also leaves Google's recovery window (gdrive_cleanup.py docstring lines 6-11).",
+    "Envato authentication is Cloudflare protected and IP-bound: cookies exported from a browser on a different network than the VPS are rejected (README lines 32-34, assetbot.py 136-140, 431-433, 290-292). Cookies also expire and downloads then fail silently, so re-export (README lines 38-39).",
+    "Run Chromium headful under xvfb-run, not headless, because headless is more likely to be flagged by Envato's bot detection (README lines 16-18, assetbot.py 138-140, assetbot.service ExecStart).",
+    "EditThisCookie exports need two fixes before Playwright add_cookies accepts them: lowercase sameSite values (lax, strict, no_restriction, unspecified) must map to Lax, Strict, None, and the id field must be removed; session cookies need expires=-1 (assetbot.py 158-203).",
+    "Envato markup changes, so selectors are role and text based (button named /download/i, text ^download$) rather than CSS classes; adjust _click_through_download first when the flow breaks. A licence confirmation modal commonly appears after the first click (assetbot.py 299-312).",
+    "Envato may deliver the file either as a native browser download or via a signed CDN URL fetched by XHR; capture both paths (download event, and a response listener for envatousercontent.com / envato-downloadable) (assetbot.py 242-285).",
+    "Freepik/Magnific has two endpoint families, /v1/resources/{id}/download for photos, vectors and PSDs and /v1/videos/{id}/download for stock video, chosen by URL path. The video regex must match both the /videos/ category path and item slugs such as /premium-video/...; the latest commit (9eaa17c) fixed exactly that omission (assetbot.py 59-73).",
+    "Magnific authentication is a single x-magnific-api-key header with no client secret, verified against docs.magnific.com/authentication (assetbot.py 46-50, 59-65).",
+    "Telegram bot uploads are capped at 50 MB (TG_MAX_BYTES), so larger files go to Drive and the bot replies with a link (assetbot.py 41, 525-545).",
+    "Only one process may long-poll a bot token. Manage the process exclusively through systemd; restart via restart.sh, never nohup, which fights systemd for the poll connection. The unit also pre-kills stale assetbot.py processes and the app starts with drop_pending_updates=True (restart.sh 2-4, assetbot.service ExecStartPre, assetbot.py 581).",
+    "Telegram group chat IDs are negative, and the allowlist is chat-based, not per user (assetbot.py 25-27, .env.example 6-7, README 69-70).",
+    "Blocking clients (requests, sync Playwright, Google upload) must run in an executor so the Telegram event loop keeps answering (assetbot.py 480-482, 516-523, 533).",
+    "A Drive public link uses role reader, type anyone: viewable by anyone with the link, not indexed, not editable (gdrive.py line 85 comment).",
+    "Gathos image generation is an async job API (submit, poll, base64 result) whose error JSON carries error and retry_after_seconds; the client polls every 3 s with a 300 s ceiling (gathos.py).",
+    "The oc prototype showed the browserless route to Envato: item UUID via the public items JSON, then a download.data POST per guessed itemType returning a signed envatousercontent.com URL; and a streaming size cap (MAX_FILE_MB) plus an in-memory sliding-window limiter (10 requests per hour per chat and user) and a groups-only policy (oc assetbot.py).",
+    "REVIEW (not author-recorded): the main bot's allowlist is fail-open and does not strip whitespace; 'a, b' locks out 'b'. Foundry's guard must fail closed and normalise input.",
+    "REVIEW: main has no rate limiting and no local file cleanup or size cap; oc has the limiter and the cap but is not runnable. Foundry should combine the two.",
+    "REVIEW: Markdown parse_mode with unescaped titles can turn a successful download into a reported failure.",
+    "REVIEW: is_video can misclassify a photo whose slug contains the word video (verified by running the regex), and extract_slug rejects Envato URLs with a query string or trailing slash (verified).",
+    "REVIEW: the cleanup timer is not covered by the README install steps, and the sweeper handles at most 100 top-level files per run.",
+    "REVIEW: the systemd unit runs as root and uses Chromium --no-sandbox and ignore_https_errors=True; a non-root user would remove the need for --no-sandbox."
+  ],
+  "secrets_found": [
+    {
+      "path": ".env.example",
+      "kind": "two real-looking Telegram supergroup chat IDs in a comment (identifiers, not credentials; do not copy into Foundry templates); no token, key or password present"
+    },
+    {
+      "path": "assetbot.py",
+      "kind": "one real-looking Telegram supergroup chat ID in a comment on line 26 (identifier, not a credential)"
+    }
+  ],
+  "coverage": "Read in full: README.md, assetbot.py (585 lines, all slices), gdrive.py, gdrive_cleanup.py, gathos.py, restart.sh, assetbot.service, assetbot-cleanup.service, assetbot-cleanup.timer, requirements.txt, .env.example, .gitignore, cookies/.gitkeep (empty), and the oc variant (assetbot.py 137 lines, requirements.txt, README.md which is the 4-byte text '# OC'). That is all 13 tracked files in /home/user/assetbot and all 3 in oc. Verified by git ls-files that none of the expected doc files exist: no CLAUDE.md, AGENTS.md, gemini.md, findings.md, progress.md, task_plan.md, WORK_LOG.md, TODO.md, PRD*, PRODUCT.md, DESIGN.md, architecture/ or docs/, so hard-won lessons come only from code docstrings, comments, .env.example, the README and the single visible commit (shallow clone). Ran the required ls-files directory census (13 files, all at repository root plus cookies/.gitkeep). Executed only harmless checks: python ast.parse on the four Python modules (all parse), on the oc file (SyntaxError because it is a shell installer), regex behaviour probes for extract_slug, _ID_RE, _VIDEO_PATH_RE and the ALLOWED_CHAT_IDS split, and a masked secret-pattern grep (no credentials found). Skipped: .git internals (history is one commit per repo), no binaries, lockfiles, node_modules or build output exist. Did not run the bot, any network call or Playwright. No design or UI lens material exists (no frontend)."
+}

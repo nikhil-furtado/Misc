@@ -1,0 +1,1249 @@
+{
+ "repo": "tcktng",
+ "lens": "platform",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/tcktng/platform.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/tcktng/platform.json",
+ "one_liner": "Events Nearby (tcktng): an India-first Next.js 15 + Prisma/Postgres ticketing platform whose hardened infrastructure (phone-OTP session auth, leased-job scheduler, three-path idempotent Razorpay fulfilment, rate limiting, SSRF-safe fetch, polite scraper, seat-lock engine, tsx route-test harness) is a rich Foundry quarry, with 44 modules identified.",
+ "stack": [
+  "Next.js 15.5.14 (App Router, edge middleware, instrumentation hook)",
+  "React 19.2.4, TypeScript 5.9.3 (strict, path alias @/* to ./src/*)",
+  "Tailwind CSS 4.2.2 with @tailwindcss/postcss; motion 12.40.0; lucide-react 1.61.0",
+  "Prisma 6.19.2 on PostgreSQL (Postgres 16 in CI); hand-written SQL triggers and CHECKs inside migrations",
+  "Firebase phone OTP (firebase 11.10.0, firebase-admin 13.10.0) exchanged for a server session cookie",
+  "Razorpay (razorpay 2.9.6), INR integer paise, automatic capture, webhooks, reconcile job",
+  "Anthropic SDK 0.98.0 (Claude Haiku class models), JSON-schema structured output for batch labelling",
+  "Resend email, Twilio SMS and Meta WhatsApp Cloud API over fetch with console-stub fallbacks; web-push 3.6.7 (VAPID)",
+  "Cloudinary 2.10.0 images, sharp 0.33.5, next/og image routes",
+  "passkit-generator 3.5.7, jose 6.2.3 (Google Wallet JWT), qrcode 1.5.4, jsqr 1.4.0, nanoid 5.1.11",
+  "In-process scheduler on Postgres leases (no Redis, no BullMQ)",
+  "tsx 4.21.0 plain-script test suites (150), ESLint 9.39.4 flat config via FlatCompat",
+  "Railway (nixpacks, Node 20), GitHub Actions CI, Railway MCP in .mcp.json"
+ ],
+ "modules": [
+  {
+   "id": "phone-otp-session-auth",
+   "name": "Phone OTP sign-in with server session cookie",
+   "category": "auth-identity",
+   "paths": [
+    "src/lib/auth.ts",
+    "src/lib/firebase-admin.ts",
+    "src/lib/firebase.ts",
+    "src/app/api/auth/sync/route.ts",
+    "src/app/api/auth/dummy-login/route.ts",
+    "src/app/api/auth/make-admin/route.ts",
+    "src/app/(auth)/",
+    "src/middleware.ts",
+    "src/lib/gated-paths.ts"
+   ],
+   "summary": "Firebase phone-OTP sign-in exchanged for a 7-day httpOnly server session cookie, with a gated demo mode, suspension checks on every request and a pure edge-safe path gate for the middleware.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "auth.ts: SESSION_COOKIE='__session', SESSION_MAX_AGE_SECONDS (7 days), normalizePhone, signInPhoneFromClaims (phone only from the VERIFIED token claim, exactly +91 and 10 digits), isPlaceholderUid, sessionCookieOptions, getSession, getSessionUser, requireUser (more: platform.md)",
+   "external": [
+    "firebase 11.10.0",
+    "firebase-admin 13.10.0",
+    "NEXT_PUBLIC_FIREBASE_API_KEY",
+    "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+    "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+    "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+    "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
+    "NEXT_PUBLIC_FIREBASE_APP_ID",
+    "FIREBASE_SERVICE_ACCOUNT_KEY"
+   ],
+   "parameterize": "The +91 / 10-digit rule in signInPhoneFromClaims and normalizePhone (make the country rule a config) (more: platform.md)",
+   "evidence": "Suites test-auth-sync, test-middleware-gates, test-admin-power, test-admin-user-revoke (more: platform.md)"
+  },
+  {
+   "id": "platform-admin-roles",
+   "name": "Platform admin and super-admin power rules",
+   "category": "rbac-tenancy",
+   "paths": [
+    "src/lib/auth.ts",
+    "src/lib/admin-power.ts",
+    "src/app/api/auth/make-admin/route.ts",
+    "scripts/make-admin.ts",
+    "src/app/api/admin/"
+   ],
+   "summary": "Two-tier platform admin model: any admin moderates ordinary accounts, only super-admins (phones in ADMIN_PHONES) can grant/revoke admin or act on another admin; a pure function decides refusals.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "admin-power.ts: type UserAdminAction ('suspend'|'unsuspend'|'grant-admin'|'revoke-admin'), powerRefusal(action, actor, target) returns a 403 message or null. auth.ts: hasSuperAdmins, isSuperAdmin, isAdminUser (never true when suspended), requireAdmin (more: platform.md)",
+   "external": [
+    "ADMIN_PHONES",
+    "ADMIN_BOOTSTRAP_SECRET"
+   ],
+   "parameterize": "Identify super-admins by user id or email instead of phone. Action list. Messages mention ADMIN_PHONES by name.",
+   "evidence": "Suites test-admin-power, test-admin-user-revoke, test-admin-make-admin-audit, test-admin-organizer-suspension."
+  },
+  {
+   "id": "organizer-team-rbac",
+   "name": "Tenant (organizer) membership with Owner/Manager/Staff roles and invites",
+   "category": "rbac-tenancy",
+   "paths": [
+    "src/lib/organizer-auth.ts",
+    "src/lib/invites.ts",
+    "src/lib/invite-mail.ts",
+    "src/lib/organizer-slugs.ts",
+    "src/app/api/account/invites/",
+    "src/app/api/organizer/",
+    "src/app/organizer/team/"
+   ],
+   "summary": "Multi-tenant access layer: a user belongs to one organizer through an OrganizerMember row (Owner/Manager/Staff, Pending/Active/Declined), invites grant nothing until accepted, and every tenant route resolves access through one guard with 'any'/'manage'/'owner' levels and a suspension guard for money and door actions.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "organizer-auth.ts: OrganizerRoleName, OrganizerAccess, resolveOrganizerAccess (one Active membership per user, explicit orderBy createdAt then id), canManageEvent, isOwner, suspensionGuard(access, event), OrganizerRequirement = 'any'|'manage'|'owner' (more: platform.md)",
+   "external": [
+    "INVITE_FROM_EMAIL",
+    "INVITE_DAILY_LIMIT",
+    "Resend (email)"
+   ],
+   "parameterize": "Rename Organizer to Tenant/Workspace. Role names and the can-manage matrix. The one-active-membership-per-user rule (a generic app may want many). The reserved-slug list.",
+   "evidence": "Suites test-organizer-role-gaps, test-organizer-dashboard-roles, test-organizer-invites (more: platform.md)"
+  },
+  {
+   "id": "rate-limit-and-client-ip",
+   "name": "In-memory rate limiter with trusted-proxy client IP",
+   "category": "observability-security",
+   "paths": [
+    "src/lib/rate-limit.ts",
+    "scripts/test-rate-limit-hops.ts",
+    "scripts/test-abuse-guards.ts"
+   ],
+   "summary": "Sliding-window limiter with chained buckets, bounded text/id/JSON helpers and a client-IP resolver that only trusts vendor or configured proxy headers, counted from the right.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "rateLimit(key, limit, windowMs), LimitCheck tuple, rateLimitChain(checks) (narrowest bucket first so one IP cannot exhaust a global ceiling for everyone), firstWithin(key, windowMs), rateLimited(retryAfter?, message?) returns a 429 Response, rateLimitKeyCount (more: platform.md)",
+   "external": [
+    "TRUSTED_PROXY_HEADER",
+    "TRUSTED_PROXY_HOPS"
+   ],
+   "parameterize": "Replace the Map store with Redis/Upstash for multi-instance (the file says so). getIp trusts x-envoy-external-address first (Railway); make the platform header a config.",
+   "evidence": "Suites test-rate-limit-hops, test-abuse-guards, test-public-endpoint-limits, test-ai-endpoint-limits (more: platform.md)"
+  },
+  {
+   "id": "request-input-hardening",
+   "name": "Request body, text, URL and output-escaping helpers",
+   "category": "forms-validation",
+   "paths": [
+    "src/lib/request-body.ts",
+    "src/lib/url-fields.ts",
+    "src/lib/html.ts",
+    "src/lib/csv.ts",
+    "src/lib/safe-redirect.ts",
+    "src/lib/image-sniff.ts",
+    "src/lib/slug.ts",
+    "src/lib/shaped-text.ts",
+    "scripts/test-input-hardening.ts"
+   ],
+   "summary": "Small dependency-free guards each born from a production-class bug: capped JSON bodies, safe numbers, URL field validators, HTML/CSV escaping, open-redirect guard and magic-byte image sniffing.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "request-body.ts: readJsonObject(req, maxBytes=256KB) (null for non-objects, including JSON null), readBodyCapped, CappedBody, emailAddress (MAX_EMAIL_LENGTH 254), finiteNumber, wholeNumber, optionalDate, MAX_INT32 (more: platform.md)",
+   "external": [],
+   "parameterize": "Nothing domain-specific except messages. shaped-text.ts is the least generic file (not read).",
+   "evidence": "Suites test-input-hardening, test-url-fields, test-html-escape, test-upload-body-cap, test-fetch-limits (more: platform.md)"
+  },
+  {
+   "id": "ssrf-safe-outbound-fetch",
+   "name": "DNS-pinned SSRF-safe HTTPS fetch and private-IP screen",
+   "category": "observability-security",
+   "paths": [
+    "src/lib/ssrf-agent.ts",
+    "src/lib/event-extraction.ts",
+    "src/lib/push.ts",
+    "scripts/test-ssrf-guard.ts",
+    "scripts/test-ssrf-pinning.ts",
+    "scripts/test-push-ssrf.ts"
+   ],
+   "summary": "Resolve once, reject any private answer, dial the pinned address and re-check every redirect hop, for user-supplied URLs (AI extraction, push endpoints, scrapers).",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "ssrf-agent.ts: createCheckedHttpsAgent (lookup-time DNS pinning). event-extraction.ts (the helpers live in a domain file and should be moved out): isPrivateIp (handles ::ffff: and NAT64 hex forms), isSafeUrl, requestPinned (more: platform.md)",
+   "external": [],
+   "parameterize": "Extract isPrivateIp/isSafeUrl/requestPinned/safeFetch out of event-extraction.ts into a standalone module. Size and time caps.",
+   "evidence": "Suites test-ssrf-guard, test-ssrf-pinning, test-push-ssrf, test-fetch-limits."
+  },
+  {
+   "id": "signed-tokens-and-cron-auth",
+   "name": "HMAC signed values and cron-endpoint authorisation",
+   "category": "observability-security",
+   "paths": [
+    "src/lib/tokens.ts",
+    "src/lib/cron-auth.ts",
+    "src/app/api/cron/"
+   ],
+   "summary": "Purpose-bound HMAC signing for one-click links and a shared-secret check for externally triggered cron routes.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "tokens.ts: signValue(value, purpose), verifySignedValue(value, purpose, signature), safeEqual (timing-safe). cron-auth.ts: isCronAuthorized(request) against CRON_SECRET. Cron routes: /api/cron/discover-events, discovery, expire-orders, post-event, reminders.",
+   "external": [
+    "JWT_SECRET",
+    "CRON_SECRET"
+   ],
+   "parameterize": "Rename JWT_SECRET (it is an HMAC key, no JWT library is used for it).",
+   "evidence": "Used by email unsubscribe links and calendar feeds (more: platform.md)"
+  },
+  {
+   "id": "next-security-headers-and-middleware",
+   "name": "Next.js security headers, embed exemption and body-size config",
+   "category": "observability-security",
+   "paths": [
+    "next.config.ts",
+    "src/middleware.ts",
+    "src/lib/image-hosts.ts",
+    "scripts/test-embed-headers.ts",
+    "scripts/test-download-csp.ts",
+    "scripts/test-upload-body-cap.ts"
+   ],
+   "summary": "Production header set (nosniff, Referrer-Policy, Permissions-Policy, HSTS, X-Frame-Options with an /embed/* exemption) plus the middleware body-size knob and image remotePatterns derived from one host list.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "next.config.ts headers(): X-Content-Type-Options nosniff, Referrer-Policy, Permissions-Policy (camera=(self) plus the Razorpay payment allowlist), HSTS, X-Frame-Options SAMEORIGIN except /embed/* (frame-ancestors *, negative-lookahead header source) (more: platform.md)",
+   "external": [],
+   "parameterize": "Permissions-Policy payment origins, the /embed path, upload cap, image host list.",
+   "evidence": "Suites test-embed-headers, test-download-csp, test-upload-body-cap, test-middleware-gates."
+  },
+  {
+   "id": "audit-log",
+   "name": "Append-only audit log with idempotent system entries",
+   "category": "observability-security",
+   "paths": [
+    "src/lib/audit.ts",
+    "src/app/api/webhooks/razorpay/route.ts (local auditSystem/alreadyAudited)",
+    "prisma/schema.prisma (AuditLog model)",
+    "scripts/test-admin-make-admin-audit.ts"
+   ],
+   "summary": "One logging function for admin and system actions that never throws, plus a label sanitiser and idempotency checks for system events.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "audit.ts: logAdminAction(input) (never throws, so an audit failure cannot undo the action), auditLabel(value, max=120) (more: platform.md)",
+   "external": [],
+   "parameterize": "Actor model (User id), action vocabulary.",
+   "evidence": "Used by webhook mismatch audits (payment.amount_mismatch), discovery ingest, admin routes (more: platform.md)"
+  },
+  {
+   "id": "leased-job-scheduler",
+   "name": "In-process scheduler with Postgres lease so a job runs once per period across replicas",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "src/lib/scheduler-core.ts",
+    "src/lib/scheduler.ts",
+    "src/lib/jobs/runner.ts",
+    "src/lib/jobs/index.ts",
+    "src/instrumentation.ts",
+    "src/app/api/cron/",
+    "prisma/schema.prisma (JobRun model)",
+    "scripts/test-event-jobs.ts",
+    "scripts/test-fix3-jobs.ts"
+   ],
+   "summary": "No Redis or queue server: a 60-second in-process tick starts each registered job through a conditional-update lease on a JobRun row, with a per-job time budget, an in-flight map so a slow job is never started twice, and HTTP cron routes as an alternative trigger.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "runner.ts: runLeasedJob(name, periodMs, fn) (ensureJobRow via createMany skipDuplicates, then updateMany where leaseUntil <= now sets leaseUntil = now + periodMs; count 0 means another holder; record() writes lastOk/lastResult/lastError), runJobNow (more: platform.md)",
+   "external": [
+    "SCHEDULER_ENABLED",
+    "CRON_SECRET"
+   ],
+   "parameterize": "Job registry and periods. JobRun table name. Replace the 20 s boot delay and 15 s budget with config (more: platform.md)",
+   "evidence": "Suites test-event-jobs, test-fix3-jobs, test-sales-open, test-nudges, test-follower-notify-once (more: platform.md)"
+  },
+  {
+   "id": "claim-once-fanout-notifications",
+   "name": "Told-once fan-out: claim row and notification in one transaction",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "src/lib/jobs/runner.ts",
+    "src/lib/notify.ts",
+    "src/lib/follower-notify.ts",
+    "prisma/schema.prisma (EventMessage, EventReminder)",
+    "scripts/test-follower-notify-once.ts"
+   ],
+   "summary": "Pattern for 'tell each user exactly once' jobs: a unique (userId, eventId, kind) claim row written in the same db.$transaction as the notification rows, then push sent after commit.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "runner.ts claimRecipients; notify.ts mutedFor(userIds, type), createNotifications(tx, inputs, muted) returns what was written, pushNotifications(sent) fires push after commit. Model EventMessage unique (userId, eventId, kind).",
+   "external": [],
+   "parameterize": "Replace eventId with a generic subject id; kind vocabulary.",
+   "evidence": "Suites test-follower-notify-once, test-follower-notify-scale, test-nudges (more: platform.md)"
+  },
+  {
+   "id": "razorpay-gateway-client",
+   "name": "Razorpay client, order creation, refunds and setup diagnostics",
+   "category": "payments-billing",
+   "paths": [
+    "src/lib/razorpay.ts",
+    "src/lib/razorpay-client.ts",
+    "src/lib/payments-status.ts",
+    "src/app/api/checkout/verify/route.ts",
+    "src/app/api/checkout/callback/route.ts",
+    "src/app/api/webhooks/razorpay/route.ts",
+    "docs/payments-go-live.md",
+    "scripts/lib/gateway-stub.ts"
+   ],
+   "summary": "Gateway wrapper (null when unconfigured), automatic-capture orders, idempotent refunds, HMAC verification of the browser callback and webhook, and a never-leaks-a-secret status report for the admin checklist.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "razorpay.ts: getRazorpay() (null without keys), mockPaymentsAllowed, mockSettlementAllowed (no gateway AND mock allowed), ORDER_PAYMENT_CAPTURE and GATEWAY_AUTO_CAPTURE_WINDOW_MINUTES (3 days), createGatewayOrder, gatewayErrorMessage (more: platform.md)",
+   "external": [
+    "razorpay 2.9.6",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET_PREVIOUS",
+    "ALLOW_MOCK_PAYMENTS"
+   ],
+   "parameterize": "Currency (INR paise), the SEED-/DOOR- payment id conventions, the Order/Refund models, the checklist copy (more: platform.md)",
+   "evidence": "Suites test-razorpay-setup, test-refund-gateway, test-refund-failed, test-webhook-capture (more: platform.md)"
+  },
+  {
+   "id": "idempotent-payment-fulfilment",
+   "name": "Three-path idempotent order fulfilment (verify, webhook, reconcile)",
+   "category": "payments-billing",
+   "paths": [
+    "src/lib/fulfil.ts",
+    "src/lib/checkout-orders.ts",
+    "src/lib/promo.ts",
+    "src/lib/jobs/reconcile-payments.ts",
+    "src/lib/jobs/expire-orders.ts",
+    "src/app/api/checkout/",
+    "src/app/api/webhooks/razorpay/route.ts",
+    "docs/designs/money-map.md",
+    "scripts/test-fulfil.ts"
+   ],
+   "summary": "Payment confirmation by three independent paths (browser verify, webhook, 5-minute reconcile job) that all call one idempotent fulfilPaidOrder built on conditional updateMany claims, with a refund path for every way a paid order cannot be honoured.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "L",
+   "interface": "fulfil.ts: fulfilPaidOrder(params) returning a FulfilResult (fulfilled, duplicate, oversold, event_cancelled, not_found, not_pending, plus promo_exhausted in the money-map design), OversoldReason, sendFulfilmentNotifications(orderId) (more: platform.md)",
+   "external": [
+    "Prisma transactions",
+    "Razorpay"
+   ],
+   "parameterize": "Everything between the claim and the refund is ticketing specific (TicketType stock, add-ons, seats, waitlist) (more: platform.md)",
+   "evidence": "Suites test-fulfil, test-fulfil-claim-race, test-fulfil-refund-trace, test-checkout-races, test-promo-cap (more: platform.md)"
+  },
+  {
+   "id": "promo-pricing-loyalty-engine",
+   "name": "Fee, GST, promo, group and loyalty price calculation",
+   "category": "payments-billing",
+   "paths": [
+    "src/lib/pricing.ts",
+    "src/lib/promo-math.ts",
+    "src/lib/loyalty.ts",
+    "src/lib/cover-pricing.ts",
+    "src/lib/resale-cap.ts",
+    "scripts/test-pricing.ts",
+    "scripts/test-promo-cap.ts",
+    "scripts/test-cover-bands.ts"
+   ],
+   "summary": "Pure integer-paise pricing functions: platform fee on top of the ticket price plus GST on the fee, promo rules, group discount at 5 tickets and loyalty tiers by paid order count.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "pricing.ts: PLATFORM_FEE_RATE 0.025, GST_RATE 0.18, priceWithFees(discountedSubtotal). promo-math.ts: PromoRule, promoDiscountFor(promo, subtotal), promoMinimumShortfall (more: platform.md)",
+   "external": [],
+   "parameterize": "All rates and thresholds into config; fee rate must come from pricing.ts everywhere (typed fee numbers elsewhere drifted). INR/GST to a tax-plugin interface.",
+   "evidence": "Suites test-pricing, test-promo-cap, test-promo-reclaim, test-cover-bands, test-cover-credit, test-resale-cap (more: platform.md)"
+  },
+  {
+   "id": "payout-balance-and-finance-ledger",
+   "name": "Organizer payout balance, ledger, reconciliation, Tally and statements",
+   "category": "payments-billing",
+   "paths": [
+    "src/lib/finance.ts",
+    "src/lib/finance-ledger.ts",
+    "src/lib/finance-reconcile.ts",
+    "src/lib/finance-export.ts",
+    "src/lib/finance-tally.ts",
+    "src/lib/finance-statement-html.ts",
+    "src/lib/finance-period.ts",
+    "src/lib/finance-expenses.ts",
+    "src/lib/finance-disputes.ts"
+   ],
+   "summary": "Single source of truth for an organizer's withdrawable balance (only gateway-collected money counts, open refunds and committed payouts are held back) with a ledger, reconciliation, accountant pack, Tally export, statements and P&L on top; payouts are a manual Pending/Processing/Completed workflow.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "finance.ts computeAvailableBalance(organizerId, client=db) returning available (clamped at 0) and shortfall (use inside a transaction holding the organizer row lock so the balance cannot move between check and insert) (more: platform.md)",
+   "external": [
+    "Prisma",
+    "Razorpay (reference ids only, no RazorpayX)"
+   ],
+   "parameterize": "Model names, release rule (TODO T-01: release 24 h after event end with promoter commissions netted), tax treatment (informational only today) (more: platform.md)",
+   "evidence": "Suite test-finance (241 checks), test-organizer-money, test-payout-evidence, test-admin-commissions (more: platform.md)"
+  },
+  {
+   "id": "in-app-notifications-and-web-push",
+   "name": "In-app notifications plus Web Push with mute lists",
+   "category": "messaging-notifications",
+   "paths": [
+    "src/lib/notify.ts",
+    "src/lib/push.ts",
+    "src/lib/push-client.ts",
+    "src/components/NotificationBell.tsx",
+    "src/components/PushSubscribeButton.tsx",
+    "src/app/api/notifications/",
+    "src/app/api/push/",
+    "prisma/schema.prisma (Notification, PushSubscription)",
+    "scripts/test-service-worker-push.ts"
+   ],
+   "summary": "Notification rows plus VAPID web push through an SSRF-checked agent, per-user mute lists, bulk helpers and admin alerts; dead subscriptions are pruned.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "notify.ts: notify(input), notifyMany(inputs), mutedFor, createNotifications, pushNotifications, notifyWaitlistTopN, notifyWaitlistTop, notifyCapacityMilestone (more: platform.md)",
+   "external": [
+    "web-push 3.6.7",
+    "VAPID_PUBLIC_KEY",
+    "VAPID_PRIVATE_KEY",
+    "VAPID_SUBJECT"
+   ],
+   "parameterize": "Notification type vocabulary; event-specific helpers (waitlist top N, capacity milestone) are domain and should be left behind.",
+   "evidence": "Suites test-service-worker-push, test-push-ssrf, test-follower-notify-once."
+  },
+  {
+   "id": "email-sms-whatsapp-senders",
+   "name": "Email (Resend), SMS (Twilio) and WhatsApp (Meta Cloud) senders with stub fallbacks",
+   "category": "messaging-notifications",
+   "paths": [
+    "src/lib/email.ts",
+    "src/lib/sms.ts",
+    "src/lib/whatsapp.ts",
+    "src/lib/booking-whatsapp.ts",
+    "src/lib/invite-mail.ts",
+    "src/app/api/unsubscribe/",
+    "prisma/schema.prisma (EmailSuppression)",
+    "scripts/test-whatsapp.ts",
+    "scripts/test-announce-limits.ts"
+   ],
+   "summary": "Transactional channels over plain fetch that fall back to a console stub when unconfigured, with one-click unsubscribe, suppression list, CRLF flattening, per-recipient SMS limits and send-hour windows.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "email.ts: unsubscribeUrl(userId), sendBookingConfirmation, sendEventReminder, sendEventAnnouncement, sendPostEventSummary, sendThankYouEmail, sendOrganizerPayoutNotification (more: platform.md)",
+   "external": [
+    "RESEND_API_KEY",
+    "FROM_EMAIL",
+    "TWILIO_ACCOUNT_SID",
+    "TWILIO_AUTH_TOKEN",
+    "TWILIO_FROM",
+    "WHATSAPP_TOKEN",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_BADGE_TEMPLATE",
+    "WHATSAPP_BOOKING_TEMPLATE"
+   ],
+   "parameterize": "Split into a channel-agnostic send(kind, to, template, vars) interface; move ticket-specific templates out. Send-hour window timezone (more: platform.md)",
+   "evidence": "Suites test-whatsapp, test-announce-limits, test-consent. Live providers never exercised."
+  },
+  {
+   "id": "cloudinary-image-upload",
+   "name": "Authenticated, capped, byte-sniffed image upload to Cloudinary",
+   "category": "storage-media",
+   "paths": [
+    "src/app/api/upload/route.ts",
+    "src/lib/image-sniff.ts",
+    "src/lib/image-hosts.ts",
+    "src/components/SmartImage.tsx",
+    "scripts/test-upload-body-cap.ts",
+    "scripts/test-claim-upload-resend.ts"
+   ],
+   "summary": "Upload route requiring a signed-in user, rate limited per IP (20 per minute), body read through a capped reader to 10 MB, image type decided by magic bytes, then stored on Cloudinary; host allowlist feeds Next image remotePatterns.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "POST /api/upload (requireUser, rateLimit, readBodyCapped, sniffImageType). image-hosts.ts: OPTIMIZABLE_IMAGE_HOSTS, canOptimizeImage(src).",
+   "external": [
+    "cloudinary 2.10.0",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET"
+   ],
+   "parameterize": "Provider (S3/R2 behind the same interface), size cap, allowed types.",
+   "evidence": "Suites test-upload-body-cap, test-claim-upload-resend."
+  },
+  {
+   "id": "claude-api-wrapper-and-guardrails",
+   "name": "Anthropic client wrapper, input limits and multi-ceiling AI route pattern",
+   "category": "ai-llm",
+   "paths": [
+    "src/lib/ai.ts",
+    "src/lib/ai-input-limits.ts",
+    "src/app/api/events/[eventId]/ask/route.ts",
+    "src/app/api/plan-night/route.ts",
+    "scripts/test-ai-endpoint-limits.ts",
+    "scripts/test-ai-public-ceilings.ts"
+   ],
+   "summary": "Safe-by-default Claude access: client is null without a key (every AI route needs a non-AI fallback), clipped inputs, JSON extraction helper, and a route pattern with per-IP, per-user, per-resource and global ceilings plus sniffed image input.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "ai.ts: isAiConfigured, getAnthropic() (null when ANTHROPIC_API_KEY unset), AI_MODEL='claude-haiku-4-5-20251001', clipText(text, max) (surrogate-safe), aiText(message), aiJson<T>(raw) (more: platform.md)",
+   "external": [
+    "@anthropic-ai/sdk 0.98.0",
+    "ANTHROPIC_API_KEY"
+   ],
+   "parameterize": "Model id (older AI routes pin claude-haiku-4-5-20251001, TODO S-4 tracks moving off it), prompts, ceilings.",
+   "evidence": "Suites test-ai-endpoint-limits, test-ai-public-ceilings (stubbed model). Live model never run (TODO S-3)."
+  },
+  {
+   "id": "ai-event-extraction-autofill",
+   "name": "Event extraction from URL, text or image with Claude (autofill)",
+   "category": "ai-llm",
+   "paths": [
+    "src/lib/event-extraction.ts",
+    "src/app/api/events/ai-fill/route.ts",
+    "src/lib/quick-list.ts",
+    "src/lib/quick-create.ts",
+    "scripts/test-quick-list.ts",
+    "scripts/test-quick-create.ts"
+   ],
+   "summary": "Turns a pasted URL, text or flyer image into structured event fields with an extraction system prompt, SSRF-safe page fetch and strict input limits.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "event-extraction.ts: EXTRACTION_MODEL, system prompt, isPrivateIp, isSafeUrl, requestPinned, safeFetch, extraction entry points. Route /api/events/ai-fill (auth, rate limits, size caps).",
+   "external": [
+    "ANTHROPIC_API_KEY"
+   ],
+   "parameterize": "Output schema and prompt (the pattern 'URL or image or text in, validated JSON out, human reviews' is the reusable part). Move the SSRF helpers out.",
+   "evidence": "Suites test-quick-list, test-quick-create, test-fetch-limits, test-ai-endpoint-limits."
+  },
+  {
+   "id": "polite-scraper-framework",
+   "name": "Robots-respecting, identified web scraper with adapters and JSON-LD first",
+   "category": "scraping-ingestion",
+   "paths": [
+    "src/lib/scrape/fetch.ts",
+    "src/lib/scrape/adapters/",
+    "src/lib/scrape/jsonld.ts",
+    "src/lib/scrape/normalise.ts",
+    "src/lib/scrape/text.ts",
+    "src/lib/scrape/past.ts",
+    "src/lib/scrape/platforms.ts",
+    "src/lib/scrape/types.ts",
+    "src/lib/scrape/sources.ts"
+   ],
+   "summary": "Fetch layer with an honest bot identity, robots.txt parser/cache, per-host pacing and bot-wall detection that never disguises or works around a block, plus listing, sitemap, JSON-feed and social (official API) adapters and a Schema.org JSON-LD extractor that needs no AI.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "L",
+   "interface": "fetch.ts: EventsNearbyBot/2.0 user agent, robots cache (1 h TTL), 600 ms per-host pacing, bot-wall regex, SourceBlockedError. adapters/{listing,sitemap,feed,social}.ts. jsonld.ts main extraction path. sources.ts: 20 built-in sources (more: platform.md)",
+   "external": [
+    "REDDIT_CLIENT_ID",
+    "REDDIT_CLIENT_SECRET",
+    "META_GRAPH_TOKEN",
+    "INSTAGRAM_BUSINESS_ID",
+    "META_GRAPH_VERSION",
+    "DISCOVERY_DETAIL_BUDGET"
+   ],
+   "parameterize": "ScrapedEvent type (generalise to a record schema), source list, bot name. The ethics rules (identify, obey robots, no disguise, no bypass) should stay as hard defaults.",
+   "evidence": "Suites test-scrape-parse, test-discovery, test-discovery-feed, test-discovery-past, test-discovery-pipeline (more: platform.md)"
+  },
+  {
+   "id": "discovery-review-queue-and-ingest",
+   "name": "Ingest, dedupe, human review queue, push API and housekeeping for scraped records",
+   "category": "scraping-ingestion",
+   "paths": [
+    "src/lib/scrape/ingest.ts",
+    "src/lib/scrape/approve.ts",
+    "src/lib/scrape/run.ts",
+    "src/lib/scrape/housekeeping.ts",
+    "src/lib/scrape/claims.ts",
+    "src/lib/scrape/contacts.ts",
+    "src/lib/scrape/contact-job.ts",
+    "src/lib/scrape/queue.ts",
+    "src/lib/scrape/enrich.ts"
+   ],
+   "summary": "Review-queue pipeline: city gate, fingerprint dedupe that merges alternate links and never overwrites admin edits, auto-rejected markers, completeness score, admin approve/publish, claim flow for the listed organizer, a push ingest API with a shared key, backoff, stale-run recovery and a past-event purge (more: platform.md)",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "ingest.ts: resolveCity, AUTO='auto:', NOT_AUTO_REJECTED, notOverWhere, IngestCounts. approve.ts: readyWhere. run.ts: backoff, STALE_RUN_MS 15 min, AUTO_APPROVE_QUALITY 85 (auto-approve is off by default), DISCOVERY_ENABLED (more: platform.md)",
+   "external": [
+    "DISCOVERY_ENABLED",
+    "DISCOVERY_AI_BUDGET",
+    "DISCOVERY_ENRICH_CALLS",
+    "DISCOVERY_AI_MODEL",
+    "INGEST_API_KEY",
+    "ANTHROPIC_API_KEY"
+   ],
+   "parameterize": "ImportedEvent to a generic ImportedRecord, the city gate, quality score, claim flow wording. The first sweep after deploy purges a backlog, so preview it.",
+   "evidence": "Suites test-discovery-pipeline, test-admin-import, test-admin-import-limits, test-admin-import-publish (more: platform.md)"
+  },
+  {
+   "id": "reserved-seating-engine",
+   "name": "Reserved seating engine with lock ordering and database-level invariants",
+   "category": "domain-vertical",
+   "paths": [
+    "src/lib/seating/",
+    "src/components/seating/",
+    "src/lib/seat-guards.ts",
+    "src/lib/seating-status.ts",
+    "src/lib/reseat.ts",
+    "src/lib/venue-floorplans.ts",
+    "src/lib/organizer-seating.ts",
+    "src/app/dev/seating-kit/",
+    "prisma/migrations/20260926000014_reserved_seating"
+   ],
+   "summary": "About 32 server files plus a pure isomorphic client kit: one writer for seat state, a global lock order, holds with 10/15/30 minute timing, a layout document (SeatLayoutV1) with floorplan editor, DB triggers/CHECKs/partial unique indexes that make oversell impossible, and an invariant auditor job.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "seating/index.ts barrel; holds.ts, sell.ts, release.ts, checkout.ts, counters.ts, invariants.ts (checkSeatInvariants, SeatCounterCheck), locks.ts (lockUserCart advisory lock, lockHolds, lockSeats), tx.ts (SEAT_TX, withSeatTxRetry, setBuyerLockTimeout 3 s) (more: platform.md)",
+   "external": [
+    "RESERVED_SEATING_ENABLED",
+    "SEAT_HOLD_SELECT_MINUTES",
+    "SEAT_HOLD_PAY_MINUTES",
+    "SEAT_HOLD_CAP_MINUTES"
+   ],
+   "parameterize": "Reusable for any reservable-slot product (seats, tables, rooms, bookable resources). The ticketing coupling is in sell.ts/checkout.ts and the Order/Ticket joins.",
+   "evidence": "Suites test-seat-constraints, test-seat-guards, test-seat-holds, test-seat-layout, test-seat-lifecycle (more: platform.md)"
+  },
+  {
+   "id": "postgres-concurrency-guards",
+   "name": "Conditional-update claims, advisory locks and DB-level guards toolkit",
+   "category": "database-data",
+   "paths": [
+    "src/lib/seating/locks.ts",
+    "src/lib/seating/tx.ts",
+    "src/lib/seating/invariants.ts",
+    "src/lib/jobs/runner.ts",
+    "src/lib/promo.ts",
+    "prisma/migrations/20260926000014_reserved_seating",
+    "prisma/migrations/20260702000002_search_trigram",
+    "scripts/lib/query-counter.ts",
+    "scripts/test-checkout-races.ts"
+   ],
+   "summary": "The concurrency idioms the repo uses repeatedly: conditional updateMany as an atomic claim, pg_advisory_xact_lock per user, sorted row locks with FOR NO KEY UPDATE, retry wrapper, SQL triggers and CHECKs as a second line of defence, and a statement counter to keep query counts bounded.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "Idioms: prisma.updateMany({where:{id, status:'Pending'}}) and check count; $queryRaw SELECT (more: platform.md)",
+   "external": [
+    "PostgreSQL 16",
+    "Prisma 6.19.2"
+   ],
+   "parameterize": "Generic lock-level table per app; extract withTxRetry and lockRowsSorted helpers from the seating files.",
+   "evidence": "test-checkout-races, test-fulfil-claim-race, test-promo-cap, test-seat-* suites (more: platform.md)"
+  },
+  {
+   "id": "prisma-data-layer-conventions",
+   "name": "Prisma/Postgres data-layer conventions and migration discipline",
+   "category": "database-data",
+   "paths": [
+    "prisma/schema.prisma",
+    "prisma/migrations/",
+    "prisma/seed.ts",
+    "src/lib/db.ts",
+    "railway.toml"
+   ],
+   "summary": "Singleton Prisma client, timestamp-named migrations applied at boot with migrate deploy, integer paise money, enum-heavy status columns, and unique constraints used as idempotency keys.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "db.ts: db (PrismaClient singleton kept on globalThis outside production, logs error/warn in development). Schema is 2212 lines: 77 models, 30 enums; 65 migrations from 20260525000000_init to 20261116000050_review_indexes (more: platform.md)",
+   "external": [
+    "DATABASE_URL",
+    "prisma 6.19.2",
+    "@prisma/client 6.19.2"
+   ],
+   "parameterize": "Start from the infrastructure models only: User, AuditLog, JobRun, EventMessage-style claim table, Notification, PushSubscription, PlatformConfig, EmailSuppression.",
+   "evidence": "CI runs prisma migrate deploy on a Postgres 16 service then db:seed."
+  },
+  {
+   "id": "trigram-search-and-public-scope",
+   "name": "Trigram search, suggestions and public-scope query rule",
+   "category": "search-filtering",
+   "paths": [
+    "src/app/api/search/route.ts",
+    "src/app/api/search/suggestions/route.ts",
+    "src/app/api/search/trending/route.ts",
+    "prisma/migrations/20260702000002_search_trigram",
+    "src/components/SearchBar.tsx",
+    "scripts/test-public-selects.ts",
+    "scripts/test-events-price-filter.ts"
+   ],
+   "summary": "Postgres pg_trgm search index migration with search, suggestion and trending routes, plus the house rule that every public query carries the city scope (PUBLIC_CITIES).",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "Routes /api/search, /api/search/suggestions, /api/search/trending. Rule: every new public query includes city: PUBLIC_CITIES (from src/lib/cities.ts). Bodies of these routes were not read in this survey.",
+   "external": [
+    "PostgreSQL pg_trgm"
+   ],
+   "parameterize": "City scope to a tenant/visibility scope.",
+   "evidence": "Suites test-public-selects, test-events-price-filter, test-public-api-bounds, test-live-cities."
+  },
+  {
+   "id": "admin-console-shell",
+   "name": "Admin console shell with attention counts and setup checklist",
+   "category": "admin-console",
+   "paths": [
+    "src/app/admin/page.tsx",
+    "src/app/admin/AdminNav.tsx",
+    "src/app/admin/attention.ts",
+    "src/app/admin/ui.tsx",
+    "src/app/admin/sections/",
+    "src/app/admin/ComplianceChecklist.tsx",
+    "src/app/admin/AdminActions.tsx",
+    "src/app/admin/ReportsQueue.tsx",
+    "src/app/api/admin/"
+   ],
+   "summary": "Section-based admin console: one loadAttention() query set drives both the 'needs attention' inbox and the nav badges, with a compliance/setup checklist built from environment diagnostics and queues for payouts, reports, claims, imports and refunds.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "attention.ts: loadAttention() (parallel counts: payouts pending/processing, reports open, claims, ready imports, to-review imports, commissions, failing sources, failed refunds, unverified organisers), navBadges(attention) (more: platform.md)",
+   "external": [],
+   "parameterize": "Section list and the attention queries. The pattern (counts in one place, reused by badges and inbox) is the reusable part.",
+   "evidence": "Suites test-admin-console-rules, test-admin-event-actions, test-admin-commissions (more: platform.md)"
+  },
+  {
+   "id": "account-deletion-and-data-export",
+   "name": "Account anonymisation and personal-data export",
+   "category": "observability-security",
+   "paths": [
+    "src/lib/account-deletion.ts",
+    "src/app/api/me/export/route.ts",
+    "src/app/api/me/route.ts",
+    "src/app/api/account/",
+    "scripts/test-account-deletion.ts"
+   ],
+   "summary": "Deletion that anonymises rather than erases (so financial history stays consistent), enumerates every table that holds personal data in one transaction, then releases seat holds; paired with a self-service export.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "anonymiseAccount(userId) returns { holdsReleased }. In one db.$transaction: delete push subscriptions, memberships, saved items, reminders, follows, waitlist, notifications, claims, enquiries (more: platform.md)",
+   "external": [],
+   "parameterize": "The table list is the app's PII map; a generic module should provide a registry where each feature registers its own anonymise and export hooks.",
+   "evidence": "Suite test-account-deletion. Legal pages describe this behaviour (test-legal-pages)."
+  },
+  {
+   "id": "consent-and-attribution",
+   "name": "Cookie consent and last-touch UTM attribution",
+   "category": "analytics-reporting",
+   "paths": [
+    "src/lib/consent.ts",
+    "src/lib/attribution.ts",
+    "src/middleware.ts",
+    "src/components/CookieNotice.tsx",
+    "src/app/cookies/",
+    "scripts/test-consent.ts",
+    "scripts/test-attribution.ts"
+   ],
+   "summary": "Edge-safe consent cookie (all|essential) that gates an optional first-party attribution cookie (eb_attr, 30 days) recording UTM or referrer, copied onto the Order at checkout and grouped into friendly source labels.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "consent.ts: CONSENT_COOKIE 'eb_consent', parseConsent, writeConsentCookie, readConsentCookie. attribution.ts: ATTR_COOKIE 'eb_attr', ATTR_MAX_AGE, Touch, touchFromRequest(url, referer), encodeTouch, readTouch, sourceLabel(order) (more: platform.md)",
+   "external": [],
+   "parameterize": "Cookie names, friendly source table, order fields (utmSource, referrerHost, promoterLinkId).",
+   "evidence": "Suites test-consent, test-attribution, test-legal-pages (cookie inventory)."
+  },
+  {
+   "id": "legal-pages-registry",
+   "name": "Config-driven legal entity and policy pages with versioning",
+   "category": "content-seo-marketing",
+   "paths": [
+    "src/lib/legal.ts",
+    "src/lib/legal-docs.ts",
+    "src/lib/security-contact.ts",
+    "src/components/legal/",
+    "src/app/.well-known/security.txt/route.ts",
+    "scripts/test-legal-pages.ts"
+   ],
+   "summary": "One source for entity name, address, GSTIN/PAN/CIN, mailboxes and grievance officer built only from environment variables (missing fields are omitted, never invented), a policy version stamped on consent records, and a gaps list for the admin checklist.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "legal.ts: BRAND, LEGAL_VERSION, LEGAL_UPDATED, siteUrl(), legalEntity(), legalConfigGaps(). legal-docs.ts: policy text. components/legal: LegalDoc, OfficerCard. /.well-known/security.txt.",
+   "external": [
+    "PLATFORM_LEGAL_NAME",
+    "PLATFORM_GST_NUMBER",
+    "PLATFORM_PAN",
+    "PLATFORM_ADDRESS",
+    "PLATFORM_CIN",
+    "SUPPORT_EMAIL",
+    "PRIVACY_EMAIL",
+    "GRIEVANCE_EMAIL",
+    "SECURITY_EMAIL"
+   ],
+   "parameterize": "Policy text is India specific (Consumer Protection E-Commerce Rules 2020, IT Intermediary Rules 2021, DPDP Act 2023) and is a draft, not lawyer-reviewed (more: platform.md)",
+   "evidence": "Suites test-legal-pages, test-copy-claims, test-consent."
+  },
+  {
+   "id": "seo-structured-data-and-real-404s",
+   "name": "Structured data, sitemap/robots/llms.txt and gate layouts for real 404s",
+   "category": "content-seo-marketing",
+   "paths": [
+    "src/lib/structured-data.tsx",
+    "src/lib/route-gates.ts",
+    "src/lib/event-access.ts",
+    "src/app/sitemap.ts",
+    "src/app/robots.ts",
+    "src/app/llms.txt/route.ts",
+    "src/app/manifest.ts",
+    "src/app/events/[slug]/layout.tsx",
+    "src/app/events/city/[city]/layout.tsx"
+   ],
+   "summary": "JSON-LD component that escapes script-breaking characters, sitemap/robots/llms.txt/manifest, and the layout-above-loading-boundary pattern that returns a true 404 status instead of a soft 404, with lookup tables matched on their own keys only.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "structured-data.tsx: JsonLd({data}) (escapes <, >, &, U+2028, U+2029), orgSchema and event schemas (more: platform.md)",
+   "external": [
+    "NEXT_PUBLIC_APP_URL"
+   ],
+   "parameterize": "The gated routes and their lookup sources.",
+   "evidence": "Suites test-route-gates (rules and folder shape; --http variant), test-seo-metadata, test-public-pages (more: platform.md)"
+  },
+  {
+   "id": "qr-ticket-pass-and-wallets",
+   "name": "QR ticket pass state machine and Apple/Google wallet passes",
+   "category": "documents-pdf-export",
+   "paths": [
+    "src/lib/ticket-pass.ts",
+    "src/lib/ticket-qr.ts",
+    "src/lib/wallets.ts",
+    "src/lib/wallet-assets.ts",
+    "src/app/api/tickets/[ticketId]/wallet/apple/route.ts",
+    "src/app/api/tickets/[ticketId]/wallet/google/route.ts",
+    "scripts/test-ticket-pass.ts"
+   ],
+   "summary": "Pure pass-status function shared by the ticket card, full-screen door pass, offline copy and printable sheet; static unsigned TKT-<nanoid12> QR codes; Apple pkpass via passkit-generator and Google Wallet via a signed JWT.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "ticket-pass.ts: PassStatusKey, PassTone, passStatus(input) returning {key,label,tone,showQr,note}. wallets.ts: one rule for whether wallet buttons show. wallet-assets.ts. Routes /api/tickets/[ticketId]/wallet/apple|google.",
+   "external": [
+    "passkit-generator 3.5.7",
+    "jose 6.2.3",
+    "qrcode 1.5.4",
+    "nanoid 5.1.11",
+    "APPLE_PASS_TYPE_ID",
+    "APPLE_TEAM_ID",
+    "APPLE_PASS_CERT",
+    "APPLE_PASS_KEY",
+    "APPLE_WWDR_CERT"
+   ],
+   "parameterize": "Ticket nouns to a generic credential; QR payload could be signed (today it is a random unsigned code looked up server-side).",
+   "evidence": "Suites test-ticket-pass, test-checkin-flow, test-badges (more: platform.md)"
+  },
+  {
+   "id": "og-image-and-certificate-render",
+   "name": "Server-rendered share images, badges, certificates and poster",
+   "category": "documents-pdf-export",
+   "paths": [
+    "src/lib/certificate-image.tsx",
+    "src/lib/certificates.ts",
+    "src/lib/badges.ts",
+    "src/lib/og-price.tsx",
+    "src/app/api/og/route.tsx",
+    "src/app/api/badges/[ticketId]/route.tsx",
+    "src/app/api/icon/route.tsx",
+    "src/app/api/organizer/events/[id]/poster/route.tsx",
+    "src/app/api/certificates/"
+   ],
+   "summary": "Image generation through next/og routes for share cards, per-ticket badges, certificates and event posters, with jobs that issue badges and certificates after events.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "Routes under /api/og, /api/badges/[ticketId], /api/icon, /api/organizer/events/[id]/poster, /api/certificates; jobs badges (10m) and certificates (15m). Files import next/og (grep-verified). Bodies were not read in detail.",
+   "external": [
+    "sharp 0.33.5"
+   ],
+   "parameterize": "Fonts, templates and brand assets.",
+   "evidence": "Suites test-certificates, test-badges, test-share-images, test-hero-assets, test-brand."
+  },
+  {
+   "id": "door-checkin-offline-queue",
+   "name": "Door check-in with offline queue, roster and shift tracking",
+   "category": "realtime-sync",
+   "paths": [
+    "src/lib/door-queue.ts",
+    "src/lib/door-result.ts",
+    "src/lib/door-roster.ts",
+    "src/lib/door-server.ts",
+    "src/lib/door.ts",
+    "src/lib/device-data.ts",
+    "src/app/api/organizer/",
+    "scripts/test-door-logic.ts",
+    "scripts/test-door-phone.ts"
+   ],
+   "summary": "Offline-first scan queue as pure functions (never lose a scan, never double-count by per-scan ref, oldest first and one at a time), a saved roster, camera QR scanning via jsqr and server-side replay recognition.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "door-queue.ts: QueuedCheckin {qrCode,eventId,zone,buyerName,queuedAt,ref,override,attempts}, makeRef(deviceId, queuedAt, seq), legacyRef. door-result.ts, door-roster.ts, door-server.ts, door.ts.",
+   "external": [
+    "jsqr 1.4.0"
+   ],
+   "parameterize": "The scan item type (any offline write queue can reuse the ref + ordered-replay rules).",
+   "evidence": "Suites test-door-logic, test-door-phone, test-door-shift, test-checkin-flow, test-guest-comp."
+  },
+  {
+   "id": "pwa-service-worker-shell",
+   "name": "PWA shell: service worker, offline page, install prompt, update flow",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "public/sw.js",
+    "public/offline.html",
+    "src/components/ServiceWorkerRegistration.tsx",
+    "src/components/PWAInstallPrompt.tsx",
+    "src/components/OfflineBar.tsx",
+    "src/components/BottomNav.tsx",
+    "src/app/manifest.ts",
+    "scripts/test-service-worker.ts",
+    "scripts/test-service-worker-push.ts"
+   ],
+   "summary": "Versioned caches (pages, static, capped image cache of 60 entries), an offline page that shows saved tickets, never-intercept rules for API and React Server Component fetches, a timeout fallback for flaky venue networks, and user-approved updates through SKIP_WAITING.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "sw.js: CACHE_NAME eventsnearby-v7, STATIC_CACHE eventsnearby-static-v5, IMAGE_CACHE eventsnearby-img-v1, IMAGE_CACHE_MAX_ENTRIES 60, TICKETS_TIMEOUT_MS 6000; message {type:'SKIP_WAITING'}; same-origin GET only; /api/ never intercepted (more: platform.md)",
+   "external": [],
+   "parameterize": "Cache names, offline page, which routes get a network-first-with-timeout treatment.",
+   "evidence": "Suites test-service-worker, test-service-worker-push. Version comments v4 to v7 record each cache bug."
+  },
+  {
+   "id": "ist-timezone-date-utils",
+   "name": "Pinned-timezone date helpers and server TZ pin",
+   "category": "other",
+   "paths": [
+    "src/lib/dates.ts",
+    "src/instrumentation.ts",
+    "scripts/test-ist-input.ts",
+    "scripts/test-date-correctness.ts",
+    "scripts/run-tests.mjs"
+   ],
+   "summary": "Every user-visible date in one fixed timezone: server TZ set at boot, day-key/offset/window helpers, datetime-local round-trip helpers and a test runner that repeats the date suites under UTC, Asia/Dubai and America/New_York.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "dates.ts: IST='Asia/Kolkata', istDayKey, istDayOffset, endOfDay, getWeekendWindow, getTodayWindow, getMonthWindow, istLocalInputValue(d), parseIstInput(value). instrumentation.ts sets TZ=Asia/Kolkata (more: platform.md)",
+   "external": [],
+   "parameterize": "The IANA zone constant to a config value; rename IST helpers.",
+   "evidence": "Suites test-ist-input, test-date-correctness, test-quick-list under TZ variants."
+  },
+  {
+   "id": "guarded-demo-mode-and-seed",
+   "name": "Gated demo mode: boot warnings, guarded auto-seed and protected seed route",
+   "category": "devops-deploy",
+   "paths": [
+    "src/instrumentation.ts",
+    "src/lib/auto-seed.ts",
+    "src/lib/seed-demo.ts",
+    "src/lib/seed-festival.ts",
+    "src/app/api/seed/route.ts",
+    "prisma/seed.ts",
+    "prisma/seed-festival.ts",
+    "prisma/seed-promoter-demo.ts",
+    "scripts/test-auto-seed.ts"
+   ],
+   "summary": "Demo mode that is safe to ship: boot-time warnings when demo auth or mock payments are on in production, an auto-seed that only runs on an empty database in a production demo with no gateway, under a Postgres advisory lock, and a seed route that needs admin plus an explicit flag.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "instrumentation.ts: demoModeWarnings({nodeEnv, demoAuth, mockPayments, gatewayConfigured}) returns warning lines; register() sets TZ, logs warnings, starts the scheduler, calls autoSeedDemoIfEmpty (more: platform.md)",
+   "external": [
+    "AUTO_SEED_DEMO",
+    "ALLOW_SEED",
+    "DUMMY_AUTH",
+    "ALLOW_MOCK_PAYMENTS"
+   ],
+   "parameterize": "seed-demo.ts (990 lines) is the sample catalogue and is domain content; keep the guard logic only.",
+   "evidence": "Suite test-auto-seed, test-prod-config. POST /api/seed was once unauthenticated and wiped data."
+  },
+  {
+   "id": "railway-deploy-and-ci",
+   "name": "Railway deploy config, GitHub Actions CI and env-contract convention",
+   "category": "devops-deploy",
+   "paths": [
+    "railway.toml",
+    ".github/workflows/ci.yml",
+    ".nvmrc",
+    "package.json",
+    ".env.example",
+    ".mcp.json",
+    "eslint.config.mjs",
+    "tsconfig.json"
+   ],
+   "summary": "Nixpacks Railway service that migrates on start with a healthcheck, a CI workflow on Postgres 16 that migrates, seeds, typechecks, lints, runs every suite and builds, and .env.example as the single env-var contract.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "railway.toml: builder nixpacks (nodejs_20), buildCommand 'npm install && npx prisma generate && npm run build', startCommand 'npx prisma migrate deploy && npm run start', healthcheckPath '/', healthcheckTimeout 300, restartPolicy on_failure max 3 (more: platform.md)",
+   "external": [
+    "DATABASE_URL",
+    "RAILWAY_API_TOKEN (name referenced in .mcp.json)"
+   ],
+   "parameterize": "App name, healthcheck path (a dedicated /api/health route is better than '/'), start command.",
+   "evidence": "Railway deploys main itself after CI. No Dockerfile. Observability is console logs only."
+  },
+  {
+   "id": "tsx-route-test-harness",
+   "name": "Plain tsx test runner with route, gateway-stub and query-count harnesses",
+   "category": "testing-qa",
+   "paths": [
+    "scripts/run-tests.mjs",
+    "scripts/lib/route-harness.ts",
+    "scripts/lib/gateway-stub.ts",
+    "scripts/lib/hardening-harness.ts",
+    "scripts/lib/hardening-fixtures.ts",
+    "scripts/lib/query-counter.ts",
+    "scripts/lib/seat-env.ts",
+    "scripts/lib/seat-fixtures.ts",
+    "scripts/lib/theme-css.ts"
+   ],
+   "summary": "No jest/vitest: each scripts/test-*.ts is a standalone tsx script printing PASS/FAIL lines against a real Postgres, run by a small runner that counts results and repeats timezone-sensitive suites under other TZs; harnesses let route handlers be called in process with a cookie jar and a stubbed Razorpay.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "run-tests.mjs: runs every scripts/test-*.ts via npx tsx against DATABASE_URL, counts PASS/FAIL, TZ variants UTC, Asia/Dubai, America/New_York. route-harness.ts: patches next/headers with a cookie jar, signInAs(user), jsonRequest (more: platform.md)",
+   "external": [
+    "tsx 4.21.0",
+    "DATABASE_URL"
+   ],
+   "parameterize": "Fixtures and the stubbed vendor. Consider adding a reporter output (JUnit) and per-suite parallelism.",
+   "evidence": "150 suites run in CI. Sizes recorded in CHANGELOG: test-finance 241, test-seating-ui 104, test-upsells 111 (more: platform.md)"
+  },
+  {
+   "id": "invariant-guard-suites",
+   "name": "Repo-level guard suites: copy claims, client bundle, cookies, gates, theme, tour",
+   "category": "testing-qa",
+   "paths": [
+    "scripts/test-copy-claims.ts",
+    "scripts/test-client-bundle-safety.ts",
+    "scripts/test-legal-pages.ts",
+    "scripts/test-route-gates.ts",
+    "scripts/test-upload-body-cap.ts",
+    "scripts/test-theme.ts",
+    "scripts/test-tour.ts",
+    "scripts/test-prod-config.ts",
+    "scripts/test-form-labels.ts"
+   ],
+   "summary": "Tests that pin repo-wide invariants rather than behaviours: marketing text may not claim features that code lacks, server-only modules never reach client bundles, the cookie inventory matches the policy, route gates keep their folder shape, body limits stay in step.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "Each is a standalone tsx suite. test-copy-claims forbids claiming roadmap items listed in COMING_NEXT (src/app/inside-events-nearby/features.ts); test-client-bundle-safety scans client imports; test-legal-pages checks the cookie inventory (more: platform.md)",
+   "external": [],
+   "parameterize": "The claim list, cookie list and gated paths.",
+   "evidence": "Introduced after copy drift and client-bundle incidents; run in CI."
+  },
+  {
+   "id": "dev-process-rules-and-docs",
+   "name": "Agent-facing rules file, TODO ids, changelog-per-push and design-doc template",
+   "category": "dev-process-agents",
+   "paths": [
+    "CLAUDE.md",
+    "TODO.md",
+    "CHANGELOG.md",
+    "docs/designs/README.md",
+    "docs/designs/money-map.md",
+    "docs/payments-go-live.md",
+    ".claude/skills/ui-ux-pro-max/SKILL.md"
+   ],
+   "summary": "A 104-line CLAUDE.md of hard rules, a TODO.md whose items have stable ids that appear in code as TODO(T-nn), a CHANGELOG [Unreleased] entry before every push, and design docs that re-check their anchors against the code before building.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "Rules: add a CHANGELOG [Unreleased] entry before every push; fast-forward main to the feature branch only once typecheck, lint and build are clean; money in paise; dynamic server pages export dynamic='force-dynamic' (more: platform.md)",
+   "external": [],
+   "parameterize": "Replace product rules; keep the shape (hard rules, stop-and-ask list, process).",
+   "evidence": "Followed throughout CHANGELOG (1012 lines, 272 KB)."
+  },
+  {
+   "id": "theme-preference-mechanism",
+   "name": "Light/dark/system theme preference by cookie with pre-paint init script",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/lib/theme.ts",
+    "src/components/ThemeSwitcher.tsx",
+    "scripts/gen-theme-css.ts",
+    "scripts/lib/theme-css.ts",
+    "scripts/theme-allowlist.ts",
+    "scripts/test-theme.ts"
+   ],
+   "summary": "Non-visual mechanism only: first-party eb_theme cookie (system|light|dark), server-rendered data-theme attributes, a tiny head script that sets the real value from matchMedia before first paint, and a generated CSS file guarded by an allowlist test.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "theme.ts: THEME_COOKIE 'eb_theme', THEME_MAX_AGE, THEME_PREFERENCES, ThemePreference, ResolvedTheme, THEME_COLORS {light:'#faf8f4', dark:'#070711'}, parseTheme, themePreference, themeInitScript. Visual tokens belong to the design lens.",
+   "external": [],
+   "parameterize": "Cookie name and theme-color values.",
+   "evidence": "Suite test-theme."
+  },
+  {
+   "id": "waitlist-radar-nudge-engagement",
+   "name": "Waitlist offers, radar alerts, interests, outings and nudges",
+   "category": "domain-vertical",
+   "paths": [
+    "src/lib/waitlist.ts",
+    "src/lib/radar.ts",
+    "src/lib/interests.ts",
+    "src/lib/outings.ts",
+    "src/lib/city-waitlist.ts",
+    "src/lib/demand.ts",
+    "src/lib/jobs/nudges.ts",
+    "src/lib/jobs/sales-open.ts",
+    "scripts/test-waitlist-offers.ts"
+   ],
+   "summary": "Engagement features built on the leased jobs: waitlist with time-boxed offers, saved searches (radar) that alert on matching listings, interest profiles, group 'pick together' outings, sales-open and city-launch notifications.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "L",
+   "interface": "waitlist.ts claimOffers, claimSeatOffers (used inside checkout transactions). Jobs waitlist-offers 2m, radar 10m, interests 15m, nudges 15m, sales-open 5m, city-launch 30m.",
+   "external": [],
+   "parameterize": "Generic 'waitlist with expiring offers' and 'saved search alert' modules are possible; the event vocabulary is baked in.",
+   "evidence": "Suites test-waitlist-offers, test-radar, test-interests, test-outings, test-nudges, test-sales-open (more: platform.md)"
+  },
+  {
+   "id": "claimable-venue-artist-pages",
+   "name": "Claimable public profile pages with moderation, enquiries and follows",
+   "category": "domain-vertical",
+   "paths": [
+    "src/lib/venues.ts",
+    "src/lib/artists.ts",
+    "src/lib/page-claims.ts",
+    "src/lib/page-enquiries.ts",
+    "src/lib/page-follow.ts",
+    "src/lib/page-profile.ts",
+    "src/lib/page-self-serve.ts",
+    "src/lib/page-details.ts",
+    "src/lib/page-links.ts"
+   ],
+   "summary": "Directory-style public pages (venues, artists) that can be added by users, claimed by the owner, reviewed by an admin, followed and sent enquiries, with PageStatus moderation and release-on-account-deletion rules.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "Models Venue, Artist, VenueFollow, ArtistFollow, PageFollowAlert, PageEnquiry, ListingClaim; PageStatus enum; routes under src/app/venues, artists, claim (more: platform.md)",
+   "external": [],
+   "parameterize": "Generic 'claimable directory entity' with status moderation queue.",
+   "evidence": "Suites test-pages-profiles (107 checks), test-venues-artists, test-claim-tiers, test-unlisted-page (more: platform.md)"
+  }
+ ],
+ "lessons": [
+  "Webhook-only payment fulfilment stranded buyers. Confirm through three independent paths (browser /api/checkout/verify, webhook, 5-minute reconcile-payments job) that all call one idempotent fulfilPaidOrder built on conditional updateMany claims (src/lib/fulfil.ts).",
+  "payment.failed for attempt 1 can arrive after the capture of attempt 2 (in-modal retry). Never fail an order that has a capture, and let a verified capture reclaim a Failed order. The expire-orders job once failed Pending orders after 1 hour, inside Razorpay's ~24 h webhook retry window; it now waits 25 hours and skips any order with a payment id.",
+  "A promo cap was bypassed by check-then-act (maxUses 2 redeemed 6 times). Reserve the use atomically at order creation with a conditional update (reservePromoUse) and release it only where Pending to Failed actually happened.",
+  "The payout balance paid organizers for door, cash and import orders the platform never collected. Order.paymentMethod null means platform-collected; an online order must carry a real razorpayPaymentId to count; open refunds and Pending payouts are held back (src/lib/finance.ts).",
+  "Rate limits were bypassed by a spoofed leftmost X-Forwarded-For (14 of 14 requests passed). Trust only vendor or configured proxy headers, count hops from the right, default 0 hops. A global ceiling charged before the per-IP bucket lets one IP lock out everyone, so use rateLimitChain with the narrowest bucket first.",
+  "SSRF: a hostname screen is not enough because of redirects and DNS rebinding. Resolve, reject any private answer (including ::ffff: and NAT64 forms), pin the dialled address and re-check every redirect hop; web-push endpoints are attacker URLs too (src/lib/ssrf-agent.ts, event-extraction.ts).",
+  "Stored XSS through JSON-LD dangerouslySetInnerHTML: JSON.stringify leaves < unescaped. Escape <, >, &, U+2028 and U+2029 (src/lib/structured-data.tsx); print pages use a nonce-only CSP.",
+  "CSV formula injection: one shared csvCell escapes cells starting with = + - @ (src/lib/csv.ts).",
+  "A transfer API leaked the recipient's new QR and ticket listings showed the other holder's QR. Always scope tickets to the current holder (Ticket.userId); a transfer marks the old row transferred=true and creates a new Ticket on the same order.",
+  "Demo sign-in once let anyone forge any session in production, admins included. Gate it by environment, print boot warnings (demoModeWarnings) and show an admin checklist; POST /api/seed was unauthenticated and wiped data, now admin plus ALLOW_SEED in production.",
+  "The Razorpay webhook once accepted unsigned payloads when the secret was unset. It now fails closed (503). A signed webhook still needs amount and currency checks against the order.",
+  "Account takeover came from taking the phone from the request body and from folding the last 10 digits (+44 landed on +91). Take the phone only from the verified token claim and require exactly +91 plus 10 digits.",
+  "The JWT/HMAC secret fell back to a public constant in production. It now derives from DATABASE_URL with a warning; set JWT_SECRET explicitly.",
+  "Timezone bug class: toISOString().slice(0,16) into datetime-local moved events 5.5 hours, a planner date defaulted to yesterday between 00:00 and 05:30 IST, and non-IST viewers got hydration errors. Fix: TZ=Asia/Kolkata in instrumentation.ts, istLocalInputValue/parseIstInput, every client formatter pinned, and the date suites re-run under UTC, Asia/Dubai and America/New_York.",
+  "Postgres NOT(col > x) over a NULL column drops rows. Write 'past' queries positively (OR [{endAt:null},{endAt:{lte:now}}]); the same applies to notOverWhere.",
+  "Input edge cases that became 500s: a NUL byte in text, a half surrogate pair after truncation, a JSON null body, and Number(NaN) surviving Math.min/max into a NaN-total order. Hence plausibleId, boundedText, clipText, readJsonObject, finiteNumber, wholeNumber.",
+  "Next middleware buffers a clone of the request body (10 MB) and silently truncates it; next.config sets experimental.middlewareClientMaxBodySize to 11 MB and test-upload-body-cap keeps the limits in step.",
+  "A module-scope new Anthropic() throws without a key and made the planner always 500. Use getAnthropic() returning null and give every AI route a non-AI fallback or a 503.",
+  "Soft 404: a notFound() thrown below a loading.tsx Suspense boundary still answers 200 and gets indexed. Put the check in a segment layout above the boundary (src/lib/route-gates.ts); never add a global loading.tsx above it. Match lookup tables on their own keys only (CITY_META['constructor'] was truthy).",
+  "A service worker controllerchange reload fired on first visit and jumped the scroll position; caching React Server Component payloads served stale pages; the image cache grew without a cap. sw.js now versions caches, caps images at 60 entries and applies updates only on SKIP_WAITING.",
+  "An embed widget was never frameable because of the global X-Frame-Options. Exempt /embed/* with frame-ancestors * via a negative-lookahead header source in next.config.ts.",
+  "Permissions-Policy camera=() blocked the QR scanner; use camera=(self) plus the payment origins the gateway needs.",
+  "A suspended admin kept power because session cookies are never re-validated. Read suspended from the database on every request (isAdminUser) and run the suspension guard on every write route and money or door action.",
+  "A team invite granted access before it was accepted. Membership now needs Pending to Active, and the lookup is ordered explicitly (createdAt then id) because an unordered findFirst picked a random membership.",
+  "Reserved seating: verify counters with DB triggers at COMMIT, take locks in one global order with FOR NO KEY UPDATE (never FOR UPDATE), lock seats once per transaction, and never run prisma migrate dev, db push, migrate reset or prisma format on a DB that holds the hand-written guards.",
+  "Scraping ethics and cost: identify the bot, obey robots.txt, never disguise or bypass a block, treat fetched text as data in prompts, let AI label but never write facts, and do not store events that are already over (start more than 7 days ago counts as over). The first sweep after deploy purges a backlog, so preview it.",
+  "Marketing copy drifted from code (Refer and Earn, a 5 percent resale fee, WhatsApp delivery were promised with no code). Pin it with test-copy-claims, test-legal-pages (cookie inventory), a COMING_NEXT list of roadmap items that may not be claimed, and take fee numbers from pricing.ts.",
+  "A fan-out 'told once' job must write the claim and the notification in one db.$transaction (unique userId,eventId,kind), otherwise a transient error loses the message; walking jobs keep a cursor in JobRun.lastResult.",
+  "Account deletion must anonymise order buyer fields (orders keep their own copy of name, phone, email, custom answers) while keeping financial figures, and every new money or PII table needs a line in anonymiseAccount and in /api/me/export.",
+  "Webhook handlers have no try/catch (an exception becomes a 500 and Razorpay redelivery behaviour is unverified) and the rate limiter is per-process; both assume a single instance or need follow-up before scaling out. Jobs, in contrast, are replica-safe through leases.",
+  "Process lesson: payout rules (T-01), paid resale (T-02) and referral credit (T-03) are fully designed in docs/designs but deliberately NOT built; ship money features dark behind flags (PAYMENT_WINDOW_MODE off|shadow|enforce, PAID_RESALE_ENABLED, REFERRAL_CREDIT) after a Razorpay test-mode rehearsal."
+ ],
+ "secrets_found": [
+  {
+   "path": "src/lib/tokens.ts",
+   "kind": "dev-only hardcoded signing-secret fallback constant (public string, used outside production only; not a leaked credential)"
+  },
+  {
+   "path": "scripts/lib/gateway-stub.ts",
+   "kind": "fake Razorpay test key id/secret strings (rzp_test_suite, suite_secret) in a test stub"
+  },
+  {
+   "path": "scripts/test-razorpay-setup.ts",
+   "kind": "fake-looking rzp_test_/rzp_live_ key ids and placeholder secrets used as fixtures for paymentsStatus (values not copied; verify they are placeholders)"
+  },
+  {
+   "path": "src/lib/seed-demo.ts",
+   "kind": "demo seed accounts: sample phone numbers and demo logins for non-production data"
+  }
+ ],
+ "coverage": "READ: CLAUDE.md, TODO.md, docs/payments-go-live.md, docs/designs/README.md and money-map.md (full), docs/reserved-seating.md (full) and map-engine.md (first 100 lines), CHANGELOG.md lines 1-340 and 690-920 (Security, Fixed, Deploy notes, Known gaps), .env.example (names only), package.json, railway.toml, .github/workflows/ci.yml, next.config.ts, tsconfig.json, eslint.config.mjs, .mcp.json, .nvmrc, .gitignore. SOURCE READ (fully or partly): src/lib auth.ts, admin-power.ts, firebase-admin.ts, organizer-auth.ts, rate-limit.ts, request-body.ts, scheduler-core.ts, scheduler.ts, jobs/runner.ts, jobs/index.ts, notify.ts, push.ts, email/sms/whatsapp (heads), ssrf-agent.ts, event-extraction.ts (first 260 lines), razorpay.ts, payments-status.ts, pricing/promo/promo-math/loyalty (heads and exports), fulfil.ts (first 140 lines), checkout-orders.ts (head), finance.ts (head), db.ts, audit.ts, tokens.ts, cron-auth.ts, csv.ts, safe-redirect.ts, html.ts and url-fields.ts (exports), ai.ts, ai-input-limits.ts, scrape/fetch.ts, scrape/ai.ts, scrape/enrich.ts, scrape/run.ts (first 120 lines), scrape/ingest.ts (head), account-deletion.ts, consent.ts, attribution.ts, legal.ts (head), dates.ts (head), theme.ts (head), ticket-pass.ts (head), structured-data.tsx (head), route-gates.ts (head), gated-paths.ts, door-queue.ts (head), auto-seed.ts, seating/locks.ts (head), middleware.ts, instrumentation.ts; routes api/webhooks/razorpay (first 330 lines), api/events/ai-fill, api/events/[eventId]/ask, api/plan-night (partial), api/upload; admin/attention.ts; public/sw.js (first 60 lines); prisma/schema.prisma lines 73-250, 465-670, 758-830, 944-1065, 1357-1425 plus model and enum names for the whole file; scripts/run-tests.mjs and heads of scripts/lib/route-harness.ts, gateway-stub.ts, hardening-harness.ts, query-counter.ts, test-fulfil.ts. NAMED BUT NOT READ (listed from file names and grep only): the other 140 or so scripts/test-*.ts bodies (only names used as evidence; their check counts come from CHANGELOG), docs/designs/payout-rules.md, paid-resale.md, referral-credit.md, docs/reserved-seating/map-{door,lifecycle,organizer,purchase,surfaces,waitlist}.md and ux-buyer.md, src/lib/finance-*.ts beyond finance.ts, checkout route bodies, door-*.ts beyond door-queue.ts, search route bodies, og/badge/certificate image routes, ical/calendar-feeds, seed-demo.ts and seed-festival.ts bodies, lineup*.ts, venues/artists/page-*.ts, waitlist/radar/interests/outings bodies, scrape/adapters/* and jsonld.ts bodies. SKIPPED FOR THIS LENS (reason): src/app/organizer (122 files), src/app/account (52), src/app/events (47), src/app/inside-events-nearby (11, marketing tour page), src/app/claim, checkout, venues, blog, artists, certificates, resale, plan, together, cookies and (home)/(auth)/(profile) pages (UI pages: belong to the experience/design lens; only their gating and layout-gate files were used), src/components (about 45 files, UI; only ServiceWorkerRegistration, PWAInstallPrompt, OfflineBar, CookieNotice, NotificationBell, PushSubscribeButton, ThemeSwitcher, SmartImage and components/seating and components/legal were referenced), src/components/hero and profile (UI), src/assets (payments, hero images: binary assets), public/tour and public/brand (binary webp/png/svg), shots-out/ (about 90 screenshot files in 10 subdirectories: generated output), .claude/skills/ui-ux-pro-max (31 files: third-party design-intelligence skill with CSV data and Python scripts; design lens), package-lock.json and the 65 migration SQL files (only names and the seating and trigram migrations were looked at). DIRECTORY CHECK: git ls-files grouped to depth 3 was run at the end; every group with 2 or more files is either an inventory module path or listed above. Verified counts: 77 Prisma models, 30 enums, 65 migrations, 150 test suites, 21 registered jobs, 1305 tracked files.",
+ "design": {
+  "language": "English (India); UI copy is English only as read",
+  "theming": "Platform mechanism only: first-party eb_theme cookie (system|light|dark), server-rendered html data-theme and data-theme-pref attributes, a pre-paint head script (themeInitScript) and a generated CSS file (scripts/gen-theme-css.ts) guarded by scripts/theme-allowlist.ts and test-theme. Visual tokens are covered by the design lens.",
+  "dark_mode": "System, light or dark chosen by the user and stored in a 1-year cookie; the server renders the dark default for 'system' and the head script corrects it before paint.",
+  "fonts": [],
+  "palette": [
+   "#faf8f4 (light page colour, THEME_COLORS.light)",
+   "#070711 (dark page colour, THEME_COLORS.dark)"
+  ],
+  "ui_libs": [
+   "tailwindcss 4.2.2",
+   "motion 12.40.0",
+   "lucide-react 1.61.0"
+  ]
+ }
+}

@@ -1,0 +1,1662 @@
+{
+  "repo": "isw",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/isw/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/isw/platform.json",
+  "one_liner": "ISW OS: a pnpm monorepo (Next.js 15 console, Club member app, public site, BullMQ worker, Prisma/Postgres, Anthropic AI layer) for running a startup conference, with unusually mature, test-ratcheted platform plumbing (RBAC, audit, signed APIs, provider abstractions, consent, payments, preflight config rules, guarded migrations, Playwright harness) that is the best raw material in the portfolio for Foundry platform modules.",
+  "stack": [
+    "TypeScript ^5.7.3 (strict, noUncheckedIndexedAccess)",
+    "pnpm 10.33.0 workspaces, Node >=20 (22 in CI)",
+    "Next.js ^15.5.27 App Router + React ^19 + server actions",
+    "next-auth 5.0.0-beta.32 + @auth/prisma-adapter 2.11.3",
+    "PostgreSQL 16 + Prisma ^6.5.0 (91 models, 63 enums, 34 migrations)",
+    "zod ^3.24.1, react-hook-form ^7.54.2, @tanstack/react-query ^5.62.11, @tanstack/react-table ^8.20.6",
+    "bullmq ^5.34.4 + ioredis ^5.4.2 (worker, not deployed)",
+    "@anthropic-ai/sdk ^0.125.0 (claude-sonnet-5, claude-haiku-4-5)",
+    "Resend (fetch), Razorpay and Stripe (fetch, no SDK), WhatsApp Cloud API, Exotel/Twilio, Cloudflare R2 / S3 (hand-signed)",
+    "playwright-core headless Chromium for PDFs",
+    "@sentry/nextjs ^10.75.0",
+    "Tailwind ^3.4.17 + Radix UI + shadcn-style @isw/ui",
+    "Playwright ^1.49.1 + @axe-core/playwright ^4.13.0 (all tests e2e, no unit runner)",
+    "Railway (web, club, worker, site, Postgres, Redis) + GitHub Actions (never ran)"
+  ],
+  "modules": [
+    {
+      "id": "auth-authjs-staff-signin",
+      "name": "Auth.js v5 staff sign-in (no open sign-up, scanner-safe magic link)",
+      "category": "auth-identity",
+      "paths": [
+        "apps/web/auth.ts",
+        "apps/web/auth.config.ts",
+        "apps/web/middleware.ts",
+        "apps/web/lib/auth-sign-in.ts",
+        "apps/web/lib/sign-in-access.ts",
+        "apps/web/lib/bootstrap-admin.ts",
+        "apps/web/app/(auth)/login",
+        "apps/web/app/api/auth",
+        "apps/club/src/lib/auth-sign-in.ts"
+      ],
+      "summary": "Auth.js v5 with JWT sessions where roles are re-read from the DB on every request (revocation is immediate). Sign-in only works for emails that already have a User row. Magic link is mailed through the app's own email abstraction and opens a confirm page whose button spends the token, so mail scanners cannot burn it. Optional Google, a non-production dev-login credentials provider, and a serializable-transaction first-Super-Admin bootstrap from INITIAL_SUPER_ADMIN_EMAIL.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "bootstrap-super-admin.spec.ts, admin-super-admin-guards.spec.ts, the web-signin and club-signin Playwright projects (playwright.signin.config.ts), club e2e signin-link.spec.ts and login.spec.ts; guard rules and lessons documented in docs/runbook.md and docs/launch-hardening-rules.md. Not exercised with real email delivery or real Google OAuth.",
+      "external": [
+        "next-auth 5.0.0-beta.32",
+        "@auth/prisma-adapter 2.11.3",
+        "AUTH_SECRET",
+        "AUTH_URL",
+        "NEXTAUTH_URL (e2e)",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "INITIAL_SUPER_ADMIN_EMAIL",
+        "AUTH_ALLOW_DEV_LOGIN",
+        "DEV_LOGIN_PASSCODE",
+        "DISABLE_AUTH",
+        "EMAIL_PROVIDER"
+      ],
+      "interface": "auth(), signIn, signOut, handlers from auth.ts; middleware matcher; sign-in-access policy function (who may sign in); bootstrap-admin first-user promotion; User/Account/Session/VerificationToken Prisma models.",
+      "parameterize": "Replace the email abstraction import with the Foundry mail module; make the allowed-sign-in policy a config hook (role grant or invitation row); move the DISABLE_AUTH bypass behind a single preflight-checked flag or delete it; drop the Club-specific duplicate."
+    },
+    {
+      "id": "rbac-scoped-expiring-roles",
+      "name": "RBAC with edition/organisation scope and expiring grants",
+      "category": "rbac-tenancy",
+      "paths": [
+        "apps/web/lib/rbac.ts",
+        "apps/web/lib/role-expiry.ts",
+        "apps/web/lib/role-labels.ts",
+        "apps/web/lib/actions/admin-users.ts",
+        "apps/web/lib/queries/admin-users.ts",
+        "apps/web/components/admin/user-role-manager.tsx",
+        "packages/db/prisma/schema.prisma (User, UserRole, RoleName)"
+      ],
+      "summary": "UserRole(userId, role, editionId?, organisationId?, pod?, expiresAt?) gives scoped and expiring grants for 13 roles. Server guards requireRole, requireSession, requireEditionAccess, requireOrganisationAccess, hasRole, editionScope, organisationScope; deny() calls forbidden() on pages and throws UnauthorizedError in actions and routes. Last-Super-Admin guard, default expiry per role, grant UI.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "authz-page-guards.spec.ts (ratchet), admin-grant-booth-staff.spec.ts, admin-super-admin-guards.spec.ts, booth and club-card access specs; role table and expiry defaults in docs/runbook.md section on roles.",
+      "external": [
+        "Prisma UserRole model",
+        "next/navigation forbidden() (needs experimental.authInterrupts)",
+        "a Next internal (workAsyncStorage) imported by rbac.ts"
+      ],
+      "interface": "requireRole(roles), requireSession(), requireEditionAccess(editionId), requireOrganisationAccess(orgId), hasRole, editionScope(), organisationScope(), isSuperAdmin, STAFF_ROLES, deny().",
+      "parameterize": "Rename the scope dimensions (edition, organisation, pod) to generic tenant and sub-scope; load the role enum from app config; keep the expiry defaults table as data."
+    },
+    {
+      "id": "authz-guard-ratchet-specs",
+      "name": "Authorization ratchet specs (every page, action and route must call a guard)",
+      "category": "testing-qa",
+      "paths": [
+        "apps/web/e2e/authz-page-guards.spec.ts",
+        "apps/web/e2e/search-access.spec.ts",
+        "apps/web/e2e/saved-view-digest-authz.spec.ts"
+      ],
+      "summary": "Static ratchet tests that read the source tree (TypeScript compiler API) and fail if any app/ page lacks a server-side guard, if a console page checks only a session and not a role, or if an exported server action or route handler has no guard, unless it is on a reviewed allow-list. Stale allow-list entries also fail. Turns PRD non-negotiable 4 into a CI-enforced rule.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Runs in the default web Playwright suite; allow-lists are reviewed security decisions (comments name each public token-gated page). Written after the audit found only 6 of 31 query modules guard internally.",
+      "external": [
+        "@playwright/test (as a runner only)",
+        "typescript"
+      ],
+      "interface": "Specs only; the guard regex, PUBLIC_PAGES and SESSION_ONLY_PAGES sets are the configuration.",
+      "parameterize": "Make the guard function names, app directory and allow-lists parameters; ship as a Foundry lint-style test template."
+    },
+    {
+      "id": "audit-log-append-only",
+      "name": "Append-only audit log with transactional write",
+      "category": "observability-security",
+      "paths": [
+        "apps/web/lib/audit.ts",
+        "apps/club/src/lib/audit.ts",
+        "packages/db/prisma/schema.prisma (AuditLog)"
+      ],
+      "summary": "recordAudit() writes AuditLog rows (actorType USER/SYSTEM/AI, entityType, entityId, before/after JSON, ip). It accepts a Prisma transaction client so the audit row commits atomically with the change. Called from nearly every mutating action; the erasure workflow scrubs personal data out of old snapshots.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across all action modules and the job runner (one ScheduledJob audit row per run); asserted indirectly by many specs. No dedicated unit spec confirmed. Known gap: some order audit rows are written just after the transaction instead of in it.",
+      "external": [
+        "Prisma AuditLog model"
+      ],
+      "interface": "recordAudit({ actorUserId, actorType, entityType, entityId, action, before, after, ip }, db = prisma) where db may be a transaction client; ip defaults to the request IP for USER actors.",
+      "parameterize": "Entity type becomes a free string registry; extract the model plus helper into the Foundry observability module; add a viewer page."
+    },
+    {
+      "id": "rate-limiter-client-ip",
+      "name": "Sliding-window rate limiter and trusted client-IP resolution",
+      "category": "observability-security",
+      "paths": [
+        "apps/web/lib/rate-limit.ts",
+        "apps/web/lib/api/rate-limit.ts",
+        "apps/club/src/lib/rate-limit.ts",
+        "apps/club/src/lib/throttle.ts"
+      ],
+      "summary": "In-memory SlidingWindowLimiter with LRU cap and periodic sweep, IPv6 /64 bucketing, a sharedLimiter on globalThis, and clientIpFromHeaders that uses the rightmost X-Forwarded-For hop with TRUSTED_PROXY_HOPS. Per process and per replica; Redis deferred. Per-API-key, IP-ceiling and failed-auth buckets for the public API.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "public-read-rate-limit.spec.ts, public-api-hardening.spec.ts; lessons on spoofable leftmost XFF, per-IP throttling a whole website behind one server address, and a memory leak fixed with sweep plus LRU cap are in docs/runbook.md and the audit notes.",
+      "external": [
+        "TRUSTED_PROXY_HOPS",
+        "PUBLIC_API_RATE_LIMIT_PER_MINUTE",
+        "PUBLIC_API_IP_CEILING_PER_MINUTE",
+        "PUBLIC_READ_RATE_LIMIT_PER_MINUTE",
+        "PUBLIC_READ_KEY_RATE_LIMIT_PER_MINUTE"
+      ],
+      "interface": "SlidingWindowLimiter (DEFAULT_MAX_KEYS 10,000), sharedLimiter(name, options), keyPart, ipBucket (IPv6 /64), publicReadRouteKey, clientIpFromHeaders(headers, env), checkSignInRequestLimit(email, ip) (5 per email and 100 per IP per 15 minutes).",
+      "parameterize": "Add a Redis-backed driver behind the same interface for multi-replica; read limits from config instead of env names specific to the public API."
+    },
+    {
+      "id": "signed-write-api-and-public-read-api",
+      "name": "HMAC-signed server-to-server write API plus cached public read API",
+      "category": "third-party-integrations",
+      "paths": [
+        "apps/web/lib/api/public-api-auth.ts",
+        "apps/web/lib/api/request-body.ts",
+        "apps/web/lib/api/signed-read.ts",
+        "apps/web/lib/api/ttl-cache.ts",
+        "apps/web/lib/api/public-cache.ts",
+        "apps/web/lib/api/api-key-scopes.ts",
+        "apps/web/lib/api/edition-visibility.ts",
+        "apps/web/lib/api/public-metrics.ts",
+        "apps/web/lib/api/write-validation.ts",
+        "apps/web/app/api/v1",
+        "apps/web/app/api/public/v1",
+        "packages/db/prisma/schema.prisma (ApiKey, IdempotencyKey)",
+        "apps/site/src/lib/isw-api.ts",
+        "apps/site/src/lib/isw-write.ts"
+      ],
+      "summary": "Write API /api/v1/* with x-api-key (hashed, scoped ApiKey), x-signature (hex HMAC-SHA256 of the raw body) and x-idempotency-key (same key and different body gives 409, in progress gives 425), 64 KB body cap (256 KB for webhooks), per-key rate limit, IP ceiling and failed-auth bucket. Read API /api/public/v1/* is unauthenticated, ETag and Cache-Control cached, with a visibility rule and a metrics allowlist, plus a /sync change-stamp endpoint. The public site consumes it through a zod-typed client.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "public-api-correctness, public-api-hardening, public-api-idempotency, public-api-visibility, public-read-rate-limit and webhook-body-cap specs; apps/site e2e (sync.spec.ts, writes.spec.ts) against a mock API; ADR 0010 (visibility and allowlist) and 0011 (memberships verify payment with the gateway).",
+      "external": [
+        "PUBLIC_API_HMAC_SECRET",
+        "ISW_API_URL",
+        "ISW_API_KEY",
+        "ISW_API_HMAC_SECRET",
+        "ISW_PUBLIC_READ_KEY",
+        "PUBLIC_API_FANOUT_CONCURRENCY",
+        "PUBLIC_READ_CACHE_TTL_SECONDS",
+        "SITE_REVALIDATE_URL",
+        "SITE_REVALIDATE_SECRET"
+      ],
+      "interface": "authenticatePublicApi(request) returning key, scopes and parsed body; idempotency wrapper; signedRead helper; ttl-cache; route handlers under /api/v1 and /api/public/v1.",
+      "parameterize": "Make the scope list, visibility rule and metrics allowlist registries; lift the HMAC and idempotency pieces into a package; scope idempotency keys per API key (currently global)."
+    },
+    {
+      "id": "outbound-webhooks-ssrf-guard",
+      "name": "Outbound webhooks with HMAC signing, retry schedule and SSRF-safe POST",
+      "category": "third-party-integrations",
+      "paths": [
+        "apps/web/lib/webhooks.ts",
+        "apps/web/lib/outbound-url.ts",
+        "apps/web/lib/actions/webhooks.ts",
+        "apps/web/lib/queries/webhooks.ts",
+        "apps/web/app/(dashboard)/admin/webhooks",
+        "apps/web/components/admin/webhooks-client.tsx",
+        "apps/web/app/api/internal/retry-webhooks",
+        "packages/db/prisma/schema.prisma (WebhookEndpoint, WebhookDelivery)"
+      ],
+      "summary": "Endpoints subscribe to event types; each delivery is signed X-ISW-Signature: sha256=..., carries X-ISW-Delivery, retries at 1 min, 5 min, 30 min and 2 hr (5 attempts), and can be replayed from the admin UI. safePost enforces https only in production, blocks private, link-local and metadata addresses, checks DNS at connect time and refuses redirects. WEBHOOK_ALLOW_PRIVATE_URLS is the explicit override.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "webhook-delivery.spec.ts, webhook-signatures.spec.ts, webhook-created-events.spec.ts and the playwright.webhooks.config.ts project; documented in docs/runbook.md. Health engine has a webhook check.",
+      "external": [
+        "WEBHOOK_ALLOW_PRIVATE_URLS",
+        "Node dns and net"
+      ],
+      "interface": "signWebhookPayload(payloadJson, secret), deliverWebhook(...), replayWebhookDelivery(deliveryId), retryFailedDeliveries({ limit }), WEBHOOK_BACKOFF_MINUTES [1,5,30,120], outboundUrlProblem(url, policy), ipProblem(address, strict), safePost(...); retry job /api/internal/retry-webhooks; admin UI.",
+      "parameterize": "Event type registry as config; secret storage hashed or encrypted; make the retry schedule configurable."
+    },
+    {
+      "id": "signed-token-links",
+      "name": "Signed, expiring no-login links (HMAC) and unguessable tokens",
+      "category": "auth-identity",
+      "paths": [
+        "apps/web/lib/qr.ts",
+        "apps/web/lib/signing-secret.ts",
+        "apps/web/lib/survey-tokens.ts",
+        "apps/web/lib/investor-portal.ts",
+        "apps/web/lib/exec-share-rules.ts",
+        "apps/web/lib/exhibitor-live-link.ts",
+        "apps/web/lib/comms/unsubscribe.ts",
+        "apps/club/src/lib/card-link.ts",
+        "apps/club/src/lib/signing-secret.ts"
+      ],
+      "summary": "No-login access for badges, agendas, recaps, surveys, investor and sponsor portals, exhibitor live views, member cards and unsubscribe. Tokens are 128-bit hex (qrToken, personalPortalToken) or an HMAC wrapper with sig and exp using PORTAL_LINK_SIGNING_SECRET. usableSigningSecret() treats a placeholder or a secret shorter than 32 characters as NOT SET in production, which stops links being signed and refuses marketing email. Staff can revoke investor links.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Exercised through badge, agenda, survey, exec and investor specs in apps/web/e2e and the member-card spec in apps/club/e2e; authz-page-guards.spec.ts keeps token-gated pages on a reviewed list. No dedicated unit spec confirmed.",
+      "external": [
+        "PORTAL_LINK_SIGNING_SECRET",
+        "APP_BASE_URL"
+      ],
+      "interface": "generateQrToken(), generatePersonalPortalToken(), signPortalUrl(url, token, opts), verifyPortalLink(...) returning valid, invalid or expired, portalLinkExpiry(), usableSigningSecret(value, env), signUnsubscribeToken/verifyUnsubscribeToken/unsubscribeUrl(personId), renderQrSvg(text).",
+      "parameterize": "One generic sign/verify pair with a purpose string baked into the MAC (domain separation) to replace the per-feature copies."
+    },
+    {
+      "id": "oidc-provider-club-sso",
+      "name": "Minimal OpenID Connect provider for cross-app single sign-on",
+      "category": "auth-identity",
+      "paths": [
+        "apps/web/lib/services/oidc-provider.ts",
+        "apps/web/app/api/oauth",
+        "apps/web/app/.well-known/openid-configuration",
+        "apps/club/src/lib/services/isw-os-oidc.ts"
+      ],
+      "summary": "The staff app acts as an OIDC provider (authorize, token, userinfo, discovery) so the member Club app can sign in against one identity store. Client id, secret and redirect URIs come from env.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "apps/club e2e club-identity.spec.ts and login.spec.ts cover the hand-off (names read, bodies not opened); ADR 0004 (club as a separate app). Not security reviewed by a third party.",
+      "external": [
+        "OIDC_CLUB_CLIENT_ID",
+        "OIDC_CLUB_CLIENT_SECRET",
+        "OIDC_CLUB_REDIRECT_URIS",
+        "CLUB_BASE_URL"
+      ],
+      "interface": "/api/oauth/authorize, /api/oauth/token, /api/oauth/userinfo, /.well-known/openid-configuration.",
+      "parameterize": "Multi-client registry from DB; PKCE required; key rotation; consider replacing with a maintained OIDC library for new apps."
+    },
+    {
+      "id": "config-rules-preflight-health",
+      "name": "One rules engine for boot log, /api/health and the launch preflight CLI",
+      "category": "devops-deploy",
+      "paths": [
+        "apps/web/lib/config/rules.ts",
+        "apps/web/lib/config/boot.ts",
+        "apps/web/lib/config/health.ts",
+        "apps/web/lib/config/base-url.ts",
+        "apps/web/lib/boot-warnings.ts",
+        "apps/web/app/api/health",
+        "apps/club/src/lib/config",
+        "scripts/launch-check.ts",
+        "docs/launch-config.md"
+      ],
+      "summary": "evaluateConfig(env, app) is a pure function returning PASS/WARN/FAIL results with an exact remediation. The same rules drive the [boot] log (SECURITY WARNING for the dangerous ones, never throws), GET /api/health (503 only when the DB does not answer; detail view needs x-internal-jobs-secret) and pnpm launch:check (flags --service, --env-file, --database-url, --no-db, --strict, --json; exit 1 on FAIL; read-only DB look at migrations, a real Super Admin, demo data, awards indexes and connection budget). Secrets are never printed. The strength rule: at least 32 characters and not a placeholder.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "config-launch.spec.ts (web and club), launch-check-script.spec.ts, health-endpoint.spec.ts, platform-boot.spec.ts; docs/launch-config.md (489 lines) lists every rule. rules.ts is 856 lines and the Club copy is byte-identical (enforced by hand).",
+      "external": [
+        "RAILWAY_ENVIRONMENT_NAME",
+        "every *_PROVIDER variable",
+        "INTERNAL_JOBS_SECRET",
+        "APP_BASE_URL",
+        "DATABASE_URL"
+      ],
+      "interface": "evaluateConfig(env, app) -> CheckResult[]; configProblems; boot logger; /api/health; CLI pnpm launch:check.",
+      "parameterize": "Turn the rule list into a registry of rule objects (variables, predicate, severity, remediation) that each Foundry module contributes; keep the engine and CLI generic."
+    },
+    {
+      "id": "sentry-scrub-and-security-headers",
+      "name": "Sentry init with PII scrubbing and a staged CSP and security-header set",
+      "category": "observability-security",
+      "paths": [
+        "apps/web/lib/config/sentry-scrub.ts",
+        "apps/web/instrumentation.ts",
+        "apps/web/sentry.client.config.ts",
+        "apps/web/sentry.server.config.ts",
+        "apps/web/sentry.edge.config.ts",
+        "apps/web/next.config.mjs",
+        "apps/club/next.config.mjs",
+        "apps/site/next.config.mjs"
+      ],
+      "summary": "The scrub function is applied in all six Sentry.init calls; 5% trace sampling by default; unset DSN is a no-op. next.config.mjs sets HSTS, nosniff, X-Frame-Options, Permissions-Policy (camera only on the scanner), COOP, enforced CSP for frame-ancestors, base-uri and object-src, and the full CSP as Report-Only with a documented path to a nonce plus strict-dynamic policy. X-Robots-Tag noindex on the console.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Documented in docs/launch-config.md and docs/runbook.md; headers evaluated at build time so env vars must exist at build. No dedicated spec confirmed; worker has no Sentry; no source maps uploaded.",
+      "external": [
+        "@sentry/nextjs ^10.75.0",
+        "SENTRY_DSN",
+        "NEXT_PUBLIC_SENTRY_DSN (baked at build)",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
+        "SENTRY_TRACES_SAMPLE_RATE"
+      ],
+      "interface": "sentry-scrub exports used by the three sentry.*.config files; next.config.mjs header builders.",
+      "parameterize": "Extract the header builder as a function with allow-lists (image hosts, connect hosts) as parameters; add the worker."
+    },
+    {
+      "id": "user-facing-server-action-errors",
+      "name": "withUserFacingErrors and the lint rule that enforces it",
+      "category": "forms-validation",
+      "paths": [
+        "packages/ui/src/lib/errors.ts",
+        "apps/web/lib/errors.ts",
+        "apps/web/lib/prisma-errors.ts",
+        "apps/web/eslint.config.mjs",
+        "packages/ui/eslint.config.mjs"
+      ],
+      "summary": "Next.js redacts thrown server-action messages in production. withUserFacingErrors copies display-safe messages into err.digest (prefix 'isw-msg:' plus base64url) and getErrorMessage/describeError read them back and sanitise zod and Prisma errors for people. An ESLint no-restricted-syntax rule makes every 'use server' export wrapped.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Enforced by the lint step in CI and verify-all.sh; no e2e spec catches a missing wrapper because next dev does not redact, which is why the lint rule exists.",
+      "external": [
+        "next",
+        "zod",
+        "@prisma/client error types"
+      ],
+      "interface": "withUserFacingErrors(action), getErrorMessage(err), describeError(err), UnauthorizedError.",
+      "parameterize": "Ship as a tiny Foundry package plus a shareable ESLint config."
+    },
+    {
+      "id": "email-resend-suppression-unsubscribe",
+      "name": "Email provider abstraction (Resend) with suppression and one-click unsubscribe",
+      "category": "messaging-notifications",
+      "paths": [
+        "apps/web/lib/comms/email.ts",
+        "apps/web/lib/comms/email-template.ts",
+        "apps/web/lib/comms/email-template-legal.ts",
+        "apps/web/lib/comms/unsubscribe.ts",
+        "apps/web/lib/comms/webhook-signatures.ts",
+        "apps/web/app/api/webhooks/email",
+        "apps/web/app/api/webhooks/unsubscribe",
+        "packages/db/src/email-send.ts",
+        "apps/web/components/admin/email-suppression-panel.tsx",
+        "apps/club/src/lib/comms",
+        "packages/db/prisma/schema.prisma (EmailSuppression)"
+      ],
+      "summary": "EMAIL_PROVIDER=dev|resend (dev outside production; unset in production fails closed). Resend client with 15 s timeout, one retry and Idempotency-Key; separate transactional and marketing sender identities; EmailSuppression (hard bounce stops everything except sign-in mail, spam complaint stops marketing only); signed webhook intake; List-Unsubscribe and one-click unsubscribe; HTML template renderer with plain-text fallback.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "consent-and-unsubscribe.spec.ts, webhook-signatures.spec.ts, club intake-consent-and-email.spec.ts; ADR 0002 and 0011 (consent); docs/runbook.md integration turn-on steps. Never sent through a real Resend account (no key yet).",
+      "external": [
+        "EMAIL_PROVIDER",
+        "RESEND_API_KEY",
+        "RESEND_WEBHOOK_SECRET",
+        "EMAIL_FROM_TRANSACTIONAL",
+        "EMAIL_FROM_MARKETING",
+        "SUPPORT_EMAIL",
+        "PORTAL_LINK_SIGNING_SECRET"
+      ],
+      "interface": "sendEmail(SendEmailInput) -> SendEmailResult in lib/comms/email.ts; renderEmailTemplate, htmlToPlainText; packages/db email-send.ts: emailProviderMode(), emailSuppressionReason(), pinSignInUrl(), signInConfirmUrl() (/login/confirm), storedEmailBody() which redacts sign-in links from the stored Message body; HARD_BOUNCE_REASON, SPAM_COMPLAINT_REASON.",
+      "parameterize": "Provider list (Resend, SES, Postmark) behind one interface; brand tokens in the template; sender identities from config."
+    },
+    {
+      "id": "consent-ledger",
+      "name": "Append-only consent ledger with a single rule function",
+      "category": "messaging-notifications",
+      "paths": [
+        "packages/db/src/consent.ts",
+        "apps/web/lib/consent.ts",
+        "apps/web/lib/comms/consent-contact.ts",
+        "apps/web/lib/queries/person-consent.ts",
+        "packages/db/prisma/schema.prisma (ConsentRecord)",
+        "docs/decisions/0011-whatsapp-session-replies.md"
+      ],
+      "summary": "ConsentRecord is append-only; changeConsent() is the one rule function. An opt-out is permanent until a fresh opt-in and a ticked website box can never undo a withdrawal. isConsentWithdrawnForContact is checked by the WhatsApp, email, sequence and automation senders. Purposes are an enum (service, marketing, and so on).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "consent-and-unsubscribe.spec.ts, shared-contact-consent.spec.ts, orders-consent-and-phone.spec.ts, club consent-withdrawal.spec.ts and intake-consent-and-email.spec.ts. Born from a bug where website form boxes overwrote consent and undid STOP.",
+      "external": [
+        "Prisma ConsentRecord, Person"
+      ],
+      "interface": "recordConsentRecord(input), changeConsent(input), changeConsentForContact(...), changeOwnConsent(...), isConsentWithdrawn(personId, purpose), isConsentWithdrawnForContact(...), withdrawnPersonIds(...), siblingPersonIds(...) (one phone or email shared by several people); an audit writer is injectable.",
+      "parameterize": "Purposes and channels as registries; contact resolution by email or phone configurable."
+    },
+    {
+      "id": "whatsapp-cloud-api-pipeline-inbox",
+      "name": "WhatsApp Cloud API template pipeline with caps, quiet hours and shared inbox",
+      "category": "messaging-notifications",
+      "paths": [
+        "packages/db/src/whatsapp-send.ts",
+        "apps/web/lib/comms/whatsapp.ts",
+        "apps/web/lib/comms/audience.ts",
+        "apps/web/lib/comms/roles.ts",
+        "apps/web/app/api/webhooks/whatsapp",
+        "apps/web/app/api/internal/flush-queued-whatsapp",
+        "apps/web/app/(dashboard)/comms",
+        "apps/web/components/comms",
+        "packages/db/prisma/schema.prisma (Message, Thread, MessageTemplate)"
+      ],
+      "summary": "One template pipeline: consent check, frequency caps (4 per 24 h and 2 per 7 d outside event windows) enforced under a Postgres advisory lock together with the Message reservation, quiet hours 21:00-08:00 in the edition timezone, queued messages expire after 24 h, 15 s provider timeout, positional Cloud API parameters. Session replies only inside the 24 h window, by a human, from the shared inbox. Signed webhook for delivery status and inbound.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "ADR 0002 and 0011 (session replies); specs on sequences and send-failure escalation; dev provider tested only. Never sent through Meta; templates are not yet approved.",
+      "external": [
+        "WHATSAPP_PROVIDER",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_WEBHOOK_VERIFY_TOKEN"
+      ],
+      "interface": "sendWhatsApp(SendWhatsAppInput) via lib/comms/whatsapp.ts over packages/db whatsapp-send.ts; FrequencyCapExceededError, WHATSAPP_DAILY_CAP 4, WHATSAPP_WEEKLY_CAP 2, WHATSAPP_QUEUE_EXPIRY_MS 24 h, isWhatsAppQuietHours(tz), quietHoursEnd(tz), isEventDay(edition, now), renderWhatsAppTemplate, templatePlaceholders, missingTemplateVariables, whatsappBodyParameters, whatsappProviderMode(); inbound webhook; inbox actions.",
+      "parameterize": "Caps and quiet hours as config; timezone from tenant; provider interface to allow other BSPs."
+    },
+    {
+      "id": "calling-exotel-twilio",
+      "name": "Click-to-call provider abstraction (Exotel, Twilio) with call log and guards",
+      "category": "messaging-notifications",
+      "paths": [
+        "apps/web/lib/comms/calling.ts",
+        "apps/web/lib/comms/call-guards.ts",
+        "apps/web/lib/services/calls.ts",
+        "apps/web/lib/actions/calls.ts",
+        "apps/web/app/api/webhooks/calls",
+        "packages/db/prisma/schema.prisma (CallLog)"
+      ],
+      "summary": "CALLING_PROVIDER=dev|exotel|twilio, call logging with webhook status updates, a callback token for Exotel, call guards, and notes that feed the call_notes_to_structure AI feature.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Dev provider only; the launch check adds an Exotel callback-token rule. No dedicated spec confirmed.",
+      "external": [
+        "CALLING_PROVIDER",
+        "EXOTEL_SID",
+        "EXOTEL_API_KEY",
+        "EXOTEL_API_TOKEN",
+        "EXOTEL_CALLER_ID",
+        "EXOTEL_WEBHOOK_TOKEN",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_CALLER_ID"
+      ],
+      "interface": "placeCall(personId, staffId), webhook handler, CallLog model.",
+      "parameterize": "Useful only for sales-heavy apps; keep as optional module."
+    },
+    {
+      "id": "wallet-passes-web-push",
+      "name": "Apple/Google wallet passes and Web Push built on Node crypto only",
+      "category": "messaging-notifications",
+      "paths": [
+        "packages/db/src/wallet",
+        "apps/club/src/lib/wallet",
+        "apps/club/e2e-wallet",
+        "apps/club/playwright.wallet.config.ts",
+        "docs/decisions/0012-club-member-card-wallet-passes.md",
+        "docs/club-member-card.md"
+      ],
+      "summary": "No SDKs: Apple .pkpass is a stored ZIP plus SHA-1 manifest plus a hand-written DER CMS signature verified with OpenSSL; Google Wallet is an RS256 save-link JWT; Web Push is RFC 8291 encryption plus VAPID verified against the RFC test vector; the Apple pass-changed push is an HTTP/2 push to APNs. Partner desks have no accounts: key hash stored, signed cookie bound to the hash, a replaced link revokes all sessions.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "club wallet Playwright project and member-card specs; RFC test vector and OpenSSL verification noted in ADR 0012. Nothing has been tried on a real phone.",
+      "external": [
+        "APPLE_WALLET_CERT",
+        "APPLE_WALLET_KEY",
+        "APPLE_WALLET_KEY_PASSPHRASE",
+        "APPLE_WALLET_WWDR_CERT",
+        "APPLE_WALLET_PASS_TYPE_ID",
+        "APPLE_WALLET_TEAM_ID",
+        "APPLE_WALLET_ORG_NAME",
+        "GOOGLE_WALLET_ISSUER_ID",
+        "GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL",
+        "GOOGLE_WALLET_PRIVATE_KEY",
+        "GOOGLE_WALLET_CLASS_SUFFIX",
+        "WEB_PUSH_VAPID_PUBLIC_KEY",
+        "WEB_PUSH_VAPID_PRIVATE_KEY",
+        "WEB_PUSH_SUBJECT"
+      ],
+      "interface": "buildPkpass(card), googleSaveLink(card), sendWebPush(subscription, payload), notify.ts, redemptions.ts, generate-vapid script.",
+      "parameterize": "Pass layout and colours as tokens; split the generic crypto (zip, cms, web-push, apns) from the membership card model."
+    },
+    {
+      "id": "payments-gateway-hosted-checkout",
+      "name": "Razorpay and Stripe hosted checkout with webhook as source of truth",
+      "category": "payments-billing",
+      "paths": [
+        "apps/web/lib/payments",
+        "apps/web/lib/services/order-payment.ts",
+        "apps/web/lib/services/ticket-holds.ts",
+        "apps/web/lib/services/invoice-lifecycle.ts",
+        "apps/web/lib/actions/payments-review.ts",
+        "apps/web/app/api/webhooks/payments",
+        "apps/web/app/api/internal/reconcile-payments",
+        "apps/club/src/lib/payment-gateways",
+        "apps/club/src/lib/services/club-checkout.ts",
+        "apps/web/e2e-gateway",
+        "packages/db/prisma/schema.prisma (Order, Payment, PaymentEvent)"
+      ],
+      "summary": "Raw fetch clients, no SDKs. PAYMENTS_PROVIDER=dev|razorpay|stripe|auto. Hosted checkout through Razorpay Payment Link or Stripe Checkout Session; the signed webhook is truth, never the browser redirect. confirmOrderPayment claims PENDING to PAID with a conditional update inside a transaction together with capacity; amount and currency must match; one gateway payment id can pay only one order; a durable POST_PAYMENT_PENDING/DONE marker makes follow-up recoverable; holds last 60 minutes and the gateway session 45; reconcile on read and by sweep; PaymentEvent NEEDS_REVIEW feeds a Finance review list; CHECKOUT_ALLOWED_RETURN_ORIGINS restricts return URLs.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "L",
+      "evidence": "payments-clients, payments-webhook, payments-recovery, payments-to-review, checkout, invoice-payment-race, registration-payment-status specs; mock gateway (apps/web/e2e-gateway/mock-gateway.ts) with orders-gateway and memberships-gateway specs; ADR 0011 (memberships verify payment with the gateway). Never run against real gateway accounts.",
+      "external": [
+        "PAYMENTS_PROVIDER",
+        "RAZORPAY_KEY_ID",
+        "RAZORPAY_KEY_SECRET",
+        "RAZORPAY_WEBHOOK_SECRET",
+        "RAZORPAY_API_BASE_URL",
+        "STRIPE_SECRET_KEY",
+        "STRIPE_WEBHOOK_SECRET",
+        "STRIPE_API_BASE_URL",
+        "CHECKOUT_ALLOWED_RETURN_ORIGINS"
+      ],
+      "interface": "resolvePaymentProvider(currency, env) -> { ok, provider } or a plain reason (the provider can be chosen per currency in auto mode); createHostedSession(gateway, input), fetchHostedSession, fetchGatewayPayment, classifyGatewayReference; createHeldOrder (ORDER_HOLD_MINUTES 60, GATEWAY_SESSION_MINUTES 45, MAX_OPEN_HOLDS_PER_BUYER 3); confirmOrderPayment(orderId, claim) -> ConfirmOutcome; announceOrderPaid; sendBadgesForOrder; return-urls validator.",
+      "parameterize": "Generic Order/Payment model with line items and capacity hooks; GST invoice rules moved out; one copy of the gateway clients shared by all apps; pluggable provider list."
+    },
+    {
+      "id": "money-minor-units-currency",
+      "name": "Money as integer minor units with per-currency totals and a disabled-currency list",
+      "category": "payments-billing",
+      "paths": [
+        "packages/metrics/src/money.ts",
+        "packages/ui/src/lib/format.ts",
+        "apps/web/lib/currency.ts",
+        "apps/web/lib/gst.ts",
+        "apps/web/lib/api/club-pricing.ts"
+      ],
+      "summary": "Rule: integer minor units plus ISO currency, never floats, and never a total across currencies (sumByCurrency returns one entry per currency, INR first). DISABLED_CURRENCIES switches a currency off for new records while keeping existing ones displayable; the matching HIDDEN_CURRENCIES list in the UI package must stay identical and a spec enforces that. gst.ts holds India GST maths (18 percent, export of service).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "club-currency.spec.ts, signing-invoice-currency.spec.ts, a spec that keeps the two disabled lists identical; PRD section 6 money rules.",
+      "external": [
+        "none beyond TypeScript"
+      ],
+      "interface": "sumByCurrency(items, currencyOf, minorOf), isCurrencyEnabled(code), currencyDisabledMessage(code), formatMoney.",
+      "parameterize": "Single source for the currency list shared by metrics and UI (the duplication is a known smell); tax logic as a plug-in per country."
+    },
+    {
+      "id": "jobs-registry-claims-internal-endpoints",
+      "name": "Job registry, claim-before-send locks and secret-guarded internal endpoints",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "apps/web/lib/services/job-runner.ts",
+        "apps/web/lib/services/job-claims.ts",
+        "apps/web/lib/services/job-route.ts",
+        "apps/web/lib/services/job-schedule.ts",
+        "apps/web/lib/services/job-constants.ts",
+        "apps/web/lib/api/internal-auth.ts",
+        "apps/web/app/api/internal",
+        "apps/web/app/(dashboard)/admin/operations",
+        "packages/db/prisma/schema.prisma (AuditLog rows with entityType ScheduledJob)"
+      ],
+      "summary": "Because there is deliberately no recurring scheduler (owner decision), jobs are a registry run from Admin > Operations or by POST /api/internal/<job> with an x-internal-jobs-secret header (constant-time compare; only failed attempts are rate limited) or a single tick endpoint with documented cadences. withClaim uses pg_try_advisory_xact_lock(hashtext(key)) for claim-before-send so concurrent runs do not double-send. Every run writes ScheduledJob audit rows (AuditLog entityType ScheduledJob; there is no separate model). 19 job routes exist (digests, reminders, reconcile payments, retry badges and webhooks, sequences, automations, sweeps).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Covered through the specs for each job (membership-aging, sequence-runner-rules, saved-view-digest-authz, system-health, seed-demo-data-guard); cadence table in docs/runbook.md. Many scheduled-job rows in the runbook were never wired to a real scheduler.",
+      "external": [
+        "INTERNAL_JOBS_SECRET",
+        "DIGEST_RECIPIENTS",
+        "Railway cron services or an external pinger (not configured)"
+      ],
+      "interface": "JobDefinition registry (listJobs, getJob, jobsMissingBehaviour), runJob(name, { via: console|http|tick, actorUserId }) -> JobRunOutcome, dueState(job, lastRunAt) with intervalMinutes, daytimeOnly and oncePerDay, lastRuns(), withClaim(key, fn) -> { claimed, value }, jobRoute(name) route wrapper, POST /api/internal/tick.",
+      "parameterize": "Swap the trigger (Railway cron, GitHub Actions cron, BullMQ repeatable) without touching job bodies; make cadence data."
+    },
+    {
+      "id": "sequences-drip-runner",
+      "name": "Sequence (drip) enrolment and runner",
+      "category": "messaging-notifications",
+      "paths": [
+        "apps/web/lib/services/sequence-runner.ts",
+        "apps/web/lib/actions/sequences.ts",
+        "apps/web/lib/queries/sequences.ts",
+        "apps/web/components/sequences",
+        "apps/web/app/api/internal/run-sequences",
+        "packages/db/prisma/schema.prisma (Sequence, SequenceEnrolment)"
+      ],
+      "summary": "Multi-step email or WhatsApp sequences with a unique enrolment index, step delays, consent and quiet-hour awareness, send-failure escalation to a task, and an admin UI. Runs only when the job is called.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "sequence-runner-rules, sequence-enrolment-hygiene and sequence-send-failure-escalation specs; ADR 0006 explains the no-queue boundary.",
+      "external": [
+        "INTERNAL_JOBS_SECRET"
+      ],
+      "interface": "enrol(personId, sequenceId), runDueSteps(now).",
+      "parameterize": "Trigger entity generic; steps as data; channel plug-ins."
+    },
+    {
+      "id": "automations-rule-engine",
+      "name": "Trigger-condition-action automations engine with a run log",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "apps/web/lib/automations/engine.ts",
+        "apps/web/lib/automations/task-owner.ts",
+        "apps/web/lib/services/automation-trigger.ts",
+        "apps/web/lib/actions/automations.ts",
+        "apps/web/components/automations",
+        "apps/web/app/api/internal/run-automations",
+        "apps/web/app/api/internal/fire-automation-trigger",
+        "packages/db/prisma/schema.prisma (AutomationRule, AutomationRun)"
+      ],
+      "summary": "1,224-line engine: rules fire from real call sites after the triggering write commits, run in after() so they never slow the user request, plus a date-offset and gate sweep. Actions: SEND_MESSAGE_TEMPLATE, CREATE_PLAYBOOK_TASK, ASSIGN, ESCALATE, WEBHOOK. evaluateAutomations never throws; one AutomationRun row per matching rule records why a rule did or did not fire.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "automations-engine, automations-actions and automation-rule-guardrails specs; ADR 0007 and 0006. Domain triggers are baked into the call sites.",
+      "external": [
+        "next/server after()",
+        "Prisma"
+      ],
+      "interface": "evaluateAutomations(triggerEvent, context), sweep(now), rule CRUD actions, AutomationRun log.",
+      "parameterize": "Trigger and action registries so each Foundry module registers its own; split the 1.2k-line file."
+    },
+    {
+      "id": "system-health-self-healing",
+      "name": "System health checks with safe lazy auto-repair",
+      "category": "observability-security",
+      "paths": [
+        "apps/web/lib/health",
+        "apps/web/lib/actions/system-health.ts",
+        "apps/web/app/(dashboard)/admin/health",
+        "apps/web/app/api/internal/health-report"
+      ],
+      "summary": "16 stuck-state checks (orders, billing, members, messaging, webhooks, automation, website), 6 safe auto-repairs, an atomic slot claim in WebsiteSetting ('health:auto-pass', 5-minute throttle), advisory-lock repairs and HEALTH_AUTO_HEAL. Replaces timers with a lazy in-request pass because no scheduler exists.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "system-health.spec.ts; section 'System health and self-healing' of docs/runbook.md; HEALTH_AUTO_HEAL is forced off in the e2e env so it does not repair rows other specs create on purpose.",
+      "external": [
+        "HEALTH_AUTO_HEAL"
+      ],
+      "interface": "runHealthChecks(), repair(checkId), lazy pass hook.",
+      "parameterize": "Check registry so each module contributes its own checks; the engine stays generic."
+    },
+    {
+      "id": "bullmq-worker-ai-queue",
+      "name": "BullMQ worker and fail-fast AI queue readiness",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "apps/worker/src",
+        "apps/worker/package.json",
+        "apps/web/lib/services/ai-run-queue.ts",
+        "docs/decisions/0006-background-jobs-deferred.md"
+      ],
+      "summary": "Separate Node worker (BullMQ plus ioredis, tsx) consuming the ai-runs queue with graceful shutdown (WORKER_SHUTDOWN_GRACE_MS 25000). The web side checks readiness with a roughly 2 s Redis probe for connected workers and waits ENQUEUE_WAIT_MS 5 s; a pending run is identified by latencyMs IS NULL; AI_RUN_STALL_MINUTES (15) marks stalled runs. The worker is NOT deployed in production, so every AI feature is a dead end live.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "ai-worker-queue, ai-queue-failfast and ai-worker-features specs; ADR 0006 (confirmed on 2026-09-17 that the worker was never deployed and every AI feature sat 'processing' forever).",
+      "external": [
+        "bullmq ^5.34.4",
+        "ioredis ^5.4.2",
+        "REDIS_URL",
+        "AI_RUN_QUEUE_NAME",
+        "WORKER_SHUTDOWN_GRACE_MS",
+        "AI_RUN_STALL_MINUTES"
+      ],
+      "interface": "enqueueAiRunJob(payload), aiQueueReadiness() (ready or not, with a message), AiQueueUnavailableError, AI_NOT_SET_UP_MESSAGE; worker src/index.ts, process-ai-run.ts and redis.ts.",
+      "parameterize": "Queue name, job processors registry; add Sentry and a health endpoint to the worker."
+    },
+    {
+      "id": "ai-feature-runner-guardrails",
+      "name": "runAiFeature: forced-tool structured output, zod validation, confidence gate, budgets and cost",
+      "category": "ai-llm",
+      "paths": [
+        "packages/ai/src/client.ts",
+        "packages/ai/src/index.ts",
+        "packages/ai/src/trigger-schema.ts",
+        "packages/ai/src/output-schemas.ts",
+        "packages/ai/src/features",
+        "packages/ai/prompts",
+        "packages/db/prisma/schema.prisma (AiRun, AiFeatureBudget)",
+        "apps/web/lib/ai-feature-labels.ts",
+        "apps/web/lib/ai-feature-roles.ts"
+      ],
+      "summary": "Single entry runAiFeature(): a forced emit_suggestion tool call returns JSON validated by zod (an AI_OUTPUT_SCHEMAS registry); any failure degrades to a confidence-0 'needs review' envelope; MIN_CONFIDENCE_THRESHOLD 0.6; per-feature monthly budget with an 80 percent warning email and auto-disable at 100 percent; cost from a prefix-matched price table (unknown models priced at the highest tier; fixed USD to INR 90); AiRun rows with status SUGGESTED/ACCEPTED/EDITED/REJECTED/AUTO_APPLIED; versioned prompt files; runAiSelfTest; AI_PROVIDER=dev|anthropic. 11 features A1-A11; Awards AI may flag but never scores; no customer-facing AI.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "ai-integrity-and-cost.spec.ts, ai-review-queue.spec.ts, ai-worker-features.spec.ts; prompt files are versioned. Never called with a real Anthropic key. 'claude-haiku-5' did not exist and a silent 404 degraded 7 of 11 features to needs-review; newer models reject forced tool_choice.",
+      "external": [
+        "@anthropic-ai/sdk ^0.125.0",
+        "ANTHROPIC_API_KEY",
+        "AI_PROVIDER",
+        "AI_MODEL_FULL",
+        "AI_MODEL_CHEAP",
+        "AI_TOOL_CHOICE",
+        "AI_REQUEST_TIMEOUT_MS"
+      ],
+      "interface": "runAiFeature<T>(RunAiFeatureInput<T>) -> AiFeatureRunResult; modelForFeature(key), priceForModel(model), estimateCostMinor(model, tokensIn, tokensOut), usesForcedToolChoice(model), buildMessageRequest(...), degrade(...) -> AiSuggestionEnvelope, AiFeatureDisabledError, aiRequestTimeoutMs(env), AI_FEATURE_KEYS, AiSuggestionEnvelope zod schema, DEFAULT_MONTHLY_BUDGET_MINOR, MIN_CONFIDENCE_THRESHOLD, BUDGET_WARNING_FRACTION 0.8; a test hook swaps the Anthropic client.",
+      "parameterize": "Feature registry fed by app modules; price table and FX from config; model ids from env; budget scope per tenant."
+    },
+    {
+      "id": "ai-review-queue-budget-ui",
+      "name": "AI run review queue, self-test and budget screens",
+      "category": "ai-llm",
+      "paths": [
+        "apps/web/app/(dashboard)/admin/ai-runs",
+        "apps/web/components/admin/ai-runs-client.tsx",
+        "apps/web/lib/actions/ai-runs.ts",
+        "apps/web/lib/queries/ai-runs.ts",
+        "apps/web/lib/actions/entity-resolution.ts"
+      ],
+      "summary": "Human-in-the-loop review of AI suggestions: accept, edit, reject; stalled-run display; per-feature budget and spend; self-test; role gating per feature. Pairs with the runner.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "ai-review-queue.spec.ts, ai-queue-failfast.spec.ts; docs/runbook.md AI section.",
+      "external": [
+        "Prisma AiRun, AiFeatureBudget"
+      ],
+      "interface": "Server actions acceptRun, editRun, rejectRun; page /admin/ai-runs.",
+      "parameterize": "Generic entity apply hooks per feature (what accepting does)."
+    },
+    {
+      "id": "explainable-learning",
+      "name": "Explainable learning from the app's own data (default off)",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/web/lib/learning",
+        "apps/web/lib/actions/learning.ts",
+        "apps/web/app/(dashboard)/admin/learning",
+        "docs/decisions/0013-explainable-learning-from-our-own-data.md"
+      ],
+      "summary": "Fits deal-stage chances and lead-score lift from the app's own history, blended n/(n+10), clamped to +/-15 and +/-10 points with minimum sample sizes (20, 30, 10), shows a preview and an explanation, default off, with LEARNING_AUTO_REFRESH and a daily lazy refresh.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "learning.spec.ts and learning-library.spec.ts (pure-logic specs live in the e2e folder); ADR 0013.",
+      "external": [
+        "LEARNING_AUTO_REFRESH"
+      ],
+      "interface": "refreshModel(), describeModel(), applyBlend(prior, stats).",
+      "parameterize": "Only the shrinkage-and-clamp pattern is reusable; model inputs are domain specific."
+    },
+    {
+      "id": "pdf-chromium-share-cards",
+      "name": "PDF and PNG share cards from print-styled pages via headless Chromium",
+      "category": "documents-pdf-export",
+      "paths": [
+        "apps/web/lib/reports/chromium.ts",
+        "apps/web/lib/reports/pdf-fallback.ts",
+        "apps/web/lib/reports/pdf-limits.ts",
+        "apps/web/lib/reports/pdf-route.ts",
+        "apps/web/lib/reports/pdf-session.ts",
+        "apps/web/app/api/reports",
+        "apps/web/app/api/social-card",
+        "docs/decisions/0005-pdf-and-image-rendering-via-headless-chromium.md"
+      ],
+      "summary": "Reports are normal Next pages with print CSS; playwright-core renders them to PDF or PNG. RenderSlots semaphore caps concurrent Chromium (REPORT_PDF_MAX_CONCURRENT 1-8, default 2, waits 15 s then 429 with Retry-After, max 6 queued), per-person quota (30 per 10 minutes, a sponsor contact 5), a short-lived session for the headless browser, and a 'print-ready page' fallback when Chromium is missing.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "report-pdf.spec.ts tests the limit rules directly (the limits file is free of server-only imports); ADR 0005; docs/runbook.md 'PDF in production'.",
+      "external": [
+        "playwright-core",
+        "REPORT_PDF_MAX_CONCURRENT",
+        "CHROMIUM_EXECUTABLE_PATH",
+        "APP_BASE_URL"
+      ],
+      "interface": "pdfRoute(handler, { path, filename }), RenderSlots.acquire(), reportRenderOrigin(), fallback response.",
+      "parameterize": "Provide a Dockerfile layer with Chromium; swap the session mechanism; template names as config."
+    },
+    {
+      "id": "object-storage-uploads",
+      "name": "S3-compatible object storage (R2 or S3) with hand-signed client and upload route",
+      "category": "storage-media",
+      "paths": [
+        "apps/web/lib/storage.ts",
+        "apps/web/lib/storage-s3.ts",
+        "apps/web/lib/uploads/upload-file.ts",
+        "apps/web/app/api/uploads",
+        "docs/runbook.md (File storage)"
+      ],
+      "summary": "STORAGE_PROVIDER=dev|r2|s3. The S3-compatible client is hand-signed (checked against AWS published examples) so no SDK is needed at runtime. Keys are '<uuid>.<ext>' only; allowed types png, jpeg, webp and pdf; stored URL is the bucket or CDN public URL and the app never proxies media; the dev disk provider is refused on Railway; STORAGE_KEY_PREFIX separates environments; deleteObject reports deleted, nothing_to_delete or failed.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "object-storage.spec.ts; runbook and launch-config document bucket CORS and public base URL.",
+      "external": [
+        "STORAGE_PROVIDER",
+        "STORAGE_KEY_PREFIX",
+        "R2_ACCOUNT_ID",
+        "R2_ACCESS_KEY_ID",
+        "R2_SECRET_ACCESS_KEY",
+        "R2_BUCKET",
+        "R2_UPLOADS_BUCKET",
+        "R2_ENDPOINT",
+        "R2_PUBLIC_BASE_URL",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+        "S3_BUCKET",
+        "S3_ENDPOINT",
+        "S3_REGION",
+        "S3_FORCE_PATH_STYLE",
+        "S3_PUBLIC_BASE_URL"
+      ],
+      "interface": "saveUpload({ buffer, mimeType }) -> { key, url, provider }, deleteStoredUpload(url) -> deleted | nothing_to_delete | failed, readDevUpload(key), resolveStorageProvider(env), resolveS3Config(provider, env), signAwsV4(input), putObject(...), publicObjectUrl(cfg, key), objectKeyFromPublicUrl; POST /api/uploads; GET /api/uploads/[key] serves dev files only.",
+      "parameterize": "Allowed mime list and size limits as config; add signed private URLs for non-public files."
+    },
+    {
+      "id": "db-backup-script",
+      "name": "Nightly pg_dump to S3-compatible storage script",
+      "category": "devops-deploy",
+      "paths": [
+        "packages/db/scripts/nightly-backup.mjs",
+        "docs/runbook.md (Backups and restore test)"
+      ],
+      "summary": "pg_dump piped through gzip and uploaded to an S3-compatible bucket with @aws-sdk/client-s3, with a documented restore test. It is not scheduled anywhere yet.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Documented restore steps in docs/runbook.md; no spec; not on a schedule (Railway cron not configured).",
+      "external": [
+        "@aws-sdk/client-s3",
+        "pg_dump binary",
+        "DATABASE_URL",
+        "BACKUP_DIR",
+        "S3_* or R2_* bucket variables"
+      ],
+      "interface": "node packages/db/scripts/nightly-backup.mjs.",
+      "parameterize": "Retention, prefix and bucket from config; add a verify-by-restore job."
+    },
+    {
+      "id": "db-migration-guard-launch-reset",
+      "name": "Guarded migration deploy, production-seed guards and launch reset",
+      "category": "database-data",
+      "paths": [
+        "packages/db/scripts/guarded-deploy.mjs",
+        "packages/db/prisma/migrations",
+        "packages/db/prisma/seed.ts",
+        "scripts/launch-reset.ts",
+        "apps/web/app/api/internal/seed-demo-data"
+      ],
+      "summary": "pnpm db:deploy scans only PENDING migrations (compared to _prisma_migrations) for DROP TABLE, DROP COLUMN, DROP DATABASE, DROP SCHEMA, TRUNCATE and DELETE FROM and blocks unless ALLOW_DESTRUCTIVE_MIGRATION=true; it fails closed when history cannot be read; comments are stripped before scanning; --check reports only. launch-reset removes demo data (dry run by default, --confirm --expect-host, one transaction, one LAUNCH_RESET audit row). Seeding and /api/internal/seed-demo-data answer 404 or refuse in production unless ALLOW_DEMO_SEED=true.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "guarded-deploy.spec.ts, seed-production-guard.spec.ts, seed-demo-data-guard.spec.ts, launch-check-script.spec.ts; the guard bug (blocking all later deploys after one applied destructive migration) is fixed and documented.",
+      "external": [
+        "prisma migrate deploy",
+        "ALLOW_DESTRUCTIVE_MIGRATION",
+        "ALLOW_DEMO_SEED",
+        "DATABASE_URL",
+        "SHADOW_DATABASE_URL"
+      ],
+      "interface": "node scripts/guarded-deploy.mjs [--check]; pnpm launch:reset [--confirm --expect-host=...].",
+      "parameterize": "Entity list in launch-reset becomes a registry of 'demo data owners'; patterns list configurable."
+    },
+    {
+      "id": "db-client-pool-search-helpers",
+      "name": "Prisma client singleton, bounded pool and case-insensitive helpers",
+      "category": "database-data",
+      "paths": [
+        "packages/db/src/client.ts",
+        "packages/db/src/pool.ts",
+        "packages/db/src/insensitive.ts",
+        "packages/db/src/index.ts",
+        "packages/db/package.json"
+      ],
+      "summary": "Singleton Prisma client on globalThis, DATABASE_POOL_SIZE and DATABASE_POOL_TIMEOUT (default 10 connections and 20 s wait in production), a documented connection budget (replicas times pool against max_connections), and case-insensitive match helpers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Launch check reads the connection budget; Prisma default pool is CPUs x 2 + 1 per process and sees the host CPU count in containers, which is why it is bounded.",
+      "external": [
+        "@prisma/client ^6.5.0",
+        "DATABASE_URL",
+        "DATABASE_POOL_SIZE",
+        "DATABASE_POOL_TIMEOUT"
+      ],
+      "interface": "prisma (singleton), withPoolParams(url), insensitive(field, value).",
+      "parameterize": "None beyond naming."
+    },
+    {
+      "id": "dpdp-erasure-workflow",
+      "name": "DPDP/GDPR erasure workflow (anonymise, not delete)",
+      "category": "observability-security",
+      "paths": [
+        "apps/web/lib/actions/data-protection.ts",
+        "packages/db/src/data-protection.ts",
+        "apps/web/lib/queries/data-protection.ts",
+        "apps/web/app/(dashboard)/admin/data-requests",
+        "apps/web/components/admin/data-requests-queue.tsx",
+        "apps/club/src/lib/actions",
+        "packages/db/prisma/schema.prisma (DataDeletionRequest)"
+      ],
+      "summary": "Request intake from the member app and the website, a staff queue, anonymisation of personal fields across entities while keeping finance and audit rows, scrubbing of audit snapshots, and a record of what was erased versus kept (documented in the runbook). 1,200-line action file.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "erasure-completeness.spec.ts and club request-data-deletion.spec.ts; runbook section on DPDP erasure; PRD section 14.",
+      "external": [
+        "GRIEVANCE_OFFICER_NAME",
+        "GRIEVANCE_OFFICER_EMAIL",
+        "LEGAL_ENTITY_NAME"
+      ],
+      "interface": "requestErasure(personId), reviewRequest, executeErasure(requestId), erasure completeness check.",
+      "parameterize": "Registry where each module declares which of its columns hold personal data and how to anonymise them."
+    },
+    {
+      "id": "metrics-semantic-layer",
+      "name": "Semantic metrics layer with memoised queries and documented formulas",
+      "category": "analytics-reporting",
+      "paths": [
+        "packages/metrics/src",
+        "apps/web/lib/queries/leadership.ts",
+        "apps/web/app/(dashboard)/leadership",
+        "apps/web/lib/api/public-metrics.ts"
+      ],
+      "summary": "Rule: no ad-hoc SQL in components; each metric is defined once with a description, formula and caveats. createQueryMemo shares identical sub-queries across a registry pass. Edition, club (lifecycle, usage, cohort), leadership, analytics, data-quality, gate-health and lead-score metrics, plus a public allowlist.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "club-card-analytics.spec.ts, leadership and analytics specs; 5.4k lines; PRD section 10.",
+      "external": [
+        "@isw/db"
+      ],
+      "interface": "Metric result type with label, unit, value, notCaptured, asOf, definition, formula, source and caveats (types.ts); createQueryMemo()/noMemo (memo.ts); sumByCurrency and currency helpers (money.ts); edition, gate-health, analytics, club-lifecycle, club-metrics, club-usage, data-quality, lead-score and leadership metric functions.",
+      "parameterize": "Move generic types, memo and money to a base package; per-app metrics register themselves."
+    },
+    {
+      "id": "site-sync-change-stamps",
+      "name": "Change-stamp sync between the console and the public website",
+      "category": "realtime-sync",
+      "paths": [
+        "apps/web/lib/site-sync.ts",
+        "apps/web/lib/site-sync-tags.ts",
+        "apps/web/lib/website-content.ts",
+        "apps/web/app/api/public/v1",
+        "apps/site/e2e/sync.spec.ts"
+      ],
+      "summary": "Each content kind writes a change stamp (WebsiteSetting key sync:<kind>); the site calls a cheap /sync endpoint, revalidates tagged caches only when stamps move, and the console can ping SITE_REVALIDATE_URL. Avoids websockets and timers.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "apps/site e2e sync.spec.ts against a mock API; runbook 'Public website and API connection'.",
+      "external": [
+        "SITE_REVALIDATE_URL",
+        "SITE_REVALIDATE_SECRET",
+        "SITE_URL",
+        "SITE_BASE_URL"
+      ],
+      "interface": "bumpSyncStamp(kind), GET /api/public/v1/sync, revalidate tags.",
+      "parameterize": "Kinds as registry."
+    },
+    {
+      "id": "saved-views-exports-digests",
+      "name": "Saved views, CSV export and scheduled email digests",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/web/lib/actions/saved-views.ts",
+        "apps/web/lib/queries/saved-views.ts",
+        "apps/web/lib/services/saved-view-digests.ts",
+        "apps/web/lib/services/exports.ts",
+        "apps/web/lib/csv.ts",
+        "apps/web/lib/services/daily-digest.ts",
+        "apps/web/lib/services/weekly-digest.ts",
+        "apps/web/app/api/internal/send-saved-view-digests",
+        "packages/db/prisma/schema.prisma (SavedView)"
+      ],
+      "summary": "Users save filters as views, export to CSV, and subscribe to emailed digests. Authorization is re-checked for the recipient at send time. Daily and weekly digests share the same job pattern.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "saved-view-digest-authz.spec.ts, finance-today-export.spec.ts.",
+      "external": [
+        "DIGEST_RECIPIENTS"
+      ],
+      "interface": "saveView, runSavedViewDigests(now), exportCsv(entity, filters).",
+      "parameterize": "View schema per entity from a registry; CSV column sets as data."
+    },
+    {
+      "id": "command-palette-search",
+      "name": "Command palette with a role-filtered search endpoint",
+      "category": "search-filtering",
+      "paths": [
+        "apps/web/app/api/search",
+        "apps/web/components/shell/command-palette-provider.tsx",
+        "packages/ui/src/components/command-palette.tsx",
+        "apps/web/lib/nav-config.ts"
+      ],
+      "summary": "cmdk-based palette backed by /api/search that only returns entities the caller may see, plus navigation commands from nav-config.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "search-access.spec.ts.",
+      "external": [
+        "cmdk ^1.0.4"
+      ],
+      "interface": "CommandPaletteProvider, /api/search?q=.",
+      "parameterize": "Searchable entity registry."
+    },
+    {
+      "id": "admin-operations-console",
+      "name": "Admin console pages (users, audit, operations, health, AI runs, webhooks, data requests, seasons)",
+      "category": "admin-console",
+      "paths": [
+        "apps/web/app/(dashboard)/admin",
+        "apps/web/components/admin",
+        "apps/web/lib/actions/admin-ops.ts",
+        "apps/web/lib/actions/operations.ts",
+        "apps/web/lib/getting-started.ts"
+      ],
+      "summary": "Reference admin surface: role management, job runner, system health, AI review, webhooks, API keys, email suppression, data requests, season and venue management, format templates, getting-started checklist.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "L",
+      "evidence": "Many admin specs (admin-grant-booth-staff, admin-super-admin-guards, system-health, ai-review-queue, webhook-delivery); runbook documents each screen.",
+      "external": [
+        "@isw/ui components"
+      ],
+      "interface": "Next App Router pages under /admin guarded by requireRole(SUPER_ADMIN or specific roles).",
+      "parameterize": "Each Foundry module contributes its admin panel; shell supplies layout."
+    },
+    {
+      "id": "app-shell-nav-layout",
+      "name": "Dashboard shell: sidebar, topbar, role-aware nav, skeletons and error pages",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/web/components/shell",
+        "apps/web/lib/nav-config.ts",
+        "apps/web/app/(dashboard)/layout.tsx",
+        "apps/web/app/error.tsx",
+        "apps/web/app/global-error.tsx",
+        "apps/web/app/forbidden.tsx",
+        "apps/web/app/not-found.tsx",
+        "apps/web/app/(dashboard)/loading.tsx"
+      ],
+      "summary": "Shell chrome with role-filtered nav config, command palette hook, edition-not-found state, page skeletons and the forbidden, error and not-found pages.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used by every console page; a11y Playwright project covers key pages. Design details belong to the design lens.",
+      "external": [
+        "lucide-react",
+        "@isw/ui"
+      ],
+      "interface": "ShellChrome, Sidebar, Topbar, NAV_CONFIG with required roles per item.",
+      "parameterize": "Nav items from module manifests."
+    },
+    {
+      "id": "offline-door-scanner",
+      "name": "Offline-tolerant QR door scanner with atomic check-in",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "apps/web/app/(dashboard)/delegates/scanner",
+        "apps/web/app/api/delegates/checkin",
+        "apps/web/lib/services/check-in.ts",
+        "apps/web/lib/scan-time.ts",
+        "apps/web/public/sw.js",
+        "apps/web/public/scanner-decoder",
+        "apps/web/app/(dashboard)/booth"
+      ],
+      "summary": "Camera scanner that works on a flaky venue network: roster download, IndexedDB queue, 10 s timeout and retry, 'Needs attention' list, scans timestamped at scan time, DUPLICATE and TICKET_VOID answers, atomic check-in with capacity locking, attendance locked after the +3 gate with a Super Admin override that needs a reason. Self-hosted WASM barcode decoder (barcode-detector) with CDN fallback. Booth lead scan reuses it.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "check-in.spec.ts, scanner-camera.spec.ts, booth-scanner.spec.ts; PRD AC3.x criteria.",
+      "external": [
+        "barcode-detector ^3.2.2",
+        "service worker public/sw.js",
+        "Permissions-Policy camera"
+      ],
+      "interface": "POST /api/delegates/checkin returning SUCCESS/DUPLICATE/TICKET_VOID/NOT_FOUND/LOCKED/ERROR; scanner client with queue.",
+      "parameterize": "Entity (ticket, member) and lock rules as hooks."
+    },
+    {
+      "id": "public-website-app",
+      "name": "Public marketing site app that reads the platform API (no DB)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src",
+        "apps/site/app",
+        "apps/site/e2e",
+        "apps/site/e2e/mock-api",
+        "apps/site/scripts",
+        "apps/site/README.md"
+      ],
+      "summary": "Separate Next app with no database: zod-typed client over the public read API (ISR and tags), signed write client for forms, a mock ISW API for e2e and local dev, llms.txt, calendar and share-card helpers. Content pages and a government schemes dataset are domain content.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "11 e2e specs including a11y, sync, writes, backend-content and contact-form against the mock API; README.",
+      "external": [
+        "ISW_API_URL",
+        "ISW_API_KEY",
+        "ISW_API_HMAC_SECRET",
+        "ISW_PUBLIC_READ_KEY",
+        "SITE_REVALIDATE_SECRET"
+      ],
+      "interface": "isw-api.ts typed fetchers, isw-write.ts signed writers, dev-mock script.",
+      "parameterize": "API base and typed schemas generated from the platform's OpenAPI or zod."
+    },
+    {
+      "id": "club-membership-app",
+      "name": "Member app: join, renew, card, partner desk, offers (membership subscription pattern)",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/club/app",
+        "apps/club/src",
+        "apps/club/e2e",
+        "apps/web/app/(dashboard)/club",
+        "apps/web/components/club",
+        "apps/web/lib/api/membership-payment.ts",
+        "apps/web/lib/services/membership-aging.ts",
+        "apps/web/lib/services/renewal-reminders.ts"
+      ],
+      "summary": "Separate app (ADR 0004) for paid memberships: tiers and pricing, join and renew flows with gateway verification, append-only MembershipEvent, member card with wallet passes, partner desk without accounts, offers and redemptions, notification centre, directory opt-in, legal pages, data deletion request.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "16 apps/club e2e specs plus gateway, signin, wallet and prod projects; docs/club-member-card.md.",
+      "external": [
+        "CLUB_BASE_URL",
+        "NEXT_PUBLIC_CLUB_URL",
+        "OIDC_CLUB_*",
+        "payment gateway and wallet variables"
+      ],
+      "interface": "Routes under apps/club/app; membership API on the web app.",
+      "parameterize": "Tier model and benefit types as data; only the subscription-plus-card skeleton is generic."
+    },
+    {
+      "id": "playbook-gates-workflow",
+      "name": "Gated playbook tasks with waivers, escalation and lifecycle rules",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/lib/gates.ts",
+        "apps/web/lib/edition-lifecycle-rules.ts",
+        "apps/web/lib/format-templates.ts",
+        "apps/web/app/(dashboard)/editions",
+        "apps/web/app/api/internal/escalate-overdue-tasks"
+      ],
+      "summary": "30-day city playbook of tasks with gates, waivers, owners by role and T+1/T+3/T+5 escalation; edition lifecycle ANNOUNCE/SELL/LIVE/ARCHIVE; clone from format templates. The gate-with-waiver pattern is reusable; the content is event specific.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "edition-confirm-gates.spec.ts, edition-gates-and-edit.spec.ts, edition-lifecycle-rules.spec.ts; PRD section 7.",
+      "external": [
+        "Prisma PlaybookTask, Edition, FormatTemplate"
+      ],
+      "interface": "gate evaluation functions, template clone action.",
+      "parameterize": "Generic 'checklist with gates and waivers' module for any project-management-style app."
+    },
+    {
+      "id": "awards-jury-audit-pack",
+      "name": "Awards nominations, jury scoring (append-only) and audit pack",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/app/(dashboard)/awards",
+        "apps/web/app/api/awards",
+        "apps/web/lib/actions/awards.ts",
+        "apps/web/lib/queries/awards.ts",
+        "apps/web/lib/awards-shared.ts",
+        "apps/web/lib/services/jury-people.ts",
+        "apps/web/lib/services/nomination-billing.ts"
+      ],
+      "summary": "Nominations, conflict-of-interest, append-only JuryScore, AI integrity check that may only flag, a printable audit pack, unique-index integrity guards. The append-only review-panel pattern generalises to grant or hackathon judging.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "jury-scoring.spec.ts, awards-scoring-lock.spec.ts, awards-integrity.spec.ts; the preflight checks the awards integrity indexes.",
+      "external": [
+        "Prisma Nomination, JuryScore"
+      ],
+      "interface": "Server actions and pages under /awards.",
+      "parameterize": "Rubric as data; panel and round model generic."
+    },
+    {
+      "id": "sponsorship-crm-finance",
+      "name": "Sponsorship deals, deliverables, invoices, budget and vendor payments",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/app/(dashboard)/sponsorship",
+        "apps/web/app/(dashboard)/finance",
+        "apps/web/app/(dashboard)/vendors",
+        "apps/web/lib/actions/deals.ts",
+        "apps/web/lib/actions/finance.ts",
+        "apps/web/lib/actions/invoices.ts",
+        "apps/web/lib/actions/vendors.ts",
+        "apps/web/lib/services/deal-routing.ts",
+        "apps/web/lib/services/budget-costs.ts",
+        "apps/web/lib/services/invoice-overdue.ts",
+        "docs/decisions/0010-finance-corrections-and-cost-derivation.md"
+      ],
+      "summary": "Deal pipeline with stages and tiers, deliverables, 40/40/20 invoice schedule with 18 percent GST and export of service, reversal rows instead of edits, WRITTEN_OFF, budget lines with a higher-of derivation, vendor bills and payments, sponsor reports and renewals.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "Many specs: deal-edit-and-value-guard, sponsorship-deal-signing, invoice-payment-race, vendor-bill-payment, vendor-payment-reversal; ADR 0010 and 0011.",
+      "external": [
+        "Prisma Deal, DealStageHistory, Deliverable, Invoice, Payment, BudgetLine, PurchaseOrder, VendorBill, VendorPayment, RateCard"
+      ],
+      "interface": "Server actions and pages under /sponsorship, /finance, /vendors.",
+      "parameterize": "Reversal-row and append-only corrections pattern is reusable; pipeline stages and tiers are data."
+    },
+    {
+      "id": "fund-connect-matching",
+      "name": "Investor-startup slot booking and AI matching",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/app/(dashboard)/fund-connect",
+        "apps/web/lib/services/fund-connect-slots.ts",
+        "apps/web/lib/services/fund-connect-meetings.ts",
+        "apps/web/lib/services/fund-connect-followups.ts",
+        "apps/web/lib/services/fundconnect-nudges.ts",
+        "apps/web/app/investor",
+        "packages/ai/prompts/fund-connect-matching.ts"
+      ],
+      "summary": "Investor availability slots, AI-suggested matches, meetings, +90/+180-day outcome follow-ups with one-tap signed links and nudges. Domain specific.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 1,
+      "effort": "L",
+      "evidence": "fund-connect-board, fund-connect-followup-backlog, fund-connect-investor-page, fund-connect-meeting-request, fundconnect-nudge-window and investor-minimum-gate specs; the investor portal is token gated.",
+      "external": [
+        "Prisma InvestorProfile, FundConnectSlot, FundConnectMeeting, PitchApplication"
+      ],
+      "interface": "Pages and services as listed.",
+      "parameterize": "Generic 'scheduling two-sided matches' only if another app needs it."
+    },
+    {
+      "id": "staff-guide-generator",
+      "name": "In-app staff guide with Playwright-refreshed screenshots",
+      "category": "other",
+      "paths": [
+        "apps/web/lib/guide",
+        "apps/web/app/(dashboard)/guide",
+        "apps/web/playwright.guide.config.ts",
+        "apps/web/e2e-guide",
+        "apps/web/public/guide"
+      ],
+      "summary": "Guide content as typed TypeScript modules with screenshots regenerated by a dedicated Playwright config, so documentation can be refreshed from the running app.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "staff-guide.spec.ts; known gap: some copy overpromises ('Mark sent' only changes status; 'retried automatically' only when someone runs the job).",
+      "external": [
+        "@playwright/test"
+      ],
+      "interface": "guide content types, screenshot task.",
+      "parameterize": "Guide topics as module manifests."
+    },
+    {
+      "id": "playwright-e2e-harness",
+      "name": "Playwright e2e harness on a real Postgres with reseeding and many project configs",
+      "category": "testing-qa",
+      "paths": [
+        "apps/web/playwright.config.ts",
+        "apps/web/playwright.a11y.config.ts",
+        "apps/web/playwright.gateway.config.ts",
+        "apps/web/playwright.prod.config.ts",
+        "apps/web/playwright.signin.config.ts",
+        "apps/web/playwright.webhooks.config.ts",
+        "apps/web/e2e/global-setup.ts",
+        "apps/web/e2e/env.ts",
+        "apps/web/e2e/helpers",
+        "apps/web/e2e-gateway/mock-gateway.ts",
+        "apps/club/playwright.config.ts",
+        "apps/site/playwright.config.ts",
+        "scripts/e2e-db.sh"
+      ],
+      "summary": "All tests are Playwright against a real next dev (or next start for the prod suites) and Postgres 16. globalSetup reseeds through the same pnpm seed command a human runs and creates a fixed e2e ApiKey; env.ts holds dev-only defaults for every provider and secret (all providers dev). Single worker, no parallelism by design. Extra configs: axe WCAG 2.1 AA, mock Razorpay and Stripe gateway, sign-in, webhooks, production build, wallet, guide. e2e-db.sh creates a per-package database; E2E_PORT and E2E_DATABASE_URL allow parallel worktrees. 219 spec files and about 1,070 test blocks; pure-logic specs live here too (no unit runner).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Runs in CI and scripts/verify-all.sh; PRD named critical paths (check-in, checkout, jury, badge delivery) are covered.",
+      "external": [
+        "@playwright/test ^1.49.1",
+        "@axe-core/playwright ^4.13.0",
+        "E2E_PORT",
+        "E2E_DATABASE_URL",
+        "E2E_SERVER_TIMEOUT",
+        "Postgres 16"
+      ],
+      "interface": "pnpm --filter @isw/web exec playwright test [--config ...]; scripts/e2e-db.sh <name>.",
+      "parameterize": "Template env.ts, global-setup, helpers (login, crypto, throwaway-db) and gateway mocks for any new app."
+    },
+    {
+      "id": "local-verify-all-gate",
+      "name": "verify-all.sh sharded local release gate",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/verify-all.sh",
+        "scripts/e2e-db.sh"
+      ],
+      "summary": "Runs typecheck, lint, three builds, the default web suite in six shards, a11y, gateway, signin, webhooks, prod, club and site steps sequentially, never stopping at the first failure, with one rerun of failures using --last-failed and a status.txt of PASS, PASS-ON-RERUN or FAIL per step.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Documented as the real gate because CI never ran (GitHub Actions billing blocked it).",
+      "external": [
+        "bash",
+        "local Postgres role able to create databases"
+      ],
+      "interface": "scripts/verify-all.sh [outdir] [step ...].",
+      "parameterize": "Step list generated from workspace configs."
+    },
+    {
+      "id": "ci-github-actions",
+      "name": "GitHub Actions pipeline (lint, typecheck, e2e matrix, build, audit)",
+      "category": "devops-deploy",
+      "paths": [
+        ".github/workflows/ci.yml"
+      ],
+      "summary": "Jobs: lint-and-typecheck, e2e-web, e2e-club, a11y-web, build (production builds of web, club and site plus worker typecheck), e2e-extra (matrix of 8), e2e-site and a non-blocking pnpm audit --prod --audit-level=high. Postgres service container, Node 22, all providers on dev so no real credentials are needed.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Never actually ran (billing blocked); no check ever gated a merge. Treat as an unverified template.",
+      "external": [
+        "GitHub Actions",
+        "postgres service image",
+        "throwaway CI-only DB and auth placeholders (kind only)"
+      ],
+      "interface": "workflow file.",
+      "parameterize": "Matrix from workspace list; cache keys; env block from a shared template."
+    },
+    {
+      "id": "railway-deploy-runbook",
+      "name": "Railway deploy, rollback, key rotation and event-day runbook for a non-technical owner",
+      "category": "devops-deploy",
+      "paths": [
+        "docs/runbook.md",
+        "docs/launch-config.md",
+        "docs/launch-checklist.md",
+        "docs/launch-remaining-work.md"
+      ],
+      "summary": "1,196-line runbook (local trial, deploy and rollback, env vars, integration turn-on steps, roles and expiry, migrations, backups, event-day scale and incident handling, key rotation table, jobs table, health, learning, erasure, legal pages, storage, PDF, public API, consent, member card), plus a launch config reference, a launch checklist and a remaining-work log. No railway.json or Dockerfile is committed on purpose: all service config lives in the dashboard.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Authored alongside the launch-hardening packages and used as the owner's operating guide; the lessons in it come from real incidents.",
+      "external": [
+        "Railway services web, club, worker, site, Postgres, Redis",
+        "RAILWAY_ENVIRONMENT_NAME"
+      ],
+      "interface": "Markdown documents.",
+      "parameterize": "Template with app-specific sections generated from module manifests."
+    },
+    {
+      "id": "monorepo-pnpm-ts-shell",
+      "name": "pnpm workspace, strict TypeScript and shared lint config",
+      "category": "devops-deploy",
+      "paths": [
+        "package.json",
+        "pnpm-workspace.yaml",
+        "tsconfig.base.json",
+        ".npmrc",
+        ".nvmrc",
+        ".editorconfig",
+        "apps/web/eslint.config.mjs",
+        "packages/ui/eslint.config.mjs"
+      ],
+      "summary": "pnpm 10 workspaces (apps/*, packages/*), Node 22, TypeScript strict with noUncheckedIndexedAccess and Bundler resolution, shamefully-hoist for Prisma, root scripts for launch:check, launch:reset, db:deploy, postinstall prisma generate, ESLint 9 flat configs, and the no-restricted-syntax rule for server actions.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by all 8 workspaces daily.",
+      "external": [
+        "pnpm@10.33.0",
+        "node >=20",
+        "typescript ^5.7.3",
+        "eslint ^9.17"
+      ],
+      "interface": "root scripts.",
+      "parameterize": "Scope name (@isw) and app list."
+    },
+    {
+      "id": "ui-kit-shadcn-package",
+      "name": "@isw/ui shared component package (shadcn style)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components",
+        "packages/ui/src/index.ts",
+        "packages/ui/src/lib",
+        "apps/web/components/shared"
+      ],
+      "summary": "Radix-based primitives: avatar, button, card, command palette, data table, dialog, dropdown, empty state, form (react-hook-form), kanban, logo, metric tile, page header, pagination, popover, scroll area, select, sheet, skeleton, status pill, tabs, toast, tooltip, plus cn, format and use-return-focus helpers. Visual detail is for the design lens.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by all apps; a11y project checks key flows.",
+      "external": [
+        "@radix-ui/*",
+        "class-variance-authority",
+        "tailwind-merge",
+        "lucide-react",
+        "sonner",
+        "@tanstack/react-table",
+        "react-hook-form"
+      ],
+      "interface": "Named exports from @isw/ui.",
+      "parameterize": "Brand tokens only."
+    },
+    {
+      "id": "design-tokens-tailwind-preset",
+      "name": "Tailwind preset and CSS variables carrying the brand tokens",
+      "category": "design-tokens-theme",
+      "paths": [
+        "packages/ui/tailwind-preset.ts",
+        "packages/ui/src/styles.css",
+        "apps/web/tailwind.config.ts"
+      ],
+      "summary": "Brand palette and radius scale exposed as a Tailwind preset consumed by web, club and site. Details are left to the design lens.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Shared by three apps.",
+      "external": [
+        "tailwindcss ^3.4.17",
+        "tailwindcss-animate"
+      ],
+      "interface": "preset import in each tailwind.config.ts.",
+      "parameterize": "Swap token values."
+    },
+    {
+      "id": "hardening-rules-owner-decisions",
+      "name": "Launch-hardening engineering rules and recorded owner decisions",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/launch-hardening-rules.md",
+        "docs/ISW-OS-PRD.md (section 16)"
+      ],
+      "summary": "88-line rules file: what an engineer may and may not change, how owner decisions (for example keeping DISABLE_AUTH) are respected and surfaced, additive-migration rule, WARN-not-throw boot checks, and the PRD section 16 non-negotiables (server-side authz on every query, append-only money and consent records, integer minor units).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Applied by parallel engineers across packages P1-P11.",
+      "external": [],
+      "interface": "Markdown rules loaded by every agent.",
+      "parameterize": "Becomes a Foundry AGENTS.md section with project-specific owner decisions."
+    },
+    {
+      "id": "adr-decision-log",
+      "name": "ADR log with context, decision and consequences",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/decisions"
+      ],
+      "summary": "Sixteen short ADRs (number 0010 is used twice and 0011 three times) including superseding records (0009 ends phase discipline, 0008 corrects 0007).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Each ADR is dated and cited from code comments.",
+      "external": [],
+      "interface": "Markdown template.",
+      "parameterize": "Numbering script to avoid duplicate numbers."
+    },
+    {
+      "id": "conformance-audit-method",
+      "name": "PRD conformance audit with adversarial second pass",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/prd-conformance.md"
+      ],
+      "summary": "833 numbered requirements classified Done, Partial, Missing or Violated by 16 independent audits, then an adversarial second pass that overturned 79 'Done' claims and found 172 missed requirements; lists assumptions, env vars, owner questions and external setup. Method to keep an LLM-built app honest against a PRD.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Counts: 293 Done, 64 fixed, 313 Partial, 45 Missing, 8 Violated at the time of writing.",
+      "external": [],
+      "interface": "Markdown tables and the audit prompt pattern.",
+      "parameterize": "Template plus a script that extracts requirements from the PRD."
+    },
+    {
+      "id": "parallel-agent-work-package-protocol",
+      "name": "Parallel agent work-package protocol (worktrees, failing-first specs, structured reports)",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/launch-hardening-rules.md",
+        "docs/launch-remaining-work.md"
+      ],
+      "summary": "Engineers worked in isolated git worktrees on wip/<package> branches and pushed early because the machine restarts without warning; every behaviour change needs a Playwright spec that FAILS on the old code (proved by reverting the source change); each package ends with a report using FIXED, ALREADY_OK, NOT_FIXED, OWNER_DECISION or HANDED_OFF.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Produced packages P1-P11 and the final review pass (40 defects found: 15 medium, 25 low).",
+      "external": [],
+      "interface": "Process doc.",
+      "parameterize": "Fold into the Foundry dev-process module with prompts."
+    }
+  ],
+  "lessons": [
+    "DISABLE_AUTH was left ON in the live site; the owner keeps it, so the repo warns at boot, fails the preflight and never deletes the synthetic user. Treat any auth bypass as a launch blocker needing an owner sign-off line.",
+    "NODE_ENV is not a production signal on Railway (next build/start force 'production'); detect production from RAILWAY_ENVIRONMENT_NAME.",
+    "Railway health checks gate a new deploy only; /api/health must return 503 only when the DB is down, and config problems must only warn (boot checks WARN, never throw).",
+    "The destructive-migration guard once blocked every later deploy after one applied destructive migration; scan only PENDING migrations against _prisma_migrations, fail closed if history is unreadable. 'pnpm --filter @isw/db deploy' collides with pnpm's built-in deploy; use 'run deploy'.",
+    "The PRD was lost to context compaction in a long agent session, so the first schema plan invented modules (ADR 0007, corrected by 0008); keep PRD and decisions in the repo and re-read them.",
+    "Conformance audit method: 16 independent audits plus an adversarial second pass overturned 79 'Done' claims and found 172 missed requirements; some finding ids lost their text and could not be fixed, so keep audit artifacts in the repo.",
+    "The AI worker was never deployed, so every AI feature sat 'processing' forever in production; add a fail-fast readiness check, a stall display and list every process in the deploy plan.",
+    "A made-up model id (claude-haiku-5) gave a silent 404 that degraded 7 of 11 AI features to 'needs review'; newer models reject a forced tool_choice. Keep model ids env-overridable, add an AI self-test and an AI_TOOL_CHOICE switch.",
+    "Inline sends caused a slow webhook subscriber to hold up every badge, and a badge owed but never attempted was invisible; record the obligation at creation time and let a retry job find it.",
+    "Payments: the browser redirect is not proof; claim PENDING to PAID with a conditional update together with capacity, match amount and currency, one gateway payment id per order, reconcile on read, durable POST_PAYMENT markers for recoverable follow-up.",
+    "Consent: ticked website boxes once overwrote consent and undid STOP; use a single changeConsent rule function over an append-only ledger. Unsubscribe GET links must show a confirm page because mail scanners prefetch them.",
+    "Rate limiting: leftmost X-Forwarded-For is attacker controlled (use the rightmost hop with TRUSTED_PROXY_HOPS); per-IP limits throttle whole websites behind one server, so limit per API key; counting valid callers in the failed-auth bucket silently dropped webhooks; in-memory limiters need a sweep and LRU cap and are per replica.",
+    "Prisma's default pool is CPUs x 2 + 1 per process and sees host CPUs in containers; bound it (10 in production) and budget connections across services.",
+    "Next.js redacts thrown server-action messages in production but next dev does not, so no e2e noticed; wrap actions with withUserFacingErrors (digest-carried message) and enforce it with an ESLint rule; keep a prod-mode test project.",
+    "lib/rbac.ts imports a Next internal and needs experimental.authInterrupts for forbidden(); next-auth is a v5 beta pin; re-check both on every bump.",
+    "Signing secrets that are placeholders or shorter than 32 characters must count as unset in production, and the preflight must FAIL on them.",
+    "Money: 32-bit Int minor units cap near 21.4M INR (unresolved); never blend currencies in a total; a switched-off currency needs one source of truth (two lists are kept identical by a spec).",
+    "Quiet-hours WhatsApp is held and only sent by a flush job that nothing runs, and held messages expire after 24 hours; a deferred-send design needs a scheduler or it silently drops messages.",
+    "Idempotency keys must be scoped per API key (they are global here) and audit rows should be written inside the same transaction as the change.",
+    "Railway: a committed railway.json would override dashboard values, the pre-deploy command must be set by hand or new code runs on an old schema, PR environments must not inherit live secrets, and services tracked the wrong default branch.",
+    "CI never ran (GitHub Actions billing) so no check ever gated a merge; prove the pipeline early and keep a local sharded gate script (verify-all.sh) that reruns failures once.",
+    "A deploy must never wedge on a data-dependent constraint: migrations are additive, unique integrity indexes are skipped with a NOTICE when duplicates exist, and the preflight then prints the CREATE UNIQUE INDEX.",
+    "CSP cannot be enforced while Next streams inline scripts; ship Report-Only plus the enforceable directives and document the nonce plus strict-dynamic path; form-action cannot be enforced because Chrome applies it to post redirects (breaks Google sign-in).",
+    "In-app staff guide copy overpromised ('Mark sent' only changes status, 'retried automatically' only when someone runs the job); test documentation claims against behaviour.",
+    "Parallel-agent process: isolated git worktrees on wip/<package> branches pushed early (the machine restarts without warning), a failing-first Playwright spec for every behaviour change proved by reverting the fix, structured per-package reports (FIXED, ALREADY_OK, NOT_FIXED, OWNER_DECISION, HANDED_OFF), never pkill -f, about 20 spec files per run.",
+    "Code duplicated between apps (config rules byte-identical, rate limiter, payment gateways, signing secret, phone, audit) is kept in step by hand and will drift; extract shared packages from day one.",
+    "Soft-failure contract: automations, sends and AI must never break the user's own write; every failure becomes a visible row (AutomationRun, Message status, AiRun needs-review)."
+  ],
+  "secrets_found": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "kind": "throwaway CI-only Postgres password and AUTH_SECRET placeholder (not real secrets)"
+    },
+    {
+      "path": "scripts/e2e-db.sh",
+      "kind": "local dev Postgres role password literal in a throwaway-database script (not a real secret)"
+    },
+    {
+      "path": "apps/web/e2e/env.ts",
+      "kind": "dev-only test secret defaults marked do-not-use-in-prod (placeholders)"
+    },
+    {
+      "path": "apps/web/e2e/object-storage.spec.ts",
+      "kind": "AWS documentation example access key used to test the SigV4 signer (public example, not a secret)"
+    },
+    {
+      "path": "packages/db/prisma/schema.prisma",
+      "kind": "design risk: WebhookEndpoint.secret stored in a plaintext column (no value present in the repo)"
+    },
+    {
+      "path": "docs/runbook.md",
+      "kind": "owner email address and production Railway hostnames (PII and project-identifying, not credentials)"
+    },
+    {
+      "path": "docs/launch-checklist.md",
+      "kind": "configuration risk: DISABLE_AUTH documented as ON in the live demo (no secret value)"
+    }
+  ],
+  "coverage": "Read in full: all 16 ADRs in docs/decisions, docs/ISW-OS-PRD.md (879 lines), docs/runbook.md (1,196 lines), docs/launch-config.md, docs/launch-checklist.md, docs/launch-remaining-work.md, docs/launch-hardening-rules.md, docs/club-member-card.md, apps/site/README.md, root package.json, pnpm-workspace.yaml, tsconfig.base.json, .nvmrc, .npmrc, .editorconfig, .gitignore, .github/workflows/ci.yml, scripts/verify-all.sh, scripts/e2e-db.sh, apps/web/playwright.config.ts, apps/web/e2e/global-setup.ts and env.ts, the head and rule sections of authz-page-guards.spec.ts, apps/web/auth.ts, middleware.ts, lib/rbac.ts, audit.ts, rate-limit.ts, errors.ts, signing-secret.ts, bootstrap-admin.ts, sign-in-access.ts, lib/api/internal-auth.ts, packages/db/src (index, client, data-protection, pool), packages/ui/src/lib/errors.ts, packages/ai/src (client, index, trigger-schema, output-schemas), apps/worker/src (index, redis), packages/metrics/src (money, memo, types), and the env var NAMES in .env.example. Read in part (heads and export lists): lib/qr.ts, outbound-url.ts, webhooks.ts, comms/email.ts, comms/unsubscribe.ts, payments/{provider,types,gateway}.ts, services/{order-payment,job-runner,job-claims,job-route,job-schedule,ai-run-queue,check-in}.ts, health/engine.ts, config/{rules,boot}.ts, automations/engine.ts, storage.ts, storage-s3.ts, reports/pdf-limits.ts, api/public-api-auth.ts, next.config.mjs, packages/db/src/{consent,whatsapp-send,email-send}.ts, packages/db/scripts/guarded-deploy.mjs, scripts/launch-check.ts, packages/db/prisma/schema.prisma (lines 1-170 and 1540-1770 plus the full model and enum name lists and index counts), eslint configs, prompts/pitch-triage.ts. Listed by name only (not opened): the rest of apps/web/lib (243 files, including actions, queries, learning, uploads, guide, import), apps/web/app pages (227 files; route handler and page lists only), apps/web/components (221 files; directory and file names only; UI belongs to the design lens), apps/web/e2e specs other than the ones named above (176 specs, names only), apps/club (src 87, app 42, e2e 21: listings only plus a byte-for-byte diff of config/rules.ts against the web copy, so the join, card, partner desk, club-checkout and isw-os-oidc internals are described from docs and ADRs), apps/site (src 60, app 36, e2e 17: README and listings; isw-api.ts and isw-write.ts not opened), packages/db/src/wallet (listed), packages/db/prisma/seed.ts and migrations (folder names only), packages/db/scripts/nightly-backup.mjs and generate-vapid, scripts/launch-reset.ts, packages/ai/prompts (other than pitch-triage) and features, packages/metrics/src other metric files, docs/prd-conformance.md (head, assumptions, env var list, owner questions and the changes-since section; the per-requirement tables were not read). Also listed only: apps/web/tests/e2e (3 files: an a11y public-forms spec and its env and setup), apps/web/e2e-guide, apps/web/types, apps/club/content (legal markdown for the Club pages). Skipped on purpose: pnpm-lock.yaml, images and fonts under apps/*/public (binaries), .next and node_modules, and the staff guide screenshots. Directory check: the tracked-file histogram (1,502 files) was re-run before finishing; every top-level directory with more than a handful of files is either in the module inventory or named above with a reason. Caveats: no tests, builds or servers were run (the repo is read-only and this is a survey), maturity scores rely on spec names and docs rather than executed results, and counts (LOC, specs, models) come from wc, git ls-files and grep. A pattern scan for committed secrets (key shapes, private key blocks, tracked env, certificate and key files) found only a public AWS documentation example key.",
+  "design": {
+    "palette": [
+      "#101820 navy",
+      "#1C2733 navy-2",
+      "#F47B20 orange",
+      "#176B3A green",
+      "#0D5130 forest",
+      "#F5B544 gold",
+      "#F8F7F2 paper",
+      "#46505C ink-2",
+      "#E2DED2 line",
+      "#B23A2E red"
+    ],
+    "fonts": [
+      "IBM Plex Sans"
+    ],
+    "ui_libs": [
+      "Radix UI primitives",
+      "shadcn-style @isw/ui",
+      "class-variance-authority",
+      "tailwind-merge",
+      "tailwindcss-animate",
+      "lucide-react",
+      "cmdk",
+      "sonner",
+      "recharts",
+      "framer-motion (club only)",
+      "@tanstack/react-table"
+    ],
+    "dark_mode": "not observed in the tokens or configs read (design lens will confirm)",
+    "theming": "Tailwind preset (packages/ui/tailwind-preset.ts) plus packages/ui/src/styles.css CSS variables; radius 8px cards and 6px controls",
+    "language": "English (India-first: INR, GST, E.164 phones, Asia/Kolkata default timezone)"
+  }
+}

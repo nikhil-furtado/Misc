@@ -1,0 +1,946 @@
+{
+  "repo": "web-design",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/web-design/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/web-design/experience.json",
+  "one_liner": "Agency web-design workspace with no shared component library: about ten self-contained token families (khadi terracotta, alabaster gold, dark aubergine, Linear-style admin, navy teal and others) plus proven conversion and motion components and a strong written Anti-AI design doctrine, all needing extraction into a single token contract and accessible components.",
+  "stack": [
+    "Static HTML with handwritten and inline CSS",
+    "Tailwind CSS 3.4 (CDN and build)",
+    "GSAP 3.12.5 with ScrollTrigger, ScrollSmoother, SplitText",
+    "Lenis 1.0.42",
+    "Three.js 0.184",
+    "Astro 6.4",
+    "WordPress PHP themes (Astra child, WooCommerce)",
+    "Shopify OS 2.0 Liquid",
+    "Express 4.19 (server.js)",
+    "Python tooling (47 scripts)",
+    "Vercel, Railway, Docker",
+    "Razorpay buttons, Meta Pixel, GA4",
+    "Web Audio API",
+    "Schema.org JSON-LD and llms.txt"
+  ],
+  "modules": [
+    {
+      "id": "design-language-anti-ai-ruleset",
+      "name": "Anti-AI-Aesthetic design language ruleset",
+      "category": "design-tokens-theme",
+      "paths": [
+        "KNOWLEDGE_BASE.md",
+        "gemini.md",
+        "architecture/tech_stack_and_design_standards.md",
+        "architecture/award_winning_site_analysis.md",
+        "architecture/core_web_vitals_mobile_spec.md"
+      ],
+      "summary": "Written, checkable design doctrine: warm tinted neutrals, one accent, serif plus geometric sans, 8px grid with 12/24px proximity pair, layered two-shadow elevation, tracked uppercase, 44-48px touch targets, hover isolation, clamp() headings, 100dvh heroes, anti-slop dials (DESIGN_VARIANCE 8, MOTION_INTENSITY 6, VISUAL_DENSITY 4).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Applied in Prettyu, Mysore and HOR; 851-line KB plus 4103-line gemini.md; no linter enforces it and several violations exist in code.",
+      "interface": "Markdown rule set; no code surface today.",
+      "parameterize": "Convert prose to lint rules (stylelint, ESLint, CI grep) and drop client-specific invariants."
+    },
+    {
+      "id": "token-preset-mysore-khadi-terracotta",
+      "name": "Khadi daylight and terracotta token preset (Mysore)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "websites/mysore-yoga/styles.css",
+        "projects/mysore-yoga/styles.css"
+      ],
+      "summary": "Terracotta #b04e2a, sandalwood, turmeric, marigold, forest #1b352a, khadi #fbf7ef, granite ink; five font roles; radii 10/16/24/32/arch/pill; two-layer ambient and elevated shadows; --container-max 1320px; body line-height 1.68 with noise grain and dotted pattern.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Token block at lines 155-175 of a 3420-line stylesheet used by 101 pages in production; 332 !important, and the only Google Fonts @import is at line 114 so it is ignored.",
+      "interface": "CSS custom properties on :root (--color-*, --font-display/heading/editorial/crest/body, --shadow-ambient/elevated/terracotta/forest, --radius-*, --ease-out-expo, --container-max).",
+      "external": [
+        "Google Fonts: Marcellus, Rozha One, Cormorant Garamond, Cinzel Decorative, Outfit"
+      ],
+      "parameterize": "Extract :root into a tokens file, load fonts via link or self-host, remove patch-layer overrides."
+    },
+    {
+      "id": "token-preset-luxury-light-alabaster-gold",
+      "name": "Luxury light alabaster and gold token preset (Prettyu)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "websites/prettyumakeovers/assets/css/style.css",
+        "websites/prettyumakeovers/wordpress-theme/style.css",
+        "websites/prettyumakeovers/index.html"
+      ],
+      "summary": "Alabaster #FAF8F5, sand #F4EFEA, noir #181514, gold #C5A880 / #B29367, silk borders #EAE2D8; Cormorant Garamond plus Plus Jakarta Sans plus DM Mono; radii 4/8/16/full; shadows at 4/6/8 percent noir; 0.3s cubic-bezier(0.16,1,0.3,1) transition.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Cleanly variable-driven (lines 9-45 of style.css); mirrored as Tailwind extend in each page head and in the WordPress theme; docs describe a slightly different palette.",
+      "interface": "CSS variables --bg-*, --surface-*, --accent-gold*, --text-*, --border-silk*, --shadow-sm/md/lg/glow, --font-serif/sans/mono, --radius-*, --transition; Tailwind colors alabaster, sand, noir, gold, gold-hover, border-silk.",
+      "external": [
+        "Google Fonts",
+        "Tailwind CDN or build"
+      ],
+      "parameterize": "Rename gold to accent, expose as a preset with swappable hue; add dark variant."
+    },
+    {
+      "id": "token-preset-dark-premium-family",
+      "name": "Dark premium token presets (aubergine and gold, slate and gold, canvas and lime)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "websites/brev-theme/tailwind.config.js",
+        "websites/brev-theme/src/input.css",
+        "websites/restaurant-theme/tailwind.config.js",
+        "websites/restaurant-theme/src/input.css",
+        "websites/demo-site/src/styles/global.css"
+      ],
+      "summary": "Three dark systems with the same shape: near-black canvas, 2 to 3 stepped surfaces, 8 percent white hairline, one warm or acid accent with a glow token. Brev #05020a / #f5a623, Restaurant #0d0e12 / #cfa278, Demo #0d0d0d / #D2FF00.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Compiled Tailwind configs in two WordPress themes and CSS variables in the Astro demo; brev ships a banned display font (Fraunces).",
+      "interface": "Tailwind theme.extend.colors and fontFamily; CSS variables --brev-*, --bg-canvas, --bg-surface-1..3, --ink-*, --accent, --spotlight-glow, --hairline.",
+      "external": [
+        "tailwindcss ^3.4.1"
+      ],
+      "parameterize": "Collapse to one dark preset with accent slot and glow token."
+    },
+    {
+      "id": "token-preset-linear-ops-dark-admin",
+      "name": "Linear-style dark admin token preset",
+      "category": "design-tokens-theme",
+      "paths": [
+        "dashboard.html"
+      ],
+      "summary": "Canvas #010102, four stepped surfaces #0f1011 to #191a1b, three hairline strengths, primary #5e6ad2 / #828fff, ink scale, success/error/warning triplet; Outfit, Inter, JetBrains Mono; 6/8/12/16px radii.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Variables in the page head; rendered and screenshotted at 1280x800 (shots/linear-ops-dashboard-desktop.jpg).",
+      "interface": "CSS variables --canvas, --surface-1..4, --hairline*, --primary*, --success/--error/--warning, --transition.",
+      "external": [
+        "Google Fonts: Outfit, Inter, JetBrains Mono"
+      ]
+    },
+    {
+      "id": "token-preset-workshop-blue-and-cyber-glass",
+      "name": "Workshop light-blue and cyber glass token presets (Investoday)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "index.html",
+        "websites/aiui-forex-landing/index.html",
+        "styles.css",
+        "websites/aiui-forex-landing/styles.css"
+      ],
+      "summary": "Light preset: ink #0f172a, accent #1457d9, cyan #00f2fe, success #10b981, gold #f59e0b, radii 16/24, three blue-tinted shadows, Outfit plus Inter plus Noto Sans Kannada. Legacy cyber preset: #07090e canvas, #00f2fe / #4facfe, glass border rgba(255,255,255,.15), container 1240px.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Inline styles of a live landing page; the 2188-line styles.css and app.js are orphaned (not linked).",
+      "interface": "CSS variables --ink, --muted, --accent*, --soft, --line, --success, --gold, --shadow-sm/md/lg, --gradient-text, --gradient-hero; legacy --bg-dark, --cyan-*, --border-glass.",
+      "external": [
+        "Google Fonts: Outfit, Inter, Noto Sans Kannada"
+      ]
+    },
+    {
+      "id": "token-preset-event-navy-teal-amber",
+      "name": "Event navy, teal and amber token preset (NITKSAA)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "global-alumni-convention-2026.html"
+      ],
+      "summary": "Navy #00374e / #002333, teal #028398 / #015c6b, accent #d4a017, amber #ffc402, charcoal #1e1e1e, light grays; Poppins plus Nunito per an official brand guide; wrap 1180px.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Inline :root in a 2956-line single-file page; screenshotted.",
+      "interface": "CSS variables --navy*, --teal*, --charcoal*, --accent*, --amber, --sandy, --light-gray, --gray-bg, --line.",
+      "external": [
+        "Google Fonts: Poppins, Nunito"
+      ]
+    },
+    {
+      "id": "token-preset-quiet-luxury-hor",
+      "name": "Quiet luxury black, paper and brass token preset (HOR)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "websites/HOR/assets/theme.css",
+        "websites/HOR/config/settings_schema.json",
+        "websites/HOR/layout/theme.liquid"
+      ],
+      "summary": "Black #101010, paper #fbf9f6, stone #f2eee8, brass #9b7e4d, three border tints; Cormorant Garamond, Jost 300, Playfair Display; tracking .22em and .32em; editorial easing cubic-bezier(0.22,1,0.36,1); mobile-first breakpoints 480/640/768/1024/1100/1280.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "4064-line theme.css; settings_schema.json defines a different emerald/gold/wine palette that theme.css never reads.",
+      "interface": "CSS variables --color-*, --tracking-wide/ultra, --ease-editorial, --transition-slow/fast; Shopify settings color_primary, color_accent_gold, color_wine, color_bg_main, color_bg_secondary, color_text_main.",
+      "external": [
+        "Shopify OS 2.0"
+      ],
+      "parameterize": "Wire settings_schema colours into :root via a {% style %} block."
+    },
+    {
+      "id": "button-badge-pill-set",
+      "name": "Button, badge and filter pill set",
+      "category": "ui-component",
+      "paths": [
+        "websites/prettyumakeovers/assets/css/style.css",
+        "websites/mysore-yoga/styles.css",
+        "websites/brev-theme/src/input.css",
+        "websites/HOR/assets/theme.css",
+        "index.html"
+      ],
+      "summary": "Tracked-uppercase pill buttons (primary, secondary, gold, glossy, magnetic, minimal underline link), nested icon-circle button, luxury badge, eyebrow label and filter pills; min-height 52px on the main workshop button.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across all seven sites with the same shape; pure CSS.",
+      "interface": "Classes .btn-primary/.btn-secondary/.btn-gold, .btn, .btn-icon-circle, .brev-btn-primary/-secondary, .btn-minimal*, .link-line, .badge-luxury, .eyebrow, .filter-pill/.filter-btn.",
+      "parameterize": "Drive colour, radius and tracking from tokens; one shared class vocabulary."
+    },
+    {
+      "id": "glass-spotlight-bezel-card-kit",
+      "name": "Glass, spotlight and double-bezel card kit",
+      "category": "ui-component",
+      "paths": [
+        "styles.css",
+        "websites/brev-theme/src/input.css",
+        "websites/restaurant-theme/src/input.css",
+        "websites/demo-site/src/styles/global.css",
+        "websites/mysore-yoga/styles.css",
+        "websites/prettyumakeovers/assets/css/style.css"
+      ],
+      "summary": "Frosted glass panel, mouse-following spotlight card (--mouse-x/--mouse-y radial glow plus masked 1.5px border), border-glow, double-bezel frame, arch image frame, image card with gradient overlay, noise grain overlay at 2.5-3.2 percent opacity.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Same card idea implemented in six places; spotlight and bezel are the most polished.",
+      "interface": "Classes .glass-panel, .glassmorphism(-light), .border-glow, .spotlight-card, .double-bezel, .arch-image-frame, .image-card-container, .image-overlay-gradient; JS sets --mouse-x/--mouse-y.",
+      "parameterize": "Gate spotlight behind (hover:hover) and (pointer:fine); remove forced white text !important."
+    },
+    {
+      "id": "accordion-faq-component",
+      "name": "Accordion and FAQ component",
+      "category": "ui-component",
+      "paths": [
+        "app.js",
+        "websites/brev-theme/js/animations.js",
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/styles.css"
+      ],
+      "summary": "Single-open FAQ accordion with max-height from scrollHeight and an .open class; Mysore 'FAQ vault' variant with sticky two-column editorial layout.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Three independent JS implementations; no aria-expanded in two of them.",
+      "interface": "DOM: .faq-item with question and answer; class .open toggled by click.",
+      "parameterize": "Rebuild on button aria-expanded/aria-controls and grid-template-rows 0fr to 1fr; honour prefers-reduced-motion."
+    },
+    {
+      "id": "modal-dialog-overlay",
+      "name": "Modal and dialog overlay",
+      "category": "ui-component",
+      "paths": [
+        "app.js",
+        "styles.css",
+        "dashboard.html",
+        "websites/mysore-yoga/app.js"
+      ],
+      "summary": "Overlay modal with .active state, ESC and backdrop close, form-group styling, and the Mysore search dialog (role=dialog aria-modal).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used for lead form, admin site editor and command palette; no focus trap anywhere.",
+      "interface": "Classes .modal-overlay(.active); open and close functions; ESC and click-outside listeners.",
+      "parameterize": "Use native dialog or a focus trap; restore focus on close."
+    },
+    {
+      "id": "lightbox-gallery-with-filter-pills",
+      "name": "Lightbox gallery with filter pills and compare tabs",
+      "category": "ui-component",
+      "paths": [
+        "websites/prettyumakeovers/assets/js/main.js",
+        "websites/prettyumakeovers/assets/css/style.css",
+        "websites/prettyumakeovers/portfolio.html"
+      ],
+      "summary": "Portfolio filter pills (opacity and scale transition), lightbox with prev, next, ESC and arrow keys, HD versus Airbrush compare tab switcher.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "290-line main.js and 551-line style.css in a deployed static site.",
+      "interface": "Classes .filter-pill, .lightbox-modal, data attributes for category; JS init on DOMContentLoaded.",
+      "parameterize": "Add focus trap, swipe, lazy loading and reduced-motion."
+    },
+    {
+      "id": "responsive-nav-header-and-drawer",
+      "name": "Responsive sticky header and mobile drawer",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "websites/prettyumakeovers/assets/css/style.css",
+        "websites/prettyumakeovers/assets/js/main.js",
+        "websites/mysore-yoga/styles.css",
+        "websites/brev-theme/header.php",
+        "websites/restaurant-theme/js/navigation.js",
+        "websites/HOR/sections/header.liquid"
+      ],
+      "summary": "Sticky blur header with scrolled shadow and gold underline active link, floating pill header (brev), shrink-on-scroll, announcement bar, 85 percent slide-in drawer (max 380px, 0.35s), SVG hamburger swap, four documented nav tiers (under 640, 640-1023, 1024-1279, 1280 and up).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Five implementations; Prettyu is the cleanest; Mysore has two competing header systems; Prettyu drawer never toggles aria-hidden.",
+      "interface": "Classes .site-header(.scrolled), .nav-link, .mobile-drawer, .header-main, .nav-desktop; JS toggles open and scrolled state.",
+      "parameterize": "Nav items from config, one breakpoint set, aria-expanded on the toggle."
+    },
+    {
+      "id": "mobile-action-surfaces",
+      "name": "Mobile quick dock, sticky CTA bar and floating contact buttons",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/styles.css",
+        "index.html",
+        "app.js",
+        "websites/prettyumakeovers/assets/css/style.css",
+        "global-alumni-convention-2026.html",
+        "websites/HOR/assets/theme.js"
+      ],
+      "summary": "Five-tab SVG quick dock with active detection, sticky mobile CTA bar (Investoday .mobile-bar at 800px and below; root app.js after scrollY above 250), 56px floating WhatsApp (#25D366), floating registration nudge, sticky purchase bar (pdpStickyBar).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Present on every conversion-oriented site; WhatsApp icon rules documented in findings.md.",
+      "interface": "Classes .mobile-bar, .floating-whatsapp, quick-dock markup; scroll listeners.",
+      "parameterize": "Content from config (links, labels, icons); safe-area insets."
+    },
+    {
+      "id": "marquee-countdown-progress-widgets",
+      "name": "Marquee, countdown and progress widgets",
+      "category": "ui-component",
+      "paths": [
+        "websites/prettyumakeovers/assets/css/style.css",
+        "websites/brev-theme/src/input.css",
+        "global-alumni-convention-2026.html",
+        "app.js",
+        "websites/mysore-yoga/app.js"
+      ],
+      "summary": "Straight marquee (35s, pause on hover), slanted ribbon marquee (rotate -1.5deg, 25s), countdown hero card, reading progress bar (#readingProgressBar), scroll progress bar, pulsing status dot.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Small, self-contained CSS and JS pieces; root app.js countdown is a fake 24h loop.",
+      "interface": "Classes .marquee-container, .countdown, #readingProgressBar.",
+      "parameterize": "Countdown takes a target ISO date; reduced-motion pauses marquees."
+    },
+    {
+      "id": "scroll-snap-carousel-testimonials",
+      "name": "Scroll-snap carousel and testimonial slider",
+      "category": "ui-component",
+      "paths": [
+        "index.html",
+        "app.js",
+        "websites/HOR/assets/theme.js"
+      ],
+      "summary": "CSS scroll-snap carousel with 320px cards and 46px prev/next buttons, JS testimonial slider, HOR hero fade slider.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Live in the Investoday page; root app.js slider is orphaned.",
+      "interface": "Container with overflow-x scroll-snap; button handlers scroll by card width.",
+      "parameterize": "Dots, keyboard support, aria roles for carousel."
+    },
+    {
+      "id": "motion-rig-lenis-gsap",
+      "name": "Motion rig (Lenis, GSAP, ScrollSmoother, magnetic, cursor, tilt)",
+      "category": "ui-component",
+      "paths": [
+        "websites/restaurant-theme/js/animations.js",
+        "websites/restaurant-theme/js/navigation.js",
+        "websites/demo-site/src/pages/index.astro",
+        "websites/brev-theme/js/animations.js",
+        "app.js",
+        "architecture/reusable_design_blueprints.md"
+      ],
+      "summary": "Smooth scroll (Lenis 1.0.42 or ScrollSmoother smooth 1.5), GSAP section reveals, magnetic buttons (80px threshold, factor 0.38), quickTo cursor ring (32/56/72px with GO and VIEW labels), 3D tilt (+-8deg), SplitText kinetic type, clip-path curtain transition.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Three working implementations; no prefers-reduced-motion handling anywhere; GSAP plugins vendored as minified files in restaurant-theme/js.",
+      "interface": "Init functions bound on DOMContentLoaded; data hooks on buttons and cards.",
+      "external": [
+        "gsap 3.12.5 / ^3.15.0",
+        "ScrollTrigger",
+        "ScrollSmoother",
+        "SplitText",
+        "@studio-freight/lenis ^1.0.42"
+      ],
+      "parameterize": "Single initMotion(config) with reduced-motion and pointer gates; effects opt-in per element."
+    },
+    {
+      "id": "webgl-canvas-fx",
+      "name": "WebGL and canvas effects (bubbles, pointer trail, scroll scene)",
+      "category": "ui-component",
+      "paths": [
+        "websites/brev-theme/js/animations.js",
+        "websites/demo-site/src/pages/index.astro",
+        "websites/demo-site/src/styles/global.css",
+        "architecture/webgl_performance_optimization_sop.md"
+      ],
+      "summary": "Canvas bubble background (#bubble-canvas), pointer trail (#pointer-canvas, #cursor-trail-canvas), Three.js torus-knot scroll scene with lime, cyan and gold lerp; cursor-hiding class.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Working demos; no reduced-motion or pause-offscreen; demo-site hides cursor globally.",
+      "interface": "Canvas elements by id; requestAnimationFrame loops.",
+      "external": [
+        "three ^0.184.0"
+      ],
+      "parameterize": "Lazy-load, pause when hidden, off by default on touch and reduced-motion."
+    },
+    {
+      "id": "web-audio-procedural-sound-engine",
+      "name": "Procedural Web Audio sound engine",
+      "category": "ui-component",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "projects/mysore-yoga/app.js"
+      ],
+      "summary": "Asset-free synthesis: Om 136.1 Hz and 272.2 Hz with 4 Hz LFO, bell 432 and 864 Hz at Q8, tanpura drone; user-gesture start.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "YoganagariAudio and YoganagariTanpura classes in a 1447-line app.js.",
+      "interface": "Classes YoganagariAudio, YoganagariTanpura; start and stop methods.",
+      "parameterize": "Generalise to a sound-pack config (frequencies, envelopes)."
+    },
+    {
+      "id": "command-palette-search-index",
+      "name": "Command palette with static search index",
+      "category": "search-filtering",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/search.html",
+        "websites/mysore-yoga/search-index.json",
+        "projects/mysore-yoga/search-index.json"
+      ],
+      "summary": "Ctrl or Cmd+K modal (YoganagariSearch) over a static search-index.json with category pills, arrow and enter navigation, role=dialog aria-modal; GA4 event archive_search_open.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "In production across 101 pages with a full search results page.",
+      "interface": "search-index.json entries; open and close; keyboard map; search.html results view.",
+      "parameterize": "Index schema and generator; drop brand-specific categories."
+    },
+    {
+      "id": "multi-step-quiz-matchmaker",
+      "name": "Multi-step quiz and matchmaker",
+      "category": "forms-validation",
+      "paths": [
+        "websites/mysore-yoga/shala-matchmaker.html",
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/styles.css"
+      ],
+      "summary": "Three-step quiz with progress dots (.quiz-dot), option cards, scored result list and GA4 completion event (shala_matchmaker_complete).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Live page backed by seeded shala data.",
+      "interface": "Step state machine; option cards; result renderer.",
+      "parameterize": "Question and scoring config in JSON."
+    },
+    {
+      "id": "budget-currency-calculator",
+      "name": "Budget and multi-currency calculator",
+      "category": "ui-component",
+      "paths": [
+        "websites/mysore-yoga/gokulam-budget-cost-of-living-calculator.html",
+        "websites/mysore-yoga/app.js",
+        "findings.md"
+      ],
+      "summary": "Tier-button calculator with CURRENCY_RATES conversion, formatted totals and GA4 events (budget_calculator_*, gokulam_budget_tier_select); grid overflow fix documented (min-width:0, ellipsis, collapse to 1fr at 640px).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Live page; HOR theme.js has a parallel currencyRates for INR, USD, GBP, EUR, AED.",
+      "interface": "Tier selection; currency dropdown; computed totals.",
+      "parameterize": "Rates and line items from config or API."
+    },
+    {
+      "id": "quote-form-whatsapp-dispatch",
+      "name": "Quote form with WhatsApp dispatch",
+      "category": "forms-validation",
+      "paths": [
+        "websites/prettyumakeovers/assets/js/main.js",
+        "websites/prettyumakeovers/contact.html",
+        "websites/prettyumakeovers/assets/css/style.css"
+      ],
+      "summary": "Client-side form that builds a wa.me deep link with encodeURIComponent, preselects service from ?service=, styled .form-control with gold focus ring.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Deployed on a live client site.",
+      "interface": "Form submit handler; query-string preselect; wa.me URL builder.",
+      "parameterize": "Fields, number and message template from config; add honeypot and optional webhook."
+    },
+    {
+      "id": "dual-mode-lead-crud-admin",
+      "name": "Dual-mode lead and directory admin (API with localStorage fallback)",
+      "category": "admin-console",
+      "paths": [
+        "websites/mysore-yoga/admin/index.html",
+        "websites/mysore-yoga/admin/admin.js",
+        "projects/mysore-yoga/admin/admin.js"
+      ],
+      "summary": "Sidebar admin that fetches /api/dashboard/stats and /api/leads, falls back to localStorage (yoganagari_* keys) with embedded STATIC_SHALAS seed on static hosts.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "361-line admin.js; only the first 120 lines were read.",
+      "interface": "switchTab, fetchStats, getLocalData and setLocalData.",
+      "parameterize": "Entity schema and endpoints from config; auth in front."
+    },
+    {
+      "id": "admin-dashboard-shell-linear-dark",
+      "name": "Dark admin dashboard shell",
+      "category": "admin-console",
+      "paths": [
+        "dashboard.html",
+        "architecture/schema/inventory_schema.json"
+      ],
+      "summary": "260px sticky sidebar, header actions, four KPI cards, tabs (Overview, Sites, Domains, Settings), tables with badges, modal form, pulsing status dot, custom scrollbar.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "1358-line page, rendered at 1280x800; reads /api/inventory (mock data under file://).",
+      "interface": "switchTab(tab); fetch /api/inventory; modal form with form-group.",
+      "parameterize": "Swap data binding; escape HTML; add auth."
+    },
+    {
+      "id": "kpi-table-chart-telemetry-widgets",
+      "name": "KPI, table, chart and telemetry widgets",
+      "category": "analytics-reporting",
+      "paths": [
+        "dashboard.html"
+      ],
+      "summary": "KPI stat cards, badge tables, keyword rank list, speed progress bar, telemetry dots and an inline SVG area chart.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Chart is a hard-coded SVG path that overshoots the right edge; speed and telemetry are derived from response time.",
+      "interface": "HTML and CSS only; JS fills numbers.",
+      "parameterize": "Data-driven chart component with accessible labels and tooltips."
+    },
+    {
+      "id": "landing-page-section-kit-workshop",
+      "name": "Workshop and webinar landing page section kit",
+      "category": "layout-page-template",
+      "paths": [
+        "index.html",
+        "websites/aiui-forex-landing/index.html"
+      ],
+      "summary": "Topbar, dark glass hero with price card, 3-col cards, split panels, agenda rows, speaker card, partner box, carousel, final gradient CTA, mobile sticky bar, Event JSON-LD, Razorpay payment buttons, Meta Pixel.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "1181-line live page; defects: typo in meta description, wrong duration copy, emoji in agenda, 5x repeated inline payment forms.",
+      "interface": "Inline CSS tokens and section classes; Event JSON-LD block.",
+      "external": [
+        "Razorpay Payment Button",
+        "Meta Pixel",
+        "Google Fonts"
+      ],
+      "parameterize": "Move copy, price, dates and payment id to a content config; one shared payment CTA."
+    },
+    {
+      "id": "event-convention-page-template",
+      "name": "Event and convention page template",
+      "category": "layout-page-template",
+      "paths": [
+        "global-alumni-convention-2026.html",
+        "tools/package_standalone_html.py"
+      ],
+      "summary": "Transparent-to-navy-glass fixed header, countdown hero, pillars, president letter, agenda marquee, photo grid, past events collage, pricing cards with FAQ, venue, final CTA, membership, mobile nav drawer, registration nudge, scroll progress, cursor glow.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "2956-line, 3.2MB single file with base64 images; nav wraps to two lines at 1280px.",
+      "interface": "Single page; Lenis and GSAP from CDN.",
+      "external": [
+        "Lenis",
+        "GSAP"
+      ],
+      "parameterize": "Split into sections and data; ship images as files."
+    },
+    {
+      "id": "luxury-service-portfolio-site-template",
+      "name": "Luxury service portfolio site template",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/prettyumakeovers/index.html",
+        "websites/prettyumakeovers/about.html",
+        "websites/prettyumakeovers/services.html",
+        "websites/prettyumakeovers/portfolio.html",
+        "websites/prettyumakeovers/events.html",
+        "websites/prettyumakeovers/blog.html",
+        "websites/prettyumakeovers/contact.html",
+        "websites/prettyumakeovers/README.md",
+        "websites/prettyumakeovers/vercel.json"
+      ],
+      "summary": "Seven-page static site: announcement bar, hero with bento, brand marquee, services, group-booking section, portfolio, testimonials, FAQ, noir footer; WhatsApp-first conversion; documented first-fold height budget.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Deployed client site with SOP and release checklist; hero has about 250px dead space at 1280x800.",
+      "interface": "Static pages plus assets/css/style.css and assets/js/main.js.",
+      "external": [
+        "Tailwind CDN",
+        "Google Fonts"
+      ],
+      "parameterize": "Content schema for services, portfolio items, testimonials and FAQs."
+    },
+    {
+      "id": "editorial-knowledge-hub-template",
+      "name": "Editorial knowledge hub template (Mysore)",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/mysore-yoga/index.html",
+        "websites/mysore-yoga/articles.html",
+        "websites/mysore-yoga/shalas-directory.html",
+        "websites/mysore-yoga/about.html",
+        "websites/mysore-yoga/contact.html",
+        "websites/mysore-yoga/styles.css",
+        "projects/mysore-yoga/index.html",
+        "mysore-yoga.html"
+      ],
+      "summary": "Notice bar, sticky header, arch hero, 12-col bento portal, directory with filter bar, article pages with FAQ vault, timeline, comparison table and eight-limbs grid, quick dock, reading progress; 101 pages.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Production site; fonts do not load (late @import), 332 !important, mirrored in three places.",
+      "interface": "Static HTML pages sharing styles.css and app.js.",
+      "parameterize": "Article and directory data schema; page generator; tokens extracted."
+    },
+    {
+      "id": "legal-and-thank-you-page-set",
+      "name": "Legal and thank-you page set",
+      "category": "layout-page-template",
+      "paths": [
+        "privacy-policy.html",
+        "refund-policy.html",
+        "terms-and-conditions.html",
+        "contact.html",
+        "thank-you.html"
+      ],
+      "summary": "Privacy, refund, terms, contact and a thank-you page with popIn animation, details-row card and Meta Pixel Purchase and Lead events.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Required by the KB mandatory-pages rule; wording is Investoday-specific.",
+      "interface": "Static pages; AD_CONVERSION_ID placeholder.",
+      "parameterize": "Company, jurisdiction and contact variables; pixel id from config."
+    },
+    {
+      "id": "seo-geo-head-kit",
+      "name": "SEO, GEO and SXO head kit",
+      "category": "content-seo-marketing",
+      "paths": [
+        "websites/mysore-yoga/llms.txt",
+        "websites/mysore-yoga/llms-full.txt",
+        "websites/mysore-yoga/robots.txt",
+        "websites/mysore-yoga/sitemap.xml",
+        "websites/mysore-yoga/vercel.json",
+        "websites/brev-theme/llms.txt",
+        "architecture/mobile_first_interactive_seo_aeo.md",
+        "architecture/analytics_seo_sop.md",
+        "tools/optimize_seo_geo_sxo.py",
+        "tools/verify_seo_geo_sxo.py"
+      ],
+      "summary": "Title 30-65 and description 70-165 gate, skip link, heading outline, Schema.org JSON-LD @graph, AI-crawler robots Allow rules, llms.txt and llms-full.txt, sitemap, extensionless canonical rule for Vercel cleanUrls, GA4 events.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Docs and files in production; the two tools scripts were identified by name only.",
+      "interface": "Head template, robots and llms generators, verifier script.",
+      "parameterize": "Site facts (name, address, sameAs) as config."
+    },
+    {
+      "id": "copy-voice-and-banned-vocabulary-rules",
+      "name": "Copy voice and banned vocabulary rules",
+      "category": "content-seo-marketing",
+      "paths": [
+        "gemini.md",
+        "KNOWLEDGE_BASE.md",
+        "architecture/award_winning_site_analysis.md"
+      ],
+      "summary": "Banned AI words (Revolutionize, Seamless, Unlock, Leverage, Empower, Transform and others), no dashes, no emojis, no decorative quotes, no jargon, microcopy swaps (Let's talk, See the work), eyebrow density limit, Sacred Copy Mandate.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Rules are documented; code violates several (emoji, dashes).",
+      "interface": "Word list and checklist.",
+      "parameterize": "Make brand-specific; add CI copy lint."
+    },
+    {
+      "id": "wordpress-tailwind-theme-scaffold",
+      "name": "WordPress and Tailwind theme scaffold",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/brev-theme/package.json",
+        "websites/brev-theme/tailwind.config.js",
+        "websites/brev-theme/src/input.css",
+        "websites/brev-theme/functions.php",
+        "websites/brev-theme/header.php",
+        "websites/brev-theme/footer.php",
+        "websites/brev-theme/front-page.php",
+        "websites/restaurant-theme/tailwind.config.js",
+        "websites/restaurant-theme/functions.php",
+        "websites/prettyumakeovers/wordpress-theme/functions.php"
+      ],
+      "summary": "Common spine of three WordPress themes: Tailwind 3.4 build from src/input.css to style.css, PHP templates (front-page, page, single, header, footer), enqueue scripts, preload hero, theme-color meta.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Three themes shipped as zips; brev is an Astra child theme.",
+      "interface": "npm scripts build Tailwind; WordPress template hierarchy.",
+      "external": [
+        "tailwindcss ^3.4.1",
+        "WordPress",
+        "Astra parent theme (brev)"
+      ],
+      "parameterize": "Theme name, text domain and tokens from config; strip emoji content."
+    },
+    {
+      "id": "woocommerce-dark-overrides-and-cart-drawer",
+      "name": "WooCommerce dark overrides and AJAX mini-cart drawer",
+      "category": "domain-vertical",
+      "paths": [
+        "websites/brev-theme/src/input.css",
+        "websites/brev-theme/woocommerce/archive-product.php",
+        "websites/brev-theme/woocommerce/content-single-product.php",
+        "websites/brev-theme/page-checkout.php",
+        "websites/brev-theme/js/animations.js"
+      ],
+      "summary": "Dark restyle of checkout, shop_table and payment box, slide-out mini-cart with WooCommerce fragments (brevAddToCart, brev_remove_cart_item, brev_update_cart_quantity), mood configurator and occasion tabs.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Heavy !important overrides; not tested against a WooCommerce update.",
+      "interface": "AJAX actions brev_remove_cart_item and brev_update_cart_quantity; cart badge; fragments.",
+      "external": [
+        "WooCommerce"
+      ]
+    },
+    {
+      "id": "shopify-os2-luxury-saree-theme",
+      "name": "Shopify OS 2.0 luxury storefront theme (HOR)",
+      "category": "domain-vertical",
+      "paths": [
+        "websites/HOR/layout/theme.liquid",
+        "websites/HOR/sections",
+        "websites/HOR/snippets",
+        "websites/HOR/templates",
+        "websites/HOR/config/settings_schema.json",
+        "websites/HOR/locales/en.default.json",
+        "websites/HOR/assets/theme.css",
+        "websites/HOR/assets/theme.js",
+        "websites/HOR/package_theme.py"
+      ],
+      "summary": "14 sections, 9 snippets, 5 JSON templates; product card, cart drawer with free-shipping bar, blouse customizer drawer, currency selector, macro zoom lens, sticky purchase bar, salon appointment modal, WhatsApp, 5 static preview pages.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "4064-line CSS and 1038-line JS; settings not wired; brand name inconsistent (House of Raas versus House of Royals); one emoji.",
+      "interface": "Shopify theme structure; settings_schema; IIFE theme.js.",
+      "external": [
+        "Shopify OS 2.0"
+      ],
+      "parameterize": "Settings to CSS variables, remove saree-specific copy, i18n strings."
+    },
+    {
+      "id": "astro-dark-scroll-site-starter",
+      "name": "Astro dark scroll site starter",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/demo-site/package.json",
+        "websites/demo-site/src/pages/index.astro",
+        "websites/demo-site/src/styles/global.css"
+      ],
+      "summary": "Astro 6 page with skip link, Restaurant JSON-LD, Lenis plus GSAP ticker, Three.js scroll scene, magnetic buttons, spotlight grid and noise overlay.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Single 601-line page; no mobile menu (nav hidden at 768px and below); body cursor none.",
+      "interface": "Astro page and global CSS.",
+      "external": [
+        "astro ^6.4.6",
+        "gsap ^3.15.0",
+        "three ^0.184.0",
+        "@studio-freight/lenis ^1.0.42"
+      ],
+      "parameterize": "Split into Astro components; add mobile nav and reduced-motion."
+    },
+    {
+      "id": "reusable-design-blueprints-catalog",
+      "name": "Reusable design blueprints catalog",
+      "category": "dev-process-agents",
+      "paths": [
+        "architecture/reusable_design_blueprints.md",
+        "architecture/motion_and_webgl_choreography.md",
+        "architecture/tutorial_3d_scroll_effects.md",
+        "architecture/tutorial_framer_motion_scroll.md",
+        "design-systems/registry.json",
+        "design-systems/README.md"
+      ],
+      "summary": "18 documented blueprints (canvas cursor trail, magnetic CTA, spotlight cards, SVG grain, ScrollSmoother, SplitText kinetic type, Lenis, Atropos, Embla, kbar, clip-path curtain, WebGL bubble and fluid, elastic SVG menu, OffscreenCanvas worker) and a catalog of 30+ OSS libraries to clone.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Outline read only; the cloned libraries are gitignored and absent from the repo.",
+      "interface": "Markdown snippets and registry.json (name, category, repo, local path).",
+      "parameterize": "Turn each blueprint into a tested component."
+    },
+    {
+      "id": "ux-a11y-cwv-standards-pack",
+      "name": "UX, accessibility and Core Web Vitals standards pack",
+      "category": "testing-qa",
+      "paths": [
+        "architecture/agent_optimized_interface_architecture.md",
+        "architecture/core_web_vitals_mobile_spec.md",
+        "architecture/prettyu_luxury_beauty_portfolio_sop.md",
+        "architecture/mobile_first_interactive_seo_aeo.md"
+      ],
+      "summary": "Checklists: label for, autocomplete, aria-invalid with role=alert, skip links, LCP 2.5s, INP 200ms, CLS 0.1, preload hero with fetchpriority high, width and height on images, height budget matrix and release checklist.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "SOP documents; partial adherence in code (about 9-11 aria attributes per page).",
+      "interface": "Markdown checklists.",
+      "parameterize": "Turn into automated Lighthouse and axe gates."
+    }
+  ],
+  "lessons": [
+    "No shared token source: ten independent palettes, five font stacks and a dozen breakpoint sets drifted apart. Foundry needs one token contract (primitive, semantic, component) emitted to CSS variables and a Tailwind preset.",
+    "Doctrine without enforcement decays: Zero Emoji, no-dash and banned-font rules are all violated in shipped code. Turn the written rules into lint and CI checks.",
+    "A late CSS @import is silently ignored: Mysore's Google Fonts import sits after the first rules, so its brand fonts never load on 101 pages. Load fonts with link, preload or self-hosting and test that fonts actually load.",
+    "Settings that are not wired are worse than none: HOR's settings_schema colours are never read by theme.css, and its docs describe a different palette from the code.",
+    "Bake accessibility into each component once: no prefers-reduced-motion, no focus traps, no aria-expanded on accordions, aria-hidden never toggled, cursor:none on a whole site, and a nav hidden with no mobile menu.",
+    "Mirrored directories (root, projects, websites) force every change to be made twice; use a single source and generated output.",
+    "Do not inline images as base64 into a 3.2MB single-file page; ship assets as files and use a build step if a standalone file is needed.",
+    "Mock UI must be marked or data-driven: static SVG charts, a fake 24h countdown and response-time-derived telemetry look real but are not.",
+    "Never render data with innerHTML without escaping (dashboard table rows from site.domain and site.id).",
+    "Global regex edits cause copy damage (typo '2026ust') and unchecked facts ('four-hour' versus 90 minutes); require diff review for copy changes.",
+    "Committed inventory.json carries plaintext SSH passwords for hosted sites; keep inventories and credentials out of version control and generate from a secrets manager.",
+    "Documentation outpaces code: design-systems registry lists libraries that are not in the repo, and many replicated projects exist only as schemas; mark source-of-truth and missing sources explicitly.",
+    "The strongest reusable assets are the conversion patterns (WhatsApp quote form, sticky mobile CTA, command palette plus static index, calculators and quiz) and the SEO and AEO checklist, not the pixel styling."
+  ],
+  "secrets_found": [
+    {
+      "path": "inventory.json",
+      "kind": "Plaintext SSH passwords (ssh_password, with ssh_host, ssh_port, ssh_user) for 3 hosted sites committed to git; values not copied"
+    }
+  ],
+  "coverage": "Surveyed through the experience lens: all root HTML templates (index, dashboard, thank-you, contact, privacy, refund, terms, global-alumni-convention-2026), root styles.css and app.js, websites/prettyumakeovers (static pages, assets/css and js, WordPress theme file list), websites/mysore-yoga and its projects/ mirror (styles.css tokens, app.js structure, admin head, page list), websites/HOR (theme.css, theme.js, schema, file list), websites/brev-theme and websites/restaurant-theme (Tailwind configs, input.css, JS, header and front-page), websites/demo-site, websites/aiui-forex-landing (identical to root), and the docs KNOWLEDGE_BASE.md, gemini.md (invariant sections), findings.md, progress.md, task_plan.md, architecture/*.md, design-systems/README.md and registry.json. Top-level directories in git ls-files and their treatment: websites/prettyumakeovers/wordpress-theme (86 files) and websites/prettyumakeovers/assets (74) covered by token-preset-luxury-light-alabaster-gold, luxury-service-portfolio-site-template and wordpress-tailwind-theme-scaffold (images and 12 brand SVG logos not opened); websites/mysore-yoga/assets (56) and projects/mysore-yoga/assets (56) are images and SVG patterns, not opened; websites/brev-theme/images (20) and websites/restaurant-theme/images (7) are images, skipped; websites/HOR/sections (14), snippets (9), templates (5), config (2) and assets (13) covered by shopify-os2-luxury-saree-theme (section and snippet bodies only sampled by name); websites/aiui-forex-landing/assets (10) images; websites/demo-site (public, src, .vscode) covered by astro-dark-scroll-site-starter; websites/restaurant-theme js (6) covered by motion-rig-lenis-gsap; the 101 Mysore article pages were sampled by template pattern, not read one by one. Not covered here and left to the platform lens: tools/ (47 Python scripts: SEO optimizer, GA4 deploy, uptime and domain checks, theme packagers, Playwright verifiers, gallery fixers, setup_wordpress.py, telegram_alerts.py), server.js, Dockerfile, docker-compose.yml, entrypoint.sh, railway.json, vercel.json, .htaccess, requirements.txt, package.json and lockfiles, inventory.json and architecture/schema, architecture SOPs on monitoring, WordPress audit and integration. Skipped binaries and artefacts: root assets/ (about 65 JPG, PNG, SVG, WEBP images and logos), committed zips (websites/restaurant-theme.zip, websites/prettyumakeovers/pretty-u-makeovers-theme.zip, websites/HOR/HOR-luxury-saree-shopify-theme.zip), .tmp/ scrape output (scraped_lp.html, scraped_lp.txt, extract.py), package-lock.json files. Not in the repo: the cloned design-systems libraries (gitignored; only README.md and registry.json tracked) and the source of the many replicated projects described only in gemini.md schemas (Goa City OS, Heal Fit Zone, Brandigo, TBD Studio, Quadro, Ayur Drink, Bankiva, RxPro, MIT xPRO, Design Democracy, HypeMyFriend, U Digital, Mysuru WordPress theme). Six screenshots at 1280x800 are in docs/portfolio/web-design/shots/. Meta Pixel ids, Razorpay button ids and the GA4 measurement id are public client identifiers, not recorded as secrets; inventory.json holds committed SSH passwords (path and kind recorded in secrets_found, values not copied). Mobile and tablet widths, dark-mode and reduced-motion behaviour were verified by code search, not by rendering.",
+  "design": {
+    "palette": [
+      "#FAF8F5",
+      "#F4EFEA",
+      "#181514",
+      "#C5A880",
+      "#B29367",
+      "#EAE2D8",
+      "#b04e2a",
+      "#1b352a",
+      "#fbf7ef",
+      "#d4820a",
+      "#101010",
+      "#fbf9f6",
+      "#9b7e4d",
+      "#010102",
+      "#5e6ad2",
+      "#05020a",
+      "#f5a623",
+      "#0d0e12",
+      "#cfa278",
+      "#0d0d0d",
+      "#D2FF00",
+      "#1457d9",
+      "#0f172a",
+      "#00f2fe",
+      "#00374e",
+      "#028398",
+      "#d4a017"
+    ],
+    "fonts": [
+      "Cormorant Garamond",
+      "Plus Jakarta Sans",
+      "DM Mono",
+      "Marcellus",
+      "Rozha One",
+      "Cinzel Decorative",
+      "Outfit",
+      "Inter",
+      "JetBrains Mono",
+      "Noto Sans Kannada",
+      "Poppins",
+      "Nunito",
+      "Jost",
+      "Playfair Display",
+      "Fraunces",
+      "Space Grotesk",
+      "Lora"
+    ],
+    "ui_libs": [
+      "Tailwind CSS 3.4 (CDN and build)",
+      "GSAP 3.12.5 and 3.15",
+      "ScrollTrigger",
+      "ScrollSmoother",
+      "SplitText",
+      "Lenis 1.0.42",
+      "Three.js 0.184",
+      "Astro 6.4",
+      "FontAwesome 6.5.1 (CDN)",
+      "WooCommerce",
+      "Shopify OS 2.0 Liquid",
+      "Web Audio API"
+    ],
+    "dark_mode": "None. No prefers-color-scheme, no data-theme or toggle anywhere. Light sites are light-only (Mysore explicitly bans night mode and purges legacy theme keys); dark sites (brev, restaurant, demo-site, dashboard, AIUI cyber) are dark-only.",
+    "theming": "Per-project CSS custom properties on :root (inconsistent naming), Tailwind theme.extend in WordPress themes, Shopify settings_schema colour pickers that are not wired to theme.css. No shared token file, no runtime switch, no prefers-reduced-motion handling.",
+    "language": "Anti-AI-Aesthetic luxury and editorial: warm tinted neutrals, one sharp accent, serif display with geometric sans, generous negative space, layered soft shadows, tracked uppercase labels, hover isolation, no emojis or dashes in copy."
+  }
+}
