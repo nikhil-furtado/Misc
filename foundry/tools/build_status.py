@@ -9,6 +9,8 @@ Usage:
                                                 (JSON list of {units:[...]}) balanced by weight;
                                                 --per P caps units per group
   python3 tools/build_status.py --unit <id>     show the verdict and report for one unit
+  python3 tools/build_status.py --args a,b,c    print the Workflow args JSON for those units
+                                                ({units, plan:{id:{...}}}); the script has no filesystem access
 
 State lives in docs/build/verdicts/<unit>.json (written by the last verifier of the
 unit, field "verdict": "pass" | "fail") and docs/build/reports/<unit>.json (builder).
@@ -63,6 +65,12 @@ def main():
             p = os.path.join(ROOT, "docs", "build", sub, f"{uid}.json")
             print(f"--- {sub}/{uid}.json")
             print(open(p).read() if os.path.exists(p) else "(none)")
+        return 0
+    if "--args" in args:
+        ids = args[args.index("--args") + 1].split(",")
+        keep = ("id", "title", "layer", "kind", "track", "tier", "wave", "effort", "dest", "also_writes")
+        plan = {i: {k: units[i].get(k) for k in keep} for i in ids}
+        print(json.dumps({"units": ids, "plan": plan}, separators=(",", ":")))
         return 0
     if "--ready" in args:
         print("\n".join(ready))
