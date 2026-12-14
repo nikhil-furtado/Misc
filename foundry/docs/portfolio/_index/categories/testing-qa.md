@@ -1,4 +1,4 @@
-# testing-qa  (54 modules in 15 repos)
+# testing-qa  (63 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -56,15 +56,6 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Route lists and login fixture; token names. Cash close and Opening checklist are not yet in the route lists.
 - evidence: Seen but not run in this survey.
 
-## gmblr / dual-database-pytest-matrix  [platform]  reuse=5 maturity=5 coupling=low effort=S
-- name: Dual SQLite/PostgreSQL pytest fixture with random-schema isolation
-- paths: api/tests/conftest.py, api/tests/test_postgres.py, .github/workflows/verify.yml (postgres job), scripts/verify_railway_postgres.py
-- summary: Default: each test gets its own SQLite file and the app is migrated through the real Alembic path. With GMBLR_TEST_ALL_ON_POSTGRES=1 and GMBLR_TEST_DATABASE_URL the same fixture runs every API test on PostgreSQL in a fresh random schema selected through libpq options search_path, dropped afterwards; the fixture refuses any database whose name does not end in _test, and fails (never silently falls back to SQLite) if PG was requested without a URL. Concurrency tests use sqlalchemy before_cursor_execute hooks plus threads and events to force interleavings. verify_railway_postgres.py can create a…
-- interface: client fixture (TestClient) in conftest.py; pg_client fixture in test_postgres.py.
-- external: pytest 9.1.1, psycopg 3.3.5, postgres:17-alpine (CI service), env GMBLR_TEST_DATABASE_URL, env GMBLR_TEST_ALL_ON_POSTGRES
-- parameterise: Rename env vars, create_app import; ship as a pytest plugin.
-- evidence: All 329 API tests passed on local PG16 (3 Oct 2026); 4 PG tests (2 on Railway 15 Sep); CI job defined but never observed green (billing block).
-
 ## harness / test-infra-fixtures-and-cleanup  [platform]  reuse=5 maturity=5 coupling=low effort=M
 - name: Test infrastructure: ManualClock, temp cleanup, fake services
 - paths: tests/tmp-cleanup.ts, tests/runtime/helpers.ts, tests/brain/fixtures.ts, tests/runtime/fixtures, tests/runtime/control-fixture.ts
@@ -119,14 +110,32 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: CSS file path, selector blocks and the pair table.
 - evidence: 129 lines; DESIGN.md checklist requires every new token pair to be added.
 
+## gmblr / dual-database-pytest-matrix  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: SQLite-by-default, PostgreSQL-per-schema pytest matrix
+- paths: api/tests/conftest.py, api/tests/test_postgres.py, .github/workflows/verify.yml, scripts/verify_railway_postgres.py
+- summary: One client fixture runs each API test on its own SQLite file by default or, with GMBLR_TEST_ALL_ON_POSTGRES=1 and GMBLR_TEST_DATABASE_URL (database name must end _test), in a random schema dropped afterwards; the fixture fails rather than silently falling back; dedicated PG tests prove commit ordering, immutability triggers and concurrent identity writes.
+- interface: pytest api/tests -q; GMBLR_TEST_ALL_ON_POSTGRES=1 GMBLR_TEST_DATABASE_URL=postgresql+psycopg://.../x_test pytest api/tests
+- external: pytest==9.1.1, psycopg, env: GMBLR_TEST_DATABASE_URL, GMBLR_TEST_ALL_ON_POSTGRES
+- parameterise: Rename env vars and the schema prefix; reuse the fixture unchanged for any SQLAlchemy app.
+- evidence: All 329 API tests passed on PostgreSQL 16 on 3 Oct 2026 (one SQLite-only test skips); two PG tests passed on Railway 15 Sep 2026.
+
 ## gmblr / python-ruff-pytest-baseline  [platform]  reuse=5 maturity=4 coupling=low effort=S
-- name: Python 3.13 ruff + pytest + pinned requirements baseline
-- paths: pyproject.toml, requirements.txt, requirements-decision-models.txt, .github/workflows/verify.yml
-- summary: pyproject sets requires-python >=3.13, ruff target py313, line-length 100, rule set E4 E7 E9 F I UP, pytest testpaths pinned to api/tests, engine/tests, integrations/tests (prevents stray copies being collected). requirements.txt is an exact == pin of the full resolved set (including pytest and ruff). Optional heavy dependencies sit in a separate requirements file that is excluded from the API bundle. Gotcha: test and lint tools ship in the API image.
-- interface: python -m ruff check api engine migrations scripts integrations; python -m pytest.
-- external: ruff 0.16.7, pytest 9.1.1, python 3.13
-- parameterise: Split runtime and dev requirements, add coverage, mypy or pyright, pre-commit.
-- evidence: Used for every Python run documented (537 tests, ruff clean at last commit).
+- name: Python 3.13 + ruff + pytest + pinned requirements baseline
+- paths: pyproject.toml, requirements.txt, requirements-decision-models.txt, api/tests/conftest.py
+- summary: Python >=3.13 project with ruff (E4, E7, E9, F, I, UP, line length 100), pytest testpaths pinned to avoid stray copies, fully pinned requirements.txt including transitive packages, and an optional requirements file for heavy extras.
+- interface: python -m ruff check api engine migrations scripts integrations; python -m pytest -q
+- external: ruff==0.16.7, pytest==9.1.1
+- parameterise: Split requirements into runtime and dev; add a lock tool.
+- evidence: Used for 448 pytest functions; testpaths pinned after a miscount incident.
+
+## gmblr / a11y-measurement-and-axe-test-harness  [experience]  reuse=4 maturity=5 coupling=medium effort=M
+- name: Accessibility measurement and axe test harness
+- paths: scripts/verify-browser.mjs:1-250, scripts/verify-browser.mjs:253-342, scripts/verify-browser.mjs:918-992, scripts/verify-research.mjs, package.json
+- summary: Playwright harness: viewport matrix (1440 desktop; 390 and 320 phones in en and kn; landscape), axe-core wcag2a/2aa/21aa/22aa scan with sticky bars flattened, in-page MEASURE that flags text under 12px, targets under 44px, inputs under 16px, horizontal overflow, split words, wrong lang on Kannada/English text, a TEXT_SCALE multiplier for 200% text, a speech stub, advice-vocabulary and real-venue gates, per-screen screenshots and a JSON report.
+- interface: npm run test:browser (GMBLR_URL), npm run test:research
+- external: @playwright/test@^1.63.0, @axe-core/playwright@^4.13.0
+- parameterise: Config file of routes, nav steps, viewports, banned patterns; publish as a Foundry CLI (foundry a11y).
+- evidence: '44 screens, 0 accessibility violations'; 104 app tests + 47 server checks + desk suite (launch-readiness.md).
 
 ## harness / desktop-offline-smoke-test  [platform]  reuse=4 maturity=5 coupling=low effort=S
 - name: Packaged-app offline smoke test
@@ -282,22 +291,22 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Runs on every npm test and npm run verify; no dedicated unit test of the script was seen.
 
 ## gmblr / playwright-disposable-stack-e2e  [platform]  reuse=4 maturity=4 coupling=medium effort=M
-- name: Playwright end-to-end harness over a disposable API plus production server
+- name: Disposable loopback stack Playwright e2e with axe and phone matrix
 - paths: scripts/verify-research.mjs, scripts/verify-browser.mjs, scripts/verify-hosted.mjs, api/tests/serve_browser_fixture.py
-- summary: verify-research.mjs picks free ports, spawns the fixture API (SQLite, loopback only, seeded with fictional records whose dates are computed relative to now) and the real server.mjs, drives Chromium through real proxy data (runner identity, confirmed starts, auto-follow on/off, offline and reconnect, empty meetings, responsive layouts, axe-core accessibility), captures screenshots with GMBLR_CAPTURE=1 and removes its owned processes on exit. verify-browser.mjs checks the fictional demo (axe, phone layout, honesty of labels, language tagging, speech, focus) and reads wording from src/copy.ts so…
-- interface: npm run test:research, npm run test:browser, node scripts/verify-hosted.mjs https://origin.
-- external: @playwright/test ^1.63.0, @axe-core/playwright ^4.13.0, env GMBLR_PYTHON, env GMBLR_URL, env GMBLR_CAPTURE, env GMBLR_VERIFY_API_PORT, env GMBLR_VERIFY_WEB_PORT
-- parameterise: Replace selectors and assertions; keep port finder, process lifecycle, now-relative fixture dates, axe gate, screenshot capture.
-- evidence: Documented results: 44 demo screens with 0 accessibility violations, desk suite and demo suite pass; real iOS/Android never tested.
+- summary: Spawns a seeded SQLite API fixture and the production web server on free ports, drives real Chromium at desktop and phone sizes with axe accessibility, offline/reconnect, auto-follow and empty-meeting states, captures screenshots/reports and cleans up its own processes; a hosted variant checks a live HTTPS origin.
+- interface: npm run test:research / test:browser; node scripts/verify-hosted.mjs https://origin
+- external: @playwright/test ^1.63.0, @axe-core/playwright ^4.13.0, env: GMBLR_PYTHON, GMBLR_URL, GMBLR_CAPTURE, GMBLR_VERIFY_API_PORT, GMBLR_VERIFY_WEB_PORT
+- parameterise: Parameterise fixtures and the app's selectors; keep dynamic dates and process cleanup.
+- evidence: Documented 44 demo screens with 0 axe violations; desk browser suite passes locally; CI cannot run it (billing).
 
 ## gmblr / node-server-sw-verification-suite  [platform]  reuse=4 maturity=4 coupling=medium effort=M
-- name: Black-box verification suite for a Node server and its service worker
+- name: Custom check harness for the Node server and service worker
 - paths: scripts/verify-server.mjs
-- summary: Builds a throwaway dist from the repo's own index.html and public/, starts server.mjs against a stub race service, and runs named check() cases: package engines and Docker pin agree, manifest honesty, security headers on every response, compression herd, shared upstream reads, over-long query refused, /health and /ready, about/robots/sitemap/security.txt with and without settings, log content, shutdown, then real-Chromium service-worker scenarios. Runner features: GMBLR_SKIP_BROWSER, GMBLR_FROM (skip until a named check), GMBLR_KEEP_GOING (report all failures), GMBLR_SERVER and GMBLR_PUBLIC (…
-- interface: npm run test:server; env GMBLR_SKIP_BROWSER, GMBLR_FROM, GMBLR_KEEP_GOING, GMBLR_SERVER, GMBLR_PUBLIC.
-- external: node:child_process, Playwright chromium
-- parameterise: Split into library (check runner, stub upstream, temp dist) and per-app checks.
-- evidence: 2,013 lines; round-three fixes each proved by removing them; part of npm run test:server (not part of CI).
+- summary: A 2,013-line harness boots server.mjs against a stub race service and a throwaway dist and asserts headers, CSP hashes, caching, 304s, compression, proxy behaviours, settings pages, logging, shutdown, then real-Chromium service-worker scenarios; supports GMBLR_FROM, GMBLR_KEEP_GOING, GMBLR_SKIP_BROWSER and testing older server versions.
+- interface: npm run test:server
+- external: node built-ins, @playwright/test ^1.63.0, env: GMBLR_SERVER, GMBLR_PUBLIC, GMBLR_KEEP_GOING, GMBLR_FROM, GMBLR_SKIP_BROWSER, GMBLR_DEBUG
+- parameterise: Lift the check() runner and stub-service helpers; replace assertions with the target server's contract.
+- evidence: 35 checks; used to audit regressions (it can run against older server/public folders to prove it catches them).
 
 ## harness / e2e-playwright-golden-path-harness  [platform]  reuse=4 maturity=4 coupling=medium effort=M
 - name: Playwright golden-path e2e with console and network guards
@@ -389,6 +398,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Path globs, template-literal params, payload shape checks, run in CI.
 - evidence: progress.md reports 201 calls, 0 unmatched on 2026-09-09; regex based; does not catch route-order shadowing.
 
+## edubuddy / vitest-pglite-harness  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Vitest + PGlite test harness with per-test tenant fixture
+- paths: vitest.config.mts, src/test/global-setup.ts, src/test/fixtures.ts
+- summary: Vitest config with a separate PGLITE_DIR, globalSetup that rebuilds and migrates the test database once, fileParallelism false (PGlite exclusive lock), generous timeouts, and createSchoolFixture() that builds an isolated tenant per test so chains and number series never collide.
+- interface: env PGLITE_DIR=.data/test-pglite; globalSetup; createSchoolFixture() -> ids for group, school, year, class, section, family, student, enrolment.
+- external: vitest, @electric-sql/pglite
+- parameterise: Fixture entities per app.
+- evidence: Runs the 15 existing tests; fixtures cover tenancy and enrolment only. Not executed by this survey (no node_modules).
+
 ## picasso / quality-gate-runner  [platform]  reuse=3 maturity=5 coupling=medium effort=M
 - name: Deterministic and neural gate runner with unavailable-never-pass
 - paths: src/lib/gates/runner.ts, src/lib/gates/result.ts, src/lib/gates/thresholds.ts, src/lib/gates/types.ts, src/lib/gates/applicable.ts, src/lib/domain/gates.ts, src/lib/gates/deterministic/
@@ -407,6 +425,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace golden data and EV list; run against real providers on a schedule; persist results; fix mark_green rewriting registry.json on every green run.
 - evidence: test_evals_harness.py (5 tests); CI ai-gateway job
 
+## vep / axe-wcag-gate  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Playwright + axe-core WCAG 2.2 AA gate script
+- paths: apps/web/scripts/check-a11y.mjs
+- summary: Loads each route in headless Chromium (1280x900), injects axe-core, runs tags wcag2a/aa, 21a/aa, 22aa, fails the build on any violation, skips cleanly when no browser or server is present.
+- interface: node scripts/check-a11y.mjs [baseUrl]; env A11Y_BASE_URL, A11Y_CHROME
+- external: axe-core ^4.10 (lock 4.13.0), playwright-core ^1.49 (lock 1.62.1)
+- parameterise: Route list from the app manifest; add mobile viewport; wire into CI (ci.yml only runs the bundle budget); fix the hard-coded browser path.
+- evidence: Script documents a prior 335-node failure; but it is not in CI and the 1280px-only run misses the mobile violations I found.
+
 ## web-design / ux-a11y-cwv-standards-pack  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: UX, accessibility and Core Web Vitals standards pack
 - paths: architecture/agent_optimized_interface_architecture.md, architecture/core_web_vitals_mobile_spec.md, architecture/prettyu_luxury_beauty_portfolio_sop.md, architecture/mobile_first_interactive_seo_aeo.md
@@ -415,6 +442,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Turn into automated Lighthouse and axe gates.
 - evidence: SOP documents; partial adherence in code (about 9-11 aria attributes per page).
+
+## cc / ts-jest-supertest-harness  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: ts-jest + supertest API test harness
+- paths: jest.config.js, src/__tests__/app.test.ts, src/__tests__/users.test.ts
+- summary: Jest 29 + ts-jest preset, node environment, supertest against the exported Express app (no port binding), 70% global coverage threshold, lcov/html reports, @/ path alias.
+- interface: `npx jest`; tests `import request from 'supertest'; import app from '../app'`; coverageThreshold.global 70 for branches/functions/lines/statements
+- external: jest ^29.7.0, ts-jest ^29.1.5, supertest ^7.0.0, @types/jest, @types/supertest
+- parameterise: Per-module coverage thresholds, test DB/setup hooks, isolation of module-level state between tests, a tsconfig.test.json so ESLint can lint tests
+- evidence: 12/12 passing when run; threshold gate fails on branches (63.63%) so the gate is real but currently red
 
 ## clinicos / integration-test-runner  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Sequential integration test runner
@@ -425,6 +461,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Glob discovery, throwaway test database, move to node:test or vitest.
 - evidence: Documented result not re-run; 46 files hardcode a Windows path; tests mutate a live DB and bypass HTTP routes.
 
+## edubuddy / deterministic-seed-framework  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Deterministic seed orchestrator and RNG toolkit
+- paths: src/db/seed/context.ts, src/db/seed/index.ts, src/db/seed/core.ts, src/server/ledger/seed.ts
+- summary: Mulberry32 PRNG with pick, weighted, shuffle and an Irwin-Hall normal; insertChunked for bulk writes; an orchestrator that truncates and auto-discovers src/server/<module>/seed.ts in dependency order; a shared latent reliability variable so risk models have signal; raises real charges through recipes then runs the invariant checker.
+- interface: makeRng(seed) {next,int,chance,pick,weighted,shuffle,normal}, insertChunked, SeedContext, seed<Module>(ctx) convention.
+- external: drizzle-orm
+- parameterise: Name and locality corpus, campuses, DOMAIN_ORDER, a guard such as ALLOW_SEED_RESET, fixed SEED_NOW.
+- evidence: README reports about 90 s for db:reset; the seed ends with an invariant run. Not executed by this survey. reset() is TRUNCATE ... CASCADE of all tables with no production guard; dashboard pages hard-code AS_OF to 2026-08-14.
+
 ## getfit / seeded-demo-dataset-generator  [platform]  reuse=3 maturity=4 coupling=high effort=M
 - name: Deterministic relative-to-now seed (no DB required)
 - paths: src/server/seed.ts, src/server/seed-daily.ts, src/server/db/seed-catalogue.ts, src/server/seed.test.ts, src/server/seed-daily.test.ts, src/server/seed-daily-dates.test.ts
@@ -433,6 +478,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Reuse the PRNG and relative-date pattern; the 5,624-line domain content must be rewritten per app.
 - evidence: seed.test.ts, seed-daily.test.ts, seed-daily-dates.test.ts. docs/ARCHITECTURE.md names a seedTestDatabase() helper that does not exist; the real exports are seedDatabase() in seed.ts and resetDb() in src/server/db/index.ts.
+
+## gmblr / source-truth-claims-test  [platform]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Test that public privacy and data claims match what the source does
+- paths: scripts/verify-server.mjs, src/copy.ts, public/about.html
+- summary: Static analysis over the front-end source asserts there are no cookies, session storage, IndexedDB, sockets, beacons, geolocation or foreign URLs, that only named files write localStorage and only these keys, and that only research.ts calls fetch, only GET to /api; copy constants are asserted to appear identically in the about page.
+- interface: Regex/AST assertions over src/**; allowlist of localStorage keys (gmblr-demo-plans, gmblr-follow, gmblr-language, gmblr-large, gmblr-onboarded)
+- external: node built-ins
+- parameterise: Parameterise forbidden-API regexes, allowed storage keys and the privacy page text source; ship as a Foundry compliance test.
+- evidence: One check in verify-server; ties every public statement about storage and network use to the code.
 
 ## harness / simulated-provider-demo-workspace  [platform]  reuse=3 maturity=4 coupling=high effort=M
 - name: Simulated providers and demo workspace
@@ -470,6 +524,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Route list, budget, browser path, dark scheme pass.
 - evidence: CI web-vitals job (bundle budget); a11y gate documented in code comments
 
+## vep / bundle-budget-gate  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: First-load JS gzip budget gate
+- paths: apps/web/scripts/check-bundle-budget.mjs, .github/workflows/ci.yml
+- summary: Reads .next/app-build-manifest.json, gzips each page's JS and fails above 250 KB (worst page reported); designed for 10-20k INR Android on 4G; wired into the web-vitals CI job.
+- interface: node scripts/check-bundle-budget.mjs; BUDGET_KB=250
+- external: node:zlib
+- parameterise: Budget per route class; Next 15 manifest path may change; add LCP via Lighthouse CI (referenced but not wired).
+- evidence: Runs in CI after next build.
+
 ## clinicos / jsx-missing-import-audit  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: JSX missing-import audit
 - paths: scratch/audit-jsx-icons.js
@@ -479,6 +542,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace with eslint react/jsx-no-undef.
 - evidence: Documented origin in findings.md; regex based.
 
+## gmblr / low-literacy-usability-study-protocol  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Low-literacy, multilingual usability study protocol
+- paths: docs/research/participant-study.md, docs/product/source-prd.md:123-267
+- summary: Study kit: recruit at least 12 adults who cannot read the interface languages plus 6 novice readers (21 or over, recruited at or near the course), consent script, glare/crowd-noise/low-bandwidth/large-text/screen-reader conditions, six tasks T1-T6 with pass thresholds (11 of 12 on T1-T4; median under 60 s on the paper-plan task T5; no threshold yet for the price check T6), critical-error definition, no real money. Protocol only: no session has been run.
+- interface: protocol document and task table
+- external: 
+- parameterise: Template with placeholders for tasks, languages and thresholds.
+- evidence: Self-declared: 'No session has been run and no result exists'.
+
 ## picasso / ocr-roundtrip-verification  [platform]  reuse=2 maturity=3 coupling=medium effort=M
 - name: Tesseract OCR round-trip text verification
 - paths: src/lib/gates/ocr.ts, src/lib/typography/ocr.ts, src/lib/consent/ocr.ts
@@ -487,3 +559,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: tesseract.js ^6.0.0, eng.traineddata and hin.traineddata (tracked at repo root)
 - parameterise: Languages and tolerance.
 - evidence: tests/unit/gates/{ocr-reader,text-ocr-gate}.test.ts.
+
+## ecom / deployment-requirements-guard-test  [platform]  reuse=2 maturity=2 coupling=low effort=S
+- name: Requirements guard test for the gunicorn gevent extra
+- paths: tests/test_deployment_dependencies.py
+- summary: unittest that parses requirements.txt and asserts the gunicorn requirement uses the [gevent] extra, turning the one recorded deployment regression into a test.
+- interface: DeploymentDependencyTests.test_gunicorn_gevent_worker_installs_its_optional_dependencies
+- external: stdlib unittest
+- parameterise: Generalise to Procfile worker-class vs requirements extras, .env.example covering every os.environ name, Playwright image tag equal to the pinned package
+- evidence: Ran it: 1 test OK. Encodes the real failure fixed by commit acadd43.

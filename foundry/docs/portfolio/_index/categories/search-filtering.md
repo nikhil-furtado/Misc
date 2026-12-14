@@ -1,4 +1,4 @@
-# search-filtering  (21 modules in 13 repos)
+# search-filtering  (24 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -47,6 +47,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace NAV import and the /api/search record sources.
 - evidence: paletteWords and search route have unit tests.
 
+## gmblr / search-form-with-live-status-and-expandable-results  [experience]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Search form with live status and expandable results
+- paths: src/ResearchView.tsx:1033-1146, src/ResearchView.tsx:1148-1254, src/research.css:696-765, src/App.tsx:1065-1134
+- summary: Labelled input + submit button (56px), minimum 2 characters with an explicit hint instead of a silent no-op, status paragraph with role=status ('Searching…', 'No imported horse matches “x”.', 'The first 100 … match'), AbortController per request, retry via an attempt counter, results as expandable buttons that lazy-load a detail panel with its own loading/error states and announcements.
+- interface: <HorseSearch announce/>
+- external: 
+- parameterise: Generic <SearchBox onSearch renderResult/> with debounce option.
+- evidence: Covered by desk browser suite (search, empty meetings, offline).
+
 ## harness / bm25-search-index  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: BM25 text search index
 - paths: server/engine/search.ts, server/brain/memoryIndex.ts
@@ -64,6 +73,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Parameterise the entity kinds and the Indic fold; make the phonetic key language-pluggable; consider tsvector for longer text.
 - evidence: tests/search: query (45), normalize (32), api (28), index-builder (20), distance (8), performance (7).
+
+## dd / directory-search-filter-console  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Sticky search + select + view toggle + tabs filter console with live count
+- paths: exhibitors.html:153-249, exhibitors.html:398-425 (getFilteredData), exhibitors.html:594-670
+- summary: Sticky bar (bg #171717, border-b #2A2A2A, shadow-lg): full-width search input with leading icon, clear button that appears when non-empty and a '/' kbd hint (md+); '/' focuses, Esc blurs; category select (9 options + 'All Categories (10+)'); view toggle; hall pill tabs; role chips (All, Headline Anchors Only, Exhibitors Only). getFilteredData ANDs hall, category (substring of free-text category), role and a case-insensitive substring search across brand, stall, category, description, hall; statFilteredCount and empty state update on every keystroke.
+- interface: Element ids searchInput categoryFilter btnClearSearch + data-hall/data-role attributes; state vars currentHall currentCategory currentRole searchQuery
+- external: Tailwind CDN
+- parameterise: FilterBar({search, facets[], views[]}) with typed facets, URL sync, aria labels and a controlled category taxonomy.
+- evidence: Probed: search 'A9' returns 2; dropdown counts 17/34/7/51/38/6/2/33/5; 88 of 204 records match none of the 9 dropdown options (70 distinct free-text categories). Input has no label/aria-label and no search role; filters are not reflected in the URL; no debounce (fine at 204 rows).
 
 ## planet-group / command-palette-search  [experience]  reuse=5 maturity=3 coupling=low effort=M
 - name: Ctrl+K / '/' search palette over a prebuilt index
@@ -190,3 +208,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: sqlalchemy ilike
 - parameterise: Generic list builder (searchable columns, filter map, sort, page/limit); FTS on Postgres.
 - evidence: Used in local dev; no tests.
+
+## ecom / web-search-product-finder  [platform]  reuse=2 maturity=2 coupling=medium effort=S
+- name: Product URL discovery via Google with DuckDuckGo fallback and URL scoring
+- paths: search.py, app.py:642-653
+- summary: search_products(query) runs two buy-intent queries through googlesearch-python then ddgs, scores URLs (product path = 2, store signal = 1, skip-listed marketplaces = 0), and returns ranked {url, title, platform, domain, snippet}.
+- interface: search_products(query, max_results=10) -> list[dict]; _url_score; _platform_hint; POST /api/search {query}
+- external: googlesearch-python, ddgs
+- parameterise: Skip-domain list, product-path and electronics-specific store patterns, result count, caching and per-user limits
+- evidence: No tests. Scraping Google is brittle; lstrip('www.') bug; blocking sleeps in a request thread; route returns str(e) on error.

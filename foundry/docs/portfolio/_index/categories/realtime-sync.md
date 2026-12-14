@@ -1,24 +1,24 @@
-# realtime-sync  (10 modules in 7 repos)
+# realtime-sync  (14 modules in 10 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
 ## gmblr / versioned-event-log-state-machine  [platform]  reuse=4 maturity=4 coupling=medium effort=M
-- name: Versioned state machine with commit-ordered event log and cursor catch-up
-- paths: api/app.py (race_event, events, transitions table), api/models.py (RaceEvent, StreamCursor), api/tests/test_api.py, api/tests/test_postgres.py
-- summary: POST /operator/events applies a status transition guarded by optimistic concurrency (expected_version must equal state_version: 409 STATE_VERSION_CHANGED), a transitions table (INVALID_STATUS_TRANSITION), no future events (FUTURE_EVENT) and strictly increasing occurred_at (EVENT_TIME_NOT_INCREASING). Event ids are idempotent: same payload returns the stored row, a different payload is 409 'EVENT_ID_REUSED: <fields that differ>'. The sequence is allocated with UPDATE stream_cursor ... RETURNING so the row lock is held to commit and allocation order equals visibility order (PostgreSQL sequences…
-- interface: POST /operator/events {id, race_id, expected_version, status, occurred_at, source_reference, reason>=5 chars}; GET /events?after=&limit= -> {events, next_cursor}.
-- external: SQLAlchemy 2.0.52, PostgreSQL row locks
-- parameterise: Inject the status set and transitions mapping, entity table and payload schema; add an SSE or WebSocket tail over the same cursor; add per-event authorisation.
-- evidence: test_race_event_idempotence_and_no_timer_advance, test_event_requires_current_version_and_valid_progression, test_older_event_cannot_reopen_newer_delay, PG test that pauses the first insert to prove commit order; passes on PG16.
+- name: Optimistic-version status events with commit-ordered durable catch-up
+- paths: api/app.py, api/models.py, migrations/versions/0001_research.py, api/tests/test_api.py, api/tests/test_postgres.py
+- summary: Operators post status events (open, delayed, started, finished, cancelled) with expected_version (optimistic concurrency), a strict transition table, strictly increasing non-future occurred_at and idempotent event ids; each event takes a sequence from a stream_cursor row incremented with UPDATE ... RETURNING so sequence order equals commit order; GET /events?after=N&limit<=500 returns next_cursor for durable catch-up (SSE still pending).
+- interface: POST /operator/events {id, race_id, expected_version, status, occurred_at, source_reference, reason>=5 chars}; GET /events?after=0&limit=100; reasons STATE_VERSION_CHANGED, INVALID_STATUS_TRANSITION, FUTURE_EVENT, EVENT_TIME_NOT_INCREASING, EVENT_ID_REUSED:<fields>
+- external: SQLAlchemy==2.0.52, PostgreSQL row locks
+- parameterise: Make entity, statuses and transition table configuration; keep the cursor-lock allocation and idempotent-replay compare; add an SSE or long-poll transport on top.
+- evidence: PostgreSQL test pauses the first insert via before_cursor_execute and proves a second writer blocks and /events never shows out-of-order commits; test_api covers transitions and idempotence; README and docs describe reconnect catch-up.
 
 ## gmblr / etag-conditional-polling  [platform]  reuse=4 maturity=4 coupling=medium effort=M
-- name: ETag board snapshot, 304 proxy and adaptive polling client
-- paths: api/app.py (meeting_board), server.mjs (fresh, proxy 304), src/research.ts (json, conditionalJson, limited, heldBoards, loadBoard, ServiceError, REQUEST_MS, FIRST_LOAD_MS), src/ResearchView.tsx (polling effect lines 213-297, URL-state effect lines 299-311)
-- summary: Server builds one consistent snapshot per request and tags it with a sha256 of everything except observed_at (weak-comparison If-None-Match, '*' supported, 304 with ETag). The proxy answers a held tag with a bodiless 304 carrying the upstream read time as Date, which the client uses as 'observed at'. Client: per-request AbortController time limits (8 s, 20 s for first load) built without AbortSignal.any for old phones, tag and parsed board held per path (LRU of 8), unchanged boards not re-parsed. Poll loop: 5 s while any race is open, 60 s once all races have a result or are cancelled, stops …
-- interface: GET /api/meetings/{id}/board with If-None-Match; loadBoard(venue, meeting, signal, ms, together); conditionalJson(path, signal, ms) -> {body, unchanged, confirmedAt}; ResearchView connection states loading/connected/offline/error.
-- external: browser fetch/AbortController, express-free node:http proxy
-- parameterise: Extract the poll loop into a usePolling(fetcher, {activeMs, settledMs, isSettled}) hook; make heldBoards size and timeouts options; parse step injected; add SSE fallback.
-- evidence: src/research.test.ts (61 tests), scripts/verify-research.mjs (1,490 lines: real API + production server + Chromium: confirmed starts, auto-follow toggle, offline/reconnect, empty meetings), scripts/verify-server.mjs (304 and shared-read checks); 600 simulated desks polling produced no failures (doc…
+- name: Content-hash ETag board with client conditional polling and settled cadence
+- paths: api/app.py, server.mjs, src/research.ts, src/ResearchView.tsx
+- summary: The server hashes the whole board except observed_at into an ETag and answers If-None-Match with a bodiless 304 (weak comparison, '*'); the client keeps the last body per path (max 8), sends If-None-Match, reuses the already-parsed board on 304, takes observed time from the 304's Date, applies per-request timeouts (8 s, first load 20 s), polls every 5 s while a race is still to run and every 60 s once settled, pauses on hidden tabs and reacts to online/offline.
+- interface: GET /meetings/{id}/board with ETag/If-None-Match; client loadBoard(venue, meeting, signal, ms, together); constants POLL_MS=5000, SETTLED_POLL_MS=60000, REQUEST_MS=8000, FIRST_LOAD_MS=20000
+- external: fetch/AbortController (browser), FastAPI Response/JSONResponse
+- parameterise: Generalise to a pollBoard(resource, parser) hook; make cadences and timeouts props; add an SSE transport later (the /events cursor is already there).
+- evidence: Documented 7 KB to 0.5 KB per poll; 600 simulated desks produced no failures; research.test.ts (61) and verify-research.mjs cover offline/reconnect, auto-follow and polling; verify-server checks 304 handling.
 
 ## harness / event-bus-sse-stream  [platform]  reuse=4 maturity=4 coupling=medium effort=M
 - name: In-process event bus with SSE StreamHub and snapshot store
@@ -37,6 +37,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Statuses, token numbering via counter module, switch polling to Socket.IO or SSE.
 - evidence: Queue tests in scratch; MAX+1 token without retry; ORDER BY references invalid status in_progress.
+
+## ecom / job-event-sse-stream  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Persisted job events replayed to the browser over SSE
+- paths: app.py:511-631, db.py:514-533
+- summary: Server replays scrape_job_events in order as text/event-stream with idle backoff (0.25-2.0 s), keep-alive comment frames, X-Accel-Buffering: no, 30-minute cap and a synthetic closing frame when a crashed worker leaves no terminal event; owner-checked reattach and status endpoints.
+- interface: _job_stream(job_id) -> Response; _enqueue_and_stream(kind, payload); GET /jobs/<id>/stream; GET /api/jobs/<id>; event types progress, result, error_item, credits_exhausted, discovering, discovered, sheets_writing, sheets_done, sheets_error, done, error
+- external: flask stream_with_context, gevent for cheap long-lived connections
+- parameterise: Event vocabulary, deadline, backoff, auth, event retention, emit SSE id: lines for Last-Event-ID, send job_id to the client
+- evidence: No tests. Proxy-buffering and crashed-worker handling are recorded in comments. UI never calls the reattach endpoints.
+
+## ecom / fetch-sse-client  [platform]  reuse=4 maturity=3 coupling=medium effort=S
+- name: POST-based SSE consumer using fetch and ReadableStream
+- paths: static/app.js:182-294
+- summary: handleSseStream(fetchPromise, onFinish) reads resp.body.getReader(), splits frames on blank lines, parses data: JSON and dispatches by ev.type to progress, log, results and entitlement refresh; EventSource cannot POST so this is the recipe.
+- interface: handleSseStream(fetchPromise, onFinish); event handler switch is domain-specific
+- external: browser fetch/ReadableStream/TextDecoder
+- parameterise: Handler map, endpoint, reconnect/backoff, AbortController cancel, escape all log text (addLog uses innerHTML)
+- evidence: No tests. Known XSS: addLog sets innerHTML with scraped titles, URLs and error text.
 
 ## isw / site-sync-change-stamps  [platform]  reuse=3 maturity=4 coupling=medium effort=S
 - name: Change-stamp sync between the console and the public website
@@ -91,3 +109,21 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Extract with an interval and an isActive prop.
 - evidence: 
+
+## cc / team-chat-channels  [platform]  reuse=3 maturity=2 coupling=medium effort=L
+- name: Slack-style team and client chat
+- paths: agencyos/src/app/(dashboard)/chat/page.tsx, agencyos/src/app/api/chat/channels/route.ts, agencyos/src/app/api/chat/messages/route.ts, agencyos/prisma/schema.prisma
+- summary: Channels (TEAM/CLIENT/DM), messages with reactions, threads (parentMessageId), @mentions, emoji picker, file attach UI, and 'shared content' cards (calendar/report/post with status and link) posted via URL params ?channel=&share=&title=. Persists channels and channel messages through two REST routes.
+- interface: GET/POST /api/chat/channels; GET /api/chat/messages?channelId=; POST /api/chat/messages {channelId, senderId, senderName, content, contentType, sharedContent, reactions, parentMessageId}
+- external: @prisma/client, lucide-react
+- parameterise: Realtime transport (SSE/WebSocket/Pusher or polling), membership model + authorization per channel, sender from session, attachment storage, unread counts, search
+- evidence: Channels and channel messages persist; everything else is client state
+
+## edubuddy / offline-lamport-attendance-columns  [platform]  reuse=3 maturity=1 coupling=medium effort=L
+- name: Offline-mergeable attendance columns (device id and Lamport clock)
+- paths: src/db/schema/academics.ts
+- summary: attendance_records(deviceId, lamport, syncedAt, source) with unique (enrolmentId, onDate, periodNo) intended for last-writer-wins offline merge.
+- interface: table attendance_records.
+- external: 
+- parameterise: Generic entity key, merge function and tests.
+- evidence: Schema only; no sync endpoint, merge function or client. period_no is nullable so daily rows are not deduplicated by the unique index (NULLs are distinct).

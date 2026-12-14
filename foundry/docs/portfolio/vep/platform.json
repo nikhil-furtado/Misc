@@ -219,7 +219,7 @@
         "packages/events/src/sqs.ts",
         "packages/events/src/index.ts"
       ],
-      "summary": "eventSchemas (zod, 14 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handlers inline. SqsSnsEventBus takes an injected SnsPublisher but subscribe() throws and nothing selects it (EVENT_BUS=sns is only mentioned in comments), so it is unexercised code.",
+      "summary": "eventSchemas (zod, 13 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handlers inline. SqsSnsEventBus takes an injected SnsPublisher but subscribe() throws and nothing selects it (EVENT_BUS=sns is only mentioned in comments), so it is unexercised code.",
       "coupling": "low",
       "maturity": 3,
       "reuse": 4,
@@ -270,7 +270,7 @@
       "maturity": 3,
       "reuse": 5,
       "effort": "M",
-      "interface": "buildApp(ctx): FastifyInstance; ~110 routes under /api/*; GET /api/health (shallow, no DB check)",
+      "interface": "buildApp(ctx): FastifyInstance; about 125 route registrations (61 under /api/erp) under /api/* plus public /verify/:credentialId; GET /api/health (shallow, no DB check)",
       "external": [
         "fastify",
         "zod",
@@ -313,7 +313,7 @@
         "packages/db/drizzle.config.ts",
         "packages/db/migrations/"
       ],
-      "summary": "Workspace package: pg Pool + drizzle client, boot-time migrate() that first runs CREATE EXTENSION IF NOT EXISTS vector, createTestDb() on PGlite with vector that applies migrations/*.sql, and conventions for hand-written migrations (long explanatory comments, CREATE INDEX IF NOT EXISTS, no CONCURRENTLY because the migrator runs in a transaction). 64 tables and 22 enums across 9 schema files.",
+      "summary": "Workspace package: pg Pool + drizzle client, boot-time migrate() that first runs CREATE EXTENSION IF NOT EXISTS vector, createTestDb() on PGlite with vector that applies migrations/*.sql, and conventions for hand-written migrations (long explanatory comments, CREATE INDEX IF NOT EXISTS, no CONCURRENTLY because the migrator runs in a transaction). 64 tables and 22 enums across 10 schema files (including enums.ts).",
       "coupling": "low",
       "maturity": 4,
       "reuse": 5,
@@ -1016,7 +1016,7 @@
         "apps/api/test/erp-record.test.ts",
         "apps/web/src/components/erp-kit.tsx"
       ],
-      "summary": "27 tables and about 70 routes: admissions decisions, fee ledger and receipts, certificates, timetable clash detection, payroll (12 percent PF placeholder), exams and report cards, library, hostel, transport, inventory. Reusable only for another school or college app. Latent issues: duesReport and erpOverview still use listStudents(500), moveInventory is a non-atomic read-modify-write, Karnataka PU-style grade bands and the VEP/ certificate prefix are hard-coded.",
+      "summary": "27 tables and 61 routes under /api/erp: admissions decisions, fee ledger and receipts, certificates, timetable clash detection, payroll (12 percent PF placeholder), exams and report cards, library, hostel, transport, inventory. Reusable only for another school or college app. Latent issues: duesReport and erpOverview still use listStudents(500), moveInventory is a non-atomic read-modify-write, Karnataka PU-style grade bands and the VEP/ certificate prefix are hard-coded.",
       "coupling": "high",
       "maturity": 3,
       "reuse": 2,

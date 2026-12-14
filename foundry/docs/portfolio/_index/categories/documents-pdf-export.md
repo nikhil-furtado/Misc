@@ -1,4 +1,4 @@
-# documents-pdf-export  (23 modules in 10 repos)
+# documents-pdf-export  (27 modules in 12 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -92,6 +92,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Provide a Dockerfile layer with Chromium; swap the session mechanism; template names as config.
 - evidence: report-pdf.spec.ts tests the limit rules directly (the limits file is free of server-only imports); ADR 0005; docs/runbook.md 'PDF in production'.
 
+## vep / csv-export-formula-safe  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: CSV export with spreadsheet-formula neutralising
+- paths: apps/api/src/modules/erp/documents.ts, apps/web/src/app/erp/page.tsx
+- summary: toCsv quotes cells and prefixes a quote to values starting with = + - @ tab CR so imported names cannot execute in the office spreadsheet; client downloads via authenticated fetch -> blob -> anchor click.
+- interface: toCsv(headers, rows); downloadCsv(dataset) in the console
+- external: 
+- parameterise: None; add BOM option for Excel and locale delimiter.
+- evidence: erp-record.test.ts asserts quoting and formula defusing.
+
 ## vep / pdf-document-renderers  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: pdf-lib A4 document renderers with QR
 - paths: apps/api/src/modules/erp/documents.ts, apps/api/src/modules/compass/pdf.ts
@@ -164,6 +173,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Read colours from tokens instead of the hand-copied C constant.
 - evidence: tests/pages/share.test.ts
 
+## vep / pdf-letterhead-documents  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: PDF letterhead sheet: receipts, certificates, QR passport
+- paths: apps/api/src/modules/erp/documents.ts, apps/api/src/modules/compass/pdf.ts
+- summary: pdf-lib A4 template: institution name 20pt bold, subtitle grey, hairline rule, label/value rows (label x=50 grey, value x=240), strong rows 12pt bold, footer rule + small note + signatory line, width-measured paragraph wrapping for certificate text, QR (qrcode) embedded for the passport.
+- interface: feeReceiptPdf(ctx, paymentId); certificatePdf(ctx, certificateId); exportPassportPdf(ctx, {credentialId, verifyBaseUrl})
+- external: pdf-lib ^1.17, qrcode ^1.5, env INSTITUTION_NAME
+- parameterise: Take brand colours, logo, fonts (embed a Unicode font for the rupee sign and Kannada) and layout rows as data.
+- evidence: Tests in apps/api/test/erp-record.test.ts and features.test.ts.
+
 ## evntx / zip-writer-dependency-free  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: Minimal dependency-free ZIP writer
 - paths: packages/core/src/privacy/zip.ts
@@ -208,3 +226,21 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: sharp 0.33.5
 - parameterise: Fonts, templates and brand assets.
 - evidence: Suites test-certificates, test-badges, test-share-images, test-hero-assets, test-brand.
+
+## dd / csv-export-action  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Client-side CSV export of the filtered set
+- paths: exhibitors.html:565-592 (exportToCSV), exhibitors.html:100 (#btnExportCSV)
+- summary: Builds header + rows with every cell double-quoted and quotes doubled, prefixes a UTF-8 BOM, creates a data:text/csv URI via encodeURI, clicks a temporary anchor; filename design_democracy_exhibitors_<hall>.csv; export reflects the current filters. Empty set shows alert('No exhibitors to export!').
+- interface: exportToCSV()
+- external: 
+- parameterise: exportCsv({rows, columns, filename}) using Blob, injection-safe.
+- evidence: Works for current data (no '#' characters). encodeURI leaves '#' unescaped, so any value containing '#' would truncate the file; Blob + URL.createObjectURL is the safe route. No formula-injection guard (=, +, -, @).
+
+## edubuddy / verifiable-credential-qr  [platform]  reuse=3 maturity=1 coupling=medium effort=M
+- name: Verifiable credential table and public verify route framing
+- paths: src/db/schema/compliance.ts, src/lib/id.ts, next.config.ts
+- summary: credentials(publicId unique, payloadHash, signature, keyId, algorithm hmac-sha256-v1, publicSummary, revokedAt, supersededBy, verifyCount), newPublicCode for QR payloads, and a /verify route framed SAMEORIGIN.
+- interface: table credentials; newPublicCode(len).
+- external: signing key (not configured)
+- parameterise: Choose Ed25519 versus server-side verify; build the verify page showing validity only.
+- evidence: Schema and header override only; no signer, verifier or /verify page. HMAC is symmetric, so third-party verification would need asymmetric keys or a server-side check page.

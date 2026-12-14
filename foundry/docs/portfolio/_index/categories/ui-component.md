@@ -1,4 +1,4 @@
-# ui-component  (196 modules in 14 repos)
+# ui-component  (262 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -64,6 +64,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: 
 - evidence: Visible in the dashboard screenshots; self-explaining-figure e2e case.
+
+## gmblr / live-region-and-focus-management-kit  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Live-region announcer and focus-management kit
+- paths: src/App.tsx:162-182, src/App.tsx:394-406, src/App.tsx:1744-1751, src/App.tsx:272-282, src/ResearchView.tsx:162-172, src/ResearchView.tsx:328-343, src/ResearchView.tsx:407-410, src/ResearchView.tsx:1000-1031, src/ResearchView.tsx:1429-1443, src/research.css:38-49
+- summary: One always-mounted role=status aria-live=polite aria-atomic region; say()/announce() clear then re-set (or append a nbsp) so an identical message is read twice; focusHeading() moves focus to main h1 after navigation; useRescueFocus(ref, rescue) layout-effect hook returns focus to the trigger when the focused node is unmounted (Stop audio, replaced race card); usePhone() useSyncExternalStore media-query hook.
+- interface: say(message), announce(message), focusHeading(), useRescueFocus(ref, rescue), usePhone()
+- external: 
+- parameterise: Package as @foundry/a11y: <LiveRegion/>, useAnnounce(), useFocusOnRouteChange(), useRescueFocus(), useMediaQuery().
+- evidence: Backed by browser-suite checks on focus after navigation, Stop audio and race advance; launch audit lessons.
 
 ## isw / ui-button-cva  [experience]  reuse=5 maturity=5 coupling=low effort=S
 - name: Button + buttonVariants (cva)
@@ -136,6 +145,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @tanstack/react-query, react-router-dom
 - parameterise: Error-code catalogue in errors.js is AI-provider specific; keep shape and swap codes; Settings deep-link targets.
 - evidence: Used by every data page; copy rules documented in comments; chunk-load detection copy 'This page needs a reload'.
+
+## dd / media-card-kicker  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Editorial media card: ratio image, coloured kicker, title, clamped excerpt, byline
+- paths: index.html:84,90-99 (DD Talks, Special Exhibitions, DD Focus, Magazine, Newsroom sections; the file is minified into about 140 very long lines)
+- summary: Column with gap 6px (md 8px): overflow-hidden image box with fixed aspect ratio (246/145 to 390/230 video; 362/362 to 682/681 magazine; 171/171 to 390/230 news; 300/326 to 353/375 exhibition) and hover scale-105 500ms; kicker Uncut Sans 600 uppercase 10px/12px in a category colour (#E76181 talks and exhibitions, #A6362C focus, #027980 magazine); title Roboto 700 15/17px; excerpt line-clamp-2; byline 13/15px #9F9E9E. Wrapped in one anchor.
+- interface: Markup only; ratio and kicker colour set per instance
+- external: Tailwind CSS
+- parameterise: MediaCard({image, ratio, kicker, kickerTone, title, excerpt, byline, href}); tones from semantic tokens; aspect via CSS var.
+- evidence: The most repeated unit in the repo: the card title/body typography classes (text-[0.9375rem] md:text-[1.0625rem] leading-[1.1875rem] md:leading-[1.3125rem]) appear 179 to 186 times with identical values. Images are 143 hotlinked WordPress uploads with loading=lazy and decoding=async. Gallery tiles …
+
+## edubuddy / ui-card  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Card, CardHeader, CardBody, CardFooter
+- paths: src/components/ui/index.tsx
+- summary: Surface primitives: Card (rounded-card, 1px border-line, bg-surface, shadow-sm), CardHeader (title h2 15px/600, subtitle 13px ink-3, optional right-hand action, border-b, px-5 py-4), CardBody (p-5), CardFooter (border-t on surface-inset, 13px ink-2).
+- interface: Card(div props); CardHeader({title?, subtitle?, action?, className?, children?}); CardBody(div props); CardFooter(div props).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Add `as`/asChild, a `padding` variant (compact/comfortable), elevation variant using --shadow-md/lg, and an interactive (link) variant to replace the hand-rolled linked card on the dashboard.
+- evidence: Imported by all three implemented pages; CardFooter unused. Header comment states nothing in the file touches the DB or session.
+
+## edubuddy / ui-badge-status-pill  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Tone system: Badge, StatusPill, TONE_CLASSES
+- paths: src/components/ui/index.tsx
+- summary: Tone = neutral/brand/good/warning/serious/critical mapped to soft background + ink text pairs. Badge (12px/500 pill, dot on by default) and StatusPill (larger rounded-lg with label + detail) always render a dot plus a word so status never relies on hue alone; the same Tone map feeds Note and Meter.
+- interface: type Tone; Badge({tone?, dot?, className?, children}); StatusPill({tone?, label, detail?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Export TONE_CLASSES/DOT_CLASSES as the single tone registry shared by Badge, Note, StatTile and Meter (StatTile currently supports only good/warning/critical); add an icon slot for forced-colors mode.
+- evidence: Badge used on all three pages (latency, severity, Fees paused, Resolved/Open); StatusPill unused. Soft/ink pairs measure 5.8-7.6:1 in light and 5.1-10:1 in dark.
 
 ## evntx / tailwind-merge-cn  [experience]  reuse=4 maturity=5 coupling=low effort=S
 - name: Extended cn() with custom size and label classes
@@ -280,6 +316,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @phosphor-icons/react ^2.1
 - parameterise: Swap the icon import if not Phosphor.
 - evidence: 
+
+## gmblr / buttons-primary-secondary-text-icon  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Button set: primary, secondary, text, icon (56px / 44px targets)
+- paths: src/styles.css:66-77, src/styles.css:147-160, src/styles.css:685-726, src/styles.css:1025-1031, src/styles.css:2284-2286, src/research.css:176-192, src/research.css:450-458, src/research.css:482-489, src/research.css:725-734
+- summary: Four button roles as CSS classes: .primary (cobalt, white text, min-height 56, radius 8), .secondary (white, 1px border), .text-button (44px min, bold small), .icon-button (44x44). Disabled state via opacity .52 plus aria-disabled; pressed state darkens by filter; hover only on hover-capable devices. The desk re-implements the same roles with different classes and radius 10.
+- interface: className primary / secondary / text-button / icon-button; modifiers hear-compact, hear-card; .button-trailing divider
+- external: lucide-react@^1.45.0 (icons)
+- parameterise: Build as <Button variant size icon loading/> with cva; token the 56/48/44 heights; unify radius; replace filter-darken with explicit hover/active tokens (#103bad / #0e3399 already exist).
+- evidence: Used on every screen; target size asserted at >=44px (56px primary) by the browser suite on 5 viewports.
+
+## gmblr / status-banner-notice-family  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Status banner and notice family (sticky demo banner, dismissible notice, draft note, info strip)
+- paths: src/styles.css:328-387, src/styles.css:1032-1086, src/styles.css:651-678, src/styles.css:1271-1279, src/research.css:127-139, src/research.css:261-303, src/App.tsx:486-501, src/App.tsx:599-654
+- summary: Seven banner variants on two colour families: amber (#fff2da) for waiting/incomplete/unreviewed (.demo-banner sticky top, .notice dismissible with 44px X, .draft-note, .race-status.warning, .research-connection offline/error sticky) and blue (#eaf0ff/#e9eefc) for neutral information (.audio-playing, .research-notice, .onboarding). Icon + text, never colour alone; messages are also routed through the live region.
+- interface: <Banner tone='warning/info' sticky dismissible icon actions/>
+- external: lucide-react (Info, WifiOff, Volume2, X)
+- parameterise: Unify onto one <Alert> with tone tokens (warning/info/success/danger) and sticky option; fix the missing role on .notice (announced only through say()).
+- evidence: Used across all 8 demo screens and the desk; PRD: 'Reserve amber for waiting or incomplete information'.
+
+## gmblr / connection-state-bar-and-tab-title  [experience]  reuse=5 maturity=4 coupling=medium effort=M
+- name: Connection/freshness bar with state-mirroring document title
+- paths: src/ResearchView.tsx:89, src/ResearchView.tsx:203-297, src/ResearchView.tsx:328-330, src/ResearchView.tsx:432-461, src/research.ts:1545-1557, src/research.css:261-289
+- summary: A single status element that stays mounted and changes its words (loading / connected / offline / error) so each change is announced; it becomes sticky and amber when data is not live so a frozen list is never read as current; 'last updated' time sits outside the live region; document.title mirrors the state ('Offline, may be out of date'); polling pauses when the tab is hidden and restarts on visibilitychange/online.
+- interface: type Connection = loading/connected/error/offline; deskTitle(connection, race, observedAt)
+- external: 
+- parameterise: Extract <FreshnessBar status lastUpdated onRetry/> and a usePolling(url,{etag,interval}) hook; remove race wording.
+- evidence: Browser suite offline/reconnect checks; launch audit 'explicit stale/offline states'.
+
+## gmblr / empty-state-and-loading-placeholder  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Empty states, reserved-space skeleton and boot/error fallbacks
+- paths: src/styles.css:1414-1459, src/research.css:305-319, src/research.css:1060-1079, src/main.tsx:39-93, index.html:58-77
+- summary: Empty state (icon, h2, <=440px paragraph, one action; illustrated variant with 96x100 rounded tile and badge), skeleton that reserves min-height 100svh so content does not jump on arrival, inline boot paragraph in index.html, <noscript> message, Suspense fallback and an error boundary (role=alert, 56px Reload button) that speak plainly on slow links.
+- interface: .empty, .record-empty, .empty-illustration, .research-empty, .research-pending, LoadBoundary
+- external: 
+- parameterise: Make <EmptyState icon title body action/>, <Skeleton variant/>, <ErrorBoundaryScreen/>; token the illustration palette.
+- evidence: Every list/empty case in the audit; copy states what is missing and the next step.
 
 ## harness / ui-controls-core  [experience]  reuse=5 maturity=4 coupling=low effort=M
 - name: Core control primitives (Button, Switch, Segmented, Select, Tabs, Kbd)
@@ -587,6 +659,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Export easing and spring presets as tokens; keep the pause-offscreen logic.
 - evidence: 22 files import motion; reduced-motion handled in both CSS and JS.
 
+## vep / motion-react-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Reveal, Stagger, CountUp, Skeleton, flash-on-change, Spinner hooks
+- paths: apps/web/src/components/motion.tsx
+- summary: Client primitives: useReducedMotion (matchMedia), Reveal (IntersectionObserver once, data-shown), Stagger (index-based delay), CountUp (easeOutCubic rAF count on first view, skips under reduced motion), Skeleton/SkeletonRows (role=status aria-label=Loading), useFlashOnChange (900ms row wash), Spinner for in-flight buttons.
+- interface: useReducedMotion(); <Reveal delay as className>; <Stagger step>; <CountUp value format duration>; <Skeleton className>; <SkeletonRows rows>; useFlashOnChange(dep); <Spinner>
+- external: react
+- parameterise: None needed beyond tokenising the 900/750/45ms numbers; add aria-busy to skeleton containers.
+- evidence: Used on landing, dashboards and ERP tables; degrades to plain content under reduced motion by design.
+
+## vep / initials-avatar-system  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Initials avatars with name-hashed hue, Person row and AvatarStack
+- paths: apps/web/src/components/avatar.tsx
+- summary: No photographs: initials on one of eight AA-checked bg/fg/ring pairs chosen by djb2 hash of the name (stable across consoles). initialsOf strips honorifics (Prof., Dr., Mr., Mrs., Ms., Shri, Smt.) and bracketed text; sizes xs 24, sm 32, md 40, lg 56px; Person (avatar + name + meta); AvatarStack with +N.
+- interface: <Avatar name size ring>; <Person name meta size>; <AvatarStack names max>; initialsOf(name)
+- external: react
+- parameterise: Palette from tokens; honorific list by locale; grapheme-aware initials (current \p{L} strip removes Indic vowel signs); optional image prop.
+- evidence: Imported in 6 files; product rule documented (no fake faces for minors).
+
 ## web-design / button-badge-pill-set  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Button, badge and filter pill set
 - paths: websites/prettyumakeovers/assets/css/style.css, websites/mysore-yoga/styles.css, websites/brev-theme/src/input.css, websites/HOR/assets/theme.css, index.html
@@ -676,6 +766,60 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: 
 - evidence: welcome.spec.ts e2e.
+
+## gmblr / native-dialog-preferences-panel  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Native <dialog> preferences panel
+- paths: src/App.tsx:229-235, src/App.tsx:539-597, src/styles.css:972-1024, scripts/verify-browser.mjs:662-730
+- summary: Settings as a real modal <dialog>: showModal() makes the page inert and restores focus on close, click on the backdrop closes, heading receives focus on open, panel scrolls on short screens (100dvh max-height), one soft shadow (0 12px 35px #20282020) and rgb(32 40 32 / .35) backdrop. Holds language select, larger-text checkbox and auto-follow checkbox.
+- interface: dialog.preferences with aria-label; onClose; onClick target===currentTarget
+- external: 
+- parameterise: Generalise to <Dialog title onClose size/>; support bottom-sheet presentation under 760px; add a form variant.
+- evidence: Browser suite section 4 'Preferences is a real dialog'; 0 axe violations.
+
+## gmblr / scroll-strip-tabs-with-edge-shadows  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Horizontally scrolling tab strip with edge fades and auto-centering
+- paths: src/research.css:376-418, src/research.css:1200-1245, src/ResearchView.tsx:344-360, src/ResearchView.tsx:596-627, src/research.ts:1536-1542, src/styles.css:454-488
+- summary: Race list that is a vertical rail at >=701px and a horizontal strip on phones: background-attachment layered gradients create fade-out ends and scroll-shadow hints, the current item (aria-current) is centred with scrollTo (smooth unless reduced-motion), padding leaves room for focus rings. The demo's variant is a six-column grid of toggle buttons with aria-pressed.
+- interface: nav[aria-label] > button[aria-current]; centredInStrip(left,width,stripWidth)
+- external: 
+- parameterise: Generic <ScrollTabs items current onSelect/>; fix clipped focus ring with inset outline; use role=tablist only when it truly is tabs.
+- evidence: Used for the race list on every meeting; open item in launch-readiness: the focus ring can be clipped by the scroller.
+
+## gmblr / jump-link-pill-nav  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: In-page jump links (pill row)
+- paths: src/research.css:344-367, src/research.css:118-126, src/ResearchView.tsx:381-388, src/ResearchView.tsx:577-595
+- summary: A row of 44px pill links (Runners, Check a price, Scorecard, Evidence, Find a horse) that wraps on desktop and slides on phones; click scrolls and focuses the target without writing a fragment into the URL (keeps share links clean); anchors carry scroll-margin-top for sticky bars; conditionally includes only sections present.
+- interface: jumps: [id,label][] ; nav.research-jumps a
+- external: 
+- parameterise: Generalise as <JumpNav sections/> with IntersectionObserver current highlight.
+- evidence: scripts/verify-research.mjs:1085-1095 clicks each jump link on a phone and asserts the target section receives focus and is brought into view.
+
+## gmblr / disclosure-chevron-and-expand-toggle  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Disclosure patterns (details/summary chevron, aria-expanded toggle)
+- paths: src/research.css:200-230, src/research.css:810-819, src/research.css:1006-1019, src/ResearchView.tsx:475-502, src/ResearchView.tsx:1601-1630
+- summary: One pure-CSS chevron for every opener (border-rotated pseudo-element, rotates when [open]), 44-48px summaries; native <details> for 'Change racecourse' and phone-only 'Form and records'; a button with aria-expanded and a dynamic aria-label for 'History' panels; on phones secondary lines collapse behind one button so a 12-runner field is not 12 screens long.
+- interface: details.research-venue, details.research-more, button[aria-expanded]
+- external: 
+- parameterise: Make <Disclosure/> and <Accordion/> components; keep native elements.
+- evidence: Used in 3 places; rule 'One chevron for every control that opens a section' is documented in the CSS.
+
+## gmblr / simple-expert-density-mode  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Simple / Expert progressive-disclosure mode
+- paths: src/App.tsx:104, src/App.tsx:428, src/App.tsx:706-713, src/App.tsx:855-889, src/styles.css:410-421, src/styles.css:2273-2286, src/ResearchView.tsx:1419-1426, src/ResearchView.tsx:1751-1786
+- summary: A toggle button (aria-pressed) flips a root class (simple-mode/expert-mode) and the data shown: Simple raises key sentences to 1.25rem and shows 2 runners; Expert shows the full field and evidence on the SAME payload (PRD: cannot show a different selection). On the desk the same idea is 'Show evidence' revealing scorecard, meters and provenance.
+- interface: aria-pressed toggle; .simple-mode / .expert-mode
+- external: 
+- parameterise: <ModeSwitch/> + data-density attribute; define labels consistently (show the action, not the state).
+- evidence: PRD rule: shared payload; both modes tested.
+
+## gmblr / hear-this-audio-control  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: 'Hear this' speech control with failure fallbacks
+- paths: src/speech.ts, src/App.tsx:252-287, src/App.tsx:626-654, src/ResearchView.tsx:984-998, src/ResearchView.tsx:1308-1374, src/ResearchView.tsx:1429-1443, src/research.css:459-481
+- summary: Primary audio action: planSpeech picks language/voice (never English text to a Kannada voice), loadVoices waits up to 2s, rate 0.9, a 4s watchdog turns a silent failure into visible text, Stop audio returns focus to the trigger, 'No Kannada voice found. Hear in English' offers a fallback, and a status line is always in the DOM. Overlaps platform lens speech-and-preferences-kit; the UI states are the experience part.
+- interface: planSpeech(language, english, kannada?), speakText(text, lang, onSpeaking, onError), stopSpeech()
+- external: Web Speech API
+- parameterise: Package <SpeakButton text lang/> + useSpeech(); template builders per app; offline-cached audio is a gap.
+- evidence: speech.test.ts (108 lines) plus browser-suite section 5 with a speechSynthesis stub.
 
 ## isw / ui-toast-sonner  [experience]  reuse=4 maturity=4 coupling=low effort=S
 - name: Toast (sonner) with token overrides
@@ -884,6 +1028,69 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Move content to arrays and replace stock portraits and unverifiable claims.
 - evidence: Testimonial marquee uses useReducedMotion; FAQ feeds FAQPage JSON-LD. Not yet extracted to components.
 
+## dd / pill-tabs-with-counts  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Pill tabs with mono counts (horizontal scroll)
+- paths: exhibitors.html:222-239 (.hall-tab, .role-filter), exhibitors.html:653-684
+- summary: Rounded-full buttons px-3 py-1.5 text-xs: active = bg-white text-black font-semibold shadow-sm, inactive = text-gray-300 hover:text-white hover:bg-#252525; trailing count in 11px mono at 70-75% opacity; container min-w-max inside overflow-x-auto. A secondary chip group (rounded, 11px) filters role.
+- interface: data-hall attribute + .hall-tab.active
+- external: Tailwind CDN
+- parameterise: Tabs({items:[{value,label,count}], value, onChange}) with roving tabindex and aria-selected; counts computed.
+- evidence: Works (filters data live). Counts are hard-coded (47/46/45/66) and disagree with the data (48/47/47/62). No role=tablist/tab or aria-selected, toggled via classList add/remove, buttons not keyboard-arrow navigable.
+
+## dd / status-badge-pills  [experience]  reuse=5 maturity=3 coupling=medium effort=S
+- name: Semantic badge pills (hall colours, sponsor-tier roles, headline)
+- paths: exhibitors.html:368-396 (getHallBadgeClass, getRoleBadge)
+- summary: Hall badges: A blue-900/30 + blue-300 + blue-800/50, B amber, C emerald, D rose, default gray-800. Role pills (rounded-full, 10px/600 uppercase tracking-wider, /20 bg, /40 border): Title amber, Platinum slate, Gold yellow, Associate/Silver cyan, other headline roles purple (VIP Lounge, Curated Pavilion). Stall chip = mono bold #262626 with #3A3A3A border.
+- interface: Functions returning class strings / HTML strings
+- external: Tailwind CDN
+- parameterise: Badge({tone: info/success/warning/danger/neutral/accent, size}) + a tone map; role-to-tone mapping in data, not substring matches.
+- evidence: Visible in screenshots 02 and 03; Platinum pill wraps to two lines in the card header. Operator-precedence bug: `item.role && x.includes('associate') // item.role.toLowerCase().includes('silver')` throws if role is undefined; role matched by substring.
+
+## dd / stat-counter-strip  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: KPI counter strip (mono numerals, 2 to 4 columns, dividers)
+- paths: exhibitors.html:130-148 (#statTotalExhibitors, #statHallsCount, #statSponsorsCount, #statFilteredCount)
+- summary: Grid 2 cols (4 from sm) in a rounded-xl #1A1A1A card with border #2B2B2B; each cell: 20px bold mono numeral (white, gold, white, rust) over a 10px uppercase tracking-wider gray-400 label, separated by border-r. 'Showing' count updates live with filters.
+- interface: Markup + id hooks
+- external: Tailwind CDN
+- parameterise: StatStrip({items:[{label, value, tone, delta}]}) with tabular-nums and AA tones.
+- evidence: Screenshot 02. Rust numeral on near-black is 2.84:1 (fails AA). Static numbers 204/4/16 duplicated in copy.
+
+## dd / empty-state-block  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: No-results empty state with reset action
+- paths: exhibitors.html:308-321 (#noResultsState)
+- summary: Centered 64px circle (bg #1E1E1E, border #333) with a 32px sad-face outline icon, Uncut Sans 700 heading 'No matching exhibitors found', 14px gray-400 helper text max-w-sm, secondary 'Reset All Filters' button (#262626, border #3A3A3A) which also resets tabs and select.
+- interface: Markup + #btnResetFilters
+- external: 
+- parameterise: EmptyState({icon, title, body, action}).
+- evidence: Triggered when filter result is empty in cards and table views.
+
+## edubuddy / ui-primitives-token-driven  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Token-driven UI primitive set
+- paths: src/components/ui/index.tsx
+- summary: Card, Button variants and sizes, IconButton, Badge, StatusPill, Table parts, PageHeader, EmptyState, Field, Meter, Avatar, Note and others that use only token utilities (no raw colours). Not deeply reviewed in this platform lens.
+- interface: Card, CardHeader, CardBody, CardFooter, Button, IconButton, Badge, StatusPill, TableWrap, Table, Th, Td, Tr, PageHeader, EmptyState, Field, FieldGrid, Meter, Avatar, Hint, Note, Divider.
+- external: react, clsx, tailwind-merge
+- parameterise: Brand tokens only.
+- evidence: Used by all three screens; no component tests. Experience lens owns the detail.
+
+## edubuddy / ui-table-primitives  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Table primitives (TableWrap, Table, Th, Td, Tr)
+- paths: src/components/ui/index.tsx
+- summary: Dense semantic table kit: TableWrap = .scroll-x container; Table w-full collapse text-sm; Th scope=col, 12px uppercase tracking-wide ink-3 with numeric right alignment; Td px-3 py-2.5 border-b ink-2; Tr hover surface-inset. Numeric columns get tabular-nums from the base layer.
+- interface: TableWrap(div), Table(table), Th({numeric?}), Td({numeric?}), Tr(tr).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Build a DataTable on top (TanStack Table, sticky header, sortable th with aria-sort, row selection, pagination, density), keep these as the visual layer; add caption prop.
+- evidence: Used on /fees (recent payments) and /fees/reconciliation (exception queue); renders cleanly at 1440 and scrolls inside its card on /fees/reconciliation at 390px. No sorting, sticky header, selection, pagination, density toggle or empty state built in.
+
+## edubuddy / ui-empty-state  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: EmptyState
+- paths: src/components/ui/index.tsx
+- summary: Centered block with optional icon, 15px/600 title, 13px description (max-w-md) and optional action; py-14.
+- interface: EmptyState({icon?, title, description?, action?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Add size variants (inline/page), illustration slot, role=status; move the copy to a message catalogue.
+- evidence: Used on all three pages, but only for 'no data / run pnpm db:reset' developer messages and 'Nothing to reconcile'; the copy is dev-facing, not user-facing.
+
 ## isw / ui-form-controls  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Form controls (Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch)
 - paths: packages/ui/src/components/form.tsx
@@ -947,6 +1154,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Promote to a <Button> with variants primary/secondary/ghost/danger, sizes, loading state, and the gradient as a token (--gradient-cta).
 - evidence: 75 hand-typed gradients prove the need.
 
+## vep / a11y-base-focus-skip-touch  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Accessibility base: focus ring, skip link, landmarks, 24px target floor
+- paths: apps/web/src/app/globals.css, apps/web/src/app/layout.tsx
+- summary: Global :focus-visible 2px brand outline with 2px offset and 0.6rem radius; Skip to content link (sr-only until focus); semantic header/nav/main/footer with aria-labels; lang attribute; footer and sign-out targets forced to min-h-6 (WCAG 2.5.8) after a failing audit.
+- interface: :where(a,button,input,select,textarea,[tabindex]):focus-visible; <a href=#main> skip link; main#main
+- external: 
+- parameterise: Make outline colour a token; add per-page titles; fix logo link name on mobile.
+- evidence: Comment records first audit: 335 failing nodes across pages. My axe run still found logo link without a name below 640px and a non-focusable scroll region.
+
+## vep / surface-card-page-header-kit  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Card, PageHeader, Eyebrow, SectionTitle, Figure, Panel
+- paths: apps/web/src/components/ui.tsx, apps/web/src/components/erp-kit.tsx
+- summary: Surface primitives: Card (title/hint/icon/accent/action, as section/div/article), PageHeader (eyebrow chip, h1 3xl/2.1rem, lede, action), Eyebrow, SectionTitle (centred h2 + sub), Figure (display-face number + label + hint), and ERP Panel (sunken header band with icon tile, actions slot, p-5 body).
+- interface: <Card title hint icon accent action as className>; <PageHeader eyebrow icon accent title lede action>; <Eyebrow>; <SectionTitle sub>; <Figure value label hint accent>; <Panel title hint icon actions>
+- external: lucide-react ^1.25.0, tailwindcss
+- parameterise: Unify Card and Panel; add aria-labelledby wiring between title and section; remove hard-coded office tint on Panel icon.
+- evidence: Used on student and parent pages and across 11 ERP modules; only 2 of 12 pages actually use PageHeader (others hand-roll).
+
+## vep / badge-pill-status-chip  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Badge, Pill and StatusChip (tone chips, never colour alone)
+- paths: apps/web/src/components/ui.tsx, apps/web/src/components/erp-kit.tsx, apps/web/src/components/viz.tsx
+- summary: Tone chips: Badge (neutral/good/warn/bad/info, 11px, bad carries a ring so red-brand and overdue differ), Pill (same tones, 10px, different bad skin) and StatusChip (good/warning/serious/critical with glyph + label from the dataviz palette).
+- interface: <Badge tone>; <Pill tone>; <StatusChip status label>
+- external: tailwindcss
+- parameterise: Merge Badge and Pill into one component; add success/warning/danger tokens with 4.5:1 tints (amber-700 on amber/14 measured 3.99).
+- evidence: Documented WCAG 1.4.1 reasoning; but Badge.bad is never used and Pill.bad drifted to red-600/12; one axe contrast failure on the warn tone.
+
+## vep / data-table-kit  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: Table, Row, Cell with scroll wrapper and hover row
+- paths: apps/web/src/components/erp-kit.tsx, apps/web/src/app/globals.css
+- summary: Table takes head: string[] and renders th scope=col uppercase 11px headers inside an overflow-x-auto bleed wrapper (-mx-5 px-5); Row adds row-hover tint and optional motion-flash; Cell p-2.5 pr-4. Used by every ERP list.
+- interface: <Table head={string[]}>{rows}</Table>; <Row flash>; <Cell className>
+- external: tailwindcss
+- parameterise: Add column defs, sort (aria-sort), pagination or virtualisation, sticky header, selection, caption, density toggle and mobile card fallback.
+- evidence: Used in 16 tables; there is no sort, pagination, caption or sticky header anywhere.
+
 ## web-design / accordion-faq-component  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Accordion and FAQ component
 - paths: app.js, websites/brev-theme/js/animations.js, websites/mysore-yoga/app.js, websites/mysore-yoga/styles.css
@@ -973,6 +1216,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: gsap 3.12.5 / ^3.15.0, ScrollTrigger, ScrollSmoother, SplitText, @studio-freight/lenis ^1.0.42
 - parameterise: Single initMotion(config) with reduced-motion and pointer gates; effects opt-in per element.
 - evidence: Three working implementations; no prefers-reduced-motion handling anywhere; GSAP plugins vendored as minified files in restaurant-theme/js.
+
+## cc / modal-dialog-primitive  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Modal dialog primitive
+- paths: agencyos/src/components/ui/modal.tsx
+- summary: Controlled modal: isOpen/onClose/title/size (sm..full), Escape-to-close, backdrop click, body scroll lock, scrollable body, header with close button.
+- interface: <Modal isOpen onClose title? size?='md'>{children}</Modal>
+- external: lucide-react
+- parameterise: Theme classes (glass-strong), focus trap + return focus, aria-modal/role=dialog/labelledby, portal, stacking for nested modals
+- evidence: Imported by calendar page, post-editor, approval-review-modal, settings page; other pages re-implement overlays inline
 
 ## clinicos / segmented-tabs-and-filter-pills  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Segmented tab control and filter pills
@@ -1073,6 +1325,78 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Item renderer, status map, zone provider, drag handlers.
 - evidence: MonthView, WeekView, CalendarItem read; ties to job/idea model and brand zone.
 
+## dd / uppercase-cta-button  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Square uppercase CTA button (charcoal, YouTube-red and submit variants)
+- paths: index.html:84-99 (a.inline-flex.bg-[#1E1E1E] x15), styles.css:148 (hover/active utilities)
+- summary: Inline-flex, no radius, bg #1E1E1E hover #1a1a1a active #0d0d0d, white Roboto 700 uppercase leading-1 tracking 0.02em, padding 15x10 (14px text) then md 16x12 (16px text), gap 3px; red variant #E90F13 hover #c00d11 active #a00a0e (13px mobile / 0.9375rem md); submit variant 93x43 with disabled:opacity-60.
+- interface: Anchor or button with utility classes
+- external: Tailwind CSS
+- parameterise: Button({variant: solid/brand/youtube, size, as}) with cva-style variants and a focus-visible ring token.
+- evidence: Same class string repeated 15 times for 'VIEW ALL ...' / 'MORE IN ...' / 'EXPLORE FEATURES' actions. No :focus-visible ring anywhere in the repo.
+
+## dd / speaker-person-card  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Speaker / person card (portrait ratio, name, role clamp)
+- paths: index.html:84 (10 speakers, mobile list + desktop 3-up track)
+- summary: Portrait image aspect 300/326 (mobile) to 345/375 (md), object-cover; name Roboto 700 15/17px; role line-clamp-2 400 weight; gap 6px/2px; mobile card width calc(100% - 80px) to show the next card.
+- interface: Markup only
+- external: Tailwind CSS
+- parameterise: PersonCard({photo, name, title}); one DOM with responsive layout.
+- evidence: 10 speakers rendered twice (mobile scroller and desktop track) = duplicated DOM.
+
+## dd / hero-crossfade-slider  [experience]  reuse=4 maturity=3 coupling=low effort=M
+- name: Auto-advancing full-viewport hero slider with dot pager (image / video-thumb / link slides)
+- paths: index.html:84 (#home-banner), app.js:90-154
+- summary: h-screen section with 3 absolutely stacked slides crossfaded by toggling inline opacity and z-index (Tailwind transition-opacity duration-1000); 6000ms auto-advance, pause on mouseenter, resume on mouseleave; pager = three buttons 4px tall, 10px wide (inactive, white/50) or 30px wide (active, #F6B401), aria-label 'Go to slide N'; slide 2 is a YouTube thumbnail with a 100x68 rounded-2xl play button (#212121/80, hover #FF0000).
+- interface: Hooks: #home-banner, bottom buttons; constants slideDuration 6000
+- external: 
+- parameterise: Carousel({slides[], interval, fade, pager}) with prefers-reduced-motion off-switch, pause control, keyboard and 44px pager targets.
+- evidence: Verified: slide opacity changes after 6s. Gaps: no reduced-motion, no pause button, no keyboard arrows, 4px-tall pager hit area, first image not marked high priority, h-screen (100vh) clips on mobile browser chrome. Selector depends on 'section > div.absolute.inset-0'.
+
+## dd / peek-scroller-mobile  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Mobile peek scroller (cards at calc(100% - 80px), hidden scrollbar)
+- paths: index.html:84,90-92 (div.hide-scrollbar.flex.overflow-x-auto, about 8 instances), styles.css:74-80
+- summary: Horizontal flex list, gap 20px, overflow-x-auto overflow-y-hidden, .hide-scrollbar (scrollbar-width none, ::-webkit-scrollbar none), children flex-shrink-0 with width calc(100% - 80px) (or calc((100% - 20px)/1.7) for video cards) so the next card peeks in; swapped for a grid or fixed track at md.
+- interface: CSS utility .hide-scrollbar
+- external: 
+- parameterise: Scroller({peek, gap, snap}) with scroll-snap-type x mandatory.
+- evidence: Used for speakers, talks, focus, special exhibitions. No scroll-snap, so cards stop at arbitrary offsets. Hidden scrollbar removes the affordance for desktop mouse users.
+
+## dd / segmented-view-toggle  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Segmented icon + label view switcher (Cards / Table / Floor Plans)
+- paths: exhibitors.html:196-218 (#btnViewCards, #btnViewTable, #btnViewMaps), exhibitors.html:687-715
+- summary: Container rounded-lg bg-#121212 border-#333 p-1; three buttons px-2.5 py-1.5 rounded text-xs with 14px outline icons (Heroicons-style) and labels hidden below md; active = bg-ddRed text-white. switchView() hides/shows three view containers and re-renders.
+- interface: ids btnView*, view containers #cardsView #tableView #mapsView
+- external: Heroicons-style inline SVG
+- parameterise: SegmentedControl({options, value}) with role=radiogroup.
+- evidence: Works; icons-only on mobile with title attribute. No aria-pressed/radiogroup semantics.
+
+## dd / directory-listing-card  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Directory listing card (chips, initial avatar, description, action bar)
+- paths: exhibitors.html:427-499 (renderCards), exhibitors.html:58-65 (.card-transition)
+- summary: bg #191919, border #2B2B2B hover #444, rounded-xl p-5; header row = mono stall chip + hall badge (left), role pill (right); 36px rounded-lg initial tile (gold letter, #242424) + Uncut Sans 700 title + 11px category; 12px description gray-400; action bar border-t #262626 with rust 'Visit Website' button + mono hostname; hover lift translateY(-3px) with shadow 0 12px 24px -10px rgba(0,0,0,.5) over 200ms expo-out.
+- interface: renderCards(data) string template
+- external: Tailwind CDN
+- parameterise: ListingCard({title, subtitle, chips[], badge, description, href}) escaped by the framework; avatar from initials or logo.
+- evidence: Screenshot 02. Rendered with innerHTML template literals and unescaped ${item.brand}/${item.description} (XSS if data is ever user-supplied). 119 of 204 descriptions are one of four generic filler sentences, so cards look repetitive.
+
+## edubuddy / svg-chart-kit-a11y  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Hand-built accessible SVG chart kit
+- paths: src/components/charts/index.tsx, src/components/charts/palette.ts
+- summary: ChartFrame with mandatory tableView, bar, column and line charts, Sparkline, StatTile, HeroFigure, Heatmap, Funnel, DistributionStrip; palette.ts is deliberately not a client module and provides seriesColor(i) (8 fixed slots), seqColor and STATUS_COLORS; formatters passed as string tokens across the RSC boundary. Not deeply reviewed in this platform lens.
+- interface: ChartFrame, BarChart, ColumnChart, LineChart, Sparkline, StatTile, HeroFigure, Heatmap, Funnel, DistributionStrip; seriesColor, seqColor, STATUS_COLORS, ValueFormat tokens number/inr/inrCompact/percent/decimal.
+- external: react
+- parameterise: Currency formats are hard-wired to INR tokens; hues validated only against this app's two surfaces.
+- evidence: Used by the dashboard and fees pages; rules documented in CLAUDE.md (table view, legend at 2+ series, no dual axis).
+
+## edubuddy / ui-note-hint-divider  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Note (toned callout), Hint, Divider
+- paths: src/components/ui/index.tsx
+- summary: Note is a toned callout (rounded-lg border, 13px/20px, bold optional title, body at 90% opacity) used to explain governance decisions in-product. Hint is 12px ink-3 helper text; Divider is a token-coloured hr.
+- interface: Note({tone?, title?, children}); Hint({children, className?}); Divider({className?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Add role (note/alert/status) by tone, dismissible variant, leading icon; use it as the base for inline form errors.
+- evidence: Note used on all three pages (brand and neutral tones); Hint and Divider unused.
+
 ## evntx / diff-table  [experience]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Version diff table
 - paths: packages/ui/src/components/diff-table.tsx
@@ -1101,13 +1425,58 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: 
 
 ## gmblr / speech-and-preferences-kit  [platform]  reuse=3 maturity=4 coupling=low effort=S
-- name: Browser speech synthesis helper and safe preference storage
+- name: Browser speech planner and storage-safe preferences
 - paths: src/speech.ts, src/speech.test.ts, src/preferences.ts
-- summary: planSpeech(language, english, kannada?) chooses text and BCP-47 lang and reports englishFallback when no reviewed translation exists; speakText cancels the previous utterance with a token, waits for voices (voiceschanged with 2 s timeout), never gives English words to a Kannada voice, returns spoken/unavailable/no-voice, rate 0.9, ignores 'canceled'/'interrupted' errors; stopSpeech. savedPreferences(read) reads localStorage defensively (blocked storage returns defaults, JSON or raw value). Voice output is always the same typed payload shown on screen.
-- interface: planSpeech, speakText(text, lang, onSpeaking, onError), stopSpeech, hasKannadaScript, isSpeechFailure, savedPreferences(read).
-- external: window.speechSynthesis, localStorage
-- parameterise: Language list and script regexes, storage keys (gmblr-language, gmblr-large), rate; add i18n lookup.
-- evidence: src/speech.test.ts (9 tests); verify-browser.mjs covers speech and focus behaviour; no real-device speech test.
+- summary: planSpeech() picks text, language and a fallback flag (Kannada only spoken by a Kannada voice with Kannada script), speakText() loads voices with a timeout, cancels stale utterances by token and reports no-voice/unavailable outcomes; savedPreferences() reads language and large-text flags from storage defensively.
+- interface: planSpeech(language, english, kannada?) -> {text, lang, englishFallback}; speakText(text, lang, onSpeaking, onError) -> Promise<'spoken'/'unavailable'/'no-voice'>; stopSpeech(); savedPreferences(read?)
+- external: Web Speech API (speechSynthesis)
+- parameterise: Replace language codes and rate with options; keep the token-cancel pattern and the 'never hand English words to a Kannada voice' guard.
+- evidence: 9 Vitest cases; verify-browser.mjs checks speech and focus behaviour; Kannada wording unreviewed.
+
+## gmblr / tappable-list-row-and-card-list  [experience]  reuse=3 maturity=4 coupling=low effort=S
+- name: Tappable list rows in bordered card lists
+- paths: src/styles.css:755-791, src/styles.css:1168-1201, src/styles.css:1460-1493, src/styles.css:1509-1544, src/research.css:657-695, src/App.tsx:866-889, src/App.tsx:1080-1116
+- summary: Whole-row buttons (.registry-row, .runner-row) with tile, name, meta line, optional chips and chevron inside a 12px-radius bordered list that clips its children; record rows and numbered 'gate' rows with a status line; desk runner rows are an <ol> of flex rows that wrap and indent at 50-56px.
+- interface: .horse-list > .registry-row; .record-row; .gate-row
+- external: 
+- parameterise: Unify as <ListRow leading title meta trailing onClick/>; keep 44px+ hit area and inset focus ring (-3px offset hack in .registry-row:focus-visible).
+- evidence: Used for horses, runners, records, gates.
+
+## gmblr / language-chooser-onboarding-card  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: First-run language chooser card
+- paths: src/App.tsx:655-689, src/styles.css:942-971, src/domain.ts:79-83, src/App.tsx:116-121
+- summary: Blue info card with a bilingual heading, two large language buttons (English / ಕನ್ನಡ), shown until a choice is made (saving the default is not a choice); replaces mandatory text-heavy onboarding. Weakness: button text computes to 12.3px, contradicting the audience.
+- interface: .onboarding; hasChosenLanguage(language, chosen)
+- external: 
+- parameterise: Generalise as <FirstRunChooser options/> with 56px/1.25rem buttons and spoken sample.
+- evidence: PRD: 'two large language choices'; hasChosenLanguage is imported and tested in src/domain.test.ts (lines 7, 134-136).
+
+## gmblr / demo-mode-labelling-system  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Always-visible demonstration labelling system
+- paths: src/App.tsx:486-516, src/App.tsx:1688-1722, src/demo.ts:81-104, src/styles.css:328-387, src/styles.css:895-928, scripts/verify-browser.mjs:297-316
+- summary: How a sandbox lives next to the real product: sticky amber banner, DEMO chip in the top bar at every width, 'GMBLR demo (sample data)' document.title prefix, 'Sample Plate 1' fictional names, a 'Try a race-day situation' scenario selector (normal, delayed, stale quote, withdrawal, offline, confirmed start), separate URL (?view=demo), and tests that fail if the real venue name appears.
+- interface: <DemoBanner/>, demoTitle(screen, name), scenario <select>
+- external: 
+- parameterise: Reusable <SandboxBanner/> + scenario simulator pattern for any app with a demo tenant.
+- evidence: Docs: 'Demonstration status always visible'; 44 demo screens checked.
+
+## gmblr / provenance-text-and-inline-facts  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Provenance text linkifier and wrap-safe inline facts
+- paths: src/ResearchView.tsx:100-127, src/ResearchView.tsx:967-980, src/ResearchView.tsx:910-965
+- summary: SourceText turns http(s) addresses into links named by hostname (rel=noopener) and trims ISO timestamps to 'YYYY-MM-DD hh:mm UTC'; Facts joins items with a non-breaking ' ·' glued to the previous item so lines never start with a separator and each fact wraps whole.
+- interface: <SourceText text/>, <Facts items/>
+- external: 
+- parameterise: Add configurable allowed protocols and a visually-hidden full URL.
+- evidence: Used for evidence provenance on every forecast and result.
+
+## gmblr / chip-badge-and-pill-set  [experience]  reuse=3 maturity=4 coupling=low effort=S
+- name: Chip, badge and pill set
+- paths: src/styles.css:329-347, src/styles.css:532-542, src/styles.css:856-867, src/styles.css:1202-1219, src/research.css:354-367
+- summary: Small status elements: DEMO chip (amber, 1px border, radius 6), preview pill (green-grey outline), status chip (clock + time), next-race number badge, form chips, jump pills. Always carry text; colour is secondary.
+- interface: .demo-chip, .preview-pill, .status-chip, .next-number
+- external: 
+- parameterise: Unify as <Badge tone size/> with the same warning/info/neutral tones as banners.
+- evidence: Used on shell, race card and lists.
 
 ## harness / status-vocabulary  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: Status vocabulary (LED, pills, priority, confidence, tags)
@@ -1370,6 +1739,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generalise to <MediaCard> with badge slots, price slot and progress slot.
 - evidence: Primary browse surface.
 
+## vep / empty-state-kit-art  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Empty/Loading states with subject-specific line art
+- paths: apps/web/src/components/art.tsx, apps/web/src/components/erp-kit.tsx
+- summary: EmptyArt: 96x72 inline SVG on tokens with six subjects (students, money, books, calendar, inbox, search); Empty (art + message + optional action, motion-fade); LoadingRows (shaped skeleton, role=status). Copy rule: an empty table says what belongs there and how to fill it.
+- interface: <EmptyArt kind className>; <Empty art action>message</Empty>; <LoadingRows rows>
+- external: react
+- parameterise: Make kind a registry (app registers its own drawings); separate loading from empty (ERP panels render <Empty>Loading...</Empty>).
+- evidence: Used in ERP modules and audit trail; counsellor/grading pages use dashed boxes instead.
+
+## vep / chat-thread-ui  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Chat thread: bubbles, citations, feedback, typing dots, suggestions, composer
+- paths: apps/web/src/app/pilot/page.tsx
+- summary: Full-height chat (h-[calc(100vh-13rem)]): gradient user bubble with tail, bordered sunken assistant bubble, amber abstained variant with 'Queued for your teacher' note, citation chips (raw refs mapped to human labels), route chip, thumbs up/down with optimistic state, bouncing-dot typing indicator, aria-live list, auto-scroll, mode badge always visible (copilot/tutor/exam), language tabs for suggested prompts, 48px composer.
+- interface: Turn {role,text,meta?,feedback?}; MODE_LABEL; citationLabel(); ask(text); feedback(i,kind)
+- external: lucide-react, MarkdownLite
+- parameterise: Split into <ChatThread> / <Bubble> / <Composer> with streaming support (the PRD calls for SSE; the UI is request/response); replace animate-bounce with a reduced-motion-safe dots.
+- evidence: Rendered in screenshot 03; error copy never leaves a blank state (comment cites PRD section 8).
+
+## vep / markdown-lite-renderer  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: MarkdownLite safe renderer (no innerHTML)
+- paths: apps/web/src/components/markdown.tsx
+- summary: Renders bold, italic, code, blockquote, bullet and numbered lists, paragraphs, same-origin/https images with captions and YouTube-nocookie embeds as React elements only; unknown syntax stays text so model output cannot inject markup.
+- interface: <MarkdownLite text>
+- external: react
+- parameterise: Add tables, headings, links with rel=noopener, KaTeX hook; fix paragraph join (lines are joined with an empty string so soft-wrapped lines fuse words).
+- evidence: No unit tests in repo; paragraph.join('') defect read from code.
+
 ## web-design / lightbox-gallery-with-filter-pills  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Lightbox gallery with filter pills and compare tabs
 - paths: websites/prettyumakeovers/assets/js/main.js, websites/prettyumakeovers/assets/css/style.css, websites/prettyumakeovers/portfolio.html
@@ -1424,6 +1820,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Single <Overlay variant='dialog/drawer/sheet'> with portal, focus trap, Escape, scroll lock, aria-modal and size tokens.
 - evidence: Grep: 64 fixed inset-0, 0 role=dialog, 0 aria-modal, 1 Escape handler app-wide (SuperAdminLayout).
 
+## dd / dark-data-table  [experience]  reuse=5 maturity=2 coupling=medium effort=M
+- name: Dark data table (mono uppercase header, divided rows, badge cells)
+- paths: exhibitors.html:258-277, exhibitors.html:501-545 (renderTable)
+- summary: rounded-xl overflow-hidden wrapper (bg #181818, border #2B2B2B, shadow-xl) with overflow-x-auto; table text-xs; thead bg #202020 mono 11px uppercase tracking-wider gray-300; rows py-3 px-4, divide-y #262626, hover #1E1E1E; columns Stall (mono bold), Brand (title + 1-line clamped description), Hall badge, Category, Role badge or 'Exhibitor', Website (gold hostname + external-link icon, right aligned).
+- interface: renderTable(data)
+- external: Tailwind CDN
+- parameterise: DataTable({columns, rows, sort, density}) with sticky head, sorting, empty and loading states.
+- evidence: Screenshot 03. No sorting, pagination, sticky header, column visibility or row selection; innerHTML rendering; fixed width classes w-28/w-32/w-40/w-44. 66 of 204 website cells resolve to instagram.com and 6 to designdemocracy.in.
+
+## edubuddy / ui-button  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Button and IconButton
+- paths: src/components/ui/index.tsx
+- summary: Button with variants primary/secondary/ghost/danger/quiet and sizes sm (h-8) / md (h-10) / lg (h-12), default secondary/md, rounded-control, transition-colors, disabled: opacity-50 + pointer-events-none. IconButton requires `label` and applies it as aria-label and title; size-9, ghost styling.
+- interface: Button({variant?, size?, ...button props}); IconButton({label, ...button props}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Adopt cva (or a typed variant map), add loading + leftIcon/rightIcon, add polymorphic asChild for next/link, default type='button', raise sm/IconButton to 40px on coarse pointers, replace text-white/brightness hover on danger with tokens.
+- evidence: Neither component is imported anywhere; pages hand-roll equivalent links (fees/page.tsx Reconciliation button) which breaks CLAUDE.md's own rule. No loading state, no icon slot, no asChild/link rendering, does not default type='button'. IconButton is 36px, below the 40px touch rule the file header …
+
 ## planet-group / modal-dialog-primitive  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Modal / dialog shell
 - paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro, apps/dashboard/src/app/globals.css, apps/dashboard/src/components/cms/ItemModal.tsx
@@ -1432,6 +1846,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Rebuild on <dialog> or Radix Dialog: focus trap, aria-labelledby, Esc, scroll lock, return focus, size variants, drawer variant for mobile.
 - evidence: Only the search modal handles Escape; the network and shortlist modals show an 'Esc' button but ignore the key; none trap focus or restore it; dashboard modal has no role=dialog.
+
+## vep / button-kit  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Buttons: LinkButton (gradient, accent) and Button (ink/ghost/danger, busy)
+- paths: apps/web/src/components/ui.tsx, apps/web/src/components/erp-kit.tsx
+- summary: LinkButton: 44px min-height, per-accent two-stop gradient with same-hue glow, secondary glass variant. Button: variant primary (ink on canvas)/ghost/danger, busy prop swaps icon for Spinner and disables, pressable press feedback. Two incompatible implementations plus 34 raw <button> tags with inline class strings across the app.
+- interface: <LinkButton href variant accent>; <Button variant busy icon ...button props>
+- external: lucide-react, next/link
+- parameterise: Merge into one Button with as=link/button, size sm/md/lg (40/44/48), variant primary/secondary/ghost/danger/accent; set one primary action colour.
+- evidence: Button danger variant is unused; primary action colour differs by page (ink, teach, brand gradient, amber-600, red-700).
+
+## cc / social-platform-icon-set  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Social platform icon set
+- paths: agencyos/src/components/ui/social-icons.tsx
+- summary: Inline SVG path map for 8 platforms (Instagram, Facebook, YouTube, LinkedIn, Twitter/X, TikTok, Pinterest, Threads) with brand colors and a <SocialIcon platform size className/> component plus PlatformIcon export.
+- interface: <SocialIcon platform size? className?/>; SocialPlatform union
+- external: 
+- parameterise: Brand-color map and platform list from config; confirm brand-asset licensing
+- evidence: Used on clients, client detail, reports and analytics pages
 
 ## clinicos / progress-ring-and-score-bar  [experience]  reuse=3 maturity=3 coupling=low effort=S
 - name: Progress ring and score bar
@@ -1523,6 +1955,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Column model, compute function and pickers must be injected.
 - evidence: 1092-line grid plus 469-line cells; estimating e2e spec.
 
+## gmblr / identity-number-tile  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Saddlecloth/identity number tile
+- paths: src/styles.css:581-599, src/styles.css:1226-1230, src/research.css:670-680, src/demo.ts:12-80, src/App.tsx:355-362
+- summary: Number-in-a-coloured-square used instead of photos when no verified image exists (68x76 hero, 44x48 small, 84x94 profile; desk variant is neutral 40x40 with a hairline). Colour is supplied per entity (six categorical colours, all >=4.49:1 against white).
+- interface: .number-tile[.small], style background
+- external: 
+- parameterise: Generalise as <IdentityTile label color size/> (jersey number, seat, avatar-initial); compute readable text colour; add colour-vision-safe palette.
+- evidence: PRD: 'If a photo is unavailable, use a clear number tile and spoken identity'.
+
 ## nitksaa / export-menu-with-consent-dialog  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Export menu with consent dialog
 - paths: src/components/roster/export-menu.tsx
@@ -1604,6 +2045,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Domain nouns and icon regex map.
 - evidence: Used by venue and artist pages.
 
+## vep / consent-switch-list  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Per-purpose consent switch list with guardian read-only mode
+- paths: apps/web/src/app/student/page.tsx, apps/web/src/app/parent/page.tsx
+- summary: List of purposes with ON/OFF pill buttons using role=switch + aria-checked; revoking asks window.confirm; guardian-managed variant shows read-only ON/OFF badges and explains why; copy says each purpose is separate and instantly revocable.
+- interface: PURPOSE_LABEL map; toggleConsent(consent); managedBy 'self'/'guardian'
+- external: 
+- parameterise: Extract <SwitchRow label checked onChange disabled reason>; replace window.confirm with the confirm dialog primitive; labels from i18n.
+- evidence: Two copies (student, parent) with different sizes; behaviour tested at API level only.
+
+## vep / human-in-loop-review-card  [experience]  reuse=3 maturity=3 coupling=high effort=M
+- name: AI pre-grade review card with override and draft-publish stages
+- paths: apps/web/src/app/maestro/grading/page.tsx, apps/web/src/app/maestro/assessments/page.tsx, apps/web/src/app/maestro/library/page.tsx
+- summary: Review list where each card shows context, quoted submission, proposed score + rationale box, a Confirm button that relabels to 'Release as N/M' when an override is typed, override number + 'why? (becomes an exemplar)' input; assessments page is a form -> draft -> published -> submitted stage machine with status chips; library has answer textarea + verify button.
+- interface: QueueItem; override state {score, rationale}; Stage 'form'/'draft'/'published'/'submitted'
+- external: useDemoRole
+- parameterise: Generic <ReviewCard proposal evidence onConfirm onOverride>; reusable for any human-confirms-AI workflow.
+- evidence: Copy rule: nothing reaches a student until faculty confirm.
+
+## vep / timetable-grid  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Weekly timetable grid with add-slot form
+- paths: apps/web/src/app/erp/panels.tsx
+- summary: Period x day table (Mon-Sat, 6 periods) with filled cells as sunken rounded tiles (subject + room) and dashed empty cells, th scope=row period labels, form with clash error shown as role=alert.
+- interface: TimetablePanel({call, sectionId}); DAYS; byKey Map
+- external: 
+- parameterise: Extract <WeekGrid slots days periods onCellClick>; add drag and edit; start-of-week by locale.
+- evidence: Server-side clash check (platform lens).
+
 ## web-design / svg-map-commute-engine  [platform]  reuse=3 maturity=3 coupling=high effort=M
 - name: SVG vector map with Haversine commute matrix
 - paths: websites/mysore-yoga/app.js, websites/mysore-yoga/gokulam-mysore-yoga-interactive-map.html
@@ -1613,6 +2081,69 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Coordinates, nodes, travel speeds.
 - evidence: Live; data embedded in script; no tests.
 
+## cc / kanban-status-board-dnd  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Kanban status board with HTML5 drag and drop
+- paths: agencyos/src/app/(dashboard)/tasks/page.tsx, agencyos/src/app/(dashboard)/shoots/page.tsx, agencyos/src/app/(dashboard)/crm/page.tsx
+- summary: Three kanban boards built on native draggable/dataTransfer: columns from a stage list, dragged id state, dragOver highlight, drop -> PATCH status -> local state update (tasks, shoots) or local-only (crm). Stage config objects carry label/color/icon.
+- interface: handlers: handleDragStart(e,id), handleDragOver(e,stage), handleDragLeave, handleDrop(e,stage); config: stageOrder[], stageConfig{label,color,icon}; PATCH /api/<res> {id/shootId, status}
+- external: lucide-react, native HTML5 DnD (no library)
+- parameterise: One generic <KanbanBoard columns items onMove renderCard> with optimistic update + rollback; touch/keyboard support (dnd-kit); WIP limits; column ordering within a stage
+- evidence: Tasks and shoots persist moves via API; crm does not
+
+## cc / approval-review-modal  [platform]  reuse=4 maturity=2 coupling=low effort=M
+- name: Approval review modal (media carousel + comments + decision)
+- paths: agencyos/src/components/approvals/approval-review-modal.tsx
+- summary: Modal for reviewing a submitted item: image/video carousel with prev/next, metadata, comment thread (client vs internal), and three decisions (approve with optional comment, reject and request-revision both requiring a comment).
+- interface: <ApprovalReviewModal isOpen onClose approval onApprove(id, comment?) onReject(id, comment) onRequestRevision(id, comment)/>; ApprovalData {id, client, type, title, media[], comments[], status: pending/approved/rejected/revision_requested}
+- external: components/ui/modal, lucide-react
+- parameterise: Backing API + persisted comments, attachment storage, reviewer identity from session, notification on decision
+- evidence: Wired on the dashboard with mock data; handlers only console.log (dashboard/page.tsx:397-410)
+
+## dd / partner-tier-accordion  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Sponsor-tier accordion with logo wall (rust band, white open panel)
+- paths: index.html:99 (#partner-header-*, #partner-content-*)
+- summary: Section background #A6362C; heading 'DD PARTNERS 2026' (5rem on md); 9 tier headers (Title, Platinum, Gold, Silver, Associate, Mot, Launch Party, Satellite Party, VIP Lounge Sponsor) as full-width buttons 1.375rem/30px Uncut Sans 700 uppercase, transparent with 1px #9F9E9ECC separators; the open one turns white with black text; panels use role=region with max-height and opacity transitions (duration-500), logos h18/w85 (md h100/w200) object-contain with gap-x-110px and hover:opacity-80. aria-expanded and aria-controls are present.
+- interface: ARIA pattern: button[aria-expanded][aria-controls] + div[role=region]
+- external: 
+- parameterise: Accordion({items, multiple}) with real toggle JS or <details>; LogoWall({logos, size}) as a separate component.
+- evidence: Probed: clicking a header changes nothing (aria-expanded stays false, max-height stays 0px): the toggle logic from the original React app was not ported to app.js. A hidden duplicate measuring row (invisible absolute aria-hidden) sits in every panel. 'Mot Sponsor' tier label looks truncated; 'SUNRO…
+
+## dd / video-lightbox-modal  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: YouTube lightbox modal (Esc, backdrop, iframe reset)
+- paths: index.html:133 (#dd-video-modal), app.js:230-294, styles.css:111-114
+- summary: Fixed inset-0 z-100 flex, bg-black/90, 16:9 max-w-4xl container with rounded-lg and shadow-2xl, 40px round close button (white on black/60, hover red-600); openVideo(id) sets iframe src to youtube.com/embed/ID?autoplay=1&rel=0 and locks body scroll, closeVideo clears src; also intercepts any youtu.be / youtube.com/watch link and parses the id.
+- interface: Hooks: #dd-video-modal, #dd-video-iframe, #dd-video-modal-close, button[aria-label='Play video']
+- external: YouTube iframe
+- parameterise: VideoModal({provider, id}) using the native <dialog>, nocookie domain, focus management.
+- evidence: Never initialises because of the carousel exception (probed: play click leaves modal display none). role=dialog without aria-modal or label, no focus trap or return focus, not youtube-nocookie.
+
+## edubuddy / ui-field-definition-list  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Field and FieldGrid (definition-list detail rows with masked state)
+- paths: src/components/ui/index.tsx
+- summary: dt/dd detail row (12px uppercase label, 14px value, em dash for null) with a `masked` mode that renders an explicit 'Restricted for your role' marker instead of hiding the row, so users can tell not-permitted from not-recorded. FieldGrid lays rows out 1/2/3 columns responsively (grid-cols-1, sm:2, lg:3).
+- interface: Field({label, value, masked?, hint?}); FieldGrid({children, columns?: 1/2/3}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Replace emoji with a lucide Lock icon; make the masked label a prop/i18n key; support copy-to-clipboard and monospace values.
+- evidence: Not imported by any page. Uses a literal lock emoji, the only emoji among lucide icons.
+
+## edubuddy / ui-meter  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Meter (severity progress bar)
+- paths: src/components/ui/index.tsx
+- summary: role=meter bar with label and caption row, tone-coloured fill on a sunken track, h-2 (h-1.5 compact), transition-[width], value clamped 0..100 against `max`.
+- interface: Meter({value, max?, tone?, label?, caption?, compact?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Hoist the fill map, expose aria-valuetext, support indeterminate and threshold bands.
+- evidence: Unused by any page. aria-valuemax is hard-coded to 100 and aria-valuenow is the rounded percentage even when `max` is not 100; the per-tone fill map is re-created every render.
+
+## edubuddy / ui-avatar  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Avatar (initials)
+- paths: src/components/ui/index.tsx, src/lib/utils.ts
+- summary: Round brand-soft chip with initials (or <img> when src is provided), sized by prop with proportional font-size; decorative (aria-hidden, alt=''). lib/utils also has initials(name) and stableIndex(seed, n) for deterministic avatar tints.
+- interface: Avatar({name, src?, size?}); initials(name); stableIndex(seed, length).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Use next/image, call utils.initials, add tint palette via stableIndex, add status dot and group stack.
+- evidence: Unused; the shell re-implements initials inline for the actor button, and the Avatar's own initials logic duplicates utils.initials() (which handles single-word names better).
+
 ## tcktng / notification-bell-dropdown  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Notification bell dropdown
 - paths: src/components/NotificationBell.tsx
@@ -1621,6 +2152,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Use for the idea and API shape, not the markup.
 - evidence: Works but is the weakest a11y component; needs rebuild on the menu pattern.
+
+## vep / detail-sheet-slide-over  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Right-side detail sheet with sticky header and sectioned record
+- paths: apps/web/src/components/student-record.tsx
+- summary: Slide-over (fixed inset-0, backdrop button, aside max-w-lg, shadow-2xl, motion-rise) showing one entity: sticky blurred header with large avatar and close, KPI trio, Section blocks (icon + uppercase title), list rows with Pills, PDF downloads fetched as blobs with a key header and opened in a new tab.
+- interface: <StudentRecord studentId adminKey call onClose>; internal <Section title icon>
+- external: lucide-react
+- parameterise: Generalise to <DetailSheet title subtitle avatar sections>; add focus trap, initial focus and focus return (aria-modal is set but nothing moves focus), scroll lock.
+- evidence: Esc handler present; comment claims the sheet takes focus but no focus() call exists in the repo.
+
+## cc / inline-editable-cell  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Click-to-edit table cell
+- paths: agencyos/src/app/(dashboard)/calendar/page.tsx, agencyos/src/app/(dashboard)/crm/page.tsx
+- summary: EditableCell: shows text, click turns it into input/textarea, Enter saves (single line), Escape cancels, blur saves, placeholder 'Click to edit...'. Implemented twice (calendar/page.tsx:259-326, crm/page.tsx:84-125).
+- interface: <EditableCell value onChange(value) type='text' multiline? className?/>
+- external: 
+- parameterise: Type variants (number, select, date), validation hook, async save with pending/error state, a11y (role, aria-label), controlled external value sync
+- evidence: Defined in the calendar and crm pages (PRD changelog also claims retainers/ads tables); duplicated code
 
 ## clinicos / drag-reorder-queue-board  [experience]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Drag-to-reorder queue board with wait-time chips
@@ -1730,6 +2279,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Rebuild on a disclosure/popover pattern with correct aria and focus handling; data-driven.
 - evidence: aria-expanded is hard-coded false and never updated, role=menu without arrow-key handling, no Escape.
 
+## vep / campus-scene-illustration  [experience]  reuse=2 maturity=3 coupling=high effort=S
+- name: Token-driven inline SVG illustration (campus scene, ruled paper)
+- paths: apps/web/src/components/art.tsx
+- summary: CampusScene (720x260 hall with dome, wings, students, soft glow, no hard edge) and RuledPaper pattern drawn in SVG with CSS variables, so they inherit the palette, cost no request and scale. Principle: illustrate the actual place, not abstract blobs.
+- interface: <CampusScene className>; <RuledPaper className>
+- external: 
+- parameterise: Keep the technique (SVG + var(--token)); replace the subject per app.
+- evidence: Rendered in screenshot 01; comments record colour fixes (light red reads pink).
+
 ## web-design / procedural-web-audio  [platform]  reuse=2 maturity=3 coupling=medium effort=S
 - name: Procedural Web Audio drone, bell and tanpura
 - paths: websites/mysore-yoga/app.js
@@ -1765,3 +2323,39 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: framer-motion
 - parameterise: Global ToastProvider + useToast() with success/error/info tones, aria-live region, and useConfirm() promise dialog replacing window.confirm.
 - evidence: Grep counts: 146 alert/confirm/prompt, no toast library in package.json.
+
+## dd / step-carousel-counter  [experience]  reuse=4 maturity=1 coupling=low effort=M
+- name: Step carousel with n/N counter and arrow buttons (desktop translate, mobile swipe)
+- paths: index.html:84 (speakers), index.html:92 (DD Focus), app.js:159-225
+- summary: Desktop: flex track of cards each flex-basis calc((100% - 36px)/3) with 18px gaps moved by translateX(calc(-i * (card + 18px))) over 450ms expo-out; arrows are text glyph buttons '←' '→' (w-11px) with enabled:text-[#1E1E1E] disabled:opacity-30 and a 'n/10' counter in Helvetica 1.125rem #9F9E9E underlined. Mobile: overflow-x-auto hide-scrollbar list with a touchstart/touchend swipe (40px threshold) calling scrollBy.
+- interface: Hooks currently found by text content; should be data-carousel attributes
+- external: 
+- parameterise: Carousel({itemsPerView, gap, counter}) using scroll-snap + buttons with aria-labels; isolate each init in try/catch.
+- evidence: BROKEN in this repo: initSpeakersCarousel calls document.querySelector('button:contains("←")'), an invalid selector, which throws a DOMException; the exception aborts the DOMContentLoaded handler so initVideoModal and initNewsletterForm never run either. Probed: clicking the next arrow leaves trans…
+
+## vep / stepper-live-flow  [experience]  reuse=2 maturity=2 coupling=high effort=S
+- name: Three-step live flow cards with polling status
+- paths: apps/web/src/components/maestro-live.tsx
+- summary: Three bordered step cards (open period -> students scan -> confirm and close) that turn emerald when reached, inline buttons, QR nonce preview, and a 4-second poll showing 'syncing...' spinner then 'ERP synced'.
+- interface: Step 'idle'/'opened'/'scanned'/'closed'; poll interval 4000ms
+- external: lucide-react
+- parameterise: Generic <StepCards steps current>; the date fix (Intl en-CA local date) is the reusable lesson.
+- evidence: Demo-only simulate endpoint.
+
+## dd / skeleton-shimmer-placeholders  [experience]  reuse=3 maturity=1 coupling=low effort=S
+- name: Skeleton blocks and shimmer overlay
+- paths: index.html:84,92,99 (animate-pulse bg-gray-100 blocks), index.html:100-105 (<style> @keyframes shimmer, shimmer overlays), styles.css:148
+- summary: Fixed-size placeholders (h-320px full width, h-600px, 822x250px) with animate-pulse bg-gray-100, a shimmer gradient on 7 overlays (linear-gradient 90deg transparent, rgba(255,255,255,.15), transparent; background-size 200%) over the Instagram frames, and a 40px border-spinner.
+- interface: Tailwind animate-pulse, custom keyframes shimmer
+- external: 
+- parameterise: Skeleton({shape, lines, ratio}) bound to loading state; unmount when data arrives.
+- evidence: In this static repo the placeholders never resolve: 3 sections show grey boxes forever (lazy sections whose data loader was not ported).
+
+## dd / social-embed-reel-carousel  [experience]  reuse=2 maturity=1 coupling=medium effort=M
+- name: Instagram reel embed carousel with loading overlay
+- paths: index.html:105 (Follow Design Democracy section, 7 iframes)
+- summary: Row of 7 cards (w-[85vw] min-w-[260px] mobile, calc((100%-90px)/4) md), each 740px tall with rounded-sm border-gray-100 shadow-sm containing an instagram.com/reel/.../embed/captioned iframe under a bg-black/30 + shimmer overlay ('Loading Instagram...'); arrows with aria-label Previous/Next reel and a '1-1/7' counter; handle link @designdemocracy.in hover teal.
+- interface: Static markup
+- external: Instagram embed iframes
+- parameterise: Lazy embed wrapper that removes its overlay on iframe load or timeout.
+- evidence: The overlay (z-20, opacity 1, pointer-events auto) is never removed in this repo, so all 7 reels are permanently covered; iframes lack loading=lazy.

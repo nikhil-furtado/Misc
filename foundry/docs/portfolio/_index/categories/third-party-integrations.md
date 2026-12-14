@@ -1,4 +1,4 @@
-# third-party-integrations  (36 modules in 13 repos)
+# third-party-integrations  (40 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -164,6 +164,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Voucher mapping and ledger-to-account mapping
 - evidence: sync.test.ts, sync-zoho.test.ts, sync-invoicing.test.ts, sync-payouts.test.ts
 
+## expenseflow / google-sheets-service-account-client  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: gspread service-account worksheet helper (file path or inline JSON)
+- paths: tools/sheets_sync.py
+- summary: _get_worksheet(name) authorises with a service account given as a file path or an inline JSON string, opens the spreadsheet by key and creates the tab if missing; returns None on any failure.
+- interface: _get_worksheet(name='Expenses') -> gspread.Worksheet / None. sheets_sync.py lines 15-52.
+- external: gspread==6.1.2, google-auth==2.35.0, env: GOOGLE_SHEETS_ID, GOOGLE_SERVICE_ACCOUNT_JSON
+- parameterise: Narrow scope to spreadsheets only; cache the client; typed errors instead of None; tab schema config.
+- evidence: Used on every sync; inline-JSON support exists because PaaS hosts have no persistent files; no tests; requests broad drive and legacy feeds scopes.
+
 ## getfit / payment-rail-adapter  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Payment rail interface plus Razorpay adapter with simulated aggregator
 - paths: src/modules/payments/rail.ts, src/modules/payments/razorpay.ts, src/modules/payments/stub.ts, src/modules/payments/rail.test.ts, src/modules/payments/razorpay.test.ts
@@ -254,6 +263,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Swap in the new market's KYC provider; keep evidence row plus badge pattern.
 - evidence: providers.test.ts; docs/modules/hardening.md; not verified live.
 
+## expenseflow / sheets-durable-replica  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Google Sheets as durable replica with restore on cold start
+- paths: tools/sheets_sync.py, tools/test_sheets.py
+- summary: Periodic one-way mirror of expenses, users and settings into Sheets tabs and a restore routine that rebuilds an empty SQLite database from them, so zero-cost ephemeral hosting behaves as persistent; includes receipt-id recovery learned from a data-corruption bug.
+- interface: sync_to_sheets() -> bool; restore_from_sheets() -> bool; sync_users_to_sheets(); sync_settings_to_sheets(); HEADERS (20 columns). sheets_sync.py lines 20-25, 55-324.
+- external: gspread==6.1.2, google-auth==2.35.0, env: GOOGLE_SHEETS_ID, GOOGLE_SERVICE_ACCOUNT_JSON, DATABASE_PATH, WEBAPP_URL
+- parameterise: Table-to-tab column map as config; per-table registry; atomic replace via scratch tab or ranged update; RAW input for untrusted text; checksum and updated_at; run lock; sync on write and on shutdown; include access_requests.
+- evidence: HEAD commit fixes sync/restore file-id corruption (proves live use); no automated tests (test_sheets.py is a manual smoke script); clear-then-append is non-atomic; USER_ENTERED allows formula injection; round trip is lossy; 5,000 row cap; access_requests not backed up.
+
 ## getfit / tally-einvoice-export  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Tally voucher export and GST e-invoice (IRP) payload builder
 - paths: src/modules/billing/tally.ts, src/modules/billing/einvoice.ts, src/modules/billing/tally.test.ts, src/modules/billing/einvoice.test.ts
@@ -280,6 +298,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: requests==2.32.3, MAGNIFIC_API_KEY, https://api.magnific.com/v1
 - parameterise: Turn base URL, header name and key env var into config so the same client shape serves any 'metadata -> download-url -> stream' provider; add retry with backoff and map 401/402/403/429 to friendly messages; expose fmt through the bot UI; sanitise the API-supplied filename with Path(filename).name.
 - evidence: The most recent commit (9eaa17c, 2026-08-19, 'Fix video detection regex missing individual item URLs like /premium-video/') shows live-use debugging; the docstring says the endpoints were verified against docs.magnific.com/authentication; no tests.
+
+## ecom / google-sheets-woocommerce-exporter  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Google Sheets exporter in WooCommerce importer column format (plus CSV twin)
+- paths: sheets.py, static/app.js:567-645
+- summary: Service-account gspread client that builds WooCommerce product-importer headers (14 fixed plus Attribute N name/value(s)/visible triplets from brand and spec keys), creates or updates the header row in place, appends rows with RAW input, applies best-effort formatting; a JS twin builds the same CSV client-side.
+- interface: SheetsClient().write_products(sheet_id, sheet_name, products, fields=None); _parse_price(str) -> (regular, sale); _col_letter(n)
+- external: gspread>=6.0.0, google-auth, env: GOOGLE_CREDENTIALS_JSON, GOOGLE_CREDENTIALS_PATH
+- parameterise: Target schema (WooCommerce, Shopify CSV, generic), header handling, locale-aware price parsing, wire up or remove the unused fields argument, de-duplicate append-only reruns
+- evidence: No tests. Bugs: fields param ignored (verified by reading), _parse_price('€12,50') returns ('1250','') (verified), ws.update('A1', [headers]) uses pre-gspread-6 argument order (verify), guide promises a service-account email the app never shows.
 
 ## evntx / einvoice-nic-irn  [platform]  reuse=2 maturity=3 coupling=high effort=M
 - name: E-invoice IRN generation: NIC v1.1 payload builder and ClearTax GSP adapter
@@ -325,3 +352,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env AIRBNB_CLIENT_ID, env AIRBNB_CLIENT_SECRET, env AIRBNB_REDIRECT_URI, env NEXT_PUBLIC_MOCK_AIRBNB
 - parameterise: Use only as a template for an OAuth-connected channel.
 - evidence: Tests: misc-airbnb-oauth, -callback, -guests, -mock, -status.
+
+## cc / social-publishing-integration-research  [platform]  reuse=3 maturity=1 coupling=low effort=L
+- name: Social publishing/analytics integration research
+- paths: docs/social-media-api-research.md
+- summary: Decision record comparing unified APIs (Ayrshare from $49/mo for 3 profiles, Late, Sociality.io, Outstand) with direct APIs (Meta Graph v22.0 two-step publish ~25 posts/24h, LinkedIn Posts API with Linkedin-Version YYYYMM header and 60-day tokens and w_organization_social scope, YouTube 10,000 units/day with 1,600 per upload, TikTok approval flow), brand-monitoring tools (Awario, Brandwatch, Mention), and a 3-phase plan (unified API MVP, direct APIs, ORM).
+- interface: Design input only; sample `new Ayrshare(process.env.AYRSHARE_API_KEY)` post/analytics calls
+- external: proposed env: AYRSHARE_API_KEY
+- parameterise: Build a provider-agnostic SocialPublisher adapter (post, schedule, analytics) with Ayrshare as first driver
+- evidence: Research only; no code in repo calls any social API

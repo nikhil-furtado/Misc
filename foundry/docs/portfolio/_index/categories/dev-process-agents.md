@@ -1,4 +1,4 @@
-# dev-process-agents  (50 modules in 17 repos)
+# dev-process-agents  (59 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -102,22 +102,22 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Docs drift exists: gemini.md refers to src/ai/guardrails (real: src/modules/ai/guardrails.ts), its SQL sketch differs from drizzle/schema.ts, and ARCHITECTURE.md names a seedTestDatabase() that does not exist.
 
 ## gmblr / evidence-gated-claims-process  [platform]  reuse=5 maturity=4 coupling=low effort=S
-- name: Evidence-gated claims and honest-status documentation process
-- paths: docs/product/acceptance-evidence.md, docs/product/pricing-evidence.md, docs/product/launch-readiness.md, docs/product/implementation-status.md, docs/plans/2026-09-14-gmblr.md, PRODUCT.md, DESIGN.md
-- summary: Requirements tables mapping each requirement id to the evidence that would satisfy it (FR01-FR12 plus quantified gates with artifacts), a pricing-gates table with dated status, a decision rule ('do not set or publish a price while data-rights, prospective-sample and comprehension gates are open'), dated status notes that separate 'implemented locally' from 'verified' from 'deployed' from 'claimed', a plan file with Files/steps per task ending 'No release claim is satisfied by a synthetic test or a demo', and PRODUCT.md sections for capabilities, constraints and evidence on hand. Rule: nothing…
-- interface: Markdown templates; PRODUCT.md and DESIGN.md schema markers (impeccable:product-schema 1).
-- external: none
-- parameterise: Replace gates with the product's own; keep the status vocabulary and the 'what only the owner can supply' section.
-- evidence: Maintained over six weeks of dated updates (14 Sep to 20 Oct 2026); statuses repeatedly corrected downwards when evidence did not exist (for example CI, permission, model).
+- name: Evidence-gated claims process (acceptance checklist, pricing gates, launch readiness)
+- paths: docs/product/acceptance-evidence.md, docs/product/pricing-evidence.md, docs/product/launch-readiness.md, docs/product/implementation-status.md
+- summary: A discipline of writing, before building, what evidence would justify each claim (requirement IDs mapped to proof, quantified gates, decision rules such as 'do not set a price while data-rights, prospective-sample and comprehension gates are open') and recording status with dates, so no demo, unit test or deployment is mistaken for a claim.
+- interface: Docs: requirement table with 'Evidence needed', gate table with 'Status on <date>', decision rule, 'What only the owner can supply'
+- external: none (documents)
+- parameterise: Turn into a Foundry doc template and CLAUDE.md rule: no claim without its listed evidence.
+- evidence: Applied throughout: advice disabled, honest in-product evidence, launch blocked by named operator inputs.
 
 ## gmblr / parallel-audit-and-mutation-review-protocol  [platform]  reuse=5 maturity=4 coupling=low effort=S
-- name: Parallel independent audit, fix-in-disjoint-streams and mutation review protocol
-- paths: docs/product/launch-readiness.md (How it was checked), docs/research/model-candidates-backtest.md (Protocol)
-- summary: Seven reviewers in parallel (layout and touch, performance, offline and installed app, accessibility and Kannada, honesty and public-launch content, deployment and security, desk across data states) against the real build and real data; fixes in four file-disjoint streams each reproduced before fixing; four fresh reviewers re-test every original finding and hunt new ones; a code review breaks the code on purpose in many places to see whether tests notice; surviving mutants get tests proved to fail when the fix is removed. For research claims: protocol and adoption rule fixed before the holdou…
-- interface: Process document; applicable to Foundry's own verification stage.
-- external: none
-- parameterise: Reviewer roster and brief per product; automate mutant generation.
-- evidence: 129 findings (5 blockers, 29 high) then 97 fixed, 28 partly, 3 not, 1 n/a and 35 new (none high); 24 of 28 deliberate breaks caught by tests.
+- name: Parallel independent audit, file-disjoint fixes, re-check and mutation review protocol
+- paths: docs/product/launch-readiness.md, docs/research/model-candidates-backtest.md
+- summary: A repeatable QA protocol: independent reviewers per concern against the real build and data, fixes in file-disjoint streams each reproduced first, fresh reviewers re-testing every finding, a mutation pass that breaks the code on purpose to see if tests notice, tests proved by removing their fix, and for experiments a pre-registered split, adoption rule and spent-holdout rule.
+- interface: Checklist with roles, streams, re-check, mutation pass, 'proved by removing the fix'
+- external: none (process)
+- parameterise: Encode as an agent workflow template in Foundry's process docs.
+- evidence: Documented outcome: 129 findings, 97 fixed, 35 new found, 24 of 28 mutations caught.
 
 ## harness / agent-protocol-files-kit  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: Agent protocol files kit (CLAUDE.md, AGENTS.md, A.N.T. constitution, phase memory files)
@@ -209,6 +209,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Strip client schemas (keep rules, roughly gemini.md lines 1-178).
 - evidence: Used across all projects for months (progress.md about 1646 lines); gemini.md is bloated with client replication logs; Dual Directory Sync causes drift.
 
+## edubuddy / ui-conventions-agent-rules  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: UI and chart conventions as agent-enforceable rules
+- paths: CLAUDE.md, src/components/ui/index.tsx, src/components/charts/index.tsx
+- summary: A short, checkable rule set: compose from the ui kit, tokens only (never raw hex or palette colours), status never by hue alone, money via formatINR/formatINRCompact (lakh/crore), dates via datetime helpers, wide content scrolls inside .scroll-x, Server Components by default; charts: no dual axis, fixed-slot series colours never cycled, ninth series folds into Other, every chart passes tableView, legend when >= 2 series, selective direct labels. File-header comments restate the rules at the point of use.
+- interface: CLAUDE.md sections 'UI conventions' and 'Charts'.
+- external: 
+- parameterise: Lift into Foundry's design-system rules file, add lint rules (no raw hex, no arbitrary px text, no hand-rolled card) so the rules are machine-checked.
+- evidence: Rules are enforced by component design rather than review (e.g. seriesColor clamps, ChartFrame requires tableView). Drift found: hand-rolled link buttons, emoji icon, raw text-white, DD/MM/YYYY claim vs screens, 40px target claim vs 32px nav.
+
 ## evntx / prd-acceptance-traceability  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: PRD with acceptance scenarios, appendices and FR traceability matrix
 - paths: docs/PRD.md, docs/TRACEABILITY.md, packages/core/test/acceptance/prd-7-2.test.ts
@@ -228,13 +237,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Runs in npm run verify. Five FRs currently have no test reference (FR-35, 49, 73, 74, 75); FR-74 and FR-75 are not built.
 
 ## gmblr / launch-and-ops-runbook-templates  [platform]  reuse=4 maturity=4 coupling=low effort=S
-- name: Ordered launch, release, migration and operator runbook set
+- name: Launch, release, migration and race-day runbook templates
 - paths: docs/runbooks/launch.md, docs/runbooks/railway-backend.md, docs/runbooks/database-migrations.md, docs/runbooks/import-meeting.md, docs/runbooks/prospective-forecasts.md, docs/product/deployment.md
-- summary: Runbooks written as ordered numbered steps with an up-front section 'Inputs only the operator can supply', verification commands, assertions with plain GETs, rollback rules ('write the previous deployment IDs and SHA down before each release'), failure-message tables, exit-code tables and 'what it does not do' sections. Consistent rule: credentials never in files, argv or Git; a successful upload is not a healthy deployment.
-- interface: Markdown runbooks.
-- external: none
-- parameterise: Replace Railway specifics and domain steps; keep section skeletons.
-- evidence: Steps were executed or rehearsed on staging and local databases; launch.md itself marks which steps were not yet run.
+- summary: Ordered, copy-pasteable runbooks that separate 'inputs only the operator can supply' from steps, say what must be verified after each step, include rollback rules that match the schema policy, and name credentials that must never be in files.
+- interface: Sections 0-9: inputs, freeze and verify, environment, DB/API/web, data load, domain/TLS, smoke test, monitoring, rollback, after launch
+- external: none (documents)
+- parameterise: Foundry runbook skeleton with variable placeholders.
+- evidence: Used to deploy staging; launch runbook written from an audit; several steps never executed.
 
 ## harness / styleguide-living-docs  [experience]  reuse=4 maturity=4 coupling=low effort=M
 - name: Living styleguide page and component README
@@ -272,6 +281,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace seating content.
 - evidence: Spec was implemented as written.
 
+## cc / worklog-save-first-protocol  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: WORK_LOG save-first session protocol
+- paths: WORK_LOG.md, docs/WORK_LOG.md
+- summary: A repo-root ledger that gives an AI agent continuity across sessions: Current Status (what is built / pending), numbered user-feedback items with status markers, per-session notes, and a 'Rules for Claude' block: (1) save user feedback to the file, commit and push BEFORE working, (2) read the file first each session, (3) update statuses after each item and commit often, (4) before ending: document all feedback, update statuses, note blockers. docs/WORK_LOG.md is the companion engineering log (features, file tree, commits, design decisions).
+- interface: Markdown template: Current Status / User Feedback (numbered, DONE/pending) / Session Notes / Rules for Claude
+- external: 
+- parameterise: Project name, branch convention; optionally machine-checkable status markers; a CLAUDE.md pointer telling agents to read it first
+- evidence: Created because a prior session lost user feedback (WORK_LOG.md 'Session: 2026-02-04'); then kept updated through 19 numbered feedback items
+
+## edubuddy / claude-md-nonnegotiables-template  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: CLAUDE.md non-negotiables and conventions template
+- paths: CLAUDE.md
+- summary: 133-line agent protocol: stack line, numbered non-negotiables (integer money, derived balances, in-transaction audit, idempotency keys, dignity rules, AI drafts and humans decide, no hard deletes), layout map, data-access, UI and chart rules, testing priority order, conventional commits, pnpm verify gate, and an auto-managed Next.js agent-rules block.
+- interface: Markdown document.
+- external: 
+- parameterise: Replace domain rules; keep the shape and separate enforced rules from conventions.
+- evidence: Used by the repo; several claims are not backed by tests or files (tenancy fuzz, permission fuzz, audit append-only test, attention.ts), so a template should list only rules that are enforced.
+
 ## legalflow / project-constitution-doc  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Project constitution file (gemini.md pattern)
 - paths: gemini.md (147 lines)
@@ -299,6 +326,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Turn each blueprint into a tested component.
 - evidence: Outline read only; the cloned libraries are gitignored and absent from the repo.
 
+## cc / prd-maintenance-policy-and-changelog  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: PRD as single source of truth with changelog
+- paths: docs/PRD.md
+- summary: PRD structure (exec summary, values, pain points with P0-P2 priority, goals, users, workflow, modules with data models, integration tiers, stack, SOP list, MVP scope, NFRs, roadmap, confirmed decisions, design system) plus a maintenance policy ('MUST be documented here before implementation', change-type process table), a dated changelog, 'Removed features' section and an approval checklist.
+- interface: docs/PRD.md sections 1-17; Changelog table (Date / Change / Reason); Approval table
+- external: 
+- parameterise: Replace domain sections; keep the maintenance policy, changelog and decisions-confirmed table
+- evidence: 853 lines; changelog has 30 entries; but the policy was not followed for stack and design changes (see lessons)
+
 ## content-machine / dev-process-docs  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Spec-first process docs and research briefs
 - paths: gemini.md, findings.md, task_plan.md, progress.md, architecture, docs/plans, docs/research, docs/DEPLOY.md, tools/knowledge
@@ -308,6 +344,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace product names and vocabulary; drop the Notion-era architecture/*.md.
 - evidence: Tests: none (docs). Gotchas: progress.md, task_plan.md and architecture 01/02/03/05 describe Notion/GDrive-era design and are stale; gemini.md still uses outbound/inbound vocabulary from that era; direct-connections-brief.md (1,092 lines) was read in part.
 
+## edubuddy / prd-requirement-id-template  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: PRD with requirement ids, acceptance criteria and honest status README
+- paths: PRD.md, README.md
+- summary: A 1,205-line PRD with ids by area (CP, AD, SIS, FEE, ATT, TT, EX, COM, HR, FIN, TR), priorities, acceptance criteria that become test names, non-goals, phased roadmap, risks and open questions, plus a README that tabulates built versus schema-only.
+- interface: Markdown documents.
+- external: 
+- parameterise: Per-product content; consider splitting the single 107 KB file per module.
+- evidence: Every module comment cites a PRD id; tests are named from acceptance criteria.
+
 ## getfit / agent-and-skill-setup  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Claude agents, vendored skills and surface notes
 - paths: .claude/agents, .claude/skills, skills-lock.json, .impeccable/surfaces/console.md, .impeccable/surfaces/landing.md, PRODUCT.md
@@ -316,6 +361,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Pin and install by lock file rather than copying the tree.
 - evidence: Vendored third-party content (about 5.4 MB); check licences before copying. Not read in depth.
+
+## gmblr / task-plan-and-status-doc-set  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Task plan and dated status doc set (plan, implementation status, deployment record)
+- paths: docs/plans/2026-09-14-gmblr.md, docs/product/implementation-status.md, docs/product/deployment.md, docs/product/proposed-design.md, PRODUCT.md, DESIGN.md
+- summary: A plan format with Goal, Architecture, Tech Stack and numbered Tasks each listing Files and test-first steps ('write failing tests... implement... run'), a header naming the execution skill, plus long-form dated status docs with a 'Still required' list and an approval record.
+- interface: Plan header '> Execution: use executing-plans'; Task N - Files / numbered steps
+- external: none (documents)
+- parameterise: Adopt as Foundry plan template; add a drift check between plan paths and the tree.
+- evidence: Followed for tasks 1-3 and 6; later tasks diverge from the plan's file layout.
+
+## gmblr / product-design-brief-docs  [experience]  reuse=3 maturity=4 coupling=low effort=S
+- name: PRODUCT.md / DESIGN.md design brief pair
+- paths: PRODUCT.md, DESIGN.md, docs/product/proposed-design.md
+- summary: Two-page brief format that an agent can load first: product schema (platform, stack, users, purpose, constraints, brand commitments, evidence on hand, accessibility) and a one-paragraph visual system (hex values, type, density, mode rules). PRODUCT.md carries an 'impeccable:product-schema 1' marker.
+- interface: markdown templates
+- external: 
+- parameterise: Foundry scaffold generates both files from a brand config.
+- evidence: Brief values match the shipped CSS (palette, 56px controls, 20px simple text), with the exceptions listed under Inconsistencies.
 
 ## harness / spec-driven-pipeline  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Spec-driven development pipeline
@@ -371,6 +434,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace regulation (DPDP) and product IDs; generate counts from CI rather than typing them.
 - evidence: Docs only; the drill has never been run
 
+## expenseflow / protocol-files-constitution  [platform]  reuse=5 maturity=2 coupling=low effort=S
+- name: Project constitution and plan/findings/progress protocol files
+- paths: gemini.md, task_plan.md, findings.md, progress.md
+- summary: Four root Markdown files for an AI coding agent: a constitution (north star, three-layer architecture, confirmed schema, env vars, behavioural and do-not rules, stack, maintenance log), a phased checklist (Initialization, Blueprint, Link, Architect, Stylize, Trigger), an audit register and a dated progress log.
+- interface: gemini.md sections: North Star, Architecture, Data Schema, Environment Variables, Behavioral Rules, Do Not rules, Tech Stack, Maintenance Log; task_plan.md phases 0-5; findings.md Finding/Remediation pairs; progress.md dated entries plus Error Log.
+- external: 
+- parameterise: Agent-neutral file names; templated sections; a CI check that fails when docs and code disagree (env var names, listed files); every audit claim must link to a test.
+- evidence: Authored and followed in the live project (maintenance log 2026-05-06 and 2026-05-07), but the docs drifted from the code: they claim tests, in-memory sessions, asyncio.to_thread, an architecture/ directory and Excel updates that do not exist.
+
 ## assetbot / service-readme-runbook-template  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: Service README / runbook structure (setup, credentials how-to, commands table, operations)
 - paths: README.md
@@ -379,6 +451,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Convert to a template with placeholders for app name, paths, commands and env vars; add Troubleshooting, Upgrade/rollback, Backup, Architecture and a Lessons section so decisions are not left only in code docstrings; generate the commands table and env var list from the code registry.
 - evidence: 70-line README consistent with the code (commands, env var names, paths); misses the cleanup timer and BotFather privacy mode steps.
+
+## cc / sop-template-library  [platform]  reuse=3 maturity=3 coupling=medium effort=S
+- name: SOP template and agency SOP set
+- paths: docs/sops/01-client-onboarding.md, docs/sops/02-monthly-calendar-creation.md, docs/sops/03-content-approval-workflow.md, docs/sops/04-shoot-planning-execution.md, docs/sops/05-daily-execution.md, docs/sops/06-monthly-reporting.md, docs/sops/07-team-handoff-protocols.md
+- summary: Seven SOPs sharing one template (Purpose, Trigger, Owner, Timeline, Checklist with checkbox steps, Quality Checkpoints table, Escalation, '<App> Integration' mapping to screens, Templates, closing manifesto line). Each SOP maps process steps to app screens and statuses, which makes the docs double as feature specs.
+- interface: docs/sops/NN-name.md; PRD section 10 template (Purpose, Roles, Trigger, Steps, Checkpoints, Escalation, Tools Used, Related SOPs)
+- external: 
+- parameterise: Keep the template and 'App Integration' section; replace content per vertical
+- evidence: 1,749 lines across 7 files; several SOP statuses (INTERNAL_REVIEW etc.) were implemented in UI
 
 ## getfit / impeccable-skill-pack  [experience]  reuse=3 maturity=3 coupling=low effort=S
 - name: Vendored design-quality agent skills

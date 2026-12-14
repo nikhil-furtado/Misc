@@ -40,6 +40,38 @@
 - ui libs: Radix UI primitives (dialog, dropdown-menu, popover, slider, switch, tabs, toggle-group, tooltip), cmdk, sonner, lucide-react, recharts, @dnd-kit/core and sortable, DOMPurify, date-fns
 - dark mode: First-class and tri-state (System, Light, Dark) with true neutral near-black surfaces (#0F0F11 canvas), separate chart, shadow and semantic colours, and persisted choice; dark block omits --fg-on-dar…
 
+## dd
+- language: English only (html lang=en), Latin script, Indian-English event copy; single locale with strings hard-coded in HTML and JS, no i18n mechanism.
+- palette: #A6362C rust: brand primary, announcement bar, partners band, primary action on dark page, #1E1E1E charcoal: ink, primary button, body text, #2C2C2C neutral-dark: secondary ink, input text, #3A3A3B: body secondary, footer links, captions, #9F9E9E subtle gray: muted text, footer headings, hairlines, placeholders, #F6B401 gold: accent, active pager dot, emphasis on dark, #E76181 pink: kicker for DD Talks and Special Exhibitions, #027980 teal: kicker for Magazine, handle hover, #E90F13 red: YouTube subscribe button (hover #c00d11, active #a00a0e), #FFFEFA warm white: footer tagline text, #FFFFFF page background (light page), #121212 dark canvas, #171717 header, #191919 card, #262626 chip, #2B2B2B border (dark page), #E0E0E0 dark-page body text, #9CA3AF secondary, #2e7d32 success (newsletter confirmation, JS inline)
+- fonts: Uncut Sans Variable (display, weights 100-900, assets/fonts/UncutSans_Variable.woff2, 78KB), Roboto (body; latin subset assets/fonts/Roboto_Fallback.woff2, 37KB; also linked from Google Fonts 300/400/500/700/900), SFMono-Regular / Menlo / Monaco / Consolas (tailwind fontFamily.mono on the directory page: stall IDs, counters, hostnames), Helvetica / Arial (carousel counters n/N)
+- theming: Light page: Tailwind arbitrary hex classes plus five unused-by-var() CSS custom properties in styles.css:22-27 and a fluid root font-size custom property. Dark page: Tailwind Play CDN with inline tailwind.config colours (ddRed, ddGold, ...) and arbitrary hex. Unwired shadcn HSL :root/.dark variable…
+- ui libs: Tailwind CSS 3.x (compiled output + Play CDN), lucide (inline SVG: instagram, youtube, megaphone, play), Heroicons-style outline SVG paths (directory page), vanilla JS only (no React/Radix/shadcn components; shadcn tokens only)
+- dark mode: No theme switch. exhibitors.html is a permanently dark page built from hard-coded hex (#121212 canvas) while index.html is permanently light. A shadcn-style .dark HSL variable set exists in styles.cs…
+
+## ecom
+- language: English (html lang=en); prices in USD and INR.
+- palette: #4f46e5 primary (--primary), #4338ca primary hover, #6366f1 indigo focus/accent, #8b5cf6 violet gradient end, #10b981 success, #ef4444 error, #f59e0b amber warning, #0f172a ink and topbar, #f1f5f9 app background, #ffffff card, #e2e8f0 border, #64748b muted text, #94a3b8 dimmed text, #0a0a12 / #070711 dark landing and auth backgrounds
+- fonts: Inter (Google Fonts, weights 400-900, loaded by link in every template), ui-monospace / SF Mono / Fira Code / Courier New (code and keys)
+- theming: One :root block of CSS custom properties in static/style.css (--bg, --card, --border, --primary, --radius 12px, --shadow) used by app pages; landing, auth and several app pages redefine their own variables and large inline style blocks, so tokens are duplicated and there is no shared base template.
+- ui libs: 
+- dark mode: None: no prefers-color-scheme rules and no toggle; landing and auth pages use a fixed dark background while app pages are light.
+
+## edubuddy
+- language: TypeScript strict, React 19.2.8
+- palette: light: canvas #f4f4f2, surface #ffffff, ink #101113, brand #1c5cab, dark: canvas #0e0f11, surface #17181b, ink #f4f5f6, brand #4d95ea, status: good #0ca30c, warning #fab219, serious #ec835a, critical #d03b3b, categorical series 1-8 in fixed slot order: #2a78d6, #eb6834, #1baf7a, #eda100, #e87ba4, #008300, #4a3aa7, #e34948, 7-step sequential blue ramp seq-100 #cde2fb to seq-700 #0d366b
+- fonts: system sans stack with Noto Sans Indic fallbacks (Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Oriya), mono: ui-monospace, SF Mono, Cascadia Mono, Roboto Mono, Menlo
+- theming: CSS custom properties on :root and [data-theme], aliased into Tailwind v4 @theme as --color-*; --radius-card 0.75rem, --radius-control 0.5rem; components use token utilities only.
+- ui libs: tailwindcss 4.3.3, lucide-react 1.31.0, clsx 2.1.1, tailwind-merge 3.6.0, hand-built SVG charts (no chart library)
+- dark mode: Selected tokens redefined under [data-theme='dark']; a pre-paint script sets data-theme from localStorage key sahayak-theme or prefers-color-scheme.
+
+## edubuddy
+- language: English only today (html lang='en', inline string literals, no i18n library or message catalogue). Intl en-IN and Asia/Kolkata drive numbers and dates (lakh/crore, IST). Font stack names Noto Indic families but loads none; data model has preferred_language columns; PRD targets 12+ Indian languages plus Hinglish and Urdu (RTL) with voice, none of it built.
+- palette: light canvas #f4f4f2, surface #ffffff, sunken #eeeeeb, inset #f8f8f6, ink #101113, ink-2 #4a4d52, ink-3 #7c8085 (fails AA), line #e3e3de, line-strong #cdcdc6, dark canvas #0e0f11, surface #17181b, raised #1e2024, sunken #121316, inset #1b1d21, ink #f4f5f6, ink-2 #b4b8bf, ink-3 #82868e, line #2a2d32, line-strong #3b3f46, brand light #1c5cab (hover #184f95, soft #e8f0fc, ink #ffffff), dark #4d95ea (hover #6da7ec, soft #16233a, ink #0b1220); focus #2a78d6 light, #6da7ec dark, status light good #0ca30c/#e6f6e6/#056105, warning #fab219/#fdf3dd/#7a5300, serious #ec835a/#fdeee7/#8a3b16, critical #d03b3b/#fbeaea/#8f1f1f (solid/soft/ink); dark soft/ink #10240f/#6ede6e, #2b2107/#f6c757, #2c1a11/#f3a684, #2c1315/#f08a8a, series light #2a78d6 #eb6834 #1baf7a #eda100 #e87ba4 #008300 #4a3aa7 #e34948; dark #3987e5 #d95926 #199e70 #c98500 #d55181 #008300 #9085e9 #e66767, sequential light #cde2fb #9ec5f4 #6da7ec #3987e5 #256abf #184f95 #0d366b (reversed in dark); diverging neg/mid/pos #d03b3b/#f0efec/#2a78d6 light, #e66767/#383835/#3987e5 dark; grid/axis #e9e9e4/#cdcdc6 light, #24262b/#363940 dark
+- fonts: Sans (system, no web font): ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, then Noto Sans Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Oriya, sans-serif, Mono (system): ui-monospace, SF Mono, Cascadia Mono, Roboto Mono, Menlo, monospace, Scale in px (arbitrary utilities, untokenised): 10, 11, 12, 13, 14, 15, 22 (h1), 26 (stat), 48 (hero); weights 400/500/600 (700 on two glyphs); tabular-nums only on th/td/.tabular
+- theming: Two-layer CSS variables: raw values on :root and :root[data-theme='dark'] in src/app/globals.css, aliased through Tailwind v4 @theme inline so utilities (bg-surface, text-ink-2, border-line, bg-brand-soft) follow the live variables; @custom-variant dark keyed to [data-theme] exists but no component…
+- ui libs: tailwindcss ^4.3.3 + @tailwindcss/postcss (CSS-first @theme inline, no tailwind.config), lucide-react ^1.31.0 (imported as a namespace and resolved by name), clsx ^2.1.1 + tailwind-merge ^3.6.0 (cn helper), Hand-built SVG charts and primitives (no Radix, cva, shadcn, framer-motion, next-themes, Recharts or form library)
+- dark mode: Selected, not inverted. data-theme on <html> set by a synchronous head script (localStorage 'sahayak-theme', else prefers-color-scheme, else light) so there is no flash; ThemeToggle persists the choi…
+
 ## evntx
 - language: TypeScript, English (en-IN) with INR currency formatting
 - palette: indigo #4f46e5 is the default tenant brand colour in packages/db/src/tenant-settings.ts (design lens to confirm the app palette)
@@ -71,6 +103,14 @@
 - theming: CSS variables in :root, .dark and [data-board] mapped through Tailwind v4 @theme inline; .dark class on html set by an inline boot script from localStorage akhara-theme or prefers-color-scheme; meta theme-color kept in sync; single accent, no per-tenant theming.
 - ui libs: hand-rolled src/ui primitives, @phosphor-icons/react, motion (motion/react), clsx, tailwind-merge, hand-drawn SVG charts
 - dark mode: Yes: class strategy, hand-picked slate palette (not an inversion), axe-tested in both themes.
+
+## gmblr
+- language: Restrained 'approved sports utility': warm off-white canvas, white cards, near-black ink, one cobalt primary, amber only for uncertainty; plain sentence headlines, English plus partial unreviewed Kannada, en-IN formats, no photos, gradients, shadows or casino effects.
+- palette: #f5f4ef canvas, #ffffff paper, #202820 ink, #5c655f muted, #1649d8 primary (hover #103bad, pressed #0e3399), #eaf0ff / #e9eefc info surface, #fff2da warning surface with #80521a text (alt #6b4310), #e6cf9f warning border, #e9eddf sage context surface, #fafbf7 rail and top bar, #e2e5df hairline line, #767f78 control border (desk, 4.14:1), #297648 connected dot, #8b3a1c blocking reason text, #5e7260 #85549a #af632b #507e88 #9b5b70 identity tile colours
+- fonts: Manrope (self-hosted @fontsource 5.3.0, latin 400/500/600/700/800), Noto Sans Kannada (400 static, 700 lazy when Kannada chosen), system-ui for boot paint and static pages
+- theming: Plain CSS custom properties: 8 variables on :root and .research-shell; html.large-type scales root font to 125%; html simple-mode/expert-mode classes; preferences in localStorage (gmblr-language, gmblr-large, gmblr-follow, gmblr-onboarded); no theme provider, no Tailwind, 81 hex literals bypass the…
+- ui libs: lucide-react ^1.45.0, React 19.3, native dialog, details/summary, progress, Web Speech API, Intl (en-IN)
+- dark mode: None by design: light-only for outdoor glare (color-scheme: light in meta and CSS); no prefers-color-scheme, forced-colors or prefers-contrast support.
 
 ## harness
 - language: TypeScript strict with plain CSS (src/styles/tokens.css)
@@ -175,6 +215,14 @@
 - theming: Cookie eb_theme (1 year, SameSite=Lax) read by the server in the root layout (themeAttributes), inline ES5 head script resolves 'system' via matchMedia and updates meta theme-color, window.__ebTheme(pref) for the switcher; hand-written --eb-* tokens in theme.css plus generated rules from scripts/ge…
 - ui libs: Tailwind CSS 4.2.2, motion 12.40.0, lucide-react 1.61.0 (14 files), next/font, next/image, qrcode 1.5.4, jsqr 1.4.0
 - dark mode: Dark-first. html[data-theme=dark/light] plus data-theme-pref=system/light/dark; default is dark with system resolved before first paint. Light theme is a generated layer (theme.generated.css, 2176 li…
+
+## vep
+- language: Calm, warm-neutral institutional-modern: stone canvas with graph-paper grid and soft colour washes, white cards with ink-tinted shadows, red-to-maroon brand accent and three product accents (teal, amber-brown, slate-navy), Space Grotesk display over a system UI body, drawn-in-code campus illustration, earnest and honest copy. English with Kannada support; audience: Indian college students (many u…
+- palette: canvas #f9f8f7, surface #ffffff, raised #ffffff, sunken #f1efed, line #e7e3e0, line-strong #cec8c4, ink #1a1715, muted #5c5551, faint #6c645f, brand #ab1f24 (ramp 50 #f6efe9, 100 #eeded6, 200 #dcbcb2, 400 #bf5449, 500 #b8232a, 600 #ab1f24, 700 #8c181d, 800 #731318, 900 #5a0f13), maroon #731318, brand-soft #f6efe9, teach #0f766e (soft #e2f4f1), proof #a4530b (soft #fbf0e0), office #1f3a5c (soft #e8edf3), viz-series #1f6ac4 (legacy #2a78d6), status good #0ca30c / warning #fab219 / serious #ec835a / critical #d03b3b, success text emerald-700, warn text amber-700, danger text red-700 (raw Tailwind palette)
+- fonts: Space Grotesk 500/600/700 (next/font/google, variable --font-display, display swap) for headings, numerals and wordmark, System UI stack: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Noto Sans Kannada, sans-serif (body; no webfont loaded), Tailwind default mono (font-mono) for IDs, receipt and admission numbers, nonces, PDFs: Helvetica / Helvetica-Bold (pdf-lib StandardFonts)
+- theming: Single light scheme: :root CSS custom properties (--canvas, --surface, --ink, ...) bridged to Tailwind v4 utilities through @theme (--color-x: var(--x)); @utility blocks (card, glass, eyebrow, glow-*, pressable, row-hover, text-gradient, halo, rule-soft) and plain .motion-* classes in globals.css; …
+- ui libs: tailwindcss 4.3.2 (CSS-first @theme, no tailwind.config), @tailwindcss/postcss 4.3.2, lucide-react 1.25.0, next 15.5.20 (App Router), react / react-dom 19.2.7, next/font/google, pdf-lib 1.17 and qrcode 1.5 (documents), axe-core 4.13.0 + playwright-core 1.62.1 (a11y gate), expo ~53 / react-native 0.79.2 (mobile scaffold), no Radix, shadcn, cva, framer-motion, recharts, next-themes, zod on the web
+- dark mode: None. A dark scheme existed earlier and was deliberately removed (globals.css header: colours had to be chosen and checked twice and drifted). Leftovers: VIZ.seriesDark #3987e5 (unused), comments cla…
 
 ## web-design
 - language: Anti-AI-Aesthetic luxury and editorial: warm tinted neutrals, one sharp accent, serif display with geometric sans, generous negative space, layered soft shadows, tracked uppercase labels, hover isolation, no emojis or dashes in copy.

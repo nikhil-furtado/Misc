@@ -1,4 +1,4 @@
-# database-data  (40 modules in 16 repos)
+# database-data  (50 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -74,14 +74,23 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: The table names only.
 - evidence: store.test.ts and parity.test.ts cover both halves.
 
-## gmblr / fastapi-app-factory-db-bootstrap  [platform]  reuse=5 maturity=4 coupling=medium effort=M
-- name: FastAPI app factory with DB bootstrap and dual-stack serving
-- paths: api/app.py, api/serve.py, api/bootstrap.py, api/models.py, api/tests/conftest.py
-- summary: create_app(database_url, operator_token, initialize) factory. Refuses to start without DATABASE_URL (no implicit ephemeral DB), rewrites postgres:// and postgresql:// to postgresql+psycopg, pool_pre_ping, SQLite PRAGMA foreign_keys=ON, lifespan engine.dispose, per-request Session dependency, commit() maps IntegrityError to 409 CONFLICT_REFRESH_REQUIRED, _row() re-attaches UTC to naive SQLite datetimes, /health does a DB read. serve.py binds a dual-stack IPv6+IPv4 socket for Railway private networking. Gotchas: every route, cache and helper lives in one 1,726-line api/app.py (create_app is an …
-- interface: create_app(database_url=None, operator_token=None, initialize=False) -> FastAPI; python -m api.serve; python -m api.bootstrap (local first-time schema); GET /health -> {status, mode, advice_enabled}; OpenAPI at /docs.
-- external: fastapi 0.141.1, starlette 1.6.0, uvicorn 0.53.0, SQLAlchemy 2.0.52, psycopg 3.3.5, env DATABASE_URL, env PORT (default 8080)
-- parameterise: Move routes into APIRouter modules, make health payload and app title configurable, replace os.getenv calls with a settings object, make the owned-table list used by the migrator configurable, drop racing models.
-- evidence: api/tests/test_api.py (14 tests) plus the whole API suite (537 Python tests documented) run on SQLite and on PostgreSQL 16 (the whole API suite, 329 tests, passed on local PostgreSQL 16 on 3 Oct 2026; one SQLite-variant test in test_horse_identity.py skips itself on PostgreSQL); api/tests/test_serv…
+## gmblr / fastapi-app-factory-dualstack-server  [platform]  reuse=5 maturity=4 coupling=medium effort=M
+- name: FastAPI app factory with dual-stack server and DB URL normalisation
+- paths: api/app.py, api/serve.py, api/bootstrap.py, api/__init__.py
+- summary: create_app() builds the FastAPI app around one SQLAlchemy engine: postgres:// and postgresql:// are rewritten to postgresql+psycopg://, SQLite gets PRAGMA foreign_keys=ON, a per-request Session dependency, a DB-reading /health and an engine-disposing lifespan; serve.py binds one dual-stack IPv6/IPv4 socket for Railway private networking.
+- interface: create_app(database_url=None, operator_token=None, initialize=False) -> FastAPI (app.state.engine); python -m api.serve (PORT, default 8080); python -m api.bootstrap; GET /health
+- external: fastapi==0.141.1, uvicorn==0.53.0, SQLAlchemy==2.0.52, psycopg[binary]==3.3.5, env: DATABASE_URL, OPERATOR_TOKEN, PORT
+- parameterise: Split the 1,726-line create_app closure into APIRouters and move helpers out; make title and health 'mode' configurable; keep URL normalisation, FK pragma, session dependency, commit() IntegrityError->409 helper and the dual-stack listener as the reusable core.
+- evidence: Used by every API test through conftest; staging API deployed and health-checked 15 Sep 2026; IPv4/IPv6 listener test; 448 pytest functions in the repo.
+
+## gmblr / alembic-guarded-migration-runner  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: Guarded programmatic Alembic runner with separate migration credentials
+- paths: api/migrate.py, migrations/env.py, migrations/versions/*.py, api/tests/test_migrations.py, docs/runbooks/database-migrations.md
+- summary: migrate_engine(engine) runs 'alembic upgrade head' over a supplied connection in one transaction (SQLite BEGIN IMMEDIATE, PostgreSQL pg_advisory_xact_lock), refuses an unversioned schema that already holds owned tables, never seeds data, and python -m api.migrate reads MIGRATION_DATABASE_URL so the serving role never holds schema rights. Revisions are frozen snapshots independent of the ORM and only add nullable columns.
+- interface: migrate_engine(engine); python -m api.migrate; migrations/env.py takes config.attributes['connection'] and raises when run any other way
+- external: alembic==1.20.0, SQLAlchemy==2.0.52, env: MIGRATION_DATABASE_URL (falls back to DATABASE_URL for local use)
+- parameterise: Pass the owned-table set and advisory-lock key as parameters; keep env.py's connection-injection pattern; template a new-revision checklist (add nullable columns, never edit an applied revision).
+- evidence: 7 migration tests (fresh, repeatable, cursor preserved, legacy refused, separate credentials); PostgreSQL migration and restricted-role checks passed on Railway 15 Sep 2026 and on local PG16 3 Oct 2026.
 
 ## isw / db-migration-guard-launch-reset  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: Guarded migration deploy, production-seed guards and launch reset
@@ -131,7 +140,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 ## vep / drizzle-pg-pglite-db-kit  [platform]  reuse=5 maturity=4 coupling=low effort=M
 - name: Drizzle + Postgres + pgvector + PGlite database package
 - paths: packages/db/src/client.ts, packages/db/src/migrate.ts, packages/db/src/testing.ts, packages/db/src/index.ts, packages/db/drizzle.config.ts, packages/db/migrations/
-- summary: Workspace package: pg Pool + drizzle client, boot-time migrate() that first runs CREATE EXTENSION IF NOT EXISTS vector, createTestDb() on PGlite with vector that applies migrations/*.sql, and conventions for hand-written migrations (long explanatory comments, CREATE INDEX IF NOT EXISTS, no CONCURRENTLY because the migrator runs in a transaction). 64 tables and 22 enums across 9 schema files.
+- summary: Workspace package: pg Pool + drizzle client, boot-time migrate() that first runs CREATE EXTENSION IF NOT EXISTS vector, createTestDb() on PGlite with vector that applies migrations/*.sql, and conventions for hand-written migrations (long explanatory comments, CREATE INDEX IF NOT EXISTS, no CONCURRENTLY because the migrator runs in a transaction). 64 tables and 22 enums across 10 schema files (including enums.ts).
 - interface: createDb(), runMigrations(db), createTestDb(), schema re-exports, @vep/db/testing subpath
 - external: drizzle-orm, drizzle-kit, pg, @electric-sql/pglite, env DATABASE_URL
 - parameterise: Add pg_try_advisory_lock around migrate for multi-replica boot; give Pool options and an error handler; stop importing schema from @vep/db/testing in production code; make createTestDb use the journal; commit snapshots for hand-written migrations or the next drizzle-kit generate may re-emit them.
@@ -145,6 +154,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Prefix and format strings; per-day scopes (visitor passes); handle both {rows} and array driver result shapes.
 - evidence: serials.test.ts documents the collision
+
+## edubuddy / drizzle-schema-helpers  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Drizzle column helpers and schema barrel
+- paths: src/db/schema/_helpers.ts, src/db/schema/index.ts
+- summary: money() bigint-number column (names end _paise), id() varchar(32) ULID PK, ref() id-shaped column, ts() timestamptz, createdAt/updatedAt/deletedAt, flag(), typed json<T>(); barrel index re-exports one schema file per domain.
+- interface: money, ts, createdAt, updatedAt (app-bumped, not a trigger), deletedAt, flag, id, ref, json.
+- external: drizzle-orm/pg-core
+- parameterise: Currency or unit suffix, id width and generator, optional FK-aware ref(). Gotchas: ref() declares no FK so only 59 FKs exist across 143 tables; enums are text with TS-only types so no CHECK constraints.
+- evidence: Underpins all 143 migrated tables and the seed.
 
 ## evntx / append-only-evidence-tables  [platform]  reuse=4 maturity=4 coupling=medium effort=S
 - name: Append-only evidence tables enforced by grants and mutation-forbid triggers
@@ -164,23 +182,14 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Table descriptors and exclusion reasons; manifest version.
 - evidence: src/modules/portability has 5 test files and 52 cases (csv, export, import, redact, custom-role-export); export.test.ts reads source to forbid account-standing checks on export.
 
-## gmblr / alembic-guarded-migration-runner  [platform]  reuse=4 maturity=4 coupling=low effort=M
-- name: Guarded Alembic migration runner (explicit release step)
-- paths: api/migrate.py, migrations/env.py, migrations/versions/0001_research.py, migrations/versions/0006_horse_identity.py, docs/runbooks/database-migrations.md, api/tests/test_migrations.py
-- summary: migrate_engine(engine) runs alembic upgrade head inside one transaction passed through config.attributes['connection']; refuses an existing unversioned schema (owned tables present without alembic_version) rather than stamping it; SQLite issues BEGIN IMMEDIATE (legacy mode otherwise commits DDL early), PostgreSQL takes pg_advisory_xact_lock(714092026); python -m api.migrate reads MIGRATION_DATABASE_URL so migration credentials stay out of the serving environment; never seeds data; env.py errors if run without the explicit connection. Revisions are frozen SQL independent of ORM edits; new colu…
-- interface: python -m api.migrate; migrate_engine(engine); revision ids 0001_research ... 0006_horse_identity; runbook docs/runbooks/database-migrations.md.
-- external: alembic 1.20.0, SQLAlchemy 2.0.52, env MIGRATION_DATABASE_URL, env DATABASE_URL (fallback)
-- parameterise: Table list used for the unversioned-schema check, advisory lock key, script_location; optionally allow guarded downgrades for non-archive tables.
-- evidence: 7 tests in test_migrations.py (fresh versioned and repeatable, cursor preserved, unversioned DB refused, separate credentials via subprocess, schema parity); PG integration job; revision 0001 applied to Railway staging, later revisions (to 0006) never applied there.
-
 ## gmblr / append-only-archive-versioned-corrections  [platform]  reuse=4 maturity=4 coupling=medium effort=M
-- name: Append-only archive tables with trigger enforcement and versioned corrections
-- paths: migrations/versions/0001_research.py, migrations/versions/0002_books_results.py, api/models.py (Forecast, MarketBook, Result, RaceEvent), api/app.py (publish_forecast, record_book, record_result, _latest_results)
-- summary: Forecasts, race_events, market_books and results are immutable: BEFORE UPDATE/DELETE triggers raise 'immutable archive' on SQLite (RAISE(ABORT)) and PostgreSQL (shared reject_archive_change() plpgsql function). A correction is a new row; the latest version is chosen by (recorded_at desc, id desc) and a 'versions' count is returned; official results supersede provisional ones (409 RESULT_ALREADY_OFFICIAL when identical, RESULT_OFFICIAL_DIFFERS when not); content-hashed ids make a corrected source a new id. Publishing serialises against 'race starts' with a no-op guarded UPDATE that takes the r…
-- interface: Tables forecasts, race_events, market_books, results (plus trigger function reject_archive_change); POST /operator/forecasts/books/results; GET /races/{id}/result, /races/{id}/forecast.
-- external: SQLAlchemy 2.0.52, Alembic 1.20.0, PostgreSQL plpgsql
-- parameterise: Make the immutable-table list a parameter of a migration helper (create_immutable(table)); expose a generic 'latest version per key' query helper; add a reasoned correction endpoint with audit rows.
-- evidence: test_database_blocks_forecast_update, test_forecast_and_start_are_serialized, test_books_results.py (8), test_postgres.py (4, incl. immutable archive triggers); two PG tests passed on Railway staging 15 Sep 2026, all four on local PG16 3 Oct 2026.
+- name: Append-only archive tables with DB-level immutability and versioned corrections
+- paths: migrations/versions/0001_research.py, migrations/versions/0002_books_results.py, api/models.py, api/app.py, api/tests/test_books_results.py, api/tests/test_postgres.py
+- summary: Forecasts, race events, market books and results are insert-only: SQLite RAISE(ABORT) triggers and a PostgreSQL plpgsql reject_archive_change() trigger refuse UPDATE and DELETE, the serving role is granted no UPDATE on them, every row carries source_reference and a server-set published_at/recorded_at, and corrections are new rows (official result supersedes provisional; a provisional differing from a stored official is refused RESULT_OFFICIAL_DIFFERS).
+- interface: Insert-only tables + 'latest version' query (_latest_results orders by recorded_at desc, id desc); POST /operator/{forecasts,books,results} return 409 FORECAST_IMMUTABLE, BOOK_IMMUTABLE, RESULT_IMMUTABLE on replay
+- external: SQLAlchemy==2.0.52, alembic==1.20.0, PostgreSQL plpgsql triggers (no extra package)
+- parameterise: Parameterise the table list and trigger names; extract the 'latest version per key' helper; generate the grants for the serving role from the same list; make the reason codes configurable.
+- evidence: Trigger behaviour proven on PostgreSQL (test_postgres_archives_reject_update_and_delete) and SQLite; 8 books/results tests; README documents that results are append-only with official supersession.
 
 ## picasso / db-migrate-reset-seed-scripts  [platform]  reuse=4 maturity=4 coupling=medium effort=S
 - name: Idempotent migrate, reset and seed scripts
@@ -209,6 +218,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generic lock-level table per app; extract withTxRetry and lockRowsSorted helpers from the seating files.
 - evidence: test-checkout-races, test-fulfil-claim-race, test-promo-cap, test-seat-* suites (more: platform.md)
 
+## cc / prisma-postgres-data-layer  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Prisma + Postgres data layer (client singleton, Auth.js tables, seed, SQL export)
+- paths: agencyos/src/lib/db.ts, agencyos/prisma/schema.prisma, agencyos/prisma/seed.ts, agencyos/prisma/setup.sql, agencyos/package.json
+- summary: PrismaClient globalThis singleton (dev hot-reload safe, error-only logging in prod), Auth.js adapter-compatible User/Account/Session/VerificationToken models, cuid ids, createdAt/updatedAt on every model, composite uniques for (clientId, month, year), idempotent upsert seed script (tsx), and a generated setup.sql for pasting into the Supabase SQL editor.
+- interface: import { db } from '@/lib/db' (also exported as `prisma`); npm run db:push / db:seed / db:reset; prisma/setup.sql
+- external: @prisma/client 5.22.0, prisma 5.22.0, @auth/prisma-adapter 2.11.1, tsx, env: DATABASE_URL
+- parameterise: Use Json/jsonb or relations instead of String JSON; real migrations (prisma migrate) plus CI drift check against setup.sql; add @@index on FK columns; tenant id on every model; separate demo seed from production bootstrap
+- evidence: 11 of 16 models queried by 14 route files in a deployed app; schema generates cleanly (verified: prisma generate 5.22.0)
+
 ## clinicos / sql-migration-runner  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: SQL file migration runner
 - paths: backend/scripts/migrate.js
@@ -226,6 +244,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: multer, uuid
 - parameterise: Entity schema, mapping presets, row validators, duplicate key, real CSV parser, SAVEPOINT per row.
 - evidence: scratch/test-import.js; per-row errors share one transaction without SAVEPOINTs; CLI parser uses naive split; duplicates by exact phone only.
+
+## edubuddy / dual-driver-postgres-client  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: One database, two drivers (PGlite locally, pg in production)
+- paths: src/db/client.ts, src/db/migrate.ts, drizzle.config.ts, next.config.ts
+- summary: A single drizzle client picks node-postgres when DATABASE_URL is set, otherwise PGlite at PGLITE_DIR; drivers are lazily required; the handle is cached on globalThis to survive Next HMR; migrate.ts and drizzle.config.ts switch the same way; serverExternalPackages keeps WASM and sockets out of the bundle.
+- interface: db, Database type, isManagedPostgres, PGLITE_DIR, schema; pool max default 10, idle 30 s, connect timeout 10 s; DATABASE_SSL=require uses rejectUnauthorized:false.
+- external: drizzle-orm, pg, @electric-sql/pglite, env: DATABASE_URL, DATABASE_SSL, DATABASE_POOL_MAX, PGLITE_DIR
+- parameterise: App name in the globalThis keys, schema import; expose one queryRows() to hide db.execute returning an array on PGlite versus {rows} on pg (rowsOf is copy-pasted in 4 files); fail fast in production when DATABASE_URL is absent (today it silently falls back to ephemeral PGlite); verify certificates.
+- evidence: PGlite path exercised by all tests and the seed; the pg path is not exercised by any test in the repo.
 
 ## getfit / postgres-rls-migration-kit  [platform]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Postgres RLS migration and schema parity test
@@ -263,6 +290,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generalise to a tenant_counters(tenant_id, name, value) table plus prefix and format function; use for all document numbers.
 - evidence: Deadlock lesson documented (must pass transaction client); patient tests in scratch.
 
+## edubuddy / ulid-id-kit  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: ULID, public code and deterministic id helpers
+- paths: src/lib/id.ts
+- summary: newId (26-char Crockford ULID), newPrefixedId, newPublicCode (QR-safe), newCorrelationId (UUID) and deterministicId(seed) built on SHA-256 for reproducible seeds (a hand-rolled 64-bit hash collided).
+- interface: newId, newPrefixedId(prefix), newPublicCode(len=12), newCorrelationId, deterministicId(seed).
+- external: node:crypto
+- parameterise: None needed; note newId is not monotonic within the same millisecond and deterministicId must never be used on a write path.
+- evidence: Used for every primary key and across the seed; no unit tests.
+
 ## evntx / gap-free-document-numbering  [platform]  reuse=3 maturity=4 coupling=medium effort=S
 - name: Gap-free per-series document numbering with pattern tokens
 - paths: packages/core/src/numbering.ts, packages/db/sql/030_functions.sql, packages/core/src/admin/series.ts, apps/web/src/app/(app)/settings/series
@@ -282,13 +318,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Text checked by parity.test.ts; not run against a real database.
 
 ## gmblr / entity-identity-reconciliation-provenance  [platform]  reuse=3 maturity=4 coupling=high effort=M
-- name: Entity identity enrichment with fill-only merge, cited provenance and review flags
-- paths: api/app.py (HorseInput, _identity_changes, _microchips_held_elsewhere, _identity_entry, import_horse), migrations/versions/0006_horse_identity.py, api/tests/test_horse_identity.py, docs/runbooks/import-meeting.md
-- summary: A stored entity only ever gains values it lacked: a null field is filled, an equal field is a no-op (409 IDENTITY_ALREADY_EXISTS), a different value refuses the whole write (409 IDENTITY_CONFLICT: <fields>, stored value stands), another entity's name is a conflict on 'name'. Every identity write must carry an identity_reference and is appended to identity_references JSON (reference, fields, recorded_at). Sensitive identifiers (15-digit microchips) are stored but stripped from public rows and rejected anywhere in public text (regex guard plus the entity's own chips); a chip held by another id …
-- interface: POST /operator/horses (201 create, 200 with identity_added, 409 IDENTITY_CONFLICT/IDENTITY_ALREADY_EXISTS, 422 for microchip in public text); GET /horses/{id} omits microchips.
-- external: SQLAlchemy 2.0.52, Pydantic validators
-- parameterise: Replace horse/microchip with entity type and sensitive-identifier field list; make the name-key function and conflict policy pluggable; add reviewed-correction endpoint.
-- evidence: 17 tests in test_horse_identity.py incl. concurrent identity writes on PG; browser check finds no 15-digit number on the public page; documented review workflow.
+- name: Identity-by-name registry with fill-only enrichment, conflict surfacing and private identifiers
+- paths: api/app.py, migrations/versions/0006_horse_identity.py, api/models.py, api/tests/test_horse_identity.py, docs/runbooks/import-meeting.md
+- summary: A registry entity keyed by a name-derived id gains published identity (microchips, foaling date, colour, sire, dam, former names) only by fill-if-empty writes, each cited in identity_references; a different value is a 409 IDENTITY_CONFLICT that writes nothing, a shared identifier on another id is stored and flagged for review but never merged, and microchips never appear in any public response or public text field.
+- interface: POST /operator/horses -> 201 created / 200 {identity_added[]} / 409 IDENTITY_ALREADY_EXISTS / 409 IDENTITY_CONFLICT: <fields>; response may list microchips_shared_with; GET /horses, /horses/{id} omit microchips
+- external: pydantic==2.13.5, SQLAlchemy==2.0.52
+- parameterise: Replace the horse-specific field set with a configurable 'identity fields' list, keep the cite-every-write, fill-only, conflict-never-overwrites and private-identifier rules, add a correction/merge workflow.
+- evidence: 17 identity tests including concurrent writes on PostgreSQL; runbook with a review procedure; real import of 328 horses; no correction endpoint yet.
 
 ## stridez / cache-memory-ttl  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Read-through cache with TTL registry (memory LRU; Redis seam unimplemented)
@@ -318,13 +354,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: In use in local dev; the schema-drift incident is recorded in progress.md; no tests.
 
 ## gmblr / row-count-keyed-lru-cache  [platform]  reuse=3 maturity=3 coupling=medium effort=S
-- name: Row-count-keyed LRU caches for append-only data
-- paths: api/app.py (_FormCache, _EvidenceCache, _cached_marginals)
-- summary: In-process bounded OrderedDict + Lock caches whose key includes COUNT(*) of every source table, which is a valid invalidation signal only because those tables are append-only through the API (a write by another process is noticed the same way). Evidence report went to about 10 ms cached, board about 40 ms warm. The value is built outside the lock. Gotchas: invalid the moment any row can be updated or deleted without changing counts; per process only; adds count queries to every request; no TTL.
-- interface: cache.get(db, key, build) -> value; _FormCache(size=32), _EvidenceCache(size=16).
-- external: SQLAlchemy 2.0.52, functools.lru_cache
-- parameterise: Pass the list of count queries and the key builder; optionally add max-age and a metrics hook.
-- evidence: Behaviour exercised through test_board.py, test_evidence.py and test_recent_runs.py but no dedicated cache-invalidation unit test found; load numbers are self-reported in docs.
+- name: Per-process LRU cache invalidated by append-only table row counts
+- paths: api/app.py
+- summary: Expensive derived reports (meeting form, jockey/trainer records, venue evidence with a bootstrap) are cached per app instance in a bounded OrderedDict keyed by the query plus the row counts of the append-only input tables, so any write by any process changes the key and nothing needs explicit invalidation.
+- interface: cache.get(db, key_parts, build) -> value
+- external: stdlib collections.OrderedDict, threading.Lock, functools.lru_cache
+- parameterise: Turn into a reusable class taking a list of count-queries; only valid for insert-only tables.
+- evidence: Docs report a local rehearsal: board about 40 ms warm and evidence about 10 ms cached; relies on append-only invariants that triggers enforce.
 
 ## planet-group / file-backed-content-store-crud  [platform]  reuse=3 maturity=3 coupling=high effort=M
 - name: Directory-per-tenant JSON/Markdown content store with typed CRUD and fleet aggregation
@@ -334,6 +370,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: gray-matter ^4.0.3, env:CITY_OS_ROOT, env:GSC_SERVICE_ACCOUNT_JSON (presence only), env:LEAD_WEBHOOK_URL
 - parameterise: Generic Collection<T> definitions with a zod schema each; atomic writes (temp file + rename) and per-file locks; swap the backing store (SQLite/Postgres/object storage) behind the same interface; remove city vocabulary and the India defaults (Asia/Kolkata, INR, lat 15 / lng 73.8).
 - evidence: Drives the production dashboard; helpers carry the path guards. Tests: none
+
+## ecom / pg-access-and-boot-schema  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Postgres access helper with DB-boot retry and idempotent schema init
+- paths: db.py:1-157, app.py:28-54
+- summary: _db() context manager (new psycopg2 connection per call, commit/rollback, postgres:// to postgresql:// rewrite), init_db() with CREATE TABLE IF NOT EXISTS and ALTER TABLE ADD COLUMN IF NOT EXISTS, and _init_db_with_retry (6 attempts, exponential from 1.5 s) so a PaaS app survives the database not being ready.
+- interface: db._db(), db.init_db(), app._init_db_with_retry(attempts=6, base_delay=1.5)
+- external: psycopg2-binary, env: DATABASE_URL
+- parameterise: Replace with pooled connections, versioned migration runner with advisory lock and per-file transaction, timestamptz/jsonb types, ON DELETE rules, read env after load_dotenv()
+- evidence: No tests. Retry and URL-scheme rewrite are production lessons recorded in comments; schema has no migration table and DDL runs in every process at boot.
+
+## edubuddy / statutory-sequential-numbering  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Gap-sensitive sequential numbers (invoices, receipts, certificates)
+- paths: src/server/ledger/payments.ts, src/db/schema/fees.ts, src/db/schema/core.ts
+- summary: Unique (tenant, number) indexes for invoices, receipts and certificates and a number format <code>/RCT/<year>/<5-digit seq>; a race fails loudly on the unique index rather than issuing a duplicate. Implementation is count(*)+1.
+- interface: issueReceipt number scheme; indexes invoices_number_uq, receipts_number_uq, certificates_serial_uq.
+- external: 
+- parameterise: Replace count+1 with a counter row under FOR UPDATE (nextNumber(tenant, series, period)) plus gap auditing.
+- evidence: Format regex asserted in one test; concurrency not tested. A failed race has no retry, so in a payments flow a debited customer could lack a receipt.
+
+## edubuddy / soft-delete-recycle-bin  [platform]  reuse=4 maturity=2 coupling=low effort=M
+- name: Soft delete column and recycle bin snapshot table
+- paths: src/db/schema/_helpers.ts, src/db/schema/core.ts
+- summary: deletedAt() helper on families, persons, enrolments, documents and staff plus recycle_bin(snapshot, purgeAfter, restoredAt); policy is no hard deletes.
+- interface: deletedAt(), table recycle_bin.
+- external: 
+- parameterise: Central softDelete/restore/purge service and a query helper that always filters.
+- evidence: No code performs soft delete, restore or purge. Some read queries filter deleted enrolments; apaarCoverage does not, and no query filters deleted persons.
+
+## cc / next-route-handler-crud-pattern  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Next.js route-handler CRUD pattern over Prisma
+- paths: agencyos/src/app/api/clients/route.ts, agencyos/src/app/api/clients/[id]/route.ts, agencyos/src/app/api/tasks/route.ts, agencyos/src/app/api/shoots/route.ts, agencyos/src/app/api/users/route.ts, agencyos/src/app/api/retainers/route.ts, agencyos/src/app/api/crm-leads/route.ts, agencyos/src/app/api/campaigns/route.ts, agencyos/src/app/api/leads/route.ts
+- summary: Repeated shape for every resource: `auth()` -> 401, parse query filters, prisma findMany with `select` includes, map to a view shape (ISO dates, JSON.parse'd arrays, nested {id,name}), try/catch -> JSON error with 500; POST/PATCH build data explicitly or spread the body. Dynamic segment uses Next 15+ `params: Promise<{id}>`.
+- interface: GET/POST/PATCH/PUT/DELETE exports per route.ts; filters via searchParams (status, clientId, assigneeId, month, year, stage, source)
+- external: next/server NextRequest/NextResponse, @/lib/auth, @/lib/db
+- parameterise: Generate handlers from a resource config (model, filters, view mapper, zod schema, permission) instead of copy-paste; uniform error envelope; pagination; ownership/tenant scoping; allow-list updatable fields
+- evidence: 36 handlers across 15 files; live against Postgres in the deployed app per WORK_LOG; no tests
 
 ## clinicos / redis-cache-helper  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Fail-open Redis cache helper
@@ -352,6 +424,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: pg, bcryptjs
 - parameterise: Refuse to run against production, no embedded connection strings, idempotent reference data.
 - evidence: seed-all-modules.js embeds a fallback production-proxy connection string (secret path recorded); no environment guard.
+
+## expenseflow / sqlite-bootstrap-wal  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Idempotent SQLite bootstrap with WAL and seeded first admin
+- paths: tools/db_init.py, app.py
+- summary: init_db() creates six tables, indexes, a try/except ALTER migration, default settings and the boss/accounts users from env at every boot; _db() opens connections with a 15 s timeout, WAL and synchronous NORMAL.
+- interface: init_db(); app._db() -> sqlite3.Connection (row_factory Row). db_init.py lines 19-128; app.py lines 64-69.
+- external: sqlite3 (stdlib), env: DATABASE_PATH, BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID
+- parameterise: Replace with Foundry's Postgres plus real migrations; keep the patterns (WAL for single-file deploys, env-seeded first admin, idempotent bootstrap); one connection factory; CHECK constraints for status and role.
+- evidence: Runs at every boot of both entrypoints; no tests; other modules open their own connections without WAL pragmas or close-on-error; no foreign keys or CHECK constraints.
+
+## edubuddy / import-dry-run-and-open-export  [platform]  reuse=4 maturity=1 coupling=low effort=L
+- name: Migration job with dry-run diff, rollback window and open data export
+- paths: src/db/schema/compliance.ts
+- summary: migration_jobs (status machine uploaded to committed or rolled_back, columnMappings with confidence, dryRun {willCreate, willMerge, willSkip}, anomalies, rollbackAvailableUntil) and data_exports (scope, schemaVersion, documents flag).
+- interface: tables migration_jobs, data_exports.
+- external: 
+- parameterise: Implement column mapper, diff and rollback executor.
+- evidence: Pure schema; mapper, dry-run diff and rollback are unbuilt.
 
 ## web-design / json-file-inventory-store  [platform]  reuse=2 maturity=2 coupling=low effort=S
 - name: JSON-file inventory store with schema

@@ -1,4 +1,4 @@
-# admin-console  (40 modules in 12 repos)
+# admin-console  (49 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -218,6 +218,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace the nav items; swap Unicode glyph shapes for icons; reconcile FactList with the account one.
 - evidence: Operator routes (sources, flags, resolution-queue, manual-entry) use it; backend lens covers behaviour.
 
+## vep / audit-trail-viewer  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Audit trail viewer with filters and humanised actions
+- paths: apps/web/src/components/audit-trail.tsx
+- summary: Filter by person, area and from-date; entries rendered as 'Actor verb' with area label, entity + short id, reason code and en-IN timestamp; skeleton, error (role=alert, reassuring copy) and empty states; 'tamper-evident' pill; action strings like erp.fee_payment turned into English via an area map.
+- interface: <AuditTrail adminKey>; GET /api/admin/audit?limit&actorId&action&from; /api/admin/audit/facets
+- external: lucide-react, avatar.tsx, art.tsx, motion.tsx
+- parameterise: Take fetcher and area map as props; add cursor pagination (limit fixed at 60), date range, export.
+- evidence: Backed by DB-level append-only log (platform lens).
+
+## vep / crud-panel-pattern  [experience]  reuse=4 maturity=3 coupling=medium effort=L
+- name: ERP panel pattern: form + table + empty + busy across 11 modules
+- paths: apps/web/src/app/erp/panels.tsx, apps/web/src/app/erp/page.tsx, apps/web/src/components/erp-kit.tsx
+- summary: 1,862-line panels.tsx with eight panel components (Admissions, Fees, Exams, Timetable, Staff and payroll, Library, Campus = hostel and transport, Office = inventory/visitors/certificates/notices) plus three inline tabs in erp/page.tsx (Overview, Students, Attendance register) all built from Panel + Field + Table + Pill + useForm + useErpCall; flash banners (emerald) on success; CSV download via blob; row actions as ghost Buttons.
+- interface: useErpCall(adminKey) => call<T>(path, init) => T/null; <XPanel call students academics onChanged>
+- external: erp-kit, lucide-react
+- parameterise: Replace with a schema-driven CRUD generator (resource def -> form fields + table columns + row actions); real error handling instead of null returns.
+- evidence: Eleven console tabs in the deployed demo; heavy copy-paste across panels (36 <Empty> usages, 16 <Table> usages).
+
 ## web-design / admin-dashboard-shell-linear-dark  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Dark admin dashboard shell
 - paths: dashboard.html, architecture/schema/inventory_schema.json
@@ -290,6 +308,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Add 503 maintenance middleware with superadmin bypass and expose the broadcast to the app shell.
 - evidence: Enforcement absence verified by reading; no tests.
 
+## ecom / admin-console-stats  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Env-allowlisted admin dashboard with stats, user list and credit adjustment
+- paths: app.py:756-825, db.py:707-828, templates/admin.html
+- summary: Admin gate from ADMIN_USER_IDS, dashboard with user/scrape/credit/active-sub stats, MRR normalised to monthly USD vs a target, tabbed users/transactions/recent-scrapes/platform tables, user search, credit +/- with note, delete user.
+- interface: admin_required; GET /admin; POST /admin/users/<id>/credits {amount, note}; POST /admin/users/<id>/delete; db.get_admin_stats, get_all_users, get_admin_recent_scrapes, get_platform_breakdown, get_recent_transactions, delete_user
+- external: env: ADMIN_USER_IDS
+- parameterise: Fail-closed admin check or role table, MRR target (hard-coded 10000 USD), stats set, audit log with actor id, correct cascade delete, pagination, CSRF
+- evidence: No tests. Defects found by review: admin check fails open when ADMIN_USER_IDS is empty; delete_user omits user_settings, subscriptions, usage_monthly, api_keys, scrape_jobs, password_reset_tokens so FK violations are expected.
+
+## expenseflow / user-role-admin  [platform]  reuse=4 maturity=2 coupling=medium effort=S
+- name: User and role administration API and screen
+- paths: tools/user_crud.py, app.py, dashboard/index.html
+- summary: List users, change role between employee, boss and accounts, and delete users, behind boss-only routes, with a dashboard table; env ids define default roles on first contact.
+- interface: GET /api/users; PUT /api/users/{user_id}/role {role}; DELETE /api/users/{user_id}; user_crud.update_user_role/delete_user. app.py lines 479-507; user_crud.py lines 24-92; dashboard lines 1207-1273.
+- external: sqlite3
+- parameterise: Single role source; protect last admin and self-delete; revoke sessions on change; soft delete; audit; escape output.
+- evidence: Shipped in the dashboard; no tests; sessions keep the old role after a change or delete; no last-admin or self-delete guard; names rendered through innerHTML (XSS).
+
+## expenseflow / admin-dashboard-shell-vanilla  [platform]  reuse=4 maturity=2 coupling=medium effort=L
+- name: Role-aware single-file admin dashboard (vanilla JS)
+- paths: dashboard/index.html
+- summary: One 1,558-line file with a Telegram login overlay, collapsible and mobile sidebar, role-based navigation, KPI cards, searchable and filterable records table with role-specific action buttons and a receipt modal, reports, settings, users, CSV export, theme toggle, auto-refresh and a responsive table-to-card layout; visual tokens belong to the experience lens.
+- interface: Functions: checkAuth, authFetch, applyRoleUI, doAction, loadExpenses, renderTable, filterTable, viewReceipt, loadUsers, renderReports, exportCSV, triggerSync, loadSettings/saveSettings, showView/setNav. dashboard/index.html lines 620-1556.
+- external: unpkg lucide@latest, Google Fonts Inter, REST API in app.py
+- parameterise: Split into components or a framework; escaping helper; strings and role-to-nav map in config; schema-driven tables; pin and self-host icon library; server-side pagination.
+- evidence: Live UI; no tests; stored XSS through unescaped innerHTML of employee-controlled fields while the session token sits in sessionStorage; Lucide loaded as @latest without SRI; data capped at 500 rows.
+
 ## legalflow / invite-only-user-admin  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Invite-only team management (boss provisions users by Telegram id)
 - paths: main.py (list_users L552-559, list_lawyers L562-565, create_user L568-586, deactivate_user L589-600), static/app.js (App.loadUsers L687-710, openAddUserModal L712-741), static/index.html (nav item with role-boss/role-employee classes)
@@ -299,6 +344,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Bootstrap-admin-from-env on startup; role enum; invite tokens/links; reactivation and role-change endpoints; audit entry per change.
 - evidence: Used in local dev UI; no tests.
 
+## cc / team-directory-and-allocation  [platform]  reuse=3 maturity=2 coupling=high effort=L
+- name: Team directory, employee onboarding and client allocation
+- paths: agencyos/src/app/(dashboard)/team/page.tsx, agencyos/src/app/api/users/route.ts
+- summary: Employee CRUD over /api/users (create, PATCH, delete), role filter/search, a 4-section onboarding modal (personal, bank, contact, employment), a role-permissions tab, and a client-allocation matrix that assigns SMM/designer/photographer etc. per client with toast notifications.
+- interface: GET/POST/PATCH/DELETE /api/users (?status ?role ?department; DELETE ?id); mapApiRoleToRole(); TeamAllocationView
+- external: @prisma/client
+- parameterise: Role model shared with RBAC, soft delete, field-level encryption or exclusion for PII, allocation persisted to RetainerMonth role FKs
+- evidence: Member CRUD persists; allocation uses hard-coded clientAllocations; PII sections are collected but not sent
+
 ## clinicos / claim-request-approval-flow  [platform]  reuse=3 maturity=2 coupling=high effort=M
 - name: Listing claim request approval flow
 - paths: backend/migrations/031_claim_requests.sql, backend/src/routes/superadmin.js, backend/src/routes/public.js
@@ -307,6 +361,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generic claimable entity, remove clinic specifics.
 - evidence: test-claiming.js referenced in progress.md but missing from the repo.
+
+## expenseflow / runtime-settings-kv  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Runtime settings key-value store with admin Settings page
+- paths: tools/db_init.py, app.py, dashboard/index.html
+- summary: settings(key,value) table seeded from env, GET and POST /api/settings guarded by role, and a ten-field Settings view; only WEBAPP_URL and GOOGLE_SHEETS_ID are actually consumed.
+- interface: GET /api/settings, POST /api/settings (upsert any key), loadSettings/saveSettings in the dashboard. db_init.py lines 63-66, 89-103; app.py lines 545-566; dashboard lines 852-896, 1515-1552.
+- external: sqlite3, env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, WEBAPP_URL, GOOGLE_SHEETS_ID, SHEETS_SYNC_INTERVAL_MINUTES
+- parameterise: Typed settings registry (type, default, validation, secret flag, editable-by, hot reload); change audit; env wins for secrets and ids; whitelist keys.
+- evidence: Shipped in the live dashboard; no tests; most keys are cosmetic; POST accepts arbitrary keys; accounts role can read boss and accounts ids.
 
 ## planet-group / lead-crm-admin-console  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Lead pipeline, subscriber ledger and CSV export console
@@ -325,6 +388,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: next
 - parameterise: Build previews with a base path instead of rewriting HTML; stream files.
 - evidence: Documented as the way to review builds on Railway (README, LAUNCH-PLAYBOOK phase 5). Tests: none
+
+## vep / ops-dashboard-kill-switches  [experience]  reuse=2 maturity=3 coupling=high effort=M
+- name: Operations dashboard: unit-economics tiles, cost table, kill-switch toggles
+- paths: apps/web/src/app/admin/page.tsx
+- summary: Two StatTile rows, cost-by-route mono table with Meter against a limit, kill-switch list of role=switch toggles (ON teal, OFF red-700), academic tiles, embedded AuditTrail; 'cost appears only here' rule.
+- interface: Dashboard interface {ops, academic}; toggleSwitch(key, enabled)
+- external: viz.tsx, audit-trail.tsx
+- parameterise: Pattern is reusable (tiles + table + flags) but data shape is AI-cost specific.
+- evidence: Rendered with mock data only by me; no tests.
 
 ## web-design / ops-control-api-and-dashboard  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Ops control API and Linear-style dashboard
@@ -361,3 +433,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generic batch-operation console.
 - evidence: Uses var(--line), which is undefined in the dashboard stylesheet, so the progress card loses its border.
+
+## cc / admin-settings-console  [platform]  reuse=3 maturity=1 coupling=medium effort=M
+- name: Admin settings console (tabs, invite, role overview)
+- paths: agencyos/src/app/(dashboard)/settings/page.tsx
+- summary: Settings page with General, Team, Agency, Data tabs (last three admin-only via isAdmin): profile/notification toggles, team list from /api/users with role badges and an invite modal, agency info/billing/branding form, data export and 'delete all data' buttons.
+- interface: tabs[] with adminOnly flag; <SettingSection icon title description adminOnly>; role badge map
+- external: next-auth/react, lib/auth-context
+- parameterise: Wire save endpoints (settings table / org profile), invite flow (email token), real export (CSV/JSON streaming), audit log, typed-confirm for destructive actions
+- evidence: Only the team list is data-backed

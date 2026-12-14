@@ -1,4 +1,4 @@
-# layout-page-template  (76 modules in 13 repos)
+# layout-page-template  (95 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -29,6 +29,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Brand colour, copy, support link.
 - evidence: The 404 page was rendered in the scratch dev server and screenshotted (not-found.jpg); other variants read from source. Raw exception text is never shown.
 
+## edubuddy / page-header  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: PageHeader (eyebrow, h1, subtitle, actions)
+- paths: src/components/ui/index.tsx
+- summary: Page title block: optional 12px uppercase eyebrow (school and academic year), h1 22px/600/32px with -0.01em tracking, subtitle 14px/24px max-w-3xl ink-2, and a right-aligned actions slot; flex-wrap so actions drop below on narrow screens.
+- interface: PageHeader({title, subtitle?, eyebrow?, actions?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Add breadcrumbs slot, status pill slot and sticky variant; the eyebrow convention (tenant · period) becomes a prop contract.
+- evidence: First element on all three pages; wraps correctly at 390px (screenshot of /fees).
+
 ## evntx / page-structure-primitives  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Page structure primitives
 - paths: packages/ui/src/components/section.tsx, packages/ui/src/components/page-header.tsx, packages/ui/src/components/description-list.tsx, packages/ui/src/components/card.tsx, apps/web/src/components/layout.tsx
@@ -46,6 +55,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: 
 - evidence: 
+
+## gmblr / two-column-detail-and-context-rail-layout  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Page-title block, two-column detail grid, panels and context rail
+- paths: src/styles.css:393-409, src/styles.css:489-493, src/styles.css:1090-1126, src/styles.css:1597-1755, src/App.tsx:690-957, src/App.tsx:959-1050, src/App.tsx:1137-1243
+- summary: The page recipe used by 7 screens: .page-title (h1 + lede + optional primary CTA and mode toggle, wraps; lede hidden and CTA promoted full-width on phones), .detail-grid (1.25fr/1fr, one column at <=1000), .panel (white, 1px line, radius 12, padding 30/24/20), and a 270-310px context rail (.race-layout) that moves under the main column and becomes two columns then one.
+- interface: .page-title, .detail-grid, .panel, .race-layout, .context-rail
+- external: 
+- parameterise: Express as <PageHeader/>, <TwoColumn/>, <Panel/>, <Rail/> with container queries; token the breakpoints.
+- evidence: All 8 demo screens verified at 1440/390/320 with 0 axe violations.
 
 ## harness / page-frame-op-pattern  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Operations page frame (.op, .op-head, .op-grid with container queries)
@@ -181,6 +199,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Replace OTP and passkey server actions; keep the layout and copy rules.
 - evidence: auth.spec.ts e2e.
+
+## gmblr / card-with-status-strip-and-footer  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Card with heading, status strip and footer
+- paths: src/styles.css:494-558, src/styles.css:727-743, src/research.css:420-458, src/research.css:1054-1059, src/App.tsx:753-851
+- summary: Primary content card: radius 14 (demo) / 20 (desk), header row (number badge or eyebrow + h2 + meta + status chip), a full-width status strip beneath it (neutral, or amber when blocked/offline) with a 'follow' toggle label on the right, body, and a footer with a 44px help icon button.
+- interface: .race-card, .race-heading, .race-status[.warning], .race-card-footer
+- external: 
+- parameterise: Generic <Card header status footer/>; reconcile the two radii.
+- evidence: The main composite on both surfaces.
+
+## gmblr / desk-page-template-header-title-controls  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Public page template: header, eyebrow title, notice, controls, jump nav, footer
+- paths: src/research.css:50-125, src/research.css:140-200, src/research.css:368-373, src/research.css:1080-1093, src/research.css:1094-1200, src/ResearchView.tsx:389-495, src/ResearchView.tsx:649-653
+- summary: Single-column responsive page: white header with wordmark + tagline + a nav (current 'Race desk' label and one link to the demo), max-width 1220px main, uppercase eyebrow above a bold sentence h1 and a muted lede, info notice, status bar, control row (Refresh button + native details), sidebar-or-strip list plus card, footer with the site notice. On phones the title shrinks, the lede and decorative icon are hidden so the content is on the first screen.
+- interface: .research-header, .research-main, .research-title, .research-eyebrow, .research-controls, .research-footer
+- external: 
+- parameterise: Template with slots (eyebrow, title, lede, notice, controls, content, footer); unify with the demo shell.
+- evidence: Launch audit: 'the race on or near the first screen; a desk about 21% shorter'.
 
 ## isw / auth-split-layout  [experience]  reuse=4 maturity=4 coupling=medium effort=M
 - name: Auth split layout and login forms
@@ -326,6 +362,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Article and directory data schema; page generator; tokens extracted.
 - evidence: Production site; fonts do not load (late @import), 332 !important, mirrored in three places.
 
+## cc / dashboard-app-shell  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Authenticated dashboard shell (sidebar, header, theme, providers)
+- paths: agencyos/src/app/(dashboard)/layout.tsx, agencyos/src/components/layout/sidebar.tsx, agencyos/src/components/layout/header.tsx, agencyos/src/components/providers.tsx, agencyos/src/lib/theme-context.tsx, agencyos/src/app/layout.tsx
+- summary: Server layout that guards on auth() then renders a fixed collapsible sidebar (state in localStorage 'sidebar-collapsed', mobile drawer with overlay, active-link detection, sign-out) and per-page <Header title description action> with search box, light/dark toggle (localStorage 'agencyos-theme', `.light` class on <html>) and notification bell. Providers chain: SessionProvider > ThemeProvider > AuthProvider.
+- interface: navigation[] = {name, href, icon}; <Sidebar/>; <Header title description? action?/>; useTheme(); useSidebarState(); <Providers>
+- external: lucide-react 0.563.0, next/navigation usePathname/useRouter, next-auth/react, tailwindcss 4
+- parameterise: Nav items and brand/tagline from config; per-role nav filtering; localStorage keys namespaced per app; move <Header> into the layout; real search
+- evidence: Wraps all 15 dashboard pages in a deployed app; no tests
+
 ## clinicos / auth-split-screen-login  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Split-screen login page
 - paths: frontend/src/pages/Login.jsx, frontend/public/assets/login_hero.png
@@ -434,6 +479,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Task model, status flow, upload endpoint; extract the photo-resize and save-queue helpers.
 - evidence: Transition rules in lib/cleaning/status.ts are unit-tested (cleaning-status.test.ts); the portal UI itself is not. Open audit REV-cleaning-claims-4 (last-write-wins checklist writes).
 
+## dd / site-footer-columns-newsletter  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Marketing footer: banner image + tagline, newsletter band, four link columns, legal strip
+- paths: index.html:121-125 (banner, newsletter, link columns, legal), styles.css:148 (.footer-newsletter-form-container)
+- summary: Full-bleed photo banner aspect 429/540 mobile to 1512/540 desktop with centred uppercase Uncut Sans 800 tagline (#FFFEFA); 'STAY UPDATED' band with email form; hairline #9F9E9E80; four columns (EVENT, ALLIED ACTIVITIES, COMPANY, CONNECT) with 12px/700 uppercase #9F9E9E headers and 14px/20.8px links (lucide icons for Press, Instagram, YouTube); legal strip 14px #9F9E9E with copyright and social links; max-w-[1600px]. Mobile and desktop column sets are duplicated markup.
+- interface: Static markup
+- external: lucide icons (inline SVG)
+- parameterise: Footer({columns: [{title, links[]}], newsletter, legal, banner}) rendering one responsive column set.
+- evidence: Renders; two empty 10px legal disclaimer paragraphs lost in the scrape; 13 of the 14 internal footer links (everything except /exhibitors) point at pages that do not exist in this repo.
+
+## dd / display-hero-intro-block  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Giant uppercase display title + stat/tagline/CTA row
+- paths: index.html:84 (h1.home-intro-heading after #home-banner), styles.css:148 (.home-intro-heading)
+- summary: H1 'DESIGN / DEMOCRACY 2026' with three responsive breakpoints of line breaks (stacked with right-aligned '2026' on mobile, inline on lg, 2xl variant), word-spacing .05em to .4em at md; below it a 3-part row: '15K+ Visitors' / '204+ Exhibitors ->' link / tagline paragraph (359px wide) + charcoal CTA 'VIEW EVENT SCHEDULE'.
+- interface: Static markup
+- external: 
+- parameterise: Hero({title: [lines], stats[], tagline, cta}) with container-query-based wrapping.
+- evidence: Screenshot 01. Three duplicated spans toggled by hidden/lg:hidden/2xl:hidden to control wrapping; scales to 155px at 1440.
+
+## dd / editorial-section-header  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Section header pair (title + intro + action) with mobile and desktop variants
+- paths: index.html:84-105 (every section opener)
+- summary: Title (uppercase Uncut Sans, two scales) left, optional paragraph (max-w-[650px] 15/17px), CTA right on md+; mobile stacks title, paragraph and CTA with 20px gaps and drops tracking to -0.03em; section rhythm px 20/30/40, pb 40-60 (md 120), spacer divs md:h-[120px] h-[60px].
+- interface: Static markup
+- external: 
+- parameterise: SectionHeader({title, description, action, size}).
+- evidence: Duplicated per breakpoint (md:hidden and hidden md:flex copies) in 6 sections.
+
+## edubuddy / page-template-kpi-dashboard  [experience]  reuse=4 maturity=3 coupling=high effort=M
+- name: KPI dashboard template (hero card + stat grid + chart/list columns)
+- paths: src/app/(app)/dashboard/page.tsx
+- summary: Template: PageHeader (eyebrow = tenant · period, greeting title), one Card holding the HeroFigure and two StatTiles, a 4-up StatTile row (grid gap-3 sm:grid-cols-2 lg:grid-cols-4), then a 1.5fr/1fr two-column grid with a LineChart card on the left and a stack of list cards (CardHeader with action link, divided rows with Badge) on the right, ending with a linked 'payment safety net' card.
+- interface: Server Component page composing @/components/ui and @/components/charts.
+- external: next ^16.3.1, lucide-react ^1.31.0
+- parameterise: Extract a <DashboardLayout hero stats main aside/> composition component with slots and Suspense boundaries per card; time-aware greeting; remove PRD ids from subtitles.
+- evidence: Rendered in light and dark at 1440 (exp-01, exp-02); stacks cleanly at 390. Uses force-dynamic with a single Promise.all so nothing paints until every query returns; no Suspense/skeletons; fixed AS_OF demo clock and a hard-coded 'Good morning'.
+
 ## getfit / dashboard-page-template  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: Dashboard: greeting, stat-card grid, bucket columns, today list
 - paths: src/app/(console)/page.tsx, src/components/dashboard/TodayList.tsx, src/components/dashboard/OpeningChecklistCard.tsx, src/components/dashboard/touch.ts
@@ -524,6 +605,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract ICS builder as a util with proper escaping and stable UID; month/week calendar view; timezone from config.
 - evidence: 61 Goa events render; ICS builder uses Date.now() UID and does not escape commas/newlines (RFC 5545 gap).
 
+## vep / grouped-rail-console-shell  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Grouped sidebar rail that collapses to a horizontal chip strip
+- paths: apps/web/src/app/erp/page.tsx
+- summary: Console template: breakout container w-[min(100%,88rem)], page header with eyebrow, rail of grouped modules (Office/People/Academics/Services) that is a sticky vertical list at lg and a snap-scrolling horizontal strip below, active item inset bar + aria-current, scrollIntoView of the active chip, module header with icon and blurb, overview tab = 4 headline tiles + dense one-line rows + two panels.
+- interface: GROUPS: {label, items:{id,label,icon,blurb}[]}[]; tab state; <nav aria-label>
+- external: lucide-react
+- parameterise: Drive from a module registry (id,label,icon,group,component); URL-sync the tab; replace admin-key state with the app's session.
+- evidence: Eleven modules shipped through it; responsive behaviour documented in comments.
+
+## vep / card-grid-dashboard-template  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: PageHeader + staggered card-grid dashboard template
+- paths: apps/web/src/app/student/page.tsx, apps/web/src/app/parent/page.tsx, apps/web/src/app/admin/page.tsx
+- summary: Self-service/summary page recipe: space-y-8 stack, PageHeader, 'stagger grid gap-5 lg:grid-cols-2' of Cards each with its own loading text, empty text and content, inset rounded-xl sunken stat blocks (display-face tabular numbers), closing explanatory strip.
+- interface: useDemoStudent()/useDemoRole(role) => {session, unavailable, call}; Card grid
+- external: ui.tsx, viz.tsx, use-demo-role.ts
+- parameterise: Wrap as <DashboardPage header cards[]> with suspense-style loading per card.
+- evidence: Rendered in screenshot 06.
+
 ## web-design / wordpress-tailwind-theme-scaffold  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: WordPress and Tailwind theme scaffold
 - paths: websites/brev-theme/package.json, websites/brev-theme/tailwind.config.js, websites/brev-theme/src/input.css, websites/brev-theme/functions.php, websites/brev-theme/header.php, websites/brev-theme/footer.php, websites/brev-theme/front-page.php, websites/restaurant-theme/tailwind.config.js, websites/restaurant-theme/functions.php, websites/prettyumakeovers/wordpress-theme/functions.php
@@ -550,6 +649,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: framer-motion, lucide-react
 - parameterise: Step definitions array; extract a generic <Stepper> and step container.
 - evidence: Audit UI-desktop-31a (h1 focus ring visible after step change).
+
+## edubuddy / page-template-health-checks-exception-queue  [experience]  reuse=3 maturity=3 coupling=high effort=M
+- name: System-health page template (SLA hero, invariant checklist, exception queue)
+- paths: src/app/(app)/fees/reconciliation/page.tsx
+- summary: Trust page: hero SLA figure with 2x2 percentile tiles, a Card listing named checks (CheckCircle2/AlertTriangle icon + label + detail row per check, 'All passing' / 'Attention needed' badge), supporting stat tiles and explanatory Notes, and an exception-queue table (kind label map, SEV badge via tone map, suggested resolution, Resolved/Open badge with relative time) with an EmptyState.
+- interface: Server Component page; constants SEVERITY_TONE and KIND_LABEL show the enum-to-tone/label map pattern.
+- external: next ^16.3.1, lucide-react ^1.31.0
+- parameterise: Extract <CheckList checks/>, <ExceptionTable rows kindLabels severityTone/> and a generic 'status page' shell.
+- evidence: Rendered in both themes (exp-04); the best-composed screen; stays inside its card at 390 (scrollWidth 375). Pattern generalises to ops/status/audit consoles; the content is ledger-specific.
+
+## edubuddy / role-variant-dashboard-pattern  [experience]  reuse=3 maturity=3 coupling=high effort=S
+- name: Role-variant page pattern (different page per role, with an explanatory Note)
+- paths: src/app/(app)/dashboard/page.tsx
+- summary: Pages branch on a field-level permission (canReadField(session,'financial')) before issuing queries: teachers get a smaller page of StatTiles plus a Note titled 'What you cannot see here, by design' instead of a page with hidden panels; nav is filtered the same way.
+- interface: canReadField(session, domain) / can(session, permission) gate at the top of a server page.
+- external: 
+- parameterise: Turn into a <RoleGate variants={{financial: <A/>, default: <B/>}}/> helper plus a standard 'restricted by design' Note.
+- evidence: Verified live: switching to Class Teacher renders the reduced page (exp-05) and the sidebar shrinks to Attendance, Progress cards, Evidence portfolio.
 
 ## evntx / onboarding-wizard  [experience]  reuse=3 maturity=3 coupling=high effort=M
 - name: First-run onboarding wizard
@@ -641,6 +758,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Section registry from config; remove duplicated helpers.
 - evidence: Home page.
 
+## vep / key-login-card  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Centred key-entry (gate) card for operator consoles
+- paths: apps/web/src/app/admin/page.tsx, apps/web/src/app/erp/page.tsx
+- summary: max-w-sm card with icon tile, title, one-line purpose, password input (min-h-11, font-mono), full-width submit with spinner, role=alert error; ERP variant has a RuledPaper banner. Distinguishes wrong key (401/403) from service trouble in the message; key kept in sessionStorage only.
+- interface: local state key/authedKey/error/busy; POST header x-admin-key
+- external: lucide-react
+- parameterise: Generalise to <GateCard title blurb onSubmit(secret)>; swap the header for the app's auth; keep the 401-vs-5xx message split.
+- evidence: Two copies exist (admin, erp) with slightly different markup.
+
 ## web-design / wp-theme-auto-seed-and-cpt-patterns  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: WordPress auto-seed, CPT and JSON-LD patterns
 - paths: websites/brev-theme/functions.php, websites/restaurant-theme/functions.php, websites/prettyumakeovers/wordpress-theme/functions.php
@@ -659,6 +785,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Split into sections and data; ship images as files.
 - evidence: 2956-line, 3.2MB single file with base64 images; nav wraps to two lines at 1280px.
 
+## dd / directory-page-template  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Directory page template (strip, header, hero + stats, sticky console, three views, empty, footer)
+- paths: exhibitors.html
+- summary: Dark list page: announcement strip, sticky header, hero with pill eyebrow (rust/10 bg, rust/30 border, 12px uppercase), 36px H1 and stat strip, sticky filter console, main max-w-7xl with grid 1/2/3 columns gap-5 (cards), table or floor-plan viewer, empty state, footer (#141414, 12px gray-500, three links). Uses flex min-h-screen column so the footer sticks to the bottom.
+- interface: Single HTML file with inline script
+- external: Tailwind Play CDN
+- parameterise: ListPage({header, hero, filters, views, empty}) bound to a data adapter.
+- evidence: Screenshots 02 to 04 and 06. Tailwind Play CDN script is render-blocking and logs a production warning; 63KB dataset inlined in the HTML (duplicate of data/exhibitors_enriched.json). Footer link 'Home Clone' exposes that this is a clone of designdemocracy.in.
+
+## ecom / billing-and-pricing-pages  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Pricing, billing and entitlement UI contract (pages plus JSON shapes)
+- paths: templates/billing.html, templates/pricing.html, templates/index.html:450-490
+- summary: Public pricing page (monthly/annual and currency toggles), billing page (plan, quota, packs, ledger, API keys, portal button) and the window.refreshEntitlement badge and low-balance bar fed by /api/credits; defines the JSON contract between billing routes and the browser.
+- interface: POST /billing/subscribe {plan_id, interval}, POST /billing/checkout {pack_id}, POST /billing/portal -> {url}/{error}; POST /api/keys {name} -> {key}; GET /api/credits -> billing_state
+- external: flask/jinja
+- parameterise: Copy, brand, data-driven plan cards, shared toast helper (duplicated across templates), CSRF token on fetch POSTs; visual design is for the experience lens
+- evidence: No tests; pages are standalone with inline CSS/JS and no base template.
+
+## edubuddy / page-template-analytics-detail  [experience]  reuse=4 maturity=2 coupling=high effort=M
+- name: Analytics detail page template (hero + KPI row + chart grid + table + side list)
+- paths: src/app/(app)/fees/page.tsx
+- summary: Detail page for one domain area: PageHeader with a secondary action link, one hero Card, a 4-up KPI row, two 2-column chart rows (line+bar, bar+progress list inside ChartFrame), then a 1.4fr/1fr row with a TableWrap card (recent items with Badge latency) and a side column (ranked list card, governance Note).
+- interface: Server Component page; pattern only.
+- external: next ^16.3.1, lucide-react ^1.31.0
+- parameterise: Add min-w-0 to grid children (or a <Grid> helper that does), constrain hero caption, give the progress-list chart its own component (RealisationBars), responsive chart widths.
+- evidence: Screenshot exp-03 shows two real layout defects at 1440 (hero stat grid crushed by the long caption) and a horizontal page overflow at 390 (scrollWidth 652 vs 390) caused by the Card holding the table sitting directly in a grid without min-w-0.
+
 ## picasso / page-title-display-type  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: PageTitle and DisplayType
 - paths: src/components/shell/page-title.tsx, src/components/shell/display-type.tsx
@@ -668,6 +821,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Make it the enforced h1 (lint rule); about 21 pages still use inline h1 classes and PageTitle is used 7 times.
 - evidence: Partial adoption documented under Inconsistencies; comment still says serif.
 
+## dd / festival-home-page-template  [experience]  reuse=3 maturity=2 coupling=high effort=L
+- name: Event landing page composition (ticker, hero, speakers, content rails, partners, press, social, gallery, footer)
+- paths: index.html, app.js, styles.css
+- summary: Ordered sections: announcement ticker; sticky nav; full-screen hero slider; giant title + stats; 'The Voices That Will Lead' speaker carousel; DD Talks rail; Special Exhibitions split hero (773px) + cards; DD Focus; Magazine two-up + 'Fresh Perspectives'; rust Partners accordion; Newsroom (3 press cards + portrait); Instagram follow; Throwback collage; footer banner; newsletter; link columns; legal. Page gutters 20/30/40px, vertical rhythm 40/60/120px.
+- interface: Static HTML
+- external: Tailwind CSS, lucide
+- parameterise: Assemble from MediaCard, SectionHeader, Carousel, Accordion, Footer modules driven by a content model.
+- evidence: Rendered end to end (13,671px tall at 1440). Contains 154 images (143 hotlinked from admin.designdemocracy.in), 33 unique internal links of which only /exhibitors resolves, 6 /_next/static/media image URLs that 404, and 3 dead skeleton sections (320px, 600px and 250px grey blocks).
+
 ## web-design / astro-dark-scroll-site-starter  [experience]  reuse=3 maturity=2 coupling=low effort=M
 - name: Astro dark scroll site starter
 - paths: websites/demo-site/package.json, websites/demo-site/src/pages/index.astro, websites/demo-site/src/styles/global.css
@@ -676,6 +838,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: astro ^6.4.6, gsap ^3.15.0, three ^0.184.0, @studio-freight/lenis ^1.0.42
 - parameterise: Split into Astro components; add mobile nav and reduced-motion.
 - evidence: Single 601-line page; no mobile menu (nav hidden at 768px and below); body cursor none.
+
+## dd / collage-gallery-grid  [experience]  reuse=2 maturity=2 coupling=high effort=M
+- name: Asymmetric captioned collage gallery (absolute percent layout)
+- paths: index.html:105 (Throwback to DD 2025)
+- summary: Desktop: a relative box with padding-bottom 38% and six absolutely positioned tiles (e.g. left 0% top 7.2% width 19.99%; left 45.58% top 0.11% width 25.07%) each with its own aspect ratio and a 1.125rem/1.2 #3A3A3B caption; mobile: 2-col grid with 20-21px gaps and hand-tuned aspect ratios (210/346, 171/171, 362/208).
+- interface: Static markup
+- external: 
+- parameterise: Collage({tiles:[{img, x, y, w, ratio, caption}]}) or CSS grid areas.
+- evidence: Pixel positions were copied from a design export; tiles have alt='' despite captions.
 
 ## web-design / shopify-os2-theme-kit  [platform]  reuse=2 maturity=2 coupling=medium effort=M
 - name: Shopify OS 2.0 saree theme kit

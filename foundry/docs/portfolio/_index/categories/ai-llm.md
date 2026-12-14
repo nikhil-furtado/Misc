@@ -1,4 +1,4 @@
-# ai-llm  (52 modules in 13 repos)
+# ai-llm  (53 modules in 14 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -82,15 +82,6 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Step names and durations, provider error codes.
 - evidence: Files read; copy is explicit about cost and what is kept.
-
-## gmblr / deterministic-narration-advice-flag-guardrail  [platform]  reuse=4 maturity=4 coupling=medium effort=S
-- name: Deterministic narration and advice-off guardrail for model output
-- paths: src/research.ts (describeRace, spokenStatus, spokenDay, spokenTime), api/app.py (advice_enabled false and model_status unvalidated_research on every payload, ForecastInput.limitations), docs/runbooks/decision-models.md, docs/product/source-prd.md (language-model boundary section)
-- summary: Policy plus code: a language model never writes probabilities, amounts, official results or freshness decisions; the spoken race summary is a fixed template over the validated payload (identity, result, last-time-out winners, highest research estimate with a 'can still lose' caveat, no stake recommendation). Every forecast payload carries advice_enabled=false and model_status='unvalidated_research', every stored forecast needs at least one limitation string, and the client rejects any payload that enables advice. Honest labelling of retrospective vs prospective evidence. This is the guardrail…
-- interface: describeRace(race, forecast, modelName, context) -> string; payload fields advice_enabled, model_status, limitations[].
-- external: none
-- parameterise: Template per domain; make the guard flags a shared response-envelope helper on server and client.
-- evidence: describeRace is exercised in 16 places in src/research.test.ts; tests assert advice flags; docs/product/acceptance-evidence.md maps the policy to requirements.
 
 ## harness / llm-provider-adapters  [platform]  reuse=4 maturity=4 coupling=medium effort=L
 - name: Provider adapters: CLIs, local models and paid APIs behind one interface
@@ -236,6 +227,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Rule list and currency/date regexes.
 - evidence: guardrails.test.ts (19 cases). No LLM is wired anywhere in the repo, so it has never faced model output.
 
+## gmblr / deterministic-narration-guardrail  [platform]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Template-only narration and advice-disabled flags (LLM never writes user-facing facts)
+- paths: src/research.ts, api/app.py, docs/runbooks/decision-models.md
+- summary: A fixed-template spoken summary is built only from the validated payload (identity, result, caveats, 'no stake recommendation exists'), every API response carries advice_enabled=false and forecast payloads carry model_status, and the clients reject a payload that does not, encoding the PRD rule that a language model may not author probabilities, amounts, official status or freshness.
+- interface: describeRace(race, ctx) -> string; payload flags advice_enabled:false, model_status:'unvalidated_research'
+- external: none
+- parameterise: Generalise to a 'claims policy' flag set per payload and a template library; reuse for any LLM-adjacent app where facts must stay deterministic.
+- evidence: Used on the default desk; parser tests reject unsupported advice policy; no LLM is present in production code.
+
 ## harness / creative-engine-knowledge  [experience]  reuse=3 maturity=4 coupling=medium effort=L
 - name: Creative engine (post and image direction knowledge base)
 - paths: server/brain/creative/, server/engine/creative/, tests/pages/media-generation.test.ts
@@ -336,13 +336,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: intent.test.ts and reply-mode.test.ts.
 
 ## gmblr / typed-decision-model-client  [platform]  reuse=3 maturity=3 coupling=low effort=S
-- name: Typed-decision model client (hosted HTTP and local) with schema validation
+- name: Typed-decision model client with schema-validated answers (Jev hosted, Laya local)
 - paths: integrations/decision_models.py, integrations/tests/test_decision_models.py, docs/runbooks/decision-models.md, requirements-decision-models.txt
-- summary: Question dataclasses (NoulQuestion yes/no probability, ChoiceQuestion with at most 255 options, ScoreQuestion with 2 to 10 levels) serialise to one schema shared by TypeSafe's hosted Jev (POST api.typesafe.ai/v1/systemone, stdlib urllib, Bearer JEV_API_KEY from the environment only, retries 429 and 529 with exponential backoff up to max_attempts=4, other HTTP errors raise with the body) and a local Laya runner (optional torch/transformers). parse_answers rejects unlisted choices, out-of-range probabilities and missing fields instead of guessing. opener, sleep and runner are injectable so test…
-- interface: JevClient(api_key=None).predict(state, questions) and LayaClient(model, runner=None).predict -> dict[str, DecisionAnswer]; parse_answers(raw, questions).
-- external: env JEV_API_KEY, TypeSafe Jev HTTP API, laya 0.3.20 (optional, torch, transformers, Hugging Face checkpoint)
-- parameterise: Provider-neutral interface, per-call cost accounting and budget cap, request logging without payloads, support for generative LLM providers behind the same typed-answer validation.
-- evidence: 13 hermetic tests (schema shape, parse rejections, retry/backoff, no-retry on other errors, injected runner); no live Jev call or Laya inference was ever run (no key, no download).
+- summary: NoulQuestion/ChoiceQuestion/ScoreQuestion dataclasses, a DecisionModel Protocol, JevClient (stdlib urllib POST with bearer key from JEV_API_KEY, 429/529 exponential backoff, injectable opener and sleep) and LayaClient (lazy import of the optional laya package, injectable runner), and parse_answers() that validates every response against the question set; shipped as unevaluated feature extraction with an explicit evaluation gate.
+- interface: JevClient(api_key=None, model='jev-latest', base_url=..., timeout=30, max_attempts=4).predict(state, questions); LayaClient(model, runner=None).predict(...); parse_answers(raw, questions); race_note_questions()
+- external: laya==0.3.20 (optional, requirements-decision-models.txt), TypeSafe Jev HTTP API, env: JEV_API_KEY
+- parameterise: Swap the question set; keep the validate-or-raise parser and injected seams; add provider adapters (Anthropic/OpenAI) behind the same Protocol with cost metering.
+- evidence: 13 hermetic tests (no network, no model load); no live Jev call or Laya inference was ever run; decision-models runbook states it is infrastructure only.
 
 ## harness / prompt-library-evidence-loop  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Prompt library with an evidence-gated review loop
@@ -451,6 +451,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Swap in a real embedding model; share one tokenizer; persist or externalise the cache; DPIA flags cross-student cache sharing as a residual risk.
 - evidence: covered by test_cascade.py cases only
+
+## edubuddy / ai-guardrails-copilot-governance  [platform]  reuse=4 maturity=1 coupling=low effort=M
+- name: AI agent permission ceiling, copilot session log and usage budget schema
+- paths: src/server/rbac/index.ts, src/server/audit/index.ts, src/db/schema/intelligence.ts
+- summary: AGENT_FORBIDDEN_PERMISSIONS and Session.isAgent cap an agent below its principal, audit rows record actorIsAgent, and tables copilot_sessions/turns (write preview, confirmation, refusal), model_cards, ai_usage (per-tenant budget and throttle) capture governance. No LLM call code exists.
+- interface: AGENT_FORBIDDEN_PERMISSIONS, can(), recordAudit(actorIsAgent), tables copilot_sessions, copilot_turns, model_cards, ai_usage.
+- external: 
+- parameterise: Add a provider-agnostic generate() wrapper that checks ai_usage budget, logs prompts, falls back to manual, and a confirm-before-write tool executor.
+- evidence: The ceiling is in can() and untested; the rest is schema. The ceiling blocks only the 11 listed permissions; everything else is inherited from the user.
 
 ## picasso / forge-offline-program-compiler  [platform]  reuse=2 maturity=2 coupling=high effort=L
 - name: Offline prompt-program compiler with guarded promotion

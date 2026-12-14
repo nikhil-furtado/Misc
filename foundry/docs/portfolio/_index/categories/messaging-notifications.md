@@ -1,4 +1,4 @@
-# messaging-notifications  (43 modules in 16 repos)
+# messaging-notifications  (49 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -236,6 +236,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Callback actions and the object being approved.
 - evidence: Tests: test_telegram, test_telegram_chat_auth, test_comments_telegram, test_honesty_telegram, test_send_back_rewrite. Gotchas: revision-in-callback prevents approving text that has since changed; test tokens like 123456789:AAH... are fixtures.
 
+## expenseflow / telegram-bot-host-fastapi  [platform]  reuse=4 maturity=3 coupling=low effort=M
+- name: Telegram bot hosted inside FastAPI (webhook or polling)
+- paths: bot/main.py, run_bot.py, app.py
+- summary: python-telegram-bot Application factory with every handler wrapped by an authorization decorator, hosted in a FastAPI lifespan that optionally registers a webhook, plus a separate polling runner for local dev and a /health route.
+- interface: bot.main.create_application() -> Application (ValueError if token missing); app.lifespan (init_db, restore, initialize, start, optional set_webhook(url=WEBAPP_URL/webhook), scheduler); POST /webhook -> Update.de_json -> process_update; GET /health -> {status, bot}; run_bot.py polling with allowed_updates [message, callback_query]. app.py lines 29-61, 121-127, 569-578; bot/main.py lines 26-86.
+- external: python-telegram-bot[webhooks]==21.9, fastapi==0.115.0, uvicorn[standard]==0.32.0, env: TELEGRAM_BOT_TOKEN, USE_WEBHOOK (exact string True), WEBAPP_URL, PORT
+- parameterise: Handler registry as data; webhook path plus set_webhook(secret_token) and X-Telegram-Bot-Api-Secret-Token verification; persistence backend for user_data; role gate injected not hard-wired to this repo's tables; strict boolean parsing of USE_WEBHOOK; allowed_updates in one place.
+- evidence: Described as production ready in gemini.md; run in webhook mode on a free PaaS; no automated tests. Webhook has no secret_token check.
+
+## expenseflow / telegram-notification-dispatcher  [platform]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Role-addressed Telegram notification dispatcher
+- paths: tools/notify.py, app.py, bot/handlers/callback_handler.py
+- summary: Async helpers that send the new-expense card (photo with caption, Approve and Reject inline buttons, text fallback) to the boss, the payment card to accounts, and status messages to the employee, plus a never-raising _notify for the REST path and caption-aware message editing.
+- interface: notify_boss, notify_accounts, notify_employee_approved/rejected/paid(bot, expense); app._notify(chat_id, text, button_text, button_url/button_data); get_dashboard_markup(); _edit_message_or_caption(query, text, ...). tools/notify.py lines 23-112; app.py lines 72-90; callback_handler.py lines 9-22.
+- external: python-telegram-bot, env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, WEBAPP_URL
+- parameterise: Recipient resolution by role from the DB; one formatter with escaping (HTML mode plus html.escape); event templates; retry with backoff; delivery log table; multiple approvers.
+- evidence: Exercised by the live flow; no tests; about 40 lines use legacy Markdown parse mode with no escaping; two parallel implementations differ.
+
 ## getfit / owner-morning-summary  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Owner morning summary message
 - paths: src/modules/summary/owner-summary.ts, src/modules/summary/settings.ts, src/server/owner-summary.ts, src/server/views/owner-summary.ts, src/server/owner-summary.test.ts, src/app/actions/owner-summary.test.ts, e2e/owner-summary.spec.ts
@@ -353,6 +371,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Trigger entity generic; steps as data; channel plug-ins.
 - evidence: sequence-runner-rules, sequence-enrolment-hygiene and sequence-send-failure-escalation specs; ADR 0006 explains the no-queue boundary.
 
+## ecom / resend-email-sender  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Resend transactional email sender
+- paths: email_utils.py
+- summary: 59-line module posting HTML mail to the Resend REST API with is_configured() degrade-gracefully guard and two inline-styled templates (verification, password reset).
+- interface: is_configured(), send_verification_email(to, username, url), send_password_reset_email(to, username, url), _send(to, subject, html)
+- external: requests, env: RESEND_API_KEY, FROM_EMAIL
+- parameterise: Brand and from-address default, move HTML to Jinja files, escape username, add reply_to/text part/retry, provider interface for SES or Postmark
+- evidence: No tests. 10 s timeout, raise_for_status, callers swallow exceptions so failures are invisible; username is interpolated unescaped.
+
 ## legalflow / telegram-bot-webapp-launcher  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Telegram bot /start launcher for a Mini App (polling + webhook)
 - paths: tools/bot_engine.py (45 lines), main.py (telegram_webhook L150-181), architecture/case_management.md ('Webhook Logic')
@@ -388,3 +415,30 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: gray-matter, no ESP
 - parameterise: Template engine (MJML or React Email); content-source adapters; send adapter (Resend/SES/Postmark) with unsubscribe tokens and bounce handling; per-tenant theme.
 - evidence: Editions dated 2026-12-11 committed for six tenants. Tests: none
+
+## cc / notification-bell-dropdown  [platform]  reuse=4 maturity=1 coupling=low effort=M
+- name: Notification bell dropdown
+- paths: agencyos/src/components/layout/header.tsx
+- summary: Bell icon with unread badge, dropdown list with per-type icon/color (task, deadline, feedback, collaboration, review), mark one/all read, clear, click-through navigation via router.push(link). Data is a static mockNotifications array with manifesto subtext.
+- interface: notifications[] = {id,type,title,message,subtext,time,read,link}; markAsRead, markAllAsRead, clearNotification
+- external: lucide-react, next/navigation
+- parameterise: Notification table + API (list, mark read), delivery channels (email/WhatsApp/Telegram/push), per-user preferences, realtime or polling, relative-time formatting
+- evidence: UI only; no persistence or sender anywhere in the repo; PRD lists WhatsApp/Telegram as unbuilt
+
+## edubuddy / attention-budget-notification-ledger  [platform]  reuse=4 maturity=1 coupling=medium effort=L
+- name: Per-recipient notification budget (Attention Ledger) schema
+- paths: src/db/schema/comms.ts, src/lib/datetime.ts
+- summary: Tiers (emergency to informational), per-school attention_policies (daily cap, quiet hours, digest time), per-family-per-day attention_budgets, attention_spend debit lines with outcomes (delivered, deferred_to_digest, suppressed_quiet_hours, suppressed_preference, failed), preferences, messages, deliveries and digests.
+- interface: tables attention_policies, attention_budgets, attention_spend, notification_preferences, messages, message_deliveries, digests; isWithinQuietHours.
+- external: 
+- parameterise: family -> recipient; tiers and categories as config; implement dispatch(), digest batcher and impact preview.
+- evidence: Schema plus isWithinQuietHours only. src/server/comms/attention.ts, which CLAUDE.md calls the only door for notifications, does not exist.
+
+## edubuddy / whatsapp-voice-surface-schema  [platform]  reuse=3 maturity=1 coupling=medium effort=L
+- name: WhatsApp flow sessions and voice interaction schema
+- paths: src/db/schema/comms.ts
+- summary: whatsapp_sessions (12 flow states, context json, step-up verification, expiry), whatsapp_events, voice_interactions (ASR and intent confidence, authorised student ids, refusal flag, latency), conversations and messages with SLA fields.
+- interface: tables whatsapp_sessions, whatsapp_events, voice_interactions, conversations, conversation_messages.
+- external: WhatsApp BSP (not chosen), ASR/TTS (not chosen)
+- parameterise: Flow enum and refusal rules per product; refusal must not disclose that another child exists.
+- evidence: Schema only; no BSP, ASR or telephony integration chosen (PRD open question).

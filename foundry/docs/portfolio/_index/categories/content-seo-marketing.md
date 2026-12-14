@@ -1,4 +1,4 @@
-# content-seo-marketing  (75 modules in 13 repos)
+# content-seo-marketing  (85 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -10,6 +10,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Site URL, indexable route list, schema publisher details.
 - evidence: Security-motivated and tested: public-seo-wiring.test.ts, public-sitemap-limits.test.ts, public-site-url.test.ts.
+
+## gmblr / public-static-page-kit-inline-css  [experience]  reuse=5 maturity=5 coupling=low effort=S
+- name: Static public pages with inline CSS (about/privacy, 404, boot, noscript)
+- paths: public/about.html, public/404.html, index.html:41-77, server.mjs:84-100, server.mjs:228-240, public/robots.txt, public/sitemap.xml, public/.well-known/security.txt
+- summary: Zero-JS pages whose CSS is inline so they work when everything else has failed: system-ui 18px/1.6, 44rem measure, TOC of 44px links, h2 sections with aria-labelledby, an outlined notice card, 56px button, comment-marker blocks (<!--origin-->, <!--contact-->) the server removes or fills from env vars, canonical link, CSP allowing the inline blocks by sha256. About page states exactly what is stored/sent and is checked against source by a test.
+- interface: {{origin}}, {{contact}}, {{expires}} placeholders; data-page='about' marker
+- external: 
+- parameterise: Parameterise brand name, sections and legal copy; keep the test that compares claims to code; add Privacy/Terms variants.
+- evidence: verify-server.mjs asserts the about page claims still match src/copy.ts and the code; launch-readiness 'Public pages' section.
 
 ## cohost / seo-metadata-kit  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: SEO and discovery kit: sitemap, robots, JSON-LD, share metadata, llms.txt
@@ -46,6 +55,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Extend token set; move ArticleBody out of the page file.
 - evidence: public-inline-markup.test.ts, public-block-markup.test.ts, public-blog-route.test.ts; written to avoid regex backtracking (ReDoS).
+
+## gmblr / site-meta-icons-and-share-card-generator  [experience]  reuse=4 maturity=5 coupling=low effort=S
+- name: Site metadata, PWA manifest and icon/share-card generator
+- paths: index.html:1-40, public/manifest.webmanifest, public/icon.svg, scripts/render-icons.mjs, public/og-image.png, public/apple-touch-icon.png, public/icon-192.png, public/icon-512.png, public/icon-maskable-512.png
+- summary: Head metadata (theme-color, color-scheme light, description, canonical, og:*, twitter:card, og:image alt text, og:locale en_IN), a manifest with scope, standalone display, shortcuts (race desk, demo) and any/maskable icons, and a Playwright script that renders 192/512/maskable/apple icons from one SVG plus a 1200x630 share card using the embedded Manrope woff2 so output does not depend on installed fonts.
+- interface: npm run icons; manifest shortcuts[]
+- external: @playwright/test (chromium)
+- parameterise: Accept brand config (name, colours, tagline) and a glyph SVG; add favicon.ico and splash images.
+- evidence: Installability reported clean in Chrome (README); script is deterministic.
+
+## gmblr / site-notice-and-copy-registry  [experience]  reuse=4 maturity=5 coupling=medium effort=S
+- name: Shared site notice component and single-source copy constants
+- paths: src/copy.ts, src/SiteNotice.tsx, src/notice.css
+- summary: Five exported constants (tagline, 'not a betting service' statement, help-line notice, source notice, evidence summary) rendered by one <SiteNotice source/> section on every public screen and re-used by about.html; the CSS uses var() with fallbacks so it works in any shell. Overlaps the platform lens id compliance-copy-registry-with-claim-tests.
+- interface: <SiteNotice source?/>; constants SITE_TAGLINE, NOT_A_BETTING_SERVICE, HELP_NOTICE, SOURCE_NOTICE, WHAT_WE_KNOW
+- external: 
+- parameterise: Turn into a typed copy registry per app with required-statements checklist (legal footer, helpline, data source).
+- evidence: Tests assert the about page and screens match copy.ts; browser suite scans for advice vocabulary.
 
 ## harness / site-generator-engine  [experience]  reuse=4 maturity=5 coupling=medium effort=L
 - name: Code-driven website generator (sections, personalities, plates, SEO)
@@ -156,13 +183,22 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Rendered in a scratch dev server (HTTP 200) and screenshotted (commission-calculator.jpg); GST slabs are date-dependent.
 
 ## gmblr / operator-settings-templated-public-pages  [platform]  reuse=4 maturity=4 coupling=low effort=S
-- name: Operator-setting templated public pages (about, 404, robots, sitemap, security.txt, OG tags)
-- paths: server.mjs (rendered, fill, escapeHtml, optional, buildId), index.html, public/about.html, public/404.html, public/robots.txt, public/sitemap.xml, public/.well-known/security.txt, public/og-image.png, scripts/render-icons.mjs
-- summary: Static templates contain <!--name-->...<!--/name--> blocks with {{name}} placeholders that exist only when the operator setting exists (CONTACT_EMAIL validated by regex and length, PUBLIC_ORIGIN must be an http(s) origin with no path, query or credentials); values are escaped and never logged; sitemap and security.txt answer 404 when unset; robots adds Sitemap only when the origin is known; security.txt expiry rolls 364 days ahead (RFC 9116); canonical, og:url, og:image only with absolute origin. about.html and 404.html carry inline CSS so they work however much else fails. scripts/render-ico…
-- interface: Template comment blocks in HTML; rendered{} registry keyed by path; npm run icons.
-- external: env CONTACT_EMAIL, env PUBLIC_ORIGIN, Playwright chromium (icon rendering)
-- parameterise: Site name, copy, share-card text, icon glyph, template registry; move to a build-time step if no Node server is used.
-- evidence: verify-server.mjs checks index.html, manifest, about, robots, sitemap, security.txt with and without CONTACT_EMAIL and PUBLIC_ORIGIN, and that what about.html says is stored or sent is still true of the source.
+- name: Operator-settings templated public pages that vanish when unset
+- paths: server.mjs, index.html, public/about.html, public/robots.txt, public/sitemap.xml, public/.well-known/security.txt, scripts/verify-server.mjs
+- summary: Public SEO and trust files (canonical/og tags, about page, robots Sitemap line, sitemap.xml, RFC 9116 security.txt with a rolling Expires) are templated from validated env settings CONTACT_EMAIL and PUBLIC_ORIGIN using <!--name-->...<!--/name--> blocks; a missing or invalid setting removes the block or answers 404 rather than guessing, values are HTML-escaped and never logged.
+- interface: fill(text, name, value); optional(name, validator); rendered{} map of path -> renderer returning text or null (404)
+- external: env: CONTACT_EMAIL, PUBLIC_ORIGIN
+- parameterise: Move the template map into config, add more settings (brand name, social handles) and a build-time prerender option.
+- evidence: Five dedicated checks (set, unset, invalid, replacement-pattern-safe, no embedded e-mail); documented in launch runbook.
+
+## gmblr / plain-language-voice-and-banned-vocabulary-rules  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Plain-language voice rules and banned-vocabulary gate
+- paths: PRODUCT.md, DESIGN.md, docs/product/proposed-design.md, scripts/verify-browser.mjs:23-24, scripts/verify-browser.mjs:297-316, src/copy.ts
+- summary: Voice rules extracted from the copy and enforced in tests: short declarative sentences, uncertainty before numbers, no hype, no 'tip'/'advice'/'stake'/'best bet' vocabulary, practice words ('example amount', 'practice plan'), reasons next to disabled controls. A regex gate fails the build if advice vocabulary or the real venue name appears on a demo screen.
+- interface: regex lint + style guide
+- external: 
+- parameterise: Ship a configurable banned-term list and a copy-lint script for every Foundry app; supply a generic tone guide template.
+- evidence: ADVICE_WORDS = /hear advice/wait for (a )?verified/good-value/breakeven/considered decisions/maximum loss/actual bets/i; src/research.test.ts asserts spoken text never matches /stake/i.
 
 ## harness / brand-book-and-health  [experience]  reuse=4 maturity=4 coupling=medium effort=L
 - name: Brand book UI and deterministic brand health
@@ -335,6 +371,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Operator name, jurisdiction, doc registry; regenerate copy.
 - evidence: India-specific policy set (grievance, foreign guest registration); marked as drafts needing counsel review.
 
+## edubuddy / root-layout-meta-viewport  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Root layout metadata, viewport and head baseline
+- paths: src/app/layout.tsx, public/robots.txt
+- summary: Next metadata with title default plus '%s · Sahayak' template, description, applicationName, formatDetection telephone false; viewport width=device-width, initialScale 1, maximumScale 5 (pinch-zoom is never blocked), themeColor per prefers-color-scheme; html lang='en' with suppressHydrationWarning; body min-h-dvh bg-canvas text-ink antialiased. robots.txt is only `User-agent: *`.
+- interface: export const metadata; export const viewport; RootLayout.
+- external: next ^16.3.1
+- parameterise: Parametrise name/description/theme colours from one brand config; add OG/Twitter, icons, manifest, sitemap and JSON-LD helpers; set lang from locale.
+- evidence: Present and rendered; no Open Graph, icons, manifest/PWA, sitemap or structured data (the PRD plans a PWA and public verify page).
+
 ## stridez / brand-config-legal-pages  [platform]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Brand configuration with footer, terms and generated privacy page
 - paths: src/lib/brand.ts, src/components/shell/footer.tsx, src/app/(main)/terms/page.tsx, src/app/(main)/privacy/page.tsx
@@ -407,6 +452,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Footer attribution, fallback colours, contrast guard, shared initials helper.
 - evidence: Files read; brand_style_for() documented as the single public slice.
 
+## dd / seo-meta-jsonld-head  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: SEO head: title/description, Open Graph, Twitter, JSON-LD WebSite and Organization
+- paths: index.html:1-58
+- summary: Title and description, og:title/description/url/site_name/type, twitter:card summary_large_image with title/description, favicon (SVG), two JSON-LD blocks: WebSite with SearchAction (target /search?q={search_term_string}) and Organization (name, url, logo, sameAs Instagram + YouTube).
+- interface: Static head tags
+- external: 
+- parameterise: Head({title, description, image, canonical, jsonld[]}) with Event/Organization/WebSite builders.
+- evidence: No og:image or twitter:image (so summary_large_image has no image), no canonical, no Event schema (the highest value type for a festival), SearchAction points at a page that does not exist, directory page has only title and description (no OG, no JSON-LD).
+
 ## getfit / landing-page-scrollytelling  [experience]  reuse=3 maturity=4 coupling=medium effort=L
 - name: Marketing landing page /welcome
 - paths: src/app/welcome/page.tsx, src/app/welcome/welcome.css, src/app/welcome/Scoreboard.tsx, src/app/welcome/HealthMeter.tsx, src/app/welcome/ConsentSwitch.tsx, src/app/welcome/DoorDecision.tsx, src/app/welcome/Walkthrough.tsx
@@ -425,14 +479,23 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Schema type and fields.
 - evidence: 
 
-## gmblr / compliance-copy-registry-with-claim-tests  [platform]  reuse=3 maturity=4 coupling=medium effort=S
-- name: Single-source compliance copy with tests that check public claims against the code
-- paths: src/copy.ts, src/SiteNotice.tsx, src/notice.css, public/about.html, scripts/verify-server.mjs, scripts/verify-browser.mjs
-- summary: All legally sensitive wording (not a betting service, adults only and helpline, data source and non-endorsement, what the evidence shows) lives in src/copy.ts and is rendered by one SiteNotice component on every public screen; about.html and tests read the same constants, a server test asserts the about page notices match src/copy.ts and that every statement about what is stored or sent is still true of the source, and the browser test reads constants from the file rather than duplicating them. Wording is explicitly unreviewed by a lawyer.
-- interface: export const SITE_TAGLINE, NOT_A_BETTING_SERVICE, HELP_NOTICE, SOURCE_NOTICE, WHAT_WE_KNOW, ABOUT_PATH; <SiteNotice source />.
-- external: none
-- parameterise: Per-product disclosure set and jurisdiction text; i18n; build-time injection into static pages.
-- evidence: verify-server and verify-browser checks; launch-readiness notes legal review still open.
+## gmblr / compliance-copy-registry  [platform]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Single-source compliance copy registry and shared site notice component
+- paths: src/copy.ts, src/SiteNotice.tsx, src/notice.css, public/about.html
+- summary: All legally or ethically sensitive wording (not a betting service, helpline, source attribution, evidence summary) lives in one constants file rendered by one component on every public screen and mirrored in the about page, with a test that the copies agree.
+- interface: NOT_A_BETTING_SERVICE, HELP_NOTICE, SOURCE_NOTICE, WHAT_WE_KNOW, ABOUT_PATH; <SiteNotice source? />
+- external: React
+- parameterise: Replace constants per product; keep one-registry/one-component/parity-test.
+- evidence: Used on demo and desk; parity test in verify-server; wording awaits legal and Kannada review.
+
+## gmblr / bilingual-lang-scoped-i18n  [experience]  reuse=4 maturity=3 coupling=low effort=M
+- name: Lightweight bilingual i18n with run-level lang attributes
+- paths: src/App.tsx:84, src/App.tsx:157-161, src/App.tsx:183-198, src/styles.css:63-65, src/preferences.ts, src/main.tsx:26-37, scripts/verify-browser.mjs:93-100, scripts/verify-browser.mjs:731-838
+- summary: No i18n library: t(en, kn) returns plain English or <span lang='kn'>…</span>, the page stays lang='en', so screen readers switch voice only for Kannada runs; Kannada font loads lazily; letter-spacing reset for [lang=kn]; draft-review note on every Kannada screen; the test fails if Kannada text sits under a non-kn lang or English under a kn lang. Kannada coverage is partial (nav, headlines, Hear this race) and unreviewed.
+- interface: t(en, kn): ReactNode; savedPreferences().kannada
+- external: 
+- parameterise: Replace with a typed message catalogue (ICU/i18next-lite) keeping the per-run lang wrapper, script-font lazy loading and the lang-mismatch test.
+- evidence: Browser suite matrix runs every screen at 390 and 320 in en and kn; Kannada human review still pending (launch-readiness).
 
 ## isw / site-home-marketing-sections  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: Marketing home sections (stats band, city rail, recap, press strip, speaker and logo walls)
@@ -569,6 +632,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Content arrays; keep the computed-from-code pattern.
 - evidence: Copy-claims tests cover it.
 
+## vep / landing-marketing-sections  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Landing page section kit: hero, proof figures, product cards, principles, moments
+- paths: apps/web/src/app/page.tsx, apps/web/src/components/ui.tsx
+- summary: Server-rendered marketing page: pill badge, balanced gradient h1 (3.6rem), lede, primary + secondary CTA, code-drawn illustration, four Figure proof cards, 2x2 product cards with accent top bar/icon tile/eyebrow/bullets/arrow CTA, ladder chart card, three time-stamped 'moments' cards with gradient edge, dl principles grid, rule-soft divider. No pricing, FAQ or testimonial sections exist.
+- interface: const PRODUCTS, PRINCIPLES, LADDER, MOMENTS arrays rendered by Home(); SectionTitle; Figure; LinkButton
+- external: lucide-react, next/link
+- parameterise: Move content to a typed content file; add pricing/FAQ/testimonial/CTA-band/footer-links sections; add JSON-LD and OG image.
+- evidence: Rendered in screenshots 01-02; dt/dd structure fixed after axe findings (comment).
+
+## vep / microcopy-honesty-patterns  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Honest, never-blank microcopy patterns
+- paths: apps/ai-gateway/gateway/cascade.py, apps/ai-gateway/gateway/guardrails.py, apps/web/src/app/pilot/page.tsx, apps/web/src/components/sso-button.tsx, apps/web/src/components/audit-trail.tsx
+- summary: Reusable message rules: say what happened and what still works ('your question wasn't lost'), say what is not wrong ('your key is fine'), blocked actions offer a next step (tutor fallback asks the student to try step one), stubs explain state (SSO popover), empty states say how to fill them, AI involvement always labelled, safety information (helplines) always on screen.
+- interface: constants ABSTENTION_PREFIX/OFFER, RATE_LIMIT_MESSAGE, DEGRADED_MESSAGE, KILLED_MESSAGE, TUTOR_FALLBACK, GENERIC_FALLBACK; web inline strings
+- external: 
+- parameterise: Move into a catalogue keyed by message id with locale variants and a lint that every error path has a message.
+- evidence: Guardrail tests assert fallbacks; PRD rule 'never a blank screen'.
+
 ## clinicos / readiness-scorecard-quiz  [experience]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Readiness scorecard quiz (lead magnet)
 - paths: frontend/src/pages/marketing/LandingPage.jsx, frontend/src/pages/marketing/ABDMScorecardPage.jsx
@@ -676,3 +757,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Pure function with tests, config for discounts and reach, currency formatting from Intl.
 - evidence: Reach multipliers (28000, 4800 per city) are hard-coded guesses.
+
+## dd / cta-kicker-copy-conventions  [experience]  reuse=2 maturity=2 coupling=medium effort=S
+- name: Event-site copy conventions (uppercase CTAs, category kickers, metric shorthand)
+- paths: index.html (visible copy), exhibitors.html (visible copy), data/exhibitors_master_directory.md
+- summary: Sentence-case body copy, UPPERCASE headings and CTAs ('VIEW ALL TALKS', 'READ ALL ARTICLES', 'SUBSCRIBE ON YOUTUBE'), kicker = series name ('DD TALKS', 'SPECIAL EXHIBITIONS'), meta = 'YEAR, SERIES' ('2025, DD Talks'), metrics as 'NN+' ('15K+ Visitors', '204+ Exhibitors ->'), tagline 'Design for the People. Powered by the Community.', date 'September 18-19-20, 2026'. No exclamation marks anywhere in the visible copy.
+- interface: Copy deck
+- external: 
+- parameterise: Copy tokens file with voice rules, CTA verb list and date/number formatters.
+- evidence: Counted from the rendered DOM text. Directory page uses a different register ('Telemetry Counters', 'Verified On-Ground Layout Database', 'Headline Anchors') and a different date format ('Sept 18-20, 2026').

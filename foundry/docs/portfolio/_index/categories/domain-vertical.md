@@ -1,4 +1,4 @@
-# domain-vertical  (100 modules in 16 repos)
+# domain-vertical  (116 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -10,6 +10,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: zod, env: MANCH_RULESET_SIGNING_KEY, fast-check (tests)
 - parameterise: The pattern (pure engine, versioned data, signature on load, golden publish gate, trace) is reusable for any rules domain
 - evidence: 538 golden cases plus purity and determinism snapshot tests, properties.test.ts, rulesets.test.ts
+
+## cc / crm-sales-pipeline  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: CRM sales pipeline (kanban/table/cards)
+- paths: agencyos/src/app/(dashboard)/crm/page.tsx, agencyos/src/app/api/crm-leads/route.ts, agencyos/prisma/schema.prisma
+- summary: CRMLead model (company, contact, source, stage PROSPECT..WON/LOST, value, probability, nextFollowUp, assignedTo) with full CRUD API, kanban/table/card views, search + stage filter, and pipeline metrics (active leads, pipeline value, weighted pipeline = value x probability, won value).
+- interface: GET/POST/PATCH/DELETE /api/crm-leads (?stage, ?source, ?id); stageOrder[], stageConfig; metrics reducers in page
+- external: @prisma/client
+- parameterise: Stage list + default probability per stage (PRD: 20/30/50/60/75/100/0) as config; owner = User FK; activity log; multi-tenant; unauthenticated API must be protected
+- evidence: DB-backed CRUD in a deployed app; stage drag not persisted; no tests
 
 ## clinicos / inventory-stock-ledger  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Inventory stock ledger
@@ -245,14 +254,14 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: States and guards; the explicit transition table is the reusable idea.
 - evidence: 25 test files and 303 cases in src/modules/membership; only stateMachine, enrolment and grouping were read in depth.
 
-## gmblr / odds-and-place-probability-math  [platform]  reuse=2 maturity=5 coupling=low effort=S
-- name: Odds-to-probability and Plackett-Luce place-probability primitives
-- paths: engine/probability.py, engine/tests/test_probability.py
-- summary: Stable softmax and log-softmax; overround; three margin-removal baselines for a complete same-time book (proportional, power via bisection, Shin with insider fraction); exact Plackett-Luce top-K marginals by direct summation (Harville) with Lo-Bacon-Shone discounts; log-linear pooling (Benter) and ensemble sensitivity; strict input validation (booleans and non-finite rejected, odds must exceed 1). Pure stdlib and deterministic. Does not model ties, voids or pace.
-- interface: softmax, log_softmax, market_baseline, power_baseline, shin_baseline, shin_insider_fraction, overround, top_k_marginals, discounted_top_k_marginals, log_linear_pool, sensitivity, distribution.
-- external: none
-- parameterise: None needed; wrap for any sports or ranking app.
-- evidence: 36 tests with enumerated examples; served in production-style API for place chances; validated on 538 real races.
+## edubuddy / household-person-enrolment-model  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Household (family) graph with persons and per-period enrolments
+- paths: src/db/schema/core.ts, src/server/students/queries.ts
+- summary: families as the account object, persons (student, guardian, staff) separate from per-year enrolments, family_members with relation and account-holder flags, plus read models familyGraph, sectionRoster, schoolHeadcount, classStrength and apaarCoverage.
+- interface: tables families, persons, family_members, enrolments, staff; familyGraph, sectionRoster, schoolHeadcount, classStrength, apaarCoverage.
+- external: 
+- parameterise: Generic household and participation-per-period pattern; add tenant scoping to the queries.
+- evidence: Used by the seed, fixtures and dashboard. familyGraph takes a bare id with no tenant or permission check.
 
 ## getfit / lead-crm-followups  [platform]  reuse=3 maturity=3 coupling=high effort=M
 - name: Enquiries, leads and follow-up tasks
@@ -425,14 +434,32 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Heavily domain-bound.
 - evidence: 9 test files and 119 cases in src/modules/finance.
 
+## gmblr / odds-and-place-probability-math  [platform]  reuse=2 maturity=4 coupling=low effort=S
+- name: Odds margin removal and Plackett-Luce place marginals (stdlib)
+- paths: engine/probability.py, engine/tests/test_probability.py
+- summary: Stable softmax/log-softmax, proportional, power and Shin (Jullien-Salanie closed form) overround removal, Harville/Lo-Bacon-Shone top-K marginals, log-linear pooling and ensemble sensitivity, all with strict input validation and explicit 'not a validated model' docstrings.
+- interface: softmax, log_softmax, market_baseline, power_baseline, shin_baseline, shin_insider_fraction, overround, top_k_marginals(win, k<=3), discounted_top_k_marginals, log_linear_pool, sensitivity
+- external: stdlib only
+- parameterise: Only useful to odds/betting or choice-model apps; keep as a stdlib math module.
+- evidence: 36 tests with enumerated examples; used by the API board, book archiving and walk-forward; Harville place chances kept after fitted discounts underperformed.
+
 ## gmblr / quote-eligibility-gate  [platform]  reuse=2 maturity=4 coupling=high effort=S
-- name: State-version and freshness eligibility gate returning reason codes
-- paths: src/domain.ts (eligibility, activeRace, Quote, RaceContext), src/domain.test.ts
-- summary: eligibility(quote, context) returns null or one stable reason code: OFFLINE, WRONG_RACE, RACE_STARTED, STATUS_UNCONFIRMED, FIELD_CHANGED, RUNNER_WITHDRAWN, QUOTE_UNCONFIRMED, CAPTURE_TIME_INVALID, QUOTE_STALE (60 s within 5 minutes of the start, else 180 s), PLACE_TERMS_UNKNOWN. Order of checks is the policy. Pattern for any 'is this action still valid for the current versioned state' gate.
-- interface: eligibility(q: Quote, c: RaceContext): string / null
+- name: Reason-coded eligibility gate with TTL (stale/wrong-race/offline quote rejection)
+- paths: src/domain.ts, src/domain.test.ts
+- summary: A pure function returns the first blocking reason (OFFLINE, WRONG_RACE, RACE_STARTED, STATUS_UNCONFIRMED, FIELD_CHANGED, RUNNER_WITHDRAWN, QUOTE_UNCONFIRMED, CAPTURE_TIME_INVALID, QUOTE_STALE, PLACE_TERMS_UNKNOWN) or null, with a TTL of 60 s within 5 minutes of the start and 180 s otherwise, mirroring the API's version checks.
+- interface: eligibility(quote, context): string / null; activeRace(races)
 - external: none
-- parameterise: Domain-neutral names; make TTL rules and check order data.
-- evidence: src/domain.test.ts (11 tests) covers wrong-race, changed-field, stale, unconfirmed, withdrawn and offline cases.
+- parameterise: Generalise to a configurable ordered rule list producing reason codes; reusable for any time-sensitive quote, offer or reservation.
+- evidence: Covered by 11 Vitest cases with boundary tests; used only by the demo's practice flow.
+
+## gmblr / race-card-composite-runner-list  [experience]  reuse=2 maturity=4 coupling=high effort=L
+- name: Race card composite with responsive runner rows
+- paths: src/ResearchView.tsx:1258-1794, src/research.css:561-608, src/research.css:786-809, src/research.css:1282-1305
+- summary: 540-line composite: heading + actions, speech status, overdue/no-result notes, forecast note, place-terms select, runner labels row, runner list with chance columns (win/place, 'N in 100', market restatement), per-runner details and history, quote check, evidence dl, footer. Layout trick: on phones/landscape the numeric columns drop under the name so long names keep the row width.
+- interface: <RaceCard race forecast book observedAt connection expert .../>
+- external: 
+- parameterise: Not for reuse as-is; harvest the responsive 'name + metric columns' row and the evidence/footer slots.
+- evidence: Core desk component; most tested surface in verify-research.mjs (1,490 lines).
 
 ## harness / world-isometric-city  [experience]  reuse=2 maturity=4 coupling=high effort=L
 - name: Pixi.js procedural isometric city
@@ -497,6 +524,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Heavy; reuse the offline-queue and verdict ideas.
 - evidence: Logic modules lib/door-queue.ts, door-roster.ts, door-result.ts are pure and covered by scripts/test-door-logic.ts; scripts/test-checkin-flow.ts, test-door-phone.ts and test-door-shift.ts exist.
 
+## cc / content-calendar-planner  [platform]  reuse=3 maturity=2 coupling=high effort=L
+- name: Social content calendar planner
+- paths: agencyos/src/app/(dashboard)/calendar/page.tsx, agencyos/src/components/calendar/post-editor.tsx, agencyos/src/app/api/calendars/route.ts, agencyos/src/lib/store.ts, agencyos/prisma/schema.prisma
+- summary: Monthly calendar per client: Google-Sheet-style list view with inline editing, month grid with click-to-add, post editor modal (type, platform, concept suggestions, photo copy, caption, hashtags, media files, status), share-calendar modal, and the approval workflow. Prisma models SocialMediaCalendar/CalendarPost exist but are unused.
+- interface: CalendarPost {id,date,day,type,platform,concept,photoCopy,description,hashtags,status,clientId,mediaFiles?}; PostEditorModal {isOpen,onClose,post,onSave,isNew}
+- external: lucide-react, components/ui/modal
+- parameterise: Use the Prisma models; platform list from config; posting adapter (see social-publishing-integration-research); month/year from today instead of constants
+- evidence: UI-complete on mock data; /api/calendars is an in-memory array; no DB calls for calendars/posts anywhere
+
+## cc / retainer-quota-tracker  [platform]  reuse=3 maturity=2 coupling=high effort=M
+- name: Retainer quota vs delivered tracker (with contract terms)
+- paths: agencyos/prisma/schema.prisma, agencyos/src/app/api/retainers/route.ts, agencyos/src/app/(dashboard)/retainers/page.tsx, agencyos/src/lib/utils.ts, agencyos/src/lib/store.ts
+- summary: RetainerMonth (unique per client+month+year) holds quotas vs delivered per deliverable type (posts, stories, reels, shoots, ad campaigns), five team-role FKs, ad budget/spent, invoice status (NOT_SENT/SENT/PAID/OVERDUE); Contract holds monthly fee, GST, auto-renewal, hike %, notice days and ownership terms. Progress = round(delivered/quota*100); at-risk below 40% (retainers page) and health bands excellent >=85, at_risk <60 (analytics API).
+- interface: GET/POST/PATCH /api/retainers (?clientId ?month ?year ?status); calculateProgress(delivered, quota); calculateRetainerDeliverables(posts, clientId, month, year)
+- external: @prisma/client
+- parameterise: Generalise to 'entitlement period' (subject, period, quota lines JSON, delivered counters, billing status); thresholds from config; derive delivered from published items instead of manual counters
+- evidence: API is DB-backed but the retainers page uses mockRetainers and never fetches; only the dashboard reads /api/retainers
+
 ## clinicos / rule-based-clinical-safety-engine  [platform]  reuse=2 maturity=3 coupling=high effort=M
 - name: Rule-based safety check pattern
 - paths: backend/src/routes/ai.js, backend/src/services/encounters.js
@@ -541,6 +586,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: lucide-react
 - parameterise: Replace the catalogue for another vertical; keep the id-to-icon map shape.
 - evidence: Imported by four unit tests (guest-stay-directory, host-input-property, properties-new-body, public-booking-rules).
+
+## dd / floor-plan-viewer  [experience]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Floor plan viewer (hall tabs, title, full-size link)
+- paths: exhibitors.html:279-306, exhibitors.html:347-352 (mapDetails), exhibitors.html:718-733, assets/images/floorplans/*.png
+- summary: Header card with four rust/neutral tab buttons (Hall A-D) and a framed viewer: title in Uncut Sans, gold mono 'View Full High-Res' link, image container max-h-[750px] overflow-auto on #0E0E0E with the PNG (1024x576; Hall D 576x1024 portrait).
+- interface: mapDetails object; data-map attribute
+- external: 
+- parameterise: PlanViewer({plans:[{id,image}], hotspots}) with SVG overlay and search linkage.
+- evidence: Screenshot 04. Plans are photographs of printed boards, not vector or interactive: no stall hotspots, no search-to-map highlight, labelled 'High-Res' although 1024px. The initial 'View Full High-Res' href is /designdemocracy/assets/images/..., which the vercel.json rewrite maps to /assets/ (destina…
+
+## expenseflow / multi-step-approval-workflow  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Role-based multi-step approval workflow (submit, approve or reject with reason, pay with reference)
+- paths: tools/expense_crud.py, bot/handlers/callback_handler.py, app.py
+- summary: Status machine submitted -> approved -> paid and submitted -> rejected, driven from inline buttons or REST, with typed rejection reasons and payment references captured through a per-user awaiting state and a notification at every step.
+- interface: create_expense, get_expense, update_expense_photo, approve_expense(id, approved_by), reject_expense(id, reason), mark_paid(id, paid_by, ref), list_expenses(status, employee_telegram_id, limit), get_summary_stats; callbacks approve/id, reject/id, paid/id; REST approve, reject, mark-paid. expense_crud.py lines 30-140; callback_handler.py lines 25-147; app.py lines 346-447.
+- external: sqlite3, env: DATABASE_PATH
+- parameterise: Declarative transition table (state, action, roles, side effects); one transition() used by bot and API; actor ids not names; audit_events table; real resubmission; configurable categories and currency.
+- evidence: Live flow; bot callbacks enforce status guards but REST routes do not; actor names are display strings and REST takes actor_name from the request body; resubmission is advertised but unimplemented (reject_expense has resubmission_count+0).
 
 ## getfit / leakage-reconciliation  [platform]  reuse=2 maturity=3 coupling=high effort=M
 - name: Revenue leakage ledger (billed vs entered)
@@ -615,13 +678,31 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: 
 
 ## gmblr / as-of-feature-builder-no-leakage  [platform]  reuse=2 maturity=3 coupling=high effort=M
-- name: As-of feature builder (strictly earlier days only)
+- name: As-of (strictly earlier day) feature builder
 - paths: engine/features.py, engine/tests/test_features.py
-- summary: as_of_features(races) sorts by local race day and describes every race of day D from state built only from days before D, updating state after the whole day is described. 13 features (weight, draw, rating, age relative to field, sex, no-form flag, recent form, runs, last-win, days since run, smoothed jockey and trainer win rates, first-time blinkers). The leakage-safe batch-per-day pattern is the reusable idea; the feature list is racing-specific.
-- interface: as_of_features(Iterable[RaceRecord]) -> list[(RaceRecord, features)]; FEATURE_NAMES; Starter, RaceRecord dataclasses.
-- external: none
-- parameterise: Generalise the entity/day keys and feature registry; keep the day-batch update order.
-- evidence: 6 tests in test_features.py; a separate test pins that the publisher and the walk-forward produce identical probabilities; reviewers tested truncation-based leakage on the backtest harness.
+- summary: Builds per-runner features for a day only from races on strictly earlier days (state updated after the whole day is described), with declared-field vs starters handling so a prospective forecast and a walk-forward score are identical, shrunk jockey/trainer win rates and relative weight/draw/rating/age.
+- interface: as_of_features(races, ...); FEATURE_NAMES; Starter, RaceRecord(declared(), scorable, winner)
+- external: stdlib only
+- parameterise: Keep the day-grouped as-of pattern and 'declared()' view; replace feature definitions per domain.
+- evidence: 6 tests, a pinned equality test between publisher and walk-forward probabilities; backtest reviewers recomputed forecasts from data truncated before the day.
+
+## gmblr / race-result-and-form-displays  [experience]  reuse=2 maturity=3 coupling=high effort=M
+- name: Result list, form-run timeline and form chips
+- paths: src/ResearchView.tsx:678-762, src/research.css:839-898, src/styles.css:1202-1279
+- summary: Ordered result block (position column + horse column, notes for withdrawn/no placing/start not recorded, provisional vs official label), last-five-runs timeline tiles with ordinal suffix and winner tint, and 32x34 form chips. Domain-specific but the pattern (rank list with exceptions and a status badge) generalises to leaderboards.
+- interface: <ResultBlock race/>, .form-timeline, .form-chips
+- external: 
+- parameterise: Generalise to <RankedResultList rows status note/>.
+- evidence: src/research.test.ts asserts winner wording including the dead-heat case (winnerText, ~line 1071); layout verified by the desk browser suite.
+
+## gmblr / quote-check-calculator-ui  [experience]  reuse=2 maturity=3 coupling=high effort=M
+- name: Price-to-chance quote calculator form
+- paths: src/ResearchView.tsx:1644-1750, src/App.tsx:1244-1391, src/research.css:609-656, src/domain.ts:49-78
+- summary: Form of runner/market/notation/price inputs that derives decimal price, implied chance and exact return per 100 with graceful 'could not be read' messages (aria-invalid + described-by) and a standing 'this is not a recommendation' footnote. A template for any unit-converter or what-if calculator panel.
+- interface: .research-quote, .research-quote-form, .research-quote-result
+- external: 
+- parameterise: Generic <CalculatorPanel inputs outputs disclaimer/>.
+- evidence: domain.test.ts and research.test.ts assert parsing and edge cases.
 
 ## harness / night-shift-report-overlay  [experience]  reuse=2 maturity=3 coupling=high effort=S
 - name: Night Shift completion overlay
@@ -779,11 +860,47 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 ## vep / erp-registrar-vertical  [platform]  reuse=2 maturity=3 coupling=high effort=L
 - name: First-party registrar/ERP vertical (admissions, fees, library, hostel, payroll, exams)
 - paths: apps/api/src/modules/erp/service.ts, apps/api/src/modules/erp/internal-adapter.ts, apps/api/src/modules/erp/student-record.ts, packages/db/src/schema/erp.ts, packages/db/migrations/0003_erp.sql, packages/db/migrations/0004_erp_full.sql, apps/api/test/erp.test.ts, apps/api/test/erp-record.test.ts, apps/web/src/components/erp-kit.tsx
-- summary: 27 tables and about 70 routes: admissions decisions, fee ledger and receipts, certificates, timetable clash detection, payroll (12 percent PF placeholder), exams and report cards, library, hostel, transport, inventory. Reusable only for another school or college app. Latent issues: duesReport and erpOverview still use listStudents(500), moveInventory is a non-atomic read-modify-write, Karnataka PU-style grade bands and the VEP/ certificate prefix are hard-coded.
+- summary: 27 tables and 61 routes under /api/erp: admissions decisions, fee ledger and receipts, certificates, timetable clash detection, payroll (12 percent PF placeholder), exams and report cards, library, hostel, transport, inventory. Reusable only for another school or college app. Latent issues: duesReport and erpOverview still use listStudents(500), moveInventory is a non-atomic read-modify-write, Karnataka PU-style grade bands and the VEP/ certificate prefix are hard-coded.
 - interface: service functions per area under /api/erp/*; ErpAdapter port with StubErpAdapter and InternalErpAdapter
 - external: env ERP_MODE
 - parameterise: Grade bands, number formats, fee heads, payroll rules, programme enum; extract only the generic ledger and capacity patterns.
 - evidence: erp.test.ts, erp-record.test.ts, capacity.test.ts, serials.test.ts
+
+## vep / verify-credential-page  [experience]  reuse=2 maturity=3 coupling=high effort=M
+- name: Public credential verification page with sample card
+- paths: apps/web/src/app/passport/page.tsx, apps/web/src/app/verify/[id]/route.ts
+- summary: Split hero with a sample passport card, verify form (min-h-12), sample-credential shortcut, result panel (emerald 'Authentic' banner, holder/issuer/issued dl, endorsed skills with level pill and artifact count, 'what this proves / does not contain' note) and failure message mapping reason codes to plain language.
+- interface: verifyId(id) -> GET /verify/:id => {valid, reason, issuedAt, vc}
+- external: lucide-react
+- parameterise: Generalise as a <VerificationResult> for receipts, certificates, licences.
+- evidence: Signed credential flow covered by API tests (platform lens).
+
+## cc / shoot-production-workflow  [platform]  reuse=2 maturity=2 coupling=high effort=M
+- name: Photo/video shoot production workflow
+- paths: agencyos/src/app/(dashboard)/shoots/page.tsx, agencyos/src/app/api/shoots/route.ts, agencyos/prisma/schema.prisma, docs/sops/04-shoot-planning-execution.md
+- summary: 7-stage workflow REQUESTED -> APPROVED -> SCHEDULED -> SHOT -> EDITING -> POSTED -> PORTFOLIO with kanban + month calendar views, schedule/mark-shot/details modals, checklist (JSON) with progress, equipment/props/team JSON arrays, deliverables (photos, reels) and drive link.
+- interface: GET/POST/PATCH /api/shoots (PATCH {shootId, status/checklistIndex+completed/...})
+- external: @prisma/client
+- parameterise: Stage list as config (any production pipeline), checklist templates, asset storage link
+- evidence: DB-backed list/PATCH; the stage vocabulary is not stored faithfully (see kanban gotchas)
+
+## cc / ads-campaign-lead-tracker  [platform]  reuse=2 maturity=2 coupling=high effort=M
+- name: Ad campaign and lead tracker
+- paths: agencyos/src/app/(dashboard)/ads/page.tsx, agencyos/src/app/api/campaigns/route.ts, agencyos/src/app/api/leads/route.ts, agencyos/prisma/schema.prisma
+- summary: Campaign (platform, objective, budget/spent, reach, impressions, clicks, conversions, ctr, costPerResult, conversionRate) and Lead (source, status NEW..WON/LOST, value, campaign link) models with list APIs, totals cards and per-client lead grouping for sharing to chat.
+- interface: GET/POST /api/campaigns, GET/POST /api/leads (?clientId ?campaignId ?status)
+- external: @prisma/client
+- parameterise: Ad-platform API sync (Meta/Google/LinkedIn) instead of manual metric entry; derive ctr/cpr/conversionRate from raw counts
+- evidence: Read paths DB-backed; ads page performs no writes (no POST/PATCH fetch in ads/page.tsx); APIs unauthenticated
+
+## cc / agency-domain-schema  [platform]  reuse=2 maturity=2 coupling=high effort=M
+- name: Agency operations domain schema
+- paths: agencyos/prisma/schema.prisma, agencyos/prisma/setup.sql, agencyos/prisma/seed.ts
+- summary: The 16-model Prisma schema: User(+Auth.js tables), Client, Contract, RetainerMonth, SocialMediaCalendar, CalendarPost, Shoot, Task, Campaign, Lead, CRMLead, ChatChannel, ChatMessage, with relations, cascade rules and uniques.
+- interface: prisma/schema.prisma (553 lines)
+- external: env: DATABASE_URL
+- parameterise: Strip to a generic core (User, Organization, Client/Account, Task, Lead) with tenant id; replace JSON strings with Json
+- evidence: Generates and pushes cleanly; 5 of 16 models never queried
 
 ## clinicos / rx-language-switcher  [experience]  reuse=2 maturity=2 coupling=high effort=M
 - name: Prescription language switcher (regional translation UI)
@@ -794,23 +911,41 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Shared language registry (code, label, script, font) feeding both screens and a real i18n layer.
 - evidence: Language lists read in both files; REGIONAL_INSTRUCTION_DICT in backend/src/routes/ai.js is context only.
 
+## edubuddy / hardship-case-workflow  [platform]  reuse=2 maturity=2 coupling=high effort=M
+- name: Compassionate collections: hardship cases and gated defaulter export
+- paths: src/server/ledger/hardship.ts, src/db/schema/fees.ts
+- summary: openHardshipCase pauses penalties and routes a family to a human, offerRelief records a plan, exportDefaulterList is permission-gated, role-checked and audited. The reusable idea is dunning that pauses penalties and gates the who-owes export.
+- interface: openHardshipCase, offerRelief, exportDefaulterList({schoolId, academicYearId, session}), familiesWithOpenHardship; table hardship_cases.
+- external: 
+- parameterise: Domain-specific; extract only the pause-and-route pattern.
+- evidence: No tests for these functions. openHardshipCase audits outside the transaction with a null actor; offerRelief audits with an empty schoolId; exportDefaulterList duplicates a hard-coded role check.
+
+## edubuddy / k12-school-domain-schema  [platform]  reuse=2 maturity=2 coupling=high effort=L
+- name: K-12 domain schema (admissions, academics, safety, compliance, intelligence)
+- paths: src/db/schema/admissions.ts, src/db/schema/academics.ts, src/db/schema/safety.ts, src/db/schema/compliance.ts, src/db/schema/intelligence.ts, drizzle/0000_nervous_jane_foster.sql
+- summary: About 100 tables for admissions pipeline and RTE lottery, attendance, timetable, exams and marks with revisions, transport and child safety, compliance and intelligence. Only the fee tables have logic behind them.
+- interface: Drizzle table exports via src/db/schema/index.ts.
+- external: 
+- parameterise: Start point for any school or education product; domain-specific.
+- evidence: Single generated migration with 143 tables, 236 indexes, 59 foreign keys, no CHECK, trigger or RLS. Seeded for core and fees only.
+
 ## gmblr / mysore-race-club-adapters  [platform]  reuse=1 maturity=4 coupling=high effort=L
-- name: Mysore Race Club page and release-file adapters (parse-or-refuse)
-- paths: scripts/fetch_mysore.py, scripts/mrc_release.py, scripts/resolve_starts.py, scripts/history_carry.py, api/tests/test_fetch_mysore.py, api/tests/test_mrc_release.py, api/tests/test_resolve_starts.py, docs/runbooks/mysore-race-club.md, docs/research/no-api-data-sources.md
-- summary: Regex/HTML parsers for card and result pages (mixed markup eras), a parser for the club's three plain-text release layouts, programme start-time and identity extraction, closing-price alignment, and an unrecorded-start resolver. The reusable ideas: never repair (irregular input goes to a per-record problems list or stops the build), cross-check alignment exactly before using a second source, keep only the evidence lines actually used plus the whole file's sha256, rebuild offline from cache, derive ids from published names with the original kept as alias. Everything else is Mysuru-specific and…
-- interface: python scripts/fetch_mysore.py DATE --authorisation REF [--programme] [--times] [--offline] [--out]; python scripts/mrc_release.py FILE; python scripts/resolve_starts.py --results DIR --history DIR [--api URL].
-- external: stdlib urllib/re/html, target site mysoreraceclub.com (operator-attested permission)
-- parameterise: Use as a worked example for building another adapter; do not reuse the parsers.
-- evidence: test_fetch_mysore.py (47), test_mrc_release.py (58), test_resolve_starts.py (10) with fictional fixtures mirroring markup; no club content is stored in the repository; run on 76 real race days.
+- name: Mysore Race Club card, result, programme and results-text adapters
+- paths: scripts/fetch_mysore.py, scripts/mrc_release.py, scripts/resolve_starts.py, scripts/history_carry.py, api/tests/test_mrc_release.py, api/tests/test_resolve_starts.py
+- summary: Parsers that turn the club's HTML pages and three layouts of official text files into meeting JSON (card, placings, times, identity, closing odds), refusing to guess: anything irregular is recorded under 'problems' or fails the build, unrecorded starts are resolved only from exactly aligned official files, and resolved versions carry forward across rebuilds.
+- interface: python scripts/fetch_mysore.py DATE --authorisation REF [--programme] [--times ...]; scripts/mrc_release.py FILE; scripts/resolve_starts.py --results DIR --history DIR
+- external: stdlib re, html, urllib
+- parameterise: Only the 'refuse, record problems, never repair; strict alignment before trusting a second source' pattern generalises; the parsers are bound to one site's markup.
+- evidence: 58 + 47 + 10 tests with fictional fixtures; run on 76 real race days (538 races); every runner identity re-read from kept lines.
 
 ## gmblr / race-day-operator-workflow  [platform]  reuse=1 maturity=4 coupling=high effort=L
-- name: Race-day operator CLIs (card + forecasts before, results after, book keying)
+- name: Race-day operator workflow (before/after commands, book keying, forecast publishing)
 - paths: scripts/race_day.py, scripts/key_book.py, scripts/publish_forecasts.py, api/tests/test_race_day.py, api/tests/test_key_book.py, api/tests/test_publish_forecasts.py, docs/runbooks/prospective-forecasts.md
-- summary: Composes the adapter, importer and publisher into two re-runnable commands per race day plus an interactive keying tool: key_book.py prompts per runner, accepts 5/2, 11-4, evens or a decimal with a point (a bare integer is refused as ambiguous), shows overround and implied chances, flags underround books, warns when the race time has passed and posts only after confirmation. Exit codes follow the importer contract; every step has a dry-run and injected get/post/clock/ask functions for tests.
-- interface: race_day.py before/after DATE --history DIR [--programme] [--times] [--api URL] [--dry-run]; key_book.py --race ID --bookmaker NAME [--prices] [--source] [--yes].
-- external: env OPERATOR_TOKEN
-- parameterise: Pattern only: preview, explicit confirmation, time-window guard, injected IO.
-- evidence: test_race_day.py (14), test_key_book.py (9), test_publish_forecasts.py (17); never run against a live race day (documented as 0 prospective races).
+- summary: Two commands run a race day (before: fetch card, import, publish immutable forecasts for races still to run, list books to key; after: results, history, scorecard, evidence), plus an interactive odds-keying CLI that parses fractional/decimal prices, shows overround and Shin chances, and posts only on confirmation and only before the off.
+- interface: race_day.py before/after DATE --history DIR --authorisation REF --api URL [--programme/--times] [--dry-run]; key_book.py --race ID --bookmaker NAME [--prices ...]; publish_forecasts.py --history DIR --meeting FILE
+- external: stdlib argparse, urllib, env: OPERATOR_TOKEN
+- parameterise: Domain-bound; reusable ideas are the dry-run flag, confirm-before-post, exit-code convention and 'refuse anything not prospective'.
+- evidence: 14 + 9 + 17 tests; runbook with failure semantics; rehearsed by replaying 73 cached days; no live meeting yet.
 
 ## legalflow / case-hearing-tracker-domain  [platform]  reuse=2 maturity=2 coupling=high effort=L
 - name: Case / hearing / lawyer-assignment tracker (legal domain)
@@ -901,3 +1036,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: SUREPASS_API_KEY, services: Surepass, services.ecourts.gov.in
 - parameterise: Only useful for Indian court products; generalise as an 'ID lookup provider' plugin of external-source-sync-engine.
 - evidence: No keys, no recorded successful run; no tests.
+
+## vep / explainer-svg-diagrams  [experience]  reuse=1 maturity=2 coupling=high effort=S
+- name: Hand-written explainer SVG diagrams for tutor answers
+- paths: apps/web/public/diagrams/goodwill-flow.svg, apps/web/public/diagrams/wdv-vs-slm.svg, apps/web/public/diagrams/cashflow-buckets.svg
+- summary: Three 640-wide inline-style SVGs (formula flow, two-line chart, bucket diagram) attached to verified answers through markdown image syntax; still in the old indigo palette (#4f46e5 / #eef2ff) with stone greys and dataviz blue/green (#2a78d6, #008300).
+- interface: ![alt](/diagrams/x.svg) inside answer markdown
+- external: 
+- parameterise: Generate diagrams from tokens so they follow the brand; accessibility titles/desc are missing.
+- evidence: Referenced by seeded library answers (platform lens).

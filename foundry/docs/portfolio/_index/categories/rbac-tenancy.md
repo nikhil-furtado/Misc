@@ -1,4 +1,4 @@
-# rbac-tenancy  (24 modules in 12 repos)
+# rbac-tenancy  (28 modules in 15 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -182,6 +182,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Remove clinic-specific tenant columns, centralise plan names, add RLS with a session tenant setting, keep demo data out of migrations.
 - evidence: 42 migrations in production; no RLS despite docstring claim; CHECK enums drifted from code.
 
+## expenseflow / bearer-session-rbac  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Bearer session authentication with role-gated routes
+- paths: app.py, dashboard/index.html
+- summary: _authenticate_request(request, required_roles) validates an Authorization: Bearer token against a sessions table with expiry, returns telegram_id and role, raises 401 or 403, and employee routes are row-scoped to the caller; the browser wraps fetch in authFetch with auto-logout on 401.
+- interface: _authenticate_request(request, required_roles=None) -> {telegram_id, role}; per-route role lists; authFetch(url, options). app.py lines 93-118, 323-342; dashboard lines 925-936.
+- external: fastapi, sqlite3, env: DATABASE_PATH
+- parameterise: Make it a FastAPI Depends(require_roles(...)) so a route cannot forget it; load role from users per request or revoke sessions on role change; Postgres or Redis session store; move expiry compare into SQL; HttpOnly cookie option.
+- evidence: Applied to all data routes except receipts; no tests; role is a snapshot at login so changes lag up to 24 h; open-sheet skips expiry.
+
 ## nitksaa / rbac-matrix-and-users-panel  [experience]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Role matrix derived from can()
 - paths: src/app/(app)/users/roles/page.tsx, src/app/(app)/users/users-panel.tsx, src/app/(app)/users/users-tabs.tsx, src/app/(app)/users/layout.tsx
@@ -191,6 +200,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: 
 - evidence: 
 
+## edubuddy / rbac-permission-matrix  [platform]  reuse=5 maturity=2 coupling=medium effort=M
+- name: Role and permission matrix with field masks and agent ceiling
+- paths: src/server/rbac/index.ts
+- summary: 25 roles mapped to domain.action permission strings with wildcards; can() evaluates override-deny, then an AI-agent forbidden list, then override-grant, then role set; sensitive field classes are ordinary permissions; maskRecord nulls masked keys; MFA-required role list.
+- interface: ROLES, ROLE_PERMISSIONS, can(session, perm), requirePermission (throws AccessDeniedError), canReadField, maskRecord, visibleSchoolIds, isClassroomFacingRole, roleLabel, MFA_REQUIRED_ROLES, SENSITIVE_FIELDS, AGENT_FORBIDDEN_PERMISSIONS, types Session/Role/Permission.
+- external: 
+- parameterise: Turn the hard-coded tables into createRbac({roles, permissions, sensitiveFields, agentForbidden}); keep wildcard matching, deny-beats-grant, agent ceiling and explicit-null masking as the kernel. Gotchas: group_admin has ['*'] and bypasses field classes; accountant fees.* matches fees.waive and fees.refund; roles stored as free varchar(48) cast to Role with no runtime check.
+- evidence: Used by the app shell nav filter, the fees and reconciliation pages and exportDefaulterList. No RBAC tests exist (CLAUDE.md claims a permission fuzz; it is absent). visibleSchoolIds and maskRecord are never called.
+
+## cc / client-side-rbac-permission-gate  [platform]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Role -> permission map with React gates
+- paths: agencyos/src/lib/auth-context.tsx, agencyos/src/app/(dashboard)/settings/page.tsx, agencyos/src/app/(dashboard)/retainers/page.tsx
+- summary: Static ROLE_PERMISSIONS matrix (ADMIN, MANAGER, TEAM_MEMBER, CLIENT x 8 permissions such as viewFinancials, manageTeam, exportData) exposed through AuthProvider/useAuth (hasPermission, isAdmin, isManager) and the <PermissionGate> and <AdminOnly> components; used to hide financial data and admin tabs.
+- interface: type UserRole = 'ADMIN'/'MANAGER'/'TEAM_MEMBER'/'CLIENT'; ROLE_PERMISSIONS[role][permission]; useAuth(): {user,isLoading,hasPermission(p),isAdmin,isManager}; <PermissionGate permission fallback>; <AdminOnly fallback>
+- external: next-auth/react useSession
+- parameterise: Move the matrix to a shared typed module imported by BOTH client gates and a server `requirePermission(session, p)` used in every route handler; fail closed when role is missing; permission names from app config; add tenant scoping
+- evidence: Used on settings (admin tabs), retainers (financial columns); WORK_LOG item 17 marks it done; enforcement is UI-only
+
 ## clinicos / plans-quotas-subscription-model  [platform]  reuse=4 maturity=2 coupling=medium effort=M
 - name: Plans, quotas and subscription model
 - paths: backend/migrations/002_tenants_users.sql, backend/migrations/042_superadmin_quotas_and_broadcast.sql, backend/src/routes/superadmin.js
@@ -199,6 +226,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Single plan catalogue used by DB, API and MRR maths; add metering counters and enforcement middleware.
 - evidence: Enum mismatch and missing enforcement verified by reading; no tests.
+
+## edubuddy / hierarchical-tenancy-model  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Group, school, academic-year tenancy hierarchy
+- paths: src/db/schema/core.ts, src/server/session.ts, src/server/rbac/index.ts
+- summary: groups -> schools -> academic_years -> classes -> sections with school_id on nearly every table, group-scoped roles via user_roles.school_id = null, per-school config json, and a rule that every query is filtered by the session's schoolId and by academicYearId.
+- interface: tables groups, schools, academic_years (lockedAt), user_roles (overrides json); getGroupSchoolIds, getActiveSchool, visibleSchoolIds (unused).
+- external: 
+- parameterise: Generic org -> site -> period; add Postgres RLS with a per-request tenant setting. Gaps: familyGraph(familyId) and schoolHeadcount take bare ids; reconciliationStatus webhook counts are not school-scoped; getActiveSchool picks an arbitrary first school for group roles; locked years are not enforced in code.
+- evidence: Fixtures create isolated tenants per test. The promised tenancy fuzz test does not exist. No RLS, CHECK or trigger in the migration (grep confirmed).
 
 ## harness / workspace-scoped-engines  [platform]  reuse=2 maturity=4 coupling=high effort=M
 - name: Two-workspace isolation (demo and local engines)

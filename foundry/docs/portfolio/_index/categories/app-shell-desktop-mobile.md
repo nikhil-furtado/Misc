@@ -1,4 +1,4 @@
-# app-shell-desktop-mobile  (50 modules in 16 repos)
+# app-shell-desktop-mobile  (65 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -39,13 +39,31 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Sidebar and rail and phone e2e cases; 638-line Sidebar.tsx. Known gaps: TopBar renders a child without a key (dev-mode React warning on every console page); QuickAdd duplicates Button classes.
 
 ## gmblr / pwa-service-worker-app-shell  [platform]  reuse=5 maturity=4 coupling=medium effort=M
-- name: Manifest-driven offline PWA service worker with atomic shell cache
-- paths: public/sw.js, public/manifest.webmanifest, src/main.tsx (registration, LoadBoundary, Suspense fallbacks), vite.config.js (build.manifest), server.mjs (__BUILD__ substitution), scripts/render-icons.mjs
-- summary: The server substitutes a hash of index.html plus the Vite manifest into __BUILD__, so each deploy installs a new worker with its own cache. Install fetches the entry chunks, CSS and first-view chunk named in /.vite/manifest.json (must set), then the page last, and only if every asset the page names is cached; any failure deletes what the attempt added and leaves the working cache alone. Remaining chunks, fonts, about page and icons fill about 5 s after the first request, one at a time, never on Save-Data. Only complete same-origin answers of the right kind are stored (HTML is never stored as …
-- interface: Constants PREFIX, FIRST_VIEW (chunk key in manifest), SLOW_MS, LATER_MS, PAGES map; events install/activate/fetch; postMessage {type:'gmblr-update', build}.
-- external: Vite build.manifest, Workbox not used (hand-written), env none; build id from server
-- parameterise: Rename cache prefix and message type, set FIRST_VIEW to the app's default route chunk, extend PAGES, add update-prompt UI, add runtime caching for read-only API if wanted.
-- evidence: verify-server.mjs part 2 drives real Chromium: warm cache, stalled origin, 502, no network, new deploy, failed deploy, failed font, 404 navigation; Lighthouse-style installability checked in Chrome (no manifest errors). Never tested on real iOS Safari or Android.
+- name: Offline-first PWA shell with safe versioned service worker
+- paths: public/sw.js, public/manifest.webmanifest, src/main.tsx, server.mjs, vite.config.js, scripts/render-icons.mjs, scripts/verify-server.mjs
+- summary: A build-versioned service worker precaches the shell named by Vite's manifest (page, entry, first view) and fetches the rest later, never stores HTML as a script, commits the page last and prunes after success, serves the cached shell when the network is slow (3 s), fails or 5xxs, never caches /api, posts a 'gmblr-update' message on new builds, plus an installable manifest, rendered icons and a load-error boundary.
+- interface: Registers /sw.js in production on load; constants FIRST_VIEW, PAGES, SLOW_MS=3000, LATER_MS=5000, PREFIX; message {type:'gmblr-update', build}
+- external: vite ^8.3.0 manifest, playwright (checks), browser Cache API/ServiceWorker
+- parameterise: Parameterise FIRST_VIEW, PAGES map, cache prefix and slow threshold; add an in-app 'new version, reload' bar; add a data-saver option.
+- evidence: Real-Chromium checks for warm cache, stalled origin, 502, offline, new deploy, failed deploy, failed font and 404 navigation; installable per Chrome audit; real iOS/Android not tested.
+
+## gmblr / safe-area-short-viewport-css  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Safe-area, dvh and landscape-phone CSS kit
+- paths: index.html:6-8, src/styles.css:170-184, src/styles.css:299-308, src/styles.css:349-365, src/styles.css:1762-1775, src/styles.css:2056-2065, src/styles.css:2310-2345, src/research.css:50-61, src/research.css:112-117, src/research.css:1080-1088, src/research.css:28-34
+- summary: viewport-fit=cover plus env(safe-area-inset-*) on every fixed or edge-hugging bar (rail, top bar, banner, bottom nav, footers), 100dvh/100svh, a max-height:520px landscape-phone profile that drops secondary notes and makes the rail scrollable, a slim bottom-nav row at max-height 480px, and overscroll-behavior containment in standalone mode.
+- interface: padding: max(Npx, env(safe-area-inset-*)); @media (max-height: 520px)
+- external: 
+- parameterise: Expose as utility classes or a mixin; make 520/480 height thresholds tokens.
+- evidence: Audit round: 'No sideways scrolling from 280 to 430 px wide, in portrait and landscape'; browser suite section 6 'Safe areas on all four sides, and landscape'.
+
+## gmblr / app-shell-rail-and-bottom-nav  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Responsive app shell: left rail to sticky bottom navigation
+- paths: src/styles.css:166-327, src/styles.css:1548-1552, src/styles.css:1597-1755, src/styles.css:1756-1812, src/styles.css:2056-2086, src/App.tsx:363-380, src/App.tsx:429-484, src/App.tsx:1732-1743
+- summary: Fixed 232px rail (195 at <=1200, 176 at <=1000) with brand lockup, tagline, 54px nav buttons (aria-current, dot marker), bottom block with research-preview note, Preferences button and profile chip; at <=760px the rail disappears, a mobile brand + settings icon appear in the top bar and a 4-item bottom nav (56px buttons, labels wrap, icons aligned) sits IN the flow (sticky, not overlaid) so no text is ever hidden behind it. Stable positions are a PRD rule.
+- interface: nav items [{id,label,icon}], aria-current, onNavigate(id)
+- external: lucide-react
+- parameterise: Config-driven <AppShell nav brand actions/>; add collapsed rail and top-nav variants; drop the fake 'GM / Preview workspace' avatar.
+- evidence: Audit lesson: bottom nav in flow; 'Model & data' Kannada label wraps to 3 lines at 280px (open item).
 
 ## harness / app-shell-grid  [experience]  reuse=5 maturity=4 coupling=medium effort=L
 - name: Responsive app shell (top bar, nav rail, quota rail, dock, ticker)
@@ -209,6 +227,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: App name, background and theme colours.
 - evidence: scripts/make-app-icons.mjs generates icons.
 
+## gmblr / shareable-url-view-state  [experience]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Shareable URL view state with safe fallback
+- paths: src/ResearchView.tsx:128-157, src/ResearchView.tsx:299-311, src/main.tsx:17-18
+- summary: Query-string view state (?view=demo, &meeting=, &race=, venue) read once, validated against the venue prefix and a 150-char limit, written back with history.replaceState only when it deviates from the followed default (so following stays clean), and a stale/mistyped link silently falls back to the current meeting.
+- interface: linked(venue) => {meeting, race}; replaceState sync effect
+- external: 
+- parameterise: Generic useUrlState(schema) hook.
+- evidence: scripts/verify-research.mjs:634-650 checks that a stale link falls back to the current meeting instead of an error; lines 687-691 check a washed-out (cancelled) meeting is worded as cancelled.
+
 ## harness / renderer-lib-routes-shortcuts-store  [platform]  reuse=4 maturity=4 coupling=medium effort=M
 - name: Renderer lib: router, shortcuts, desktop bridge, store
 - paths: src/lib/store.ts, src/lib/routes.ts, src/lib/shortcuts.ts, src/lib/desktop.ts, src/lib/api.ts, src/lib/format.ts, src/lib/theme.ts
@@ -317,6 +344,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Drive nav from a config array (label, icon, route, roles, flag, mobile:boolean), add collapsible/drawer sidebar, brand slot, tenant name slot, safe-area and dvh handling.
 - evidence: Rendered in shots/app-dashboard.jpg and app-patients.jpg via Playwright against a scratch copy; no desktop-collapse or mobile drawer; bottom nav chooses items by hard-coded names.
 
+## edubuddy / permission-filtered-app-shell  [platform]  reuse=5 maturity=3 coupling=medium effort=S
+- name: Permission-filtered navigation and role-aware app shell
+- paths: src/app/(app)/layout.tsx, src/components/layout/nav.ts, src/components/layout/shell.tsx
+- summary: NAV groups with a permission per item and PRD provenance, a server layout that filters links by can() so unusable links are never rendered, and an AppShell with sidebar, top bar, actor switcher and external surfaces. The dashboard branches on canReadField so teachers never trigger fee or risk queries.
+- interface: NAV: NavGroup[], EXTERNAL_SURFACES, AppShell, server layout calling getSession and can.
+- external: lucide-react
+- parameterise: Nav config, brand, actor switcher behind a demo flag.
+- evidence: Running three screens. Nav filtering is cosmetic; routes still need requirePermission and only the fees pages call it.
+
+## edubuddy / app-shell-sidebar-drawer  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: AppShell (fixed sidebar, mobile drawer, sticky blurred top bar)
+- paths: src/components/layout/shell.tsx, src/app/(app)/layout.tsx
+- summary: Client shell: 248px left sidebar (brand mark, school name, grouped nav with 11px uppercase group labels, 16px lucide icons, active = bg-brand-soft + brand text, hover reveals the PRD section id) that is static at lg and an off-canvas drawer below lg with a full-screen scrim, auto-closing on pathname change; sticky h-14 top bar with bg-surface/85 backdrop-blur holding the hamburger, theme toggle and user menu; content in <main> px-4 py-6 lg:px-8 inside max-w-[1400px]; min-h-dvh. The server layout filters nav by permission before passing it down.
+- interface: <AppShell nav={NavGroup[]} actor actors>{children}</AppShell>; server wrapper (app)/layout.tsx builds nav with can(session, permission).
+- external: next ^16.3.1, lucide-react ^1.31.0, react ^19.2.8
+- parameterise: Make brand mark, tenant label, external-surface links and footer slots props; add skip link, aria-current, Escape + focus trap (or Radix Dialog) for the drawer; replace `import * as Icons` with an explicit icon registry; add a bottom-nav variant for parent/mobile apps and a collapsible rail for density.
+- evidence: Rendered at 1440 and 390 (drawer screenshot) in both themes. Defects verified in the browser: nav active-state uses startsWith so /fees/reconciliation highlights both Fees & ledger and Reconciliation; no aria-current, no skip link; drawer has no Escape handling, focus trap or inert background; nav …
+
 ## picasso / command-palette-nav-config  [experience]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Command palette driven by one nav config
 - paths: src/components/shell/command-palette.tsx, src/components/shell/nav-config.ts, src/stores/command-palette.ts, src/components/ui/combobox.tsx
@@ -334,6 +379,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Config-driven items and badges, safe-area-inset-bottom, hide-on-scroll option, aria-current instead of class only, hit area >= 48px.
 - evidence: Verified in Playwright at 390px: dock display grid, 5 buttons each 72x44px, no horizontal overflow.
+
+## vep / floating-glass-app-shell  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Floating glass top-nav shell with skip link, session slot and footer
+- paths: apps/web/src/app/layout.tsx
+- summary: Root layout: sticky z-20 floating rounded-2xl glass nav (h-14 sm:h-16, logo tile + wordmark that hides under sm, scrollable link row, SessionBar slot), main max-w-6xl px-4 py-10, three-column footer (blurb, Consoles links, helpline block), Space Grotesk variable on html, viewport meta, title template and OpenGraph locale en_IN.
+- interface: RootLayout; const NAV, FOOTER_LINKS; metadata.title.template; viewport
+- external: next ^15, next/font/google
+- parameterise: Nav items from config; add aria-current for active link, mobile menu or bottom nav, accessible name for logo link on mobile.
+- evidence: At 390px the nav overflows (Passport clipped, no scroll affordance); logo link has no name under sm (axe link-name).
 
 ## clinicos / offline-first-pwa-sync  [platform]  reuse=4 maturity=3 coupling=low effort=M
 - name: Offline-first API layer with write queue
@@ -361,6 +415,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: react-router-dom, @tanstack/react-query
 - parameterise: Inject auth hook and redirect targets, add onError reporter and per-route boundaries, replace spinner with skeleton slots.
 - evidence: Read in full; ErrorBoundary wraps the app in main.jsx; no error reporting hook.
+
+## dd / scroll-reveal-sticky-nav  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Frosted sticky nav that appears after 120px scroll
+- paths: index.html:81 (#dd-sticky-nav), app.js:18-32, styles.css:83-95
+- summary: Fixed bar at top:30px (under the announcement bar), starts opacity 0, translateY(-24px), pointer-events none; passive scroll listener adds .is-visible at scrollY>120, giving rgba(255,255,255,0.92) background, backdrop-filter blur(12px) and a 1px rgba(0,0,0,0.06) bottom border. Contains logo (5.826rem x 2.023rem) and MENU toggle.
+- interface: Hooks: #dd-sticky-nav, .is-visible; threshold constant 120
+- external: 
+- parameterise: Expose threshold, offset (announcement height) and blur as props; use data-attributes for hooks; render hero nav above the hero with z-index.
+- evidence: Verified in Chromium: opacity 0 at load, visible after scroll. The CSS transition is overridden by an inline 'opacity 250ms ease-in-out', so transform and background snap. The hero-top nav (large logo + MENU, #dd-hero-top-nav, index.html:83) is painted under the hero image and cannot be seen or cli…
+
+## edubuddy / nav-config-permission-filtered  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Declarative nav config with per-item permission
+- paths: src/components/layout/nav.ts
+- summary: NavItem {href, label, icon (lucide name string), permission, prd?, badge?} grouped into NavGroup[]; 8 groups and 28 items ordered by frequency of use (daily first), plus EXTERNAL_SURFACES for apps outside the shell. Filtering happens on the server with the same can() the actions use, so a role never sees a link that would 403.
+- interface: type NavItem; type NavGroup; const NAV; const EXTERNAL_SURFACES.
+- external: lucide-react ^1.31.0
+- parameterise: Type the Permission generic, drop the `prd` provenance field from user-visible UI, add `matchExact`/`activeMatch` to fix double highlighting, and add badge counts and role-specific ordering.
+- evidence: Only 3 of the 28 routes (/dashboard, /fees, /fees/reconciliation) exist; the rest 404 with the default Next page (verified /attendance returns 404, title falls back to the root default).
 
 ## getfit / member-portal-frame  [experience]  reuse=3 maturity=4 coupling=high effort=L
 - name: Token-link member portal frame (mobile-first)
@@ -407,6 +479,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Columns from config; compute the year on the server.
 - evidence: Every public page.
 
+## vep / session-bar-user-chip  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: SessionBar: who is signed in + sign out with hard reload
+- paths: apps/web/src/components/session-bar.tsx
+- summary: Shows avatar, name and role list from /api/auth/me and a Sign out button; re-checks on a custom window event (vep:auth-changed) and on tab visibilitychange; sign-out does a full page reload because consoles hold fetched data in memory on shared machines.
+- interface: default SessionBar; SESSION_EVENT; announceSignIn()
+- external: lucide-react
+- parameterise: Take me-endpoint and logout path as props; menu with profile/theme for richer apps.
+- evidence: Rationale for hard reload documented from a real shared-machine concern.
+
+## vep / next-runtime-api-proxy  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Next catch-all runtime proxy to the API with cookie passthrough
+- paths: apps/web/src/app/api/[...path]/route.ts, apps/web/src/app/verify/[id]/route.ts
+- summary: Route handler forwards content-type, accept, authorization, cookie, x-sso-subject, x-admin-key to API_URL read per request, passes set-cookie back, returns a JSON 502 with a plain-language detail when the API is down, force-dynamic.
+- interface: GET/POST/PATCH/PUT/DELETE proxy; env API_URL
+- external: env API_URL, next/server
+- parameterise: Header allow-list from config; stream request bodies; drop dev-only x-sso-subject forwarding in production.
+- evidence: Comment documents why build-time rewrites were abandoned.
+
 ## legalflow / pwa-shell-manifest-sw  [platform]  reuse=5 maturity=2 coupling=low effort=S
 - name: PWA shell (manifest + service worker + registration)
 - paths: static/manifest.json, static/sw.js (22 lines), static/index.html (L7 manifest link, L91 registration)
@@ -416,6 +506,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: App name/colours/icons; asset list from build manifest; versioned cache name (build hash); stale-while-revalidate for shell; offline page.
 - evidence: No tests; installability never recorded as verified (task_plan.md: 'Final PWA verification' unchecked).
 
+## dd / announcement-marquee-bar  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Fixed announcement ticker (CSS marquee with duplicated aria-hidden track)
+- paths: index.html:60 (#dd-announcement-bar), styles.css:42-56 (.dd-marquee-track, marqueeScroll)
+- summary: 30px fixed bar, rust background, white 12px/700 uppercase tracking 0.1em links separated by bullets; content duplicated (second copy aria-hidden) and translated -50% over 25s linear infinite for a seamless loop; hover pauses; a 30px spacer div pushes content down. Links open the ticketing page in a new tab.
+- interface: Markup contract: .dd-marquee-track > 2 identical groups; CSS var for duration recommended
+- external: 
+- parameterise: Accept an array of messages + href, speed, tone (brand/ink); add reduced-motion and a visible pause button.
+- evidence: Renders and animates in Chromium (screenshots 01 and 05). No reduced-motion override and no pause control for keyboard users.
+
+## dd / sticky-app-header-dark  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Dark sticky app header with brand tile, mono subtitle and action buttons
+- paths: exhibitors.html:69-111
+- summary: Top strip (rust, 12px tracking-wider: left date, centre pulsing gold dot + message, right 'Exit to Home' link) above a sticky z-40 header: bg #171717/95 with backdrop-blur-md and border-b #262626; brand tile = 32px rust circle 'DD' + 'DESIGN DEMOCRACY' Uncut Sans 700 + 10px mono 'Directory' chip + 11px mono subtitle; right side Export CSV (secondary) and Back to Main Site (rust) buttons. max-w-7xl, px-4 sm:px-6 lg:px-8.
+- interface: Static markup; hard-coded copy
+- external: Tailwind CDN
+- parameterise: Props: brand {mark, name, badge, subtitle}, actions[], strip message; compute sticky offsets from header height (CSS var).
+- evidence: Screenshots 02 to 04 and 06. At 390px the brand text wraps and the Directory chip overlaps the subtitle. Header measures 79.5px but the controls bar below is hard-coded sticky top-[61px], so 18.5px of the controls are hidden under the header while scrolled.
+
 ## clinicos / pwa-service-worker  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: Minimal PWA service worker (network-first, API bypass)
 - paths: frontend/public/sw.js, frontend/src/main.jsx
@@ -424,6 +532,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Add manifest.webmanifest and icons, versioned cache name from build hash, offline fallback page, update-available prompt.
 - evidence: File read; findings.md lesson 13 explains the API/socket bypass.
+
+## dd / fullscreen-menu-drawer  [experience]  reuse=4 maturity=2 coupling=low effort=M
+- name: Full-width slide-down menu drawer with Esc/backdrop close and inert toggling
+- paths: index.html:82 (#dd-menu-drawer), app.js:37-85, styles.css:98-109
+- summary: role=dialog aria-modal drawer, top:30px, max-height calc(100vh - 30px), white panel with large logo, MENU/close toggle and a content slot; open sets .is-open (translateY(0), opacity 1, visibility visible, shadow 0 20px 40px rgba(0,0,0,.15)), aria-hidden false, removes inert, locks body scroll; closes on Esc, on backdrop click and via close button.
+- interface: Hooks: #dd-menu-drawer, #menu-close-btn, button[aria-label='Open menu']
+- external: 
+- parameterise: Generic Drawer({side, trapFocus, restoreFocus}) driven by data-attributes; links rendered from a nav config; use visibility with delayed close only.
+- evidence: Probed: the content slot is permanently a 'Loading menu...' spinner (w/h 40px, border-4 #2C2C2C, border-t-transparent, animate-spin) with zero navigation links, so the menu is empty. Inline 'visibility .4s steps(1)' keeps the drawer invisible for the whole 400ms slide-in (visible only at 450ms), fo…
 
 ## legalflow / spa-api-client-session-shell  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Vanilla-JS API client + session + navigation core
@@ -443,6 +560,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract MobileShell (header, switcher slot, 5-tab max bottom nav, safe-area padding), SegmentedControl and BottomSheet; remove fixed 400px frame on real phones.
 - evidence: Read in slices only; 7 tabs and 9px labels verified in code; hard-coded 'Good Morning,' greeting; h-screen without dvh or safe-area.
 
+## edubuddy / user-switcher-menu  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: User/actor switcher dropdown
+- paths: src/components/layout/shell.tsx, src/app/api/actor/route.ts
+- summary: Top-bar account button (initials chip, name, role, chevron; name hidden below sm) opening a 340px popover listing users with role, campus and a one-line description; selection is a plain HTML form POST to /api/actor with a 303 redirect back (works without JS).
+- interface: <ActorSwitcher actor actors/>; POST /api/actor (formData userId).
+- external: lucide-react ^1.31.0, next ^16.3.1
+- parameterise: Rebuild on a Radix/Headless popover with focus management; add sign-out, profile and tenant (campus) switcher; keep the no-JS form-post pattern for the demo-role switcher.
+- evidence: Works in the live run (role switch to Class Teacher re-scoped the page, screenshot exp-05). Escape does not close it (aria-expanded stays true), the first Tab stop is the invisible full-viewport 'Close' button, no role=menu or arrow-key navigation.
+
 ## vep / expo-mobile-scaffold  [platform]  reuse=2 maturity=1 coupling=low effort=S
 - name: Expo mobile chat scaffold
 - paths: apps/mobile/App.tsx, apps/mobile/app.json, apps/mobile/package.json, apps/mobile/README.md
@@ -451,3 +577,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: expo, react-native
 - parameterise: Almost everything; use a fresh Expo template.
 - evidence: none
+
+## vep / mobile-rn-chat-scaffold  [experience]  reuse=2 maturity=1 coupling=medium effort=M
+- name: Expo React Native tutor chat scaffold
+- paths: apps/mobile/App.tsx, apps/mobile/app.json, apps/mobile/README.md
+- summary: Single-screen chat (89 lines): SafeAreaView, ScrollView log, 44px TextInput + Ask Pressable, StyleSheet using Tailwind stone greys (#fafaf9, #1c1917, #d6d3d1) with no brand colour; offline copy stub; kept outside the pnpm workspace.
+- interface: App(); EXPO_PUBLIC_API_URL
+- external: expo ~53.0, react-native 0.79.2, react 19.0.0, expo-status-bar ~2.2.0
+- parameterise: Shared tokens package (JSON) consumed by Tailwind and React Native StyleSheet; navigation, offline cache, accessibility roles.
+- evidence: README says offline cache layer is future work; no tests.

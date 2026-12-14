@@ -1,24 +1,24 @@
-# scraping-ingestion  (19 modules in 9 repos)
+# scraping-ingestion  (24 modules in 10 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
-## gmblr / idempotent-bulk-importer-cli  [platform]  reuse=4 maturity=5 coupling=medium effort=M
-- name: Idempotent ordered bulk-import CLI with review exit codes
+## gmblr / idempotent-bulk-importer-cli  [platform]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Idempotent dependency-ordered bulk importer with 0/1/2 exit codes
 - paths: scripts/import_meeting.py, api/tests/test_import_meeting.py, docs/runbooks/import-meeting.md
-- summary: Posts a JSON file in dependency order (horses, races, books, events, results) through the operator endpoints. Each section declares the 'already present' reason codes it treats as success, so re-runs are safe; tolerated differences are named (an event re-timed keeps the stored event); any other rejection stops with the API reason. Conflicts that need a human (identity conflict, shared microchip) do not stop the run: everything else imports and the exit code is 1; stopped or unreachable is 2; clean is 0, so a scheduler can retry on 2 and queue 1 for review. The post function is injected (Post …
-- interface: python scripts/import_meeting.py FILE --api URL [--dry-run]; import_meeting(payload, post) -> report; SECTIONS list; exit 0/1/2.
-- external: env OPERATOR_TOKEN, stdlib urllib/argparse
-- parameterise: Make SECTIONS (endpoint, tolerated codes) a config file, rename entities, keep the exit-code contract and injected transport.
-- evidence: 17 tests (464 lines) in test_import_meeting.py; used on 76 real race days into a local database; runbook with exit-code table and review procedure.
+- summary: import_meeting(payload, post) posts horses, races, books, events and results in dependency order through the operator API, treats known 409 codes as 'present' so reruns are safe, reports created/present counts, lists review items without stopping, supports --dry-run, reads the token only from OPERATOR_TOKEN, and exits 0 (done), 1 (done but needs review) or 2 (stopped).
+- interface: python scripts/import_meeting.py FILE --api URL [--dry-run]; import_meeting(payload, post) -> report dict; Post = Callable[[path, row], (status, body)]
+- external: stdlib urllib/http.client, env: OPERATOR_TOKEN
+- parameterise: Make SECTIONS (endpoint, 'present' codes) configuration, keep the injected post() seam for tests, reuse the exit-code convention for every operator CLI.
+- evidence: 17 importer tests; used to import 328 horses, 34 races and 34 results from five real meetings into a local database; runbook documents every refusal.
 
 ## gmblr / paced-fetcher-evidence-cache  [platform]  reuse=4 maturity=4 coupling=low effort=S
-- name: Paced polite fetcher with content-addressed evidence cache
-- paths: scripts/fetch_mysore.py (Fetcher, Cache, load_page, fetch_day, Cache.store keep_versions), api/tests/test_fetch_mysore.py
-- summary: Fetcher: serial GETs with a minimum delay (default 2 s), identifying User-Agent, 30 s timeout, up to 3 attempts with exponential backoff, retries only 5xx, connection errors, timeouts and truncated bodies and never 4xx. Cache: every fetched page stored by route with sha256, fetched_at (when this content was first seen, preserved on re-fetch) and checked_at; keep_versions moves earlier content aside as name.<sha12>; a 'kept' mode stores only the lines actually used while recording the whole file's hash; --offline rebuilds from cache with zero requests. The cache is the retained evidence for ev…
-- interface: Fetcher(delay, attempts, sleep, opener)(url) -> text; Cache(root).read/store(route, url, text, now, kept, keep_versions); load_page(route, cache, fetch/None, now).
+- name: Polite serial fetcher with content-hashed evidence cache
+- paths: scripts/fetch_mysore.py, api/tests/test_fetch_mysore.py
+- summary: Fetcher issues serial GETs with a pause (default 2 s), identifying User-Agent, 30 s timeout and 3 attempts with 2.0*2^n backoff retrying only 5xx, connection errors, timeouts and truncated bodies (never 4xx); Cache stores each page under its sha256 with url, first-seen and last-checked times, keeps superseded versions beside the new one and supports --offline rebuilds, so every imported record traces to retained evidence.
+- interface: Fetcher(delay, attempts, sleep, opener)(url) -> str; Cache(root).read/store(route, url, text, now, kept, keep_versions); load_page(route, cache, fetch/None, now)
 - external: stdlib urllib, hashlib, json
-- parameterise: Make SITE, USER_AGENT and per-host delay configurable, add robots.txt and ETag-conditional fetch, add rate limit per host and a manifest of fetched pages.
-- evidence: Fetcher retry/backoff/timeout cases and Cache cases in test_fetch_mysore.py (47 tests in that file); five real race days fetched live on 17 Sep 2026 and 76 days backfilled by 5 Oct 2026 (operator attestation of permission).
+- parameterise: Extract Fetcher and Cache with a configurable User-Agent and base URL; keep sha256/first-seen semantics and --offline.
+- evidence: 47 adapter tests with fictional fixtures; 76 real race days fetched and rebuilt offline; documented cache semantics.
 
 ## nitksaa / csv-import-engine  [platform]  reuse=4 maturity=4 coupling=high effort=L
 - name: Resumable CSV import engine with per-row transactions, provenance and reconciliation report
@@ -74,14 +74,23 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Actor table and platform list; item schema.
 - evidence: Tests: test_rss_curation, test_competitors, test_competitor_scrape_alert, test_competitor_benchmark, test_mentions, test_apify_color_ssrf. Gotchas: actors drift as vendors change input schemas; a failed scrape raises an alert instead of silently returning empty; read by docstring only.
 
+## ecom / playwright-stealth-apify-fetch  [platform]  reuse=4 maturity=3 coupling=low effort=M
+- name: Stealth Playwright page fetch with Cloudflare wait and Apify Actor fallback
+- paths: scrapers/base.py:171-304, scrapers/__init__.py:63-130
+- summary: Headless Chromium with automation-flag patching and playwright-stealth, challenge-title detection and wait, then Apify playwright-scraper Actor with residential proxy, then an honest Turnstile error; also an Apify proxy helper for robu.in.
+- interface: BaseScraper._get_page_html(url, timeout=30000) -> html or RuntimeError; __playwright_fetch; __apify_fetch(url, api_key); scrapers/robu._apify_proxies()
+- external: playwright, playwright-stealth, apify-client, env: APIFY_API_KEY, APIFY_API_TOKEN, PLAYWRIGHT_BROWSERS_PATH
+- parameterise: Challenge phrases, timeouts, proxy provider, one env var name (base.py and robu.py disagree), shared browser with per-job contexts, ignore_https_errors, non-root sandboxed Chromium
+- evidence: No tests. Cloudflare challenge handling and the Turnstile admission are recorded in code; a new browser is launched per fetch.
+
 ## gmblr / source-rights-register-authorisation-gate  [platform]  reuse=4 maturity=3 coupling=low effort=S
-- name: Source-rights register and authorisation gate for scraping
-- paths: docs/product/source-register.md, docs/product/source-permission-request.md, docs/runbooks/mysore-race-club.md, scripts/fetch_mysore.py (TERMS_NOTICE, --authorisation), .gitignore, .dockerignore, .railwayignore
-- summary: Process plus enforcement: a register table (source, access method, fields, update frequency, retention and redistribution rights, owner, status), a draft permission-request letter to fill in, and an adapter that refuses to write anything without an --authorisation reference which is recorded in each output file's note. Operator data (club pages, results files, meeting and history files, microchips) is excluded from git, Docker builds and Railway uploads. Honest status: only an operator attestation exists and the assistant never verified the club's written reply; launch runbook makes written p…
-- interface: --authorisation REF on fetch_mysore.py, race_day.py; register table rows; ignore-file patterns for operator data.
-- external: none
-- parameterise: Template the register and request letter; make the gate a shared helper (require_authorisation(source_id)) used by every adapter.
-- evidence: Enforcement covered by adapter tests; process documents dated 17 Sep and 5 Oct 2026; permission itself unverified.
+- name: Source-rights register and refuse-without-authorisation ingestion gate
+- paths: docs/product/source-register.md, docs/product/source-permission-request.md, docs/runbooks/mysore-race-club.md, scripts/fetch_mysore.py
+- summary: A register of every data source (access method, fields, retention and redistribution rights, owner, status) plus a draft permission-request letter, enforced in code: the adapter refuses to write any file unless --authorisation names the permission, records that reference in the output note, and the register distinguishes an operator attestation from written permission.
+- interface: --authorisation '<reference>' required by fetch_mysore.py, race_day.py; register table columns: Source, Access method, Fields, Update frequency, Retention rights, Redistribution rights, Contact owner, Status
+- external: none (documents plus an argparse flag)
+- parameterise: Lift the register and letter into a Foundry template; make the gate a shared CLI helper.
+- evidence: Used for five fetches and 76 backfilled days; only an operator attestation is on file, so launch is documented as blocked on written permission.
 
 ## planet-group / event-scraper-engine  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Multi-source event ingester: JSON-LD, iCal, RSS, curated recurring, dedupe and prune
@@ -136,6 +145,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: playwright-core@1.61.1, env PLAYWRIGHT_BROWSERS_PATH, env PLAYWRIGHT_CHROMIUM_PATH
 - parameterise: Allow-list hosts and per-site field extractors.
 - evidence: Tests: misc-import-guard, misc-import-fields, misc-import-safe-fetch, misc-slots.
+
+## ecom / scraper-core-product-model  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Product model, scraper base class, text utilities and platform registry
+- paths: scrapers/base.py:1-168, scrapers/__init__.py
+- summary: Product dataclass (url, title, brand, price, descriptions, tags, images, specs, slug, sku, category, platform, scraped_at), abstract BaseScraper, html_to_text, absolutize for protocol/root-relative asset URLs, breadcrumb category extraction, and get_scraper/_detect registry (host override, Shopify .json probe, HTML fingerprints, Playwright for Cloudflare).
+- interface: Product(...).finalize()/to_dict(); BaseScraper.scrape(url) -> Product; html_to_text(markup); absolutize(src, page_url); extract_breadcrumb_category(soup); get_scraper(url)
+- external: requests, beautifulsoup4, lxml
+- parameterise: Pluggable output schema, declarative (matcher, scraper) registry, UA/timeouts, drop to_row coupling to db.DEFAULT_FIELDS
+- evidence: No tests. Bugs found: host.lstrip('www.') strips characters (verified), to_dict truncates descriptions to 300 chars (also feeds API and client CSV), _detect fetches the page that the scraper then fetches again.
+
+## ecom / structured-data-product-extractor  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: JSON-LD / OpenGraph / selector-ladder product extractor
+- paths: scrapers/generic.py, scrapers/base.py:91-168
+- summary: GenericScraper._parse tries JSON-LD (@graph, offers list, brand dict or string, image variants), OpenGraph and product:* meta, then ordered CSS selector lists for title, price, descriptions, images (with noise filter), specs from ul/table/dl, SKU, category via breadcrumbs, meta and a Zoho Commerce API lookup.
+- interface: GenericScraper().scrape(url) / _parse(url, soup) -> Product; class attributes TITLE_SELECTORS, PRICE_SELECTORS, DESC_SELECTORS, IMAGE_SELECTORS, _IMAGE_NOISE
+- external: beautifulsoup4, lxml, requests
+- parameterise: Selector lists as config, output model, currency formatting; de-duplicate the JSON-LD block copied into about six scrapers
+- evidence: No tests, no recorded-HTML fixtures. Image-noise regex and absolutize fix are recorded production lessons.
+
+## ecom / ecommerce-platform-scrapers  [platform]  reuse=3 maturity=3 coupling=high effort=L
+- name: Per-platform scrapers (Shopify, WooCommerce, OpenCart, Magento, PrestaShop, BigCommerce, Robu.in, IndianRoboStore)
+- paths: scrapers/shopify.py, scrapers/woocommerce.py, scrapers/opencart.py, scrapers/magento.py, scrapers/prestashop.py, scrapers/bigcommerce.py, scrapers/robu.py, scrapers/indianrobostore.py, scrapers/__init__.py:23-60
+- summary: One class per engine following API-or-JSON first, HTML parse second, Playwright last: Shopify .json plus /meta.json currency, WooCommerce Store API enrichment, BigCommerce Storefront GraphQL, Robu GraphQL with Apify proxy retry, IndianRoboStore regex over Next.js RSC payload.
+- interface: XScraper().scrape(url) -> Product for each class; platform detection via _platform_from_html substring signatures
+- external: requests, beautifulsoup4, env: APIFY_API_TOKEN (Robu)
+- parameterise: Selectors, endpoint templates and platform signatures as data; single-store scrapers are one-offs
+- evidence: No tests. Bugs: OpenCart scraper strips the query string (breaks index.php?route=product/product&product_id=N, verified); Robu stub product is billed as a success; unbounded process-local currency cache; substring fingerprints.
+
+## ecom / category-crawler  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Category / collection page crawler with pagination
+- paths: scrapers/category.py
+- summary: Discovers product URLs from a category page: Shopify collection products.json pagination, WooCommerce listing selectors and /page/N/, OpenCart route=product/product links, generic same-domain product-path heuristics, Playwright fallback with next-link following, capped at 50 pages and de-duplicated.
+- interface: CategoryCrawler().get_product_urls(url) -> list[str]; _MAX_PAGES = 50
+- external: requests, beautifulsoup4, playwright
+- parameterise: Page cap, per-job URL cap (none; up to 12,500 Shopify URLs), host overrides, selectors; meter or limit discovery
+- evidence: No tests. Discovery is unmetered and runs before the first job heartbeat; lstrip('www.') bug; excludes URLs whose query contains category or filter.
 
 ## planet-group / discovery-inbox-queue  [platform]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Wikipedia topic-gap finder feeding an editorial inbox

@@ -1,4 +1,4 @@
-# auth-identity  (42 modules in 16 repos)
+# auth-identity  (49 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -201,13 +201,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: Unit tests listed; e2e/portal.spec.ts and e2e/door-and-portal-2.spec.ts.
 
 ## gmblr / operator-bearer-token-guard  [platform]  reuse=4 maturity=4 coupling=low effort=S
-- name: Shared operator bearer-token guard with pre-body checks
-- paths: api/app.py (guard_writes middleware, operator dependency, MIN_TOKEN_LENGTH, MAX_BODY_BYTES), scripts/import_meeting.py (http_post), .env.example
-- summary: One shared secret from OPERATOR_TOKEN. App refuses to start if it is set but shorter than 16 characters; unset disables every /operator/* route (503 OPERATOR_ACCESS_NOT_CONFIGURED); constant-time hmac.compare_digest on 'Bearer <token>' (401 OPERATOR_AUTH_REQUIRED). The middleware runs before any body is read: non-GET needs a numeric Content-Length (chunked or missing is 411 LENGTH_REQUIRED), over 1 MiB is 413 BODY_TOO_LARGE. The route dependency repeats the check (defence in depth). The public web server's proxy only forwards read prefixes so operator routes have no public path. Gaps: no user…
-- interface: Authorization: Bearer <OPERATOR_TOKEN> on POST /operator/horses/races/events/forecasts/books/results; clients read the token from the OPERATOR_TOKEN environment only.
-- external: env OPERATOR_TOKEN, Python hmac
-- parameterise: Generalise the /operator/ prefix, token length and body limit to settings; add a role dependency and audit log on top (PRD asks for role-based access, versioned audit records and reasons for manual corrections).
-- evidence: Tests: test_operator_is_protected, test_writes_are_guarded_before_any_body_is_read, test_a_short_operator_token_stops_the_api_from_starting; staging check that /api/operator/events answers 404 through the public origin. Never exposed to real traffic.
+- name: Shared-secret operator bearer guard with pre-body refusal
+- paths: api/app.py, scripts/import_meeting.py, .env.example
+- summary: Write routes under /operator/ require 'Authorization: Bearer <OPERATOR_TOKEN>', compared with hmac.compare_digest in middleware before any body is read and again in a dependency; the app refuses to start with a token under 16 characters, an unset token disables writes (503 OPERATOR_ACCESS_NOT_CONFIGURED), chunked or length-less writes get 411 and bodies over 1 MiB get 413. CLI clients read the token only from OPERATOR_TOKEN.
+- interface: Header Authorization: Bearer <token>; create_app(operator_token=...); routes prefixed /operator/
+- external: env: OPERATOR_TOKEN
+- parameterise: Make the path prefix, minimum length and body limit configuration; replace with real user auth and roles (FR12 requires role-based operator access) before any multi-operator or public use.
+- evidence: Tests for 401/503/411/413 and short-token refusal; documented operator-only exposure (API has no public domain, proxy never forwards writes); explicitly 'an initial operator boundary, not the final role-based user system'.
 
 ## harness / scoped-api-keys-and-grants  [platform]  reuse=4 maturity=4 coupling=medium effort=M
 - name: Scoped API keys with grants, caps, expiry and a human-only decision matrix
@@ -272,6 +272,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Token storage (cookie versus localStorage), role names, redirect targets, replace hard redirect with router navigation.
 - evidence: Used across the whole app in production; no tests; 401 interceptor hard-redirects even on failed login.
 
+## ecom / email-token-flows  [platform]  reuse=5 maturity=3 coupling=low effort=M
+- name: Email verification and password reset single-use token flows
+- paths: db.py:200-241, db.py:620-662, app.py:195-237, templates/forgot_password.html, templates/reset_password.html
+- summary: secrets.token_urlsafe(32) tokens in two tables with 24 h (verify) and 1 h (reset) expiry, enumeration-safe forgot-password, one active reset token per user, verification that atomically grants signup credits exactly once.
+- interface: create_verification_token, verify_email_token, create_password_reset_token, verify_password_reset_token, reset_password; routes /verify-email/<token>, /forgot-password, /reset-password/<token>; email_utils.send_verification_email/send_password_reset_email
+- external: secrets, env: RESEND_API_KEY (optional; without it signup is instant)
+- parameterise: TTLs, merge into one auth_tokens(kind, token_hash, user_id, expires_at, used_at) table, hash tokens at rest, fixed BASE_URL instead of request.host_url, what verification unlocks
+- evidence: No tests. Author comments record: do not block signup if email fails, always show 'sent' to avoid enumeration, grant credits only after verification (anti-abuse). Double-click safe via UPDATE ... WHERE email_verified = FALSE.
+
+## ecom / api-key-bearer-auth  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Hashed API keys with Bearer decorator and plan gating
+- paths: db.py:566-617, app.py:656-692, app.py:695-742
+- summary: Generates shq_ + token_urlsafe(32) keys, stores only SHA-256 plus a 12-char display prefix, supports name/revoke/last_used_at, and a Bearer decorator that resolves the user then gates on plan api_access with a 402 and upgrade_url.
+- interface: create_api_key(user_id, name) -> raw key shown once; get_api_keys; revoke_api_key(user_id, key_id); user_for_api_key(raw) -> user_id/None; @api_key_required injects user_id; routes POST /api/keys, DELETE /api/keys/<id>, GET /api/v1/usage
+- external: hashlib, secrets
+- parameterise: Key prefix (brand), plan gate predicate, scopes, expiry, per-key rate limit and usage metering (none today)
+- evidence: No tests; used by the public REST API v1. Good pattern: hash-only storage, show-once, last_used stamp.
+
+## expenseflow / telegram-access-gatekeeper  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Telegram access gatekeeper with boss-approved access requests
+- paths: bot/handlers/auth_check.py, tools/user_crud.py
+- summary: authorized_only decorator plus an access_requests flow: unregistered Telegram users get a Request Access button, the approver gets Approve as Employee / Approve as Accounts / Reject buttons, and the boss id is pre-approved so the system cannot lock itself out.
+- interface: check_user_authorized(update, context) -> bool; authorized_only(handler); handle_auth_callback(update, context) -> bool handling request_access, auth_approve:{tid}:{role}, auth_reject:{tid}; tools.user_crud upsert_user/get_user/get_role/list_users/update_user_role/delete_user/_resolve_role. auth_check.py lines 22-139, 141-291, 294-302.
+- external: sqlite3, python-telegram-bot, env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, DATABASE_PATH
+- parameterise: Role list and approver buttons from config; approver ids as a list from settings instead of one id read at import; message copy; unblock path for rejected users; escape user names in messages; include access_requests in backups.
+- evidence: Used on every handler in the live bot; progress.md records the gatekeeping feature; no tests. Rejected users are blocked until a manual DB edit.
+
 ## harness / phone-remote-signed-requests  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Phone remote: QR pairing and HMAC-signed LAN requests
 - paths: server/remote.ts, server/remoteCrypto.ts, server/remotePage.ts
@@ -289,6 +316,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env ADMIN_OPERATORS, env ADMIN_PORTAL_KEY
 - parameterise: Replace header-key admin with a login that exchanges credentials for a session; add attempt throttling (none today); store only key hashes; make the granted role configurable.
 - evidence: admin-auth.test.ts; deploy doc explains why named keys replaced the single shared key (audit log could only say Superadmin). Weakness: web admin page keeps the key in browser sessionStorage and sends it on every call.
+
+## cc / authjs-v5-session-auth  [platform]  reuse=5 maturity=2 coupling=low effort=M
+- name: Auth.js v5 session auth (Google + demo credentials, JWT)
+- paths: agencyos/src/lib/auth.ts, agencyos/src/app/api/auth/[...nextauth]/route.ts, agencyos/src/app/login/page.tsx, agencyos/src/app/(dashboard)/layout.tsx, agencyos/src/app/page.tsx, agencyos/src/components/providers.tsx
+- summary: Auth.js v5 (next-auth 5.0.0-beta.30) config exporting {handlers, signIn, signOut, auth}: Google OAuth (prompt=consent, access_type=offline), a Credentials 'demo' provider, JWT sessions (30 days), trustHost for Vercel, same-origin redirect callback, custom /login page with error-code mapping, server-layout guard that redirect()s unauthenticated users, session type augmentation (id, role).
+- interface: server: `const session = await auth()`; route file re-exports `handlers` (GET, POST); client: <SessionProvider>, signIn('google'/'demo', {callbackUrl}), signOut({callbackUrl}); login page maps ?error=Configuration/AccessDenied/Verification
+- external: next-auth 5.0.0-beta.30 (@auth/core 0.41.1), @auth/prisma-adapter 2.11.1 (installed, NOT wired), env: AUTH_SECRET or NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+- parameterise: Gate the demo provider behind an explicit env flag and remove the literal secret fallback (throw at boot if no secret in production); load role from the DB (PrismaAdapter or jwt-callback lookup) instead of constant; email/domain allow-list; provider list and brand copy from config; typed role enum shared with RBAC
+- evidence: Verified on a local production build with no auth env vars: demo login succeeds (302) and /api/auth/session returns a session; used by 7 authenticated route files and the dashboard layout
+
+## ecom / flask-session-auth  [platform]  reuse=5 maturity=2 coupling=medium effort=M
+- name: Flask username/password session auth with signup credit grant
+- paths: app.py:76-90, app.py:140-243, app.py:246-270, db.py:160-198, templates/login.html, templates/register.html
+- summary: Username + email + password signup/login/logout on Flask signed-cookie sessions with login_required and current_user; signup grants 20 credits immediately or, when email is configured, only after email verification. Lacks CSRF, rate limits and cookie hardening.
+- interface: login_required(f), current_user(), routes /login /register /logout; db.get_user_by_username/get_user_by_id/create_user(username, password_hash, email, grant_credits); generate_password_hash/check_password_hash
+- external: flask, werkzeug, env: SECRET_KEY
+- parameterise: Login identifier, password policy (6 chars today), signup grant amount, post-login redirect, move credits/stripe columns out of users, fail closed without SECRET_KEY, add CSRF + cookie flags + login rate limit, make logout POST
+- evidence: No tests. Used by every route in app.py. Known gaps: random SECRET_KEY fallback, login ignores email_verified, register enumerates usernames, no CSRF/rate limits.
+
+## expenseflow / telegram-dashboard-login  [platform]  reuse=5 maturity=2 coupling=low effort=M
+- name: Passwordless Telegram-to-web dashboard login
+- paths: app.py, bot/handlers/auth_check.py, tools/db_init.py, dashboard/index.html
+- summary: Three login routes from a Telegram identity to a web session: /login deep link with a 5-minute single-use token, username request with an Approve button in Telegram and browser polling, and a legacy telegram_id route. Contains two verified unauthenticated bypasses and must be rebuilt, not copied.
+- interface: POST /api/auth/request-link {username} -> {success, token}; POST /api/auth/poll {token}; POST /api/auth/token {token}; legacy POST /api/auth {telegram_id}; bot /login, callbacks generate_login and approve_login:{token}; client checkAuth, requestTelegramLogin, startPolling (2 s), sessionStorage key user. app.py lines 131-318; auth_check.py lines 151-214, 305-345; dashboard lines 925-1058.
+- external: sqlite3 tables pending_logins, sessions, python-telegram-bot inline buttons, env: WEBAPP_URL, DATABASE_PATH
+- parameterise: Delivery channel abstraction (Telegram now, email or WhatsApp later); TTLs (5 min link, 24 h session); secrets.token_urlsafe; hash tokens at rest; single exchange endpoint requiring approved=1; separate poll handle from approval secret; rate limits and pruning; remove the legacy endpoint.
+- evidence: Used by the live dashboard; no tests; verified by code reading that POST /api/auth issues a session with no proof and /api/auth/token ignores the approved flag.
 
 ## legalflow / fastapi-jwt-session  [platform]  reuse=5 maturity=2 coupling=low effort=S
 - name: FastAPI JWT session + current-user dependency
@@ -379,3 +433,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: AUTH_DISABLED
 - parameterise: Copy only with the fixes: throw at boot if AUTH_DISABLED and NODE_ENV=production, ignore stale cookies consistently, sticky visible banner, exclude from assignee pickers, document in README.
 - evidence: tests/unit/auth/auth-disabled.test.ts; AUDIT-2 D1-D10.
+
+## edubuddy / demo-actor-session  [platform]  reuse=2 maturity=1 coupling=medium effort=S
+- name: Demo role-switcher session (cookie identity)
+- paths: src/server/session.ts, src/app/api/actor/route.ts
+- summary: Cookie sahayak_actor holds a raw unsigned user id; getSession resolves a Session {userId, groupId, schoolId, role, sectionIds, familyIds, overrides, isAgent} per request (WeakMap memoised); POST /api/actor switches identity; falls back to the first principal when no cookie. A demo device, not authentication.
+- interface: getSession(), listActors(), setActor(userId), getActiveSchool(session), getGroupSchoolIds(session); POST /api/actor.
+- external: next/headers cookies, sahayak_actor cookie name
+- parameterise: Keep only the Session shape and the real-user role switcher idea for demos; gate it behind a DEMO_MODE env var; replace with real OTP or password auth and signed sessions. The comment claims auth swap changes this file and nothing else.
+- evidence: Documented in the file as a deliberate stand-in; no tests. Anyone can POST any userId and any visitor is a principal, so deploying as-is is a full authentication bypass.

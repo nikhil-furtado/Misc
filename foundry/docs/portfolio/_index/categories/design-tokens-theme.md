@@ -1,4 +1,4 @@
-# design-tokens-theme  (66 modules in 13 repos)
+# design-tokens-theme  (90 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -118,6 +118,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: clsx, tailwind-merge ^2.6
 - parameterise: Mirror whatever custom --text-* and --color-* names the new token file defines.
 - evidence: Used by every src/ui primitive. Comment says badge is 11px while Badge and DESIGN say 12px (stale).
+
+## gmblr / rem-scaled-large-type-preference  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Root-scaled Larger text preference with 200% verification
+- paths: src/styles.css:14-18, src/styles.css:1564-1566, src/preferences.ts, src/App.tsx:108-110, src/App.tsx:239-248, src/ResearchView.tsx:175-193, scripts/verify-browser.mjs:172-189, scripts/verify-browser.mjs:918-992
+- summary: Accessibility preference: html.large-type sets font-size 125% (20px), everything is rem so the whole UI scales; preference persisted to localStorage (gmblr-large) and read by a tiny shared reader so the loading shell and a different view honour it. A test multiplies every computed font-size (TEXT_SCALE) to simulate Android 200% and asserts no sideways scroll at 280-390px.
+- interface: html.large-type; savedPreferences(read?) => { kannada, large }; TEXT_SCALE(factor)
+- external: 
+- parameterise: Make the scale steps a token (100/125/150%); store under an app-prefixed key; expose a hook usePreference(key); keep rem-only sizing as a lint rule.
+- evidence: Browser suite section 7 'Reflow: default, Larger text, 200% text'; launch-readiness: 'At 200% text size nothing scrolls sideways from 280 to 390 px'. Open item: browser page zoom 200% on narrowest phones still scrolls demo 1-22px.
+
+## gmblr / a11y-base-reset-css  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Accessibility-first base reset (focus ring, touch, reduced motion, sr-only)
+- paths: src/styles.css:22-165, src/styles.css:1553-1563, src/styles.css:2266-2271, src/research.css:8-49
+- summary: The reusable global layer: box-sizing, font-synthesis none, inherit form fonts, touch-action manipulation and no tap highlight, a 3px cobalt :focus-visible ring with 4px offset, themed ::selection, scrollbar-color, .sr-only, hover effects gated behind (hover: hover) with a hover:none reset, brightness-filter pressed feedback, overflow-wrap rules so long words never push the page sideways, skip link, scroll-padding for sticky bars, prefers-reduced-motion kill-switch.
+- interface: global element selectors, .sr-only, .skip, :root.demo-page scroll-padding-block
+- external: 
+- parameterise: Scope the global button/h1/svg rules; merge the duplicated .sr-only/.research-sr; move magic numbers (6.5rem scroll padding, 3px/4px focus) to tokens.
+- evidence: Every rule has a comment explaining the field problem it solves; behaviour verified by the browser suite on 5 viewport/language combinations.
 
 ## harness / night-grid-tokens  [experience]  reuse=5 maturity=4 coupling=medium effort=M
 - name: Night Grid / Blueprint Paper token system
@@ -254,6 +272,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: None beyond swapping the focus colour for the new brand primary.
 - evidence: axe-core sweep of 19 pages found 321 violations, all fixed (CHANGELOG); accessibility statement page exists and says no independent audit yet.
 
+## vep / design-tokens-css-v4  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Semantic colour tokens (CSS variables bridged to Tailwind v4 @theme)
+- paths: apps/web/src/app/globals.css, apps/web/postcss.config.mjs
+- summary: Colour roles as CSS custom properties on :root (canvas, surface, raised, sunken, line, line-strong, ink, muted, faint, brand, brand-soft, maroon plus teach/proof/office accents with -soft/-fill) bridged into Tailwind v4 through @theme (--color-x: var(--x)), so bg-surface / text-muted / border-line resolve at runtime. Every foreground is contrast-measured (ink 17.84, muted 7.31, faint 5.79 on surface; I re-computed them and they match).
+- interface: @theme --color-canvas/surface/raised/sunken/line/line-strong/ink/muted/faint/brand/brand-soft/brand-50..900/maroon/teach(-soft/-fill)/on-teach/proof(-soft)/office(-soft); :root --canvas ... --viz-series; --radius-card; utilities bg-surface text-ink border-line
+- external: tailwindcss ^4.1.5 (lock 4.3.2), @tailwindcss/postcss ^4.1.5 (lock 4.3.2)
+- parameterise: Swap the hex values; rename teach/proof/office to generic accent-1..3; add real success/warning/danger/info tokens (today these are raw Tailwind emerald/amber/red classes); add a :root[data-theme=dark] block; indirect the brand 50-900 ramp through variables like the rest.
+- evidence: Long header comment records contrast measurements and a prior dark scheme that drifted; scripts/check-a11y.mjs gate exists; demo deployed on Railway; my axe run found 0 violations on 8 of 9 routes at 1280px.
+
+## vep / motion-css-tokens  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Motion tokens and keyframes with reduced-motion contract
+- paths: apps/web/src/app/globals.css
+- summary: One easing cubic-bezier(0.22,1,0.36,1), durations 0.14-0.18s feedback, 0.32-0.42s entrance, 0.62s grow, 0.9s flash, 1.4s shimmer. Keyframes rise, fade-in, shimmer, flash-ok, grow-x; classes .animate-rise, .stagger>* (nth-child delays to 6), .motion-reveal, .motion-shimmer, .motion-flash, .motion-grow, .motion-fade; @utility pressable (translateY(1px) scale(.985)) and row-hover. One @media (prefers-reduced-motion) block restores the final state.
+- interface: classes: animate-rise motion-rise stagger motion-reveal[data-shown] motion-shimmer motion-flash motion-grow motion-fade; utilities pressable row-hover card-lift
+- external: 
+- parameterise: Hoist durations and easing into --ease-out / --dur-* variables; add animate-bounce/animate-spin and scroll-behavior to the reduced-motion block (gaps found).
+- evidence: Rules documented in globals.css and motion.tsx; transform/opacity only; reduced-motion block present (gaps: Pilot typing dots use Tailwind animate-bounce, spinner uses animate-spin).
+
 ## web-design / design-language-anti-ai-ruleset  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Anti-AI-Aesthetic design language ruleset
 - paths: KNOWLEDGE_BASE.md, gemini.md, architecture/tech_stack_and_design_standards.md, architecture/award_winning_site_analysis.md, architecture/core_web_vitals_mobile_spec.md
@@ -262,6 +298,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Convert prose to lint rules (stylelint, ESLint, CI grep) and drop client-specific invariants.
 - evidence: Applied in Prettyu, Mysore and HOR; 851-line KB plus 4103-line gemini.md; no linter enforces it and several violations exist in code.
+
+## edubuddy / tokens-dataviz-palette  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Validated dataviz palette (categorical, sequential, diverging) with light/dark variants
+- paths: src/app/globals.css, src/components/charts/palette.ts
+- summary: Eight categorical series slots, a 7-step sequential ramp (seq-100..700), diverging poles (neg/mid/pos) and chart chrome (grid, axis), each re-stepped for the dark surface. Status hues are reserved and never reused as series colours. palette.ts exposes seriesColor(i) (clamps at slot 8, never cycles), seqColor(t, ordinal), SEQ_STEPS, STATUS_COLORS, SERIES_SLOTS and the ValueFormat/ChartDatum types, deliberately outside any 'use client' file so Server Components can call it.
+- interface: seriesColor(index): string; seqColor(t: 0..1, ordinal?): string; SEQ_STEPS; STATUS_COLORS; SERIES_SLOTS=8; type ChartDatum {label,value,color?,meta?}; type ValueFormat = 'number'/'inr'/'inrCompact'/'percent'/'decimal'.
+- external: 
+- parameterise: Make slot count and hex values config; re-run the validator per brand; widen ValueFormat to a registry so apps add currency/locale formats; keep the palette module free of 'use client'.
+- evidence: Header comments state the palette was validated with the dataviz colour checker against #ffffff and #17181b. I recomputed contrast: light series 3/4/5 are 2.82/2.17/2.69:1 on white (the three the docs say need relief), all eight dark slots are >= 3.59:1. Rendered in charts on /fees and /dashboard.
 
 ## evntx / type-system-archivo-plex  [experience]  reuse=4 maturity=4 coupling=low effort=S
 - name: Archivo width-axis type system plus Plex Mono identifiers
@@ -307,6 +352,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: 
 - evidence: Asserted by the print case in e2e/design-system.spec.ts.
+
+## gmblr / self-hosted-font-loading-kn-lazy  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Self-hosted font pipeline with lazy script fonts and system boot paint
+- paths: src/main.tsx:3-7, src/App.tsx:35, src/App.tsx:98-100, src/App.tsx:249-251, src/ResearchView.tsx:186-188, index.html:41-57, server.mjs:84-96, public/sw.js:61-71
+- summary: Fonts are npm-installed @fontsource packages (no third-party requests; CSP font-src 'self'): Manrope latin 400/500/600/700/800 imported statically, Noto Sans Kannada 400 static and 700 via dynamic import only when Kannada is chosen. First paint uses an inline system-ui style so no web font blocks. font-display swap, font-synthesis none, woff2 first. Service worker caches fonts after first view.
+- interface: import '@fontsource/<family>/<subset>-<weight>.css'; dynamic import for script-specific faces
+- external: @fontsource/manrope@^5.3.0, @fontsource/noto-sans-kannada@^5.3.0
+- parameterise: Parameterise family list and per-script lazy imports; prefer a variable font; keep the inline boot-paint snippet and CSP style-hash generation.
+- evidence: Launch-readiness measured the cost: 21-32% more first-visit bytes from five Manrope weights plus the Kannada font fetched in the background (56KB); a variable font would save ~30KB.
 
 ## harness / font-bank  [experience]  reuse=4 maturity=4 coupling=low effort=M
 - name: Open-licence font bank (45 families)
@@ -407,6 +461,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Cookie name and theme-color values.
 - evidence: Suite test-theme.
 
+## vep / elevation-ink-shadows-glow  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Ink-tinted elevation scale, card surface and coloured glows
+- paths: apps/web/src/app/globals.css
+- summary: Shadows tinted with the ink colour (rgb(26 23 21 / a)) in four steps (xs-lg), a .card utility (20px radius, 1px --line border, shadow-sm plus an inset 0 1px 0 white highlight), .card-lift hover (translateY(-3px) + shadow-lg), per-accent glow shadows via color-mix and a halo ring.
+- interface: @utility card / card-lift / glass / halo / glow-brand/teach/proof/office; vars --shadow-xs/sm/md/lg
+- external: tailwindcss v4 @utility
+- parameterise: Derive the shadow rgb from the ink token (color-mix) instead of the literal 26 23 21; expose radius and shadow step as tokens.
+- evidence: Used by about 35 card surfaces; rationale documented in comments; reduced-motion removes the lift.
+
 ## web-design / token-preset-luxury-light-alabaster-gold  [experience]  reuse=4 maturity=4 coupling=low effort=S
 - name: Luxury light alabaster and gold token preset (Prettyu)
 - paths: websites/prettyumakeovers/assets/css/style.css, websites/prettyumakeovers/wordpress-theme/style.css, websites/prettyumakeovers/index.html
@@ -415,6 +478,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Google Fonts, Tailwind CDN or build
 - parameterise: Rename gold to accent, expose as a preset with swappable hue; add dark variant.
 - evidence: Cleanly variable-driven (lines 9-45 of style.css); mirrored as Tailwind extend in each page head and in the WordPress theme; docs describe a slightly different palette.
+
+## edubuddy / tokens-semantic-light-dark  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Semantic colour, shadow and radius tokens (light + dark)
+- paths: src/app/globals.css
+- summary: Two-layer token set. Raw CSS custom properties on :root and :root[data-theme='dark'] (canvas + 4 surface steps, 4 ink steps, 2 line steps, brand ramp + focus, four status families each with solid/soft/ink, chart chrome, shadow sm/md/lg) are aliased into Tailwind v4 through `@theme inline`, so utilities such as bg-surface, text-ink-2, border-line, bg-brand-soft, text-critical-ink exist and flip with the theme at runtime without any dark: variants. Radius tokens card 0.75rem and control 0.5rem. Dark values are hand-selected for the dark surface, not inverted.
+- interface: CSS vars: --canvas --surface --surface-raised --surface-sunken --surface-inset --ink --ink-2 --ink-3 --ink-inverse --line --line-strong --brand --brand-hover --brand-soft --brand-ink --focus --good/warning/serious/critical (+ -soft, -ink) --grid --axis --shadow-sm/md/lg --radius-card --radius-control. Tailwind: color-* utilities, @custom-variant dark.
+- external: tailwindcss ^4.3.3, @tailwindcss/postcss ^4.3.3, postcss.config.mjs
+- parameterise: Generate the brand ramp from one seed hue per app; replace light --ink-3 with about #666a70 (>= 4.68:1 on all four light surfaces); add font-size/line-height, spacing, motion and z-index tokens to @theme; expose radius as rounded-card/rounded-control utilities instead of arbitrary values; drop the self-named shadow alias; add data-density.
+- evidence: Rendered in light and dark with Playwright (screenshots exp-01, exp-02). Every implemented page uses only these utilities (only raw colours: text-white on Button danger, bg-black/40 drawer scrim). Documented as a rule in CLAUDE.md. No token or contrast test exists; measured light --ink-3 #7c8085 = …
+
+## edubuddy / theme-switcher-no-flash  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Theme resolution script, toggle and data-theme mechanism
+- paths: src/app/layout.tsx, src/components/layout/shell.tsx, src/app/globals.css
+- summary: A synchronous inline script in <head> reads localStorage 'sahayak-theme' (falls back to prefers-color-scheme, falls back to light on any exception) and stamps data-theme on <html> before first paint; html has suppressHydrationWarning. All CSS keys off [data-theme] only (no class + media-query fight). ThemeToggle flips the attribute, persists to localStorage inside try/catch (private browsing), and swaps Sun/Moon icons. viewport.themeColor is set per colour scheme (#f4f4f2 / #0e0f11) and color-scheme is declared per theme.
+- interface: THEME_SCRIPT string constant; <html data-theme>; localStorage key (hard-coded 'sahayak-theme'); <ThemeToggle/>.
+- external: lucide-react ^1.31.0
+- parameterise: Take the storage key from config; add a tri-state (system/light/dark) with a `storage` event listener; read the initial state from the attribute during render via useSyncExternalStore to remove the icon flash; keep the head-script pattern.
+- evidence: Verified with Playwright: emulated dark scheme yields data-theme='dark' with no manual toggle, light yields 'light'. Weaknesses found: toggle starts as 'light' until an effect runs (icon flash for dark users), only two states so a user can never return to follow-OS, no cross-tab storage sync.
+
+## edubuddy / css-base-a11y-utilities  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Base layer: focus ring, reduced motion, tabular numerals, scroll-x, sr-only-focusable
+- paths: src/app/globals.css
+- summary: @layer base: border-color default to --line, scrollbar-gutter: stable, text-size-adjust, font-synthesis-weight none, optimizeLegibility, antialiasing, a global :focus-visible ring (2px solid var(--focus), 2px offset, 4px radius), tabular-nums on th/td/.tabular only (standalone hero numbers stay proportional), and a prefers-reduced-motion block that forces 0.01ms animation/transition and scroll-behavior auto. Utilities: .scroll-x (overflow-x auto, overscroll-behavior-x contain, 8px thin scrollbar) and .sr-only-focusable.
+- interface: .scroll-x, .sr-only-focusable, .tabular, .rule; base rules for :focus-visible and prefers-reduced-motion.
+- external: 
+- parameterise: Ship as a drop-in `base.css` in Foundry; add a skip-link style; replace the unused .rule/.sr-only-focusable or demonstrate them; add `min-width:0` helper for grid children.
+- evidence: Focus ring and reduced-motion are global so every control gets them. .scroll-x is what keeps /fees/reconciliation from scrolling sideways at 390px (verified scrollWidth 375), but the same rule failed on /fees because a grid child lacked min-w-0 (scrollWidth 652). .sr-only-focusable, .rule are defin…
+
+## gmblr / css-custom-property-token-baseline  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: CSS custom-property token baseline
+- paths: src/styles.css:1-15, src/research.css:1-7, index.html:42-57, public/about.html:21-29, public/404.html:16-23
+- summary: The 8-variable token layer (--blue, --ink, --muted, --line, --paper, --canvas, --side, --control-border) plus the same five colour variables repeated in the inline boot CSS and static pages. Good seed for a Foundry token file; it must be extended with semantic roles it lacks (success, warning, danger, info, surface-2, focus, overlay).
+- interface: :root { --blue --ink --muted --line --paper --canvas --side }, .research-shell { --control-border }
+- external: 
+- parameterise: Rename to semantic roles (--color-primary, --color-text, --color-text-muted, --color-border, --color-surface, --color-bg, --color-border-control); add warning/success/danger/info + their on-colours; generate from one JSON token source into CSS, inline boot CSS and static HTML.
+- evidence: Used across 2,345 + 1,354 + 25 lines of CSS (var(--muted) 64x, var(--line) 35x, var(--blue) 32x). No tokens for amber, sage or status colours, so 81 hex literals still bypass it.
 
 ## planet-group / brisk-design-tokens  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Brisk design tokens (colour, type, shadow, radius)
@@ -443,6 +542,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Swap the ten hex values; add semantic roles (success/warning/danger/info/surface/ink) and CSS-variable indirection so one token source feeds Tailwind, globals.css, email and the embed script.
 - evidence: Six brand shades alone account for 584 class uses (text-brand-600 156, bg-brand-500 116, text-brand-700 86, bg-brand-600 86, bg-brand-50 80, ring-brand-500 60). No dedicated test. #E8441A is still hard-coded in about 48 TSX places.
 
+## dd / dd-type-scale-uncut-roboto  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Two-family type scale (uppercase grotesk display + Roboto body) with mobile to desktop ramps
+- paths: index.html:84-99 (h1.home-intro-heading, h2, h3, kicker divs), styles.css:6-20,37-39,148, exhibitors.html:33-50
+- summary: Display headings: Uncut Sans 700 uppercase. H1 3.25rem/60px, md 6.25rem/100px (+0.03em tracking, word-spacing .4em), lg 9.6875rem/150px (155px/150px measured at 1440). Section H2 XL: 2.1875rem/35px tracking -0.03em then md 5rem/5rem tracking 0. Section H2 L: 1.5625rem/25px then md 3.125rem/3.125rem. Card title: Roboto 700 0.9375rem/1.1875rem then md 1.0625rem/1.3125rem. Body same sizes at 400. Kicker: Uncut Sans 600 uppercase 0.625rem/1 then md 0.75rem. Button: Roboto 700 uppercase 14px/1 then md 16px, tracking 0.02em. Footer link 0.875rem/20.8px tracking -0.16px. Directory page uses Tailwind…
+- interface: Tailwind arbitrary classes text-[..] leading-[..] tracking-[..]; inline style font-family on every text node
+- external: Uncut Sans Variable (woff2, licence not verified in repo), Roboto
+- parameterise: Move sizes to named tokens (display-xl, display-l, title, body, kicker, button, caption) in rem only, set family per token instead of inline style=font-family on about 500 nodes.
+- evidence: Measured in headless Chromium: h1 155px/150px weight 700; kicker 12px/12px weight 600 uppercase; button 16px/16px tracking 0.32px; partner tier button 22px/30px weight 700 uppercase. Class tally: md:text-[1.0625rem] x186, text-[0.9375rem] x183, text-[0.625rem] x54.
+
+## dd / dd-dark-directory-theme  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Dark data-UI surface ramp and accent usage (directory page)
+- paths: exhibitors.html:12-30,50-65,67-111, exhibitors.html:441-499
+- summary: A near-black ramp used as arbitrary Tailwind hex: canvas #121212, footer/scrollbar track #141414, header and controls #171717, table #181818, card #191919, hero gradient #1A1A1A to #121212, chips #262626, hover #1E1E1E/#252525/#2A2A2A, borders #242424/#262626/#2B2B2B/#2E2E2E/#333/#3A3A3A/#444. Text #E0E0E0 body, white headings, gray-400 (#9CA3AF) secondary, gray-500 meta. Rust #A6362C = primary action and active state; gold #F6B401 = emphasis numerals, icons and links; custom 8px scrollbar (thumb #333, hover rust). Semantic badge hues use Tailwind 900/30 background + 300 text + 800/50 border.
+- interface: Tailwind tokens ddRed ddRedHover ddGold ddDark ddSurface ddCharcoal ddStone ddBorder (the last five are defined but never used)
+- external: Tailwind Play CDN (cdn.tailwindcss.com, unpinned)
+- parameterise: Collapse the about 14 greys into 6 surface and 4 border tokens; make this the dark theme of the same token set as the light page rather than a separate palette.
+- evidence: Rendered and screenshotted at 1440 and 390 widths. Contrast: #E0E0E0 on #121212 14.19:1, #9CA3AF on #121212 7.38:1, gray-500 on #121212 3.88:1 (fails AA), rust text #A6362C on #121212 2.84:1 (fails AA: used for the 204 Showing counter and the Verified pill).
+
+## edubuddy / design-tokens-light-dark  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: CSS custom-property design tokens with light and dark themes
+- paths: src/app/globals.css, src/app/layout.tsx, postcss.config.mjs
+- summary: Tokens on :root and :root[data-theme='dark'] (surfaces, ink, lines, brand, status good/warning/serious/critical, series 1-8, 7-step sequential ramp, diverging, shadows, radii) aliased into Tailwind @theme as --color-*; a pre-paint script stamps data-theme from localStorage (sahayak-theme) or prefers-color-scheme; Indic-script-aware system font stack.
+- interface: CSS variables, @theme aliases, @custom-variant dark, .scroll-x utility.
+- external: tailwindcss 4.3.3, @tailwindcss/postcss
+- parameterise: Brand colours, storage key and app name.
+- evidence: Used by the whole UI; visual lens owns the detail.
+
 ## evntx / white-label-brand-theming  [experience]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Tenant white-label accent across portal, email and PDF
 - paths: apps/web/src/app/portal/[token]/_components/portal-view.tsx, packages/integrations/src/messaging/templates/layout.ts, packages/pdf/src/styles.ts, apps/web/src/lib/schemas.ts
@@ -451,6 +577,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Unify into one brandTokens(accent) helper emitting CSS variables, email-safe inline colours and a validated input type; replace the indigo default.
 - evidence: Used in shipped portal, 7 PDF documents and the email layout; no dedicated tests seen.
+
+## gmblr / warm-utility-palette-and-contrast-pairs  [experience]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Warm sports-utility palette with audited contrast pairs
+- paths: DESIGN.md, PRODUCT.md, src/styles.css, src/research.css:1-7, src/demo.ts:12-80, src/notice.css
+- summary: A complete light palette: warm canvas #f5f4ef, paper #fff, ink #202820, muted #5c655f, cobalt #1649d8 with hover #103bad and active #0e3399, amber family (#fff2da surface, #80521a text) for uncertainty, pale-blue info (#eaf0ff / #e9eefc), sage context surface #e9eddf, success #297648. Contrast pairs are comment-documented (control border #767f78 is 4.1:1 on white). Reuse the pairings, not the 81 literals.
+- interface: Palette table in experience.md Tokens; categorical tile colours in src/demo.ts
+- external: 
+- parameterise: Collapse the 14 sage greys and 6 amber text colours into 3 neutrals + 1 warning pair; keep ink/muted/canvas/paper/primary as a swappable brand preset.
+- evidence: Computed contrast (this survey): ink on canvas 13.8:1, muted on canvas 5.5:1, white on cobalt 7.05:1, amber 80521a on fff2da 6.0:1; 0 axe violations on 44 demo screens (launch-readiness.md).
 
 ## harness / chamfer-surface-kit  [experience]  reuse=3 maturity=4 coupling=medium effort=S
 - name: Chamfered housing surfaces (clip-path + ring + lift)
@@ -497,6 +632,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Consolidate into one categorical-palette module with a contrast test; key by semantic role not by domain noun.
 - evidence: tierPalette.ts documents its contrast rule; used in live seat maps and lineup grids.
 
+## vep / display-typography-kit  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Display face + body stack + eyebrow/gradient-text utilities
+- paths: apps/web/src/app/layout.tsx, apps/web/src/app/globals.css
+- summary: Space Grotesk (500/600/700, latin, display swap, CSS variable --font-display) for headings and numerals; body is the system UI stack with Noto Sans Kannada named as a fallback; utilities eyebrow (11px/600/0.09em uppercase muted) and text-gradient (ink to brand to maroon, reserved for one phrase per page); tabular-nums on figures; font-mono for IDs.
+- interface: next/font/google Space_Grotesk({variable:'--font-display'}); @theme --font-display; .font-display; @utility eyebrow / text-gradient
+- external: next/font/google, tailwindcss
+- parameterise: Make the display family a parameter; self-host or add a real Kannada/Indic webfont (none is loaded); fix the --font-display name collision between next/font and @theme.
+- evidence: Computed styles verified in Chromium: h1 57.6px/59.3px weight 700 tracking -2.3px; h2 24px/32px weight 600; Space Grotesk loaded.
+
 ## web-design / token-preset-mysore-khadi-terracotta  [experience]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Khadi daylight and terracotta token preset (Mysore)
 - paths: websites/mysore-yoga/styles.css, projects/mysore-yoga/styles.css
@@ -533,6 +677,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Make the variable set the only color source, add a .dark block and brand-hue variables (primary, success, warning, danger, info), add semantic status tones, then lint against raw palette classes.
 - evidence: Values read from index.css and tailwind.config.js; grep shows 0 uses of bg-primary/text-foreground/bg-card across frontend/src while slate classes appear 7537 times.
 
+## dd / fluid-root-font-scaling  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Fluid root font-size via --fluid-font-size (rem scales with viewport)
+- paths: styles.css:148 (html{font-size:var(--fluid-font-size)} and 4 media blocks)
+- summary: html font-size = var(--fluid-font-size): 16px below 768px; clamp(13.714px, .34vw + 11.1px, 16px) from 768 to 1440; 16px at 1440-1680; clamp(16px, .317vw + 10.67px, 18.286px) at 1680-2400; 18.286px from 2400. Every rem value in the UI scales with it; px values do not.
+- interface: CSS custom property --fluid-font-size
+- external: 
+- parameterise: Pick one unit (rem) for all sizes so the fluid root is coherent; expose min/max/viewport anchors as tokens.
+- evidence: Present in the compiled stylesheet; computed html font-size verified 16px at 1440. Mixed rem and px arbitrary values mean only part of the layout scales.
+
 ## harness / brand-wordmark-icon-kit  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Wordmark, app icon and brand asset generation
 - paths: public/taskmith.svg, src/app/TopBar.tsx, src/styles/app.css, scripts/genicons.cjs, scripts/make-brand.mjs, docs/brand/
@@ -550,6 +703,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Requires a per-tenant accent field; rename brand to tenant.
 - evidence: avatar-hue has 6 tests; brand-mark has none.
+
+## vep / product-accent-roles  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Four-accent product colour identity (brand/teach/proof/office)
+- paths: apps/web/src/components/ui.tsx, apps/web/src/app/globals.css, apps/web/src/app/page.tsx
+- summary: Accent = 'brand'/'teach'/'proof'/'office' drives text colour, soft chip, white-safe gradient fill and a same-hue glow shadow for each product (Pilot red, Maestro teal, Compass amber-brown, Registrar navy). Dynamic top bars use style var(--${accent}). Rule: every fill must carry white text at 4.5:1 (amber-600 and teal-600 deliberately excluded).
+- interface: type Accent; ACCENT_TEXT, ACCENT_CHIP maps; LinkButton accent prop; utilities glow-brand/glow-teach/glow-proof/glow-office
+- external: tailwindcss
+- parameterise: Rename to semantic slots (primary/secondary/tertiary/neutral) and generate the maps from a token list so a new app can register N accents; keep the white-text 4.5:1 check.
+- evidence: Contrast ratios documented in comments and re-verified by me (teach 5.47, proof 5.50, office 11.55).
+
+## vep / page-atmosphere-glass  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Ambient page background, glass layer and selection style
+- paths: apps/web/src/app/globals.css
+- summary: Body background = three fixed radial colour washes (brand 13%, teach 10%, maroon 10% via color-mix) over a 52px graph-paper grid (ink 3%); @utility glass = canvas 72% + blur(16px) saturate(1.6); ::selection tinted brand 22%; headings tighter tracking (-0.024em, h1 -0.04em).
+- interface: body background-image stack; @utility glass; ::selection; h1,h2,h3 letter-spacing
+- external: 
+- parameterise: Make wash colours and grid size tokens; provide a plain-background opt-out for data-dense apps.
+- evidence: Visible in all screenshots; fixed attachment avoids scroll cost issues but is not performance-tested.
 
 ## web-design / token-preset-workshop-blue-and-cyber-glass  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Workshop light-blue and cyber glass token presets (Investoday)
@@ -587,6 +758,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract to a motion tokens file (durations 150/200/300/500, easings, spring presets) and a Reveal/Stagger wrapper that respects prefers-reduced-motion.
 - evidence: Counts from grep: framer-motion in 49 of 69 JSX files, AnimatePresence 66, whileInView 16, layoutId 0; zero prefers-reduced-motion handling.
 
+## dd / font-face-variable-fallback-kit  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Self-hosted variable font + metric-matched fallback + immutable caching
+- paths: styles.css:6-20,146-147, assets/fonts/UncutSans_Variable.woff2, assets/fonts/Roboto_Fallback.woff2, vercel.json:20-28, base.css (dead copy)
+- summary: Uncut Sans Variable declared font-weight 100 900 font-display swap from a 78KB woff2; Roboto Latin subset from a 37KB woff2; Roboto Fallback / uncutSans Fallback faces built on local(Arial) with ascent-override, descent-override, line-gap-override 0% and size-adjust 99.78% / 101.97% to avoid layout shift; /assets/fonts/* served Cache-Control public, max-age=31536000, immutable.
+- interface: @font-face, CSS var --font-uncut, class .uncut-sans
+- external: Uncut Sans (verify licence), Roboto (Apache-2.0)
+- parameterise: Generate @font-face + fallback metrics from a font manifest, add rel=preload for the display face, drop the duplicate declarations.
+- evidence: CDP platform-font probe: h1 renders in 'Uncut Sans Variable' (UncutSans-Variable). Defects: of 46 Roboto @font-face rules (51 @font-face rules in total), 40 (every Cyrillic, Greek, Vietnamese and Latin-ext range) point at the Uncut Sans file and only 6 at Roboto_Fallback.woff2; a second 'Uncut Sans…
+
+## dd / dd-brand-colour-tokens  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Brand colour token set (rust / charcoal / gold / grey + category kickers)
+- paths: styles.css:22-27, exhibitors.html:12-30, index.html (arbitrary Tailwind hex classes), assets/images/sticky-logo.svg
+- summary: Five named CSS custom properties (--color-rust #A6362C, --color-charcoal #1E1E1E, --color-neutral-dark #2C2C2C, --color-gold #F6B401, --color-subtle-gray #9F9E9E) plus a Tailwind Play CDN colour extension (ddRed, ddRedHover #8c2c23, ddGold, ddDark, ddSurface, ddCharcoal, ddStone, ddBorder). The five CSS props are declared but never referenced by var(); the real UI uses about 20 hard-coded hex values (#3A3A3B, #E76181 kicker pink, #027980 teal, #E90F13 YouTube red, #FFFEFA warm white, #666E7A). Foundry value is the role structure: one brand primary, one ink, one muted, one accent, per-category…
+- interface: CSS custom properties --color-*; Tailwind theme.extend.colors on the directory page
+- external: Tailwind CSS
+- parameterise: Replace brand hexes with a semantic token map (background, surface, text, muted, border, primary, accent, success, warning, danger, info) and generate both CSS vars and Tailwind theme from one source; fix muted and kicker colours to pass AA.
+- evidence: Counted from index.html class tallies: text-[#1E1E1E] x219, text-[#E76181] x32, text-[#3A3A3B] x24, text-[#9F9E9E] x21, text-[#A6362C] x18. Contrast measured: #9F9E9E on white 2.67:1 (fails AA), #E76181 on white 3.27:1 (fails AA for 10-12px kickers), #F6B401 on white 1.83:1 (only usable on dark or …
+
+## dd / motion-easing-tokens  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Motion tokens: expo-out easing, durations, marquee speeds
+- paths: styles.css:42-70,83-114, app.js:175, exhibitors.html:58-65
+- summary: Signature easing cubic-bezier(0.16, 1, 0.3, 1) (expo-out) for nav 280ms, drawer 380ms, carousel step 450ms and directory card lift 200ms; Material standard cubic-bezier(0.4, 0, 0.2, 1) for crossfades (hero 800ms in dead CSS, Tailwind duration-1000 in markup); duration scale 200/300/500/1000ms; marquee 25s and 35s linear infinite; hero auto-advance 6000ms; image hover scale 1.05 over 500ms. Reduced-motion only handled for the spinner.
+- interface: CSS custom properties recommended: --ease-out-expo, --dur-fast/base/slow
+- external: 
+- parameterise: Define --ease-* and --dur-* tokens, apply once via classes (never inline), and add a global prefers-reduced-motion block that disables marquee, auto-advance and pulse.
+- evidence: Inline style attributes override the stylesheet: measured #dd-sticky-nav transition is 'opacity 0.25s ease-in-out' (the 280ms expo rule in styles.css:84 is dead) and #dd-menu-drawer is 'transform .4s ease-in-out, opacity .4s ease-in-out, visibility .4s steps(1)'.
+
 ## isw / brand-motifs-and-textures  [experience]  reuse=2 maturity=3 coupling=high effort=S
 - name: Brand motifs (tricolor rule, dot grids, hatch, halftone, rings, logo fallback)
 - paths: packages/ui/src/styles.css, apps/web/app/globals.css, apps/club/app/globals.css, apps/site/app/globals.css, apps/site/public/img/ht, apps/club/src/components/home/art.tsx, packages/ui/src/components/logo.tsx
@@ -595,3 +793,21 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: ImageKit CDN URL for the logo (hardcoded)
 - parameterise: Brand-specific. Keep the mechanism (a tri-segment rule, one pattern per surface tone) and regenerate the artwork and logo URL per project.
 - evidence: Used on every surface; halftone selectors section[class*='bg-navy']::before are fragile string matches.
+
+## dd / shadcn-hsl-theme-vars-unused  [experience]  reuse=3 maturity=1 coupling=low effort=S
+- name: shadcn-style HSL variable theme with .dark variant (present, not wired)
+- paths: styles.css:148 (:root and .dark blocks)
+- summary: Default shadcn slate tokens as HSL triplets: --background 0 0% 100%, --foreground 222.2 84% 4.9%, --primary 222.2 47.4% 11.2%, --secondary/--muted/--accent 210 40% 96.1%, --muted-foreground 215.4 16.3% 46.9%, --destructive 0 84.2% 60.2%, --border/--input 214.3 31.8% 91.4%, --ring 222.2 84% 4.9%, --radius .5rem; .dark overrides background/foreground to 222.2 84% 4.9% / 210 40% 98%. body{background:hsl(var(--background));color:hsl(var(--foreground))} is emitted but overridden by body.bg-white.text-[#1E1E1E]. Nothing toggles .dark.
+- interface: CSS vars --background --foreground --card --popover --primary --secondary --muted --accent --destructive --border --input --ring --radius
+- external: Tailwind CSS, shadcn/ui token convention
+- parameterise: Reuse only as the structural convention (HSL triplets consumed as hsl(var(--x))); wire a data-theme or class switch plus prefers-color-scheme.
+- evidence: Leftover from the scraped Next.js/shadcn build. No script or markup adds class dark; no prefers-color-scheme query exists.
+
+## edubuddy / tokens-message-tier-classes  [experience]  reuse=2 maturity=1 coupling=medium effort=S
+- name: Message priority tier classes (emergency/transactional/actionable/informational)
+- paths: src/app/globals.css
+- summary: Four classes that set --tier-color and --tier-soft from existing tokens (critical, series-1/brand-soft, warning, ink-3/surface-sunken) so a message's priority has one reserved visual treatment across composer, dashboard and parent settings.
+- interface: .tier-emergency / .tier-transactional / .tier-actionable / .tier-informational setting --tier-color/--tier-soft.
+- external: 
+- parameterise: Generalise to a severity/priority tier utility (critical/high/normal/low) usable for tickets, alerts and notifications.
+- evidence: Declared in @layer components but referenced nowhere in src (the Attention Ledger screens are unbuilt). Concept is documented in PRD 10.2 and MESSAGE_TIERS in src/db/schema/comms.ts.

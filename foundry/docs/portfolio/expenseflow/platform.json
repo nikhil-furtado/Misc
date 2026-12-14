@@ -1,0 +1,476 @@
+{
+  "repo": "expenseflow",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/expenseflow/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/expenseflow/platform.json",
+  "one_liner": "Telegram-first expense approval system for about 30 staff (FastAPI + python-telegram-bot + SQLite with a Google Sheets replica, vanilla-JS dashboard and Mini App): small, untested, but holds reusable Telegram gatekeeper, Telegram-to-web login pattern, receipt proxy and Sheets-backup ideas, plus verified auth bypasses and XSS to avoid copying.",
+  "stack": [
+    "Python 3 (unpinned, >=3.9)",
+    "FastAPI 0.115.0",
+    "uvicorn[standard] 0.32.0",
+    "python-telegram-bot[webhooks] 21.9",
+    "SQLite via stdlib sqlite3 (WAL), no ORM, no migrations",
+    "APScheduler 3.10.4",
+    "gspread 6.1.2 + google-auth 2.35.0",
+    "python-dotenv 1.0.1",
+    "aiofiles 23.2.1 (StaticFiles)",
+    "httpx 0.27.0 (declared, not imported)",
+    "requests (undeclared, used by tools/*webhook*.py)",
+    "Vanilla HTML/CSS/JS, no build step",
+    "Telegram Mini App SDK",
+    "Lucide via unpkg @latest, Google Fonts Inter",
+    "Render.com free or Railway (stated, no config in repo)"
+  ],
+  "modules": [
+    {
+      "id": "telegram-bot-host-fastapi",
+      "name": "Telegram bot hosted inside FastAPI (webhook or polling)",
+      "category": "messaging-notifications",
+      "paths": [
+        "bot/main.py",
+        "run_bot.py",
+        "app.py"
+      ],
+      "summary": "python-telegram-bot Application factory with every handler wrapped by an authorization decorator, hosted in a FastAPI lifespan that optionally registers a webhook, plus a separate polling runner for local dev and a /health route.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Described as production ready in gemini.md; run in webhook mode on a free PaaS; no automated tests. Webhook has no secret_token check.",
+      "external": [
+        "python-telegram-bot[webhooks]==21.9",
+        "fastapi==0.115.0",
+        "uvicorn[standard]==0.32.0",
+        "env: TELEGRAM_BOT_TOKEN, USE_WEBHOOK (exact string True), WEBAPP_URL, PORT"
+      ],
+      "interface": "bot.main.create_application() -> Application (ValueError if token missing); app.lifespan (init_db, restore, initialize, start, optional set_webhook(url=WEBAPP_URL/webhook), scheduler); POST /webhook -> Update.de_json -> process_update; GET /health -> {status, bot}; run_bot.py polling with allowed_updates [message, callback_query]. app.py lines 29-61, 121-127, 569-578; bot/main.py lines 26-86.",
+      "parameterize": "Handler registry as data; webhook path plus set_webhook(secret_token) and X-Telegram-Bot-Api-Secret-Token verification; persistence backend for user_data; role gate injected not hard-wired to this repo's tables; strict boolean parsing of USE_WEBHOOK; allowed_updates in one place."
+    },
+    {
+      "id": "telegram-access-gatekeeper",
+      "name": "Telegram access gatekeeper with boss-approved access requests",
+      "category": "auth-identity",
+      "paths": [
+        "bot/handlers/auth_check.py",
+        "tools/user_crud.py"
+      ],
+      "summary": "authorized_only decorator plus an access_requests flow: unregistered Telegram users get a Request Access button, the approver gets Approve as Employee / Approve as Accounts / Reject buttons, and the boss id is pre-approved so the system cannot lock itself out.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Used on every handler in the live bot; progress.md records the gatekeeping feature; no tests. Rejected users are blocked until a manual DB edit.",
+      "external": [
+        "sqlite3",
+        "python-telegram-bot",
+        "env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, DATABASE_PATH"
+      ],
+      "interface": "check_user_authorized(update, context) -> bool; authorized_only(handler); handle_auth_callback(update, context) -> bool handling request_access, auth_approve:{tid}:{role}, auth_reject:{tid}; tools.user_crud upsert_user/get_user/get_role/list_users/update_user_role/delete_user/_resolve_role. auth_check.py lines 22-139, 141-291, 294-302.",
+      "parameterize": "Role list and approver buttons from config; approver ids as a list from settings instead of one id read at import; message copy; unblock path for rejected users; escape user names in messages; include access_requests in backups."
+    },
+    {
+      "id": "telegram-dashboard-login",
+      "name": "Passwordless Telegram-to-web dashboard login",
+      "category": "auth-identity",
+      "paths": [
+        "app.py",
+        "bot/handlers/auth_check.py",
+        "tools/db_init.py",
+        "dashboard/index.html"
+      ],
+      "summary": "Three login routes from a Telegram identity to a web session: /login deep link with a 5-minute single-use token, username request with an Approve button in Telegram and browser polling, and a legacy telegram_id route. Contains two verified unauthenticated bypasses and must be rebuilt, not copied.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used by the live dashboard; no tests; verified by code reading that POST /api/auth issues a session with no proof and /api/auth/token ignores the approved flag.",
+      "external": [
+        "sqlite3 tables pending_logins, sessions",
+        "python-telegram-bot inline buttons",
+        "env: WEBAPP_URL, DATABASE_PATH"
+      ],
+      "interface": "POST /api/auth/request-link {username} -> {success, token}; POST /api/auth/poll {token}; POST /api/auth/token {token}; legacy POST /api/auth {telegram_id}; bot /login, callbacks generate_login and approve_login:{token}; client checkAuth, requestTelegramLogin, startPolling (2 s), sessionStorage key user. app.py lines 131-318; auth_check.py lines 151-214, 305-345; dashboard lines 925-1058.",
+      "parameterize": "Delivery channel abstraction (Telegram now, email or WhatsApp later); TTLs (5 min link, 24 h session); secrets.token_urlsafe; hash tokens at rest; single exchange endpoint requiring approved=1; separate poll handle from approval secret; rate limits and pruning; remove the legacy endpoint."
+    },
+    {
+      "id": "bearer-session-rbac",
+      "name": "Bearer session authentication with role-gated routes",
+      "category": "rbac-tenancy",
+      "paths": [
+        "app.py",
+        "dashboard/index.html"
+      ],
+      "summary": "_authenticate_request(request, required_roles) validates an Authorization: Bearer token against a sessions table with expiry, returns telegram_id and role, raises 401 or 403, and employee routes are row-scoped to the caller; the browser wraps fetch in authFetch with auto-logout on 401.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Applied to all data routes except receipts; no tests; role is a snapshot at login so changes lag up to 24 h; open-sheet skips expiry.",
+      "external": [
+        "fastapi",
+        "sqlite3",
+        "env: DATABASE_PATH"
+      ],
+      "interface": "_authenticate_request(request, required_roles=None) -> {telegram_id, role}; per-route role lists; authFetch(url, options). app.py lines 93-118, 323-342; dashboard lines 925-936.",
+      "parameterize": "Make it a FastAPI Depends(require_roles(...)) so a route cannot forget it; load role from users per request or revoke sessions on role change; Postgres or Redis session store; move expiry compare into SQL; HttpOnly cookie option."
+    },
+    {
+      "id": "telegram-notification-dispatcher",
+      "name": "Role-addressed Telegram notification dispatcher",
+      "category": "messaging-notifications",
+      "paths": [
+        "tools/notify.py",
+        "app.py",
+        "bot/handlers/callback_handler.py"
+      ],
+      "summary": "Async helpers that send the new-expense card (photo with caption, Approve and Reject inline buttons, text fallback) to the boss, the payment card to accounts, and status messages to the employee, plus a never-raising _notify for the REST path and caption-aware message editing.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Exercised by the live flow; no tests; about 40 lines use legacy Markdown parse mode with no escaping; two parallel implementations differ.",
+      "external": [
+        "python-telegram-bot",
+        "env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, WEBAPP_URL"
+      ],
+      "interface": "notify_boss, notify_accounts, notify_employee_approved/rejected/paid(bot, expense); app._notify(chat_id, text, button_text, button_url|button_data); get_dashboard_markup(); _edit_message_or_caption(query, text, ...). tools/notify.py lines 23-112; app.py lines 72-90; callback_handler.py lines 9-22.",
+      "parameterize": "Recipient resolution by role from the DB; one formatter with escaping (HTML mode plus html.escape); event templates; retry with backoff; delivery log table; multiple approvers."
+    },
+    {
+      "id": "telegram-miniapp-form-intake",
+      "name": "Telegram Mini App form intake with photo follow-up",
+      "category": "forms-validation",
+      "paths": [
+        "webapp/index.html",
+        "bot/handlers/webapp_handler.py",
+        "bot/handlers/submit_handler.py"
+      ],
+      "summary": "Single-file Mini App form that posts JSON through tg.sendData, a bot handler that validates and creates the record, then a conversational step that waits for a photo or /skip before notifying the approver.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Used by the live flow; no tests; server validation accepts nan, inf and negative amounts and an uncaught TypeError for non-string amounts; abandoned flows leave un-notified rows.",
+      "external": [
+        "telegram.org/js/telegram-web-app.js",
+        "python-telegram-bot",
+        "env: WEBAPP_URL (must be https)"
+      ],
+      "interface": "webapp: tg.ready, tg.expand, tg.sendData(JSON {date, category, narration, amount, people_present}); bot: handle_webapp_data, handle_photo, skip_photo, /submit with ReplyKeyboardMarkup WebAppInfo. webapp/index.html lines 185-238; webapp_handler.py lines 13-97; submit_handler.py lines 17-47.",
+      "parameterize": "Shared field schema for form and validator; categories from settings; optional attachment step; durable draft state instead of user_data; notify immediately and attach the photo later; server-side range, date and length validation."
+    },
+    {
+      "id": "telegram-receipt-proxy",
+      "name": "Telegram file_id receipt storage and token-safe image proxy",
+      "category": "storage-media",
+      "paths": [
+        "app.py",
+        "dashboard/index.html",
+        "bot/handlers/webapp_handler.py"
+      ],
+      "summary": "Stores only the Telegram photo file_id (no disk, no bucket) and serves images through GET /api/receipt/{file_id}, which downloads bytes with the bot and returns them so the bot token never reaches the browser; returns a fallback SVG on any failure and a dashboard modal previews them.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Author documented the token-leak bug and fix (findings.md lines 20-22; progress.md line 8); HEAD commit adds the fallback SVG; no tests; endpoint is unauthenticated.",
+      "external": [
+        "python-telegram-bot get_file/download_to_memory",
+        "env: TELEGRAM_BOT_TOKEN"
+      ],
+      "interface": "GET /api/receipt/{file_id} -> image/jpeg or image/svg+xml fallback; photo[-1].file_id capture; viewReceipt/closeReceipt modal. app.py lines 450-475; dashboard lines 780-786, 1185-1195; webapp_handler.py lines 62-80.",
+      "parameterize": "Storage backend interface (Telegram, S3, R2); HMAC-signed short-lived URLs instead of an open route; content-type detection and PDF support; cache headers; size cap."
+    },
+    {
+      "id": "multi-step-approval-workflow",
+      "name": "Role-based multi-step approval workflow (submit, approve or reject with reason, pay with reference)",
+      "category": "domain-vertical",
+      "paths": [
+        "tools/expense_crud.py",
+        "bot/handlers/callback_handler.py",
+        "app.py"
+      ],
+      "summary": "Status machine submitted -> approved -> paid and submitted -> rejected, driven from inline buttons or REST, with typed rejection reasons and payment references captured through a per-user awaiting state and a notification at every step.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Live flow; bot callbacks enforce status guards but REST routes do not; actor names are display strings and REST takes actor_name from the request body; resubmission is advertised but unimplemented (reject_expense has resubmission_count+0).",
+      "external": [
+        "sqlite3",
+        "env: DATABASE_PATH"
+      ],
+      "interface": "create_expense, get_expense, update_expense_photo, approve_expense(id, approved_by), reject_expense(id, reason), mark_paid(id, paid_by, ref), list_expenses(status, employee_telegram_id, limit), get_summary_stats; callbacks approve|id, reject|id, paid|id; REST approve, reject, mark-paid. expense_crud.py lines 30-140; callback_handler.py lines 25-147; app.py lines 346-447.",
+      "parameterize": "Declarative transition table (state, action, roles, side effects); one transition() used by bot and API; actor ids not names; audit_events table; real resubmission; configurable categories and currency."
+    },
+    {
+      "id": "scheduled-jobs-fastapi-lifespan",
+      "name": "APScheduler interval jobs inside the FastAPI lifespan",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "app.py"
+      ],
+      "summary": "AsyncIOScheduler created in the lifespan context manager with one interval job and a non-waiting shutdown.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Runs the production Sheets sync; no tests; interval is read once from the environment; first run only after one interval.",
+      "external": [
+        "apscheduler==3.10.4",
+        "env: SHEETS_SYNC_INTERVAL_MINUTES"
+      ],
+      "interface": "scheduler = AsyncIOScheduler(); scheduler.add_job(fn, 'interval', minutes=N, id=...); scheduler.start(); scheduler.shutdown(wait=False). app.py lines 29-51.",
+      "parameterize": "Config-driven job registry (id, trigger, callable, enabled); misfire and coalesce settings; run-on-start; persistent job store; single-runner guard for multiple workers; last-run status endpoint."
+    },
+    {
+      "id": "sheets-durable-replica",
+      "name": "Google Sheets as durable replica with restore on cold start",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/sheets_sync.py",
+        "tools/test_sheets.py"
+      ],
+      "summary": "Periodic one-way mirror of expenses, users and settings into Sheets tabs and a restore routine that rebuilds an empty SQLite database from them, so zero-cost ephemeral hosting behaves as persistent; includes receipt-id recovery learned from a data-corruption bug.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "HEAD commit fixes sync/restore file-id corruption (proves live use); no automated tests (test_sheets.py is a manual smoke script); clear-then-append is non-atomic; USER_ENTERED allows formula injection; round trip is lossy; 5,000 row cap; access_requests not backed up.",
+      "external": [
+        "gspread==6.1.2",
+        "google-auth==2.35.0",
+        "env: GOOGLE_SHEETS_ID, GOOGLE_SERVICE_ACCOUNT_JSON, DATABASE_PATH, WEBAPP_URL"
+      ],
+      "interface": "sync_to_sheets() -> bool; restore_from_sheets() -> bool; sync_users_to_sheets(); sync_settings_to_sheets(); HEADERS (20 columns). sheets_sync.py lines 20-25, 55-324.",
+      "parameterize": "Table-to-tab column map as config; per-table registry; atomic replace via scratch tab or ranged update; RAW input for untrusted text; checksum and updated_at; run lock; sync on write and on shutdown; include access_requests."
+    },
+    {
+      "id": "google-sheets-service-account-client",
+      "name": "gspread service-account worksheet helper (file path or inline JSON)",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/sheets_sync.py"
+      ],
+      "summary": "_get_worksheet(name) authorises with a service account given as a file path or an inline JSON string, opens the spreadsheet by key and creates the tab if missing; returns None on any failure.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used on every sync; inline-JSON support exists because PaaS hosts have no persistent files; no tests; requests broad drive and legacy feeds scopes.",
+      "external": [
+        "gspread==6.1.2",
+        "google-auth==2.35.0",
+        "env: GOOGLE_SHEETS_ID, GOOGLE_SERVICE_ACCOUNT_JSON"
+      ],
+      "interface": "_get_worksheet(name='Expenses') -> gspread.Worksheet | None. sheets_sync.py lines 15-52.",
+      "parameterize": "Narrow scope to spreadsheets only; cache the client; typed errors instead of None; tab schema config."
+    },
+    {
+      "id": "sqlite-bootstrap-wal",
+      "name": "Idempotent SQLite bootstrap with WAL and seeded first admin",
+      "category": "database-data",
+      "paths": [
+        "tools/db_init.py",
+        "app.py"
+      ],
+      "summary": "init_db() creates six tables, indexes, a try/except ALTER migration, default settings and the boss/accounts users from env at every boot; _db() opens connections with a 15 s timeout, WAL and synchronous NORMAL.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Runs at every boot of both entrypoints; no tests; other modules open their own connections without WAL pragmas or close-on-error; no foreign keys or CHECK constraints.",
+      "external": [
+        "sqlite3 (stdlib)",
+        "env: DATABASE_PATH, BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID"
+      ],
+      "interface": "init_db(); app._db() -> sqlite3.Connection (row_factory Row). db_init.py lines 19-128; app.py lines 64-69.",
+      "parameterize": "Replace with Foundry's Postgres plus real migrations; keep the patterns (WAL for single-file deploys, env-seeded first admin, idempotent bootstrap); one connection factory; CHECK constraints for status and role."
+    },
+    {
+      "id": "runtime-settings-kv",
+      "name": "Runtime settings key-value store with admin Settings page",
+      "category": "admin-console",
+      "paths": [
+        "tools/db_init.py",
+        "app.py",
+        "dashboard/index.html"
+      ],
+      "summary": "settings(key,value) table seeded from env, GET and POST /api/settings guarded by role, and a ten-field Settings view; only WEBAPP_URL and GOOGLE_SHEETS_ID are actually consumed.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Shipped in the live dashboard; no tests; most keys are cosmetic; POST accepts arbitrary keys; accounts role can read boss and accounts ids.",
+      "external": [
+        "sqlite3",
+        "env: BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, WEBAPP_URL, GOOGLE_SHEETS_ID, SHEETS_SYNC_INTERVAL_MINUTES"
+      ],
+      "interface": "GET /api/settings, POST /api/settings (upsert any key), loadSettings/saveSettings in the dashboard. db_init.py lines 63-66, 89-103; app.py lines 545-566; dashboard lines 852-896, 1515-1552.",
+      "parameterize": "Typed settings registry (type, default, validation, secret flag, editable-by, hot reload); change audit; env wins for secrets and ids; whitelist keys."
+    },
+    {
+      "id": "user-role-admin",
+      "name": "User and role administration API and screen",
+      "category": "admin-console",
+      "paths": [
+        "tools/user_crud.py",
+        "app.py",
+        "dashboard/index.html"
+      ],
+      "summary": "List users, change role between employee, boss and accounts, and delete users, behind boss-only routes, with a dashboard table; env ids define default roles on first contact.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Shipped in the dashboard; no tests; sessions keep the old role after a change or delete; no last-admin or self-delete guard; names rendered through innerHTML (XSS).",
+      "external": [
+        "sqlite3"
+      ],
+      "interface": "GET /api/users; PUT /api/users/{user_id}/role {role}; DELETE /api/users/{user_id}; user_crud.update_user_role/delete_user. app.py lines 479-507; user_crud.py lines 24-92; dashboard lines 1207-1273.",
+      "parameterize": "Single role source; protect last admin and self-delete; revoke sessions on change; soft delete; audit; escape output."
+    },
+    {
+      "id": "admin-dashboard-shell-vanilla",
+      "name": "Role-aware single-file admin dashboard (vanilla JS)",
+      "category": "admin-console",
+      "paths": [
+        "dashboard/index.html"
+      ],
+      "summary": "One 1,558-line file with a Telegram login overlay, collapsible and mobile sidebar, role-based navigation, KPI cards, searchable and filterable records table with role-specific action buttons and a receipt modal, reports, settings, users, CSV export, theme toggle, auto-refresh and a responsive table-to-card layout; visual tokens belong to the experience lens.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Live UI; no tests; stored XSS through unescaped innerHTML of employee-controlled fields while the session token sits in sessionStorage; Lucide loaded as @latest without SRI; data capped at 500 rows.",
+      "external": [
+        "unpkg lucide@latest",
+        "Google Fonts Inter",
+        "REST API in app.py"
+      ],
+      "interface": "Functions: checkAuth, authFetch, applyRoleUI, doAction, loadExpenses, renderTable, filterTable, viewReceipt, loadUsers, renderReports, exportCSV, triggerSync, loadSettings/saveSettings, showView/setNav. dashboard/index.html lines 620-1556.",
+      "parameterize": "Split into components or a framework; escaping helper; strings and role-to-nav map in config; schema-driven tables; pin and self-host icon library; server-side pagination."
+    },
+    {
+      "id": "expense-reports-and-csv-export",
+      "name": "Server summary stats plus client-side grouped reports and CSV export",
+      "category": "analytics-reporting",
+      "paths": [
+        "tools/expense_crud.py",
+        "app.py",
+        "dashboard/index.html"
+      ],
+      "summary": "get_summary_stats does one grouped count query and two sums; the browser groups loaded rows by category, employee, month and status into pure-CSS bar charts and exports CSV or prints.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Live dashboard; no tests; reports use only the 500 loaded rows while KPI cards are server totals; CSV quotes only one column and does not neutralise formulas.",
+      "external": [
+        "sqlite3"
+      ],
+      "interface": "GET /api/summary; groupBy, groupByEmployee, groupByMonth, groupByStatus, renderBars, exportCSV. expense_crud.py lines 125-140; app.py lines 511-515; dashboard lines 789-849, 1276-1384.",
+      "parameterize": "Server-side aggregation with date filters; chart component; server CSV endpoint with RFC 4180 quoting and formula-injection guard."
+    },
+    {
+      "id": "telegram-webhook-admin-scripts",
+      "name": "Telegram webhook set, delete and inspect scripts",
+      "category": "devops-deploy",
+      "paths": [
+        "tools/set_webhook.py",
+        "tools/delete_webhook.py",
+        "tools/test_webhook.py"
+      ],
+      "summary": "Three tiny CLI scripts that call setWebhook, deleteWebhook (needed before local polling) and getWebhookInfo (url, pending count, last error).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Written to solve real deploy and local-dev switching; no tests; import requests which is not in requirements.txt; allowed_updates differs from the lifespan call.",
+      "external": [
+        "requests (undeclared)",
+        "env: TELEGRAM_BOT_TOKEN, WEBAPP_URL"
+      ],
+      "interface": "python tools/set_webhook.py; python tools/delete_webhook.py; python tools/test_webhook.py.",
+      "parameterize": "Single CLI with subcommands; secret_token and drop_pending_updates options; share one registration code path with the app lifespan; declare the dependency."
+    },
+    {
+      "id": "env-config-and-url-normalisation",
+      "name": "Env-driven config conventions and public-URL normalisation",
+      "category": "devops-deploy",
+      "paths": [
+        ".env.example",
+        ".gitignore",
+        "bot/handlers/start_handler.py",
+        "bot/handlers/submit_handler.py",
+        "bot/handlers/auth_check.py",
+        "tools/sheets_sync.py"
+      ],
+      "summary": "dotenv config with a documented .env.example, WEBAPP_URL trailing-slash and scheme normalisation (copied into three handlers), https-gating of the Mini App button, and credentials accepted as either a file path or inline JSON; .gitignore keeps the database and key file out of git.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Live config; no tests; USE_WEBHOOK and PORT missing from .env.example; ids parsed with int() at import so blank values crash some modules.",
+      "external": [
+        "python-dotenv==1.0.1",
+        "env: TELEGRAM_BOT_TOKEN, BOSS_TELEGRAM_ID, ACCOUNTS_CHAT_ID, DATABASE_PATH, GOOGLE_SHEETS_ID, GOOGLE_SERVICE_ACCOUNT_JSON, SHEETS_SYNC_INTERVAL_MINUTES, WEBAPP_URL, USE_WEBHOOK, PORT"
+      ],
+      "interface": ".env.example lines 1-15; WEBAPP_URL normalisation at start_handler.py lines 10-12, submit_handler.py lines 12-14, auth_check.py lines 305-307; credentials loader sheets_sync.py lines 34-41.",
+      "parameterize": "One typed config object validated at boot (pydantic-settings), generated .env.example, no import-time side effects, strict boolean parsing."
+    },
+    {
+      "id": "protocol-files-constitution",
+      "name": "Project constitution and plan/findings/progress protocol files",
+      "category": "dev-process-agents",
+      "paths": [
+        "gemini.md",
+        "task_plan.md",
+        "findings.md",
+        "progress.md"
+      ],
+      "summary": "Four root Markdown files for an AI coding agent: a constitution (north star, three-layer architecture, confirmed schema, env vars, behavioural and do-not rules, stack, maintenance log), a phased checklist (Initialization, Blueprint, Link, Architect, Stylize, Trigger), an audit register and a dated progress log.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Authored and followed in the live project (maintenance log 2026-05-06 and 2026-05-07), but the docs drifted from the code: they claim tests, in-memory sessions, asyncio.to_thread, an architecture/ directory and Excel updates that do not exist.",
+      "external": [],
+      "interface": "gemini.md sections: North Star, Architecture, Data Schema, Environment Variables, Behavioral Rules, Do Not rules, Tech Stack, Maintenance Log; task_plan.md phases 0-5; findings.md Finding/Remediation pairs; progress.md dated entries plus Error Log.",
+      "parameterize": "Agent-neutral file names; templated sections; a CI check that fails when docs and code disagree (env var names, listed files); every audit claim must link to a test."
+    }
+  ],
+  "lessons": [
+    "[author] Never redirect a browser to https://api.telegram.org/file/bot<TOKEN>/...: it leaks the bot token and fails on CORS/referrer policy; proxy the bytes server-side (findings.md lines 20-22, progress.md line 8; code uses bot.get_file plus download_to_memory, app.py lines 467-472, not httpx).",
+    "[author] Unauthenticated settings and users APIs let a network-visible attacker retarget BOSS_TELEGRAM_ID; require bearer sessions and role checks on every route (findings.md lines 11-18); only partly achieved, see the bypasses below.",
+    "[author] Blocking SQLite and Sheets calls on the async path cause latency; WAL plus synchronous=NORMAL plus a 15 s timeout was applied (app.py lines 64-69); the claimed asyncio.to_thread (findings.md line 35) does not exist anywhere in the code.",
+    "[code] Free hosts sleep and redeploy, so SQLite is only a cache; Google Sheets is the durable replica and restore_from_sheets() rebuilds an empty database on boot (sheets_sync.py lines 113-117, app.py line 33). Writes newer than the last sync are lost.",
+    "[code] Never overwrite the machine key column with a display formula: the Receipt File ID column became a HYPERLINK formula whose evaluated label corrupted restores; fix = raw id column plus a separate Receipt Link column, restore parses api/receipt/<id> out of formulas or URLs, and the receipt endpoint returns a fallback SVG for marker values (HEAD commit message; sheets_sync.py lines 77, 197-221; app.py lines 450-462).",
+    "[code] Telegram refuses long polling while a webhook is registered; keep a delete_webhook script for local dev (tools/delete_webhook.py line 13).",
+    "[code] Telegram Mini Apps need an https origin; local dev needs ngrok or a bypass command such as /test (submit_handler.py lines 41-47, 90-116).",
+    "[code] PaaS public URLs may lack a scheme or carry a trailing slash; normalise once (start_handler.py lines 10-12; auth_check.py lines 305-307).",
+    "[code] Hosts without persistent files cannot hold a service-account key file; accept inline JSON in GOOGLE_SERVICE_ACCOUNT_JSON as well as a path (sheets_sync.py lines 34-41).",
+    "[author] A sheet link must resolve the sheet id dynamically (self-healing /api/open-sheet) to avoid empty ids (progress.md line 22); the route takes the session token in the query string because a plain link cannot send a header, which leaks the token into URLs [inferred].",
+    "[code] Handle unregistered users explicitly with a request-access flow and role choice, and pre-approve the boss id so the system cannot lock itself out (auth_check.py lines 34-41, 216-262).",
+    "[code] Keep callback_data short and parseable (approve|EXP-YYYYMMDD-XXXX, approve_login:<32 hex>) and keep reply-awaiting state in per-user storage, not in the callback (callback_handler.py lines 29-34, 78-79, 98).",
+    "[code] Photo messages must be edited with edit_message_caption not edit_message_text, and notifications should fall back to text if the photo send fails (callback_handler.py lines 18-22; notify.py lines 42-50).",
+    "[REVIEW] The audit docs overstate: they claim in-memory sessions, secrets.token_hex(32), asyncio.to_thread, a composite (employee_telegram_id, status) index, startup-cached static files, an httpx proxy, passing tests and zero critical vulnerabilities; the code contradicts each. Foundry's audit step must be executable, not narrative.",
+    "[REVIEW] A poll-for-approval login must make the approval flag the only path to a session; here /api/auth/token ignores approved and /api/auth/request-link returns the token to the unauthenticated caller (app.py lines 211, 268-318), so a known username is enough to log in as that user.",
+    "[REVIEW] Legacy endpoints survive refactors: POST /api/auth (telegram_id only) is unused by the UI yet issues a session (app.py lines 131-161).",
+    "[REVIEW] Webhook endpoints need Telegram's secret_token header check; /webhook trusts any POST body, so forged updates (including callbacks claiming the boss id) are accepted (app.py lines 122-127).",
+    "[REVIEW] Escape user text for each output context: dashboard innerHTML (stored XSS reaching the boss session token), Telegram legacy Markdown (about 40 unescaped uses; a stray _ or * can make send_message raise), and Sheets USER_ENTERED (formula injection).",
+    "[REVIEW] Run state transitions through one function used by every entry point: the bot checks status before approve, reject and pay, the REST routes do not (app.py lines 346-447 vs callback_handler.py lines 48, 72, 92); REST actor_name is client-supplied.",
+    "[REVIEW] Do not snapshot roles into 24 h sessions without a revoke path; update_user_role and delete_user leave old sessions valid (user_crud.py lines 77-92).",
+    "[REVIEW] Clear-then-append replication is non-atomic (sheets_sync.py lines 71-72, 269-270, 305-306): a crash between clear and append leaves an empty tab and the next cold start restores nothing; backup lag is up to SHEETS_SYNC_INTERVAL_MINUTES (default 30) and access_requests are not backed up.",
+    "[REVIEW] In-memory conversation state plus create-row-then-notify yields orphans: a submitted expense is invisible to the boss if the employee never sends a photo or /skip, or the process restarts in between (webapp_handler.py lines 38-50, 62-97).",
+    "[REVIEW] Wire every settings field or remove it: of ten Settings-page fields only WEBAPP_URL and GOOGLE_SHEETS_ID have effect; categories are hard-coded in the Mini App (webapp/index.html lines 145-152).",
+    "[REVIEW] The advertised resubmission feature is not implemented: resubmission_count is never incremented and reject_expense contains the no-op resubmission_count+0 (expense_crud.py line 89)."
+  ],
+  "secrets_found": [
+    {
+      "path": "dashboard/index.html",
+      "kind": "possible real Telegram numeric user id in Settings placeholder text, lines 861-862 (identifier, not a credential; value not recorded)"
+    }
+  ],
+  "coverage": "Read in full: app.py, run_bot.py, requirements.txt, .env.example, .gitignore, all 9 bot/ files, all 10 tools/ files, gemini.md, findings.md, progress.md, task_plan.md, webapp/index.html, dashboard/index.html JS (lines 921-1556), markup (620-919) and CSS head (1-80). Skimmed: dashboard CSS lines 80-618 (selector and breakpoint inventory only; visual design is the experience lens). Skipped: dashboard/Logo.png and dashboard/login_pattern.png (binary; the latter is a JPEG with a .png name). Git history: shallow clone, one commit. Not present in the repo: CLAUDE.md, AGENTS.md, README, PRD*, PRODUCT.md, DESIGN.md, WORK_LOG.md, TODO.md, architecture/, docs/, tests, CI, Dockerfile, deploy config. The mandated git ls-files listing returned 32 paths, all accounted for."
+}

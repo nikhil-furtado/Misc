@@ -1,0 +1,993 @@
+{
+ "repo": "vep",
+ "lens": "experience",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/vep/experience.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/vep/experience.json",
+ "one_liner": "vep's experience layer is a single-scheme (light) Tailwind v4 CSS-first design system: warm-neutral stone canvas, red-to-maroon brand ramp plus teal/amber/navy product accents, Space Grotesk display, ink-tinted shadows, a reduced-motion-aware motion kit, initials avatars, single-hue dataviz and code-drawn SVG art over about 25 hand-rolled React primitives and a grouped-rail console shell. The reusable gold is tokens, motion, avatars, stat/heatmap viz, shells and the axe/bundle gates; the debt is duplicated button/badge systems, raw palette drift, no form-validation UX, silent failure handling and an a11y gate that is not wired into CI.",
+ "stack": [
+  "Next.js 15.5.20 App Router + React 19.2.7 (apps/web, mostly client components)",
+  "Tailwind CSS 4.3.2 CSS-first (@theme, @utility), @tailwindcss/postcss; no tailwind.config",
+  "lucide-react 1.25.0 icon set; next/font/google Space Grotesk",
+  "Inline SVG art and charts (no chart library); hand-rolled markdown-lite",
+  "pdf-lib 1.17 + qrcode 1.5 for generated documents; hand-rolled CSV",
+  "axe-core 4.13.0 + playwright-core 1.62.1 a11y gate; gzip bundle-budget script (250 KB)",
+  "Expo ~53 / React Native 0.79.2 single-screen scaffold outside the pnpm workspace",
+  "pnpm 10.33 + turbo 2.x monorepo; Fastify/Drizzle API and Python FastAPI gateway supply copy and documents (platform lens)"
+ ],
+ "modules": [
+  {
+   "id": "design-tokens-css-v4",
+   "name": "Semantic colour tokens (CSS variables bridged to Tailwind v4 @theme)",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/app/globals.css",
+    "apps/web/postcss.config.mjs"
+   ],
+   "summary": "Colour roles as CSS custom properties on :root (canvas, surface, raised, sunken, line, line-strong, ink, muted, faint, brand, brand-soft, maroon plus teach/proof/office accents with -soft/-fill) bridged into Tailwind v4 through @theme (--color-x: var(--x)), so bg-surface / text-muted / border-line resolve at runtime. Every foreground is contrast-measured (ink 17.84, muted 7.31, faint 5.79 on surface; I re-computed them and they match).",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "@theme --color-canvas|surface|raised|sunken|line|line-strong|ink|muted|faint|brand|brand-soft|brand-50..900|maroon|teach(-soft|-fill)|on-teach|proof(-soft)|office(-soft); :root --canvas ... --viz-series; --radius-card; utilities bg-surface text-ink border-line",
+   "external": [
+    "tailwindcss ^4.1.5 (lock 4.3.2)",
+    "@tailwindcss/postcss ^4.1.5 (lock 4.3.2)"
+   ],
+   "parameterize": "Swap the hex values; rename teach/proof/office to generic accent-1..3; add real success/warning/danger/info tokens (today these are raw Tailwind emerald/amber/red classes); add a :root[data-theme=dark] block; indirect the brand 50-900 ramp through variables like the rest.",
+   "evidence": "Long header comment records contrast measurements and a prior dark scheme that drifted; scripts/check-a11y.mjs gate exists; demo deployed on Railway; my axe run found 0 violations on 8 of 9 routes at 1280px."
+  },
+  {
+   "id": "product-accent-roles",
+   "name": "Four-accent product colour identity (brand/teach/proof/office)",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/components/ui.tsx",
+    "apps/web/src/app/globals.css",
+    "apps/web/src/app/page.tsx"
+   ],
+   "summary": "Accent = 'brand'|'teach'|'proof'|'office' drives text colour, soft chip, white-safe gradient fill and a same-hue glow shadow for each product (Pilot red, Maestro teal, Compass amber-brown, Registrar navy). Dynamic top bars use style var(--${accent}). Rule: every fill must carry white text at 4.5:1 (amber-600 and teal-600 deliberately excluded).",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "type Accent; ACCENT_TEXT, ACCENT_CHIP maps; LinkButton accent prop; utilities glow-brand|glow-teach|glow-proof|glow-office",
+   "external": [
+    "tailwindcss"
+   ],
+   "parameterize": "Rename to semantic slots (primary/secondary/tertiary/neutral) and generate the maps from a token list so a new app can register N accents; keep the white-text 4.5:1 check.",
+   "evidence": "Contrast ratios documented in comments and re-verified by me (teach 5.47, proof 5.50, office 11.55)."
+  },
+  {
+   "id": "elevation-ink-shadows-glow",
+   "name": "Ink-tinted elevation scale, card surface and coloured glows",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/app/globals.css"
+   ],
+   "summary": "Shadows tinted with the ink colour (rgb(26 23 21 / a)) in four steps (xs-lg), a .card utility (20px radius, 1px --line border, shadow-sm plus an inset 0 1px 0 white highlight), .card-lift hover (translateY(-3px) + shadow-lg), per-accent glow shadows via color-mix and a halo ring.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "@utility card | card-lift | glass | halo | glow-brand|teach|proof|office; vars --shadow-xs|sm|md|lg",
+   "external": [
+    "tailwindcss v4 @utility"
+   ],
+   "parameterize": "Derive the shadow rgb from the ink token (color-mix) instead of the literal 26 23 21; expose radius and shadow step as tokens.",
+   "evidence": "Used by about 35 card surfaces; rationale documented in comments; reduced-motion removes the lift."
+  },
+  {
+   "id": "motion-css-tokens",
+   "name": "Motion tokens and keyframes with reduced-motion contract",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/app/globals.css"
+   ],
+   "summary": "One easing cubic-bezier(0.22,1,0.36,1), durations 0.14-0.18s feedback, 0.32-0.42s entrance, 0.62s grow, 0.9s flash, 1.4s shimmer. Keyframes rise, fade-in, shimmer, flash-ok, grow-x; classes .animate-rise, .stagger>* (nth-child delays to 6), .motion-reveal, .motion-shimmer, .motion-flash, .motion-grow, .motion-fade; @utility pressable (translateY(1px) scale(.985)) and row-hover. One @media (prefers-reduced-motion) block restores the final state.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "classes: animate-rise motion-rise stagger motion-reveal[data-shown] motion-shimmer motion-flash motion-grow motion-fade; utilities pressable row-hover card-lift",
+   "external": [],
+   "parameterize": "Hoist durations and easing into --ease-out / --dur-* variables; add animate-bounce/animate-spin and scroll-behavior to the reduced-motion block (gaps found).",
+   "evidence": "Rules documented in globals.css and motion.tsx; transform/opacity only; reduced-motion block present (gaps: Pilot typing dots use Tailwind animate-bounce, spinner uses animate-spin)."
+  },
+  {
+   "id": "motion-react-primitives",
+   "name": "Reveal, Stagger, CountUp, Skeleton, flash-on-change, Spinner hooks",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/motion.tsx"
+   ],
+   "summary": "Client primitives: useReducedMotion (matchMedia), Reveal (IntersectionObserver once, data-shown), Stagger (index-based delay), CountUp (easeOutCubic rAF count on first view, skips under reduced motion), Skeleton/SkeletonRows (role=status aria-label=Loading), useFlashOnChange (900ms row wash), Spinner for in-flight buttons.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "useReducedMotion(); <Reveal delay as className>; <Stagger step>; <CountUp value format duration>; <Skeleton className>; <SkeletonRows rows>; useFlashOnChange(dep); <Spinner>",
+   "external": [
+    "react"
+   ],
+   "parameterize": "None needed beyond tokenising the 900/750/45ms numbers; add aria-busy to skeleton containers.",
+   "evidence": "Used on landing, dashboards and ERP tables; degrades to plain content under reduced motion by design."
+  },
+  {
+   "id": "page-atmosphere-glass",
+   "name": "Ambient page background, glass layer and selection style",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/app/globals.css"
+   ],
+   "summary": "Body background = three fixed radial colour washes (brand 13%, teach 10%, maroon 10% via color-mix) over a 52px graph-paper grid (ink 3%); @utility glass = canvas 72% + blur(16px) saturate(1.6); ::selection tinted brand 22%; headings tighter tracking (-0.024em, h1 -0.04em).",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "body background-image stack; @utility glass; ::selection; h1,h2,h3 letter-spacing",
+   "external": [],
+   "parameterize": "Make wash colours and grid size tokens; provide a plain-background opt-out for data-dense apps.",
+   "evidence": "Visible in all screenshots; fixed attachment avoids scroll cost issues but is not performance-tested."
+  },
+  {
+   "id": "display-typography-kit",
+   "name": "Display face + body stack + eyebrow/gradient-text utilities",
+   "category": "design-tokens-theme",
+   "paths": [
+    "apps/web/src/app/layout.tsx",
+    "apps/web/src/app/globals.css"
+   ],
+   "summary": "Space Grotesk (500/600/700, latin, display swap, CSS variable --font-display) for headings and numerals; body is the system UI stack with Noto Sans Kannada named as a fallback; utilities eyebrow (11px/600/0.09em uppercase muted) and text-gradient (ink to brand to maroon, reserved for one phrase per page); tabular-nums on figures; font-mono for IDs.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "next/font/google Space_Grotesk({variable:'--font-display'}); @theme --font-display; .font-display; @utility eyebrow | text-gradient",
+   "external": [
+    "next/font/google",
+    "tailwindcss"
+   ],
+   "parameterize": "Make the display family a parameter; self-host or add a real Kannada/Indic webfont (none is loaded); fix the --font-display name collision between next/font and @theme.",
+   "evidence": "Computed styles verified in Chromium: h1 57.6px/59.3px weight 700 tracking -2.3px; h2 24px/32px weight 600; Space Grotesk loaded."
+  },
+  {
+   "id": "a11y-base-focus-skip-touch",
+   "name": "Accessibility base: focus ring, skip link, landmarks, 24px target floor",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/app/globals.css",
+    "apps/web/src/app/layout.tsx"
+   ],
+   "summary": "Global :focus-visible 2px brand outline with 2px offset and 0.6rem radius; Skip to content link (sr-only until focus); semantic header/nav/main/footer with aria-labels; lang attribute; footer and sign-out targets forced to min-h-6 (WCAG 2.5.8) after a failing audit.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": ":where(a,button,input,select,textarea,[tabindex]):focus-visible; <a href=#main> skip link; main#main",
+   "external": [],
+   "parameterize": "Make outline colour a token; add per-page titles; fix logo link name on mobile.",
+   "evidence": "Comment records first audit: 335 failing nodes across pages. My axe run still found logo link without a name below 640px and a non-focusable scroll region."
+  },
+  {
+   "id": "surface-card-page-header-kit",
+   "name": "Card, PageHeader, Eyebrow, SectionTitle, Figure, Panel",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/ui.tsx",
+    "apps/web/src/components/erp-kit.tsx"
+   ],
+   "summary": "Surface primitives: Card (title/hint/icon/accent/action, as section|div|article), PageHeader (eyebrow chip, h1 3xl/2.1rem, lede, action), Eyebrow, SectionTitle (centred h2 + sub), Figure (display-face number + label + hint), and ERP Panel (sunken header band with icon tile, actions slot, p-5 body).",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Card title hint icon accent action as className>; <PageHeader eyebrow icon accent title lede action>; <Eyebrow>; <SectionTitle sub>; <Figure value label hint accent>; <Panel title hint icon actions>",
+   "external": [
+    "lucide-react ^1.25.0",
+    "tailwindcss"
+   ],
+   "parameterize": "Unify Card and Panel; add aria-labelledby wiring between title and section; remove hard-coded office tint on Panel icon.",
+   "evidence": "Used on student and parent pages and across 11 ERP modules; only 2 of 12 pages actually use PageHeader (others hand-roll)."
+  },
+  {
+   "id": "badge-pill-status-chip",
+   "name": "Badge, Pill and StatusChip (tone chips, never colour alone)",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/ui.tsx",
+    "apps/web/src/components/erp-kit.tsx",
+    "apps/web/src/components/viz.tsx"
+   ],
+   "summary": "Tone chips: Badge (neutral|good|warn|bad|info, 11px, bad carries a ring so red-brand and overdue differ), Pill (same tones, 10px, different bad skin) and StatusChip (good|warning|serious|critical with glyph + label from the dataviz palette).",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Badge tone>; <Pill tone>; <StatusChip status label>",
+   "external": [
+    "tailwindcss"
+   ],
+   "parameterize": "Merge Badge and Pill into one component; add success/warning/danger tokens with 4.5:1 tints (amber-700 on amber/14 measured 3.99).",
+   "evidence": "Documented WCAG 1.4.1 reasoning; but Badge.bad is never used and Pill.bad drifted to red-600/12; one axe contrast failure on the warn tone."
+  },
+  {
+   "id": "button-kit",
+   "name": "Buttons: LinkButton (gradient, accent) and Button (ink/ghost/danger, busy)",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/ui.tsx",
+    "apps/web/src/components/erp-kit.tsx"
+   ],
+   "summary": "LinkButton: 44px min-height, per-accent two-stop gradient with same-hue glow, secondary glass variant. Button: variant primary (ink on canvas)|ghost|danger, busy prop swaps icon for Spinner and disables, pressable press feedback. Two incompatible implementations plus 34 raw <button> tags with inline class strings across the app.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<LinkButton href variant accent>; <Button variant busy icon ...button props>",
+   "external": [
+    "lucide-react",
+    "next/link"
+   ],
+   "parameterize": "Merge into one Button with as=link|button, size sm|md|lg (40/44/48), variant primary|secondary|ghost|danger|accent; set one primary action colour.",
+   "evidence": "Button danger variant is unused; primary action colour differs by page (ink, teach, brand gradient, amber-600, red-700)."
+  },
+  {
+   "id": "form-field-kit",
+   "name": "Field, SelectField, SearchBox and useForm",
+   "category": "forms-validation",
+   "paths": [
+    "apps/web/src/components/erp-kit.tsx"
+   ],
+   "summary": "Label-wrapped inputs with uppercase 11px label, optional leading icon, hint line, min-h-10 rounded-xl border line-strong, focus border-brand + ring-brand/15; SelectField (native select); SearchBox (type=search, aria-label, 'N shown' counter); useForm generic string-state helper (values,set,reset).",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "<Field label icon hint ...input>; <SelectField label icon>; <SearchBox value onChange placeholder count>; useForm(initial) => {values,set(key),reset,setValues}",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Add error prop with aria-invalid + aria-describedby, required marker, textarea/checkbox/radio/switch fields, schema validation (zod) and per-field async state.",
+   "evidence": "No aria-invalid/aria-describedby anywhere in the repo; writes fail silently because fetch helpers return null (AdmissionsPanel resets the form even when the request failed)."
+  },
+  {
+   "id": "data-table-kit",
+   "name": "Table, Row, Cell with scroll wrapper and hover row",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/erp-kit.tsx",
+    "apps/web/src/app/globals.css"
+   ],
+   "summary": "Table takes head: string[] and renders th scope=col uppercase 11px headers inside an overflow-x-auto bleed wrapper (-mx-5 px-5); Row adds row-hover tint and optional motion-flash; Cell p-2.5 pr-4. Used by every ERP list.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "<Table head={string[]}>{rows}</Table>; <Row flash>; <Cell className>",
+   "external": [
+    "tailwindcss"
+   ],
+   "parameterize": "Add column defs, sort (aria-sort), pagination or virtualisation, sticky header, selection, caption, density toggle and mobile card fallback.",
+   "evidence": "Used in 16 tables; there is no sort, pagination, caption or sticky header anywhere."
+  },
+  {
+   "id": "empty-state-kit-art",
+   "name": "Empty/Loading states with subject-specific line art",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/art.tsx",
+    "apps/web/src/components/erp-kit.tsx"
+   ],
+   "summary": "EmptyArt: 96x72 inline SVG on tokens with six subjects (students, money, books, calendar, inbox, search); Empty (art + message + optional action, motion-fade); LoadingRows (shaped skeleton, role=status). Copy rule: an empty table says what belongs there and how to fill it.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "<EmptyArt kind className>; <Empty art action>message</Empty>; <LoadingRows rows>",
+   "external": [
+    "react"
+   ],
+   "parameterize": "Make kind a registry (app registers its own drawings); separate loading from empty (ERP panels render <Empty>Loading...</Empty>).",
+   "evidence": "Used in ERP modules and audit trail; counsellor/grading pages use dashed boxes instead."
+  },
+  {
+   "id": "initials-avatar-system",
+   "name": "Initials avatars with name-hashed hue, Person row and AvatarStack",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/avatar.tsx"
+   ],
+   "summary": "No photographs: initials on one of eight AA-checked bg/fg/ring pairs chosen by djb2 hash of the name (stable across consoles). initialsOf strips honorifics (Prof., Dr., Mr., Mrs., Ms., Shri, Smt.) and bracketed text; sizes xs 24, sm 32, md 40, lg 56px; Person (avatar + name + meta); AvatarStack with +N.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Avatar name size ring>; <Person name meta size>; <AvatarStack names max>; initialsOf(name)",
+   "external": [
+    "react"
+   ],
+   "parameterize": "Palette from tokens; honorific list by locale; grapheme-aware initials (current \\p{L} strip removes Indic vowel signs); optional image prop.",
+   "evidence": "Imported in 6 files; product rule documented (no fake faces for minors)."
+  },
+  {
+   "id": "stat-tile-sparkline-meter",
+   "name": "StatTile, Sparkline, Meter and dataviz constants",
+   "category": "analytics-reporting",
+   "paths": [
+    "apps/web/src/components/viz.tsx"
+   ],
+   "summary": "StatTile (label, display-face value, optional CountUp, delta good/bad, hint, icon, 12-point sparkline with history in grey and current segment + 8px ring end marker); Meter (role=meter, aria-valuenow, 2px track); VIZ constants (series #2a78d6, status good/warning/serious/critical). Rules in header: single series, 2px lines, text never in series colour, table fallback.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<StatTile label value delta deltaGood trend hint icon count suffix>; <Sparkline points>; <Meter value label>; VIZ",
+   "external": [
+    "lucide-react",
+    "motion.tsx CountUp"
+   ],
+   "parameterize": "Pull series/status colours from tokens (3 different blues are hard-coded today); add aria-label to sparkline; drive from a chart palette module.",
+   "evidence": "Used on admin and maestro dashboards; colour constants inconsistent (#2a78d6 vs token #1f6ac4)."
+  },
+  {
+   "id": "heatmap-matrix-chart",
+   "name": "Single-hue magnitude heatmap with hatched no-data",
+   "category": "analytics-reporting",
+   "paths": [
+    "apps/web/src/components/viz.tsx"
+   ],
+   "summary": "Table-based matrix (students x units): alpha ramp 0.14 + v*0.86 of --viz-series via color-mix, 2px surface gaps, hatched cell for not-assessed, weak (<40%) cells print their number, title tooltips, legend that wraps, rows fade in with capped delay, scope=row/col headers.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "<MasteryHeatmap units rows={{name, values:(number|null)[]}[]}>",
+   "external": [
+    "avatar.tsx"
+   ],
+   "parameterize": "Rename to Heatmap(rowLabels, colLabels, values, format); make scroll container focusable (axe scrollable-region-focusable).",
+   "evidence": "Rendered in my screenshot 04; accessibility by table semantics; no tests."
+  },
+  {
+   "id": "floating-glass-app-shell",
+   "name": "Floating glass top-nav shell with skip link, session slot and footer",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "apps/web/src/app/layout.tsx"
+   ],
+   "summary": "Root layout: sticky z-20 floating rounded-2xl glass nav (h-14 sm:h-16, logo tile + wordmark that hides under sm, scrollable link row, SessionBar slot), main max-w-6xl px-4 py-10, three-column footer (blurb, Consoles links, helpline block), Space Grotesk variable on html, viewport meta, title template and OpenGraph locale en_IN.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "RootLayout; const NAV, FOOTER_LINKS; metadata.title.template; viewport",
+   "external": [
+    "next ^15",
+    "next/font/google"
+   ],
+   "parameterize": "Nav items from config; add aria-current for active link, mobile menu or bottom nav, accessible name for logo link on mobile.",
+   "evidence": "At 390px the nav overflows (Passport clipped, no scroll affordance); logo link has no name under sm (axe link-name)."
+  },
+  {
+   "id": "grouped-rail-console-shell",
+   "name": "Grouped sidebar rail that collapses to a horizontal chip strip",
+   "category": "layout-page-template",
+   "paths": [
+    "apps/web/src/app/erp/page.tsx"
+   ],
+   "summary": "Console template: breakout container w-[min(100%,88rem)], page header with eyebrow, rail of grouped modules (Office/People/Academics/Services) that is a sticky vertical list at lg and a snap-scrolling horizontal strip below, active item inset bar + aria-current, scrollIntoView of the active chip, module header with icon and blurb, overview tab = 4 headline tiles + dense one-line rows + two panels.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "GROUPS: {label, items:{id,label,icon,blurb}[]}[]; tab state; <nav aria-label>",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Drive from a module registry (id,label,icon,group,component); URL-sync the tab; replace admin-key state with the app's session.",
+   "evidence": "Eleven modules shipped through it; responsive behaviour documented in comments."
+  },
+  {
+   "id": "detail-sheet-slide-over",
+   "name": "Right-side detail sheet with sticky header and sectioned record",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/student-record.tsx"
+   ],
+   "summary": "Slide-over (fixed inset-0, backdrop button, aside max-w-lg, shadow-2xl, motion-rise) showing one entity: sticky blurred header with large avatar and close, KPI trio, Section blocks (icon + uppercase title), list rows with Pills, PDF downloads fetched as blobs with a key header and opened in a new tab.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "<StudentRecord studentId adminKey call onClose>; internal <Section title icon>",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Generalise to <DetailSheet title subtitle avatar sections>; add focus trap, initial focus and focus return (aria-modal is set but nothing moves focus), scroll lock.",
+   "evidence": "Esc handler present; comment claims the sheet takes focus but no focus() call exists in the repo."
+  },
+  {
+   "id": "key-login-card",
+   "name": "Centred key-entry (gate) card for operator consoles",
+   "category": "layout-page-template",
+   "paths": [
+    "apps/web/src/app/admin/page.tsx",
+    "apps/web/src/app/erp/page.tsx"
+   ],
+   "summary": "max-w-sm card with icon tile, title, one-line purpose, password input (min-h-11, font-mono), full-width submit with spinner, role=alert error; ERP variant has a RuledPaper banner. Distinguishes wrong key (401/403) from service trouble in the message; key kept in sessionStorage only.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "local state key/authedKey/error/busy; POST header x-admin-key",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Generalise to <GateCard title blurb onSubmit(secret)>; swap the header for the app's auth; keep the 401-vs-5xx message split.",
+   "evidence": "Two copies exist (admin, erp) with slightly different markup."
+  },
+  {
+   "id": "session-bar-user-chip",
+   "name": "SessionBar: who is signed in + sign out with hard reload",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "apps/web/src/components/session-bar.tsx"
+   ],
+   "summary": "Shows avatar, name and role list from /api/auth/me and a Sign out button; re-checks on a custom window event (vep:auth-changed) and on tab visibilitychange; sign-out does a full page reload because consoles hold fetched data in memory on shared machines.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "default SessionBar; SESSION_EVENT; announceSignIn()",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Take me-endpoint and logout path as props; menu with profile/theme for richer apps.",
+   "evidence": "Rationale for hard reload documented from a real shared-machine concern."
+  },
+  {
+   "id": "landing-marketing-sections",
+   "name": "Landing page section kit: hero, proof figures, product cards, principles, moments",
+   "category": "content-seo-marketing",
+   "paths": [
+    "apps/web/src/app/page.tsx",
+    "apps/web/src/components/ui.tsx"
+   ],
+   "summary": "Server-rendered marketing page: pill badge, balanced gradient h1 (3.6rem), lede, primary + secondary CTA, code-drawn illustration, four Figure proof cards, 2x2 product cards with accent top bar/icon tile/eyebrow/bullets/arrow CTA, ladder chart card, three time-stamped 'moments' cards with gradient edge, dl principles grid, rule-soft divider. No pricing, FAQ or testimonial sections exist.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "const PRODUCTS, PRINCIPLES, LADDER, MOMENTS arrays rendered by Home(); SectionTitle; Figure; LinkButton",
+   "external": [
+    "lucide-react",
+    "next/link"
+   ],
+   "parameterize": "Move content to a typed content file; add pricing/FAQ/testimonial/CTA-band/footer-links sections; add JSON-LD and OG image.",
+   "evidence": "Rendered in screenshots 01-02; dt/dd structure fixed after axe findings (comment)."
+  },
+  {
+   "id": "answer-routing-ladder-chart",
+   "name": "Horizontal ladder bar chart of routing tiers (L0-L5)",
+   "category": "analytics-reporting",
+   "paths": [
+    "apps/web/src/app/page.tsx"
+   ],
+   "summary": "Ordered list of five rungs with label gutter, track bar whose width encodes share, colour stepping from teal (cheap/instant) to red to maroon to slate (rare/premium), inside/outside labels, speed column.",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 2,
+   "effort": "S",
+   "interface": "const LADDER: {layer,name,speed,share,width,fill,ink,inside}[]",
+   "external": [],
+   "parameterize": "Generic <TierLadder tiers> with value 0-1; widths are hard-coded percentages not data.",
+   "evidence": "Static marketing figure; widths are not computed from data."
+  },
+  {
+   "id": "chat-thread-ui",
+   "name": "Chat thread: bubbles, citations, feedback, typing dots, suggestions, composer",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/app/pilot/page.tsx"
+   ],
+   "summary": "Full-height chat (h-[calc(100vh-13rem)]): gradient user bubble with tail, bordered sunken assistant bubble, amber abstained variant with 'Queued for your teacher' note, citation chips (raw refs mapped to human labels), route chip, thumbs up/down with optimistic state, bouncing-dot typing indicator, aria-live list, auto-scroll, mode badge always visible (copilot/tutor/exam), language tabs for suggested prompts, 48px composer.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "Turn {role,text,meta?,feedback?}; MODE_LABEL; citationLabel(); ask(text); feedback(i,kind)",
+   "external": [
+    "lucide-react",
+    "MarkdownLite"
+   ],
+   "parameterize": "Split into <ChatThread> / <Bubble> / <Composer> with streaming support (the PRD calls for SSE; the UI is request/response); replace animate-bounce with a reduced-motion-safe dots.",
+   "evidence": "Rendered in screenshot 03; error copy never leaves a blank state (comment cites PRD section 8)."
+  },
+  {
+   "id": "markdown-lite-renderer",
+   "name": "MarkdownLite safe renderer (no innerHTML)",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/markdown.tsx"
+   ],
+   "summary": "Renders bold, italic, code, blockquote, bullet and numbered lists, paragraphs, same-origin/https images with captions and YouTube-nocookie embeds as React elements only; unknown syntax stays text so model output cannot inject markup.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "<MarkdownLite text>",
+   "external": [
+    "react"
+   ],
+   "parameterize": "Add tables, headings, links with rel=noopener, KaTeX hook; fix paragraph join (lines are joined with an empty string so soft-wrapped lines fuse words).",
+   "evidence": "No unit tests in repo; paragraph.join('') defect read from code."
+  },
+  {
+   "id": "consent-switch-list",
+   "name": "Per-purpose consent switch list with guardian read-only mode",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/app/student/page.tsx",
+    "apps/web/src/app/parent/page.tsx"
+   ],
+   "summary": "List of purposes with ON/OFF pill buttons using role=switch + aria-checked; revoking asks window.confirm; guardian-managed variant shows read-only ON/OFF badges and explains why; copy says each purpose is separate and instantly revocable.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "PURPOSE_LABEL map; toggleConsent(consent); managedBy 'self'|'guardian'",
+   "external": [],
+   "parameterize": "Extract <SwitchRow label checked onChange disabled reason>; replace window.confirm with the confirm dialog primitive; labels from i18n.",
+   "evidence": "Two copies (student, parent) with different sizes; behaviour tested at API level only."
+  },
+  {
+   "id": "audit-trail-viewer",
+   "name": "Audit trail viewer with filters and humanised actions",
+   "category": "admin-console",
+   "paths": [
+    "apps/web/src/components/audit-trail.tsx"
+   ],
+   "summary": "Filter by person, area and from-date; entries rendered as 'Actor verb' with area label, entity + short id, reason code and en-IN timestamp; skeleton, error (role=alert, reassuring copy) and empty states; 'tamper-evident' pill; action strings like erp.fee_payment turned into English via an area map.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "<AuditTrail adminKey>; GET /api/admin/audit?limit&actorId&action&from; /api/admin/audit/facets",
+   "external": [
+    "lucide-react",
+    "avatar.tsx",
+    "art.tsx",
+    "motion.tsx"
+   ],
+   "parameterize": "Take fetcher and area map as props; add cursor pagination (limit fixed at 60), date range, export.",
+   "evidence": "Backed by DB-level append-only log (platform lens)."
+  },
+  {
+   "id": "ops-dashboard-kill-switches",
+   "name": "Operations dashboard: unit-economics tiles, cost table, kill-switch toggles",
+   "category": "admin-console",
+   "paths": [
+    "apps/web/src/app/admin/page.tsx"
+   ],
+   "summary": "Two StatTile rows, cost-by-route mono table with Meter against a limit, kill-switch list of role=switch toggles (ON teal, OFF red-700), academic tiles, embedded AuditTrail; 'cost appears only here' rule.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "M",
+   "interface": "Dashboard interface {ops, academic}; toggleSwitch(key, enabled)",
+   "external": [
+    "viz.tsx",
+    "audit-trail.tsx"
+   ],
+   "parameterize": "Pattern is reusable (tiles + table + flags) but data shape is AI-cost specific.",
+   "evidence": "Rendered with mock data only by me; no tests."
+  },
+  {
+   "id": "verify-credential-page",
+   "name": "Public credential verification page with sample card",
+   "category": "domain-vertical",
+   "paths": [
+    "apps/web/src/app/passport/page.tsx",
+    "apps/web/src/app/verify/[id]/route.ts"
+   ],
+   "summary": "Split hero with a sample passport card, verify form (min-h-12), sample-credential shortcut, result panel (emerald 'Authentic' banner, holder/issuer/issued dl, endorsed skills with level pill and artifact count, 'what this proves / does not contain' note) and failure message mapping reason codes to plain language.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "M",
+   "interface": "verifyId(id) -> GET /verify/:id => {valid, reason, issuedAt, vc}",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Generalise as a <VerificationResult> for receipts, certificates, licences.",
+   "evidence": "Signed credential flow covered by API tests (platform lens)."
+  },
+  {
+   "id": "human-in-loop-review-card",
+   "name": "AI pre-grade review card with override and draft-publish stages",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/app/maestro/grading/page.tsx",
+    "apps/web/src/app/maestro/assessments/page.tsx",
+    "apps/web/src/app/maestro/library/page.tsx"
+   ],
+   "summary": "Review list where each card shows context, quoted submission, proposed score + rationale box, a Confirm button that relabels to 'Release as N/M' when an override is typed, override number + 'why? (becomes an exemplar)' input; assessments page is a form -> draft -> published -> submitted stage machine with status chips; library has answer textarea + verify button.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "QueueItem; override state {score, rationale}; Stage 'form'|'draft'|'published'|'submitted'",
+   "external": [
+    "useDemoRole"
+   ],
+   "parameterize": "Generic <ReviewCard proposal evidence onConfirm onOverride>; reusable for any human-confirms-AI workflow.",
+   "evidence": "Copy rule: nothing reaches a student until faculty confirm."
+  },
+  {
+   "id": "stepper-live-flow",
+   "name": "Three-step live flow cards with polling status",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/maestro-live.tsx"
+   ],
+   "summary": "Three bordered step cards (open period -> students scan -> confirm and close) that turn emerald when reached, inline buttons, QR nonce preview, and a 4-second poll showing 'syncing...' spinner then 'ERP synced'.",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 2,
+   "effort": "S",
+   "interface": "Step 'idle'|'opened'|'scanned'|'closed'; poll interval 4000ms",
+   "external": [
+    "lucide-react"
+   ],
+   "parameterize": "Generic <StepCards steps current>; the date fix (Intl en-CA local date) is the reusable lesson.",
+   "evidence": "Demo-only simulate endpoint."
+  },
+  {
+   "id": "timetable-grid",
+   "name": "Weekly timetable grid with add-slot form",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/app/erp/panels.tsx"
+   ],
+   "summary": "Period x day table (Mon-Sat, 6 periods) with filled cells as sunken rounded tiles (subject + room) and dashed empty cells, th scope=row period labels, form with clash error shown as role=alert.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "TimetablePanel({call, sectionId}); DAYS; byKey Map",
+   "external": [],
+   "parameterize": "Extract <WeekGrid slots days periods onCellClick>; add drag and edit; start-of-week by locale.",
+   "evidence": "Server-side clash check (platform lens)."
+  },
+  {
+   "id": "crud-panel-pattern",
+   "name": "ERP panel pattern: form + table + empty + busy across 11 modules",
+   "category": "admin-console",
+   "paths": [
+    "apps/web/src/app/erp/panels.tsx",
+    "apps/web/src/app/erp/page.tsx",
+    "apps/web/src/components/erp-kit.tsx"
+   ],
+   "summary": "1,862-line panels.tsx with eight panel components (Admissions, Fees, Exams, Timetable, Staff and payroll, Library, Campus = hostel and transport, Office = inventory/visitors/certificates/notices) plus three inline tabs in erp/page.tsx (Overview, Students, Attendance register) all built from Panel + Field + Table + Pill + useForm + useErpCall; flash banners (emerald) on success; CSV download via blob; row actions as ghost Buttons.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "L",
+   "interface": "useErpCall(adminKey) => call<T>(path, init) => T|null; <XPanel call students academics onChanged>",
+   "external": [
+    "erp-kit",
+    "lucide-react"
+   ],
+   "parameterize": "Replace with a schema-driven CRUD generator (resource def -> form fields + table columns + row actions); real error handling instead of null returns.",
+   "evidence": "Eleven console tabs in the deployed demo; heavy copy-paste across panels (36 <Empty> usages, 16 <Table> usages)."
+  },
+  {
+   "id": "locale-format-helpers",
+   "name": "Indian locale formatting helpers (INR, en-IN dates, local ISO date)",
+   "category": "other",
+   "paths": [
+    "apps/web/src/components/erp-kit.tsx",
+    "apps/web/src/components/audit-trail.tsx",
+    "apps/web/src/components/maestro-live.tsx",
+    "apps/api/src/modules/erp/documents.ts"
+   ],
+   "summary": "inr(n) = ₹ + Math.round(n).toLocaleString('en-IN') (lakh grouping); timestamps via toLocaleString('en-IN', {day:'2-digit', month:'short', hour, minute}); local ISO date via Intl.DateTimeFormat('en-CA'); PDF variant prints 'Rs.' because Helvetica has no rupee glyph.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "inr(value); toLocaleString('en-IN', opts); new Intl.DateTimeFormat('en-CA').format(d)",
+   "external": [
+    "Intl"
+   ],
+   "parameterize": "One formatters module taking locale + currency + timezone from config; the payroll month still uses toISOString (UTC).",
+   "evidence": "Timezone rationale documented (INSTITUTION_TIMEZONE); one UTC slip remains in StaffPanel."
+  },
+  {
+   "id": "pdf-letterhead-documents",
+   "name": "PDF letterhead sheet: receipts, certificates, QR passport",
+   "category": "documents-pdf-export",
+   "paths": [
+    "apps/api/src/modules/erp/documents.ts",
+    "apps/api/src/modules/compass/pdf.ts"
+   ],
+   "summary": "pdf-lib A4 template: institution name 20pt bold, subtitle grey, hairline rule, label/value rows (label x=50 grey, value x=240), strong rows 12pt bold, footer rule + small note + signatory line, width-measured paragraph wrapping for certificate text, QR (qrcode) embedded for the passport.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "feeReceiptPdf(ctx, paymentId); certificatePdf(ctx, certificateId); exportPassportPdf(ctx, {credentialId, verifyBaseUrl})",
+   "external": [
+    "pdf-lib ^1.17",
+    "qrcode ^1.5",
+    "env INSTITUTION_NAME"
+   ],
+   "parameterize": "Take brand colours, logo, fonts (embed a Unicode font for the rupee sign and Kannada) and layout rows as data.",
+   "evidence": "Tests in apps/api/test/erp-record.test.ts and features.test.ts."
+  },
+  {
+   "id": "csv-export-formula-safe",
+   "name": "CSV export with spreadsheet-formula neutralising",
+   "category": "documents-pdf-export",
+   "paths": [
+    "apps/api/src/modules/erp/documents.ts",
+    "apps/web/src/app/erp/page.tsx"
+   ],
+   "summary": "toCsv quotes cells and prefixes a quote to values starting with = + - @ tab CR so imported names cannot execute in the office spreadsheet; client downloads via authenticated fetch -> blob -> anchor click.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "toCsv(headers, rows); downloadCsv(dataset) in the console",
+   "external": [],
+   "parameterize": "None; add BOM option for Excel and locale delimiter.",
+   "evidence": "erp-record.test.ts asserts quoting and formula defusing."
+  },
+  {
+   "id": "axe-wcag-gate",
+   "name": "Playwright + axe-core WCAG 2.2 AA gate script",
+   "category": "testing-qa",
+   "paths": [
+    "apps/web/scripts/check-a11y.mjs"
+   ],
+   "summary": "Loads each route in headless Chromium (1280x900), injects axe-core, runs tags wcag2a/aa, 21a/aa, 22aa, fails the build on any violation, skips cleanly when no browser or server is present.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "node scripts/check-a11y.mjs [baseUrl]; env A11Y_BASE_URL, A11Y_CHROME",
+   "external": [
+    "axe-core ^4.10 (lock 4.13.0)",
+    "playwright-core ^1.49 (lock 1.62.1)"
+   ],
+   "parameterize": "Route list from the app manifest; add mobile viewport; wire into CI (ci.yml only runs the bundle budget); fix the hard-coded browser path.",
+   "evidence": "Script documents a prior 335-node failure; but it is not in CI and the 1280px-only run misses the mobile violations I found."
+  },
+  {
+   "id": "bundle-budget-gate",
+   "name": "First-load JS gzip budget gate",
+   "category": "testing-qa",
+   "paths": [
+    "apps/web/scripts/check-bundle-budget.mjs",
+    ".github/workflows/ci.yml"
+   ],
+   "summary": "Reads .next/app-build-manifest.json, gzips each page's JS and fails above 250 KB (worst page reported); designed for 10-20k INR Android on 4G; wired into the web-vitals CI job.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "node scripts/check-bundle-budget.mjs; BUDGET_KB=250",
+   "external": [
+    "node:zlib"
+   ],
+   "parameterize": "Budget per route class; Next 15 manifest path may change; add LCP via Lighthouse CI (referenced but not wired).",
+   "evidence": "Runs in CI after next build."
+  },
+  {
+   "id": "next-runtime-api-proxy",
+   "name": "Next catch-all runtime proxy to the API with cookie passthrough",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "apps/web/src/app/api/[...path]/route.ts",
+    "apps/web/src/app/verify/[id]/route.ts"
+   ],
+   "summary": "Route handler forwards content-type, accept, authorization, cookie, x-sso-subject, x-admin-key to API_URL read per request, passes set-cookie back, returns a JSON 502 with a plain-language detail when the API is down, force-dynamic.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "GET|POST|PATCH|PUT|DELETE proxy; env API_URL",
+   "external": [
+    "env API_URL",
+    "next/server"
+   ],
+   "parameterize": "Header allow-list from config; stream request bodies; drop dev-only x-sso-subject forwarding in production.",
+   "evidence": "Comment documents why build-time rewrites were abandoned."
+  },
+  {
+   "id": "microcopy-honesty-patterns",
+   "name": "Honest, never-blank microcopy patterns",
+   "category": "content-seo-marketing",
+   "paths": [
+    "apps/ai-gateway/gateway/cascade.py",
+    "apps/ai-gateway/gateway/guardrails.py",
+    "apps/web/src/app/pilot/page.tsx",
+    "apps/web/src/components/sso-button.tsx",
+    "apps/web/src/components/audit-trail.tsx"
+   ],
+   "summary": "Reusable message rules: say what happened and what still works ('your question wasn't lost'), say what is not wrong ('your key is fine'), blocked actions offer a next step (tutor fallback asks the student to try step one), stubs explain state (SSO popover), empty states say how to fill them, AI involvement always labelled, safety information (helplines) always on screen.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "constants ABSTENTION_PREFIX/OFFER, RATE_LIMIT_MESSAGE, DEGRADED_MESSAGE, KILLED_MESSAGE, TUTOR_FALLBACK, GENERIC_FALLBACK; web inline strings",
+   "external": [],
+   "parameterize": "Move into a catalogue keyed by message id with locale variants and a lint that every error path has a message.",
+   "evidence": "Guardrail tests assert fallbacks; PRD rule 'never a blank screen'."
+  },
+  {
+   "id": "bilingual-message-tables",
+   "name": "EN/KN message tables with fallback-to-English lookup",
+   "category": "other",
+   "paths": [
+    "apps/ai-gateway/gateway/cascade.py",
+    "apps/ai-gateway/gateway/guardrails.py",
+    "apps/web/src/app/pilot/page.tsx"
+   ],
+   "summary": "Server messages are dict[lang] tables with _msg(table, language) falling back to en; web has SUGGESTED Record<'en'|'kn', string[]> and a language tab switch. Everything else in the UI is English only; there is no i18n library, no locale routing and no lang attribute on Kannada text.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "_msg(table, language); SUGGESTED[lang]; preferred_language (server)",
+   "external": [],
+   "parameterize": "Adopt a catalogue (ICU messages) with locale negotiation, per-node lang attributes and an Indic webfont.",
+   "evidence": "KN tests in pilot.test.ts and golden evals (platform lens)."
+  },
+  {
+   "id": "mobile-rn-chat-scaffold",
+   "name": "Expo React Native tutor chat scaffold",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "apps/mobile/App.tsx",
+    "apps/mobile/app.json",
+    "apps/mobile/README.md"
+   ],
+   "summary": "Single-screen chat (89 lines): SafeAreaView, ScrollView log, 44px TextInput + Ask Pressable, StyleSheet using Tailwind stone greys (#fafaf9, #1c1917, #d6d3d1) with no brand colour; offline copy stub; kept outside the pnpm workspace.",
+   "coupling": "medium",
+   "maturity": 1,
+   "reuse": 2,
+   "effort": "M",
+   "interface": "App(); EXPO_PUBLIC_API_URL",
+   "external": [
+    "expo ~53.0",
+    "react-native 0.79.2",
+    "react 19.0.0",
+    "expo-status-bar ~2.2.0"
+   ],
+   "parameterize": "Shared tokens package (JSON) consumed by Tailwind and React Native StyleSheet; navigation, offline cache, accessibility roles.",
+   "evidence": "README says offline cache layer is future work; no tests."
+  },
+  {
+   "id": "explainer-svg-diagrams",
+   "name": "Hand-written explainer SVG diagrams for tutor answers",
+   "category": "domain-vertical",
+   "paths": [
+    "apps/web/public/diagrams/goodwill-flow.svg",
+    "apps/web/public/diagrams/wdv-vs-slm.svg",
+    "apps/web/public/diagrams/cashflow-buckets.svg"
+   ],
+   "summary": "Three 640-wide inline-style SVGs (formula flow, two-line chart, bucket diagram) attached to verified answers through markdown image syntax; still in the old indigo palette (#4f46e5 / #eef2ff) with stone greys and dataviz blue/green (#2a78d6, #008300).",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 1,
+   "effort": "S",
+   "interface": "![alt](/diagrams/x.svg) inside answer markdown",
+   "external": [],
+   "parameterize": "Generate diagrams from tokens so they follow the brand; accessibility titles/desc are missing.",
+   "evidence": "Referenced by seeded library answers (platform lens)."
+  },
+  {
+   "id": "campus-scene-illustration",
+   "name": "Token-driven inline SVG illustration (campus scene, ruled paper)",
+   "category": "ui-component",
+   "paths": [
+    "apps/web/src/components/art.tsx"
+   ],
+   "summary": "CampusScene (720x260 hall with dome, wings, students, soft glow, no hard edge) and RuledPaper pattern drawn in SVG with CSS variables, so they inherit the palette, cost no request and scale. Principle: illustrate the actual place, not abstract blobs.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "S",
+   "interface": "<CampusScene className>; <RuledPaper className>",
+   "external": [],
+   "parameterize": "Keep the technique (SVG + var(--token)); replace the subject per app.",
+   "evidence": "Rendered in screenshot 01; comments record colour fixes (light red reads pink)."
+  },
+  {
+   "id": "card-grid-dashboard-template",
+   "name": "PageHeader + staggered card-grid dashboard template",
+   "category": "layout-page-template",
+   "paths": [
+    "apps/web/src/app/student/page.tsx",
+    "apps/web/src/app/parent/page.tsx",
+    "apps/web/src/app/admin/page.tsx"
+   ],
+   "summary": "Self-service/summary page recipe: space-y-8 stack, PageHeader, 'stagger grid gap-5 lg:grid-cols-2' of Cards each with its own loading text, empty text and content, inset rounded-xl sunken stat blocks (display-face tabular numbers), closing explanatory strip.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "useDemoStudent()/useDemoRole(role) => {session, unavailable, call}; Card grid",
+   "external": [
+    "ui.tsx",
+    "viz.tsx",
+    "use-demo-role.ts"
+   ],
+   "parameterize": "Wrap as <DashboardPage header cards[]> with suspense-style loading per card.",
+   "evidence": "Rendered in screenshot 06."
+  }
+ ],
+ "lessons": [
+  "A first-party palette that carried both a warm-paper light and a dark scheme drifted because every colour had to be chosen and verified twice; the team dropped dark and kept one measured scheme (globals.css header). Foundry should ship dark only when tokens are generated and both modes are gated.",
+  "A light tint of red is pink: soft steps for the accent are warm stone, not tinted red, and the Registrar violet became slate navy. Derive soft/fill/on triples per accent and measure white-on-fill at 4.5:1 (amber-600 3.19 and teal-600 3.74 were rejected).",
+  "Contrast was 'measured, not estimated': ink 17.84, muted 7.31, faint 5.79 on surface; an axe gate then replaced a first audit that found 335 failing nodes. The gate exists but is not in ci.yml and runs at 1280px only, so mobile violations survive. Wire the gate in CI at two viewports.",
+  "Standalone links need 24px target height (WCAG 2.5.8); footer links were 16px and failed. Primary controls are 44-48px, dense table controls 36-40px.",
+  "Flex/grid overflow on phones: three comments record fixes (min-w-0 on grid items, wrapping legends, w-full min-w-0 on rows); build these into layout primitives.",
+  "Local date vs UTC: toISOString() is yesterday for anyone east of Greenwich in the early morning; use a local formatter (Intl en-CA) and a configured institution timezone; one UTC slip (payroll month) still remains.",
+  "Sign-out uses a full reload because consoles hold fetched data in memory and the next person on a shared staffroom machine would inherit it.",
+  "Honest stub UI: the SSO button explains that the integration is pending instead of dead-ending; error messages distinguish wrong key (401/403) from service trouble.",
+  "Human presence without photographs: initials on a name-hashed hue (stable across screens) because the product holds no student photos and most users are minors.",
+  "Code-drawn illustration on tokens inherits the theme, needs no request and can depict the real place (campus, ruled paper, ledger) instead of generic blobs.",
+  "Charts follow rules: single series or sequential single hue, 2px lines, text never in the series colour, every chart has a table fallback, status is icon + label never colour alone (WCAG 1.4.1).",
+  "dl markup: dt and dd must be direct children of the wrapping div or screen readers stop pairing term and definition (fixed after an axe finding).",
+  "Gradient text is reserved for the one largest phrase per page; it cannot be measured by contrast checkers so every stop must individually clear 4.5:1.",
+  "Safety content (helplines Tele-MANAS 14416 / KIRAN 1800-599-0019) is part of the shell footer and the counsellor page, not a modal: critical information should be ambient.",
+  "Duplication is the main design-system debt: two button systems, two badge systems, three heading styles and four loading patterns appeared once consoles were built in parallel; Foundry must own these primitives centrally."
+ ],
+ "secrets_found": [],
+ "coverage": "Surveyed: all of apps/web (32 files: globals.css, layout.tsx, 11 route pages, 12 components, API proxy and verify route handlers, icon.svg, 3 diagrams, a11y and bundle scripts, package/next/postcss config); apps/mobile (App.tsx, app.json, README); docs/ (README.md, prd-traceability.md, deploy-railway.md; dpia.md grepped for UX-relevant lines); .github/workflows/ci.yml; user-facing strings and templates in apps/ai-gateway/gateway (cascade.py, guardrails.py, wellness.py, registry.json), apps/api notifications/escalation templates, and visual output code in apps/api/src/modules/erp/documents.ts and compass/pdf.ts. The repo has no CLAUDE.md, AGENTS.md, gemini.md, DESIGN.md, PRODUCT.md or architecture/ directory (verified via git ls-files). Rendered: copied apps/web to a scratch dir (repo untouched), installed deps, ran next dev against a throwaway mock API with fictitious data, captured 6 screenshots (shots/01-06, JPEG, 30-107 KB each) and ran axe-core WCAG 2.2 AA on 9 routes at 1280px and 390px; servers stopped afterwards. Six other files in shots/ (admin-login.png, erp-login.png, landing-desktop.jpg, landing-mobile.jpg, passport.png, pilot-empty.png) pre-date this run and were not made by this lens. Skipped as outside the experience lens, with reason: apps/api/src (identity, consent, maestro, erp service, compass, pilot, outbox, scheduler: server logic, covered by the platform lens) and apps/api/test (32 test files); packages/db (schema and 9 migrations) and packages/events (no visual layer); apps/ai-gateway providers/deid/semcache/tracing/voice/evals/tests (no UI); scripts/ (model-boundary, secrets, load-test: ops gates); Dockerfiles and railway.json (deploy); apps/ai-gateway/vep_ai_gateway.egg-info and pnpm-lock.yaml (generated; the lockfile was used only to read pinned versions). No secrets observed in the web layer; .env.example holds variable names only.",
+ "design": {
+  "language": "Calm, warm-neutral institutional-modern: stone canvas with graph-paper grid and soft colour washes, white cards with ink-tinted shadows, red-to-maroon brand accent and three product accents (teal, amber-brown, slate-navy), Space Grotesk display over a system UI body, drawn-in-code campus illustration, earnest and honest copy. English with Kannada support; audience: Indian college students (many under 18), faculty, registrar staff, parents, counsellors, recruiters; 720p Android on 4G baseline. Localisation: English UI, Kannada content in Pilot (EN+KN at launch, Hindi next); no i18n library.",
+  "fonts": [
+   "Space Grotesk 500/600/700 (next/font/google, variable --font-display, display swap) for headings, numerals and wordmark",
+   "System UI stack: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Noto Sans Kannada, sans-serif (body; no webfont loaded)",
+   "Tailwind default mono (font-mono) for IDs, receipt and admission numbers, nonces",
+   "PDFs: Helvetica / Helvetica-Bold (pdf-lib StandardFonts)"
+  ],
+  "palette": [
+   "canvas #f9f8f7",
+   "surface #ffffff",
+   "raised #ffffff",
+   "sunken #f1efed",
+   "line #e7e3e0",
+   "line-strong #cec8c4",
+   "ink #1a1715",
+   "muted #5c5551",
+   "faint #6c645f",
+   "brand #ab1f24 (ramp 50 #f6efe9, 100 #eeded6, 200 #dcbcb2, 400 #bf5449, 500 #b8232a, 600 #ab1f24, 700 #8c181d, 800 #731318, 900 #5a0f13)",
+   "maroon #731318",
+   "brand-soft #f6efe9",
+   "teach #0f766e (soft #e2f4f1)",
+   "proof #a4530b (soft #fbf0e0)",
+   "office #1f3a5c (soft #e8edf3)",
+   "viz-series #1f6ac4 (legacy #2a78d6)",
+   "status good #0ca30c / warning #fab219 / serious #ec835a / critical #d03b3b",
+   "success text emerald-700, warn text amber-700, danger text red-700 (raw Tailwind palette)"
+  ],
+  "ui_libs": [
+   "tailwindcss 4.3.2 (CSS-first @theme, no tailwind.config)",
+   "@tailwindcss/postcss 4.3.2",
+   "lucide-react 1.25.0",
+   "next 15.5.20 (App Router)",
+   "react / react-dom 19.2.7",
+   "next/font/google",
+   "pdf-lib 1.17 and qrcode 1.5 (documents)",
+   "axe-core 4.13.0 + playwright-core 1.62.1 (a11y gate)",
+   "expo ~53 / react-native 0.79.2 (mobile scaffold)",
+   "no Radix, shadcn, cva, framer-motion, recharts, next-themes, zod on the web"
+  ],
+  "theming": "Single light scheme: :root CSS custom properties (--canvas, --surface, --ink, ...) bridged to Tailwind v4 utilities through @theme (--color-x: var(--x)); @utility blocks (card, glass, eyebrow, glow-*, pressable, row-hover, text-gradient, halo, rule-soft) and plain .motion-* classes in globals.css; color-scheme: light; per-product accent chosen by a typed Accent prop or inline style var(--${accent}). No data-theme attribute, no next-themes, no runtime theme switching; the brand 50-900 ramp and status colours are literal values, not variable-driven.",
+  "dark_mode": "None. A dark scheme existed earlier and was deliberately removed (globals.css header: colours had to be chosen and checked twice and drifted). Leftovers: VIZ.seriesDark #3987e5 (unused), comments claiming light and dark support in viz.tsx, art.tsx and check-a11y.mjs."
+ }
+}

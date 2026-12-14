@@ -47,8 +47,8 @@
 | 25 | layout-page-template | getfit | page-header-body-greeting | Standard page chrome: one h1, optional description and one primary action; PageBody centres content at max 100rem with px-4/6/8 g… |
 | 25 | dev-process-agents | getfit | design-doc-and-brand-rules | 35KB design doc written from what shipped (tokens, WCAG ratios, rules, lessons, retired directions), plus a product brief with br… |
 | 25 | testing-qa | getfit | design-e2e-assertion-suite | Asserts computed styles rather than screenshots: type scale, typefaces, tracking, pills, depth and corners, row pitch, measure, t… |
-| 25 | devops-deploy | gmblr | hardened-node-static-server | node:http only. Serves dist with a path-traversal guard (target must be inside dist), dot-path hiding (except .well-known and .vi… |
-| 25 | testing-qa | gmblr | dual-database-pytest-matrix | Default: each test gets its own SQLite file and the app is migrated through the real Alembic path. With GMBLR_TEST_ALL_ON_POSTGRE… |
+| 25 | ui-component | gmblr | live-region-and-focus-management-kit | One always-mounted role=status aria-live=polite aria-atomic region; say()/announce() clear then re-set (or append a nbsp) so an i… |
+| 25 | content-seo-marketing | gmblr | public-static-page-kit-inline-css | Zero-JS pages whose CSS is inline so they work when everything else has failed: system-ui 18px/1.6, 44rem measure, TOC of 44px li… |
 | 25 | database-data | harness | sqlite-entity-store | node:sqlite (built-in, Node >=22.13) store at <dataDir>/harness.sqlite with WAL, synchronous=NORMAL and busy_timeout=5000. 19 ent… |
 | 25 | database-data | harness | sqlite-migration-ladder-sidecar | A second database (<dataDir>/integrations.sqlite, lazily created) whose schema is an append-only MIGRATIONS array applied by PRAG… |
 | 25 | observability-security | harness | secret-store-and-redactor | SecretStore backed by the OS keychain through Electron safeStorage with in-memory and environment fallbacks, plus a redactor that… |
@@ -118,6 +118,11 @@
 | 20 | ui-component | content-machine | cm-ui-primitives | Button, IconButton, Badge, Chip, Kbd, Spinner, Skeleton, EmptyState, StatTile, Card, Field (auto id and aria wiring), Input, Text… |
 | 20 | ui-component | content-machine | cm-ui-overlays | Radix-based Dialog (sizes 560/880/1100), ConfirmDialog (undo-over-confirm principle), right Sheet, Popover, non-modal Menu with s… |
 | 20 | ui-component | content-machine | cm-query-state-and-errors | QueryState renders failed, then loading skeleton, then empty, then children with a stale-error compact banner; QueryError offers … |
+| 20 | ui-component | dd | media-card-kicker | Column with gap 6px (md 8px): overflow-hidden image box with fixed aspect ratio (246/145 to 390/230 video; 362/362 to 682/681 mag… |
+| 20 | ui-component | edubuddy | ui-card | Surface primitives: Card (rounded-card, 1px border-line, bg-surface, shadow-sm), CardHeader (title h2 15px/600, subtitle 13px ink… |
+| 20 | ui-component | edubuddy | ui-badge-status-pill | Tone = neutral/brand/good/warning/serious/critical mapped to soft background + ink text pairs. Badge (12px/500 pill, dot on by de… |
+| 20 | layout-page-template | edubuddy | page-header | Page title block: optional 12px uppercase eyebrow (school and academic year), h1 22px/600/32px with -0.01em tracking, subtitle 14… |
+| 20 | analytics-reporting | edubuddy | stat-tile-and-hero-figure | StatTile: label (12px ink-3), value (26px/600, -0.02em), optional delta with triangle glyph coloured by (direction x upIsGood) so… |
 | 20 | auth-identity | evntx | mfa-totp-recovery-passkeys | otplib TOTP (SHA1, 6 digits, 30 s, plus or minus 1 step) with last_used_step replay guard and the secret encrypted by the platfor… |
 | 20 | admin-console | evntx | feature-flags-kill-switch | feature_flag_def (platform catalogue, read-only to the app role) plus tenant_feature_flag; FEATURE_FLAGS and FEATURE_FLAG_DEFS wi… |
 | 20 | observability-security | evntx | production-boot-guard | assertProductionSafety(env) returns a list of problems and the web server and worker abort when NODE_ENV is production and any of… |
@@ -169,14 +174,29 @@
 | 20 | ui-component | getfit | avatar-icon-caret | Initial-letter avatar, Phosphor icon wrapper with sm 14 / md 16 / lg 20 / xl 28 sizes and aria-hidden by default, and the disclos… |
 | 20 | app-shell-desktop-mobile | getfit | console-shell | White 264px sidebar that folds to a 72px rail (key akhara-sidebar), collapsible nav groups (akhara-nav-groups-v2), a branch card,… |
 | 20 | layout-page-template | getfit | error-loading-notfound-templates | Route-level boundary pages that name the problem and the recovery, keep the shell, and use PageSkeleton during loading. |
-| 20 | database-data | gmblr | fastapi-app-factory-db-bootstrap | create_app(database_url, operator_token, initialize) factory. Refuses to start without DATABASE_URL (no implicit ephemeral DB), r… |
-| 20 | scraping-ingestion | gmblr | idempotent-bulk-importer-cli | Posts a JSON file in dependency order (horses, races, books, events, results) through the operator endpoints. Each section declar… |
-| 20 | observability-security | gmblr | read-only-api-proxy-coalescing | Forwards only GETs whose still-encoded path matches an allowlist (/api/(meetings/races/horses/venues)) and refuses %2e %2f %5c %0… |
-| 20 | app-shell-desktop-mobile | gmblr | pwa-service-worker-app-shell | The server substitutes a hash of index.html plus the Vite manifest into __BUILD__, so each deploy installs a new worker with its … |
-| 20 | devops-deploy | gmblr | vite-react-ts-toolchain-baseline | Scripts: dev (vite --host 127.0.0.1), build (tsc && vite build), test (vitest run src), lint (eslint src scripts eslint.config.js… |
-| 20 | testing-qa | gmblr | python-ruff-pytest-baseline | pyproject sets requires-python >=3.13, ruff target py313, line-length 100, rule set E4 E7 E9 F I UP, pytest testpaths pinned to a… |
-| 20 | dev-process-agents | gmblr | evidence-gated-claims-process | Requirements tables mapping each requirement id to the evidence that would satisfy it (FR01-FR12 plus quantified gates with artif… |
-| 20 | dev-process-agents | gmblr | parallel-audit-and-mutation-review-protocol | Seven reviewers in parallel (layout and touch, performance, offline and installed app, accessibility and Kannada, honesty and pub… |
+| 20 | database-data | gmblr | fastapi-app-factory-dualstack-server | create_app() builds the FastAPI app around one SQLAlchemy engine: postgres:// and postgresql:// are rewritten to postgresql+psyco… |
+| 20 | database-data | gmblr | alembic-guarded-migration-runner | migrate_engine(engine) runs 'alembic upgrade head' over a supplied connection in one transaction (SQLite BEGIN IMMEDIATE, Postgre… |
+| 20 | devops-deploy | gmblr | hardened-node-static-server | A single-file Node server that serves a Vite dist/ with per-content ETags and Last-Modified (304s), immutable caching only for ha… |
+| 20 | app-shell-desktop-mobile | gmblr | pwa-service-worker-app-shell | A build-versioned service worker precaches the shell named by Vite's manifest (page, entry, first view) and fetches the rest late… |
+| 20 | testing-qa | gmblr | dual-database-pytest-matrix | One client fixture runs each API test on its own SQLite file by default or, with GMBLR_TEST_ALL_ON_POSTGRES=1 and GMBLR_TEST_DATA… |
+| 20 | devops-deploy | gmblr | vite-react-ts-toolchain-baseline | Strict TypeScript noEmit with 'tsc && vite build', Vite manifest on, ESLint flat config with react-hooks rules, Prettier, Vitest,… |
+| 20 | testing-qa | gmblr | python-ruff-pytest-baseline | Python >=3.13 project with ruff (E4, E7, E9, F, I, UP, line length 100), pytest testpaths pinned to avoid stray copies, fully pin… |
+| 20 | dev-process-agents | gmblr | evidence-gated-claims-process | A discipline of writing, before building, what evidence would justify each claim (requirement IDs mapped to proof, quantified gat… |
+| 20 | dev-process-agents | gmblr | parallel-audit-and-mutation-review-protocol | A repeatable QA protocol: independent reviewers per concern against the real build and data, fixes in file-disjoint streams each … |
+| 20 | design-tokens-theme | gmblr | rem-scaled-large-type-preference | Accessibility preference: html.large-type sets font-size 125% (20px), everything is rem so the whole UI scales; preference persis… |
+| 20 | design-tokens-theme | gmblr | a11y-base-reset-css | The reusable global layer: box-sizing, font-synthesis none, inherit form fonts, touch-action manipulation and no tap highlight, a… |
+| 20 | app-shell-desktop-mobile | gmblr | safe-area-short-viewport-css | viewport-fit=cover plus env(safe-area-inset-*) on every fixed or edge-hugging bar (rail, top bar, banner, bottom nav, footers), 1… |
+| 20 | ui-component | gmblr | buttons-primary-secondary-text-icon | Four button roles as CSS classes: .primary (cobalt, white text, min-height 56, radius 8), .secondary (white, 1px border), .text-b… |
+| 20 | forms-validation | gmblr | large-target-form-field | Label-above-control pattern: 56px-tall inputs and selects, font-size max(1rem,16px) so iOS never zooms, 22px checkbox with accent… |
+| 20 | forms-validation | gmblr | blocked-action-with-stated-reason | A primary button that cannot act stays focusable (aria-disabled, never the disabled attribute), is tied by aria-describedby to a … |
+| 20 | ui-component | gmblr | status-banner-notice-family | Seven banner variants on two colour families: amber (#fff2da) for waiting/incomplete/unreviewed (.demo-banner sticky top, .notice… |
+| 20 | ui-component | gmblr | connection-state-bar-and-tab-title | A single status element that stays mounted and changes its words (loading / connected / offline / error) so each change is announ… |
+| 20 | ui-component | gmblr | empty-state-and-loading-placeholder | Empty state (icon, h2, <=440px paragraph, one action; illustrated variant with 96x100 rounded tile and badge), skeleton that rese… |
+| 20 | app-shell-desktop-mobile | gmblr | app-shell-rail-and-bottom-nav | Fixed 232px rail (195 at <=1200, 176 at <=1000) with brand lockup, tagline, 54px nav buttons (aria-current, dot marker), bottom b… |
+| 20 | layout-page-template | gmblr | two-column-detail-and-context-rail-layout | The page recipe used by 7 screens: .page-title (h1 + lede + optional primary CTA and mode toggle, wraps; lede hidden and CTA prom… |
+| 20 | content-seo-marketing | gmblr | site-meta-icons-and-share-card-generator | Head metadata (theme-color, color-scheme light, description, canonical, og:*, twitter:card, og:image alt text, og:locale en_IN), … |
+| 20 | content-seo-marketing | gmblr | site-notice-and-copy-registry | Five exported constants (tagline, 'not a betting service' statement, help-line notice, source notice, evidence summary) rendered … |
+| 20 | testing-qa | gmblr | a11y-measurement-and-axe-test-harness | Playwright harness: viewport matrix (1440 desktop; 390 and 320 phones in en and kn; landscape), axe-core wcag2a/2aa/21aa/22aa sca… |
 | 20 | auth-identity | harness | loopback-service-guard | Door for a local-first service with no user accounts: loopback-only Host check, same-origin check, a custom CSRF header required … |
 | 20 | observability-security | harness | diagnostics-report-and-problem-ring | No telemetry by hard rule. Instead an in-memory ring of the last 200 problems (repeats counted, not duplicated) and a one-click r… |
 | 20 | third-party-integrations | harness | api-platform-registry-openapi | A public REST surface defined once as a declarative operation registry; from it come the routes, an OpenAPI 3.1 document (checked… |
@@ -360,6 +380,10 @@
 | 20 | testing-qa | vep | query-count-budget-test-harness | Counts SQL statements via a session.prepareQuery monkeypatch and asserts budgets instead of milliseconds. Before/after: classMast… |
 | 20 | testing-qa | vep | pglite-test-world | makeWorld() builds a fresh PGlite database with vector and all migrations, a TestClock (default 2026-07-13T09:00+05:30), a StubGa… |
 | 20 | devops-deploy | vep | railway-docker-deploy-kit | Per-service Dockerfiles (node:22-alpine with corepack pnpm and --frozen-lockfile --filter, python:3.11-slim), railway.json with D… |
+| 20 | design-tokens-theme | vep | design-tokens-css-v4 | Colour roles as CSS custom properties on :root (canvas, surface, raised, sunken, line, line-strong, ink, muted, faint, brand, bra… |
+| 20 | design-tokens-theme | vep | motion-css-tokens | One easing cubic-bezier(0.22,1,0.36,1), durations 0.14-0.18s feedback, 0.32-0.42s entrance, 0.62s grow, 0.9s flash, 1.4s shimmer.… |
+| 20 | ui-component | vep | motion-react-primitives | Client primitives: useReducedMotion (matchMedia), Reveal (IntersectionObserver once, data-shown), Stagger (index-based delay), Co… |
+| 20 | ui-component | vep | initials-avatar-system | No photographs: initials on one of eight AA-checked bg/fg/ring pairs chosen by djb2 hash of the name (stable across consoles). in… |
 | 20 | content-seo-marketing | web-design | seo-static-article-generator | Generates static HTML articles from Python data with title (30-65) and description (70-165) validation and a JSON-LD @graph (WebS… |
 | 20 | testing-qa | web-design | seo-geo-sxo-audit-gate | Static audit plus Playwright checks at 390x844 and 1280x800 for overflow and console errors; optimiser fixes titles/meta, main an… |
 | 20 | testing-qa | web-design | playwright-mobile-overflow-audit | Sweeps all pages at 390x844 and 1280x800 for horizontal overflow and console errors, plus an HTTP status sweep. |
@@ -401,6 +425,10 @@
 | 16 | ai-llm | content-machine | cm-generation-progress | Clock-driven step list with typical durations and an explicit 'Stop waiting' that states cost still counts; GenerationError via f… |
 | 16 | other | content-machine | cm-format-and-zone-lib | Date, relative time, duration, number, percent, INR and pluralize helpers plus a wall-date time-zone approach (a Date whose local… |
 | 16 | layout-page-template | content-machine | cm-settings-layout | Two-column settings layout (220px section nav plus sections), nested rows, Appearance segmented control (System/Light/Dark), Shor… |
+| 16 | database-data | edubuddy | drizzle-schema-helpers | money() bigint-number column (names end _paise), id() varchar(32) ULID PK, ref() id-shaped column, ts() timestamptz, createdAt/up… |
+| 16 | design-tokens-theme | edubuddy | tokens-dataviz-palette | Eight categorical series slots, a 7-step sequential ramp (seq-100..700), diverging poles (neg/mid/pos) and chart chrome (grid, ax… |
+| 16 | other | edubuddy | format-indian-numbers-money | Intl en-IN formatters: formatINR (whole rupees, precise option for receipts), formatINRCompact (lakh/crore with k for thousands, … |
+| 16 | dev-process-agents | edubuddy | ui-conventions-agent-rules | A short, checkable rule set: compose from the ui kit, tokens only (never raw hex or palette colours), status never by hue alone, … |
 | 16 | database-data | evntx | append-only-evidence-tables | Ledger, audit and approval-style tables get SELECT/INSERT grants only plus a manch_forbid_mutation trigger that blocks UPDATE/DEL… |
 | 16 | auth-identity | evntx | magic-link-external-party-access | Token stored as SHA-256 only, default 14-day TTL, single-use for decisions but viewable until expiry, bound to one document or ev… |
 | 16 | admin-console | evntx | operator-console-break-glass | A separate operator identity (own table, email code plus TOTP, 12 hour session, cookie manch_ops_session) and /ops console to man… |
@@ -464,19 +492,34 @@
 | 16 | app-shell-desktop-mobile | getfit | nav-tree-and-role-access | One NAV data structure feeds the sidebar, the mobile sheet, the bottom bar and the palette; navAccess filters it to what the pers… |
 | 16 | app-shell-desktop-mobile | getfit | pwa-manifest-and-install | Console manifest and a per-member-portal manifest named for the member's own gym, app icon as a first-letter tile, an INSTALL_CAP… |
 | 16 | layout-page-template | getfit | auth-card-signin-page | Centred 28rem card with a +91 mobile field, a primary Send code, an or rule, a secondary passkey button and a quieter demo-mode n… |
-| 16 | forms-validation | gmblr | strict-input-models-and-reason-codes | StrictInput base: extra='forbid', str_strip_whitespace, a field_validator('*') that converts every aware datetime to UTC; AwareDa… |
-| 16 | auth-identity | gmblr | operator-bearer-token-guard | One shared secret from OPERATOR_TOKEN. App refuses to start if it is set but shorter than 16 characters; unset disables every /op… |
-| 16 | database-data | gmblr | alembic-guarded-migration-runner | migrate_engine(engine) runs alembic upgrade head inside one transaction passed through config.attributes['connection']; refuses a… |
-| 16 | database-data | gmblr | append-only-archive-versioned-corrections | Forecasts, race_events, market_books and results are immutable: BEFORE UPDATE/DELETE triggers raise 'immutable archive' on SQLite… |
-| 16 | realtime-sync | gmblr | versioned-event-log-state-machine | POST /operator/events applies a status transition guarded by optimistic concurrency (expected_version must equal state_version: 4… |
-| 16 | realtime-sync | gmblr | etag-conditional-polling | Server builds one consistent snapshot per request and tags it with a sha256 of everything except observed_at (weak-comparison If-… |
-| 16 | forms-validation | gmblr | strict-response-parsers | Hand-written, dependency-free validators that turn unknown JSON into typed objects and throw on anything malformed: dates must ca… |
-| 16 | scraping-ingestion | gmblr | paced-fetcher-evidence-cache | Fetcher: serial GETs with a minimum delay (default 2 s), identifying User-Agent, 30 s timeout, up to 3 attempts with exponential … |
-| 16 | content-seo-marketing | gmblr | operator-settings-templated-public-pages | Static templates contain <!--name-->...<!--/name--> blocks with {{name}} placeholders that exist only when the operator setting e… |
-| 16 | ai-llm | gmblr | deterministic-narration-advice-flag-guardrail | Policy plus code: a language model never writes probabilities, amounts, official results or freshness decisions; the spoken race … |
-| 16 | testing-qa | gmblr | playwright-disposable-stack-e2e | verify-research.mjs picks free ports, spawns the fixture API (SQLite, loopback only, seeded with fictional records whose dates ar… |
-| 16 | testing-qa | gmblr | node-server-sw-verification-suite | Builds a throwaway dist from the repo's own index.html and public/, starts server.mjs against a stub race service, and runs named… |
-| 16 | dev-process-agents | gmblr | launch-and-ops-runbook-templates | Runbooks written as ordered numbered steps with an up-front section 'Inputs only the operator can supply', verification commands,… |
+| 16 | database-data | gmblr | append-only-archive-versioned-corrections | Forecasts, race events, market books and results are insert-only: SQLite RAISE(ABORT) triggers and a PostgreSQL plpgsql reject_ar… |
+| 16 | realtime-sync | gmblr | versioned-event-log-state-machine | Operators post status events (open, delayed, started, finished, cancelled) with expected_version (optimistic concurrency), a stri… |
+| 16 | forms-validation | gmblr | strict-input-models-and-reason-codes | A StrictInput base (extra=forbid, str_strip_whitespace, every datetime converted to UTC, AwareDatetime only, allow_inf_nan=False,… |
+| 16 | auth-identity | gmblr | operator-bearer-token-guard | Write routes under /operator/ require 'Authorization: Bearer <OPERATOR_TOKEN>', compared with hmac.compare_digest in middleware b… |
+| 16 | realtime-sync | gmblr | etag-conditional-polling | The server hashes the whole board except observed_at into an ETag and answers If-None-Match with a bodiless 304 (weak comparison,… |
+| 16 | forms-validation | gmblr | strict-response-parsers | Zero-dependency runtime validators narrow unknown JSON into typed structures and throw on any contract drift (advice_enabled !== … |
+| 16 | scraping-ingestion | gmblr | idempotent-bulk-importer-cli | import_meeting(payload, post) posts horses, races, books, events and results in dependency order through the operator API, treats… |
+| 16 | scraping-ingestion | gmblr | paced-fetcher-evidence-cache | Fetcher issues serial GETs with a pause (default 2 s), identifying User-Agent, 30 s timeout and 3 attempts with 2.0*2^n backoff r… |
+| 16 | observability-security | gmblr | read-only-api-proxy-coalescing | A backend-for-frontend proxy forwarding only GETs on an allowlisted path prefix with an allowlisted query per route, refusing enc… |
+| 16 | content-seo-marketing | gmblr | operator-settings-templated-public-pages | Public SEO and trust files (canonical/og tags, about page, robots Sitemap line, sitemap.xml, RFC 9116 security.txt with a rolling… |
+| 16 | observability-security | gmblr | redacted-json-logging-graceful-shutdown | One JSON line per page or error (t, level, event, method, path without query, status, ms), never addresses, headers, query string… |
+| 16 | testing-qa | gmblr | playwright-disposable-stack-e2e | Spawns a seeded SQLite API fixture and the production web server on free ports, drives real Chromium at desktop and phone sizes w… |
+| 16 | testing-qa | gmblr | node-server-sw-verification-suite | A 2,013-line harness boots server.mjs against a stub race service and a throwaway dist and asserts headers, CSP hashes, caching, … |
+| 16 | dev-process-agents | gmblr | launch-and-ops-runbook-templates | Ordered, copy-pasteable runbooks that separate 'inputs only the operator can supply' from steps, say what must be verified after … |
+| 16 | design-tokens-theme | gmblr | self-hosted-font-loading-kn-lazy | Fonts are npm-installed @fontsource packages (no third-party requests; CSP font-src 'self'): Manrope latin 400/500/600/700/800 im… |
+| 16 | ui-component | gmblr | native-dialog-preferences-panel | Settings as a real modal <dialog>: showModal() makes the page inert and restores focus on close, click on the backdrop closes, he… |
+| 16 | ui-component | gmblr | scroll-strip-tabs-with-edge-shadows | Race list that is a vertical rail at >=701px and a horizontal strip on phones: background-attachment layered gradients create fad… |
+| 16 | ui-component | gmblr | jump-link-pill-nav | A row of 44px pill links (Runners, Check a price, Scorecard, Evidence, Find a horse) that wraps on desktop and slides on phones; … |
+| 16 | ui-component | gmblr | disclosure-chevron-and-expand-toggle | One pure-CSS chevron for every opener (border-rotated pseudo-element, rotates when [open]), 44-48px summaries; native <details> f… |
+| 16 | analytics-reporting | gmblr | definition-list-facts-and-metric-grid | dl-based key/value presentation in four densities: .facts (rows with hairlines, bold right-aligned dd), .payoff (large 1.8rem amo… |
+| 16 | layout-page-template | gmblr | card-with-status-strip-and-footer | Primary content card: radius 14 (demo) / 20 (desk), header row (number badge or eyebrow + h2 + meta + status chip), a full-width … |
+| 16 | layout-page-template | gmblr | desk-page-template-header-title-controls | Single-column responsive page: white header with wordmark + tagline + a nav (current 'Race desk' label and one link to the demo),… |
+| 16 | content-seo-marketing | gmblr | plain-language-voice-and-banned-vocabulary-rules | Voice rules extracted from the copy and enforced in tests: short declarative sentences, uncertainty before numbers, no hype, no '… |
+| 16 | ui-component | gmblr | simple-expert-density-mode | A toggle button (aria-pressed) flips a root class (simple-mode/expert-mode) and the data shown: Simple raises key sentences to 1.… |
+| 16 | ui-component | gmblr | hear-this-audio-control | Primary audio action: planSpeech picks language/voice (never English text to a Kannada voice), loadVoices waits up to 2s, rate 0.… |
+| 16 | app-shell-desktop-mobile | gmblr | shareable-url-view-state | Query-string view state (?view=demo, &meeting=, &race=, venue) read once, validated against the venue prefix and a 150-char limit… |
+| 16 | search-filtering | gmblr | search-form-with-live-status-and-expandable-results | Labelled input + submit button (56px), minimum 2 characters with an explicit hint instead of a silent no-op, status paragraph wit… |
+| 16 | other | gmblr | intl-formatters-and-natural-language-numbers | Formatter set: money(paise) via Intl en-IN INR, percent (max 1 fraction digit), timestamp 'D Mon YYYY, h:mm am IST' always with t… |
 | 16 | auth-identity | harness | scoped-api-keys-and-grants | Remote-control keys shaped hct_<6-char id>_<43 base64url>, stored only as SHA-256 hashes and shown once. Each key carries scopes … |
 | 16 | observability-security | harness | hash-chained-audit-log | Append-only audit log, one JSONL line per call, each line hash-chained to the previous; monthly files control/audit-YYYY-MM.jsonl… |
 | 16 | realtime-sync | harness | event-bus-sse-stream | One snapshot plus an SSE event stream: EventBus (engine/bus.ts) fans typed events out; StreamHub in server/http.ts pushes state a… |
@@ -644,12 +687,18 @@
 | 16 | other | vep | institution-timezone-localdate | localDate(at) via Intl.DateTimeFormat('en-CA', {timeZone: INSTITUTION_TIMEZONE}). Fixes the bug where toISOString().slice(0,10) r… |
 | 16 | ai-llm | vep | ai-draft-human-approval-queue | Objective items graded deterministically with no model call; subjective answers pre-graded through the gateway with up to 3 retri… |
 | 16 | app-shell-desktop-mobile | vep | next-api-runtime-proxy | Route handler proxying /api/* to the API with API_URL read per request (not baked at build), forwarding content-type, accept, aut… |
+| 16 | design-tokens-theme | vep | elevation-ink-shadows-glow | Shadows tinted with the ink colour (rgb(26 23 21 / a)) in four steps (xs-lg), a .card utility (20px radius, 1px --line border, sh… |
+| 16 | documents-pdf-export | vep | csv-export-formula-safe | toCsv quotes cells and prefixes a quote to values starting with = + - @ tab CR so imported names cannot execute in the office spr… |
 | 16 | devops-deploy | web-design | clean-urls-migrator-verifier | Rewrites canonicals, og:url, JSON-LD, sitemap, search-index, llms and internal links to extensionless URLs and verifies with a lo… |
 | 16 | analytics-reporting | web-design | ga4-single-tag-and-live-verifier | Ensures exactly one gtag/js and one gtag config per page (raises on unexpected IDs) and polls live URLs with a cache-buster until… |
 | 16 | design-tokens-theme | web-design | token-preset-luxury-light-alabaster-gold | Alabaster #FAF8F5, sand #F4EFEA, noir #181514, gold #C5A880 / #B29367, silk borders #EAE2D8; Cormorant Garamond plus Plus Jakarta… |
 | 16 | layout-page-template | web-design | landing-page-section-kit-workshop | Topbar, dark glass hero with price card, 3-col cards, split panels, agenda rows, speaker card, partner box, carousel, final gradi… |
 | 16 | layout-page-template | web-design | luxury-service-portfolio-site-template | Seven-page static site: announcement bar, hero with bento, brand marquee, services, group-booking section, portfolio, testimonial… |
 | 16 | layout-page-template | web-design | editorial-knowledge-hub-template | Notice bar, sticky header, arch hero, 12-col bento portal, directory with filter bar, article pages with FAQ vault, timeline, com… |
+| 15 | devops-deploy | cc | nextjs-vercel-prisma-deploy | Vercel project config (framework nextjs, region bom1) plus the scripts that make Prisma work on Vercel: `postinstall: prisma gene… |
+| 15 | database-data | cc | prisma-postgres-data-layer | PrismaClient globalThis singleton (dev hot-reload safe, error-only logging in prod), Auth.js adapter-compatible User/Account/Sess… |
+| 15 | layout-page-template | cc | dashboard-app-shell | Server layout that guards on auth() then renders a fixed collapsible sidebar (state in localStorage 'sidebar-collapsed', mobile d… |
+| 15 | dev-process-agents | cc | worklog-save-first-protocol | A repo-root ledger that gives an AI agent continuity across sessions: Current Status (what is built / pending), numbered user-fee… |
 | 15 | auth-identity | clinicos | jwt-local-auth-backend | bcrypt login issuing a 7-day HS256 JWT; authenticate middleware re-queries user and tenant every request so deactivation is insta… |
 | 15 | auth-identity | clinicos | react-auth-context-protected-routes | Auth provider with localStorage token, axios interceptor integration and role-gated route wrapper. |
 | 15 | rbac-tenancy | clinicos | rbac-role-guards | requireRole, authorize, ownerOnly, doctorAccess, receptionistAccess, anyRole and ownTenantOnly guards over a DB-CHECKed role colu… |
@@ -678,11 +727,39 @@
 | 15 | ui-component | cohost | stat-card-grid | Six-up responsive grid (grid-cols-2 sm:grid-cols-3 lg:grid-cols-6) of bg-white rounded-xl border-gray-100 p-5 shadow-sm tiles wit… |
 | 15 | ui-component | cohost | marketing-sections-kit | Reusable section patterns living inside the landing page: aria-expanded FAQ accordion, scroll-region comparison table with sr-onl… |
 | 15 | content-seo-marketing | cohost | legal-layout | LegalLayout plus Section, List, A, Note and Table helpers and a LEGAL_DOCS registry that drives about 15 pages (terms, privacy, r… |
+| 15 | ui-component | dd | pill-tabs-with-counts | Rounded-full buttons px-3 py-1.5 text-xs: active = bg-white text-black font-semibold shadow-sm, inactive = text-gray-300 hover:te… |
+| 15 | ui-component | dd | status-badge-pills | Hall badges: A blue-900/30 + blue-300 + blue-800/50, B amber, C emerald, D rose, default gray-800. Role pills (rounded-full, 10px… |
+| 15 | ui-component | dd | stat-counter-strip | Grid 2 cols (4 from sm) in a rounded-xl #1A1A1A card with border #2B2B2B; each cell: 20px bold mono numeral (white, gold, white, … |
+| 15 | ui-component | dd | empty-state-block | Centered 64px circle (bg #1E1E1E, border #333) with a 32px sad-face outline icon, Uncut Sans 700 heading 'No matching exhibitors … |
+| 15 | search-filtering | dd | directory-search-filter-console | Sticky bar (bg #171717, border-b #2A2A2A, shadow-lg): full-width search input with leading icon, clear button that appears when n… |
+| 15 | auth-identity | ecom | email-token-flows | secrets.token_urlsafe(32) tokens in two tables with 24 h (verify) and 1 h (reset) expiry, enumeration-safe forgot-password, one a… |
+| 15 | auth-identity | ecom | api-key-bearer-auth | Generates shq_ + token_urlsafe(32) keys, stores only SHA-256 plus a 12-char display prefix, supports name/revoke/last_used_at, an… |
+| 15 | payments-billing | ecom | stripe-checkout-portal-webhooks | Subscription and one-time credit-pack Checkout sessions with user_id/plan_id/kind metadata, portal sessions, signature-verified w… |
+| 15 | payments-billing | ecom | quota-then-wallet-metering | consume_scrape draws from a per-period usage_monthly counter with INSERT ... ON CONFLICT DO UPDATE ... WHERE used < quota RETURNI… |
+| 15 | jobs-queues-cron | ecom | postgres-skip-locked-job-queue | scrape_jobs + scrape_job_events tables, claim_job via UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1), per-step… |
+| 15 | observability-security | edubuddy | audit-hash-chain | recordAudit appends a SHA-256 hash-chained row (seq, prevHash, before/after json, reason, actorIsAgent) in the caller's transacti… |
+| 15 | database-data | edubuddy | dual-driver-postgres-client | A single drizzle client picks node-postgres when DATABASE_URL is set, otherwise PGlite at PGLITE_DIR; drivers are lazily required… |
+| 15 | devops-deploy | edubuddy | railway-standalone-docker-deploy | Multi-stage node:22-alpine build with pnpm via corepack, Next standalone output, non-root runner, migration tooling copied into t… |
+| 15 | observability-security | edubuddy | db-health-endpoint | GET /api/health runs select 1 and returns {status, database (postgres or pglite), latencyMs, uptimeSec} or 503 degraded; used by … |
+| 15 | testing-qa | edubuddy | vitest-pglite-harness | Vitest config with a separate PGLITE_DIR, globalSetup that rebuilds and migrates the test database once, fileParallelism false (P… |
+| 15 | app-shell-desktop-mobile | edubuddy | permission-filtered-app-shell | NAV groups with a permission per item and PRD provenance, a server layout that filters links by can() so unusable links are never… |
+| 15 | dev-process-agents | edubuddy | claude-md-nonnegotiables-template | 133-line agent protocol: stack line, numbered non-negotiables (integer money, derived balances, in-transaction audit, idempotency… |
+| 15 | ui-component | edubuddy | ui-primitives-token-driven | Card, Button variants and sizes, IconButton, Badge, StatusPill, Table parts, PageHeader, EmptyState, Field, Meter, Avatar, Note a… |
+| 15 | design-tokens-theme | edubuddy | tokens-semantic-light-dark | Two-layer token set. Raw CSS custom properties on :root and :root[data-theme='dark'] (canvas + 4 surface steps, 4 ink steps, 2 li… |
+| 15 | design-tokens-theme | edubuddy | theme-switcher-no-flash | A synchronous inline script in <head> reads localStorage 'sahayak-theme' (falls back to prefers-color-scheme, falls back to light… |
+| 15 | design-tokens-theme | edubuddy | css-base-a11y-utilities | @layer base: border-color default to --line, scrollbar-gutter: stable, text-size-adjust, font-synthesis-weight none, optimizeLegi… |
+| 15 | ui-component | edubuddy | ui-table-primitives | Dense semantic table kit: TableWrap = .scroll-x container; Table w-full collapse text-sm; Th scope=col, 12px uppercase tracking-w… |
+| 15 | ui-component | edubuddy | ui-empty-state | Centered block with optional icon, 15px/600 title, 13px description (max-w-md) and optional action; py-14. |
+| 15 | other | edubuddy | ui-cn-and-text-helpers | cn = twMerge(clsx()). Also pure helpers the UI leans on: clamp, percent (zero-safe), formatPercent, groupBy, sum, median, percent… |
+| 15 | analytics-reporting | edubuddy | chart-line-area | Multi-series SVG line chart: 2px round-joined strokes, optional single-series area fill at 10% opacity, dashed series, 4px end ma… |
+| 15 | app-shell-desktop-mobile | edubuddy | app-shell-sidebar-drawer | Client shell: 248px left sidebar (brand mark, school name, grouped nav with 11px uppercase group labels, 16px lucide icons, activ… |
+| 15 | content-seo-marketing | edubuddy | root-layout-meta-viewport | Next metadata with title default plus '%s · Sahayak' template, description, applicationName, formatDetection telephone false; vie… |
 | 15 | domain-vertical | evntx | tax-rule-engine-signed-rulesets | Pure GST and TDS engine (AST-checked to contain no numeric literals other than 0, 1, 2) driven by versioned JSON rule sets with v… |
+| 15 | rbac-tenancy | expenseflow | bearer-session-rbac | _authenticate_request(request, required_roles) validates an Authorization: Bearer token against a sessions table with expiry, ret… |
+| 15 | jobs-queues-cron | expenseflow | scheduled-jobs-fastapi-lifespan | AsyncIOScheduler created in the lifespan context manager with one interval job and a non-waiting shutdown. |
 | 15 | database-data | getfit | postgres-rls-migration-kit | Hand-written RLS: app_user role, fail-closed app_current_tenant()/app_require_tenant(), transaction-local set_config('app.tenant_… |
 | 15 | third-party-integrations | getfit | whatsapp-sms-gateway-transport | Contract: POST {channel, to, text, category:'transactional'} with a Bearer token, 8 second timeout, redirect:'error' and https-or… |
-| 15 | analytics-reporting | gmblr | grouped-forecast-evaluation-calibration | Pure standard-library. evaluate(): race-weighted log loss and Brier, skill versus a uniform-within-group baseline, top-choice str… |
-| 15 | devops-deploy | gmblr | railway-docker-release-kit | Web: two-stage node:22.22-alpine build (npm ci, tsc + vite build) then a runtime stage with only dist and server.mjs as USER node… |
+| 15 | design-tokens-theme | gmblr | css-custom-property-token-baseline | The 8-variable token layer (--blue, --ink, --muted, --line, --paper, --canvas, --side, --control-border) plus the same five colou… |
 | 15 | observability-security | isw | sentry-scrub-and-security-headers | The scrub function is applied in all six Sentry.init calls; 5% trace sampling by default; unset DSN is a no-op. next.config.mjs s… |
 | 15 | payments-billing | isw | payments-gateway-hosted-checkout | Raw fetch clients, no SDKs. PAYMENTS_PROVIDER=dev/razorpay/stripe/auto. Hosted checkout through Razorpay Payment Link or Stripe C… |
 | 15 | ai-llm | isw | ai-feature-runner-guardrails | Single entry runAiFeature(): a forced emit_suggestion tool call returns JSON validated by zod (an AI_OUTPUT_SCHEMAS registry); an… |
@@ -726,6 +803,13 @@
 | 15 | testing-qa | vep | llm-eval-harness-ci-gate | Runner for 11 numbered evals (EV-1..EV-11, plus slice and sub-metrics) with thresholds in EVAL_THRESHOLDS: EV-1 factual 0.92 (sli… |
 | 15 | observability-security | vep | ci-secrets-scan | Walks tracked source and fails on private-key blocks, AWS AKIA keys, sk- and pk- style keys, sk-ant- keys and hard-coded credenti… |
 | 15 | devops-deploy | vep | ci-pipeline-template | Five jobs: boundary (model boundary and secrets), sbom (cdxgen), typescript (typecheck, lint, test), ai-gateway (pytest plus bloc… |
+| 15 | ui-component | vep | a11y-base-focus-skip-touch | Global :focus-visible 2px brand outline with 2px offset and 0.6rem radius; Skip to content link (sr-only until focus); semantic h… |
+| 15 | ui-component | vep | surface-card-page-header-kit | Surface primitives: Card (title/hint/icon/accent/action, as section/div/article), PageHeader (eyebrow chip, h1 3xl/2.1rem, lede, … |
+| 15 | ui-component | vep | badge-pill-status-chip | Tone chips: Badge (neutral/good/warn/bad/info, 11px, bad carries a ring so red-brand and overdue differ), Pill (same tones, 10px,… |
+| 15 | ui-component | vep | data-table-kit | Table takes head: string[] and renders th scope=col uppercase 11px headers inside an overflow-x-auto bleed wrapper (-mx-5 px-5); … |
+| 15 | analytics-reporting | vep | stat-tile-sparkline-meter | StatTile (label, display-face value, optional CountUp, delta good/bad, hint, icon, 12-point sparkline with history in grey and cu… |
+| 15 | app-shell-desktop-mobile | vep | floating-glass-app-shell | Root layout: sticky z-20 floating rounded-2xl glass nav (h-14 sm:h-16, logo tile + wordmark that hides under sm, scrollable link … |
+| 15 | testing-qa | vep | axe-wcag-gate | Loads each route in headless Chromium (1280x900), injects axe-core, runs tags wcag2a/aa, 21a/aa, 22aa, fails the build on any vio… |
 | 15 | messaging-notifications | web-design | telegram-alert-dispatcher | Telegram Bot API sendMessage helper (Markdown) with state-change de-dup and a test endpoint; duplicated in three scripts. |
 | 15 | ui-component | web-design | accordion-faq-component | Single-open FAQ accordion with max-height from scrollHeight and an .open class; Mysore 'FAQ vault' variant with sticky two-column… |
 | 15 | ui-component | web-design | modal-dialog-overlay | Overlay modal with .active state, ESC and backdrop close, form-group styling, and the Mysore search dialog (role=dialog aria-moda… |
@@ -740,6 +824,11 @@
 | 12 | storage-media | assetbot | gdrive-shared-drive-resumable-uploader | GoogleDriveUploader(key_path, folder_id).upload(path) -> webViewLink. Uses a service account via google-auth and plain requests (… |
 | 12 | devops-deploy | assetbot | systemd-service-and-timer-units | Complete non-container deployment recipe: a long-running service (EnvironmentFile=.env, Restart=always, RestartSec=10, PYTHONUNBU… |
 | 12 | devops-deploy | assetbot | env-config-optional-integrations-status | Configuration pattern used throughout: load_dotenv() then os.environ.get(NAME, default); optional features switched on by presenc… |
+| 12 | testing-qa | cc | ts-jest-supertest-harness | Jest 29 + ts-jest preset, node environment, supertest against the exported Express app (no port binding), 70% global coverage thr… |
+| 12 | ui-component | cc | modal-dialog-primitive | Controlled modal: isOpen/onClose/title/size (sm..full), Escape-to-close, backdrop click, body scroll lock, scrollable body, heade… |
+| 12 | domain-vertical | cc | crm-sales-pipeline | CRMLead model (company, contact, source, stage PROSPECT..WON/LOST, value, probability, nextFollowUp, assignedTo) with full CRUD A… |
+| 12 | other | cc | app-utils-formatters | cn (clsx + tailwind-merge), formatDate and formatCurrency via Intl en-IN/INR, getMonthName, getInitials, slugify, calculateProgre… |
+| 12 | dev-process-agents | cc | prd-maintenance-policy-and-changelog | PRD structure (exec summary, values, pain points with P0-P2 priority, goals, users, workflow, modules with data models, integrati… |
 | 12 | database-data | clinicos | pg-pool-database-layer | Pool with query() slow-query warning, getClient() with double-release guard, SSL in production, URL fixups (prisma+postgres decod… |
 | 12 | database-data | clinicos | tenant-sequence-numbering | generateUHID uses UPDATE tenants SET uhid_sequence = uhid_sequence+1 RETURNING inside the caller's transaction; invoice and Rx nu… |
 | 12 | observability-security | clinicos | superadmin-audit-log | Separate operator action log with filtered listing page. |
@@ -814,6 +903,38 @@
 | 12 | domain-vertical | content-machine | cm-post-preview-frames | PostPreview renders LinkedIn, X, Threads, Instagram, Facebook, blog, YouTube and generic frames with fold measurement from PREVIE… |
 | 12 | content-seo-marketing | content-machine | cm-public-share-pages | Shell-less pages (link-in-bio, shareable performance report with 'what these numbers do not prove', client approval calendar) sty… |
 | 12 | domain-vertical | content-machine | cm-design-template-catalogue | Data-only TemplateSpec catalogue (version 1) with formats, content_type_formats, variants, platform_overlays and ten templates (q… |
+| 12 | design-tokens-theme | dd | dd-type-scale-uncut-roboto | Display headings: Uncut Sans 700 uppercase. H1 3.25rem/60px, md 6.25rem/100px (+0.03em tracking, word-spacing .4em), lg 9.6875rem… |
+| 12 | design-tokens-theme | dd | dd-dark-directory-theme | A near-black ramp used as arbitrary Tailwind hex: canvas #121212, footer/scrollbar track #141414, header and controls #171717, ta… |
+| 12 | app-shell-desktop-mobile | dd | scroll-reveal-sticky-nav | Fixed bar at top:30px (under the announcement bar), starts opacity 0, translateY(-24px), pointer-events none; passive scroll list… |
+| 12 | layout-page-template | dd | site-footer-columns-newsletter | Full-bleed photo banner aspect 429/540 mobile to 1512/540 desktop with centred uppercase Uncut Sans 800 tagline (#FFFEFA); 'STAY … |
+| 12 | ui-component | dd | uppercase-cta-button | Inline-flex, no radius, bg #1E1E1E hover #1a1a1a active #0d0d0d, white Roboto 700 uppercase leading-1 tracking 0.02em, padding 15… |
+| 12 | ui-component | dd | speaker-person-card | Portrait image aspect 300/326 (mobile) to 345/375 (md), object-cover; name Roboto 700 15/17px; role line-clamp-2 400 weight; gap … |
+| 12 | ui-component | dd | hero-crossfade-slider | h-screen section with 3 absolutely stacked slides crossfaded by toggling inline opacity and z-index (Tailwind transition-opacity … |
+| 12 | ui-component | dd | peek-scroller-mobile | Horizontal flex list, gap 20px, overflow-x-auto overflow-y-hidden, .hide-scrollbar (scrollbar-width none, ::-webkit-scrollbar non… |
+| 12 | ui-component | dd | segmented-view-toggle | Container rounded-lg bg-#121212 border-#333 p-1; three buttons px-2.5 py-1.5 rounded text-xs with 14px outline icons (Heroicons-s… |
+| 12 | ui-component | dd | directory-listing-card | bg #191919, border #2B2B2B hover #444, rounded-xl p-5; header row = mono stall chip + hall badge (left), role pill (right); 36px … |
+| 12 | layout-page-template | dd | display-hero-intro-block | H1 'DESIGN / DEMOCRACY 2026' with three responsive breakpoints of line breaks (stacked with right-aligned '2026' on mobile, inlin… |
+| 12 | layout-page-template | dd | editorial-section-header | Title (uppercase Uncut Sans, two scales) left, optional paragraph (max-w-[650px] 15/17px), CTA right on md+; mobile stacks title,… |
+| 12 | content-seo-marketing | dd | seo-meta-jsonld-head | Title and description, og:title/description/url/site_name/type, twitter:card summary_large_image with title/description, favicon … |
+| 12 | payments-billing | ecom | plan-catalog-multicurrency-pricing | PLANS, CREDIT_PACKS and CURRENCIES in minor units, resolve_currency (override > session > CDN country header > Accept-Language) a… |
+| 12 | realtime-sync | ecom | job-event-sse-stream | Server replays scrape_job_events in order as text/event-stream with idle backoff (0.25-2.0 s), keep-alive comment frames, X-Accel… |
+| 12 | realtime-sync | ecom | fetch-sse-client | handleSseStream(fetchPromise, onFinish) reads resp.body.getReader(), splits frames on blank lines, parses data: JSON and dispatch… |
+| 12 | devops-deploy | ecom | deploy-config-render-railway-docker | Same gunicorn gevent command across Procfile, Dockerfile and render.yaml; render.yaml wires a free Postgres via fromDatabase, gen… |
+| 12 | scraping-ingestion | ecom | playwright-stealth-apify-fetch | Headless Chromium with automation-flag patching and playwright-stealth, challenge-title detection and wait, then Apify playwright… |
+| 12 | payments-billing | edubuddy | ledger-event-engine | postEvent is the single writer of an append-only ledger: one transaction does an idempotency lookup, asserts debits equal credits… |
+| 12 | database-data | edubuddy | ulid-id-kit | newId (26-char Crockford ULID), newPrefixedId, newPublicCode (QR-safe), newCorrelationId (UUID) and deterministicId(seed) built o… |
+| 12 | payments-billing | edubuddy | money-paise-kit | Paise type and helpers: toPaise, toRupees, formatINR via Intl en-IN (lakh/crore grouping), formatINRCompact (L, Cr, lowercase k),… |
+| 12 | observability-security | edubuddy | security-headers-policy | Global headers nosniff, Referrer-Policy strict-origin-when-cross-origin, X-Frame-Options DENY and a restrictive Permissions-Polic… |
+| 12 | testing-qa | edubuddy | deterministic-seed-framework | Mulberry32 PRNG with pick, weighted, shuffle and an Irwin-Hall normal; insertChunked for bulk writes; an orchestrator that trunca… |
+| 12 | dev-process-agents | edubuddy | prd-requirement-id-template | A 1,205-line PRD with ids by area (CP, AD, SIS, FEE, ATT, TT, EX, COM, HR, FIN, TR), priorities, acceptance criteria that become … |
+| 12 | ui-component | edubuddy | svg-chart-kit-a11y | ChartFrame with mandatory tableView, bar, column and line charts, Sparkline, StatTile, HeroFigure, Heatmap, Funnel, DistributionS… |
+| 12 | design-tokens-theme | edubuddy | design-tokens-light-dark | Tokens on :root and :root[data-theme='dark'] (surfaces, ink, lines, brand, status good/warning/serious/critical, series 1-8, 7-st… |
+| 12 | ui-component | edubuddy | ui-note-hint-divider | Note is a toned callout (rounded-lg border, 13px/20px, bold optional title, body at 90% opacity) used to explain governance decis… |
+| 12 | analytics-reporting | edubuddy | chart-frame-table-fallback | Wrapper every chart renders inside: <figure>/<figcaption> with h3 title, subtitle, optional action and a 'Chart'/'Table' toggle (… |
+| 12 | analytics-reporting | edubuddy | chart-bar-horizontal | Hand-built SVG horizontal bars on a 640-wide viewBox: row height 30, bar max 24px, 4px radius at the data end only (square baseli… |
+| 12 | app-shell-desktop-mobile | edubuddy | nav-config-permission-filtered | NavItem {href, label, icon (lucide name string), permission, prd?, badge?} grouped into NavGroup[]; 8 groups and 28 items ordered… |
+| 12 | layout-page-template | edubuddy | page-template-kpi-dashboard | Template: PageHeader (eyebrow = tenant · period, greeting title), one Card holding the HeroFigure and two StatTiles, a 4-up StatT… |
+| 12 | other | edubuddy | format-ist-dates-durations | Module-level cached Intl.DateTimeFormat instances pinned to Asia/Kolkata: formatDate (DD/MM/YYYY), formatDateMedium, formatDayMon… |
 | 12 | database-data | evntx | gap-free-document-numbering | Sequential numbers per series and financial year, allocated inside the caller's transaction through next_document_number() with a… |
 | 12 | payments-billing | evntx | payout-orchestration-maker-checker | Batch builder with distinct maker and checker enforced by service and DB CHECK, bank-file export |
 | 12 | payments-billing | evntx | payment-links-collections | PaymentLinkProvider (Razorpay, Cashfree, sandbox) creating pay links per invoice and receiving paid or failed webhooks that book … |
@@ -828,6 +949,13 @@
 | 12 | design-tokens-theme | evntx | white-label-brand-theming | Three parallel implementations of per-tenant brand colour: a --portal-brand CSS variable in the portal, accent with tint/shade/co… |
 | 12 | ui-component | evntx | diff-table | Before-to-after comparison table with N/M/R gutter letters, struck-through old values, v-to-v header and a total row; works for a… |
 | 12 | ui-component | evntx | money-components | Money renders integer paise with Indian grouping, compact L/Cr, true minus and ink-3 decimals; MoneyStrip is a seven-number event… |
+| 12 | messaging-notifications | expenseflow | telegram-bot-host-fastapi | python-telegram-bot Application factory with every handler wrapped by an authorization decorator, hosted in a FastAPI lifespan th… |
+| 12 | auth-identity | expenseflow | telegram-access-gatekeeper | authorized_only decorator plus an access_requests flow: unregistered Telegram users get a Request Access button, the approver get… |
+| 12 | messaging-notifications | expenseflow | telegram-notification-dispatcher | Async helpers that send the new-expense card (photo with caption, Approve and Reject inline buttons, text fallback) to the boss, … |
+| 12 | storage-media | expenseflow | telegram-receipt-proxy | Stores only the Telegram photo file_id (no disk, no bucket) and serves images through GET /api/receipt/{file_id}, which downloads… |
+| 12 | third-party-integrations | expenseflow | google-sheets-service-account-client | _get_worksheet(name) authorises with a service account given as a file path or an inline JSON string, opens the spreadsheet by ke… |
+| 12 | devops-deploy | expenseflow | telegram-webhook-admin-scripts | Three tiny CLI scripts that call setWebhook, deleteWebhook (needed before local polling) and getWebhookInfo (url, pending count, … |
+| 12 | devops-deploy | expenseflow | env-config-and-url-normalisation | dotenv config with a documented .env.example, WEBAPP_URL trailing-slash and scheme normalisation (copied into three handlers), ht… |
 | 12 | third-party-integrations | getfit | payment-rail-adapter | PaymentRail interface (createMandate, verifyMandate, revokeMandate, executeDebit, refund, synchronous parseWebhook) with a closed… |
 | 12 | payments-billing | getfit | recurring-billing-run-engine | 1,157-line engine with ordered gates: skip non-billable, require a live mandate, require a delivered pre-debit notice at least 24… |
 | 12 | database-data | getfit | gapless-document-numbering | app_next_invoice_number(p_financial_year) and app_next_sale_number use a counter row locked FOR UPDATE (not a sequence) so number… |
@@ -848,12 +976,27 @@
 | 12 | content-seo-marketing | getfit | landing-page-scrollytelling | Dark, photographed, scoped-token page: looping video hero, live-figure scoreboard, mandate-health meter, consent switch, offline-… |
 | 12 | content-seo-marketing | getfit | public-gym-page-seo | Server-rendered public profile with ExerciseGym JSON-LD, OG and Twitter metadata, plan cards, open-now hours, photos, map and Wha… |
 | 12 | documents-pdf-export | getfit | invoice-sheet-print | Invoice laid out as a printable document: supplier and recipient GSTIN blocks, SAC code and rate, CGST/SGST versus IGST split row… |
-| 12 | database-data | gmblr | entity-identity-reconciliation-provenance | A stored entity only ever gains values it lacked: a null field is filled, an equal field is a no-op (409 IDENTITY_ALREADY_EXISTS)… |
-| 12 | scraping-ingestion | gmblr | source-rights-register-authorisation-gate | Process plus enforcement: a register table (source, access method, fields, update frequency, retention and redistribution rights,… |
-| 12 | ui-component | gmblr | speech-and-preferences-kit | planSpeech(language, english, kannada?) chooses text and BCP-47 lang and reports englishFallback when no reviewed translation exi… |
-| 12 | analytics-reporting | gmblr | walk-forward-prospective-evidence-pipeline | A method, not just code: chronological train/dev/holdout, first 20 days train only, each day predicted by a model fitted on earli… |
-| 12 | observability-security | gmblr | scoped-db-role-provisioning | Reads Railway variables through the railway CLI (--json), migrates over a temporary TCP proxy URL with sslmode=require, creates a… |
-| 12 | content-seo-marketing | gmblr | compliance-copy-registry-with-claim-tests | All legally sensitive wording (not a betting service, adults only and helpline, data source and non-endorsement, what the evidenc… |
+| 12 | database-data | gmblr | entity-identity-reconciliation-provenance | A registry entity keyed by a name-derived id gains published identity (microchips, foaling date, colour, sire, dam, former names)… |
+| 12 | scraping-ingestion | gmblr | source-rights-register-authorisation-gate | A register of every data source (access method, fields, retention and redistribution rights, owner, status) plus a draft permissi… |
+| 12 | ui-component | gmblr | speech-and-preferences-kit | planSpeech() picks text, language and a fallback flag (Kannada only spoken by a Kannada voice with Kannada script), speakText() l… |
+| 12 | ai-llm | gmblr | deterministic-narration-guardrail | A fixed-template spoken summary is built only from the validated payload (identity, result, caveats, 'no stake recommendation exi… |
+| 12 | analytics-reporting | gmblr | grouped-forecast-evaluation-calibration | Race-weighted log loss and Brier with skill against a uniform baseline, a seeded paired meeting-block percentile bootstrap, per-s… |
+| 12 | analytics-reporting | gmblr | walk-forward-prospective-evidence-pipeline | A pipeline that fits only on earlier days, calibrates on earlier out-of-sample predictions, scores against uniform and a closing … |
+| 12 | testing-qa | gmblr | source-truth-claims-test | Static analysis over the front-end source asserts there are no cookies, session storage, IndexedDB, sockets, beacons, geolocation… |
+| 12 | devops-deploy | gmblr | railway-docker-release-kit | A web image (node:22.22-alpine two-stage, non-root, dist only) and an API image (python:3.13-slim, non-root uid 10001, allowliste… |
+| 12 | observability-security | gmblr | scoped-db-role-provisioning | A one-time bootstrap reads Railway variables through the CLI, migrates over a temporary TCP proxy, creates a serving role with SE… |
+| 12 | content-seo-marketing | gmblr | compliance-copy-registry | All legally or ethically sensitive wording (not a betting service, helpline, source attribution, evidence summary) lives in one c… |
+| 12 | dev-process-agents | gmblr | task-plan-and-status-doc-set | A plan format with Goal, Architecture, Tech Stack and numbered Tasks each listing Files and test-first steps ('write failing test… |
+| 12 | design-tokens-theme | gmblr | warm-utility-palette-and-contrast-pairs | A complete light palette: warm canvas #f5f4ef, paper #fff, ink #202820, muted #5c655f, cobalt #1649d8 with hover #103bad and acti… |
+| 12 | ui-component | gmblr | tappable-list-row-and-card-list | Whole-row buttons (.registry-row, .runner-row) with tile, name, meta line, optional chips and chevron inside a 12px-radius border… |
+| 12 | analytics-reporting | gmblr | probability-meter-and-natural-frequency | Hero stat: 2.85rem/750 percentage with a smaller % glyph, a 5px aria-hidden bar underneath, and a sentence in natural frequency (… |
+| 12 | content-seo-marketing | gmblr | bilingual-lang-scoped-i18n | No i18n library: t(en, kn) returns plain English or <span lang='kn'>…</span>, the page stays lang='en', so screen readers switch … |
+| 12 | ui-component | gmblr | language-chooser-onboarding-card | Blue info card with a bilingual heading, two large language buttons (English / ಕನ್ನಡ), shown until a choice is made (saving the d… |
+| 12 | ui-component | gmblr | demo-mode-labelling-system | How a sandbox lives next to the real product: sticky amber banner, DEMO chip in the top bar at every width, 'GMBLR demo (sample d… |
+| 12 | ui-component | gmblr | provenance-text-and-inline-facts | SourceText turns http(s) addresses into links named by hostname (rel=noopener) and trims ISO timestamps to 'YYYY-MM-DD hh:mm UTC'… |
+| 12 | analytics-reporting | gmblr | evidence-first-claims-panels | Panel pattern where plain-language limits come first ('A few races say very little. Do not read this as a track record.'), the he… |
+| 12 | dev-process-agents | gmblr | product-design-brief-docs | Two-page brief format that an agent can load first: product schema (platform, stack, users, purpose, constraints, brand commitmen… |
+| 12 | ui-component | gmblr | chip-badge-and-pill-set | Small status elements: DEMO chip (amber, 1px border, radius 6), preview pill (green-grey outline), status chip (clock + time), ne… |
 | 12 | auth-identity | harness | phone-remote-signed-requests | A separate LAN server (default port 47821) for a phone browser. Pairing by QR with an HMAC proof, a masked per-device secret, eve… |
 | 12 | observability-security | harness | exposure-tunnel-guard | Detects whether a URL is publicly exposed (a public-tunnel suffix list) and tightens limits accordingly; prints the Tailscale or … |
 | 12 | third-party-integrations | harness | hermes-agent-link | Links a local agent runtime (Hermes) to the app: detect an install, merge configuration with a backup, read-back verification and… |
@@ -999,7 +1142,7 @@
 | 12 | dev-process-agents | tcktng | ui-ux-pro-max-skill | Third-party agent skill with 14 CSV datasets (styles, colors, typography, charts, landing, icons, products, ux-guidelines, web-in… |
 | 12 | auth-identity | vep | named-operator-admin-keys | Admin API access by x-admin-key. Named operators come from ADMIN_OPERATORS=Name:key,Name:key (keys under 16 chars ignored, timing… |
 | 12 | observability-security | vep | dsr-export-erasure-retention | requestDsr (7-day due date), fulfilExport by the inversion rule (export every table keyed to the person unless named as excluded;… |
-| 12 | jobs-queues-cron | vep | typed-event-bus | eventSchemas (zod, 14 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handle… |
+| 12 | jobs-queues-cron | vep | typed-event-bus | eventSchemas (zod, 13 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handle… |
 | 12 | database-data | vep | row-lock-capacity-guard | Pattern set for check-then-insert races: SELECT ... FOR UPDATE inside a transaction for capacity (library copies, hostel rooms, b… |
 | 12 | ai-llm | vep | llm-cascade-router | FastAPI service /internal/ai/{complete,embed,health,stt,tts,ocr,kill-switch}. Cascade.complete order: kill switch, injection and … |
 | 12 | ai-llm | vep | llm-guardrails | Prompt-injection regex list, moderation, sanitize_document_text fencing of retrieved text, and output checks (FINAL_ANSWER_PATTER… |
@@ -1011,6 +1154,21 @@
 | 12 | dev-process-agents | vep | module-boundary-check | An ALLOWED map (module to modules it may import) enforced by regex over relative imports; shared, context and workers are exempt.… |
 | 12 | testing-qa | vep | web-quality-gates | check-bundle-budget enforces 250 KB gzip first-load JS per page from .next/app-build-manifest.json; check-a11y runs axe-core WCAG… |
 | 12 | dev-process-agents | vep | requirements-traceability-and-compliance-docs | A convention of requirement IDs (FR-xx, EV-n, T1..T21, open questions Q-C..Q-F) that appear in code comments, test names and a tr… |
+| 12 | design-tokens-theme | vep | display-typography-kit | Space Grotesk (500/600/700, latin, display swap, CSS variable --font-display) for headings and numerals; body is the system UI st… |
+| 12 | ui-component | vep | empty-state-kit-art | EmptyArt: 96x72 inline SVG on tokens with six subjects (students, money, books, calendar, inbox, search); Empty (art + message + … |
+| 12 | layout-page-template | vep | grouped-rail-console-shell | Console template: breakout container w-[min(100%,88rem)], page header with eyebrow, rail of grouped modules (Office/People/Academ… |
+| 12 | app-shell-desktop-mobile | vep | session-bar-user-chip | Shows avatar, name and role list from /api/auth/me and a Sign out button; re-checks on a custom window event (vep:auth-changed) a… |
+| 12 | content-seo-marketing | vep | landing-marketing-sections | Server-rendered marketing page: pill badge, balanced gradient h1 (3.6rem), lede, primary + secondary CTA, code-drawn illustration… |
+| 12 | ui-component | vep | chat-thread-ui | Full-height chat (h-[calc(100vh-13rem)]): gradient user bubble with tail, bordered sunken assistant bubble, amber abstained varia… |
+| 12 | ui-component | vep | markdown-lite-renderer | Renders bold, italic, code, blockquote, bullet and numbered lists, paragraphs, same-origin/https images with captions and YouTube… |
+| 12 | admin-console | vep | audit-trail-viewer | Filter by person, area and from-date; entries rendered as 'Actor verb' with area label, entity + short id, reason code and en-IN … |
+| 12 | admin-console | vep | crud-panel-pattern | 1,862-line panels.tsx with eight panel components (Admissions, Fees, Exams, Timetable, Staff and payroll, Library, Campus = hoste… |
+| 12 | other | vep | locale-format-helpers | inr(n) = ₹ + Math.round(n).toLocaleString('en-IN') (lakh grouping); timestamps via toLocaleString('en-IN', {day:'2-digit', month:… |
+| 12 | documents-pdf-export | vep | pdf-letterhead-documents | pdf-lib A4 template: institution name 20pt bold, subtitle grey, hairline rule, label/value rows (label x=50 grey, value x=240), s… |
+| 12 | testing-qa | vep | bundle-budget-gate | Reads .next/app-build-manifest.json, gzips each page's JS and fails above 250 KB (worst page reported); designed for 10-20k INR A… |
+| 12 | app-shell-desktop-mobile | vep | next-runtime-api-proxy | Route handler forwards content-type, accept, authorization, cookie, x-sso-subject, x-admin-key to API_URL read per request, passe… |
+| 12 | content-seo-marketing | vep | microcopy-honesty-patterns | Reusable message rules: say what happened and what still works ('your question wasn't lost'), say what is not wrong ('your key is… |
+| 12 | layout-page-template | vep | card-grid-dashboard-template | Self-service/summary page recipe: space-y-8 stack, PageHeader, 'stagger grid gap-5 lg:grid-cols-2' of Cards each with its own loa… |
 | 12 | observability-security | web-design | uptime-ssl-monitor | Threaded HTTP uptime check (8s timeout, 200-399 is up) plus SSL expiry via TLS handshake and GA4 ID auto-detect, with Telegram al… |
 | 12 | search-filtering | web-design | client-search-palette | Client-side palette (YoganagariSearch) that fetches a pre-compiled search-index.json and ranks by substring match; docs claim fuz… |
 | 12 | devops-deploy | web-design | railway-docker-node-python-deploy | node:20-alpine image with python3 venv, /health healthcheck and ON_FAILURE restart (max 5) on Railway. |

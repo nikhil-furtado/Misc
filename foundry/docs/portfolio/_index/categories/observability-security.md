@@ -1,4 +1,4 @@
-# observability-security  (74 modules in 16 repos)
+# observability-security  (82 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -163,15 +163,6 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Add a storage adapter (Redis or a Postgres table) for multi-instance deploys.
 - evidence: rules.test.ts. State is per process, so limits reset on restart and do not span instances.
-
-## gmblr / read-only-api-proxy-coalescing  [platform]  reuse=4 maturity=5 coupling=medium effort=S
-- name: Read-only same-origin API proxy with request coalescing and allowlists
-- paths: server.mjs (proxy, readUpstream, allowedQuery, keepable, QUERY_NAMES, SHARE_* constants), scripts/verify-server.mjs
-- summary: Forwards only GETs whose still-encoded path matches an allowlist (/api/(meetings/races/horses/venues)) and refuses %2e %2f %5c %00; keeps only the query names a route actually reads, in fixed order, with a 200-character value cap (a changed ?cb= cannot bypass sharing); identical GETs share one upstream read kept for 1.5 s (max 100 entries, 200 KB each) and only complete 200 JSON replies without no-store/no-cache/private/cookie/unexpected Vary are kept; at most 8 uncached upstream reads in flight (503 RACE_SERVICE_BUSY with Retry-After 2); 7 s upstream timeout; readers that leave abort the ups…
-- interface: GET /api/<path> -> upstream /<path>; config constants SHARE_MS, SHARE_ENTRIES, SHARE_BYTES, UPSTREAM_MS, UPSTREAM_CONCURRENCY, QUERY_NAMES.
-- external: global fetch (Node 22), env API_ORIGIN (http(s) origin without path or credentials)
-- parameterise: Route allowlist and QUERY_NAMES from config; optional auth header injection for private upstreams; metrics for busy/ shared hits.
-- evidence: Dedicated checks in verify-server.mjs (shared upstream read, over-long query refused, herd of first requests); documented 600-desk simulation; round-three review added tests proven to fail when the fix is removed (proxy query allowlist and load cap).
 
 ## harness / diagnostics-report-and-problem-ring  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: Problem ring buffer and redacted diagnostics report
@@ -362,6 +353,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Purpose registry and notice texts; legal wording is India (DPDP) specific.
 - evidence: src/modules/consent has 5 test files and 47 cases.
 
+## gmblr / read-only-api-proxy-coalescing  [platform]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Read-only same-origin API proxy with allowlist, query-stripping and shared upstream reads
+- paths: server.mjs, scripts/verify-server.mjs
+- summary: A backend-for-frontend proxy forwarding only GETs on an allowlisted path prefix with an allowlisted query per route, refusing encoded slashes/dots/NUL, never forwarding cookies or client headers, sharing one upstream read between identical concurrent requests for 1.5 s, capping uncached reads at 8 (503 + Retry-After), keeping only small complete JSON 200s, answering matching If-None-Match itself, and turning upstream 5xx/redirects/non-JSON into safe 502/404.
+- interface: inline path test /^\/api\/(meetings/races/horses/venues)(\//$)/ (server.mjs near line 416); QUERY_NAMES table (route regex -> permitted query names); SHARE_MS=1500, SHARE_ENTRIES=100, SHARE_BYTES=200 KiB, UPSTREAM_MS=7000, UPSTREAM_CONCURRENCY=8
+- external: node built-ins, env: API_ORIGIN
+- parameterise: Make the allowlist, query names and limits configuration; export as a createProxy(options) module.
+- evidence: Ten or more dedicated checks in verify-server.mjs (coalescing, busy 503, redirect, abort-on-leave, no-leak); 600 simulated desks.
+
+## gmblr / redacted-json-logging-graceful-shutdown  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Redacted JSON-line logging with crash and drain semantics
+- paths: server.mjs, scripts/verify-server.mjs
+- summary: One JSON line per page or error (t, level, event, method, path without query, status, ms), never addresses, headers, query strings or tokens; exceptions log only error.name; health checks and successful non-HTML responses are silent; uncaught errors log and exit 1; SIGTERM stops accepting and exits 0 after drain with a 10 s force exit.
+- interface: log(level, event, fields); process.on('SIGTERM'/'uncaughtException'/'unhandledRejection')
+- external: node built-ins
+- parameterise: Add request ids, a log level env var, and optional shipping to a log provider; add the same pattern for the Python API (which has no structured logging).
+- evidence: Two dedicated checks (log hygiene, crash and SIGTERM); documented lesson on message leakage.
+
 ## harness / hash-chained-audit-log  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: Hash-chained JSONL audit log with retention
 - paths: server/control/audit.ts
@@ -470,6 +479,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Limits per route class.
 - evidence: Unit tests exist, but lib/http/body.ts is used by NO route yet (TODO.md item 2, HIGH); only the cleaning checklist route, the guest webhook and guest endpoints use their own bounded readers. Maturity 3 for that reason.
 
+## edubuddy / audit-hash-chain  [platform]  reuse=5 maturity=3 coupling=low effort=M
+- name: Tamper-evident per-tenant audit log
+- paths: src/server/audit/index.ts, src/db/schema/core.ts
+- summary: recordAudit appends a SHA-256 hash-chained row (seq, prevHash, before/after json, reason, actorIsAgent) in the caller's transaction, enforces a reason for 13 sensitive actions, and verifyAuditChain re-walks the chain. No delete function exists by design.
+- interface: recordAudit(session/null, {schoolId, entity, entityId, action, before, after, reason, ip}, tx?) -> {id, seq, hash}; verifyAuditChain(schoolId, since?) -> {valid, checked, brokenAtSeq, reason}; auditTrailFor; AuditReasonRequiredError; REASON_REQUIRED.
+- external: drizzle-orm, node:crypto
+- parameterise: Generic tenant key; REASON_REQUIRED as config; per-tenant advisory lock plus bounded retry (the code comment promises a retry that is not implemented); extend hash to cover actorRole, actorIsAgent and ip; UNIQUE(school_id, seq) does not constrain NULL-tenant rows; append-only is not enforced in the database (no trigger or revoke).
+- evidence: Exercised by every postEvent in the engine tests; verifyAuditChain itself has no test, and CLAUDE.md's claimed append-only test does not exist.
+
+## edubuddy / db-health-endpoint  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Database round-trip health endpoint
+- paths: src/app/api/health/route.ts
+- summary: GET /api/health runs select 1 and returns {status, database (postgres or pglite), latencyMs, uptimeSec} or 503 degraded; used by the Railway healthcheck and the Docker HEALTHCHECK.
+- interface: GET /api/health -> 200 {status:'ok', database, latencyMs, uptimeSec} or 503 {status:'degraded', database:'unreachable', error}.
+- external: db client
+- parameterise: Add a probe timeout, liveness versus readiness split, and hide error detail.
+- evidence: Referenced by railway.toml and the Dockerfile; no tests. Returns the raw error message on failure; no timeout on the probe.
+
 ## isw / sentry-scrub-and-security-headers  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Sentry init with PII scrubbing and a staged CSP and security-header set
 - paths: apps/web/lib/config/sentry-scrub.ts, apps/web/instrumentation.ts, apps/web/sentry.client.config.ts, apps/web/sentry.server.config.ts, apps/web/sentry.edge.config.ts, apps/web/next.config.mjs, apps/club/next.config.mjs, apps/site/next.config.mjs
@@ -551,6 +578,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Standard action vocabulary; log impersonation.
 - evidence: Documented in God Mode 2.0; coverage depends on handlers remembering to log.
 
+## edubuddy / security-headers-policy  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Next.js security header set with per-route override
+- paths: next.config.ts
+- summary: Global headers nosniff, Referrer-Policy strict-origin-when-cross-origin, X-Frame-Options DENY and a restrictive Permissions-Policy, with /verify/:path* relaxed to SAMEORIGIN; poweredByHeader disabled.
+- interface: headers() in next.config.ts.
+- external: 
+- parameterise: Per-app permissions policy, framing routes, add CSP and HSTS.
+- evidence: Config only; no CSP and no HSTS; microphone and geolocation are granted for planned features not present in the UI.
+
 ## getfit / data-rights-requests  [platform]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Data-subject rights requests with deadlines
 - paths: src/modules/consent/rights.ts, src/modules/consent/rights.test.ts
@@ -561,13 +597,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: rights.test.ts.
 
 ## gmblr / scoped-db-role-provisioning  [platform]  reuse=4 maturity=3 coupling=medium effort=M
-- name: Scoped serving-role provisioning and secret handling script
-- paths: scripts/provision_railway_api.py, scripts/verify_railway_postgres.py
-- summary: Reads Railway variables through the railway CLI (--json), migrates over a temporary TCP proxy URL with sslmode=require, creates a LOGIN role gmblr_app with a generated token_urlsafe(40) password only if safe (refuses an existing role without a matching API secret and a populated race table), grants only SELECT/INSERT/UPDATE where needed and no UPDATE on archive tables, then proves with a second connection that the role cannot CREATE in schema public and cannot UPDATE forecasts, and sets DATABASE_URL, OPERATOR_TOKEN and PORT on the API service through --stdin so values never touch argv, logs o…
-- interface: python -m scripts.provision_railway_api --project --environment --database-service --api-service; python scripts/verify_railway_postgres.py --project --environment --service [--create-test-database].
-- external: railway CLI, psycopg 3.3.5, env DATABASE_URL, OPERATOR_TOKEN, DATABASE_PUBLIC_URL, RAILWAY_TCP_PROXY_DOMAIN, RAILWAY_TCP_PROXY_PORT
-- parameterise: Role name, grant matrix derived from the migration's table list, provider adapter (Railway/Render/Fly), idempotent rotation mode.
-- evidence: Run once against Railway staging on 15 Sep 2026 (roles verified, proxy deleted afterwards); no automated tests.
+- name: Scoped serving-role provisioning and Railway PostgreSQL verification scripts
+- paths: scripts/provision_railway_api.py, scripts/verify_railway_postgres.py, docs/runbooks/railway-backend.md
+- summary: A one-time bootstrap reads Railway variables through the CLI, migrates over a temporary TCP proxy, creates a serving role with SELECT/INSERT on archives, SELECT/INSERT/UPDATE on mutable tables and no schema CREATE, proves those limits with has_*_privilege asserts, and writes DATABASE_URL, OPERATOR_TOKEN and PORT through stdin with --skip-deploys; a verifier runs PG integration tests in a random schema with secrets redacted.
+- interface: python -m scripts.provision_railway_api --project --environment --database-service --api-service; python scripts/verify_railway_postgres.py --project --environment --service [--create-test-database]
+- external: psycopg, Railway CLI, env: Railway variables DATABASE_URL, RAILWAY_TCP_PROXY_DOMAIN, RAILWAY_TCP_PROXY_PORT
+- parameterise: Derive grants from table metadata instead of a hard-coded list; support rotation and repeat runs; abstract the Railway CLI behind a provider interface.
+- evidence: Run once against empty staging 15 Sep 2026; docs state it is not a general release updater or rotation tool and it missed grants for later revisions.
 
 ## harness / exposure-tunnel-guard  [platform]  reuse=3 maturity=4 coupling=medium effort=S
 - name: Public-exposure guard for tunnels
@@ -623,6 +659,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Inventory path, timeout, worker count, SSL thresholds (30/14 days), pluggable alert sink, DB instead of JSON; remove verify=False and CERT_NONE.
 - evidence: Used by server.js scheduler and /api/trigger-uptime on 3 real sites; no tests; SOP says 5-minute cron but code runs every 24h.
 
+## cc / health-and-env-diagnostics  [platform]  reuse=5 maturity=2 coupling=low effort=S
+- name: Health endpoint and env diagnostics
+- paths: src/app.ts, Dockerfile, docker-compose.yml, agencyos/src/app/api/debug/route.ts
+- summary: Two patterns: (1) GET /health -> {status:'ok', timestamp} wired into Docker HEALTHCHECK/compose healthcheck (good, tested); (2) a Next route /api/debug that reports DB connectivity + row counts + which env vars are set (useful idea, unsafe as written).
+- interface: GET /health -> 200 {status, timestamp}; GET /api/debug -> {database:{connected,message,counts}, env:{VAR:'Set'/'Missing'}}
+- external: env names checked: AUTH_SECRET, NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DATABASE_URL, NODE_ENV
+- parameterise: Admin-only (or build-time secret header) env diagnostics that reports only set/unset; separate liveness vs readiness (DB ping); version/commit field
+- evidence: /health has tests; /api/debug verified on a running build: unauthenticated 200
+
+## edubuddy / ledger-invariant-checks  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Ledger invariant checker with persisted runs
+- paths: src/server/ledger/invariants.ts, src/db/schema/fees.ts
+- summary: Eight named, independently reported integrity checks (balanced postings, global balance, hash chain, receivable vs invoices, concessions reconcile, receipt coverage, no orphan intents, invoice status projection) run per tenant and persisted to ledger_invariant_runs with drift amounts.
+- interface: runInvariantChecks(schoolId, {persist}) -> {id, results[], passed, eventsChecked, durationMs}; latestInvariantRun; each result {check, label, passed, detail, driftPaise}.
+- external: drizzle-orm
+- parameterise: Checks 1-3 are generic; 4-8 are fee-domain SQL. Introduce a Check interface and per-app registration, add keyset pagination (checkHashChain loads every event and posting into memory), and add a scheduler that pages on failure (nothing runs it today).
+- evidence: 2 tests (clean ledger passes; in-place UPDATE of an event fails hash_chain; deleted posting fails balanced_postings and global_balance). Seed runs it at the end of db:reset.
+
 ## evntx / dpdp-privacy-ops  [platform]  reuse=3 maturity=3 coupling=medium effort=L
 - name: Privacy operations: requests, breach register, export, anonymise, retention, termination
 - paths: packages/core/src/privacy/export.ts, packages/core/src/privacy/requests.ts, packages/core/src/privacy/register.ts, packages/core/src/privacy/retention.ts
@@ -667,3 +721,21 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Make the key a callable; accept limits per action (stricter for Envato browser jobs and /generate than for cheap commands); return remaining/retry-after seconds so the reply can say when to retry; use time.monotonic(); optional Redis or SQLite backing so limits survive restarts; add a periodic purge of idle keys.
 - evidence: Only in the oc prototype, whose file is a shell heredoc that does not parse as Python; logic is simple and self-evidently correct but never shown running; no tests.
+
+## edubuddy / consent-vault-access-log  [platform]  reuse=4 maturity=1 coupling=medium effort=L
+- name: Consent records, data-access log, erasure and retention tables
+- paths: src/db/schema/compliance.ts
+- summary: consent_records (12 purposes, versioned by supersede, verification method, policy version), data_access_log, erasure_requests with dual approval and retention exceptions, retention_policies with statutory minimums.
+- interface: tables consent_records, data_access_log, erasure_requests, retention_policies.
+- external: 
+- parameterise: Purposes and policy text per product; implement withdrawal propagation in the same transaction as denormalised flags.
+- evidence: Schema only; no logic, no tests. aadhaarEnc is described as encrypted but no encryption code exists.
+
+## edubuddy / sensitive-case-register  [platform]  reuse=3 maturity=1 coupling=medium effort=M
+- name: Need-to-know incident register with view log and anonymous reports
+- paths: src/db/schema/safety.ts
+- summary: incidents (committee ownership, statutory due date, sealed parties), incident_access_log recording every view, edit and export with purpose, and anonymous_reports using a SHA-256 claim-token hash, day-precision dates and a coarse reporter kind.
+- interface: tables incidents, incident_access_log, anonymous_reports.
+- external: 
+- parameterise: Generic committee and category enums.
+- evidence: Schema only; no code.

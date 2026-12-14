@@ -1,0 +1,808 @@
+{
+  "repo": "edubuddy",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/edubuddy/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/edubuddy/experience.json",
+  "one_liner": "Sahayak School OS front end: a quiet, bank-grade Tailwind v4 design system with two-layer CSS-variable tokens, a no-flash [data-theme] dark mode, a validated hand-built SVG chart kit, a permission-filtered app shell and three dashboard templates; strong rules but a thin component set (no forms, dialogs or toasts) with measured a11y and mobile defects.",
+  "stack": [
+    "Next.js ^16.3.1 (App Router, React Server Components)",
+    "React ^19.2.8",
+    "TypeScript ~5.9.3 (strict)",
+    "Tailwind CSS ^4.3.3 (CSS-first @theme, @tailwindcss/postcss)",
+    "lucide-react ^1.31.0",
+    "clsx ^2.1.1 + tailwind-merge ^3.6.0",
+    "Hand-built SVG charts (no chart library)",
+    "Intl en-IN, Asia/Kolkata (no i18n library)",
+    "Drizzle ORM ^0.45.2 + PGlite/pg (data layer, not surveyed in this lens)",
+    "Vitest ^4.1.10 (ledger tests only, no UI tests)",
+    "playwright-core ^1.62.1 (dev dependency, no specs)"
+  ],
+  "modules": [
+    {
+      "id": "tokens-semantic-light-dark",
+      "name": "Semantic colour, shadow and radius tokens (light + dark)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "Two-layer token set. Raw CSS custom properties on :root and :root[data-theme='dark'] (canvas + 4 surface steps, 4 ink steps, 2 line steps, brand ramp + focus, four status families each with solid/soft/ink, chart chrome, shadow sm/md/lg) are aliased into Tailwind v4 through `@theme inline`, so utilities such as bg-surface, text-ink-2, border-line, bg-brand-soft, text-critical-ink exist and flip with the theme at runtime without any dark: variants. Radius tokens card 0.75rem and control 0.5rem. Dark values are hand-selected for the dark surface, not inverted.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Rendered in light and dark with Playwright (screenshots exp-01, exp-02). Every implemented page uses only these utilities (only raw colours: text-white on Button danger, bg-black/40 drawer scrim). Documented as a rule in CLAUDE.md. No token or contrast test exists; measured light --ink-3 #7c8085 = 3.97:1 on surface and 3.42:1 on surface-sunken, so it fails AA for the 11-13px text it is used for.",
+      "external": [
+        "tailwindcss ^4.3.3",
+        "@tailwindcss/postcss ^4.3.3",
+        "postcss.config.mjs"
+      ],
+      "interface": "CSS vars: --canvas --surface --surface-raised --surface-sunken --surface-inset --ink --ink-2 --ink-3 --ink-inverse --line --line-strong --brand --brand-hover --brand-soft --brand-ink --focus --good|warning|serious|critical (+ -soft, -ink) --grid --axis --shadow-sm|md|lg --radius-card --radius-control. Tailwind: color-* utilities, @custom-variant dark.",
+      "parameterize": "Generate the brand ramp from one seed hue per app; replace light --ink-3 with about #666a70 (>= 4.68:1 on all four light surfaces); add font-size/line-height, spacing, motion and z-index tokens to @theme; expose radius as rounded-card/rounded-control utilities instead of arbitrary values; drop the self-named shadow alias; add data-density."
+    },
+    {
+      "id": "tokens-dataviz-palette",
+      "name": "Validated dataviz palette (categorical, sequential, diverging) with light/dark variants",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/components/charts/palette.ts"
+      ],
+      "summary": "Eight categorical series slots, a 7-step sequential ramp (seq-100..700), diverging poles (neg/mid/pos) and chart chrome (grid, axis), each re-stepped for the dark surface. Status hues are reserved and never reused as series colours. palette.ts exposes seriesColor(i) (clamps at slot 8, never cycles), seqColor(t, ordinal), SEQ_STEPS, STATUS_COLORS, SERIES_SLOTS and the ValueFormat/ChartDatum types, deliberately outside any 'use client' file so Server Components can call it.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Header comments state the palette was validated with the dataviz colour checker against #ffffff and #17181b. I recomputed contrast: light series 3/4/5 are 2.82/2.17/2.69:1 on white (the three the docs say need relief), all eight dark slots are >= 3.59:1. Rendered in charts on /fees and /dashboard.",
+      "external": [],
+      "interface": "seriesColor(index): string; seqColor(t: 0..1, ordinal?): string; SEQ_STEPS; STATUS_COLORS; SERIES_SLOTS=8; type ChartDatum {label,value,color?,meta?}; type ValueFormat = 'number'|'inr'|'inrCompact'|'percent'|'decimal'.",
+      "parameterize": "Make slot count and hex values config; re-run the validator per brand; widen ValueFormat to a registry so apps add currency/locale formats; keep the palette module free of 'use client'."
+    },
+    {
+      "id": "theme-switcher-no-flash",
+      "name": "Theme resolution script, toggle and data-theme mechanism",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/layout.tsx",
+        "src/components/layout/shell.tsx",
+        "src/app/globals.css"
+      ],
+      "summary": "A synchronous inline script in <head> reads localStorage 'sahayak-theme' (falls back to prefers-color-scheme, falls back to light on any exception) and stamps data-theme on <html> before first paint; html has suppressHydrationWarning. All CSS keys off [data-theme] only (no class + media-query fight). ThemeToggle flips the attribute, persists to localStorage inside try/catch (private browsing), and swaps Sun/Moon icons. viewport.themeColor is set per colour scheme (#f4f4f2 / #0e0f11) and color-scheme is declared per theme.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Verified with Playwright: emulated dark scheme yields data-theme='dark' with no manual toggle, light yields 'light'. Weaknesses found: toggle starts as 'light' until an effect runs (icon flash for dark users), only two states so a user can never return to follow-OS, no cross-tab storage sync.",
+      "external": [
+        "lucide-react ^1.31.0"
+      ],
+      "interface": "THEME_SCRIPT string constant; <html data-theme>; localStorage key (hard-coded 'sahayak-theme'); <ThemeToggle/>.",
+      "parameterize": "Take the storage key from config; add a tri-state (system/light/dark) with a `storage` event listener; read the initial state from the attribute during render via useSyncExternalStore to remove the icon flash; keep the head-script pattern."
+    },
+    {
+      "id": "css-base-a11y-utilities",
+      "name": "Base layer: focus ring, reduced motion, tabular numerals, scroll-x, sr-only-focusable",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "@layer base: border-color default to --line, scrollbar-gutter: stable, text-size-adjust, font-synthesis-weight none, optimizeLegibility, antialiasing, a global :focus-visible ring (2px solid var(--focus), 2px offset, 4px radius), tabular-nums on th/td/.tabular only (standalone hero numbers stay proportional), and a prefers-reduced-motion block that forces 0.01ms animation/transition and scroll-behavior auto. Utilities: .scroll-x (overflow-x auto, overscroll-behavior-x contain, 8px thin scrollbar) and .sr-only-focusable.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Focus ring and reduced-motion are global so every control gets them. .scroll-x is what keeps /fees/reconciliation from scrolling sideways at 390px (verified scrollWidth 375), but the same rule failed on /fees because a grid child lacked min-w-0 (scrollWidth 652). .sr-only-focusable, .rule are defined but unused.",
+      "external": [],
+      "interface": ".scroll-x, .sr-only-focusable, .tabular, .rule; base rules for :focus-visible and prefers-reduced-motion.",
+      "parameterize": "Ship as a drop-in `base.css` in Foundry; add a skip-link style; replace the unused .rule/.sr-only-focusable or demonstrate them; add `min-width:0` helper for grid children."
+    },
+    {
+      "id": "tokens-message-tier-classes",
+      "name": "Message priority tier classes (emergency/transactional/actionable/informational)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "Four classes that set --tier-color and --tier-soft from existing tokens (critical, series-1/brand-soft, warning, ink-3/surface-sunken) so a message's priority has one reserved visual treatment across composer, dashboard and parent settings.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Declared in @layer components but referenced nowhere in src (the Attention Ledger screens are unbuilt). Concept is documented in PRD 10.2 and MESSAGE_TIERS in src/db/schema/comms.ts.",
+      "external": [],
+      "interface": ".tier-emergency | .tier-transactional | .tier-actionable | .tier-informational setting --tier-color/--tier-soft.",
+      "parameterize": "Generalise to a severity/priority tier utility (critical/high/normal/low) usable for tickets, alerts and notifications."
+    },
+    {
+      "id": "ui-card",
+      "name": "Card, CardHeader, CardBody, CardFooter",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Surface primitives: Card (rounded-card, 1px border-line, bg-surface, shadow-sm), CardHeader (title h2 15px/600, subtitle 13px ink-3, optional right-hand action, border-b, px-5 py-4), CardBody (p-5), CardFooter (border-t on surface-inset, 13px ink-2).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Imported by all three implemented pages; CardFooter unused. Header comment states nothing in the file touches the DB or session.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Card(div props); CardHeader({title?, subtitle?, action?, className?, children?}); CardBody(div props); CardFooter(div props).",
+      "parameterize": "Add `as`/asChild, a `padding` variant (compact/comfortable), elevation variant using --shadow-md/lg, and an interactive (link) variant to replace the hand-rolled linked card on the dashboard."
+    },
+    {
+      "id": "ui-button",
+      "name": "Button and IconButton",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Button with variants primary|secondary|ghost|danger|quiet and sizes sm (h-8) / md (h-10) / lg (h-12), default secondary/md, rounded-control, transition-colors, disabled: opacity-50 + pointer-events-none. IconButton requires `label` and applies it as aria-label and title; size-9, ghost styling.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Neither component is imported anywhere; pages hand-roll equivalent links (fees/page.tsx Reconciliation button) which breaks CLAUDE.md's own rule. No loading state, no icon slot, no asChild/link rendering, does not default type='button'. IconButton is 36px, below the 40px touch rule the file header states.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Button({variant?, size?, ...button props}); IconButton({label, ...button props}).",
+      "parameterize": "Adopt cva (or a typed variant map), add loading + leftIcon/rightIcon, add polymorphic asChild for next/link, default type='button', raise sm/IconButton to 40px on coarse pointers, replace text-white/brightness hover on danger with tokens."
+    },
+    {
+      "id": "ui-badge-status-pill",
+      "name": "Tone system: Badge, StatusPill, TONE_CLASSES",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Tone = neutral|brand|good|warning|serious|critical mapped to soft background + ink text pairs. Badge (12px/500 pill, dot on by default) and StatusPill (larger rounded-lg with label + detail) always render a dot plus a word so status never relies on hue alone; the same Tone map feeds Note and Meter.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Badge used on all three pages (latency, severity, Fees paused, Resolved/Open); StatusPill unused. Soft/ink pairs measure 5.8-7.6:1 in light and 5.1-10:1 in dark.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "type Tone; Badge({tone?, dot?, className?, children}); StatusPill({tone?, label, detail?}).",
+      "parameterize": "Export TONE_CLASSES/DOT_CLASSES as the single tone registry shared by Badge, Note, StatTile and Meter (StatTile currently supports only good|warning|critical); add an icon slot for forced-colors mode."
+    },
+    {
+      "id": "ui-table-primitives",
+      "name": "Table primitives (TableWrap, Table, Th, Td, Tr)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Dense semantic table kit: TableWrap = .scroll-x container; Table w-full collapse text-sm; Th scope=col, 12px uppercase tracking-wide ink-3 with numeric right alignment; Td px-3 py-2.5 border-b ink-2; Tr hover surface-inset. Numeric columns get tabular-nums from the base layer.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on /fees (recent payments) and /fees/reconciliation (exception queue); renders cleanly at 1440 and scrolls inside its card on /fees/reconciliation at 390px. No sorting, sticky header, selection, pagination, density toggle or empty state built in.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "TableWrap(div), Table(table), Th({numeric?}), Td({numeric?}), Tr(tr).",
+      "parameterize": "Build a DataTable on top (TanStack Table, sticky header, sortable th with aria-sort, row selection, pagination, density), keep these as the visual layer; add caption prop."
+    },
+    {
+      "id": "ui-empty-state",
+      "name": "EmptyState",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Centered block with optional icon, 15px/600 title, 13px description (max-w-md) and optional action; py-14.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on all three pages, but only for 'no data / run pnpm db:reset' developer messages and 'Nothing to reconcile'; the copy is dev-facing, not user-facing.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "EmptyState({icon?, title, description?, action?}).",
+      "parameterize": "Add size variants (inline/page), illustration slot, role=status; move the copy to a message catalogue."
+    },
+    {
+      "id": "ui-field-definition-list",
+      "name": "Field and FieldGrid (definition-list detail rows with masked state)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "dt/dd detail row (12px uppercase label, 14px value, em dash for null) with a `masked` mode that renders an explicit 'Restricted for your role' marker instead of hiding the row, so users can tell not-permitted from not-recorded. FieldGrid lays rows out 1/2/3 columns responsively (grid-cols-1, sm:2, lg:3).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Not imported by any page. Uses a literal lock emoji, the only emoji among lucide icons.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Field({label, value, masked?, hint?}); FieldGrid({children, columns?: 1|2|3}).",
+      "parameterize": "Replace emoji with a lucide Lock icon; make the masked label a prop/i18n key; support copy-to-clipboard and monospace values."
+    },
+    {
+      "id": "ui-meter",
+      "name": "Meter (severity progress bar)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "role=meter bar with label and caption row, tone-coloured fill on a sunken track, h-2 (h-1.5 compact), transition-[width], value clamped 0..100 against `max`.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Unused by any page. aria-valuemax is hard-coded to 100 and aria-valuenow is the rounded percentage even when `max` is not 100; the per-tone fill map is re-created every render.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Meter({value, max?, tone?, label?, caption?, compact?}).",
+      "parameterize": "Hoist the fill map, expose aria-valuetext, support indeterminate and threshold bands."
+    },
+    {
+      "id": "ui-avatar",
+      "name": "Avatar (initials)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx",
+        "src/lib/utils.ts"
+      ],
+      "summary": "Round brand-soft chip with initials (or <img> when src is provided), sized by prop with proportional font-size; decorative (aria-hidden, alt=''). lib/utils also has initials(name) and stableIndex(seed, n) for deterministic avatar tints.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Unused; the shell re-implements initials inline for the actor button, and the Avatar's own initials logic duplicates utils.initials() (which handles single-word names better).",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Avatar({name, src?, size?}); initials(name); stableIndex(seed, length).",
+      "parameterize": "Use next/image, call utils.initials, add tint palette via stableIndex, add status dot and group stack."
+    },
+    {
+      "id": "ui-note-hint-divider",
+      "name": "Note (toned callout), Hint, Divider",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Note is a toned callout (rounded-lg border, 13px/20px, bold optional title, body at 90% opacity) used to explain governance decisions in-product. Hint is 12px ink-3 helper text; Divider is a token-coloured hr.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Note used on all three pages (brand and neutral tones); Hint and Divider unused.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Note({tone?, title?, children}); Hint({children, className?}); Divider({className?}).",
+      "parameterize": "Add role (note/alert/status) by tone, dismissible variant, leading icon; use it as the base for inline form errors."
+    },
+    {
+      "id": "ui-cn-and-text-helpers",
+      "name": "cn() class merge and UI text helpers",
+      "category": "other",
+      "paths": [
+        "src/lib/utils.ts"
+      ],
+      "summary": "cn = twMerge(clsx()). Also pure helpers the UI leans on: clamp, percent (zero-safe), formatPercent, groupBy, sum, median, percentile (linear interpolation), initials, stableIndex, pluralize, truncate (word boundary), maskIdentifier (last four, bullet mask), formatPhone (+91 98765 43210), greetingName (strips Mr/Mrs/Dr/Shri/Smt honorifics before taking the first token).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "cn is used by every component; greetingName used by the dashboard greeting; no unit tests (only ledger tests exist).",
+      "external": [
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "cn(...ClassValue[]); percentile(values, p); greetingName(fullName); maskIdentifier(value, visible); formatPhone(phone); truncate(text, max).",
+      "parameterize": "Split into cn.ts and text.ts; make formatPhone country-aware (libphonenumber) and honorific list configurable; add tests."
+    },
+    {
+      "id": "page-header",
+      "name": "PageHeader (eyebrow, h1, subtitle, actions)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Page title block: optional 12px uppercase eyebrow (school and academic year), h1 22px/600/32px with -0.01em tracking, subtitle 14px/24px max-w-3xl ink-2, and a right-aligned actions slot; flex-wrap so actions drop below on narrow screens.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "First element on all three pages; wraps correctly at 390px (screenshot of /fees).",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "PageHeader({title, subtitle?, eyebrow?, actions?}).",
+      "parameterize": "Add breadcrumbs slot, status pill slot and sticky variant; the eyebrow convention (tenant · period) becomes a prop contract."
+    },
+    {
+      "id": "chart-frame-table-fallback",
+      "name": "ChartFrame (figure, legend rule, accessible table view)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Wrapper every chart renders inside: <figure>/<figcaption> with h3 title, subtitle, optional action and a 'Chart'/'Table' toggle (aria-expanded/aria-controls) that swaps the SVG for a real <table> built from a required tableView {columns, rows}. Legend is rendered only when legend.length >= 2 (one series is named by its title). Also holds the ValueFormat resolver (number, inr, inrCompact, percent, decimal) so Server Components pass a token, not a function.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by BarChart, LineChart and directly by the 'Realisation by class' bars on /fees; the toggle is the documented relief for light hues below 3:1. Bug: the toggle only renders when title or action is passed, despite tableView being 'required'. Formatter imports formatINR from lib/money (India-specific).",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "ChartFrame({title?, subtitle?, legend?, tableView, children, className?, action?}); formatter(kind: ValueFormat).",
+      "parameterize": "Render the toggle always; add an empty/loading state slot; replace the INR-specific formatter with an injected format registry keyed by token; add download-CSV action from tableView."
+    },
+    {
+      "id": "chart-bar-horizontal",
+      "name": "BarChart (horizontal ranked bars)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Hand-built SVG horizontal bars on a 640-wide viewBox: row height 30, bar max 24px, 4px radius at the data end only (square baseline), label column (default 148px, truncated at 22 chars), value label to the right, optional per-datum colour and meta in the <title> tooltip, single-hue `tone` or slot colours.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used twice on /fees (ageing buckets with a sequential severity ramp, fee heads). Verified at 390px: viewBox scaling shrinks the 12px labels to about 5.2px effective. Zero-value rows still render a label and an axis-less '₹0'.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "BarChart({data: ChartDatum[], formatAs?, height?, title?, subtitle?, labelWidth?, tone?, max?}).",
+      "parameterize": "Measure container width (ResizeObserver) instead of fixed 640 viewBox so type stays 12px; add keyboard focus per bar; support stacked/negative values."
+    },
+    {
+      "id": "chart-column-grouped-stacked",
+      "name": "ColumnChart (grouped or stacked columns)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Vertical columns with y-axis nice ticks (niceMax/axisTicks), grouped or stacked, 24px max bar, 2px surface gap between stacked segments, cap-only rounding, legend when >= 2 series, table view.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Not used by any page. Stacked branch has dead assignments (stackTop = y - (si > 0 ? 0 : 0)); Math.max(...spread) will throw on very large arrays; rounded cap applies only to the last series even if its value is zero.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "ColumnChart({categories, series: {name, values, color?}[], formatAs?, height?, title?, subtitle?, stacked?}).",
+      "parameterize": "Clean the stacking maths, add negative values and per-segment labels, responsive width."
+    },
+    {
+      "id": "chart-line-area",
+      "name": "LineChart (line/area with crosshair and shared tooltip)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Multi-series SVG line chart: 2px round-joined strokes, optional single-series area fill at 10% opacity, dashed series, 4px end markers with a 2px surface ring, hover crosshair with per-series dots, a shared tooltip list, x labels every ceil(n/8), y nice ticks with yZero default, one-axis only (no dual axis by design).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used on /dashboard and /fees ('Daily collection'). Both render an empty plot in the live run because collectionCurve filters on DB now() while the seed sits in Aug 2026, and the empty case emits an invalid SVG path (Chromium console error 'Expected moveto path command'). Tooltip is mouse-only (onMouseEnter) and renders under the chart, not at the cursor.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "LineChart({categories, series: {name, values, color?, dashed?}[], formatAs?, height?, title?, subtitle?, area?, yZero?}).",
+      "parameterize": "Guard empty series with an empty state; add touch/keyboard crosshair (arrow keys), responsive width, time-axis support, threshold line and annotation slots."
+    },
+    {
+      "id": "chart-sparkline",
+      "name": "Sparkline",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "96x28 axis-less trend line with 2px stroke at 75% opacity and an end dot ringed in surface colour; renders an empty svg for fewer than 2 points.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Only reachable through StatTile's `trend` prop; no page passes trend, so it has never rendered in the app.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Sparkline({values, width?, height?, color?, showEnd?}).",
+      "parameterize": "Add aria-label summarising min/max/last, area variant, colour by delta direction."
+    },
+    {
+      "id": "stat-tile-and-hero-figure",
+      "name": "StatTile (KPI card) and HeroFigure (one number per view)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "StatTile: label (12px ink-3), value (26px/600, -0.02em), optional delta with triangle glyph coloured by (direction x upIsGood) so a rising withdrawal rate is bad, optional deltaPeriod, sparkline trend and hint; tone good|warning|critical recolours the value with -ink tokens. HeroFigure: uppercase label, 48px/600/1.05 value with -0.03em tracking, caption; documented rule of exactly one per screen.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "StatTile and HeroFigure appear on all three pages in both themes (screenshots exp-01..04). Defects: HeroFigure's long caption squeezes the sibling StatTile grid on /fees at 1440 (tiles overlap, exp-03); delta prints a bare number with toFixed(1) and no unit; tone does not support 'serious'.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "StatTile({label, value: string, delta?, deltaPeriod?, upIsGood?, trend?, hint?, tone?, className?}); HeroFigure({label, value, caption?, tone?}).",
+      "parameterize": "Constrain caption width (max-w-prose, min-w-0) so the stat grid cannot be crushed; accept a delta formatter/unit; widen tone to the shared Tone type; add loading skeleton and link variant."
+    },
+    {
+      "id": "chart-heatmap",
+      "name": "Heatmap (sequential grid with gap marker)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "30px cells, 2px inset gap (not a stroke), rx 3, sequential ramp from normalised 0..1 values, optional gapThreshold that overlays a visible marker so 'gap' is not signalled by pale colour alone, row labels truncated at 20 chars, column labels clipped to 4 chars, table view.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Unused by any page (planned for competency mastery and attendance patterns). Column label truncation to 4 chars would break Indic-script and long labels; fixed pixel width does not scale to phones.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Heatmap({rows, columns, values: number[][], formatAs?, title?, subtitle?, rowLabelWidth?, gapThreshold?}).",
+      "parameterize": "Make cell size responsive, add a colour legend, remove the 4-char clip, accept row/column header formatters."
+    },
+    {
+      "id": "chart-funnel",
+      "name": "Funnel (ordinal stages with drop-off)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Ordered stage bars using the ordinal sequential ramp (starts one step in so the lightest stage stays visible), shows conversion % from the previous stage (critical-ink when below 40%) and an explicit 'N did not advance from <stage>' line because the drop is the insight.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Unused by any page (built for the admissions pipeline). Uses toLocaleString('en-IN') directly instead of formatCount; the 40% threshold is hard-coded.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "Funnel({stages: {label, value}[], title?, subtitle?}).",
+      "parameterize": "Inject number formatter and warning threshold; add click-through per stage."
+    },
+    {
+      "id": "chart-distribution-strip",
+      "name": "DistributionStrip (percentile box with budget line)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "Single-row distribution: p10-p90 whisker, p25-p75 box at 22% opacity, median tick, optional dashed critical budget line with label, and a p10/median/p90 caption row that turns critical when the median exceeds budget. Designed so leadership sees shape, never individuals.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Unused by any page; encodes PRD 10.11 (workload meter, budget < 8 min/day) and uses utils.percentile.",
+      "external": [
+        "react ^19.2.8",
+        "tailwindcss ^4.3.3",
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.6.0"
+      ],
+      "interface": "DistributionStrip({values, formatAs?, budget?, title?, subtitle?}).",
+      "parameterize": "Generalise labels (currently 'budget'), accept units and thresholds array."
+    },
+    {
+      "id": "app-shell-sidebar-drawer",
+      "name": "AppShell (fixed sidebar, mobile drawer, sticky blurred top bar)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/layout/shell.tsx",
+        "src/app/(app)/layout.tsx"
+      ],
+      "summary": "Client shell: 248px left sidebar (brand mark, school name, grouped nav with 11px uppercase group labels, 16px lucide icons, active = bg-brand-soft + brand text, hover reveals the PRD section id) that is static at lg and an off-canvas drawer below lg with a full-screen scrim, auto-closing on pathname change; sticky h-14 top bar with bg-surface/85 backdrop-blur holding the hamburger, theme toggle and user menu; content in <main> px-4 py-6 lg:px-8 inside max-w-[1400px]; min-h-dvh. The server layout filters nav by permission before passing it down.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Rendered at 1440 and 390 (drawer screenshot) in both themes. Defects verified in the browser: nav active-state uses startsWith so /fees/reconciliation highlights both Fees & ledger and Reconciliation; no aria-current, no skip link; drawer has no Escape handling, focus trap or inert background; nav items are 32px tall; 'Other surfaces' links lead to unbuilt routes (404).",
+      "external": [
+        "next ^16.3.1",
+        "lucide-react ^1.31.0",
+        "react ^19.2.8"
+      ],
+      "interface": "<AppShell nav={NavGroup[]} actor actors>{children}</AppShell>; server wrapper (app)/layout.tsx builds nav with can(session, permission).",
+      "parameterize": "Make brand mark, tenant label, external-surface links and footer slots props; add skip link, aria-current, Escape + focus trap (or Radix Dialog) for the drawer; replace `import * as Icons` with an explicit icon registry; add a bottom-nav variant for parent/mobile apps and a collapsible rail for density."
+    },
+    {
+      "id": "nav-config-permission-filtered",
+      "name": "Declarative nav config with per-item permission",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/layout/nav.ts"
+      ],
+      "summary": "NavItem {href, label, icon (lucide name string), permission, prd?, badge?} grouped into NavGroup[]; 8 groups and 28 items ordered by frequency of use (daily first), plus EXTERNAL_SURFACES for apps outside the shell. Filtering happens on the server with the same can() the actions use, so a role never sees a link that would 403.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Only 3 of the 28 routes (/dashboard, /fees, /fees/reconciliation) exist; the rest 404 with the default Next page (verified /attendance returns 404, title falls back to the root default).",
+      "external": [
+        "lucide-react ^1.31.0"
+      ],
+      "interface": "type NavItem; type NavGroup; const NAV; const EXTERNAL_SURFACES.",
+      "parameterize": "Type the Permission generic, drop the `prd` provenance field from user-visible UI, add `matchExact`/`activeMatch` to fix double highlighting, and add badge counts and role-specific ordering."
+    },
+    {
+      "id": "user-switcher-menu",
+      "name": "User/actor switcher dropdown",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/layout/shell.tsx",
+        "src/app/api/actor/route.ts"
+      ],
+      "summary": "Top-bar account button (initials chip, name, role, chevron; name hidden below sm) opening a 340px popover listing users with role, campus and a one-line description; selection is a plain HTML form POST to /api/actor with a 303 redirect back (works without JS).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Works in the live run (role switch to Class Teacher re-scoped the page, screenshot exp-05). Escape does not close it (aria-expanded stays true), the first Tab stop is the invisible full-viewport 'Close' button, no role=menu or arrow-key navigation.",
+      "external": [
+        "lucide-react ^1.31.0",
+        "next ^16.3.1"
+      ],
+      "interface": "<ActorSwitcher actor actors/>; POST /api/actor (formData userId).",
+      "parameterize": "Rebuild on a Radix/Headless popover with focus management; add sign-out, profile and tenant (campus) switcher; keep the no-JS form-post pattern for the demo-role switcher."
+    },
+    {
+      "id": "page-template-kpi-dashboard",
+      "name": "KPI dashboard template (hero card + stat grid + chart/list columns)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/dashboard/page.tsx"
+      ],
+      "summary": "Template: PageHeader (eyebrow = tenant · period, greeting title), one Card holding the HeroFigure and two StatTiles, a 4-up StatTile row (grid gap-3 sm:grid-cols-2 lg:grid-cols-4), then a 1.5fr/1fr two-column grid with a LineChart card on the left and a stack of list cards (CardHeader with action link, divided rows with Badge) on the right, ending with a linked 'payment safety net' card.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Rendered in light and dark at 1440 (exp-01, exp-02); stacks cleanly at 390. Uses force-dynamic with a single Promise.all so nothing paints until every query returns; no Suspense/skeletons; fixed AS_OF demo clock and a hard-coded 'Good morning'.",
+      "external": [
+        "next ^16.3.1",
+        "lucide-react ^1.31.0"
+      ],
+      "interface": "Server Component page composing @/components/ui and @/components/charts.",
+      "parameterize": "Extract a <DashboardLayout hero stats main aside/> composition component with slots and Suspense boundaries per card; time-aware greeting; remove PRD ids from subtitles."
+    },
+    {
+      "id": "page-template-analytics-detail",
+      "name": "Analytics detail page template (hero + KPI row + chart grid + table + side list)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/fees/page.tsx"
+      ],
+      "summary": "Detail page for one domain area: PageHeader with a secondary action link, one hero Card, a 4-up KPI row, two 2-column chart rows (line+bar, bar+progress list inside ChartFrame), then a 1.4fr/1fr row with a TableWrap card (recent items with Badge latency) and a side column (ranked list card, governance Note).",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Screenshot exp-03 shows two real layout defects at 1440 (hero stat grid crushed by the long caption) and a horizontal page overflow at 390 (scrollWidth 652 vs 390) caused by the Card holding the table sitting directly in a grid without min-w-0.",
+      "external": [
+        "next ^16.3.1",
+        "lucide-react ^1.31.0"
+      ],
+      "interface": "Server Component page; pattern only.",
+      "parameterize": "Add min-w-0 to grid children (or a <Grid> helper that does), constrain hero caption, give the progress-list chart its own component (RealisationBars), responsive chart widths."
+    },
+    {
+      "id": "page-template-health-checks-exception-queue",
+      "name": "System-health page template (SLA hero, invariant checklist, exception queue)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/fees/reconciliation/page.tsx"
+      ],
+      "summary": "Trust page: hero SLA figure with 2x2 percentile tiles, a Card listing named checks (CheckCircle2/AlertTriangle icon + label + detail row per check, 'All passing' / 'Attention needed' badge), supporting stat tiles and explanatory Notes, and an exception-queue table (kind label map, SEV badge via tone map, suggested resolution, Resolved/Open badge with relative time) with an EmptyState.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Rendered in both themes (exp-04); the best-composed screen; stays inside its card at 390 (scrollWidth 375). Pattern generalises to ops/status/audit consoles; the content is ledger-specific.",
+      "external": [
+        "next ^16.3.1",
+        "lucide-react ^1.31.0"
+      ],
+      "interface": "Server Component page; constants SEVERITY_TONE and KIND_LABEL show the enum-to-tone/label map pattern.",
+      "parameterize": "Extract <CheckList checks/>, <ExceptionTable rows kindLabels severityTone/> and a generic 'status page' shell."
+    },
+    {
+      "id": "role-variant-dashboard-pattern",
+      "name": "Role-variant page pattern (different page per role, with an explanatory Note)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/dashboard/page.tsx"
+      ],
+      "summary": "Pages branch on a field-level permission (canReadField(session,'financial')) before issuing queries: teachers get a smaller page of StatTiles plus a Note titled 'What you cannot see here, by design' instead of a page with hidden panels; nav is filtered the same way.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Verified live: switching to Class Teacher renders the reduced page (exp-05) and the sidebar shrinks to Attendance, Progress cards, Evidence portfolio.",
+      "external": [],
+      "interface": "canReadField(session, domain) / can(session, permission) gate at the top of a server page.",
+      "parameterize": "Turn into a <RoleGate variants={{financial: <A/>, default: <B/>}}/> helper plus a standard 'restricted by design' Note."
+    },
+    {
+      "id": "root-layout-meta-viewport",
+      "name": "Root layout metadata, viewport and head baseline",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/layout.tsx",
+        "public/robots.txt"
+      ],
+      "summary": "Next metadata with title default plus '%s · Sahayak' template, description, applicationName, formatDetection telephone false; viewport width=device-width, initialScale 1, maximumScale 5 (pinch-zoom is never blocked), themeColor per prefers-color-scheme; html lang='en' with suppressHydrationWarning; body min-h-dvh bg-canvas text-ink antialiased. robots.txt is only `User-agent: *`.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Present and rendered; no Open Graph, icons, manifest/PWA, sitemap or structured data (the PRD plans a PWA and public verify page).",
+      "external": [
+        "next ^16.3.1"
+      ],
+      "interface": "export const metadata; export const viewport; RootLayout.",
+      "parameterize": "Parametrise name/description/theme colours from one brand config; add OG/Twitter, icons, manifest, sitemap and JSON-LD helpers; set lang from locale."
+    },
+    {
+      "id": "format-indian-numbers-money",
+      "name": "Indian number, currency and compact-scale formatters",
+      "category": "other",
+      "paths": [
+        "src/lib/money.ts"
+      ],
+      "summary": "Intl en-IN formatters: formatINR (whole rupees, precise option for receipts), formatINRCompact (lakh/crore with k for thousands, 3 significant-digit rules, never K/M/B), formatCount (lakh grouping), parseRupeeInput (accepts '1,23,456', '₹1234.50', returns null not NaN), plus exact splitPaise/allocateProportionally/basis-point helpers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by every page and every chart via ValueFormat. Header comment explains why (₹12,34,567 legible vs ₹1,234,567). splitPaise/allocateProportionally are covered by engine.test.ts; the display formatters have no tests.",
+      "external": [],
+      "interface": "formatINR(paise, {precise?}); formatINRCompact(paise); formatCount(n); parseRupeeInput(str); toPaise/toRupees; splitPaise; allocateProportionally.",
+      "parameterize": "Wrap in a createMoneyFormatter({locale, currency, compactScales}) so other locales/currencies reuse the same API; add tests for rounding edges (99,999 vs 1,00,000)."
+    },
+    {
+      "id": "format-ist-dates-durations",
+      "name": "Date, time, relative-time and duration formatters (IST, en-IN)",
+      "category": "other",
+      "paths": [
+        "src/lib/datetime.ts"
+      ],
+      "summary": "Module-level cached Intl.DateTimeFormat instances pinned to Asia/Kolkata: formatDate (DD/MM/YYYY), formatDateMedium, formatDayMonth, formatTime (am/pm), formatDateTime, weekday, month-year; formatMinutes (minutes-from-midnight to '8:40 am'), formatRelative ('just now', '12 min ago', 'yesterday', then absolute), formatDuration ('826ms', '1.2s', '3m 20s'), daysBetween, startOfDayIST, academicYearLabel (April-March '2026-27'), isWithinQuietHours.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "formatDateTime/formatRelative/formatDuration drive tables and badges in the screens. DD/MM/YYYY formatDate is not used by any current page (screens show '14 Aug 2026'), contradicting CLAUDE.md. No tests. Chart x-labels come from SQL to_char in the DB time zone, not from these helpers.",
+      "external": [],
+      "interface": "formatDate/formatDateMedium/formatDateTime/formatTime/formatRelative(d, now)/formatDuration(ms)/academicYearLabel(d).",
+      "parameterize": "Inject timezone and locale (tenant setting); add week-start and fiscal-year options; add tests; drive chart date labels from the same formatters."
+    },
+    {
+      "id": "ui-conventions-agent-rules",
+      "name": "UI and chart conventions as agent-enforceable rules",
+      "category": "dev-process-agents",
+      "paths": [
+        "CLAUDE.md",
+        "src/components/ui/index.tsx",
+        "src/components/charts/index.tsx"
+      ],
+      "summary": "A short, checkable rule set: compose from the ui kit, tokens only (never raw hex or palette colours), status never by hue alone, money via formatINR/formatINRCompact (lakh/crore), dates via datetime helpers, wide content scrolls inside .scroll-x, Server Components by default; charts: no dual axis, fixed-slot series colours never cycled, ninth series folds into Other, every chart passes tableView, legend when >= 2 series, selective direct labels. File-header comments restate the rules at the point of use.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Rules are enforced by component design rather than review (e.g. seriesColor clamps, ChartFrame requires tableView). Drift found: hand-rolled link buttons, emoji icon, raw text-white, DD/MM/YYYY claim vs screens, 40px target claim vs 32px nav.",
+      "external": [],
+      "interface": "CLAUDE.md sections 'UI conventions' and 'Charts'.",
+      "parameterize": "Lift into Foundry's design-system rules file, add lint rules (no raw hex, no arbitrary px text, no hand-rolled card) so the rules are machine-checked."
+    }
+  ],
+  "lessons": [
+    "Declare tokens twice: raw CSS variables on :root and [data-theme] plus a Tailwind v4 `@theme inline` alias block. One file flips themes with one attribute and still generates utilities; components never need dark: variants.",
+    "Resolve the theme in a synchronous <head> script and key all CSS off a single [data-theme] attribute (not class plus media query) to avoid flash and conflicting sources of truth.",
+    "Dark mode is selected, not inverted: re-pick every value for the dark surface (reverse the sequential ramp, re-derive soft/ink status pairs) and validate against that exact surface.",
+    "Status never travels by hue alone: Badge always renders a dot plus a word; status hues are reserved and never reused as chart series colours.",
+    "Hand-built SVG charts avoid shipping a chart runtime to low-end phones and let the components enforce the rules (one axis, fixed slot order, clamp-not-cycle series colours, legend at 2+ series, table view on every chart as the accessible fallback and contrast relief).",
+    "Keep palette helpers out of 'use client' files (a value exported from a client module is a client reference that Server Components cannot call), and pass format tokens (ValueFormat) rather than formatter functions across the RSC boundary.",
+    "Direction is not meaning: StatTile colours a delta by (direction x upIsGood), so a rising withdrawal rate is bad and a rising realisation rate is good; use exactly one HeroFigure per screen.",
+    "Make the permission boundary visible: filter nav server-side with the same can() the actions use, branch pages before issuing queries, and render masked fields as an explicit 'Restricted' marker instead of removing them.",
+    "Locale formatting is a trust feature: lakh/crore grouping, compact L/Cr (never K/M), DD/MM/YYYY in IST, cached module-level Intl instances for table-heavy renders; keep money in integer minor units and format only at the edge.",
+    "Measured defects the design system must prevent: light ink-3 at 3.97:1 fails AA; fixed-viewBox SVG shrinks chart text to ~5px on a 390px phone; grid children without min-w-0 let a table force a 652px page on /fees; a long hero caption crushes sibling tiles; nav startsWith matching highlights two items; Escape does not close menus.",
+    "The documented rules drifted from the code within three screens (hand-rolled link buttons, raw text-white, DD/MM/YYYY claim vs '14 Aug 2026', 40px target claim vs 32px nav, ten unused primitives): encode rules as lint checks and component tests, not only CLAUDE.md prose.",
+    "Charts need empty and error states: with no rows in the window (DB now() vs a fixed demo AS_OF) LineChart rendered a blank ₹0 plot and an invalid SVG path; ship loading/empty/error frames with every chart.",
+    "Provenance is useful in demos and wrong in production copy: PRD ids (§10.5, FEE-13) leaked into subtitles and nav hovers; keep requirement ids in code comments only."
+  ],
+  "secrets_found": [],
+  "coverage": "Covered in full: src/app/globals.css, layout.tsx, page.tsx, (app)/layout.tsx, the three pages (dashboard, fees, fees/reconciliation), api/actor and api/health, src/components/ui/index.tsx (434 lines), src/components/charts/index.tsx (957 lines) and palette.ts, src/components/layout/shell.tsx and nav.ts, src/lib/utils.ts, money.ts, datetime.ts, src/server/session.ts (role copy), rbac roleLabel, package.json, next.config.ts, postcss.config.mjs, tsconfig, vitest config, public/robots.txt, and the docs CLAUDE.md, README.md, DEPLOYMENT.md and PRD.md (sections 1, 2, 4, 5, 9.4-9.7, 10.2-10.6, 10.11, 10.16, 10.17, 10.20, 10.21, 11.1-11.6; rest by headings and keyword search). No AGENTS.md, DESIGN.md, PRODUCT.md, docs/ or architecture/ exist. Runtime evidence: Chromium via Playwright against next dev on a seeded scratch copy at 1440x900 light/dark and 390x844, role switch, keyboard, overflow and tap-target measurements, WCAG contrast recomputed from token hex values; six screenshots in shots/ prefixed exp-. Skipped for this lens (platform lens or irrelevant): src/db/schema (10 files, 143 tables), src/db/seed, src/db/client.ts, migrate.ts, drizzle/ SQL and snapshot (only checked language columns and message tiers), src/server/ledger/* (read only collectionCurve in queries.ts), audit, rbac beyond roleLabel, students, src/test and engine.test.ts, Dockerfile, railway.toml, .env.example (names only), .gitignore, pnpm-lock.yaml. Caveats: contrast values are my own computation (the repo's validator output is not committed); mobile checks used Chromium at 390px, not a real device; I mistakenly copied the repo into another agent's scratch directory /tmp/claude-0/s/902836372376/scratchpad/run (overwriting same-named files and running pnpm install there), stopped using it and did not repair it, so its owner should check it.",
+  "design": {
+    "palette": [
+      "light canvas #f4f4f2, surface #ffffff, sunken #eeeeeb, inset #f8f8f6, ink #101113, ink-2 #4a4d52, ink-3 #7c8085 (fails AA), line #e3e3de, line-strong #cdcdc6",
+      "dark canvas #0e0f11, surface #17181b, raised #1e2024, sunken #121316, inset #1b1d21, ink #f4f5f6, ink-2 #b4b8bf, ink-3 #82868e, line #2a2d32, line-strong #3b3f46",
+      "brand light #1c5cab (hover #184f95, soft #e8f0fc, ink #ffffff), dark #4d95ea (hover #6da7ec, soft #16233a, ink #0b1220); focus #2a78d6 light, #6da7ec dark",
+      "status light good #0ca30c/#e6f6e6/#056105, warning #fab219/#fdf3dd/#7a5300, serious #ec835a/#fdeee7/#8a3b16, critical #d03b3b/#fbeaea/#8f1f1f (solid/soft/ink); dark soft/ink #10240f/#6ede6e, #2b2107/#f6c757, #2c1a11/#f3a684, #2c1315/#f08a8a",
+      "series light #2a78d6 #eb6834 #1baf7a #eda100 #e87ba4 #008300 #4a3aa7 #e34948; dark #3987e5 #d95926 #199e70 #c98500 #d55181 #008300 #9085e9 #e66767",
+      "sequential light #cde2fb #9ec5f4 #6da7ec #3987e5 #256abf #184f95 #0d366b (reversed in dark); diverging neg/mid/pos #d03b3b/#f0efec/#2a78d6 light, #e66767/#383835/#3987e5 dark; grid/axis #e9e9e4/#cdcdc6 light, #24262b/#363940 dark"
+    ],
+    "fonts": [
+      "Sans (system, no web font): ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, then Noto Sans Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Oriya, sans-serif",
+      "Mono (system): ui-monospace, SF Mono, Cascadia Mono, Roboto Mono, Menlo, monospace",
+      "Scale in px (arbitrary utilities, untokenised): 10, 11, 12, 13, 14, 15, 22 (h1), 26 (stat), 48 (hero); weights 400/500/600 (700 on two glyphs); tabular-nums only on th/td/.tabular"
+    ],
+    "ui_libs": [
+      "tailwindcss ^4.3.3 + @tailwindcss/postcss (CSS-first @theme inline, no tailwind.config)",
+      "lucide-react ^1.31.0 (imported as a namespace and resolved by name)",
+      "clsx ^2.1.1 + tailwind-merge ^3.6.0 (cn helper)",
+      "Hand-built SVG charts and primitives (no Radix, cva, shadcn, framer-motion, next-themes, Recharts or form library)"
+    ],
+    "theming": "Two-layer CSS variables: raw values on :root and :root[data-theme='dark'] in src/app/globals.css, aliased through Tailwind v4 @theme inline so utilities (bg-surface, text-ink-2, border-line, bg-brand-soft) follow the live variables; @custom-variant dark keyed to [data-theme] exists but no component uses dark:. No per-tenant theming, no density token, no type/space/motion tokens.",
+    "dark_mode": "Selected, not inverted. data-theme on <html> set by a synchronous head script (localStorage 'sahayak-theme', else prefers-color-scheme, else light) so there is no flash; ThemeToggle persists the choice (try/catch for private mode); color-scheme and viewport themeColor are set per scheme. Gaps: two-state toggle only (no 'system' after a manual choice), initial icon flash, no storage sync.",
+    "language": "English only today (html lang='en', inline string literals, no i18n library or message catalogue). Intl en-IN and Asia/Kolkata drive numbers and dates (lakh/crore, IST). Font stack names Noto Indic families but loads none; data model has preferred_language columns; PRD targets 12+ Indian languages plus Hinglish and Urdu (RTL) with voice, none of it built."
+  }
+}

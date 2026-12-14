@@ -1,0 +1,866 @@
+{
+  "repo": "edubuddy",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/edubuddy/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/edubuddy/platform.json",
+  "one_liner": "Sahayak School OS: a Next.js 16 / Drizzle / PGlite+Postgres K-12 school ERP whose real, tested core is an idempotent, hash-chained double-entry fee ledger plus an RBAC matrix and audit chain; auth, every integration, background job and AI feature is schema-only or simulated.",
+  "stack": [
+    "next 16.3.1 (App Router, RSC, output standalone)",
+    "react 19.2.8 / react-dom 19.2.8",
+    "typescript 5.9.3 (strict, alias @/* -> src/*)",
+    "tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3 (CSS-first @theme)",
+    "drizzle-orm 0.45.2 + drizzle-kit 0.31.10 (pg-core, casing snake_case)",
+    "pg 8.23.0 (production) and @electric-sql/pglite 0.5.5 (local and CI), one schema and one migration set",
+    "vitest 4.1.10 (PGlite-backed, single test file)",
+    "tsx 4.23.12 (runs migrate and seed)",
+    "lucide-react 1.31.0, clsx 2.1.1, tailwind-merge 3.6.0",
+    "zod 4.4.3 installed but unused; playwright-core 1.62.1 installed but unused",
+    "pnpm 10.33.0 (lockfileVersion 9.0), node 22-alpine image, engines node >=20.11",
+    "Railway deploy via Dockerfile builder (railway.toml, preDeployCommand migrate)",
+    "single package, not a monorepo; no auth library, payment SDK, queue, AI SDK, logger, error tracker, rate limiter, CI or working linter"
+  ],
+  "modules": [
+    {
+      "id": "ledger-event-engine",
+      "name": "Event-sourced double-entry ledger engine",
+      "category": "payments-billing",
+      "paths": [
+        "src/server/ledger/engine.ts",
+        "src/db/schema/fees.ts",
+        "src/server/ledger/engine.test.ts"
+      ],
+      "summary": "postEvent is the single writer of an append-only ledger: one transaction does an idempotency lookup, asserts debits equal credits, assigns a per-tenant seq, chains a SHA-256 hash to the previous event and writes an audit row. Balances are always derived by SQL aggregates; recipes build balanced postings per event type.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "5 engine tests (unbalanced rejection, derived balance, advance liability, idempotent replay, reason required), seed raises about 10,900 events through it and then runs the invariant checker. Not executed by this survey. Only recipes charge, payment, concession and lateFee are used anywhere; the other 7 are untested sketches.",
+      "external": ["drizzle-orm", "node:crypto", "DATABASE_URL (via db client)"],
+      "interface": "postEvent(input, tx?) -> {id, seq, hash, deduplicated}; recipes.{charge,payment,paymentReversal,concession,lateFee,lateFeeWaiver,refund,writeOff,settlement,rteClaimRaised,rteClaimReceived}; computeEventHash; familyBalance, studentBalance, balanceByHead, collectionSummary; UnbalancedPostingError, ReasonRequiredError; LEDGER_ACCOUNTS (13 accounts); tables ledger_events (UNIQUE school_id+idempotency_key, UNIQUE school_id+seq) and ledger_postings.",
+      "parameterize": "Chart of accounts and event-type enum into a per-app registry; rename schoolId/academicYearId to tenantId/periodId; make family/student/invoice/fee-head dimensions a typed extension; REASON_REQUIRED as config. Fix before reuse: chain head is read without a lock and there is no retry on a unique violation; hash omits dimensions, payload, actor and reason."
+    },
+    {
+      "id": "payment-intent-safety-net",
+      "name": "Payment intent, confirmation, receipt and watchdog flow",
+      "category": "payments-billing",
+      "paths": [
+        "src/server/ledger/payments.ts",
+        "src/db/schema/fees.ts"
+      ],
+      "summary": "Payment intent persisted before redirect with a precomputed allocation plan; callback, webhook, settlement and watchdog all converge on one ledger idempotency key per intent; receipt is issued from the ledger with a 60 s SLA that raises a sev1 reconciliation exception on breach; injected gateway-query watchdog polls stale intents.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "3 tests (webhook replayed 5x yields 1 payment and 1 receipt; three confirmation paths yield one payment; receipt SLA and number format). Watchdog, planAllocation and concurrency are untested. No gateway client, no webhook route, no signature verification exist.",
+      "external": ["payment gateway (not implemented)", "channel dispatcher (not implemented)"],
+      "interface": "planAllocation, initiatePayment, confirmPayment, issueReceipt, runWatchdog(schoolId, queryGateway, now), ingestWebhook, refreshInvoiceStatuses; RECEIPT_SLA_MS, WATCHDOG_THRESHOLD_MS = 60000; tables payment_intents, payments, receipts, gateway_webhooks.",
+      "parameterize": "Replace family/invoice/fee-head/school vocabulary; inject a GatewayAdapter {createOrder, verifyWebhook, fetchStatus}; make SLA, thresholds and receipt format config; wrap confirmPayment in one transaction or document the self-heal; replace hard-coded deliveredChannels with a real dispatcher result. Known bugs: planAllocation stamps every line with the lowest-priority fee head and head_priority sorts by smallest due; SLA latency is measured from a caller-supplied timestamp (hides watchdog breaches); check-then-act races in initiatePayment, ingestWebhook replayCount and receipt numbering."
+    },
+    {
+      "id": "ledger-invariant-checks",
+      "name": "Ledger invariant checker with persisted runs",
+      "category": "observability-security",
+      "paths": [
+        "src/server/ledger/invariants.ts",
+        "src/db/schema/fees.ts"
+      ],
+      "summary": "Eight named, independently reported integrity checks (balanced postings, global balance, hash chain, receivable vs invoices, concessions reconcile, receipt coverage, no orphan intents, invoice status projection) run per tenant and persisted to ledger_invariant_runs with drift amounts.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "2 tests (clean ledger passes; in-place UPDATE of an event fails hash_chain; deleted posting fails balanced_postings and global_balance). Seed runs it at the end of db:reset.",
+      "external": ["drizzle-orm"],
+      "interface": "runInvariantChecks(schoolId, {persist}) -> {id, results[], passed, eventsChecked, durationMs}; latestInvariantRun; each result {check, label, passed, detail, driftPaise}.",
+      "parameterize": "Checks 1-3 are generic; 4-8 are fee-domain SQL. Introduce a Check interface and per-app registration, add keyset pagination (checkHashChain loads every event and posting into memory), and add a scheduler that pages on failure (nothing runs it today)."
+    },
+    {
+      "id": "audit-hash-chain",
+      "name": "Tamper-evident per-tenant audit log",
+      "category": "observability-security",
+      "paths": [
+        "src/server/audit/index.ts",
+        "src/db/schema/core.ts"
+      ],
+      "summary": "recordAudit appends a SHA-256 hash-chained row (seq, prevHash, before/after json, reason, actorIsAgent) in the caller's transaction, enforces a reason for 13 sensitive actions, and verifyAuditChain re-walks the chain. No delete function exists by design.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Exercised by every postEvent in the engine tests; verifyAuditChain itself has no test, and CLAUDE.md's claimed append-only test does not exist.",
+      "external": ["drizzle-orm", "node:crypto"],
+      "interface": "recordAudit(session|null, {schoolId, entity, entityId, action, before, after, reason, ip}, tx?) -> {id, seq, hash}; verifyAuditChain(schoolId, since?) -> {valid, checked, brokenAtSeq, reason}; auditTrailFor; AuditReasonRequiredError; REASON_REQUIRED.",
+      "parameterize": "Generic tenant key; REASON_REQUIRED as config; per-tenant advisory lock plus bounded retry (the code comment promises a retry that is not implemented); extend hash to cover actorRole, actorIsAgent and ip; UNIQUE(school_id, seq) does not constrain NULL-tenant rows; append-only is not enforced in the database (no trigger or revoke)."
+    },
+    {
+      "id": "rbac-permission-matrix",
+      "name": "Role and permission matrix with field masks and agent ceiling",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/server/rbac/index.ts"
+      ],
+      "summary": "25 roles mapped to domain.action permission strings with wildcards; can() evaluates override-deny, then an AI-agent forbidden list, then override-grant, then role set; sensitive field classes are ordinary permissions; maskRecord nulls masked keys; MFA-required role list.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used by the app shell nav filter, the fees and reconciliation pages and exportDefaulterList. No RBAC tests exist (CLAUDE.md claims a permission fuzz; it is absent). visibleSchoolIds and maskRecord are never called.",
+      "external": [],
+      "interface": "ROLES, ROLE_PERMISSIONS, can(session, perm), requirePermission (throws AccessDeniedError), canReadField, maskRecord, visibleSchoolIds, isClassroomFacingRole, roleLabel, MFA_REQUIRED_ROLES, SENSITIVE_FIELDS, AGENT_FORBIDDEN_PERMISSIONS, types Session/Role/Permission.",
+      "parameterize": "Turn the hard-coded tables into createRbac({roles, permissions, sensitiveFields, agentForbidden}); keep wildcard matching, deny-beats-grant, agent ceiling and explicit-null masking as the kernel. Gotchas: group_admin has ['*'] and bypasses field classes; accountant fees.* matches fees.waive and fees.refund; roles stored as free varchar(48) cast to Role with no runtime check."
+    },
+    {
+      "id": "hierarchical-tenancy-model",
+      "name": "Group, school, academic-year tenancy hierarchy",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/db/schema/core.ts",
+        "src/server/session.ts",
+        "src/server/rbac/index.ts"
+      ],
+      "summary": "groups -> schools -> academic_years -> classes -> sections with school_id on nearly every table, group-scoped roles via user_roles.school_id = null, per-school config json, and a rule that every query is filtered by the session's schoolId and by academicYearId.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Fixtures create isolated tenants per test. The promised tenancy fuzz test does not exist. No RLS, CHECK or trigger in the migration (grep confirmed).",
+      "external": [],
+      "interface": "tables groups, schools, academic_years (lockedAt), user_roles (overrides json); getGroupSchoolIds, getActiveSchool, visibleSchoolIds (unused).",
+      "parameterize": "Generic org -> site -> period; add Postgres RLS with a per-request tenant setting. Gaps: familyGraph(familyId) and schoolHeadcount take bare ids; reconciliationStatus webhook counts are not school-scoped; getActiveSchool picks an arbitrary first school for group roles; locked years are not enforced in code."
+    },
+    {
+      "id": "demo-actor-session",
+      "name": "Demo role-switcher session (cookie identity)",
+      "category": "auth-identity",
+      "paths": [
+        "src/server/session.ts",
+        "src/app/api/actor/route.ts"
+      ],
+      "summary": "Cookie sahayak_actor holds a raw unsigned user id; getSession resolves a Session {userId, groupId, schoolId, role, sectionIds, familyIds, overrides, isAgent} per request (WeakMap memoised); POST /api/actor switches identity; falls back to the first principal when no cookie. A demo device, not authentication.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Documented in the file as a deliberate stand-in; no tests. Anyone can POST any userId and any visitor is a principal, so deploying as-is is a full authentication bypass.",
+      "external": ["next/headers cookies", "sahayak_actor cookie name"],
+      "interface": "getSession(), listActors(), setActor(userId), getActiveSchool(session), getGroupSchoolIds(session); POST /api/actor.",
+      "parameterize": "Keep only the Session shape and the real-user role switcher idea for demos; gate it behind a DEMO_MODE env var; replace with real OTP or password auth and signed sessions. The comment claims auth swap changes this file and nothing else."
+    },
+    {
+      "id": "dual-driver-postgres-client",
+      "name": "One database, two drivers (PGlite locally, pg in production)",
+      "category": "database-data",
+      "paths": [
+        "src/db/client.ts",
+        "src/db/migrate.ts",
+        "drizzle.config.ts",
+        "next.config.ts"
+      ],
+      "summary": "A single drizzle client picks node-postgres when DATABASE_URL is set, otherwise PGlite at PGLITE_DIR; drivers are lazily required; the handle is cached on globalThis to survive Next HMR; migrate.ts and drizzle.config.ts switch the same way; serverExternalPackages keeps WASM and sockets out of the bundle.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "PGlite path exercised by all tests and the seed; the pg path is not exercised by any test in the repo.",
+      "external": ["drizzle-orm", "pg", "@electric-sql/pglite", "env: DATABASE_URL, DATABASE_SSL, DATABASE_POOL_MAX, PGLITE_DIR"],
+      "interface": "db, Database type, isManagedPostgres, PGLITE_DIR, schema; pool max default 10, idle 30 s, connect timeout 10 s; DATABASE_SSL=require uses rejectUnauthorized:false.",
+      "parameterize": "App name in the globalThis keys, schema import; expose one queryRows() to hide db.execute returning an array on PGlite versus {rows} on pg (rowsOf is copy-pasted in 4 files); fail fast in production when DATABASE_URL is absent (today it silently falls back to ephemeral PGlite); verify certificates."
+    },
+    {
+      "id": "drizzle-schema-helpers",
+      "name": "Drizzle column helpers and schema barrel",
+      "category": "database-data",
+      "paths": [
+        "src/db/schema/_helpers.ts",
+        "src/db/schema/index.ts"
+      ],
+      "summary": "money() bigint-number column (names end _paise), id() varchar(32) ULID PK, ref() id-shaped column, ts() timestamptz, createdAt/updatedAt/deletedAt, flag(), typed json<T>(); barrel index re-exports one schema file per domain.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Underpins all 143 migrated tables and the seed.",
+      "external": ["drizzle-orm/pg-core"],
+      "interface": "money, ts, createdAt, updatedAt (app-bumped, not a trigger), deletedAt, flag, id, ref, json.",
+      "parameterize": "Currency or unit suffix, id width and generator, optional FK-aware ref(). Gotchas: ref() declares no FK so only 59 FKs exist across 143 tables; enums are text with TS-only types so no CHECK constraints."
+    },
+    {
+      "id": "ulid-id-kit",
+      "name": "ULID, public code and deterministic id helpers",
+      "category": "database-data",
+      "paths": [
+        "src/lib/id.ts"
+      ],
+      "summary": "newId (26-char Crockford ULID), newPrefixedId, newPublicCode (QR-safe), newCorrelationId (UUID) and deterministicId(seed) built on SHA-256 for reproducible seeds (a hand-rolled 64-bit hash collided).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for every primary key and across the seed; no unit tests.",
+      "external": ["node:crypto"],
+      "interface": "newId, newPrefixedId(prefix), newPublicCode(len=12), newCorrelationId, deterministicId(seed).",
+      "parameterize": "None needed; note newId is not monotonic within the same millisecond and deterministicId must never be used on a write path."
+    },
+    {
+      "id": "money-paise-kit",
+      "name": "Integer-paise money arithmetic and INR formatting",
+      "category": "payments-billing",
+      "paths": [
+        "src/lib/money.ts"
+      ],
+      "summary": "Paise type and helpers: toPaise, toRupees, formatINR via Intl en-IN (lakh/crore grouping), formatINRCompact (L, Cr, lowercase k), parseRupeeInput, exact splitPaise and allocateProportionally (largest remainder), applyBasisPoints, percent conversions.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "2 tests (splitPaise and allocateProportionally sum exactly); used everywhere in the ledger and UI.",
+      "external": ["Intl.NumberFormat (full ICU)"],
+      "interface": "Paise, toPaise, toRupees, formatINR(paise,{precise}), formatINRCompact, formatCount, parseRupeeInput, splitPaise, allocateProportionally, applyBasisPoints, percentToBp, bpToPercent.",
+      "parameterize": "Currency, locale and compact scale table (INR lakh/crore versus K/M/B). Gotchas: Paise is a plain number alias, toPaise multiplies a float, compact format mixes lowercase k with L and Cr."
+    },
+    {
+      "id": "ist-datetime-kit",
+      "name": "IST date and time helpers with Indian academic year",
+      "category": "other",
+      "paths": [
+        "src/lib/datetime.ts"
+      ],
+      "summary": "DD/MM/YYYY IST formatters, daysBetween in IST calendar days, startOfDayIST, addDays, isWithinQuietHours (wraps midnight), academicYearLabel (April to March, e.g. 2026-27), relative and duration formatters.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used by pages and late-fee tests indirectly; no direct unit tests.",
+      "external": ["Intl.DateTimeFormat"],
+      "interface": "formatDate, formatDateMedium, formatDayMonth, formatTime, formatDateTime, formatWeekday, formatMonthYear, formatMinutes, formatRelative, daysBetween, startOfDayIST, addDays, isWithinQuietHours, academicYearLabel, formatDuration.",
+      "parameterize": "Time zone, fixed offset (IST has no DST so a constant offset is correct only there), fiscal-year start month."
+    },
+    {
+      "id": "utils-kit",
+      "name": "General utilities (cn, stats, masking, phone and name helpers)",
+      "category": "other",
+      "paths": [
+        "src/lib/utils.ts"
+      ],
+      "summary": "cn (clsx plus tailwind-merge), clamp, percent, groupBy, sum, median, percentile, initials, stableIndex, pluralize, truncate, maskIdentifier, formatPhone (+91 grouping) and greetingName that strips honorifics.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used across pages and components; no tests.",
+      "external": ["clsx", "tailwind-merge"],
+      "interface": "cn, clamp, percent, formatPercent, groupBy, sum, median, percentile, initials, stableIndex, pluralize, truncate, maskIdentifier(value, visible=4), formatPhone, greetingName.",
+      "parameterize": "formatPhone and the honorific list are India-specific."
+    },
+    {
+      "id": "late-fee-engine",
+      "name": "Late-fee calculator with grace, cap and hardship suppression",
+      "category": "payments-billing",
+      "paths": [
+        "src/server/ledger/hardship.ts",
+        "src/db/schema/fees.ts"
+      ],
+      "summary": "Pure computeLateFee supports flat, per_day, percent (basis points) and slab modes with grace days and a cap, returns a human explanation, and returns exactly 0 while a hardship case is open; applyLateFees posts idempotent per-invoice-per-day events.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "3 pure-function tests (accrual after grace, hardship stops accrual, cap). applyLateFees is untested; verified by reading that in per_day mode it posts the cumulative amount each day without netting earlier late fees, so daily runs over-charge.",
+      "external": [],
+      "interface": "computeLateFee({rule, outstandingPaise, dueOn, asOf, hasOpenHardshipCase, isExemptHead}) -> {amountPaise, daysOverdue, explanation, suppressedByHardship}; applyLateFees({schoolId, academicYearId, asOf, actor}); table late_fee_rules.",
+      "parameterize": "Rename the hardship pause to a generic dunning-pause predicate; tenant vocabulary; fix per_day cumulative double charge."
+    },
+    {
+      "id": "hardship-case-workflow",
+      "name": "Compassionate collections: hardship cases and gated defaulter export",
+      "category": "domain-vertical",
+      "paths": [
+        "src/server/ledger/hardship.ts",
+        "src/db/schema/fees.ts"
+      ],
+      "summary": "openHardshipCase pauses penalties and routes a family to a human, offerRelief records a plan, exportDefaulterList is permission-gated, role-checked and audited. The reusable idea is dunning that pauses penalties and gates the who-owes export.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "No tests for these functions. openHardshipCase audits outside the transaction with a null actor; offerRelief audits with an empty schoolId; exportDefaulterList duplicates a hard-coded role check.",
+      "external": [],
+      "interface": "openHardshipCase, offerRelief, exportDefaulterList({schoolId, academicYearId, session}), familiesWithOpenHardship; table hardship_cases.",
+      "parameterize": "Domain-specific; extract only the pause-and-route pattern."
+    },
+    {
+      "id": "reconciliation-exception-queue",
+      "name": "Settlement reconciliation tables, exception queue and read models",
+      "category": "payments-billing",
+      "paths": [
+        "src/db/schema/fees.ts",
+        "src/server/ledger/queries.ts",
+        "src/app/(app)/fees/reconciliation/page.tsx"
+      ],
+      "summary": "settlement_batches, settlement_rows (match method enum) and reconciliation_exceptions (8 kinds, sev1-3) with read models for auto-match rate, receipt SLA percentiles, ageing, realisation and channel mix, plus a reconciliation screen. There is no ingestion or matching engine.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Populated only by the seed with fabricated rows and a narrative exception; reconciliationStatus webhook counts are not tenant-scoped. No tests. Treat as a UI and schema spec.",
+      "external": [],
+      "interface": "reconciliationStatus, receiptSlaStats (percentile_disc p50/p95/p99), agingBuckets, collectionByHead, collectionCurve, realisationByClass, recentPayments, paymentChannelMix, familiesWithDues, latestInvariantRun.",
+      "parameterize": "Build the file ingester and auto-matcher; tenant-scope webhook counts."
+    },
+    {
+      "id": "statutory-sequential-numbering",
+      "name": "Gap-sensitive sequential numbers (invoices, receipts, certificates)",
+      "category": "database-data",
+      "paths": [
+        "src/server/ledger/payments.ts",
+        "src/db/schema/fees.ts",
+        "src/db/schema/core.ts"
+      ],
+      "summary": "Unique (tenant, number) indexes for invoices, receipts and certificates and a number format <code>/RCT/<year>/<5-digit seq>; a race fails loudly on the unique index rather than issuing a duplicate. Implementation is count(*)+1.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Format regex asserted in one test; concurrency not tested. A failed race has no retry, so in a payments flow a debited customer could lack a receipt.",
+      "external": [],
+      "interface": "issueReceipt number scheme; indexes invoices_number_uq, receipts_number_uq, certificates_serial_uq.",
+      "parameterize": "Replace count+1 with a counter row under FOR UPDATE (nextNumber(tenant, series, period)) plus gap auditing."
+    },
+    {
+      "id": "railway-standalone-docker-deploy",
+      "name": "Railway Docker standalone deploy recipe",
+      "category": "devops-deploy",
+      "paths": [
+        "Dockerfile",
+        "railway.toml",
+        "next.config.ts",
+        "DEPLOYMENT.md",
+        ".env.example"
+      ],
+      "summary": "Multi-stage node:22-alpine build with pnpm via corepack, Next standalone output, non-root runner, migration tooling copied into the runner, Docker HEALTHCHECK, and railway.toml with a Dockerfile builder, healthcheck path, restart policy and preDeployCommand running migrations.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Documented with a checklist and lessons; no evidence in the repo it was ever deployed; Docker build and Railway flow not verified by this survey.",
+      "external": ["Railway", "env: DATABASE_URL, DATABASE_SSL, DATABASE_POOL_MAX, NODE_ENV, PORT, HOSTNAME, NEXT_TELEMETRY_DISABLED"],
+      "interface": "railway.toml: builder DOCKERFILE, startCommand node server.js, healthcheckPath /api/health, healthcheckTimeout 120, restart ON_FAILURE max 3, preDeployCommand node_modules/.bin/tsx src/db/migrate.ts.",
+      "parameterize": "App name, migration command, extra runtime packages copied into the runner (tsx, drizzle-orm, pg), pnpm version pin (add packageManager), health path. Do not add a Nixpacks build command; the build must not touch the database."
+    },
+    {
+      "id": "db-health-endpoint",
+      "name": "Database round-trip health endpoint",
+      "category": "observability-security",
+      "paths": [
+        "src/app/api/health/route.ts"
+      ],
+      "summary": "GET /api/health runs select 1 and returns {status, database (postgres or pglite), latencyMs, uptimeSec} or 503 degraded; used by the Railway healthcheck and the Docker HEALTHCHECK.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Referenced by railway.toml and the Dockerfile; no tests. Returns the raw error message on failure; no timeout on the probe.",
+      "external": ["db client"],
+      "interface": "GET /api/health -> 200 {status:'ok', database, latencyMs, uptimeSec} or 503 {status:'degraded', database:'unreachable', error}.",
+      "parameterize": "Add a probe timeout, liveness versus readiness split, and hide error detail."
+    },
+    {
+      "id": "security-headers-policy",
+      "name": "Next.js security header set with per-route override",
+      "category": "observability-security",
+      "paths": [
+        "next.config.ts"
+      ],
+      "summary": "Global headers nosniff, Referrer-Policy strict-origin-when-cross-origin, X-Frame-Options DENY and a restrictive Permissions-Policy, with /verify/:path* relaxed to SAMEORIGIN; poweredByHeader disabled.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Config only; no CSP and no HSTS; microphone and geolocation are granted for planned features not present in the UI.",
+      "external": [],
+      "interface": "headers() in next.config.ts.",
+      "parameterize": "Per-app permissions policy, framing routes, add CSP and HSTS."
+    },
+    {
+      "id": "deterministic-seed-framework",
+      "name": "Deterministic seed orchestrator and RNG toolkit",
+      "category": "testing-qa",
+      "paths": [
+        "src/db/seed/context.ts",
+        "src/db/seed/index.ts",
+        "src/db/seed/core.ts",
+        "src/server/ledger/seed.ts"
+      ],
+      "summary": "Mulberry32 PRNG with pick, weighted, shuffle and an Irwin-Hall normal; insertChunked for bulk writes; an orchestrator that truncates and auto-discovers src/server/<module>/seed.ts in dependency order; a shared latent reliability variable so risk models have signal; raises real charges through recipes then runs the invariant checker.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "README reports about 90 s for db:reset; the seed ends with an invariant run. Not executed by this survey. reset() is TRUNCATE ... CASCADE of all tables with no production guard; dashboard pages hard-code AS_OF to 2026-08-14.",
+      "external": ["drizzle-orm"],
+      "interface": "makeRng(seed) {next,int,chance,pick,weighted,shuffle,normal}, insertChunked, SeedContext, seed<Module>(ctx) convention.",
+      "parameterize": "Name and locality corpus, campuses, DOMAIN_ORDER, a guard such as ALLOW_SEED_RESET, fixed SEED_NOW."
+    },
+    {
+      "id": "vitest-pglite-harness",
+      "name": "Vitest + PGlite test harness with per-test tenant fixture",
+      "category": "testing-qa",
+      "paths": [
+        "vitest.config.mts",
+        "src/test/global-setup.ts",
+        "src/test/fixtures.ts"
+      ],
+      "summary": "Vitest config with a separate PGLITE_DIR, globalSetup that rebuilds and migrates the test database once, fileParallelism false (PGlite exclusive lock), generous timeouts, and createSchoolFixture() that builds an isolated tenant per test so chains and number series never collide.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Runs the 15 existing tests; fixtures cover tenancy and enrolment only. Not executed by this survey (no node_modules).",
+      "external": ["vitest", "@electric-sql/pglite"],
+      "interface": "env PGLITE_DIR=.data/test-pglite; globalSetup; createSchoolFixture() -> ids for group, school, year, class, section, family, student, enrolment.",
+      "parameterize": "Fixture entities per app."
+    },
+    {
+      "id": "outbox-event-bus-schema",
+      "name": "Domain event outbox and signed webhook subscription tables",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "src/db/schema/core.ts"
+      ],
+      "summary": "domain_events (type, payload, correlationId, occurredAt, deliveredAt, attempts) and webhook_subscriptions (url, eventTypes, secret, active) designed for transactional outbox and outbound webhooks. No publisher or dispatcher code exists.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Schema only; nothing reads or writes either table. webhook_subscriptions.secret is plain text.",
+      "external": [],
+      "interface": "tables domain_events, webhook_subscriptions.",
+      "parameterize": "Build publisher inside the business transaction, dispatcher with backoff and dead letter, HMAC signer, secret encryption."
+    },
+    {
+      "id": "attention-budget-notification-ledger",
+      "name": "Per-recipient notification budget (Attention Ledger) schema",
+      "category": "messaging-notifications",
+      "paths": [
+        "src/db/schema/comms.ts",
+        "src/lib/datetime.ts"
+      ],
+      "summary": "Tiers (emergency to informational), per-school attention_policies (daily cap, quiet hours, digest time), per-family-per-day attention_budgets, attention_spend debit lines with outcomes (delivered, deferred_to_digest, suppressed_quiet_hours, suppressed_preference, failed), preferences, messages, deliveries and digests.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Schema plus isWithinQuietHours only. src/server/comms/attention.ts, which CLAUDE.md calls the only door for notifications, does not exist.",
+      "external": [],
+      "interface": "tables attention_policies, attention_budgets, attention_spend, notification_preferences, messages, message_deliveries, digests; isWithinQuietHours.",
+      "parameterize": "family -> recipient; tiers and categories as config; implement dispatch(), digest batcher and impact preview."
+    },
+    {
+      "id": "whatsapp-voice-surface-schema",
+      "name": "WhatsApp flow sessions and voice interaction schema",
+      "category": "messaging-notifications",
+      "paths": [
+        "src/db/schema/comms.ts"
+      ],
+      "summary": "whatsapp_sessions (12 flow states, context json, step-up verification, expiry), whatsapp_events, voice_interactions (ASR and intent confidence, authorised student ids, refusal flag, latency), conversations and messages with SLA fields.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Schema only; no BSP, ASR or telephony integration chosen (PRD open question).",
+      "external": ["WhatsApp BSP (not chosen)", "ASR/TTS (not chosen)"],
+      "interface": "tables whatsapp_sessions, whatsapp_events, voice_interactions, conversations, conversation_messages.",
+      "parameterize": "Flow enum and refusal rules per product; refusal must not disclose that another child exists."
+    },
+    {
+      "id": "consent-vault-access-log",
+      "name": "Consent records, data-access log, erasure and retention tables",
+      "category": "observability-security",
+      "paths": [
+        "src/db/schema/compliance.ts"
+      ],
+      "summary": "consent_records (12 purposes, versioned by supersede, verification method, policy version), data_access_log, erasure_requests with dual approval and retention exceptions, retention_policies with statutory minimums.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Schema only; no logic, no tests. aadhaarEnc is described as encrypted but no encryption code exists.",
+      "external": [],
+      "interface": "tables consent_records, data_access_log, erasure_requests, retention_policies.",
+      "parameterize": "Purposes and policy text per product; implement withdrawal propagation in the same transaction as denormalised flags."
+    },
+    {
+      "id": "verifiable-credential-qr",
+      "name": "Verifiable credential table and public verify route framing",
+      "category": "documents-pdf-export",
+      "paths": [
+        "src/db/schema/compliance.ts",
+        "src/lib/id.ts",
+        "next.config.ts"
+      ],
+      "summary": "credentials(publicId unique, payloadHash, signature, keyId, algorithm hmac-sha256-v1, publicSummary, revokedAt, supersededBy, verifyCount), newPublicCode for QR payloads, and a /verify route framed SAMEORIGIN.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Schema and header override only; no signer, verifier or /verify page. HMAC is symmetric, so third-party verification would need asymmetric keys or a server-side check page.",
+      "external": ["signing key (not configured)"],
+      "interface": "table credentials; newPublicCode(len).",
+      "parameterize": "Choose Ed25519 versus server-side verify; build the verify page showing validity only."
+    },
+    {
+      "id": "config-driven-compliance-schema",
+      "name": "Versioned compliance rule schemas with fix-naming export errors",
+      "category": "forms-validation",
+      "paths": [
+        "src/db/schema/compliance.ts"
+      ],
+      "summary": "compliance_schemas.fields[] (key, required, type, pattern, maxLength, enum, sourcePath), compliance_exports with row-level errors naming the fix, readiness snapshots with countdown, inspection templates and runs, and compliance_alerts at 90/60/30/7 days unique per subject and threshold.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Schema only; no validator. Pattern is validation rules as data for any regulated export.",
+      "external": [],
+      "interface": "tables compliance_schemas, compliance_exports, apaar_records, compliance_readiness, compliance_alerts, inspection_templates, inspection_runs.",
+      "parameterize": "Replace APAAR/UDISE specifics with a generic regulated-export model."
+    },
+    {
+      "id": "import-dry-run-and-open-export",
+      "name": "Migration job with dry-run diff, rollback window and open data export",
+      "category": "database-data",
+      "paths": [
+        "src/db/schema/compliance.ts"
+      ],
+      "summary": "migration_jobs (status machine uploaded to committed or rolled_back, columnMappings with confidence, dryRun {willCreate, willMerge, willSkip}, anomalies, rollbackAvailableUntil) and data_exports (scope, schemaVersion, documents flag).",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "Pure schema; mapper, dry-run diff and rollback are unbuilt.",
+      "external": [],
+      "interface": "tables migration_jobs, data_exports.",
+      "parameterize": "Implement column mapper, diff and rollback executor."
+    },
+    {
+      "id": "ai-guardrails-copilot-governance",
+      "name": "AI agent permission ceiling, copilot session log and usage budget schema",
+      "category": "ai-llm",
+      "paths": [
+        "src/server/rbac/index.ts",
+        "src/server/audit/index.ts",
+        "src/db/schema/intelligence.ts"
+      ],
+      "summary": "AGENT_FORBIDDEN_PERMISSIONS and Session.isAgent cap an agent below its principal, audit rows record actorIsAgent, and tables copilot_sessions/turns (write preview, confirmation, refusal), model_cards, ai_usage (per-tenant budget and throttle) capture governance. No LLM call code exists.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "The ceiling is in can() and untested; the rest is schema. The ceiling blocks only the 11 listed permissions; everything else is inherited from the user.",
+      "external": [],
+      "interface": "AGENT_FORBIDDEN_PERMISSIONS, can(), recordAudit(actorIsAgent), tables copilot_sessions, copilot_turns, model_cards, ai_usage.",
+      "parameterize": "Add a provider-agnostic generate() wrapper that checks ai_usage budget, logs prompts, falls back to manual, and a confirm-before-write tool executor."
+    },
+    {
+      "id": "explainable-scores-and-benchmarks",
+      "name": "Explainable score tables and k-anonymous benchmark cohorts",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/db/schema/intelligence.ts"
+      ],
+      "summary": "ScoreFactor{key,label,contribution,direction,evidence} with factors summing to the score, modelVersion and horizon on every score, actualOutcome for calibration, six-pillar operating_scores, benchmark cohorts guarded by k >= 20 and recorded Laplace noise epsilon, and tracked interventions.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Schema only. The claimed computation-time k-anonymity enforcement and its test do not exist.",
+      "external": [],
+      "interface": "tables retention_scores, default_risk_scores, operating_scores, benchmark_contributions, benchmark_cohorts, interventions; ScoreFactor type.",
+      "parameterize": "Replace school-specific pillars; implement scorers and the k-anonymity writer."
+    },
+    {
+      "id": "offline-lamport-attendance-columns",
+      "name": "Offline-mergeable attendance columns (device id and Lamport clock)",
+      "category": "realtime-sync",
+      "paths": [
+        "src/db/schema/academics.ts"
+      ],
+      "summary": "attendance_records(deviceId, lamport, syncedAt, source) with unique (enrolmentId, onDate, periodNo) intended for last-writer-wins offline merge.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Schema only; no sync endpoint, merge function or client. period_no is nullable so daily rows are not deduplicated by the unique index (NULLs are distinct).",
+      "external": [],
+      "interface": "table attendance_records.",
+      "parameterize": "Generic entity key, merge function and tests."
+    },
+    {
+      "id": "sensitive-case-register",
+      "name": "Need-to-know incident register with view log and anonymous reports",
+      "category": "observability-security",
+      "paths": [
+        "src/db/schema/safety.ts"
+      ],
+      "summary": "incidents (committee ownership, statutory due date, sealed parties), incident_access_log recording every view, edit and export with purpose, and anonymous_reports using a SHA-256 claim-token hash, day-precision dates and a coarse reporter kind.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Schema only; no code.",
+      "external": [],
+      "interface": "tables incidents, incident_access_log, anonymous_reports.",
+      "parameterize": "Generic committee and category enums."
+    },
+    {
+      "id": "custom-fields-eav",
+      "name": "Custom field definitions and values with per-role visibility",
+      "category": "forms-validation",
+      "paths": [
+        "src/db/schema/core.ts"
+      ],
+      "summary": "custom_field_defs(entity, key, type, options, required, visibleToRoles) and custom_field_values(defId, entityId, value text) unique per def and entity.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Schema only. Values are untyped text, no filter index, role visibility is separate from RBAC field classes.",
+      "external": [],
+      "interface": "tables custom_field_defs, custom_field_values.",
+      "parameterize": "Typed value columns or jsonb, validation layer, tie visibility to RBAC."
+    },
+    {
+      "id": "soft-delete-recycle-bin",
+      "name": "Soft delete column and recycle bin snapshot table",
+      "category": "database-data",
+      "paths": [
+        "src/db/schema/_helpers.ts",
+        "src/db/schema/core.ts"
+      ],
+      "summary": "deletedAt() helper on families, persons, enrolments, documents and staff plus recycle_bin(snapshot, purgeAfter, restoredAt); policy is no hard deletes.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "No code performs soft delete, restore or purge. Some read queries filter deleted enrolments; apaarCoverage does not, and no query filters deleted persons.",
+      "external": [],
+      "interface": "deletedAt(), table recycle_bin.",
+      "parameterize": "Central softDelete/restore/purge service and a query helper that always filters."
+    },
+    {
+      "id": "document-vault-expiry-alerts",
+      "name": "Document vault with expiry alerts",
+      "category": "storage-media",
+      "paths": [
+        "src/db/schema/core.ts",
+        "src/db/schema/compliance.ts"
+      ],
+      "summary": "documents(ownerType, ownerId, kind, storageKey, expiresOn, verifiedBy) and compliance_alerts(subjectType, subjectId, thresholdDays, ownerUserId, sentAt, acknowledgedAt) unique per threshold.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Schema only; no storage adapter and no alert scheduler. sizeBytes is a 32-bit integer.",
+      "external": ["object storage (not implemented)"],
+      "interface": "tables documents, compliance_alerts.",
+      "parameterize": "S3 or R2 adapter, scheduler, bigint size."
+    },
+    {
+      "id": "household-person-enrolment-model",
+      "name": "Household (family) graph with persons and per-period enrolments",
+      "category": "domain-vertical",
+      "paths": [
+        "src/db/schema/core.ts",
+        "src/server/students/queries.ts"
+      ],
+      "summary": "families as the account object, persons (student, guardian, staff) separate from per-year enrolments, family_members with relation and account-holder flags, plus read models familyGraph, sectionRoster, schoolHeadcount, classStrength and apaarCoverage.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Used by the seed, fixtures and dashboard. familyGraph takes a bare id with no tenant or permission check.",
+      "external": [],
+      "interface": "tables families, persons, family_members, enrolments, staff; familyGraph, sectionRoster, schoolHeadcount, classStrength, apaarCoverage.",
+      "parameterize": "Generic household and participation-per-period pattern; add tenant scoping to the queries."
+    },
+    {
+      "id": "k12-school-domain-schema",
+      "name": "K-12 domain schema (admissions, academics, safety, compliance, intelligence)",
+      "category": "domain-vertical",
+      "paths": [
+        "src/db/schema/admissions.ts",
+        "src/db/schema/academics.ts",
+        "src/db/schema/safety.ts",
+        "src/db/schema/compliance.ts",
+        "src/db/schema/intelligence.ts",
+        "drizzle/0000_nervous_jane_foster.sql"
+      ],
+      "summary": "About 100 tables for admissions pipeline and RTE lottery, attendance, timetable, exams and marks with revisions, transport and child safety, compliance and intelligence. Only the fee tables have logic behind them.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "Single generated migration with 143 tables, 236 indexes, 59 foreign keys, no CHECK, trigger or RLS. Seeded for core and fees only.",
+      "external": [],
+      "interface": "Drizzle table exports via src/db/schema/index.ts.",
+      "parameterize": "Start point for any school or education product; domain-specific."
+    },
+    {
+      "id": "permission-filtered-app-shell",
+      "name": "Permission-filtered navigation and role-aware app shell",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/app/(app)/layout.tsx",
+        "src/components/layout/nav.ts",
+        "src/components/layout/shell.tsx"
+      ],
+      "summary": "NAV groups with a permission per item and PRD provenance, a server layout that filters links by can() so unusable links are never rendered, and an AppShell with sidebar, top bar, actor switcher and external surfaces. The dashboard branches on canReadField so teachers never trigger fee or risk queries.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Running three screens. Nav filtering is cosmetic; routes still need requirePermission and only the fees pages call it.",
+      "external": ["lucide-react"],
+      "interface": "NAV: NavGroup[], EXTERNAL_SURFACES, AppShell, server layout calling getSession and can.",
+      "parameterize": "Nav config, brand, actor switcher behind a demo flag."
+    },
+    {
+      "id": "claude-md-nonnegotiables-template",
+      "name": "CLAUDE.md non-negotiables and conventions template",
+      "category": "dev-process-agents",
+      "paths": [
+        "CLAUDE.md"
+      ],
+      "summary": "133-line agent protocol: stack line, numbered non-negotiables (integer money, derived balances, in-transaction audit, idempotency keys, dignity rules, AI drafts and humans decide, no hard deletes), layout map, data-access, UI and chart rules, testing priority order, conventional commits, pnpm verify gate, and an auto-managed Next.js agent-rules block.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by the repo; several claims are not backed by tests or files (tenancy fuzz, permission fuzz, audit append-only test, attention.ts), so a template should list only rules that are enforced.",
+      "external": [],
+      "interface": "Markdown document.",
+      "parameterize": "Replace domain rules; keep the shape and separate enforced rules from conventions."
+    },
+    {
+      "id": "prd-requirement-id-template",
+      "name": "PRD with requirement ids, acceptance criteria and honest status README",
+      "category": "dev-process-agents",
+      "paths": [
+        "PRD.md",
+        "README.md"
+      ],
+      "summary": "A 1,205-line PRD with ids by area (CP, AD, SIS, FEE, ATT, TT, EX, COM, HR, FIN, TR), priorities, acceptance criteria that become test names, non-goals, phased roadmap, risks and open questions, plus a README that tabulates built versus schema-only.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Every module comment cites a PRD id; tests are named from acceptance criteria.",
+      "external": [],
+      "interface": "Markdown documents.",
+      "parameterize": "Per-product content; consider splitting the single 107 KB file per module."
+    },
+    {
+      "id": "ui-primitives-token-driven",
+      "name": "Token-driven UI primitive set",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/index.tsx"
+      ],
+      "summary": "Card, Button variants and sizes, IconButton, Badge, StatusPill, Table parts, PageHeader, EmptyState, Field, Meter, Avatar, Note and others that use only token utilities (no raw colours). Not deeply reviewed in this platform lens.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by all three screens; no component tests. Experience lens owns the detail.",
+      "external": ["react", "clsx", "tailwind-merge"],
+      "interface": "Card, CardHeader, CardBody, CardFooter, Button, IconButton, Badge, StatusPill, TableWrap, Table, Th, Td, Tr, PageHeader, EmptyState, Field, FieldGrid, Meter, Avatar, Hint, Note, Divider.",
+      "parameterize": "Brand tokens only."
+    },
+    {
+      "id": "svg-chart-kit-a11y",
+      "name": "Hand-built accessible SVG chart kit",
+      "category": "ui-component",
+      "paths": [
+        "src/components/charts/index.tsx",
+        "src/components/charts/palette.ts"
+      ],
+      "summary": "ChartFrame with mandatory tableView, bar, column and line charts, Sparkline, StatTile, HeroFigure, Heatmap, Funnel, DistributionStrip; palette.ts is deliberately not a client module and provides seriesColor(i) (8 fixed slots), seqColor and STATUS_COLORS; formatters passed as string tokens across the RSC boundary. Not deeply reviewed in this platform lens.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Used by the dashboard and fees pages; rules documented in CLAUDE.md (table view, legend at 2+ series, no dual axis).",
+      "external": ["react"],
+      "interface": "ChartFrame, BarChart, ColumnChart, LineChart, Sparkline, StatTile, HeroFigure, Heatmap, Funnel, DistributionStrip; seriesColor, seqColor, STATUS_COLORS, ValueFormat tokens number|inr|inrCompact|percent|decimal.",
+      "parameterize": "Currency formats are hard-wired to INR tokens; hues validated only against this app's two surfaces."
+    },
+    {
+      "id": "design-tokens-light-dark",
+      "name": "CSS custom-property design tokens with light and dark themes",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/app/layout.tsx",
+        "postcss.config.mjs"
+      ],
+      "summary": "Tokens on :root and :root[data-theme='dark'] (surfaces, ink, lines, brand, status good/warning/serious/critical, series 1-8, 7-step sequential ramp, diverging, shadows, radii) aliased into Tailwind @theme as --color-*; a pre-paint script stamps data-theme from localStorage (sahayak-theme) or prefers-color-scheme; Indic-script-aware system font stack.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by the whole UI; visual lens owns the detail.",
+      "external": ["tailwindcss 4.3.3", "@tailwindcss/postcss"],
+      "interface": "CSS variables, @theme aliases, @custom-variant dark, .scroll-x utility.",
+      "parameterize": "Brand colours, storage key and app name."
+    }
+  ],
+  "lessons": [
+    "Hash ledger postings as an unordered set: the verifier reads postings back ordered by id, which need not match insertion order, so computeEventHash sorts postings canonically and canonical() sorts object keys so JSON round-trips never raise false tamper alarms (engine.ts, audit/index.ts).",
+    "Outstanding is debits minus credits; a credits-minus-debits sign error quietly marked every paid invoice overdue (ledger/seed.ts).",
+    "Measure collection realisation against what is due, not what is billed, or raising a future instalment makes every class look in arrears (collectionSummary, realisationByClass).",
+    "Scope invariant checks precisely: receivable_vs_invoices compares only charge.raised postings that carry an invoice id; folding in late fees and concessions reports false drift (invariants.ts).",
+    "Overpayment is a liability (ADVANCE_LIABILITY), not a negative receivable; concession is an explicit expense and bad debt a separate account.",
+    "Write the payment intent before redirecting the payer and make callback, webhook, settlement poll and watchdog converge on one ledger idempotency key per intent (gateway:intent.idempotencyKey), so a replayed webhook is a no-op.",
+    "Issue receipts from the ledger, not from the gateway response, so a receipting outage delays delivery but cannot lose the receipt.",
+    "Enforce policy inside the calculation, not in a UI toggle: computeLateFee returns exactly 0 while a hardship case is open; teacher views never select fee or risk columns, so there is nothing to leak.",
+    "Use a unique index as the concurrency backstop for sequence numbers (receipts, audit seq, ledger seq) so a race fails loudly, but add a retry or lock because the unique index alone does not retry.",
+    "PGlite takes an exclusive lock on its directory: tests need their own PGLITE_DIR and fileParallelism false so a test run never touches the seeded dev database.",
+    "Cache the database handle on globalThis outside production or Next HMR exhausts connections and PGlite instances.",
+    "Lazy-require each database driver so PGlite-only environments never resolve pg and vice versa, and list both in serverExternalPackages.",
+    "drizzle db.execute returns an array on PGlite and {rows} on pg; normalise once (rowsOf is copy-pasted in four files, a shared queryRows would remove it).",
+    "A bulk seed must reuse the real write path's pure parts: 30k PGlite round trips are too slow, 10k-row single inserts choke, so keep the hash chain in memory, reuse computeEventHash and recipes, chunk inserts (insertChunked, guard against values([])) and run the invariant checker afterwards.",
+    "Do not fabricate balances in seed data: raise real charges through real recipes and prove them with the invariant checker.",
+    "Irwin-Hall normal is the sum of 12 uniforms minus 6; summing six and dividing by three gives sigma about 0.14 and a hard range, silently collapsing the distribution (seed/context.ts).",
+    "Derive deterministic ids from SHA-256: a hand-rolled 64-bit hash collides on tens of thousands of near-identical seed strings (lib/id.ts).",
+    "Use Intl.NumberFormat en-IN for lakh/crore grouping instead of hand-rolling it.",
+    "Strip honorifics before building a greeting, or Mrs. Latha Venkatesh is greeted as Mrs. (greetingName).",
+    "React Server Component boundary: a function exported from a client module becomes an unusable client reference on the server, so palette helpers live in a non-client file and chart formatters are passed as string tokens.",
+    "Railway: use the Dockerfile builder and no Nixpacks build command; the runner image must keep tsx, drizzle-orm, pg and the drizzle folder because preDeployCommand runs inside it; preDeployCommand runs once per deploy not per replica; the build must not touch a database.",
+    "Railway networking: internal network needs no TLS flag, the public proxy needs DATABASE_SSL=require; without DATABASE_URL the app silently uses ephemeral PGlite and loses data on redeploy.",
+    "The health check must round-trip the database or a container that cannot reach Postgres gets routed traffic.",
+    "Denormalised columns are projections: invoices.status is re-derived by refreshInvoiceStatuses and a named invariant reports disagreement.",
+    "Anonymity should be structural: store only a hash of a claim token, day-precision timestamps and a coarse reporter kind.",
+    "Docs drift from code: CLAUDE.md and schema comments claim fuzz tests, an append-only audit test, a k-anonymity test and an attention.ts dispatcher that do not exist, so a template should list only enforced rules.",
+    "Next 16 has breaking changes versus training data: next dev writes an agent-rules block into CLAUDE.md telling readers to consult node_modules/next/dist/docs before coding; keep it committed."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in full: CLAUDE.md, README.md, DEPLOYMENT.md, PRD.md (1,205 lines), package.json, .env.example, .gitignore, railway.toml, Dockerfile, next.config.ts, drizzle.config.ts, vitest.config.mts, tsconfig.json, postcss.config.mjs, public/robots.txt, src/db/client.ts, migrate.ts, schema/_helpers.ts, index.ts, core.ts, fees.ts, comms.ts, compliance.ts, intelligence.ts, seed/index.ts, context.ts, src/server/session.ts, rbac/index.ts, audit/index.ts, students/queries.ts, ledger/engine.ts, payments.ts, invariants.ts, hardship.ts, queries.ts, engine.test.ts, src/lib (money, id, datetime, utils), src/test (fixtures, global-setup), app layouts, api routes (actor, health), components/layout/nav.ts. Read in part: schema/academics.ts, admissions.ts, safety.ts (table headers and selected tables), seed/core.ts (1-200, 556-626), ledger/seed.ts (1-120, 700-834), dashboard, fees and reconciliation pages, shell.tsx, ui/index.tsx and charts/index.tsx (exports and headers), charts/palette.ts, globals.css (tokens). Skipped: pnpm-lock.yaml (queried for versions only), generated drizzle migration SQL and snapshot (counted tables, indexes, FKs and triggers by grep), remaining component and page bodies (visual lens), git history (single commit). The git ls-files directory sweep was run and every listed directory (src/db/schema, src/server/ledger, src/app/(app), src/db/seed, src/components/{layout,charts,ui}, src/app/api, src/server/{students,rbac,audit}, src/lib, src/test, drizzle, root config) is covered or named above. No tools/, architecture/, docs/, .github/ or scripts/ directories and no AGENTS.md, gemini.md, findings.md, progress.md, task_plan.md, WORK_LOG.md or TODO.md exist. Nothing was executed: no install, typecheck, tests, build or seed (no node_modules; the repo is read-only). No committed secrets found; .env.example holds only a commented placeholder.",
+  "design": {
+    "palette": [
+      "light: canvas #f4f4f2, surface #ffffff, ink #101113, brand #1c5cab",
+      "dark: canvas #0e0f11, surface #17181b, ink #f4f5f6, brand #4d95ea",
+      "status: good #0ca30c, warning #fab219, serious #ec835a, critical #d03b3b",
+      "categorical series 1-8 in fixed slot order: #2a78d6, #eb6834, #1baf7a, #eda100, #e87ba4, #008300, #4a3aa7, #e34948",
+      "7-step sequential blue ramp seq-100 #cde2fb to seq-700 #0d366b"
+    ],
+    "fonts": [
+      "system sans stack with Noto Sans Indic fallbacks (Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Oriya)",
+      "mono: ui-monospace, SF Mono, Cascadia Mono, Roboto Mono, Menlo"
+    ],
+    "ui_libs": ["tailwindcss 4.3.3", "lucide-react 1.31.0", "clsx 2.1.1", "tailwind-merge 3.6.0", "hand-built SVG charts (no chart library)"],
+    "language": "TypeScript strict, React 19.2.8",
+    "dark_mode": "Selected tokens redefined under [data-theme='dark']; a pre-paint script sets data-theme from localStorage key sahayak-theme or prefers-color-scheme.",
+    "theming": "CSS custom properties on :root and [data-theme], aliased into Tailwind v4 @theme as --color-*; --radius-card 0.75rem, --radius-control 0.5rem; components use token utilities only."
+  }
+}

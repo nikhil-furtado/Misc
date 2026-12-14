@@ -1,4 +1,4 @@
-# storage-media  (22 modules in 11 repos)
+# storage-media  (24 modules in 13 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -101,6 +101,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Provider list; QA rubric; storage path.
 - evidence: Tests: test_codex_images, test_gemini_images, test_image_qa, test_media_rules, test_assets, test_picture_costs, test_higgsfield_visual_prompt, test_media_cleanup. Gotchas: silent auto-remake doubled real cost versus the UI figure; the Codex dependency relies on an unpinned installer; docstring-leve…
 
+## expenseflow / telegram-receipt-proxy  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Telegram file_id receipt storage and token-safe image proxy
+- paths: app.py, dashboard/index.html, bot/handlers/webapp_handler.py
+- summary: Stores only the Telegram photo file_id (no disk, no bucket) and serves images through GET /api/receipt/{file_id}, which downloads bytes with the bot and returns them so the bot token never reaches the browser; returns a fallback SVG on any failure and a dashboard modal previews them.
+- interface: GET /api/receipt/{file_id} -> image/jpeg or image/svg+xml fallback; photo[-1].file_id capture; viewReceipt/closeReceipt modal. app.py lines 450-475; dashboard lines 780-786, 1185-1195; webapp_handler.py lines 62-80.
+- external: python-telegram-bot get_file/download_to_memory, env: TELEGRAM_BOT_TOKEN
+- parameterise: Storage backend interface (Telegram, S3, R2); HMAC-signed short-lived URLs instead of an open route; content-type detection and PDF support; cache headers; size cap.
+- evidence: Author documented the token-leak bug and fix (findings.md lines 20-22; progress.md line 8); HEAD commit adds the fallback SVG; no tests; endpoint is unauthenticated.
+
 ## harness / image-analysis-toolkit  [experience]  reuse=3 maturity=4 coupling=low effort=S
 - name: Image analysis (OKLab palette, dhash, ThumbHash)
 - paths: shared/imageAnalysis.ts, shared/vendor/thumbhash.ts
@@ -190,6 +199,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env (unused): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET, AWS_REGION, python-multipart, boto3 (unused)
 - parameterise: StorageBackend interface (local, S3, R2) with key scheme; size and MIME allow-list; filename sanitising; short-lived signed download URLs; virus-scan hook.
 - evidence: Used in local dev; S3 mock rule documented; no tests.
+
+## edubuddy / document-vault-expiry-alerts  [platform]  reuse=4 maturity=1 coupling=low effort=M
+- name: Document vault with expiry alerts
+- paths: src/db/schema/core.ts, src/db/schema/compliance.ts
+- summary: documents(ownerType, ownerId, kind, storageKey, expiresOn, verifiedBy) and compliance_alerts(subjectType, subjectId, thresholdDays, ownerUserId, sentAt, acknowledgedAt) unique per threshold.
+- interface: tables documents, compliance_alerts.
+- external: object storage (not implemented)
+- parameterise: S3 or R2 adapter, scheduler, bigint size.
+- evidence: Schema only; no storage adapter and no alert scheduler. sizeBytes is a 32-bit integer.
 
 ## picasso / video-assembly-renderer  [platform]  reuse=2 maturity=2 coupling=high effort=L
 - name: Resumable video assembly with storyboard driver

@@ -1,4 +1,4 @@
-# jobs-queues-cron  (36 modules in 16 repos)
+# jobs-queues-cron  (39 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -182,6 +182,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace eventId with a generic subject id; kind vocabulary.
 - evidence: Suites test-follower-notify-once, test-follower-notify-scale, test-nudges (more: platform.md)
 
+## ecom / postgres-skip-locked-job-queue  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Postgres job queue with heartbeat, stale requeue and inline or standalone worker
+- paths: db.py:441-563, tasks.py, worker.py, app.py:57-73, Procfile
+- summary: scrape_jobs + scrape_job_events tables, claim_job via UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1), per-step heartbeat, requeue_stale_jobs(300 s) sweep every 60 s, one-job-at-a-time worker loop with graceful SIGTERM stop, runnable as inline daemon thread (INLINE_WORKER) or python worker.py.
+- interface: create_job, claim_job, get_job, heartbeat_job, finish_job, requeue_stale_jobs, add_job_event, get_job_events, prune_job_events; tasks.run_job, work_once, work_forever(stop_event); worker.py main
+- external: psycopg2, env: INLINE_WORKER, WORKER_POLL_SECONDS, DATABASE_URL
+- parameterise: Kind-to-handler registry (hard-coded urls/category today), concurrency, poll vs LISTEN/NOTIFY, stale threshold, priority and per-user fairness/caps, attempt counter and dead-letter state, jsonb payload and timestamptz columns, schedule prune_job_events
+- evidence: No tests. Mentioned lessons: restart mid-job leaves 'running' forever, memory bounded by serial execution. Risks: heartbeat only per URL (duplicate execution on long steps), no max attempts, unlimited enqueue per user.
+
+## expenseflow / scheduled-jobs-fastapi-lifespan  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: APScheduler interval jobs inside the FastAPI lifespan
+- paths: app.py
+- summary: AsyncIOScheduler created in the lifespan context manager with one interval job and a non-waiting shutdown.
+- interface: scheduler = AsyncIOScheduler(); scheduler.add_job(fn, 'interval', minutes=N, id=...); scheduler.start(); scheduler.shutdown(wait=False). app.py lines 29-51.
+- external: apscheduler==3.10.4, env: SHEETS_SYNC_INTERVAL_MINUTES
+- parameterise: Config-driven job registry (id, trigger, callable, enabled); misfire and coalesce settings; run-on-start; persistent job store; single-runner guard for multiple workers; last-run status endpoint.
+- evidence: Runs the production Sheets sync; no tests; interval is read once from the environment; first run only after one interval.
+
 ## content-machine / posting-clock-and-pause-gates  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Posting clock, persisted pause switches and go-live readiness
 - paths: tools/lib_gate.py, tools/lib_autonomy.py, tools/lib_golive.py, tools/api_golive.py, tools/api_server.py, dashboard/src/app/PublishingBanner.jsx
@@ -221,7 +239,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 ## vep / typed-event-bus  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Zod-typed event contracts with in-memory bus and SNS stub
 - paths: packages/events/src/bus.ts, packages/events/src/contracts.ts, packages/events/src/sqs.ts, packages/events/src/index.ts
-- summary: eventSchemas (zod, 14 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handlers inline. SqsSnsEventBus takes an injected SnsPublisher but subscribe() throws and nothing selects it (EVENT_BUS=sns is only mentioned in comments), so it is unexercised code.
+- summary: eventSchemas (zod, 13 topics) and BusEvent type, an EventBus port, and InMemoryEventBus that validates payloads and awaits handlers inline. SqsSnsEventBus takes an injected SnsPublisher but subscribe() throws and nothing selects it (EVENT_BUS=sns is only mentioned in comments), so it is unexercised code.
 - interface: EventBus { publish, subscribe }, InMemoryEventBus, eventSchemas, BusEvent
 - external: zod, @aws-sdk/client-sns (mentioned, not imported)
 - parameterise: Replace topic list; decide inline-await vs fire-and-forget semantics; implement a real durable bus before scaling out.
@@ -325,3 +343,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Job registry, cron expressions, overlap guard, failure alerts; use execFile/spawn with arg arrays.
 - evidence: Running in production on Railway; no overlap lock, no retries, restart re-runs jobs.
+
+## edubuddy / outbox-event-bus-schema  [platform]  reuse=4 maturity=1 coupling=low effort=M
+- name: Domain event outbox and signed webhook subscription tables
+- paths: src/db/schema/core.ts
+- summary: domain_events (type, payload, correlationId, occurredAt, deliveredAt, attempts) and webhook_subscriptions (url, eventTypes, secret, active) designed for transactional outbox and outbound webhooks. No publisher or dispatcher code exists.
+- interface: tables domain_events, webhook_subscriptions.
+- external: 
+- parameterise: Build publisher inside the business transaction, dispatcher with backoff and dead letter, HMAC signer, secret encryption.
+- evidence: Schema only; nothing reads or writes either table. webhook_subscriptions.secret is plain text.

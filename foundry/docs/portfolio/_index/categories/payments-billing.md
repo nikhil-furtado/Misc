@@ -1,4 +1,4 @@
-# payments-billing  (28 modules in 9 repos)
+# payments-billing  (36 modules in 11 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -119,6 +119,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Catalogue, tax model, currency, number format via sequence module.
 - evidence: Service-level tests in scratch; invoice numbers use Date.now() slices (collision risk); GST-specific tax model.
 
+## ecom / stripe-checkout-portal-webhooks  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Stripe Checkout, Billing Portal and webhook subscription sync
+- paths: billing.py:166-291, app.py:316-510, db.py:283-364
+- summary: Subscription and one-time credit-pack Checkout sessions with user_id/plan_id/kind metadata, portal sessions, signature-verified webhook handling checkout.session.completed, customer.subscription.created/updated/deleted, invoice.paid, invoice.payment_failed, mirrored into a subscriptions table with COALESCE-preserving upsert.
+- interface: create_subscription_checkout, create_checkout_session, create_portal_session, get_subscription, parse_webhook(payload, sig); routes /billing/subscribe, /billing/checkout, /billing/portal, /billing/webhook; db.upsert_subscription, set_subscription_status, get_subscription_by_stripe_id, active_plan_id
+- external: stripe>=15.0.0, env: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+- parameterise: Plan/pack catalogue, product display names, stored Stripe Price IDs instead of inline price_data (portal plan switching), status-to-entitlement mapping (past_due loses access immediately), success/cancel URLs, add event-id idempotency table and unique index
+- evidence: No tests or webhook fixtures. Deploy descriptors declare the Stripe env vars; code has fallback-to-metadata and invoice.paid usage-period logic recorded in comments. Risks: check-then-insert idempotency, no event ordering guard, Stripe API drift on current_period_* location.
+
+## ecom / quota-then-wallet-metering  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Atomic plan-quota-then-credit-wallet usage metering
+- paths: db.py:244-438, app.py:121-137, tasks.py:33-71
+- summary: consume_scrape draws from a per-period usage_monthly counter with INSERT ... ON CONFLICT DO UPDATE ... WHERE used < quota RETURNING, then falls back to a credits wallet UPDATE ... WHERE credits > 0 RETURNING plus a signed credit_transactions ledger; billing_state() exposes plan/quota/used/remaining/credits for UI and API.
+- interface: consume_scrape(user_id, quota) -> 'plan'/'credit'/None; add_credits(user_id, amount, description, stripe_session_id); get_credits; get_usage; reset_usage(user_id, period_start); billing_state(user_id); credit_transaction_exists(session_id)
+- external: psycopg2
+- parameterise: Metered unit and ledger descriptions, multiple meters, rollover/overage policy, admin adjustment actor, wrap meter + side effect in one transaction, per-unit idempotency keys
+- evidence: No tests. Atomicity and 'bill only for data received' are recorded design decisions in comments; admin stats comment records that plan-quota scrapes bypass the ledger. Risks: re-metering on job requeue, period-key split if subscription lacks period dates.
+
 ## isw / payments-gateway-hosted-checkout  [platform]  reuse=5 maturity=3 coupling=medium effort=L
 - name: Razorpay and Stripe hosted checkout with webhook as source of truth
 - paths: apps/web/lib/payments, apps/web/lib/services/order-payment.ts, apps/web/lib/services/ticket-holds.ts, apps/web/lib/services/invoice-lifecycle.ts, apps/web/lib/actions/payments-review.ts, apps/web/app/api/webhooks/payments, apps/web/app/api/internal/reconcile-payments, apps/club/src/lib/payment-gateways, apps/club/src/lib/services/club-checkout.ts, apps/web/e2e-gateway, packages/db/prisma/schema.prisma (Order, Payment, PaymentEvent)
@@ -127,6 +145,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: PAYMENTS_PROVIDER, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RAZORPAY_API_BASE_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_API_BASE_URL, CHECKOUT_ALLOWED_RETURN_ORIGINS
 - parameterise: Generic Order/Payment model with line items and capacity hooks; GST invoice rules moved out; one copy of the gateway clients shared by all apps; pluggable provider list.
 - evidence: payments-clients, payments-webhook, payments-recovery, payments-to-review, checkout, invoice-payment-race, registration-payment-status specs; mock gateway (apps/web/e2e-gateway/mock-gateway.ts) with orders-gateway and memberships-gateway specs; ADR 0011 (memberships verify payment with the gateway)…
+
+## ecom / plan-catalog-multicurrency-pricing  [platform]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Data-driven plan catalogue with USD/INR pricing and geo currency resolution
+- paths: billing.py:1-163, app.py:94-118, templates/pricing.html
+- summary: PLANS, CREDIT_PACKS and CURRENCIES in minor units, resolve_currency (override > session > CDN country header > Accept-Language) and plans_for_currency/packs_for_currency decorating display prices, per-month and per-scrape labels.
+- interface: PLANS, FREE_PLAN, CREDIT_PACKS, CURRENCIES, resolve_currency(country, override), money(minor, currency), get_plan, plan_quota, plan_has_api, plans_for_currency(currency, interval), packs_for_currency(currency); app.visitor_currency()
+- external: headers: CF-IPCountry, X-Vercel-IP-Country, X-Country-Code
+- parameterise: Plan ids, quotas, per-currency minor-unit prices, api_access flags, feature bullets, INR country set, annual multiplier (10x), metered unit name; load from config or DB
+- evidence: No tests. Author comment records the INR-for-India, USD-elsewhere decision and annual = 10x monthly. Marketing features (priority queue, history retention) are not enforced by code.
+
+## edubuddy / ledger-event-engine  [platform]  reuse=4 maturity=3 coupling=medium effort=L
+- name: Event-sourced double-entry ledger engine
+- paths: src/server/ledger/engine.ts, src/db/schema/fees.ts, src/server/ledger/engine.test.ts
+- summary: postEvent is the single writer of an append-only ledger: one transaction does an idempotency lookup, asserts debits equal credits, assigns a per-tenant seq, chains a SHA-256 hash to the previous event and writes an audit row. Balances are always derived by SQL aggregates; recipes build balanced postings per event type.
+- interface: postEvent(input, tx?) -> {id, seq, hash, deduplicated}; recipes.{charge,payment,paymentReversal,concession,lateFee,lateFeeWaiver,refund,writeOff,settlement,rteClaimRaised,rteClaimReceived}; computeEventHash; familyBalance, studentBalance, balanceByHead, collectionSummary; UnbalancedPostingError, ReasonRequiredError; LEDGER_ACCOUNTS (13 accounts); tables ledger_events (UNIQUE school_id+idempotency…
+- external: drizzle-orm, node:crypto, DATABASE_URL (via db client)
+- parameterise: Chart of accounts and event-type enum into a per-app registry; rename schoolId/academicYearId to tenantId/periodId; make family/student/invoice/fee-head dimensions a typed extension; REASON_REQUIRED as config. Fix before reuse: chain head is read without a lock and there is no retry on a unique violation; hash omits dimensions, payload, actor and reason.
+- evidence: 5 engine tests (unbalanced rejection, derived balance, advance liability, idempotent replay, reason required), seed raises about 10,900 events through it and then runs the invariant checker. Not executed by this survey. Only recipes charge, payment, concession and lateFee are used anywhere; the oth…
+
+## edubuddy / money-paise-kit  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Integer-paise money arithmetic and INR formatting
+- paths: src/lib/money.ts
+- summary: Paise type and helpers: toPaise, toRupees, formatINR via Intl en-IN (lakh/crore grouping), formatINRCompact (L, Cr, lowercase k), parseRupeeInput, exact splitPaise and allocateProportionally (largest remainder), applyBasisPoints, percent conversions.
+- interface: Paise, toPaise, toRupees, formatINR(paise,{precise}), formatINRCompact, formatCount, parseRupeeInput, splitPaise, allocateProportionally, applyBasisPoints, percentToBp, bpToPercent.
+- external: Intl.NumberFormat (full ICU)
+- parameterise: Currency, locale and compact scale table (INR lakh/crore versus K/M/B). Gotchas: Paise is a plain number alias, toPaise multiplies a float, compact format mixes lowercase k with L and Cr.
+- evidence: 2 tests (splitPaise and allocateProportionally sum exactly); used everywhere in the ledger and UI.
 
 ## evntx / payout-orchestration-maker-checker  [platform]  reuse=3 maturity=4 coupling=high effort=L
 - name: Vendor payout batches with maker-checker, bank files and provider orchestration
@@ -191,6 +236,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace booking-specific metadata and post-booking plan with the new app's order model; keep triage, retry, seat-hold and budget parts.
 - evidence: Tests: payments-stripe-event, payments-raw-body, payments-serialization-retry, payments-quote-limit, payments-code-budget, payments-discount-*, payments-seat-hold, payments-clash, payments-wiring (source tripwire). Open MEDIUM: guest webhook should take lockPropertyStays.
 
+## edubuddy / late-fee-engine  [platform]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Late-fee calculator with grace, cap and hardship suppression
+- paths: src/server/ledger/hardship.ts, src/db/schema/fees.ts
+- summary: Pure computeLateFee supports flat, per_day, percent (basis points) and slab modes with grace days and a cap, returns a human explanation, and returns exactly 0 while a hardship case is open; applyLateFees posts idempotent per-invoice-per-day events.
+- interface: computeLateFee({rule, outstandingPaise, dueOn, asOf, hasOpenHardshipCase, isExemptHead}) -> {amountPaise, daysOverdue, explanation, suppressedByHardship}; applyLateFees({schoolId, academicYearId, asOf, actor}); table late_fee_rules.
+- external: 
+- parameterise: Rename the hardship pause to a generic dunning-pause predicate; tenant vocabulary; fix per_day cumulative double charge.
+- evidence: 3 pure-function tests (accrual after grace, hardship stops accrual, cap). applyLateFees is untested; verified by reading that in per_day mode it posts the cumulative amount each day without netting earlier late fees, so daily runs over-charge.
+
 ## web-design / woocommerce-ajax-minicart-waitlist  [platform]  reuse=3 maturity=3 coupling=high effort=M
 - name: WooCommerce AJAX mini-cart and waitlist
 - paths: websites/brev-theme/functions.php, websites/brev-theme/woocommerce/, websites/brev-theme/js/
@@ -199,6 +253,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: WooCommerce, Astra, WP nonces
 - parameterise: Currency, country list, storage (custom table or CPT).
 - evidence: Theme in use; waitlist stored in one autoloaded option that grows unbounded; admin notice if Astra/WooCommerce missing.
+
+## edubuddy / payment-intent-safety-net  [platform]  reuse=4 maturity=2 coupling=high effort=L
+- name: Payment intent, confirmation, receipt and watchdog flow
+- paths: src/server/ledger/payments.ts, src/db/schema/fees.ts
+- summary: Payment intent persisted before redirect with a precomputed allocation plan; callback, webhook, settlement and watchdog all converge on one ledger idempotency key per intent; receipt is issued from the ledger with a 60 s SLA that raises a sev1 reconciliation exception on breach; injected gateway-query watchdog polls stale intents.
+- interface: planAllocation, initiatePayment, confirmPayment, issueReceipt, runWatchdog(schoolId, queryGateway, now), ingestWebhook, refreshInvoiceStatuses; RECEIPT_SLA_MS, WATCHDOG_THRESHOLD_MS = 60000; tables payment_intents, payments, receipts, gateway_webhooks.
+- external: payment gateway (not implemented), channel dispatcher (not implemented)
+- parameterise: Replace family/invoice/fee-head/school vocabulary; inject a GatewayAdapter {createOrder, verifyWebhook, fetchStatus}; make SLA, thresholds and receipt format config; wrap confirmPayment in one transaction or document the self-heal; replace hard-coded deliveredChannels with a real dispatcher result. Known bugs: planAllocation stamps every line with the lowest-priority fee head and head_priority so…
+- evidence: 3 tests (webhook replayed 5x yields 1 payment and 1 receipt; three confirmation paths yield one payment; receipt SLA and number format). Watchdog, planAllocation and concurrency are untested. No gateway client, no webhook route, no signature verification exist.
 
 ## getfit / mandate-health-headroom  [platform]  reuse=2 maturity=4 coupling=high effort=L
 - name: Mandate health, headroom and forecast (UPI autopay / eNACH rules as data)
@@ -210,13 +273,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: src/modules/mandate has 5 test files and 49 cases.
 
 ## gmblr / exact-money-settlement-kelly  [platform]  reuse=2 maturity=4 coupling=medium effort=M
-- name: Exact integer-paise money math: settlement, fractional Kelly, paper trial
-- paths: engine/betting.py, engine/tests/test_betting.py, src/domain.ts (totalReturn, fromDecimalPrice, decimalOdds, matchingChance), src/domain.test.ts
-- summary: Money is integer paise, odds are fractions.Fraction profit per unit stake, every return floors to paise; settle(bet, outcome) handles win and place, dead heats, deductions and voids; fractional_stake applies quarter-Kelly, 2% selection cap, 5% race cap, committed exposure and a user cap and names the binding limit (BANKROLL_UNKNOWN raises); paper_trial reports drawdown, price-movement stress and evidence floors (200 bets, 30 meetings). The TypeScript side mirrors totalReturn with BigInt and a 10-digit parse limit so Python and the UI agree. Staking advice is disabled and betting.py is not wir…
-- interface: parse_fractional, settle, kelly_fraction, fractional_stake, paper_trial, max_drawdown; totalReturn(paise, 'a/b').
-- external: none
-- parameterise: Lift the integer-minor-unit and Fraction conventions into a money library for billing apps; drop betting rules.
-- evidence: 35 tests in test_betting.py and 11 in domain.test.ts, enumerated payoffs; not used with real money.
+- name: Exact-paise settlement, fractional odds parsing and capped Kelly staking (Python and TS parity)
+- paths: engine/betting.py, engine/tests/test_betting.py, src/domain.ts, src/domain.test.ts
+- summary: Money as integer paise and odds as Fraction/BigInt, returns floored to paise identically in Python and TypeScript, dead-heat and deduction settlement, unknown terms blocking settlement, isolated fractional Kelly with caps, paper-trial reporting with drawdown, price stress and a meeting-block interval, and evidence floors.
+- interface: parse_fractional, decimal_price, breakeven_probability, Bet, Outcome, settle(bet, outcome), kelly_fraction, fractional_stake, paper_trial(bets, stress, repetitions, seed); TS totalReturn(paise, text)
+- external: stdlib fractions, TypeScript BigInt
+- parameterise: Extract the integer-minor-units + floor-rounding + parity-test pattern for any billing or ledger module; drop betting specifics.
+- evidence: 35 + 11 tests including a PRD worked example; never connected to real money, advice disabled.
 
 ## clinicos / billing-rules-presets  [platform]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Per-tenant billing rules
@@ -226,6 +289,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Rule schema for discount, tax, rounding, terms.
 - evidence: Shares an endpoint with Razorpay secrets; no tests.
+
+## edubuddy / reconciliation-exception-queue  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Settlement reconciliation tables, exception queue and read models
+- paths: src/db/schema/fees.ts, src/server/ledger/queries.ts, src/app/(app)/fees/reconciliation/page.tsx
+- summary: settlement_batches, settlement_rows (match method enum) and reconciliation_exceptions (8 kinds, sev1-3) with read models for auto-match rate, receipt SLA percentiles, ageing, realisation and channel mix, plus a reconciliation screen. There is no ingestion or matching engine.
+- interface: reconciliationStatus, receiptSlaStats (percentile_disc p50/p95/p99), agingBuckets, collectionByHead, collectionCurve, realisationByClass, recentPayments, paymentChannelMix, familiesWithDues, latestInvariantRun.
+- external: 
+- parameterise: Build the file ingester and auto-matcher; tenant-scope webhook counts.
+- evidence: Populated only by the seed with fabricated rows and a narrative exception; reconciliationStatus webhook counts are not tenant-scoped. No tests. Treat as a UI and schema spec.
 
 ## evntx / bank-file-template-dsl  [platform]  reuse=2 maturity=3 coupling=medium effort=M
 - name: Bank bulk-payment file generator with a template DSL and golden files

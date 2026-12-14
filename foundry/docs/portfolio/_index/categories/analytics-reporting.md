@@ -1,6 +1,15 @@
-# analytics-reporting  (50 modules in 16 repos)
+# analytics-reporting  (69 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
+
+## edubuddy / stat-tile-and-hero-figure  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: StatTile (KPI card) and HeroFigure (one number per view)
+- paths: src/components/charts/index.tsx
+- summary: StatTile: label (12px ink-3), value (26px/600, -0.02em), optional delta with triangle glyph coloured by (direction x upIsGood) so a rising withdrawal rate is bad, optional deltaPeriod, sparkline trend and hint; tone good/warning/critical recolours the value with -ink tokens. HeroFigure: uppercase label, 48px/600/1.05 value with -0.03em tracking, caption; documented rule of exactly one per screen.
+- interface: StatTile({label, value: string, delta?, deltaPeriod?, upIsGood?, trend?, hint?, tone?, className?}); HeroFigure({label, value, caption?, tone?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Constrain caption width (max-w-prose, min-w-0) so the stat grid cannot be crushed; accept a delta formatter/unit; widen tone to the shared Tone type; add loading skeleton and link variant.
+- evidence: StatTile and HeroFigure appear on all three pages in both themes (screenshots exp-01..04). Defects: HeroFigure's long caption squeezes the sibling StatTile grid on /fees at 1440 (tiles overlap, exp-03); delta prints a bare number with toFixed(1) and no unit; tone does not support 'serious'.
 
 ## evntx / readout-instruments  [experience]  reuse=5 maturity=4 coupling=low effort=M
 - name: Readouts, meters and micro-charts
@@ -83,6 +92,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: 
 - evidence: Charts are checked by axe; tokens are shared with the print rules.
 
+## gmblr / definition-list-facts-and-metric-grid  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Definition-list facts and metric grid
+- paths: src/styles.css:1280-1299, src/styles.css:1377-1397, src/research.css:631-646, src/research.css:820-838, src/research.css:899-944, src/ResearchView.tsx:837-908
+- summary: dl-based key/value presentation in four densities: .facts (rows with hairlines, bold right-aligned dd), .payoff (large 1.8rem amounts, tabular), .research-quote-result (two-column label/value), .research-scorecard dl (auto-fit minmax(150px,1fr) grid; uppercase 0.75rem letter-spaced dt, 1.375rem 800 dd with small caption). Evidence dl collapses to one column at <=700px.
+- interface: dl.facts, dl.payoff, dl.research-scorecard, dl.research-evidence
+- external: 
+- parameterise: Create <StatGrid items/> and <KeyValueList/>; add trend/delta slot and a Skeleton state.
+- evidence: Semantic dl/dt/dd throughout; numbers use tabular-nums.
+
 ## harness / confidence-gauge-sparkline  [experience]  reuse=4 maturity=4 coupling=medium effort=S
 - name: Segmented gauge, progress bar, sparkline, factor bars
 - paths: src/components/ui/Gauge.tsx, src/components/ui/Charts.tsx, tests/pages/theme-css.test.ts
@@ -146,14 +164,14 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Measurement ID, URL list from sitemap, poll timeout (about 60s).
 - evidence: Used after the placeholder-ID incident; URL list still lists .html paths after clean-URL migration.
 
-## gmblr / grouped-forecast-evaluation-calibration  [platform]  reuse=3 maturity=5 coupling=low effort=S
-- name: Grouped probabilistic-forecast evaluation, calibration and clustered bootstrap
-- paths: engine/evaluation.py, engine/calibration.py, engine/tests/test_evaluation.py, engine/tests/test_calibration.py
-- summary: Pure standard-library. evaluate(): race-weighted log loss and Brier, skill versus a uniform-within-group baseline, top-choice strike rate, coverage; compare_by_meeting(): paired percentile bootstrap that resamples whole meetings (blocks) with a fixed seed (default 2,000 repetitions, seed 42) and reports absolute and relative improvement with 95% interval; by_segment(); coverage(eligible, scored, excluded) so nothing is dropped silently; validate_cutoff() leakage check. calibration: temperature scaling on a disjoint period, equal-mass reliability bins, expected calibration error, exact five-te…
-- interface: ForecastResult(race_id, meeting_id, probabilities, winner); evaluate, meeting_block_bootstrap, compare_by_meeting, by_segment, coverage, validate_cutoff; fit_temperature, reliability, brier_decomposition.
-- external: none (stdlib: math, random, dataclasses)
-- parameterise: Rename race/meeting to group/cluster, allow non-winner-take-all outcomes, vectorise with numpy if large.
-- evidence: 30 evaluation tests and 17 calibration tests with enumerated examples; numbers re-run and reproduced exactly by independent reviewers (backtest note); used on a real 538-race corpus.
+## edubuddy / chart-line-area  [experience]  reuse=5 maturity=3 coupling=low effort=M
+- name: LineChart (line/area with crosshair and shared tooltip)
+- paths: src/components/charts/index.tsx
+- summary: Multi-series SVG line chart: 2px round-joined strokes, optional single-series area fill at 10% opacity, dashed series, 4px end markers with a 2px surface ring, hover crosshair with per-series dots, a shared tooltip list, x labels every ceil(n/8), y nice ticks with yZero default, one-axis only (no dual axis by design).
+- interface: LineChart({categories, series: {name, values, color?, dashed?}[], formatAs?, height?, title?, subtitle?, area?, yZero?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Guard empty series with an empty state; add touch/keyboard crosshair (arrow keys), responsive width, time-axis support, threshold line and annotation slots.
+- evidence: Used on /dashboard and /fees ('Daily collection'). Both render an empty plot in the live run because collectionCurve filters on DB now() while the seed sits in Aug 2026, and the empty case emits an invalid SVG path (Chromium console error 'Expected moveto path command'). Tooltip is mouse-only (onMo…
 
 ## planet-group / kpi-stat-tile  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: KPI / stat tile
@@ -163,6 +181,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Add trend delta, loading skeleton, tabular-nums, tint prop instead of nth-child and inline background; fix orphan wrap (7th tile on its own row).
 - evidence: Seen on every list page and all dashboard screens.
+
+## vep / stat-tile-sparkline-meter  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: StatTile, Sparkline, Meter and dataviz constants
+- paths: apps/web/src/components/viz.tsx
+- summary: StatTile (label, display-face value, optional CountUp, delta good/bad, hint, icon, 12-point sparkline with history in grey and current segment + 8px ring end marker); Meter (role=meter, aria-valuenow, 2px track); VIZ constants (series #2a78d6, status good/warning/serious/critical). Rules in header: single series, 2px lines, text never in series colour, table fallback.
+- interface: <StatTile label value delta deltaGood trend hint icon count suffix>; <Sparkline points>; <Meter value label>; VIZ
+- external: lucide-react, motion.tsx CountUp
+- parameterise: Pull series/status colours from tokens (3 different blues are hard-coded today); add aria-label to sparkline; drive from a chart palette module.
+- evidence: Used on admin and maestro dashboards; colour constants inconsistent (#2a78d6 vs token #1f6ac4).
 
 ## clinicos / linear-regression-forecasting  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Linear regression forecasting
@@ -218,6 +245,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: The metric column set and per-network ladders; the NULL-vs-0 rule itself is fully generic.
 - evidence: Tests: test_metrics_sync, test_metrics_meta, test_metrics_x, test_metrics_youtube, test_metrics_watch, test_analytics_not_reported, test_analytics_periods, test_analytics_csv_import. Gotchas: invented zeros (int(r.get(k) or 0)) were a real defect; best-times built-in windows are a labelled prior, n…
 
+## edubuddy / chart-frame-table-fallback  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: ChartFrame (figure, legend rule, accessible table view)
+- paths: src/components/charts/index.tsx
+- summary: Wrapper every chart renders inside: <figure>/<figcaption> with h3 title, subtitle, optional action and a 'Chart'/'Table' toggle (aria-expanded/aria-controls) that swaps the SVG for a real <table> built from a required tableView {columns, rows}. Legend is rendered only when legend.length >= 2 (one series is named by its title). Also holds the ValueFormat resolver (number, inr, inrCompact, percent, decimal) so Server Components pass a token, not a function.
+- interface: ChartFrame({title?, subtitle?, legend?, tableView, children, className?, action?}); formatter(kind: ValueFormat).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Render the toggle always; add an empty/loading state slot; replace the INR-specific formatter with an injected format registry keyed by token; add download-CSV action from tableView.
+- evidence: Used by BarChart, LineChart and directly by the 'Realisation by class' bars on /fees; the toggle is the documented relief for light hues below 3:1. Bug: the toggle only renders when title or action is passed, despite tableView being 'required'. Formatter imports formatINR from lib/money (India-spec…
+
+## edubuddy / chart-bar-horizontal  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: BarChart (horizontal ranked bars)
+- paths: src/components/charts/index.tsx
+- summary: Hand-built SVG horizontal bars on a 640-wide viewBox: row height 30, bar max 24px, 4px radius at the data end only (square baseline), label column (default 148px, truncated at 22 chars), value label to the right, optional per-datum colour and meta in the <title> tooltip, single-hue `tone` or slot colours.
+- interface: BarChart({data: ChartDatum[], formatAs?, height?, title?, subtitle?, labelWidth?, tone?, max?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Measure container width (ResizeObserver) instead of fixed 640 viewBox so type stays 12px; add keyboard focus per bar; support stacked/negative values.
+- evidence: Used twice on /fees (ageing buckets with a sequential severity ramp, fee heads). Verified at 390px: viewBox scaling shrinks the 12px labels to about 5.2px effective. Zero-value rows still render a label and an axis-less '₹0'.
+
 ## evntx / reporting-registers-exports  [platform]  reuse=3 maturity=4 coupling=high effort=L
 - name: Reporting registers with filters, scoped access, GST registers and async export
 - paths: packages/core/src/reporting, apps/web/src/server/routers/reporting.ts, apps/web/src/server/reporting.ts, apps/web/src/lib/reporting.ts
@@ -236,14 +281,41 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Outcome definitions and thresholds.
 - evidence: Tests for cohort, outcomes and run (which exercises attribution); there is no attribution.test.ts.
 
+## gmblr / grouped-forecast-evaluation-calibration  [platform]  reuse=3 maturity=4 coupling=low effort=S
+- name: Grouped probabilistic-forecast scoring, meeting-block bootstrap and temperature calibration
+- paths: engine/evaluation.py, engine/calibration.py, engine/tests/test_evaluation.py, engine/tests/test_calibration.py
+- summary: Race-weighted log loss and Brier with skill against a uniform baseline, a seeded paired meeting-block percentile bootstrap, per-segment reports, coverage accounting that forces scored + excluded = eligible, cutoff validation, golden-section temperature scaling, equal-mass reliability bins, ECE and the exact Murphy decomposition.
+- interface: evaluate(rows), compare_by_meeting(a, b, repetitions=2000, seed=42), meeting_block_bootstrap(blocks), by_segment(rows, key), coverage(eligible, scored, excluded), validate_cutoff(...), fit_temperature(scored_races), reliability(rows, bins)
+- external: stdlib only
+- parameterise: Rename ForecastResult/meeting to generic (group, block) fields; keep seeds and the 'do not report zero loss' guards; useful for any grouped prediction or A/B comparison with clustered errors.
+- evidence: 30 + 17 unit tests; used in the API scorecard and evidence endpoints and in a 392-race walk-forward; independent reviewers re-ran numbers and reproduced them.
+
 ## gmblr / walk-forward-prospective-evidence-pipeline  [platform]  reuse=3 maturity=4 coupling=high effort=L
-- name: Walk-forward evaluation, prospective forecast archive and evidence-gate endpoint
-- paths: scripts/evaluate_model.py, scripts/publish_forecasts.py, scripts/race_day.py, api/app.py (_scorecard, _evidence, EVIDENCE_FLOORS, /meetings/{id}/scorecard, /venues/{venue}/evidence), docs/runbooks/prospective-forecasts.md, docs/research/walk-forward-evaluation.md, docs/research/model-candidates-backtest.md
-- summary: A method, not just code: chronological train/dev/holdout, first 20 days train only, each day predicted by a model fitted on earlier days and calibrated on earlier out-of-sample predictions, paired meeting-block bootstrap versus uniform and versus the closing market, segment and sensitivity analyses, Benter log-linear pool with the market and a retrospective value-bet ledger; adoption rule written before the holdout look (Holm); publisher refuses any race whose time has passed, history on or after the meeting day, too little history or a non-converged fit, and forecasts are immutable; /venues/…
-- interface: python scripts/evaluate_model.py HISTORY_DIR [--closing-odds DIR] [--out report.json]; python scripts/publish_forecasts.py --history DIR --meeting FILE --api URL; GET /venues/{venue}/evidence?model&baseline&max_gap_minutes.
-- external: none beyond stdlib; engine/*
-- parameterise: Abstract the domain into an entity/event/forecast triple, keep the leakage guards, pre-registration and gate wording; make floors and bar configuration.
-- evidence: test_evaluate_model.py (14), test_publish_forecasts.py (17), test_evidence.py (7), test_race_day.py (14); independent reviewers re-ran backtest numbers; research harness code lives outside the repository so the 8-method study is not reproducible from it.
+- name: Walk-forward evaluation, immutable prospective forecasts and evidence-gate report
+- paths: scripts/evaluate_model.py, scripts/publish_forecasts.py, api/app.py, api/tests/test_evaluate_model.py, api/tests/test_publish_forecasts.py, api/tests/test_evidence.py, docs/runbooks/prospective-forecasts.md, docs/research/*.md
+- summary: A pipeline that fits only on earlier days, calibrates on earlier out-of-sample predictions, scores against uniform and a closing market with paired block bootstrap, publishes immutable forecasts before each race, and exposes /meetings/{id}/scorecard and /venues/{venue}/evidence whose gate status (insufficient_evidence, criteria_met_pending_review, criteria_not_met) restates pre-registered floors without enabling advice.
+- interface: python scripts/evaluate_model.py HISTORY_DIR [--closing-odds DIR] --out report.json; python scripts/publish_forecasts.py --history DIR --meeting FILE --api URL; GET /meetings/{id}/scorecard; GET /venues/{venue}/evidence?model=&baseline=&max_gap_minutes=
+- external: stdlib engine, env: OPERATOR_TOKEN
+- parameterise: Extract the 'pre-registered gate + prospective archive + paired block bootstrap' pattern for any model-claims product (fraud, ranking, forecasting); keep model, baseline, window and floors as config.
+- evidence: 14 + 17 + 7 tests; results reproducible from a documented command; 76-day corpus; independent backtest of eight methods with a pre-registered adoption rule; rehearsed on 73 days, not yet live.
+
+## gmblr / probability-meter-and-natural-frequency  [experience]  reuse=3 maturity=4 coupling=medium effort=S
+- name: Big-number chance display with meter and natural-frequency copy
+- paths: src/styles.css:610-650, src/App.tsx:782-809, src/research.ts:509-512, src/ResearchView.tsx:1562-1598
+- summary: Hero stat: 2.85rem/750 percentage with a smaller % glyph, a 5px aria-hidden bar underneath, and a sentence in natural frequency ('Even at 28 in 100, this horse would lose more often than it wins.'). On the desk each chance is a percent plus 'N in 100 to win' (inHundred(), '<1 in 100' floor) so low-numeracy readers have a second cue.
+- interface: inHundred(p) -> string; .chance, .chance-scale
+- external: 
+- parameterise: Generalise as <Stat value unit caption bar/>; centralise the percent/natural-frequency formatter.
+- evidence: PRD: 'Explain probability through natural frequencies when the user requests it'; participant-study task T2 (loss and no guarantee) tests the resulting understanding, but no session has been run.
+
+## gmblr / evidence-first-claims-panels  [experience]  reuse=4 maturity=3 coupling=high effort=M
+- name: Evidence-first claims panels (caution before numbers)
+- paths: src/ResearchView.tsx:773-908, src/research.css:899-1005, src/copy.ts:16-19, src/App.tsx:1585-1687
+- summary: Panel pattern where plain-language limits come first ('A few races say very little. Do not read this as a track record.'), the headline finding is bold, and detailed numbers/meters/provenance appear only under 'Show evidence'. Gate rows (numbered circles + status text) list what is ready, simulated and unproven.
+- interface: <EvidencePanel/>, <ScorecardPanel/>, .gate-row
+- external: 
+- parameterise: Generic <ClaimPanel caution finding details provenance/> for any app that reports model or metric performance.
+- evidence: Strings asserted in verify-research.mjs and tests; also shown on the demo 'Model & data' screen.
 
 ## isw / saved-views-exports-digests  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Saved views, CSV export and scheduled email digests
@@ -308,6 +380,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Fold TrendChart into svg-chart-kit before reuse.
 - evidence: 
 
+## gmblr / threshold-progress-meters  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Progress-toward-threshold meters
+- paths: src/research.css:965-1001, src/ResearchView.tsx:773-833, src/research.ts:1250-1296
+- summary: Native <progress value max> with an aria-label ('Races: 12 of 500'), 8px high, accent-color cobalt, followed by tabular figures and 'of 500, met' text; used to show how far an evidence record is toward its release floors (500 races, 30 meeting days). No JS chart library anywhere in the repo.
+- interface: <progress> + <dl.research-record-meters>
+- external: 
+- parameterise: Generalise to <Meter label value max/>; add danger/ok colour tokens and compact variant.
+- evidence: Rendered in Show-evidence mode; verified by desk browser suite.
+
 ## isw / impact-metric-grid-print  [experience]  reuse=3 maturity=3 coupling=high effort=M
 - name: Impact metric grid, publish banner and print layout
 - paths: apps/web/components/impact/metric-grid.tsx, apps/web/components/impact/publish-banner.tsx, apps/web/app/impact/editions/[id]/print/page.tsx, apps/web/app/impact/season/[id]/print/page.tsx, apps/web/app/impact/sponsors/[organisationId]/print/page.tsx
@@ -344,6 +425,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Metric definitions and thresholds; use as the set-based pattern reference.
 - evidence: dashboards.test.ts and performance.test.ts budgets
 
+## vep / heatmap-matrix-chart  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Single-hue magnitude heatmap with hatched no-data
+- paths: apps/web/src/components/viz.tsx
+- summary: Table-based matrix (students x units): alpha ramp 0.14 + v*0.86 of --viz-series via color-mix, 2px surface gaps, hatched cell for not-assessed, weak (<40%) cells print their number, title tooltips, legend that wraps, rows fade in with capped delay, scope=row/col headers.
+- interface: <MasteryHeatmap units rows={{name, values:(number/null)[]}[]}>
+- external: avatar.tsx
+- parameterise: Rename to Heatmap(rowLabels, colLabels, values, format); make scroll container focusable (axe scrollable-region-focusable).
+- evidence: Rendered in my screenshot 04; accessibility by table semantics; no tests.
+
 ## web-design / wp-mu-plugin-ga4-injector  [platform]  reuse=3 maturity=3 coupling=medium effort=S
 - name: WordPress MU-plugin GA4 injector over SSH
 - paths: tools/deploy_analytics.py, architecture/analytics_seo_sop.md, architecture/wordpress_integration_sop.md
@@ -352,6 +442,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: ssh, scp, sshpass (optional), wp-cli.phar, SSH_KEY_PATH, SSH_PASSWORD
 - parameterise: Plugin slug and option name (investtoday-branded), key-based SSH with pinned host keys, quote web_root, check exit status.
 - evidence: Used for 3 Hostinger sites via /api/deploy-analytics(-bulk); StrictHostKeyChecking=no, password on command line, final wp-cli status ignored.
+
+## edubuddy / chart-column-grouped-stacked  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: ColumnChart (grouped or stacked columns)
+- paths: src/components/charts/index.tsx
+- summary: Vertical columns with y-axis nice ticks (niceMax/axisTicks), grouped or stacked, 24px max bar, 2px surface gap between stacked segments, cap-only rounding, legend when >= 2 series, table view.
+- interface: ColumnChart({categories, series: {name, values, color?}[], formatAs?, height?, title?, subtitle?, stacked?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Clean the stacking maths, add negative values and per-segment labels, responsive width.
+- evidence: Not used by any page. Stacked branch has dead assignments (stackTop = y - (si > 0 ? 0 : 0)); Math.max(...spread) will throw on very large arrays; rounded cap applies only to the last series even if its value is zero.
+
+## edubuddy / chart-sparkline  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Sparkline
+- paths: src/components/charts/index.tsx
+- summary: 96x28 axis-less trend line with 2px stroke at 75% opacity and an end dot ringed in surface colour; renders an empty svg for fewer than 2 points.
+- interface: Sparkline({values, width?, height?, color?, showEnd?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Add aria-label summarising min/max/last, area variant, colour by delta direction.
+- evidence: Only reachable through StatTile's `trend` prop; no page passes trend, so it has never rendered in the app.
+
+## edubuddy / chart-funnel  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Funnel (ordinal stages with drop-off)
+- paths: src/components/charts/index.tsx
+- summary: Ordered stage bars using the ordinal sequential ramp (starts one step in so the lightest stage stays visible), shows conversion % from the previous stage (critical-ink when below 40%) and an explicit 'N did not advance from <stage>' line because the drop is the insight.
+- interface: Funnel({stages: {label, value}[], title?, subtitle?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Inject number formatter and warning threshold; add click-through per stage.
+- evidence: Unused by any page (built for the admissions pipeline). Uses toLocaleString('en-IN') directly instead of formatCount; the 40% threshold is hard-coded.
 
 ## evntx / finance-charts  [experience]  reuse=2 maturity=4 coupling=high effort=M
 - name: Finance charts (ageing, cashflow, pipeline, funnel)
@@ -363,13 +480,13 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: 522 lines; reports pages.
 
 ## gmblr / conditional-logit-fitter  [platform]  reuse=2 maturity=4 coupling=low effort=S
-- name: Conditional logit (Bolton-Chapman) fitter by ridge Newton
+- name: Ridge-regularised conditional logit by Newton-Raphson (stdlib)
 - paths: engine/model.py, engine/tests/test_model.py
-- summary: RaceObservation(features, winner) lists; fit_conditional_logit by ridge-regularised Newton-Raphson with Cholesky solve, asymptotic standard errors and a converged flag (a fit with converged=False must not be published); predict/utilities/log_likelihood; strict validation of dimensions and observations. Stdlib only so it runs anywhere. Gotcha: O(n d^2) pure Python, fine for hundreds of races not millions.
-- interface: fit_conditional_logit(observations, ridge, ...) -> Fit(weights, log_likelihood, standard_errors, converged); predict(weights, features).
-- external: none
-- parameterise: Generic choice-model naming; optional numpy backend; add regularisation path selection by inner walk-forward.
-- evidence: 20 tests in test_model.py; powers the published research model cl-asof-1 on 538 races.
+- summary: fit_conditional_logit() maximises the ridge-penalised multinomial/conditional logit likelihood over groups by damped Newton with Cholesky solves and step-halving, reports convergence, gradient norm and asymptotic standard errors, and never raises on non-convergence (callers must refuse to publish).
+- interface: RaceObservation(features, winner); fit_conditional_logit(races, ridge=0, max_iterations=200, tolerance=1e-9) -> Fit; predict(weights, features); log_likelihood(...)
+- external: stdlib only
+- parameterise: Rename to generic choice-set observations; worth keeping as a no-numpy fallback; otherwise use statsmodels/scikit-learn.
+- evidence: 20 unit tests; fitted in the walk-forward over 76 race days.
 
 ## planet-group / gsc-service-account-sync  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Google Search Console sync via hand-rolled service-account JWT
@@ -397,6 +514,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Data-driven chart component with accessible labels and tooltips.
 - evidence: Chart is a hard-coded SVG path that overshoots the right edge; speed and telemetry are derived from response time.
+
+## edubuddy / chart-heatmap  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Heatmap (sequential grid with gap marker)
+- paths: src/components/charts/index.tsx
+- summary: 30px cells, 2px inset gap (not a stroke), rx 3, sequential ramp from normalised 0..1 values, optional gapThreshold that overlays a visible marker so 'gap' is not signalled by pale colour alone, row labels truncated at 20 chars, column labels clipped to 4 chars, table view.
+- interface: Heatmap({rows, columns, values: number[][], formatAs?, title?, subtitle?, rowLabelWidth?, gapThreshold?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Make cell size responsive, add a colour legend, remove the 4-char clip, accept row/column header formatters.
+- evidence: Unused by any page (planned for competency mastery and attendance patterns). Column label truncation to 4 chars would break Indic-script and long labels; fixed pixel width does not scale to phones.
+
+## edubuddy / chart-distribution-strip  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: DistributionStrip (percentile box with budget line)
+- paths: src/components/charts/index.tsx
+- summary: Single-row distribution: p10-p90 whisker, p25-p75 box at 22% opacity, median tick, optional dashed critical budget line with label, and a p10/median/p90 caption row that turns critical when the median exceeds budget. Designed so leadership sees shape, never individuals.
+- interface: DistributionStrip({values, formatAs?, budget?, title?, subtitle?}).
+- external: react ^19.2.8, tailwindcss ^4.3.3, clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Generalise labels (currently 'budget'), accept units and thresholds array.
+- evidence: Unused by any page; encodes PRD 10.11 (workload meter, budget < 8 min/day) and uses utils.percentile.
+
+## expenseflow / expense-reports-and-csv-export  [platform]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Server summary stats plus client-side grouped reports and CSV export
+- paths: tools/expense_crud.py, app.py, dashboard/index.html
+- summary: get_summary_stats does one grouped count query and two sums; the browser groups loaded rows by category, employee, month and status into pure-CSS bar charts and exports CSV or prints.
+- interface: GET /api/summary; groupBy, groupByEmployee, groupByMonth, groupByStatus, renderBars, exportCSV. expense_crud.py lines 125-140; app.py lines 511-515; dashboard lines 789-849, 1276-1384.
+- external: sqlite3
+- parameterise: Server-side aggregation with date filters; chart component; server CSV endpoint with RFC 4180 quoting and formula-injection guard.
+- evidence: Live dashboard; no tests; reports use only the 500 loaded rows while KPI cards are server totals; CSV quotes only one column and does not neutralise formulas.
 
 ## isw / explainable-learning  [platform]  reuse=2 maturity=3 coupling=high effort=M
 - name: Explainable learning from the app's own data (default off)
@@ -433,6 +577,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: recharts ^2.15.0
 - parameterise: Needs a chart theme (series palette, axis, tooltip) before it is reusable.
 - evidence: No shared chart theme, palette or axis components exist.
+
+## vep / answer-routing-ladder-chart  [experience]  reuse=2 maturity=2 coupling=high effort=S
+- name: Horizontal ladder bar chart of routing tiers (L0-L5)
+- paths: apps/web/src/app/page.tsx
+- summary: Ordered list of five rungs with label gutter, track bar whose width encodes share, colour stepping from teal (cheap/instant) to red to maroon to slate (rare/premium), inside/outside labels, speed column.
+- interface: const LADDER: {layer,name,speed,share,width,fill,ink,inside}[]
+- external: 
+- parameterise: Generic <TierLadder tiers> with value 0-1; widths are hard-coded percentages not data.
+- evidence: Static marketing figure; widths are not computed from data.
+
+## cc / analytics-kpi-rollup-and-reports  [platform]  reuse=3 maturity=1 coupling=high effort=M
+- name: Agency analytics rollup and client reports
+- paths: agencyos/src/app/api/analytics/route.ts, agencyos/src/app/(dashboard)/analytics/page.tsx, agencyos/src/app/(dashboard)/reports/page.tsx, agencyos/src/app/(dashboard)/dashboard/page.tsx
+- summary: One endpoint aggregates clients, retainers, campaigns and tasks into revenue, deliverables, engagement, per-client performance (health good/excellent/at_risk) and per-platform metrics; the analytics page renders agency vs client views; reports page generates/shares client report documents; the dashboard computes live stats (active clients, open tasks, month progress) from three APIs.
+- interface: GET /api/analytics -> {revenue, clients, deliverables, engagement, campaigns, tasks, clientPerformance[], platformMetrics[]}
+- external: @prisma/client
+- parameterise: Real period filtering (timeRange state is ignored), snapshot tables for trends, no random numbers, auth + role gate, cache
+- evidence: Mixed: real sums from DB plus fabricated values (see gotchas); reports are mock data
+
+## edubuddy / explainable-scores-and-benchmarks  [platform]  reuse=3 maturity=1 coupling=medium effort=M
+- name: Explainable score tables and k-anonymous benchmark cohorts
+- paths: src/db/schema/intelligence.ts
+- summary: ScoreFactor{key,label,contribution,direction,evidence} with factors summing to the score, modelVersion and horizon on every score, actualOutcome for calibration, six-pillar operating_scores, benchmark cohorts guarded by k >= 20 and recorded Laplace noise epsilon, and tracked interventions.
+- interface: tables retention_scores, default_risk_scores, operating_scores, benchmark_contributions, benchmark_cohorts, interventions; ScoreFactor type.
+- external: 
+- parameterise: Replace school-specific pillars; implement scorers and the k-anonymity writer.
+- evidence: Schema only. The claimed computation-time k-anonymity enforcement and its test do not exist.
 
 ## clinicos / practice-health-index-autofix  [platform]  reuse=2 maturity=1 coupling=high effort=M
 - name: Practice health index and auto-fix actions

@@ -2,47 +2,50 @@
 
 | technology | repos | which |
 |---|---|---|
-| react | 11 | clinicos, cohost, content-machine, evntx, getfit, gmblr, harness, nitksaa, picasso, stridez, tcktng |
-| tailwind css | 10 | clinicos, cohost, evntx, getfit, isw, nitksaa, picasso, stridez, tcktng, web-design |
-| lucide-react | 10 | clinicos, cohost, content-machine, evntx, gmblr, harness, isw, nitksaa, picasso, tcktng |
-| next.js | 10 | cohost, evntx, getfit, isw, nitksaa, picasso, planet-group, stridez, tcktng, vep |
-| typescript | 8 | cohost, evntx, harness, isw, nitksaa, picasso, stridez, tcktng |
-| vitest | 7 | evntx, getfit, gmblr, nitksaa, picasso, stridez, vep |
-| zod | 6 | getfit, harness, isw, nitksaa, picasso, stridez |
-| python | 5 | content-machine, gmblr, legalflow, picasso, web-design |
-| eslint | 4 | clinicos, cohost, picasso, stridez |
+| tailwind css | 14 | cc, clinicos, cohost, dd, edubuddy, evntx, getfit, isw, nitksaa, picasso, stridez, tcktng, vep, web-design |
+| next.js | 12 | cc, cohost, edubuddy, evntx, getfit, isw, nitksaa, picasso, planet-group, stridez, tcktng, vep |
+| react | 12 | clinicos, cohost, content-machine, edubuddy, evntx, getfit, gmblr, harness, nitksaa, picasso, stridez, tcktng |
+| lucide-react | 12 | clinicos, cohost, content-machine, edubuddy, evntx, gmblr, harness, isw, nitksaa, picasso, tcktng, vep |
+| typescript | 10 | cohost, edubuddy, evntx, gmblr, harness, isw, nitksaa, picasso, stridez, tcktng |
+| vitest | 8 | edubuddy, evntx, getfit, gmblr, nitksaa, picasso, stridez, vep |
+| zod | 7 | edubuddy, getfit, harness, isw, nitksaa, picasso, stridez |
+| eslint | 5 | cc, clinicos, cohost, picasso, stridez |
+| python | 5 | content-machine, expenseflow, legalflow, picasso, web-design |
+| vite | 4 | clinicos, content-machine, gmblr, harness |
 | framer-motion | 4 | clinicos, cohost, isw, picasso |
 | recharts | 4 | clinicos, content-machine, evntx, isw |
 | tailwind | 4 | cohost, evntx, isw, web-design |
+| pnpm | 4 | edubuddy, evntx, isw, vep |
 | postgresql | 4 | evntx, isw, nitksaa, picasso |
-| node >= | 4 | gmblr, harness, picasso, planet-group |
-| vite | 3 | clinicos, content-machine, harness |
+| next-auth | 3 | cc, cohost, isw |
+| prisma | 3 | cc, cohost, tcktng |
 | @tanstack/react-query | 3 | clinicos, content-machine, stridez |
-| pnpm | 3 | evntx, isw, vep |
+| playwright-core | 3 | cohost, edubuddy, evntx |
+| drizzle-orm | 3 | edubuddy, getfit, vep |
+| drizzle orm | 3 | edubuddy, picasso, stridez |
 | docker (node | 3 | evntx, nitksaa, vep |
 | zustand | 3 | evntx, picasso, stridez |
 | @sentry/nextjs | 3 | getfit, isw, nitksaa |
+| node >= | 3 | harness, picasso, planet-group |
 | playwright | 3 | harness, isw, picasso |
 | react-router-dom | 2 | clinicos, content-machine |
 | date-fns | 2 | clinicos, content-machine |
-| prisma | 2 | cohost, tcktng |
-| next-auth | 2 | cohost, isw |
-| playwright-core | 2 | cohost, evntx |
 | cmdk | 2 | content-machine, picasso |
 | sonner | 2 | content-machine, picasso |
 | plain css custom properties (no tailwind, no css-in-js) | 2 | content-machine, harness |
+| tsx | 2 | edubuddy, tcktng |
+| clsx | 2 | edubuddy, stridez |
 | bullmq | 2 | evntx, isw |
 | aws sdk | 2 | evntx, nitksaa |
 | typescript strict | 2 | evntx, getfit |
 | @tanstack/react-table | 2 | evntx, isw |
 | next-themes | 2 | evntx, picasso |
-| drizzle-orm | 2 | getfit, vep |
 | pdf-lib | 2 | getfit, vep |
 | motion | 2 | getfit, tcktng |
+| @playwright/test | 2 | gmblr, stridez |
 | express | 2 | harness, web-design |
 | marked | 2 | harness, planet-group |
 | pg-boss | 2 | nitksaa, picasso |
-| drizzle orm | 2 | picasso, stridez |
 | class-variance-authority | 2 | picasso, stridez |
 | astro | 2 | planet-group, web-design |
 | node | 2 | tcktng, web-design |
@@ -56,6 +59,10 @@
 | deploy: systemd units (assetbot.service, assetbot-cleanup.service, assetbot-cleanup.timer) on a linux vps, workingdirectory /root/assetbot, venv at .venv, xvfb-run wrapper; no docker, no ci, no cloud platform config | 1 | assetbot |
 | layout: flat single-package repo ( | 1 | assetbot |
 | companion read-only variant 'oc' (/home/user/nikhil-furtado/oc) | 1 | assetbot |
+| vercel (agencyos/vercel.json: framework nextjs, region bom | 1 | cc |
+| root starter: express | 1 | cc |
+| root tooling: jest | 1 | cc |
+| absent: queue or cron runner, payments library, ai sdk, email or whatsapp sdk, object storage, error tracking, ci config, next middleware | 1 | cc |
 | node (backend engines >= | 1 | clinicos |
 | postgresql via raw pg | 1 | clinicos |
 | auth: bcryptjs | 1 | clinicos |
@@ -101,6 +108,34 @@
 | dompurify | 1 | content-machine |
 | inter | 1 | content-machine |
 | fastapi + sqlite backend (tools/) | 1 | content-machine |
+| static html + css + vanilla es | 1 | dd |
+| uncut sans variable + roboto self-hosted woff | 1 | dd |
+| lucide icons and heroicons-style outline svgs (inline) | 1 | dd |
+| vercel static hosting (vercel.json: cleanurls, rewrites, font cache headers) | 1 | dd |
+| reconstructed from a next.js + headless wordpress site (admin.designdemocracy.in uploads, _next/static/media paths, next/font class names) | 1 | dd |
+| language: python (runtime.txt python | 1 | ecom |
+| web: flask>= | 1 | ecom |
+| wsgi: gunicorn[gevent]>= | 1 | ecom |
+| database: postgresql via psycopg | 1 | ecom |
+| auth: werkzeug password hashes + flask signed cookie session; api keys sha | 1 | ecom |
+| payments: stripe>= | 1 | ecom |
+| email: resend rest api through requests>= | 1 | ecom |
+| queue: none external; postgres table scrape_jobs with for update skip locked, optional inline worker thread or python worker.py | 1 | ecom |
+| scraping: requests, beautifulsoup | 1 | ecom |
+| search: googlesearch-python>= | 1 | ecom |
+| sheets: gspread>= | 1 | ecom |
+| config: python-dotenv>= | 1 | ecom |
+| no ai sdks, no cache/redis, no error tracker, no ci, all dependencies unpinned (>=) with no lockfile | 1 | ecom |
+| tests: stdlib unittest, one file (tests/test_deployment_dependencies.py, passes) | 1 | ecom |
+| deploy: render (render.yaml web service + free postgres) and railway (railway.toml dockerfile builder, healthcheckpath /login, on_failure restart x | 1 | ecom |
+| layout: flat single app | 1 | ecom |
+| next | 1 | edubuddy |
+| tailwindcss | 1 | edubuddy |
+| pg | 1 | edubuddy |
+| railway deploy via dockerfile builder (railway.toml, predeploycommand migrate) | 1 | edubuddy |
+| single package, not a monorepo; no auth library, payment sdk, queue, ai sdk, logger, error tracker, rate limiter, ci or working linter | 1 | edubuddy |
+| hand-built svg charts (no chart library) | 1 | edubuddy |
+| intl en-in, asia/kolkata (no i | 1 | edubuddy |
 | trpc | 1 | evntx |
 | otplib | 1 | evntx |
 | sentry | 1 | evntx |
@@ -110,45 +145,10 @@
 | @dnd-kit/core | 1 | evntx |
 | @simplewebauthn/browser | 1 | evntx |
 | archivo variable + ibm plex mono via next/font/local | 1 | evntx |
-| runtime store is an in-process in-memory scopeddatabase on globalthis seeded at boot; no database connection at runtime (database_url is read only by drizzle-kit) | 1 | getfit |
-| @simplewebauthn/server | 1 | getfit |
-| whatsapp and sms delivery through two operator-supplied https gateways (url + bearer token env vars); no sdk | 1 | getfit |
-| railway graphql | 1 | getfit |
-| clsx + tailwind-merge | 1 | getfit |
-| @phosphor-icons/react | 1 | getfit |
-| playwright + axe-core | 1 | getfit |
-| fastapi | 1 | gmblr |
-| sqlalchemy | 1 | gmblr |
-| postgresql (railway | 1 | gmblr |
-| railway (dockerfile builder, healthchecks, private networking, railway cli) and github actions | 1 | gmblr |
-| optional, not installed by default: laya | 1 | gmblr |
-| absent from the code: queue/worker framework, redis, object storage, auth library, payment library, llm sdk, error tracker, metrics | 1 | gmblr |
-| esbuild | 1 | harness |
-| pixi.js | 1 | harness |
-| electron | 1 | harness |
-| node-pty | 1 | harness |
-| tesseract.js | 1 | harness |
-| pptxgenjs | 1 | harness |
-| @resvg/resvg-wasm | 1 | harness |
-| fontkit | 1 | harness |
-| @xterm/xterm | 1 | harness |
-| node:test run through tsx --test | 1 | harness |
-| prettier | 1 | harness |
-| about | 1 | harness |
-| github actions (ci.yml, windows-installer.yml, macos-installer.yml) | 1 | harness |
-| @fontsource-variable inter/space-grotesk/jetbrains-mono + @fontsource silkscreen | 1 | harness |
-| node:test via tsx (about | 1 | harness |
-| @anthropic-ai/sdk | 1 | isw |
-| resend (fetch), razorpay and stripe (fetch, no sdk), whatsapp cloud api, exotel/twilio, cloudflare r | 1 | isw |
-| playwright-core headless chromium for pdfs | 1 | isw |
-| railway (web, club, worker, site, postgres, redis) + github actions (never ran) | 1 | isw |
-| pnpm monorepo (isw-os | 1 | isw |
-| radix ui primitives + class-variance-authority | 1 | isw |
-| react-hook-form | 1 | isw |
-| next/font/google (ibm plex sans, bricolage grotesque), next/og imageresponse | 1 | isw |
-| playwright + @axe-core/playwright | 1 | isw |
-| fastapi + uvicorn[standard], pydantic | 1 | legalflow |
-| sqlalchemy declarative_base; sqlite dev (sqlite:///./legal_flow.db), postgresql prod via psycopg | 1 | legalflow |
-| python-jose[cryptography] jwt hs | 1 | legalflow |
-| pytelegrambotapi (telebot) + raw urllib telegram bot api; webhook route and long-polling script | 1 | legalflow |
-| gspread + oauth | 1 | legalflow |
+| fastapi | 1 | expenseflow |
+| uvicorn[standard] | 1 | expenseflow |
+| python-telegram-bot[webhooks] | 1 | expenseflow |
+| sqlite via stdlib sqlite | 1 | expenseflow |
+| apscheduler | 1 | expenseflow |
+| gspread | 1 | expenseflow |
+| python-dotenv | 1 | expenseflow |

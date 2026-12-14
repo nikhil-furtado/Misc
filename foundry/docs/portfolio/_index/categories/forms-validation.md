@@ -1,4 +1,4 @@
-# forms-validation  (54 modules in 14 repos)
+# forms-validation  (62 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -37,6 +37,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: react-hook-form, @hookform/resolvers, zod 4
 - parameterise: None for the kit; schemas are app-specific.
 - evidence: Used by most forms; login forms bypass FormMessage (inconsistency); web/lib/schemas.ts holds 482 lines of zod schemas.
+
+## gmblr / large-target-form-field  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Large-target form field (label, 56px input/select, 16px minimum font)
+- paths: src/styles.css:1300-1340, src/styles.css:1359-1376, src/styles.css:1144-1160, src/App.tsx:1263-1359, src/App.tsx:1416-1446, src/research.css:532-560, src/research.css:622-630, src/research.css:716-724
+- summary: Label-above-control pattern: 56px-tall inputs and selects, font-size max(1rem,16px) so iOS never zooms, 22px checkbox with accent-color, preset amount chips (auto-fit grid, 54px, selected state), aria-invalid plus aria-describedby to a help/reason line, type=number with onWheel blur, inputMode and autocapitalize/autocorrect/spellcheck switched per field.
+- interface: .field > input/select; .field-help; .amount-presets button.selected; .confirm-row
+- external: 
+- parameterise: Wrap in <Field label help error/>; token the border colour (demo uses #cdd5c5 at 1.5:1; use --control-border #767f78); add error icon + text.
+- evidence: scripts/verify-browser.mjs MEASURE flags text under 12px, inputs under 16px, overflow, wrong lang and advice vocabulary on every viewport; the 44px target assertion (lines 301-305) runs only for non-desktop viewports (390 and 320).
+
+## gmblr / blocked-action-with-stated-reason  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Disabled-with-reason action pattern
+- paths: src/App.tsx:407-426, src/App.tsx:1323-1359, src/App.tsx:1451-1498, src/styles.css:74-78, src/styles.css:1319-1322, src/styles.css:1354-1358
+- summary: A primary button that cannot act stays focusable (aria-disabled, never the disabled attribute), is tied by aria-describedby to a visible sentence that says exactly why and what to do next (e.g. 'Tick the box above to confirm you checked the sample details.'), and the click handler no-ops. The same sentence is the error colour when the state is blocking (#8b3a1c).
+- interface: reason string -> <p id> + aria-describedby + aria-disabled
+- external: 
+- parameterise: Extract <ReasonButton reason={string/null}/>; supply a ruleset hook that returns the first failing reason in priority order (as quoteReason does).
+- evidence: Pattern appears on quote and plan screens; PRD requires 'Unsupported planning is disabled with a reason'; exercised by browser suite section 2.
 
 ## harness / typed-api-contract-and-client  [platform]  reuse=4 maturity=5 coupling=medium effort=M
 - name: Typed route table shared by server and client with zod validation
@@ -237,22 +255,22 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - evidence: 
 
 ## gmblr / strict-input-models-and-reason-codes  [platform]  reuse=4 maturity=4 coupling=medium effort=S
-- name: Strict Pydantic input base, validators and stable reason-code contract
-- paths: api/app.py (StrictInput, HorseInput, RunnerInput, RaceInput, EventInput, ForecastInput, BookInput, ResultInput, validation_error handler)
-- summary: StrictInput base: extra='forbid', str_strip_whitespace, a field_validator('*') that converts every aware datetime to UTC; AwareDatetime required; floats with allow_inf_nan=False; Annotated length/pattern limits on every string and list (max_length on ids 150, urls 1000, lists 100); ISO-date-only before-validator (lax parsing reads numbers as Unix time); unique-list validators; cross-field model_validators (identity needs a citation, timings belong to placed runners, competition-ranking check); timezone validated through ZoneInfo. Custom 422 handler returns only type/loc/msg because echoing in…
-- interface: class StrictInput(BaseModel); per-endpoint input classes; exception_handler(RequestValidationError); reason codes returned as {"detail": "CODE"} or {"detail": [{type, loc, msg}]}.
-- external: pydantic 2.13.5, fastapi RequestValidationError
-- parameterise: Keep StrictInput, the 422 handler and the code convention; replace the racing field models; publish the reason-code list as a shared enum used by both API and front end.
-- evidence: Exercised by test_api.py (non-finite probabilities and blank limitations rejected, partial forecast rejected), test_horse_identity.py (17), test_books_results.py (8), test_non_runners.py, test_result_timings.py, test_runner_details.py. No standalone unit tests of StrictInput itself.
+- name: Strict Pydantic input base, UTC normalisation and reason-code error contract
+- paths: api/app.py, api/tests/test_api.py, api/tests/test_horse_identity.py
+- summary: A StrictInput base (extra=forbid, str_strip_whitespace, every datetime converted to UTC, AwareDatetime only, allow_inf_nan=False, explicit Annotated bounds, YYYY-MM-DD-only date validator, cross-field model validators) feeds routes that answer conflicts with stable SCREAMING_SNAKE reason codes; the 422 handler strips the input echo.
+- interface: class StrictInput(BaseModel); Field(min_length, max_length, ge, le, pattern); @field_validator; @model_validator(mode='after'); HTTPException(409, 'REASON_CODE')
+- external: pydantic==2.13.5, fastapi==0.141.1
+- parameterise: Extract StrictInput, the UTC validator, the 422 handler and the reason-code convention to a shared package; keep per-entity models in the app.
+- evidence: Used by every operator write; validators exercised by 17 horse-identity tests, 14 API tests and importer tests; NaN-echo and chunked-body bugs fixed with tests.
 
 ## gmblr / strict-response-parsers  [platform]  reuse=4 maturity=4 coupling=medium effort=S
-- name: Strict runtime parsers for API responses (fail closed)
-- paths: src/research.ts (object, string, integer, date, array, unique, parsePlaces, parseForecast, parseResult, parseBoard, parseScorecard, parseEvidence, parseHistory, parseMeetings), src/research.test.ts
-- summary: Hand-written, dependency-free validators that turn unknown JSON into typed objects and throw on anything malformed: dates must carry a timezone, ids must be unique, versions positive safe integers, counts consistent (races_run + races_cancelled <= races), a payload with advice_enabled !== false is rejected, place marginals must dominate win chances and sum to the paid places else they are shown as unavailable rather than trusted, optional fields degrade to null (older services). The desk hides probabilities on connection loss and refuses data for the wrong meeting or venue ('Wrong meeting'). …
-- interface: parseBoard(unknown): Board, parseMeetings, parseHistory, parseEvidence, parseScorecard; helper primitives object/string/integer/date/array/unique.
-- external: none (plain TypeScript)
-- parameterise: Lift the primitives into a small library (or swap for zod/valibot) and generate parsers from the Pydantic OpenAPI schema; keep the fail-closed policy and the version/advice-flag guard.
-- evidence: src/research.test.ts (61 tests) covers parsers, picker, history, evidence lines; verify-research.mjs integration. No fuzz tests.
+- name: Hand-written runtime parsers for API payloads (fail loudly on drift)
+- paths: src/research.ts, src/research.test.ts
+- summary: Zero-dependency runtime validators narrow unknown JSON into typed structures and throw on any contract drift (advice_enabled !== false, duplicate ids, more races run than declared, unknown timezone, wrong meeting or venue), so the UI never renders an unvalidated payload.
+- interface: parseBoard(value): Board; parseMeetings; parseHistory; parseScorecard; parseEvidence; helpers object/string/integer/date/array/unique
+- external: TypeScript ^6.0.2 only
+- parameterise: Keep the helper set and replace entity parsers; consider zod or valibot but keep the 'throw on unsupported advice policy' guard idea; generate parsers from the OpenAPI schema.
+- evidence: 61 Vitest cases in research.test.ts; verify-research.mjs drives the real API through the parsers.
 
 ## harness / nl-date-and-recurrence-parser  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: Natural-language date, time and recurrence parser
@@ -416,6 +434,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Question and scoring config in JSON.
 - evidence: Live page backed by seeded shala data.
 
+## vep / form-field-kit  [experience]  reuse=5 maturity=2 coupling=low effort=M
+- name: Field, SelectField, SearchBox and useForm
+- paths: apps/web/src/components/erp-kit.tsx
+- summary: Label-wrapped inputs with uppercase 11px label, optional leading icon, hint line, min-h-10 rounded-xl border line-strong, focus border-brand + ring-brand/15; SelectField (native select); SearchBox (type=search, aria-label, 'N shown' counter); useForm generic string-state helper (values,set,reset).
+- interface: <Field label icon hint ...input>; <SelectField label icon>; <SearchBox value onChange placeholder count>; useForm(initial) => {values,set(key),reset,setValues}
+- external: lucide-react
+- parameterise: Add error prop with aria-invalid + aria-describedby, required marker, textarea/checkbox/radio/switch fields, schema validation (zod) and per-field async state.
+- evidence: No aria-invalid/aria-describedby anywhere in the repo; writes fail silently because fetch helpers return null (AdmissionsPanel resets the form even when the request failed).
+
 ## getfit / stepper-wizard  [experience]  reuse=3 maturity=3 coupling=high effort=M
 - name: Multi-step enrolment wizard pattern
 - paths: src/components/members/EnrolmentWizard.tsx
@@ -433,6 +460,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Replace the taxonomy and gate list with props.
 - evidence: Used in the review workspace; no component tests.
+
+## cc / multi-step-wizard-form  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Multi-step onboarding wizard form
+- paths: agencyos/src/app/(dashboard)/clients/new/page.tsx
+- summary: 6-step wizard (Basic Info, Services, Business, Content, Contacts, Commercial): step tabs with completed state, per-step canProceed() gate, array fields with add/remove (competitors, USPs, goals, do-not-post), repeatable contacts with a single primary toggle, service/platform multi-select chips.
+- interface: steps[]; formData state; canProceed(step) switch; addToList/removeFromList(field,value); contact add/update/remove/setPrimary
+- external: lucide-react, next/navigation
+- parameterise: Declarative step schema (fields, validators via zod) driving render + gating; persisted draft; inline field errors; async submit with API call
+- evidence: UI only; draft state is local
+
+## expenseflow / telegram-miniapp-form-intake  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Telegram Mini App form intake with photo follow-up
+- paths: webapp/index.html, bot/handlers/webapp_handler.py, bot/handlers/submit_handler.py
+- summary: Single-file Mini App form that posts JSON through tg.sendData, a bot handler that validates and creates the record, then a conversational step that waits for a photo or /skip before notifying the approver.
+- interface: webapp: tg.ready, tg.expand, tg.sendData(JSON {date, category, narration, amount, people_present}); bot: handle_webapp_data, handle_photo, skip_photo, /submit with ReplyKeyboardMarkup WebAppInfo. webapp/index.html lines 185-238; webapp_handler.py lines 13-97; submit_handler.py lines 17-47.
+- external: telegram.org/js/telegram-web-app.js, python-telegram-bot, env: WEBAPP_URL (must be https)
+- parameterise: Shared field schema for form and validator; categories from settings; optional attachment step; durable draft state instead of user_data; notify immediately and attach the photo later; server-side range, date and length validation.
+- evidence: Used by the live flow; no tests; server validation accepts nan, inf and negative amounts and an uncaught TypeError for non-string amounts; abandoned flows leave un-notified rows.
 
 ## harness / command-bar-intent-editor  [experience]  reuse=2 maturity=4 coupling=high effort=L
 - name: Command bar with field-coloured intent segments
@@ -487,3 +532,30 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Storage key prefix, endpoint, real backend (serverless or Foundry CRM), auth, error surfacing.
 - evidence: Pattern is flawed: on Vercel no /api/leads exists so leads never reach the owner while the UI claims success; contact form submits nowhere; admin has no auth; no tests.
+
+## dd / newsletter-signup-form  [experience]  reuse=4 maturity=1 coupling=low effort=S
+- name: Newsletter signup (inline field + submit, fake success state)
+- paths: index.html:122 (form in 'STAY UPDATED'), app.js:299-317
+- summary: Single-row form h-53px, 1px black border, email input (12px uppercase placeholder 'NAME@EMAIL.COM' #9F9E9E, autocomplete=email, outline-none) and 93x43 charcoal SUBMIT button; handler: empty input triggers alert('Please enter a valid email address.'), otherwise the button text becomes 'SUBSCRIBED plus a check-mark glyph' on #2e7d32, input cleared and disabled. A min-h-20 status div under the form is empty.
+- interface: Hook: button text === 'SUBMIT' (text-matching)
+- external: 
+- parameterise: EmailCaptureForm({action, onSuccess}) with label, validation message region (aria-live), disabled-while-pending, API integration.
+- evidence: No network call, no validation beyond non-empty, uses blocking alert(); never attached anyway (init aborted by the carousel exception). Probed: after click button text stays SUBMIT and the browser performs a native GET submit.
+
+## edubuddy / custom-fields-eav  [platform]  reuse=4 maturity=1 coupling=low effort=M
+- name: Custom field definitions and values with per-role visibility
+- paths: src/db/schema/core.ts
+- summary: custom_field_defs(entity, key, type, options, required, visibleToRoles) and custom_field_values(defId, entityId, value text) unique per def and entity.
+- interface: tables custom_field_defs, custom_field_values.
+- external: 
+- parameterise: Typed value columns or jsonb, validation layer, tie visibility to RBAC.
+- evidence: Schema only. Values are untyped text, no filter index, role visibility is separate from RBAC field classes.
+
+## edubuddy / config-driven-compliance-schema  [platform]  reuse=3 maturity=1 coupling=medium effort=L
+- name: Versioned compliance rule schemas with fix-naming export errors
+- paths: src/db/schema/compliance.ts
+- summary: compliance_schemas.fields[] (key, required, type, pattern, maxLength, enum, sourcePath), compliance_exports with row-level errors naming the fix, readiness snapshots with countdown, inspection templates and runs, and compliance_alerts at 90/60/30/7 days unique per subject and threshold.
+- interface: tables compliance_schemas, compliance_exports, apaar_records, compliance_readiness, compliance_alerts, inspection_templates, inspection_runs.
+- external: 
+- parameterise: Replace APAAR/UDISE specifics with a generic regulated-export model.
+- evidence: Schema only; no validator. Pattern is validation rules as data for any regulated export.

@@ -6,6 +6,10 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 - `.env.example`: two real-looking Telegram supergroup chat IDs in a comment (identifiers, not credentials; do not copy into Foundry templates); no token, key or password present
 - `assetbot.py`: one real-looking Telegram supergroup chat ID in a comment on line 26 (identifier, not a credential)
 
+## cc (platform)
+- `agencyos/src/lib/auth.ts`: hard-coded fallback Auth.js signing secret literal (line 21, a publicly guessable demo value used when AUTH_SECRET and NEXTAUTH_SECRET are unset); not a live credential but makes session JWTs forgeable if the env is missing
+- `agencyos/src/app/api/debug/route.ts`: unauthenticated endpoint that echoes the first 30 characters of DATABASE_URL and the first 20 of GOOGLE_CLIENT_ID plus raw Prisma errors (secret-leak endpoint, no stored secret)
+
 ## clinicos (platform)
 - `backend/scripts/seed-all-modules.js`: hardcoded fallback production Postgres proxy connection string with embedded password (around line 552)
 - `backend/scripts/migrate_direct.js`: hardcoded local Postgres connection string with credentials
@@ -18,6 +22,9 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 - `.env.example`: placeholder connection string only (user:pass@host); no real secret
 - `scripts/smoke-middleware.mjs`: throwaway smoke-test connection string and auth secret literal; not a real credential
 
+## ecom (platform)
+- `.env.example`: placeholder values only (SECRET_KEY=change-me, DATABASE_URL with user:password at localhost); no real credential committed
+
 ## evntx (platform)
 - `.env.example`: committed dev-only keys (MANCH_MASTER_KEY, MANCH_SESSION_SECRET, MANCH_RULESET_SIGNING_KEY) and sandbox webhook secret, labelled DEV VALUES ONLY
 - `.env.docker.example`: compose-stack key variables with committed dev or placeholder values (MANCH_MASTER_KEY, MANCH_SESSION_SECRET, MANCH_RULESET_SIGNING_KEY, SANDBOX_WEBHOOK_SECRET)
@@ -26,6 +33,9 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 - `scripts/db-bootstrap.sh`: default dev database role passwords
 - `docker-compose.yml`: default dev database passwords and connection strings with embedded dev passwords
 - `packages/integrations/src/accounting/zoho-sandbox.ts`: mock Zoho access token string for the offline sandbox
+
+## expenseflow (platform)
+- `dashboard/index.html`: possible real Telegram numeric user id in Settings placeholder text, lines 861-862 (identifier, not a credential; value not recorded)
 
 ## getfit (platform)
 - `scripts/trigger-deploy.js`: hardcoded Railway API token (36-character literal) plus Railway project/service/environment ids; rotate and purge from history
@@ -43,10 +53,19 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 - `src/modules/payments/razorpay.test.ts`: test fixture with a Razorpay test-key-prefix literal (rzp_test), not a live credential; value not copied
 
 ## gmblr (platform)
-- `.github/workflows/verify.yml`: hard-coded ephemeral CI PostgreSQL password and derived test connection URL (test-only, service container, not a real credential)
-- `api/tests/test_api.py`: hard-coded test-only operator bearer token literal (also in conftest.py, serve_browser_fixture.py, test_postgres.py, test_import_meeting.py, scripts/verify-research.mjs)
-- `docs/product/source-register.md`: operator business e-mail address in prose (personal data, not a credential)
-- `docs/runbooks/railway-backend.md`: Railway project, environment, service and TCP-proxy UUIDs (infrastructure identifiers, not credentials; also in docs/product/deployment.md)
+- `.github/workflows/verify.yml`: hard-coded ephemeral CI PostgreSQL password and derived test connection URL for a service container (placeholder, not a real credential)
+- `api/tests/conftest.py`: hard-coded test-only operator bearer token literal (not a real credential)
+- `api/tests/test_api.py`: same test-only operator bearer token literal
+- `api/tests/test_postgres.py`: same test-only operator bearer token literal
+- `api/tests/test_import_meeting.py`: same test-only operator bearer token literal
+- `api/tests/serve_browser_fixture.py`: same test-only operator bearer token literal (loopback fixture API)
+- `scripts/verify-research.mjs`: same test-only operator bearer token literal (disposable loopback API)
+- `docs/product/source-register.md`: operator business e-mail address in prose (personal data, not a credential; value deliberately not copied here)
+- `docs/runbooks/railway-backend.md`: Railway project, environment, service and TCP-proxy UUIDs (infrastructure identifiers, not credentials)
+- `docs/product/deployment.md`: Railway project, environment and service UUIDs (infrastructure identifiers, not credentials)
+
+## gmblr (experience)
+- `.github/workflows/verify.yml`: literal Postgres password inside the CI service container and test database URL (ephemeral, non-production; lines 29-52); value not recorded here
 
 ## harness (platform)
 - `findings.md`: personal data: a git user email, a Google account email and a local Windows username path (values not copied)

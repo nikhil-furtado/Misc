@@ -1,4 +1,4 @@
-# other  (35 modules in 15 repos)
+# other  (48 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -74,6 +74,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Locale and currency from config instead of hardcoded 'en', 'en-US' and 'en-IN'.
 - evidence: 251 and 102 lines read.
 
+## edubuddy / format-indian-numbers-money  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Indian number, currency and compact-scale formatters
+- paths: src/lib/money.ts
+- summary: Intl en-IN formatters: formatINR (whole rupees, precise option for receipts), formatINRCompact (lakh/crore with k for thousands, 3 significant-digit rules, never K/M/B), formatCount (lakh grouping), parseRupeeInput (accepts '1,23,456', '₹1234.50', returns null not NaN), plus exact splitPaise/allocateProportionally/basis-point helpers.
+- interface: formatINR(paise, {precise?}); formatINRCompact(paise); formatCount(n); parseRupeeInput(str); toPaise/toRupees; splitPaise; allocateProportionally.
+- external: 
+- parameterise: Wrap in a createMoneyFormatter({locale, currency, compactScales}) so other locales/currencies reuse the same API; add tests for rounding edges (99,999 vs 1,00,000).
+- evidence: Used by every page and every chart via ValueFormat. Header comment explains why (₹12,34,567 legible vs ₹1,234,567). splitPaise/allocateProportionally are covered by engine.test.ts; the display formatters have no tests.
+
 ## getfit / qr-encoder-zero-dep  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: Zero-dependency ISO 18004 QR encoder (SVG)
 - paths: src/modules/access/qr.ts, src/modules/access/qr.test.ts
@@ -91,6 +100,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Timezone offset becomes a parameter; consolidate the three files.
 - evidence: dates.test.ts; the Date.getHours() server-timezone bug (5.5 hour error) is documented.
+
+## gmblr / intl-formatters-and-natural-language-numbers  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Intl-based formatters (en-IN currency, venue-timezone dates, ordinals, relative days)
+- paths: src/research.ts:447-526, src/research.ts:1339-1355, src/research.ts:1493-1534, src/ResearchView.tsx:90-99, src/App.tsx:85-90, src/domain.ts:49-78
+- summary: Formatter set: money(paise) via Intl en-IN INR, percent (max 1 fraction digit), timestamp 'D Mon YYYY, h:mm am IST' always with the year, dayText with weekday, dayAge (today / yesterday / N days ago) using the service's clock not the phone's, ordinal(n) with 11-13 handled, inHundred(p), ofRaces(rate, n), timeText, localStart, plus exact fractional/decimal price parsing in BigInt.
+- interface: pure functions with (value, timezone) signatures
+- external: 
+- parameterise: Collect in @foundry/format with locale/currency/timezone config; de-duplicate ordinal/money.
+- evidence: research.test.ts (1,722 lines) covers these helpers; ordinal is implemented twice (ResearchView.tsx:657 and research.ts:1339).
 
 ## harness / format-library  [experience]  reuse=4 maturity=4 coupling=low effort=S
 - name: Locale-aware formatting library (INR/Indian grouping, relative time)
@@ -146,6 +164,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Per-tenant timezone instead of a process env; default value (Asia/Kolkata).
 - evidence: calendar.test.ts documents the IST vs UTC failure
 
+## edubuddy / ui-cn-and-text-helpers  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: cn() class merge and UI text helpers
+- paths: src/lib/utils.ts
+- summary: cn = twMerge(clsx()). Also pure helpers the UI leans on: clamp, percent (zero-safe), formatPercent, groupBy, sum, median, percentile (linear interpolation), initials, stableIndex, pluralize, truncate (word boundary), maskIdentifier (last four, bullet mask), formatPhone (+91 98765 43210), greetingName (strips Mr/Mrs/Dr/Shri/Smt honorifics before taking the first token).
+- interface: cn(...ClassValue[]); percentile(values, p); greetingName(fullName); maskIdentifier(value, visible); formatPhone(phone); truncate(text, max).
+- external: clsx ^2.1.1, tailwind-merge ^3.6.0
+- parameterise: Split into cn.ts and text.ts; make formatPhone country-aware (libphonenumber) and honorific list configurable; add tests.
+- evidence: cn is used by every component; greetingName used by the dashboard greeting; no unit tests (only ledger tests exist).
+
 ## picasso / ciede2000-colour-library  [platform]  reuse=3 maturity=5 coupling=low effort=S
 - name: Colour science: CIEDE2000, contrast, k-means palette
 - paths: src/lib/colour/ciede2000.ts, src/lib/colour/convert.ts, src/lib/colour/contrast.ts, src/lib/colour/extract.ts, src/lib/colour/kmeans.ts, src/lib/colour/prng.ts, src/lib/colour/types.ts
@@ -168,10 +195,19 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - name: Fastify 5 API kernel: error contract, principal hook, health
 - paths: apps/api/src/app.ts, apps/api/src/server.ts, apps/api/package.json, apps/api/tsconfig.json, apps/api/vitest.config.ts
 - summary: buildApp(ctx) skeleton worth extracting: ZodError mapped to 400 invalid_request with issues, gateway timeout mapped to 503, other 500s logged with method/path/stack but never the body (children's data), a preHandler that resolves the principal (admin key, session cookie, dev header), requireAuth/requireAction, a health route, and boot sequence runMigrations then listen on '::' then logReadiness. Do not copy the 1,932-line route body.
-- interface: buildApp(ctx): FastifyInstance; ~110 routes under /api/*; GET /api/health (shallow, no DB check)
+- interface: buildApp(ctx): FastifyInstance; about 125 route registrations (61 under /api/erp) under /api/* plus public /verify/:credentialId; GET /api/health (shallow, no DB check)
 - external: fastify, zod, tsx, env PORT, env DATABASE_URL
 - parameterise: Split routes into per-module Fastify plugins; add rate limiting, CORS, helmet, request id; make error-status mapping consistent (attendance 403/400, ERP 422/404, ad hoc today); deep health check; compile instead of tsx in production.
 - evidence: api.test.ts and audit-regressions.test.ts (400 vs 500 fix); runs on Railway
+
+## cc / app-utils-formatters  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: App utilities (cn, formatters, status colors)
+- paths: agencyos/src/lib/utils.ts, agencyos/src/lib/store.ts
+- summary: cn (clsx + tailwind-merge), formatDate and formatCurrency via Intl en-IN/INR, getMonthName, getInitials, slugify, calculateProgress, getStatusColor (maps ~20 status strings to success/warning/error/info/neutral), plus store.ts helpers getUniqueValues and filterBySearch.
+- interface: cn(...classes); formatDate(d); formatCurrency(amount, currency='INR'); getMonthName(1-12); getInitials(name); slugify(text); calculateProgress(delivered, quota); getStatusColor(status)
+- external: clsx ^2.1.1, tailwind-merge ^3.4.0, class-variance-authority ^0.7.1 (installed, never imported)
+- parameterise: Locale and currency from app config; status->tone map per domain
+- evidence: Imported across most pages; no tests
 
 ## cohost / referral-program  [platform]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Refer-and-earn rules and reward processing
@@ -190,6 +226,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: PUBLIC_BASE_URL
 - parameterise: Resource types and token table; expiry and revocation.
 - evidence: Tests: test_calendar_share, test_plan_share, test_report_shares, test_bio_page, test_link_tracking, test_reshare. Gotchas: link tracking once put localhost/Railway domains into public posts, so only public https bases are accepted; share tokens are the only non-password credential.
+
+## edubuddy / format-ist-dates-durations  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Date, time, relative-time and duration formatters (IST, en-IN)
+- paths: src/lib/datetime.ts
+- summary: Module-level cached Intl.DateTimeFormat instances pinned to Asia/Kolkata: formatDate (DD/MM/YYYY), formatDateMedium, formatDayMonth, formatTime (am/pm), formatDateTime, weekday, month-year; formatMinutes (minutes-from-midnight to '8:40 am'), formatRelative ('just now', '12 min ago', 'yesterday', then absolute), formatDuration ('826ms', '1.2s', '3m 20s'), daysBetween, startOfDayIST, academicYearLabel (April-March '2026-27'), isWithinQuietHours.
+- interface: formatDate/formatDateMedium/formatDateTime/formatTime/formatRelative(d, now)/formatDuration(ms)/academicYearLabel(d).
+- external: 
+- parameterise: Inject timezone and locale (tenant setting); add week-start and fiscal-year options; add tests; drive chart date labels from the same formatters.
+- evidence: formatDateTime/formatRelative/formatDuration drive tables and badges in the screens. DD/MM/YYYY formatDate is not used by any current page (screens show '14 Aug 2026'), contradicting CLAUDE.md. No tests. Chart x-labels come from SQL to_char in the DB time zone, not from these helpers.
 
 ## isw / staff-guide-generator  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: In-app staff guide with Playwright-refreshed screenshots
@@ -226,6 +271,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: The IANA zone constant to a config value; rename IST helpers.
 - evidence: Suites test-ist-input, test-date-correctness, test-quick-list under TZ variants.
+
+## vep / locale-format-helpers  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Indian locale formatting helpers (INR, en-IN dates, local ISO date)
+- paths: apps/web/src/components/erp-kit.tsx, apps/web/src/components/audit-trail.tsx, apps/web/src/components/maestro-live.tsx, apps/api/src/modules/erp/documents.ts
+- summary: inr(n) = ₹ + Math.round(n).toLocaleString('en-IN') (lakh grouping); timestamps via toLocaleString('en-IN', {day:'2-digit', month:'short', hour, minute}); local ISO date via Intl.DateTimeFormat('en-CA'); PDF variant prints 'Rs.' because Helvetica has no rupee glyph.
+- interface: inr(value); toLocaleString('en-IN', opts); new Intl.DateTimeFormat('en-CA').format(d)
+- external: Intl
+- parameterise: One formatters module taking locale + currency + timezone from config; the payroll month still uses toISOString (UTC).
+- evidence: Timezone rationale documented (INSTITUTION_TIMEZONE); one UTC slip remains in StaffPanel.
+
+## cc / express-ts-service-skeleton  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Express + TypeScript service skeleton
+- paths: src/app.ts, src/index.ts, src/config/index.ts, src/middleware/errorHandler.ts, src/routes/index.ts, tsconfig.json, .eslintrc.json, .prettierrc, .prettierignore, package.json
+- summary: Express 4 + TS service skeleton: helmet + cors(origin from env), json/urlencoded parsing, /api router with a discovery root, GET /health, notFound + error middleware (AppError.statusCode, stack only in development), dotenv config object, graceful SIGTERM/SIGINT shutdown, strict tsconfig, ESLint + Prettier.
+- interface: default export `app` (src/app.ts) kept separate from listen() in src/index.ts so supertest can import it; config {nodeEnv, port, corsOrigin}; errorHandler/notFoundHandler; AppError {statusCode?}; npm scripts dev/build/start/test/test:coverage/lint/lint:fix/format
+- external: express ^4.21.0 (resolved 4.22.3), cors ^2.8.5, helmet ^7.1.0 (7.2.0), dotenv ^16.4.5, typescript ^5.4.5 (resolved 5.9.3), ts-node-dev ^2.0.0, env: NODE_ENV, PORT, CORS_ORIGIN
+- parameterise: Drop the in-memory users demo (src/routes/userRoutes.ts); add request validation, auth, rate limiting, structured logger + request id; CORS_ORIGIN must not default to '*' in production; add a force-exit timer to shutdown; pin a lockfile; fix lint script quoting/tsconfig for tests
+- evidence: 12 supertest tests pass (verified by running in a scratch copy); tsc build passes; no production-use evidence; no CI
 
 ## cohost / embeddable-booking-widget  [platform]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Embeddable booking button and iframe page
@@ -272,6 +335,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Seed data and personas; keep the gate and the readiness check as the reusable part.
 - evidence: demo.test.ts
 
+## cc / multi-stage-content-approval-workflow  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Two-stage (internal then client) approval workflow
+- paths: agencyos/src/app/(dashboard)/calendar/page.tsx, docs/sops/03-content-approval-workflow.md, agencyos/prisma/schema.prisma
+- summary: State machine for a calendar: DRAFT -> INTERNAL_REVIEW -> INTERNAL_APPROVED -> CLIENT_REVIEW -> CLIENT_APPROVED (+ CHANGES_REQUESTED), with approver name/date audit fields, visual progress indicator, 'Send to Client' share step, and auto-generation of design/content/schedule tasks when the client approves. Documented as SOP 03 with timeboxes (internal 24h, client 48h, revisions 24h, 2 included rounds).
+- interface: CalendarApprovalStatus union; handleCalendarApproval(calendarId, 'internal'/'client'); handleSendToClient(calendar); CalendarApprovalModal
+- external: 
+- parameterise: Generic stage list + transition table + role-per-transition; persisted audit log (who/when/note); reminders (escalate after 48h per SOP); notifications; server-side transition guard
+- evidence: SOP written in detail; UI implemented on mock state; DB model only has single-stage approvedById/approvedAt
+
+## cc / task-management-board  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Task board with departments, priorities and filters
+- paths: agencyos/src/app/(dashboard)/tasks/page.tsx, agencyos/src/app/api/tasks/route.ts, agencyos/src/lib/store.ts, agencyos/prisma/schema.prisma
+- summary: Task model (priority LOW..URGENT, status TODO/IN_PROGRESS/REVIEW/COMPLETED/BLOCKED, department, assignee, client, due date, tags) with list/kanban views, department tabs, client/assignee/priority/search filters, attachments, edit modal, random completion micro-copy, and generateTasksFromCalendar(posts) that makes design (-3d), content review (-2d) and schedule (0d) tasks per post.
+- interface: GET/POST/PATCH /api/tasks (filters status, clientId, assigneeId); generateTasksFromCalendar(posts, clientName, clientId); filterBySearch(items, query, fields); getUniqueValues(items, key)
+- external: @prisma/client, lucide-react
+- parameterise: Department list and default assignees from config; due-date offsets; subtasks/dependencies (PRD asks, schema lacks); real attachment storage; audit trail
+- evidence: DB-backed list/create/status-drag; edit path likely broken (see crud pattern); no tests
+
 ## clinicos / growth-referral-loops  [platform]  reuse=4 maturity=2 coupling=high effort=L
 - name: Referral and growth loops
 - paths: backend/src/routes/referrals.js, backend/migrations/038_referrals.sql, backend/migrations/040_patient_referral_growth.sql, backend/migrations/041_doctor_colleague_growth_and_care_circles.sql
@@ -308,6 +389,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generic timesheet and asset checkout.
 - evidence: Scratch tests exist; service bodies only partly read.
 
+## edubuddy / ist-datetime-kit  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: IST date and time helpers with Indian academic year
+- paths: src/lib/datetime.ts
+- summary: DD/MM/YYYY IST formatters, daysBetween in IST calendar days, startOfDayIST, addDays, isWithinQuietHours (wraps midnight), academicYearLabel (April to March, e.g. 2026-27), relative and duration formatters.
+- interface: formatDate, formatDateMedium, formatDayMonth, formatTime, formatDateTime, formatWeekday, formatMonthYear, formatMinutes, formatRelative, daysBetween, startOfDayIST, addDays, isWithinQuietHours, academicYearLabel, formatDuration.
+- external: Intl.DateTimeFormat
+- parameterise: Time zone, fixed offset (IST has no DST so a constant offset is correct only there), fiscal-year start month.
+- evidence: Used by pages and late-fee tests indirectly; no direct unit tests.
+
+## edubuddy / utils-kit  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: General utilities (cn, stats, masking, phone and name helpers)
+- paths: src/lib/utils.ts
+- summary: cn (clsx plus tailwind-merge), clamp, percent, groupBy, sum, median, percentile, initials, stableIndex, pluralize, truncate, maskIdentifier, formatPhone (+91 grouping) and greetingName that strips honorifics.
+- interface: cn, clamp, percent, formatPercent, groupBy, sum, median, percentile, initials, stableIndex, pluralize, truncate, maskIdentifier(value, visible=4), formatPhone, greetingName.
+- external: clsx, tailwind-merge
+- parameterise: formatPhone and the honorific list are India-specific.
+- evidence: Used across pages and components; no tests.
+
+## vep / bilingual-message-tables  [experience]  reuse=3 maturity=2 coupling=low effort=M
+- name: EN/KN message tables with fallback-to-English lookup
+- paths: apps/ai-gateway/gateway/cascade.py, apps/ai-gateway/gateway/guardrails.py, apps/web/src/app/pilot/page.tsx
+- summary: Server messages are dict[lang] tables with _msg(table, language) falling back to en; web has SUGGESTED Record<'en'/'kn', string[]> and a language tab switch. Everything else in the UI is English only; there is no i18n library, no locale routing and no lang attribute on Kannada text.
+- interface: _msg(table, language); SUGGESTED[lang]; preferred_language (server)
+- external: 
+- parameterise: Adopt a catalogue (ICU messages) with locale negotiation, per-node lang attributes and an Indic webfont.
+- evidence: KN tests in pilot.test.ts and golden evals (platform lens).
+
 ## web-design / moon-day-ics-export  [platform]  reuse=2 maturity=3 coupling=medium effort=S
 - name: Moon-day engine and ICS export
 - paths: websites/mysore-yoga/app.js, websites/mysore-yoga/mysore-moon-days.html
@@ -316,3 +424,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: 
 - evidence: Live; no tests.
+
+## cc / manifesto-microcopy-engine  [platform]  reuse=2 maturity=2 coupling=high effort=S
+- name: Values/manifesto microcopy engine
+- paths: agencyos/src/lib/manifesto.ts, agencyos/src/components/manifesto/quote-of-day.tsx
+- summary: Deterministic quote-of-the-day (day-of-year modulo list), random task-completion and quality-check prompts, value-driven notification messages. Pattern is reusable (microcopy catalogue + selectors); content is the Merako manifesto.
+- interface: getQuoteOfTheDay(); getCompletionMessage(); getQualityPrompt(); MANIFESTO_TAGLINE, MANIFESTO_VALUES, NOTIFICATION_PROMPTS
+- external: 
+- parameterise: Replace content with per-brand copy file (JSON); keep selector functions
+- evidence: Used on login, sidebar, tasks completion toast
