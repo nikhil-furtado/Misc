@@ -1,4 +1,4 @@
-# ui-component  (303 modules in 22 repos)
+# ui-component  (321 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -1226,6 +1226,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Raise the control border to a 3:1 token before reuse; add a 16px text variant for mobile.
 - evidence: Border uses border-line (#E2DED2) which is 1.35:1 on white, below the 3:1 non-text contrast target; the site's inputCls uses border-ink/30 instead.
 
+## mrko / glass-card-primitive  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: GlassCard
+- paths: agency-os/src/components/ui/GlassCard.tsx
+- summary: motion.div card with .glass-card styling, mount animation (opacity 0 to 1, y 12 to 0, 0.4s, ease [0.4,0,0.2,1]), optional hover lift (y -1.5), padding none/sm(p-3)/md(p-5)/lg(p-6), optional onClick (adds cursor-pointer).
+- interface: <GlassCard hover? padding? onClick? className?>children</GlassCard>; used 168 times
+- external: 
+- parameterise: hover defaults to true even for static cards; add role/tabIndex/onKeyDown when onClick is set; forward ref and extra props; respect prefers-reduced-motion.
+- evidence: 168 usages, the most-used primitive; no tests.
+
+## mrko / toast-system  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Toast system (Zustand store + Toaster)
+- paths: agency-os/src/components/ui/Toaster.tsx, agency-os/src/lib/toast-store.ts
+- summary: Zustand toast queue with useToast() helpers success/error/info/warning, default 3500 ms (error 5000), max 5 retained, fixed bottom-5 right-5 z-[9999], 360 px max width, progress bar, always-dark glass card.
+- interface: const toast = useToast(); toast.success(msg) / error / info / warning; <Toaster/> mounted once in AppShell
+- external: zustand, framer-motion, lucide-react
+- parameterise: Add role=status/alert and aria-live, pause on hover, action button, theme-aware surface (currently inline rgba(10,10,15,.85) in both themes), position prop, reduced motion.
+- evidence: 25 call sites (35 success, 19 error, 2 info, 0 warning).
+
+## mrko / badge-pill  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Badge / stage pill
+- paths: agency-os/src/components/ui/Badge.tsx
+- summary: Pill with dot, background ${color}18, border ${color}30, text colour = color, built on .stage-badge (radius 20px, 12px, weight 600). Colour comes from the status maps.
+- interface: <Badge color='#hex' className?>label</Badge>
+- external: 
+- parameterise: Replace free hex input with semantic tone prop (success/warning/danger/info/neutral/brand) mapped to tokens; guarantee contrast (several mapped hues are 2.0-2.3:1 on white).
+- evidence: 44 usages.
+
+## mrko / stat-kpi-card  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Stat / KPI card pattern
+- paths: agency-os/src/app/(dashboard)/dashboard/page.tsx, agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx, agency-os/src/styles/globals.css
+- summary: GlassCard with gradient icon tile (from-blue-500 to-indigo-500 etc.), label, large value, sub-line and optional alert colouring (text-amber-400), framer-motion stagger 0.08; .stat-card-glow variants exist in CSS but are unused.
+- interface: 
+- external: 
+- parameterise: Extract <StatCard icon label value delta tone/> with trend arrow, loading skeleton and a11y; replace inline arrays of 4-6 hand-written cards on 6 pages.
+- evidence: Repeated on dashboard, analytics, deliverables, invoices, team, social-analytics.
+
 ## planet-group / neo-editorial-primitives  [experience]  reuse=5 maturity=3 coupling=low effort=M
 - name: Neo-editorial primitives (button, pill, chip, sticker, badge, panel)
 - paths: apps/site/src/styles/brisk.css, apps/dashboard/src/app/globals.css
@@ -1685,6 +1721,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Duration, position, max visible.
 - evidence: Used across pages; no tests.
 
+## mrko / avatar-initials  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Avatar
+- paths: agency-os/src/components/ui/Avatar.tsx
+- summary: Avatar with sizes xs(w-5, 8px text) / sm(w-8) / md(w-10) / lg(w-14), image or gradient-brand initials fallback.
+- interface: <Avatar name src? size?/>
+- external: 
+- parameterise: Use next/image, add alt text, group/stack variant, status dot.
+- evidence: 36 usages.
+
+## mrko / error-boundary-and-pages  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Error boundary, error pages and 404
+- paths: agency-os/src/components/ui/ErrorBoundary.tsx, agency-os/src/app/(dashboard)/error.tsx, agency-os/src/app/(client-portal)/error.tsx, agency-os/src/app/not-found.tsx
+- summary: Class ErrorBoundary (getDerivedStateFromError) used once in the dashboard layout; route-level error.tsx with glass card, AlertTriangle in red-500/10 circle, error.message, btn-brand 'Try again' (reset); not-found with gradient '404', 'Page not found', link back to /dashboard.
+- interface: 
+- external: 
+- parameterise: Hide raw error.message in production, add digest/support ID, add error/not-found for (public) and (viewer) groups, add loading.tsx.
+- evidence: Only dashboard and client-portal groups have error.tsx.
+
 ## nitksaa / ui-radix-wrappers-switch-progress-tabs-tooltip-popover  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Radix wrappers: Switch, Progress, Tooltip, Popover, Separator (Tabs and Select unused)
 - paths: src/components/ui/misc.tsx, src/components/ui/select.tsx
@@ -2072,6 +2126,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Queue, tones, action button, aria-live region, timer cleanup, tokens; adopt on the dashboard to replace alert().
 - evidence: Only in the Mini App; dashboard uses alert(). White on #2ecc71 is 2.10 and on #e74c3c is 3.82 contrast; no aria-live; overlapping timers are not cleared; single instance only.
 
+## mrko / button-primitive  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Button
+- paths: agency-os/src/components/ui/Button.tsx
+- summary: motion.button with variants brand (.btn-brand gradient) / glass / ghost / danger, sizes sm/md/lg, whileHover scale 1.02, whileTap 0.98.
+- interface: <Button variant='brand'/'glass'/'ghost'/'danger' size='sm'/'md'/'lg' ...ButtonHTMLAttributes>
+- external: 
+- parameterise: Add inline-flex, whitespace-nowrap, gap, loading and disabled styling, icon slots, focus-visible ring; remove the as-any prop spread; drop scale animation under reduced motion. Primitive adoption is low (131 <Button vs 439 raw <button).
+- evidence: Screenshot shows '+ Add Lead' wrapping icon above text and taller than neighbours (clients page).
+
+## mrko / form-field-primitives  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Input and Select primitives
+- paths: agency-os/src/components/ui/Input.tsx, agency-os/src/components/ui/Select.tsx, agency-os/src/styles/globals.css
+- summary: Input (forwardRef, label, error with red-400 border) and Select (native, appearance-none, options[]) built on .glass-input (radius 12px, padding 12px 16px, focus border rgba(103,73,246,.5) plus 3px ring rgba(103,73,246,.1)).
+- interface: <Input label? error? ...inputProps/>, <Select label? options=[{value,label}] .../>
+- external: 
+- parameterise: Link label with htmlFor/id (4 htmlFor vs 206 <label> in the app), aria-invalid and aria-describedby for errors, add a chevron to Select (appearance-none removes it), add Textarea, Checkbox, Switch siblings.
+- evidence: Input x126 vs raw <input x118; Select x40 vs raw <select x38.
+
+## mrko / modal-dialog  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Modal
+- paths: agency-os/src/components/ui/Modal.tsx
+- summary: Controlled modal with title, sizes sm(max-w-md)/md(lg)/lg(2xl)/xl(4xl), Escape to close, body scroll lock, backdrop bg-black/40 backdrop-blur-sm, AnimatePresence scale .95 / y 20 over 0.2s.
+- interface: <Modal isOpen onClose title? size?>children</Modal>
+- external: 
+- parameterise: Add role=dialog, aria-modal, aria-labelledby, focus trap and focus restore, portal to document.body, click-outside option, mobile bottom-sheet variant (client portal hand-rolls one with items-end sm:items-center).
+- evidence: 32 usages; no focus management.
+
+## mrko / destructive-confirm-patterns  [experience]  reuse=5 maturity=2 coupling=medium effort=S
+- name: Destructive action confirm patterns
+- paths: agency-os/src/app/(dashboard)/dashboard/activity/page.tsx, agency-os/src/app/(dashboard)/dashboard/team/page.tsx, agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx, agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx
+- summary: Three coexisting confirm styles: inline two-step (trash icon becomes Delete/X, activity), modal confirm with impact list (team DeleteMemberConfirm lists affected clients), two-step Accept/Decline with result card (public proposal). Native confirm() is used in 3 portfolio pages.
+- interface: 
+- external: 
+- parameterise: Standardise on ConfirmDialog (modal, danger tone, impact list slot, typed-confirm option) plus an InlineConfirm button; remove native confirm().
+- evidence: Pattern inconsistency is itself the finding.
+
 ## planet-group / modal-dialog-primitive  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Modal / dialog shell
 - paths: apps/site/src/styles/brisk.css, apps/site/src/layouts/Base.astro, apps/dashboard/src/app/globals.css, apps/dashboard/src/components/cms/ItemModal.tsx
@@ -2242,6 +2332,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generalise as <IdentityTile label color size/> (jersey number, seat, avatar-initial); compute readable text colour; add colour-vision-safe palette.
 - evidence: PRD: 'If a photo is unavailable, use a clear number tile and spoken identity'.
+
+## mrko / score-ring-svg  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Score ring and score badge (SVG)
+- paths: agency-os/src/components/research/ResearchPanel.tsx, agency-os/src/app/(viewer)/p/[token]/page.tsx
+- summary: SVG circular gauge (circumference/dashoffset, default size 72) with verdict colours (strong #22c55e >=70, average #f59e0b >=40, weak #ef4444) and a ScoreBadge variant on the public proposal.
+- interface: ScoreRing({score,size?}), ScoreBadge({score}), VERDICT_COLORS
+- external: 
+- parameterise: Unify the two implementations; expose thresholds and tone tokens; add role=img with aria-label.
+- evidence: Two separate implementations of the same idea.
+
+## mrko / activity-timeline-feed  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Activity timeline feed
+- paths: agency-os/src/app/(dashboard)/dashboard/activity/page.tsx
+- summary: Entries grouped by date, floating icon circle per type (ACTIVITY_TYPES array of {value,label,color}), type filter chips, inline two-step delete, empty states.
+- interface: 
+- external: 
+- parameterise: Generic <Timeline groups renderItem/>; localise date headings.
+- evidence: One consumer.
 
 ## nitksaa / export-menu-with-consent-dialog  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Export menu with consent dialog
@@ -2441,6 +2549,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generic Dialog and Lightbox components with a11y behaviour, image error and loading states, token-based scrim.
 - evidence: Used for receipts. Entirely inline-styled; no Esc, focus trap, role=dialog or focus return; no image error state (server returns an SVG fallback with HTTP 200).
 
+## mrko / kanban-board-readonly  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Kanban board (read-only)
+- paths: agency-os/src/app/(dashboard)/dashboard/clients/page.tsx
+- summary: Columns w-72 with colour dot headers and 3 px left border, cards inside, counts. No drag and drop.
+- interface: 
+- external: 
+- parameterise: Add drag and drop with keyboard alternative (dnd-kit), column WIP limits and empty column states.
+- evidence: Read-only by design today.
+
+## mrko / month-calendar-grid  [experience]  reuse=4 maturity=2 coupling=high effort=M
+- name: Month calendar grid with day detail
+- paths: agency-os/src/app/(dashboard)/dashboard/calendar/page.tsx, agency-os/src/app/(dashboard)/dashboard/calendar/plan/page.tsx, agency-os/src/app/(dashboard)/dashboard/calendar/preview/page.tsx
+- summary: grid-cols-7 month view with aspect-square cells, platform-coloured 7 px chips, selected-day detail panel, calendar/list toggle, four filters, share, print and plan-month planner.
+- interface: 
+- external: 
+- parameterise: Generic <MonthGrid events renderChip onSelectDay/>; use semantic tokens instead of local #6c47ff/#a78bfa; add keyboard grid navigation and aria roles.
+- evidence: Screenshot calendar-light.png was reviewed (not copied).
+
 ## rolo / segmented-pill-toggle  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: Segmented pill toggle
 - paths: lib/features/lists/presentation/lists_screen.dart, lib/features/lists/presentation/rule_editor_sheet.dart
@@ -2576,6 +2702,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Collapse into one <TabLinks items current/> in the UI package.
 - evidence: Duplicated per feature; Tabs in @isw/ui covers client tabs only.
 
+## mrko / collapsible-section  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: CollapsibleSection
+- paths: agency-os/src/components/ui/CollapsibleSection.tsx
+- summary: Header-toggled section with AnimatePresence height animation (0.2s).
+- interface: 
+- external: 
+- parameterise: Add aria-expanded/aria-controls, controlled mode.
+- evidence: 3 usages.
+
+## mrko / markdown-renderer-lite  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: Lightweight Markdown renderer
+- paths: agency-os/src/app/(dashboard)/dashboard/knowledge/[id]/page.tsx
+- summary: Hand-rolled MarkdownRenderer: headings, tables, code blocks, bold/italic/inline code, links, lists, styled with theme variables.
+- interface: 
+- external: 
+- parameterise: Sanitise link hrefs (javascript: URLs pass through unchecked) or swap for react-markdown with a sanitising plugin; share typography classes with a Prose component.
+- evidence: One consumer; no tests.
+
 ## planet-group / shortlist-and-share-widgets  [platform]  reuse=2 maturity=3 coupling=medium effort=S
 - name: localStorage shortlist, copy-for-WhatsApp, city pulse clock/weather bar
 - paths: apps/site/src/layouts/Base.astro (PlanetShortlist, city pulse, network switcher, copy-link), apps/site/src/pages/index.astro (itinerary copy, bucket list)
@@ -2684,6 +2828,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Global ToastProvider + useToast() with success/error/info tones, aria-live region, and useConfirm() promise dialog replacing window.confirm.
 - evidence: Grep counts: 146 alert/confirm/prompt, no toast library in package.json.
 
+## mrko / empty-state-block  [experience]  reuse=5 maturity=1 coupling=low effort=S
+- name: EmptyState
+- paths: agency-os/src/components/ui/EmptyState.tsx
+- summary: Icon + title + description + action empty-state block. Zero importers: every page hand-rolls its own empty state (no data vs no match variants appear in clients and activity pages).
+- interface: 
+- external: 
+- parameterise: Adopt as the only empty/no-results/error block with variants; add illustration slot.
+- evidence: Dead code (0 imports).
+
 ## rolo / initials-avatar  [experience]  reuse=5 maturity=1 coupling=low effort=S
 - name: Initials avatar helper
 - paths: lib/features/contacts/presentation/contacts_screen.dart, lib/features/dashboard/presentation/dashboard_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/lists/presentation/list_detail_screen.dart, lib/features/search/presentation/search_screen.dart, lib/features/lists/presentation/list_member_picker_sheet.dart
@@ -2701,6 +2854,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Carousel({itemsPerView, gap, counter}) using scroll-snap + buttons with aria-labels; isolate each init in try/catch.
 - evidence: BROKEN in this repo: initSpeakersCarousel calls document.querySelector('button:contains("←")'), an invalid selector, which throws a DOMException; the exception aborts the DOMContentLoaded handler so initVideoModal and initNewsletterForm never run either. Probed: clicking the next arrow leaves trans…
+
+## mrko / skeleton-loaders  [experience]  reuse=4 maturity=1 coupling=low effort=S
+- name: Skeleton loaders
+- paths: agency-os/src/components/ui/Skeleton.tsx
+- summary: Skeleton, StatCardSkeleton, TableRowSkeleton using animate-pulse bg-white/5. Zero importers: the app has no loading.tsx and no loading states beyond Loader2 spinners.
+- interface: 
+- external: 
+- parameterise: Make theme-safe (bg-white/5 only becomes a faint rgba(0,0,0,.04) on light surfaces through the global remap hack), add CardSkeleton and ListSkeleton, wire into loading.tsx templates.
+- evidence: Dead code (0 imports).
 
 ## vep / stepper-live-flow  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: Three-step live flow cards with polling status

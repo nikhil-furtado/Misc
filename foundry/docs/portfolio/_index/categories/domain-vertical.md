@@ -1,4 +1,4 @@
-# domain-vertical  (124 modules in 23 repos)
+# domain-vertical  (127 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -325,6 +325,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @isw/ui kanban
 - parameterise: Stages and card fields.
 - evidence: Implements PRD 'optimistic UI with honest failure' and 'no modal stacking'.
+
+## mrko / public-proposal-viewer  [experience]  reuse=3 maturity=3 coupling=high effort=M
+- name: Public proposal viewer with accept/decline
+- paths: agency-os/src/app/(viewer)/p/[token]/page.tsx, agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx, agency-os/src/app/(viewer)/layout.tsx
+- summary: Token-addressed server page (force-dynamic, tracks views): gradient hero (#1e1b4b to #4f46e5 to #7c3aed), research findings with ScoreBadge, approach, services with outcomes, investment summary, About with hard-coded stats, next steps 01-04, CTA, plus Accept/Decline buttons with two-step confirm and result states.
+- interface: 
+- external: 
+- parameterise: Replace hard-coded stats (10+ Years, 25+ Team, 400+ Clients, 50+ Industries) with AgencyProfile fields; SERVICE_GROUPS is duplicated with the proposal preview; inline rgba styles to tokens.
+- evidence: Source-read only.
 
 ## nitksaa / identity-resolution-dedupe  [platform]  reuse=3 maturity=3 coupling=high effort=L
 - name: Probabilistic identity resolution: blocking, token scorer, merge and unmerge snapshots
@@ -1018,6 +1027,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: pg
 - parameterise: Field sets by country, encrypt PII, remove from browser store.
 - evidence: Hiring location JSONB insert bug; India-specific fields.
+
+## mrko / team-workload-views  [experience]  reuse=2 maturity=2 coupling=high effort=M
+- name: Team workload and allocation views
+- paths: agency-os/src/app/(dashboard)/dashboard/team/page.tsx
+- summary: Cards/table views, WorkloadDashboard bars, ClientAllocationTable and AllocationCell, MemberDetail, DeleteMemberConfirm modal listing impacted clients.
+- interface: 
+- external: 
+- parameterise: Domain-specific (agency staffing); extract LoadBar and allocation grid only.
+- evidence: Source-read.
+
+## mrko / leads-outbound-workspace  [experience]  reuse=2 maturity=2 coupling=high effort=L
+- name: Outbound leads workspace and slide-over drawer
+- paths: agency-os/src/app/(dashboard)/dashboard/leads/outbound-tab.tsx, agency-os/src/app/(dashboard)/dashboard/leads/page.tsx, agency-os/src/components/research/ResearchPanel.tsx
+- summary: SetupWizard, AutopilotBar, EnrichedCard, ReviewCard, PipelineTable, ConfigPanel, right slide-over ProposalDrawer (max-w-md), ScoreBreakdown, ColdEmailPanel, AuditColdEmailPanel, SocialSnapshotSection (ResearchPanel 1057 lines).
+- interface: 
+- external: 
+- parameterise: Domain-specific; salvage the right slide-over Drawer primitive and the wizard/autopilot status bar.
+- evidence: Source-read.
 
 ## planet-group / network-registry-and-expansion-blueprint  [platform]  reuse=2 maturity=2 coupling=high effort=S
 - name: Sibling-portal registry, 26-city expansion blueprint and waitlist voting

@@ -1,4 +1,4 @@
-# layout-page-template  (107 modules in 23 repos)
+# layout-page-template  (112 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -398,6 +398,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generic <ListPage columns rows pagination filters emptyState actions/> with column renderers and URL-synced filters.
 - evidence: Rendered in shots/app-patients.jpg; Patients.jsx (275 lines) is the cleanest instance; H1 has about 10 class variants across pages.
 
+## mrko / auth-split-login  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Split-screen login template
+- paths: agency-os/src/app/login/page.tsx, agency-os/src/app/(client-portal)/client/login/page.tsx
+- summary: Two-column login: brand panel with three feature bullets plus glass form card (email, password with show/hide, error banner bg-red-500/10, loading spinner button); mobile shows a branding header instead of the panel.
+- interface: 
+- external: 
+- parameterise: Take brand, bullets and fields as props; the client-portal login is a client-side email match with an 800 ms fake delay (not real auth); both pages always render light because no theme is applied outside the dashboard.
+- evidence: Screenshot-verified.
+
+## mrko / crud-list-page-archetype  [experience]  reuse=5 maturity=3 coupling=high effort=L
+- name: CRUD list page archetype (cards / kanban / table)
+- paths: agency-os/src/app/(dashboard)/dashboard/clients/page.tsx, agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx, agency-os/src/app/(dashboard)/dashboard/contracts/page.tsx, agency-os/src/app/(dashboard)/dashboard/leads/page.tsx, agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx
+- summary: Header with title and count line, view switcher (cards, kanban, table), pipeline funnel chips as filters, search plus select, CSV export, bulk import, primary Add button, two empty states (no data vs no match), detail Modal (size lg), ?new=1 deep link to open the add modal.
+- interface: 
+- external: 
+- parameterise: Extract <ListPage columns entity views filters actions/> and a useListState hook; the same layout is re-implemented per entity in files of 650-1565 lines.
+- evidence: Screenshot clients-dark.png; the '+ Add Lead' button defect is on this page.
+
 ## planet-group / empty-and-404-states  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Empty, no-results and 404 states
 - paths: apps/site/src/pages/404.astro, apps/site/src/styles/brisk.css
@@ -577,6 +595,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: IntersectionObserver, Radix Dialog via @isw/ui
 - parameterise: Data contract from the CMS API (isw-api.ts); skyline art per city.
 - evidence: microsite-landing.spec.ts, backend-content.spec.ts, a11y.spec.ts; shots/microsite-accent.jpg shows the accent override.
+
+## mrko / dashboard-home-template  [experience]  reuse=4 maturity=3 coupling=high effort=M
+- name: Dashboard home template
+- paths: agency-os/src/app/(dashboard)/dashboard/page.tsx
+- summary: Time-based greeting, admin vs employee views, getting-started checklist, stat cards, Due Today, Needs Attention aggregate list (colour bar, date, Badge, hover arrow), Upcoming Deliverables table (min-w-[580px] with responsive hidden columns), upcoming shoots mini-calendar tiles, pipeline list, team load bars (>=80 red, >=60 amber, else emerald).
+- interface: 
+- external: 
+- parameterise: Extract Greeting, Checklist, AttentionList, DataTable (with column hiding), LoadBar; replace store reads with props.
+- evidence: 724 lines; screenshots dark/light/mobile.
 
 ## nitksaa / loading-skeleton-per-route  [experience]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Per-route loading.tsx skeletons shaped like the final layout
@@ -928,6 +955,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Tailwind CSS, lucide
 - parameterise: Assemble from MediaCard, SectionHeader, Carousel, Accordion, Footer modules driven by a content model.
 - evidence: Rendered end to end (13,671px tall at 1440). Contains 154 images (143 hotlinked from admin.designdemocracy.in), 33 unique internal links of which only /exhibitors resolves, 6 /_next/static/media image URLs that 404, and 3 dead skeleton sections (320px, 600px and 250px grey blocks).
+
+## mrko / client-portal-shell  [experience]  reuse=3 maturity=2 coupling=high effort=L
+- name: Client portal shell and approval flow
+- paths: agency-os/src/app/(client-portal)/layout.tsx, agency-os/src/app/(client-portal)/client/dashboard/page.tsx, agency-os/src/app/(client-portal)/client/page.tsx
+- summary: Sticky glass header, tab bar (Overview, Deliverables, Invoices, Analytics, Chat) with amber count badges, progress bar, stat cards, 'Awaiting Your Approval' cards (approve or request revision), CSV download, bottom-sheet style revision modal.
+- interface: 
+- external: 
+- parameterise: Split the 1442-line page into tab components; revision submit is fake (shows success, sends nothing) and logo is a hard-coded 'A'; needs real persistence before reuse.
+- evidence: Unverified in browser; read from source.
+
+## mrko / public-portfolio-site  [experience]  reuse=3 maturity=2 coupling=medium effort=L
+- name: Public portfolio gallery, detail and collections
+- paths: agency-os/src/app/(public)/portfolio/page.tsx, agency-os/src/app/(public)/portfolio/[slug]/page.tsx, agency-os/src/app/(public)/portfolio/[slug]/ProjectDetailClient.tsx, agency-os/src/app/(public)/portfolio/collections/[slug]/page.tsx, agency-os/src/app/(public)/portfolio/layout.tsx, agency-os/src/app/(public)/layout.tsx
+- summary: Dark showcase site (radial bg #0d1a2e to #060b14), hero, featured-tag pills, search and filters panel, grid/list toggle, stagger animation, project detail with YouTubeEmbed, ImageLightbox (Esc closes), MediaArea, and password-gated collections.
+- interface: 
+- external: framer-motion, next/og
+- parameterise: Fix invalid opacity utilities (bg-white/6 makes the search input white-on-white; border-white/8 falls back to a bright default border); filterService is never sent to the API; give public pages their own theme tokens instead of white overlays remapped by :root:not(.dark).
+- evidence: Screenshot-verified defects; has SEO bundle (separate module).
 
 ## rolo / icon-grid-list-page  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Icon-card grid page + list detail

@@ -1,4 +1,4 @@
-# admin-console  (52 modules in 17 repos)
+# admin-console  (55 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -371,6 +371,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Bootstrap-admin-from-env on startup; role enum; invite tokens/links; reactivation and role-change endpoints; audit entry per change.
 - evidence: Used in local dev UI; no tests.
 
+## mrko / integration-connect-cards  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Integration connect cards and settings sections
+- paths: agency-os/src/app/(dashboard)/dashboard/settings/page.tsx
+- summary: Settings page pattern: left section list (Agency Profile, Portfolio, Roles & Permissions, Notifications, Appearance, Integrations, Database, Modules, Security); integration cards (Notion, AiSensy, Postiz, Zoho Books, Metricool) with URL/key form, Test, status, list and Disconnect; SaveButton (Save to Saved for 2.5 s).
+- interface: 
+- external: 
+- parameterise: Split the 2180-line file; IntegrationCard({name,fields,test,status}); never store credentials in localStorage or query strings; use SecretField primitive with mask/reveal.
+- evidence: Source-read.
+
+## mrko / api-key-reveal-pattern  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: API key list with copy and one-time reveal
+- paths: agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx
+- summary: CopyButton (copied state) and a RevealModal that shows a new key once; uses native confirm() for revoke and hard-coded text-white on a light-mode surface.
+- interface: 
+- external: 
+- parameterise: Use ConfirmDialog, token-based text colours, masked display, last-used column.
+- evidence: Source-read.
+
 ## cc / team-directory-and-allocation  [platform]  reuse=3 maturity=2 coupling=high effort=L
 - name: Team directory, employee onboarding and client allocation
 - paths: agencyos/src/app/(dashboard)/team/page.tsx, agencyos/src/app/api/users/route.ts
@@ -469,3 +487,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: next-auth/react, lib/auth-context
 - parameterise: Wire save endpoints (settings table / org profile), invite flow (email token), real export (CSV/JSON streaming), audit log, typed-confirm for destructive actions
 - evidence: Only the team list is data-backed
+
+## mrko / appearance-settings-panel  [experience]  reuse=3 maturity=1 coupling=low effort=S
+- name: Appearance settings (theme tiles, brand colour, sidebar default)
+- paths: agency-os/src/app/(dashboard)/dashboard/settings/page.tsx
+- summary: AppearanceSection inside the 2180-line settings page: three theme tiles (dark/light/system), five brand colour swatches (BRAND_COLORS indigo/violet/blue/emerald/rose as hsl strings) writing --brand-500/--brand-400 and localStorage agencyos-brand-color, plus a sidebar-default setting (agencyos-sidebar-default).
+- interface: 
+- external: 
+- parameterise: Wire swatches to the real token variables (Tailwind brand-* are static hex so the picker currently only affects /join); apply stored brand colour at boot not at settings mount; read sidebar default in AppShell (never read today).
+- evidence: Broken as shipped: picker has no visible effect on Tailwind brand classes; sidebar default is never consumed.

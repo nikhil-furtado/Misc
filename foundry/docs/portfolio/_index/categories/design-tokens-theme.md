@@ -1,4 +1,4 @@
-# design-tokens-theme  (106 modules in 21 repos)
+# design-tokens-theme  (111 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -677,6 +677,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Storage key, system-preference default, inline no-flash script.
 - evidence: Works with Tailwind darkMode class; no no-flash script (inferred).
 
+## mrko / brand-tokens-tailwind  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Tailwind brand and glass token set
+- paths: agency-os/tailwind.config.ts
+- summary: Tailwind theme extension: brand 50-900 scale (cyan #0094F0 at 400, violet #6749F6 at 600, magenta #CE00FC at 800), glass and surface colours, gradient-brand backgrounds, glass blur/radius/shadow tokens, Montserrat stack, four keyframe animations, darkMode class.
+- interface: colors.brand.{50..900}; colors.glass.{light,dark,border-light,border-dark}; colors.surface.{light,dark}; backgroundImage.gradient-brand/gradient-brand-hover/gradient-glass-light/gradient-glass-dark; backdropBlur.glass(20px)/glass-heavy(40px); borderRadius.glass(16px)/glass-lg(24px); boxShadow.glass/glass-dark/glass-hover/glass-elevated/brand; fontFamily.sans; animation.fade-in/slide-up/slide-in-r…
+- external: 
+- parameterise: Replace the non-monotone brand scale with a monotone 50-950 ramp generated from one seed colour and keep the gradient as a separate 3-stop token; bind colours to CSS variables via rgb(var(--brand-500) / <alpha-value>) so runtime brand switching works; delete tokens with zero usage (shadow-glass*, backdrop-blur-glass*, rounded-glass*, bg-surface, bg-glass, animate-* all have 0 tsx uses).
+- evidence: Used app-wide: text-brand-400 x304, bg-brand-500/N x192, bg-gradient-brand x18, shadow-brand x12. brand-50/100/200/700/900 are unused. No tests.
+
 ## picasso / type-voices-and-scale  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Three-voice type stack and 11px density scale
 - paths: src/app/layout.tsx, src/app/globals.css
@@ -766,6 +775,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: tailwindcss ^3.4.19
 - parameterise: Make the variable set the only color source, add a .dark block and brand-hue variables (primary, success, warning, danger, info), add semantic status tones, then lint against raw palette classes.
 - evidence: Values read from index.css and tailwind.config.js; grep shows 0 uses of bg-primary/text-foreground/bg-card across frontend/src while slate classes appear 7537 times.
+
+## mrko / theme-switcher-hook  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Theme switcher hook (light/dark/system)
+- paths: agency-os/src/hooks/useTheme.ts
+- summary: useTheme() returns { theme: 'light'/'dark', setTheme, toggleTheme }; on mount reads localStorage agencyos-theme (light/dark/system/null), resolves system/null through prefers-color-scheme with a change listener, and toggles the dark class on document.documentElement. setTheme persists only light or dark. Consumed by the Header sun/moon button, the Settings Appearance tiles and the client portal header.
+- interface: const { theme, setTheme(t: 'light'/'dark'), toggleTheme() } = useTheme(); storage key agencyos-theme; 'system' is stored only by the Settings page, not by the hook
+- external: 
+- parameterise: Add a blocking inline script in <head> that applies the class before paint (current code flashes: initial state is dark, applied after hydration); expose a real 'system' option and detach the media-query listener once the user picks a theme (it stays attached after a manual toggle); mount once in the root layout so login, public and viewer route groups are themed; make the storage key a config va…
+- evidence: Works in dashboard; login and public pages never receive .dark; FOUC; listener not removed after manual toggle. No tests.
 
 ## rolo / theme-mode-accent-switcher  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Theme mode and accent colour switcher
@@ -866,6 +884,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generate @font-face + fallback metrics from a font manifest, add rel=preload for the display face, drop the duplicate declarations.
 - evidence: CDP platform-font probe: h1 renders in 'Uncut Sans Variable' (UncutSans-Variable). Defects: of 46 Roboto @font-face rules (51 @font-face rules in total), 40 (every Cyrillic, Greek, Vietnamese and Latin-ext range) point at the Uncut Sans file and only 6 at Roboto_Fallback.woff2; a second 'Uncut Sans…
 
+## mrko / glass-css-system  [experience]  reuse=4 maturity=2 coupling=low effort=M
+- name: Glass component CSS and theme variables
+- paths: agency-os/src/styles/globals.css
+- summary: Global stylesheet: light/dark CSS variables (--glass-bg, --glass-border, --glass-shadow, --surface-bg, --text-primary, --text-secondary, --gradient-start/mid/end, --bg), component classes (.glass-card, .glass-sidebar, .btn-brand, .glass-input, .stage-badge, .mesh-bg, .text-gradient, .scrollbar-thin, .table-scroll-container), custom scrollbar, print rules, and light-mode !important remaps of bg-white/N and border-white/N.
+- interface: Classes: glass-card, glass-card-interactive, glass-sidebar, stat-card-glow(+blue/violet/emerald/amber), btn-brand, glass-input, stage-badge, mesh-bg, text-gradient, scrollbar-thin, table-scroll-container, focus-ring. Variables: --glass-bg, --glass-border, --glass-shadow, --surface-bg, --bg, --text-primary, --text-secondary, --gradient-start, --gradient-mid, --gradient-end.
+- external: Google Fonts Montserrat (CSS @import)
+- parameterise: Split into tokens.css (variables only) and components.css; replace the :root:not(.dark) remap block with semantic tokens; move the font to next/font (the @import is placed after the @tailwind rules, so it is ignored by browsers); add :focus-visible and prefers-reduced-motion rules; drop dead classes (glass-card-interactive, stat-card-glow, focus-ring all have 0 uses).
+- evidence: Every page depends on it. Known defects: misplaced @import, opacity-remap hack, dead classes. No tests.
+
 ## rolo / design-rules-brief  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: Written design rules brief
 - paths: gemini.md
@@ -901,6 +928,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: ImageKit CDN URL for the logo (hardcoded)
 - parameterise: Brand-specific. Keep the mechanism (a tri-segment rule, one pattern per surface tone) and regenerate the artwork and logo URL per project.
 - evidence: Used on every surface; halftone selectors section[class*='bg-navy']::before are fragile string matches.
+
+## mrko / status-colour-maps  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Semantic status/stage colour maps
+- paths: agency-os/src/types/index.ts
+- summary: Single-file constants mapping domain statuses to hex colours (CLIENT_STAGES, DELIVERABLE_STATUS_COLORS, INVOICE_STATUSES, PLATFORM_COLORS, ACTIVITY_TYPES) consumed by Badge, bars, calendar chips and charts. Uses Apple-system hues (#34c759, #ff9f0a, #ff3b30, #aeaeb2) that differ from the Tailwind hues used elsewhere.
+- interface: CLIENT_STAGES[{id,label,color}], DELIVERABLE_STATUS_COLORS{pending,in_progress,review,approved,delivered,overdue}, INVOICE_STATUSES, PLATFORM_COLORS{instagram,facebook,linkedin,youtube,twitter}, ACTIVITY_TYPES
+- external: 
+- parameterise: Turn into a semantic token layer (status.success/warning/danger/info/neutral + categorical series) that Badge, charts and calendar all import; the calendar page re-declares its own deliverable colours (in_progress #3b82f6 vs #ff9f0a here) and PLATFORM_COLORS is duplicated.
+- evidence: Widely consumed; duplicated in calendar/page.tsx; contrast of several hues on white is 2.0-2.3:1.
 
 ## rolo / score-band-scale  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Score band scale (health/tier/stage)
@@ -955,3 +991,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generalise to a severity/priority tier utility (critical/high/normal/low) usable for tickets, alerts and notifications.
 - evidence: Declared in @layer components but referenced nowhere in src (the Attention Ledger screens are unbuilt). Concept is documented in PRD 10.2 and MESSAGE_TIERS in src/db/schema/comms.ts.
+
+## mrko / brand-logo-kit  [experience]  reuse=1 maturity=2 coupling=high effort=S
+- name: Logo and icon kit
+- paths: agency-os/public/logo-mark.svg, agency-os/public/logo-full.svg, agency-os/public/logo-white.svg, agency-os/public/logo-all-white.svg, agency-os/public/logo-symbol.png, agency-os/public/Merako SVG.svg, agency-os/public/Merako SVG- W.svg, agency-os/public/Merako SVG -FW.svg, agency-os/public/icons/icon-192.png, agency-os/public/icons/icon-512.png
+- summary: Brand artwork: gradient mark (#0094F0 to #CE00FC), full lockup (text #454545 / #0292F0), white and all-white variants, PNG symbol 330x273, and PWA icons that are flat #6366f1 squares (placeholders).
+- interface: 
+- external: 
+- parameterise: Brand-specific artwork: replace wholesale. Keep the role naming (mark, full, white, all-white, symbol) and a LogoSwap component that picks light/dark variant (Sidebar always uses logo-white.svg so the wordmark disappears in light mode).
+- evidence: Used in Sidebar, login pages, manifest. PWA icons are not real brand icons.

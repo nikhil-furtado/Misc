@@ -1,4 +1,4 @@
-# app-shell-desktop-mobile  (73 modules in 22 repos)
+# app-shell-desktop-mobile  (78 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -389,6 +389,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Slot-based brand, nav groups and footer action; nav items as data; widths as tokens; aria attributes; Esc and focus management for the drawer; replace inline handlers with component events.
 - evidence: Rendered at 1280, 390 and other widths. Gaps: no aria-expanded/aria-current, hover-only tooltip, inline onclick handlers, 150px width truncates brand name, page overflows horizontally at 769-1279px because of the table.
 
+## mrko / app-shell-responsive  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Responsive app shell
+- paths: agency-os/src/components/layout/AppShell.tsx, agency-os/src/app/(dashboard)/layout.tsx
+- summary: Fixed desktop sidebar (hidden md:block), mobile off-canvas drawer (x -280, 0.25s, backdrop bg-black/50 backdrop-blur-sm), motion.main marginLeft 200/72, content p-4 md:p-6, fixed mesh-bg, QuickActions and Toaster, store sync on mount.
+- interface: <AppShell>{children}</AppShell>; reads sidebar collapsed state and calls syncFromSupabase once
+- external: 
+- parameterise: Single SIDEBAR_WIDTH constant (sidebar is 196/68 px but margin is 200/72, a 4 px gap), drop Supabase sync coupling, read sidebar-default setting, trap focus in drawer, add skip link and landmark roles.
+- evidence: Screenshots at 1440x900 and 390x844 show it working; no tests.
+
+## mrko / sidebar-nav-collapsible  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Collapsible sidebar navigation
+- paths: agency-os/src/components/layout/Sidebar.tsx, agency-os/src/components/portfolio/PortfolioNav.tsx
+- summary: 196 px / 68 px glass sidebar with six sections (Overview, Business, Operations, Marketing, Knowledge, Portfolio), gradient active item, live red count badges (overdue deliverables, overdue/sent invoices, sent/viewed proposals, new leads), collapsed hover tooltips with 9+ cap, bottom Settings / Client Portal / Sign Out, per-module visibility via enabledModules[key] ?? true. PortfolioNav is a tab-pill sub-nav.
+- interface: <Sidebar collapsed onToggle onNavigate/>; navSections const array inside Sidebar.tsx; badge counts computed from store
+- external: 
+- parameterise: Hoist navSections to a prop {sections:[{label,items:[{href,icon,label,moduleKey,badge}]}]}; swap store reads for a badge hook; add aria-current, aria-label on nav, keyboard tooltips; theme-aware logo.
+- evidence: Verified in screenshots; wordmark disappears in light mode (logo-white.svg).
+
 ## picasso / command-palette-nav-config  [experience]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Command palette driven by one nav config
 - paths: src/components/shell/command-palette.tsx, src/components/shell/nav-config.ts, src/stores/command-palette.ts, src/components/ui/combobox.tsx
@@ -605,6 +623,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Escape helper or a template library; hash router; token storage strategy; role-to-nav map from config; retire globals.
 - evidence: Used in local dev; no tests.
 
+## mrko / top-header-bar  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Top header bar
+- paths: agency-os/src/components/layout/Header.tsx
+- summary: h-16 glass header: mobile hamburger and page title (pageTitles map covers only 15 routes), search trigger with Cmd+K hint, notifications, theme toggle (Sun amber-400 / Moon), profile dropdown (Account Settings, Sign Out).
+- interface: 
+- external: 
+- parameterise: Split into Header, PageTitle (from route metadata), UserMenu, ThemeToggle; use a shared Popover primitive instead of the per-component mousedown click-outside listeners (Header, QuickActions, chat, settings); fallback title from segment.
+- evidence: 692-line file combining five features.
+
+## mrko / pwa-manifest-offline  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: PWA manifest and offline caching
+- paths: agency-os/public/manifest.json, agency-os/next.config.js, agency-os/public/icons/icon-192.png, agency-os/public/icons/icon-512.png, agency-os/src/app/layout.tsx
+- summary: Standalone PWA manifest (background #0f0f1a, theme #6366f1, portrait, maskable icons, shortcuts to CRM/Proposals/Deliverables) with next-pwa 5.6 and a NetworkFirst runtime rule for all https requests (200 entries, 24 h). sw.js and workbox-*.js are committed build artefacts.
+- interface: 
+- external: next-pwa 5.6
+- parameterise: Real brand icons, theme_color from the brand token (indigo #6366f1 is not the brand), exclude /api and auth routes from caching (current rule can serve stale data), do not commit generated sw.js.
+- evidence: Icons are 412 B and 1495 B flat squares.
+
 ## rolo / flutter-dio-api-client  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Flutter Dio API client with persisted base URL and secure token
 - paths: lib/core/api/api_client.dart, lib/core/api/api.dart
@@ -640,6 +676,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: next-pwa@5.6.0
 - parameterise: Exclude /api/**, do not commit generated workers, fix icons and theme.
 - evidence: Cache-all regex also caches authenticated API GETs; generated files committed.
+
+## mrko / quick-add-fab  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Quick Add floating action menu
+- paths: agency-os/src/components/layout/QuickActions.tsx
+- summary: Bottom-right FAB (gradient #6366f1 to #8b5cf6) opening a menu of 7 create actions (Proposal, Client, Invoice, Activity, Deliverable, Lead, Shoot, each routing with ?new=1), toggled with Cmd/Ctrl+/. Single-letter hints (P C I A D L S) are display only.
+- interface: 
+- external: 
+- parameterise: Take actions from config; bind the displayed letter shortcuts or remove them; hide on mobile screens where it overlaps content; use brand gradient tokens (FAB uses indigo, not brand).
+- evidence: Overlaps dashboard content in screenshots; code comment says Ctrl+K but binds Ctrl+/.
 
 ## vep / expo-mobile-scaffold  [platform]  reuse=2 maturity=1 coupling=low effort=S
 - name: Expo mobile chat scaffold

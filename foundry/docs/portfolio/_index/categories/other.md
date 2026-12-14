@@ -1,4 +1,4 @@
-# other  (52 modules in 20 repos)
+# other  (53 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -190,6 +190,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: clsx ^2.1.1, tailwind-merge ^3.6.0
 - parameterise: Split into cn.ts and text.ts; make formatPhone country-aware (libphonenumber) and honorific list configurable; add tests.
 - evidence: cn is used by every component; greetingName used by the dashboard greeting; no unit tests (only ledger tests exist).
+
+## mrko / format-helpers-en-in  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Formatting and utility helpers (en-IN)
+- paths: agency-os/src/lib/utils.ts, agency-os/src/lib/export.ts
+- summary: cn (clsx only, no tailwind-merge), formatCurrency (Intl en-IN INR, 0 decimals), formatDate (en-IN, '3 Mar 2026'), getInitials, getRelativeTime (Today/Yesterday/N days/weeks/months ago), nextInvoiceNumber (INV-0001), plus downloadCSV and downloadJSON.
+- interface: cn(...classes), formatCurrency(n), formatDate(iso), getInitials(name), getRelativeTime(iso), nextInvoiceNumber(existing), downloadCSV(rows, filename), downloadJSON(data, filename)
+- external: 
+- parameterise: Take locale and currency from one config object; add tailwind-merge to cn so variant overrides work; 29 + 23 direct toLocale*('en-IN') calls and 14 'en-US' calls bypass these helpers.
+- evidence: Used across pages; no tests.
 
 ## picasso / ciede2000-colour-library  [platform]  reuse=3 maturity=5 coupling=low effort=S
 - name: Colour science: CIEDE2000, contrast, k-means palette

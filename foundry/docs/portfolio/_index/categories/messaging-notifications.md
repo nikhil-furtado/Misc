@@ -1,4 +1,4 @@
-# messaging-notifications  (58 modules in 23 repos)
+# messaging-notifications  (61 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -452,6 +452,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Bot username/welcome copy; setWebhook bootstrap with secret token on startup; command registry; one shared bot client.
 - evidence: Token verified for the live bot and polling engine marked ready (progress.md); webhook path not live-tested; no tests.
 
+## mrko / html-email-templates  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: HTML email templates
+- paths: agency-os/src/lib/emailTemplates.ts
+- summary: Table-based 600 px HTML emails (proposalEmailHtml, outreachEmailHtml, invoiceEmailHtml, buildOutreachBody) with indigo-to-violet gradient header (#4f46e5 to #7c3aed), CTA button and #f9fafb footer.
+- interface: 
+- external: 
+- parameterise: HTML-escape every interpolated string (none escaped today), tokenise colours from brand, add plain-text parts, dark-mode meta, preview route.
+- evidence: Security finding: unescaped interpolation.
+
 ## stridez / notification-transports-webpush  [platform]  reuse=4 maturity=2 coupling=low effort=M
 - name: Notification transports (in-app, logging email, Web Push seam) with retry
 - paths: src/lib/notify/transport.ts, src/app/api/notifications/subscribe/route.ts, public/sw.js, tests/notify/transport.test.ts
@@ -479,6 +488,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Provider adapter (Twilio/Meta Cloud), template ids from settings, opt-in tracking.
 - evidence: Read in full; the calling UI sends the dashboard preview URL instead of the public share link.
 
+## mrko / notification-dropdown  [experience]  reuse=3 maturity=2 coupling=high effort=M
+- name: Notification dropdown (derived alerts)
+- paths: agency-os/src/components/layout/Header.tsx
+- summary: Bell dropdown with a red dot; alerts are derived, not stored: overdue deliverables and invoices, sent/viewed proposals, follow-ups within 7 days; empty state 'All caught up!'.
+- interface: 
+- external: 
+- parameterise: Make it a feed component fed by NotificationSource[] with read/unread persistence, severity tones, deep links and aria-live.
+- evidence: Click-outside via a manual mousedown listener; no Escape close observed.
+
 ## planet-group / newsletter-compiler  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Weekly newsletter HTML/text compiler with sponsor slot
 - paths: tools/newsletter.mjs, apps/dashboard/src/app/api/cities/[id]/newsletter/route.ts, apps/dashboard/src/components/cms/MonetizationTab.tsx, cities/<id>/newsletters/*
@@ -505,6 +523,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: family -> recipient; tiers and categories as config; implement dispatch(), digest batcher and impact preview.
 - evidence: Schema plus isWithinQuietHours only. src/server/comms/attention.ts, which CLAUDE.md calls the only door for notifications, does not exist.
+
+## mrko / chat-channel-ui  [experience]  reuse=2 maturity=2 coupling=high effort=M
+- name: Channel chat UI
+- paths: agency-os/src/app/(dashboard)/dashboard/chat/page.tsx
+- summary: Channel list plus message pane, rounded-2xl bubbles, Today/Yesterday day headers, emoji reactions, share menu, mobile list/pane toggle.
+- interface: 
+- external: 
+- parameterise: Presentation only (local store, no realtime); split ChannelList, MessageList, Composer.
+- evidence: Source-read.
 
 ## edubuddy / whatsapp-voice-surface-schema  [platform]  reuse=3 maturity=1 coupling=medium effort=L
 - name: WhatsApp flow sessions and voice interaction schema

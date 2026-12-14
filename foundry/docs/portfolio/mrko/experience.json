@@ -1,0 +1,990 @@
+{
+  "repo": "mrko",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/mrko/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/mrko/experience.json",
+  "one_liner": "Merako Media 'Agency OS' is a dark-first glassmorphism Next.js 14 + Tailwind 3 agency CRM (cyan-violet-magenta brand gradient) built from hand-rolled primitives, shell, command palette, printable A4 documents and a public portfolio, with no component library, tests or i18n, and with measurable token, theming and accessibility defects.",
+  "stack": [
+    "Next.js 14.2.35 App Router",
+    "React 18.3.1",
+    "TypeScript 5.9",
+    "Tailwind CSS 3.4.19 (darkMode class)",
+    "framer-motion 12.35",
+    "lucide-react 0.577",
+    "Zustand 5 (persist)",
+    "next-auth 5.0.0-beta.31",
+    "next-pwa 5.6",
+    "html2canvas 1.4.1 + jspdf 4.2.1",
+    "clsx (no tailwind-merge)",
+    "Google Fonts Montserrat via CSS @import"
+  ],
+  "design": {
+    "palette": [
+      "brand-400 #0094F0 (cyan, primary)",
+      "brand-600 #6749F6 (violet)",
+      "brand-800 #CE00FC (magenta)",
+      "gradient-brand 135deg #0094F0 0%, #6749F6 50%, #CE00FC 100%",
+      "surface light #f0f2f8 (CSS var) / #f8f9fc (tailwind token); surface dark #0a0a14",
+      "text-primary #1a1a2e light / #f1f5f9 dark; text-secondary #64748b light / #94a3b8 dark",
+      "status (types/index.ts): success #34c759, warning #ff9f0a, danger #ff3b30, info #0099FF, accent #6633FF, neutral #aeaeb2",
+      "status (tailwind hues in pages): #22c55e, #f59e0b, #ef4444, #3b82f6, #8b5cf6, #10b981",
+      "off-brand indigo #6366f1 / #4f46e5 / #7c3aed (PWA themeColor, FAB, documents, emails) and #6c47ff (planner)"
+    ],
+    "fonts": [
+      "Montserrat 300-800 incl. italic (declared; @import placed after Tailwind rules so likely not applied)",
+      "SF Pro Display, -apple-system, BlinkMacSystemFont, sans-serif (effective fallback)",
+      "Tailwind font-mono (28 uses)"
+    ],
+    "ui_libs": [
+      "Tailwind CSS 3.4.19",
+      "framer-motion 12.35",
+      "lucide-react 0.577",
+      "clsx",
+      "Zustand 5",
+      "html2canvas 1.4.1 + jspdf 4.2.1"
+    ],
+    "language": "Dark-first glassmorphism: blurred translucent cards over a fixed radial mesh gradient, a cyan to violet to magenta brand gradient on primary actions, active nav and logo, 12-16 px radii, very dense small type (10-12 px), English (en-IN), INR and GST.",
+    "theming": "Tailwind darkMode 'class' plus CSS variables on :root and .dark; hand-rolled useTheme hook (localStorage agencyos-theme: light|dark|system) toggling .dark on <html>; light mode additionally implemented by :root:not(.dark) !important remaps of white-alpha utilities.",
+    "dark_mode": "Class-based, default 'dark' inside the hook; only applied in dashboard and client-portal headers; no pre-hydration script (flash); login, public and viewer pages never get .dark."
+  },
+  "modules": [
+    {
+      "id": "brand-tokens-tailwind",
+      "name": "Tailwind brand and glass token set",
+      "category": "design-tokens-theme",
+      "paths": [
+        "agency-os/tailwind.config.ts"
+      ],
+      "summary": "Tailwind theme extension: brand 50-900 scale (cyan #0094F0 at 400, violet #6749F6 at 600, magenta #CE00FC at 800), glass and surface colours, gradient-brand backgrounds, glass blur/radius/shadow tokens, Montserrat stack, four keyframe animations, darkMode class.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "colors.brand.{50..900}; colors.glass.{light,dark,border-light,border-dark}; colors.surface.{light,dark}; backgroundImage.gradient-brand|gradient-brand-hover|gradient-glass-light|gradient-glass-dark; backdropBlur.glass(20px)|glass-heavy(40px); borderRadius.glass(16px)|glass-lg(24px); boxShadow.glass|glass-dark|glass-hover|glass-elevated|brand; fontFamily.sans; animation.fade-in|slide-up|slide-in-right|shimmer",
+      "parameterize": "Replace the non-monotone brand scale with a monotone 50-950 ramp generated from one seed colour and keep the gradient as a separate 3-stop token; bind colours to CSS variables via rgb(var(--brand-500) / <alpha-value>) so runtime brand switching works; delete tokens with zero usage (shadow-glass*, backdrop-blur-glass*, rounded-glass*, bg-surface, bg-glass, animate-* all have 0 tsx uses).",
+      "evidence": "Used app-wide: text-brand-400 x304, bg-brand-500/N x192, bg-gradient-brand x18, shadow-brand x12. brand-50/100/200/700/900 are unused. No tests."
+    },
+    {
+      "id": "glass-css-system",
+      "name": "Glass component CSS and theme variables",
+      "category": "design-tokens-theme",
+      "paths": [
+        "agency-os/src/styles/globals.css"
+      ],
+      "summary": "Global stylesheet: light/dark CSS variables (--glass-bg, --glass-border, --glass-shadow, --surface-bg, --text-primary, --text-secondary, --gradient-start/mid/end, --bg), component classes (.glass-card, .glass-sidebar, .btn-brand, .glass-input, .stage-badge, .mesh-bg, .text-gradient, .scrollbar-thin, .table-scroll-container), custom scrollbar, print rules, and light-mode !important remaps of bg-white/N and border-white/N.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "Classes: glass-card, glass-card-interactive, glass-sidebar, stat-card-glow(+blue|violet|emerald|amber), btn-brand, glass-input, stage-badge, mesh-bg, text-gradient, scrollbar-thin, table-scroll-container, focus-ring. Variables: --glass-bg, --glass-border, --glass-shadow, --surface-bg, --bg, --text-primary, --text-secondary, --gradient-start, --gradient-mid, --gradient-end.",
+      "external": [
+        "Google Fonts Montserrat (CSS @import)"
+      ],
+      "parameterize": "Split into tokens.css (variables only) and components.css; replace the :root:not(.dark) remap block with semantic tokens; move the font to next/font (the @import is placed after the @tailwind rules, so it is ignored by browsers); add :focus-visible and prefers-reduced-motion rules; drop dead classes (glass-card-interactive, stat-card-glow, focus-ring all have 0 uses).",
+      "evidence": "Every page depends on it. Known defects: misplaced @import, opacity-remap hack, dead classes. No tests."
+    },
+    {
+      "id": "theme-switcher-hook",
+      "name": "Theme switcher hook (light/dark/system)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "agency-os/src/hooks/useTheme.ts"
+      ],
+      "summary": "useTheme() returns { theme: 'light'|'dark', setTheme, toggleTheme }; on mount reads localStorage agencyos-theme (light|dark|system|null), resolves system/null through prefers-color-scheme with a change listener, and toggles the dark class on document.documentElement. setTheme persists only light or dark. Consumed by the Header sun/moon button, the Settings Appearance tiles and the client portal header.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "const { theme, setTheme(t: 'light'|'dark'), toggleTheme() } = useTheme(); storage key agencyos-theme; 'system' is stored only by the Settings page, not by the hook",
+      "parameterize": "Add a blocking inline script in <head> that applies the class before paint (current code flashes: initial state is dark, applied after hydration); expose a real 'system' option and detach the media-query listener once the user picks a theme (it stays attached after a manual toggle); mount once in the root layout so login, public and viewer route groups are themed; make the storage key a config value; set color-scheme and theme-color meta per theme.",
+      "evidence": "Works in dashboard; login and public pages never receive .dark; FOUC; listener not removed after manual toggle. No tests."
+    },
+    {
+      "id": "appearance-settings-panel",
+      "name": "Appearance settings (theme tiles, brand colour, sidebar default)",
+      "category": "admin-console",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/settings/page.tsx"
+      ],
+      "summary": "AppearanceSection inside the 2180-line settings page: three theme tiles (dark/light/system), five brand colour swatches (BRAND_COLORS indigo/violet/blue/emerald/rose as hsl strings) writing --brand-500/--brand-400 and localStorage agencyos-brand-color, plus a sidebar-default setting (agencyos-sidebar-default).",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Wire swatches to the real token variables (Tailwind brand-* are static hex so the picker currently only affects /join); apply stored brand colour at boot not at settings mount; read sidebar default in AppShell (never read today).",
+      "evidence": "Broken as shipped: picker has no visible effect on Tailwind brand classes; sidebar default is never consumed."
+    },
+    {
+      "id": "brand-logo-kit",
+      "name": "Logo and icon kit",
+      "category": "design-tokens-theme",
+      "paths": [
+        "agency-os/public/logo-mark.svg",
+        "agency-os/public/logo-full.svg",
+        "agency-os/public/logo-white.svg",
+        "agency-os/public/logo-all-white.svg",
+        "agency-os/public/logo-symbol.png",
+        "agency-os/public/Merako SVG.svg",
+        "agency-os/public/Merako SVG- W.svg",
+        "agency-os/public/Merako SVG -FW.svg",
+        "agency-os/public/icons/icon-192.png",
+        "agency-os/public/icons/icon-512.png"
+      ],
+      "summary": "Brand artwork: gradient mark (#0094F0 to #CE00FC), full lockup (text #454545 / #0292F0), white and all-white variants, PNG symbol 330x273, and PWA icons that are flat #6366f1 squares (placeholders).",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 1,
+      "effort": "S",
+      "parameterize": "Brand-specific artwork: replace wholesale. Keep the role naming (mark, full, white, all-white, symbol) and a LogoSwap component that picks light/dark variant (Sidebar always uses logo-white.svg so the wordmark disappears in light mode).",
+      "evidence": "Used in Sidebar, login pages, manifest. PWA icons are not real brand icons."
+    },
+    {
+      "id": "status-colour-maps",
+      "name": "Semantic status/stage colour maps",
+      "category": "design-tokens-theme",
+      "paths": [
+        "agency-os/src/types/index.ts"
+      ],
+      "summary": "Single-file constants mapping domain statuses to hex colours (CLIENT_STAGES, DELIVERABLE_STATUS_COLORS, INVOICE_STATUSES, PLATFORM_COLORS, ACTIVITY_TYPES) consumed by Badge, bars, calendar chips and charts. Uses Apple-system hues (#34c759, #ff9f0a, #ff3b30, #aeaeb2) that differ from the Tailwind hues used elsewhere.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "CLIENT_STAGES[{id,label,color}], DELIVERABLE_STATUS_COLORS{pending,in_progress,review,approved,delivered,overdue}, INVOICE_STATUSES, PLATFORM_COLORS{instagram,facebook,linkedin,youtube,twitter}, ACTIVITY_TYPES",
+      "parameterize": "Turn into a semantic token layer (status.success/warning/danger/info/neutral + categorical series) that Badge, charts and calendar all import; the calendar page re-declares its own deliverable colours (in_progress #3b82f6 vs #ff9f0a here) and PLATFORM_COLORS is duplicated.",
+      "evidence": "Widely consumed; duplicated in calendar/page.tsx; contrast of several hues on white is 2.0-2.3:1."
+    },
+    {
+      "id": "format-helpers-en-in",
+      "name": "Formatting and utility helpers (en-IN)",
+      "category": "other",
+      "paths": [
+        "agency-os/src/lib/utils.ts",
+        "agency-os/src/lib/export.ts"
+      ],
+      "summary": "cn (clsx only, no tailwind-merge), formatCurrency (Intl en-IN INR, 0 decimals), formatDate (en-IN, '3 Mar 2026'), getInitials, getRelativeTime (Today/Yesterday/N days|weeks|months ago), nextInvoiceNumber (INV-0001), plus downloadCSV and downloadJSON.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "cn(...classes), formatCurrency(n), formatDate(iso), getInitials(name), getRelativeTime(iso), nextInvoiceNumber(existing), downloadCSV(rows, filename), downloadJSON(data, filename)",
+      "parameterize": "Take locale and currency from one config object; add tailwind-merge to cn so variant overrides work; 29 + 23 direct toLocale*('en-IN') calls and 14 'en-US' calls bypass these helpers.",
+      "evidence": "Used across pages; no tests."
+    },
+    {
+      "id": "glass-card-primitive",
+      "name": "GlassCard",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/GlassCard.tsx"
+      ],
+      "summary": "motion.div card with .glass-card styling, mount animation (opacity 0 to 1, y 12 to 0, 0.4s, ease [0.4,0,0.2,1]), optional hover lift (y -1.5), padding none|sm(p-3)|md(p-5)|lg(p-6), optional onClick (adds cursor-pointer).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "<GlassCard hover? padding? onClick? className?>children</GlassCard>; used 168 times",
+      "parameterize": "hover defaults to true even for static cards; add role/tabIndex/onKeyDown when onClick is set; forward ref and extra props; respect prefers-reduced-motion.",
+      "evidence": "168 usages, the most-used primitive; no tests."
+    },
+    {
+      "id": "button-primitive",
+      "name": "Button",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Button.tsx"
+      ],
+      "summary": "motion.button with variants brand (.btn-brand gradient) | glass | ghost | danger, sizes sm|md|lg, whileHover scale 1.02, whileTap 0.98.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "<Button variant='brand'|'glass'|'ghost'|'danger' size='sm'|'md'|'lg' ...ButtonHTMLAttributes>",
+      "parameterize": "Add inline-flex, whitespace-nowrap, gap, loading and disabled styling, icon slots, focus-visible ring; remove the as-any prop spread; drop scale animation under reduced motion. Primitive adoption is low (131 <Button vs 439 raw <button).",
+      "evidence": "Screenshot shows '+ Add Lead' wrapping icon above text and taller than neighbours (clients page)."
+    },
+    {
+      "id": "form-field-primitives",
+      "name": "Input and Select primitives",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Input.tsx",
+        "agency-os/src/components/ui/Select.tsx",
+        "agency-os/src/styles/globals.css"
+      ],
+      "summary": "Input (forwardRef, label, error with red-400 border) and Select (native, appearance-none, options[]) built on .glass-input (radius 12px, padding 12px 16px, focus border rgba(103,73,246,.5) plus 3px ring rgba(103,73,246,.1)).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "<Input label? error? ...inputProps/>, <Select label? options=[{value,label}] .../>",
+      "parameterize": "Link label with htmlFor/id (4 htmlFor vs 206 <label> in the app), aria-invalid and aria-describedby for errors, add a chevron to Select (appearance-none removes it), add Textarea, Checkbox, Switch siblings.",
+      "evidence": "Input x126 vs raw <input x118; Select x40 vs raw <select x38."
+    },
+    {
+      "id": "modal-dialog",
+      "name": "Modal",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Modal.tsx"
+      ],
+      "summary": "Controlled modal with title, sizes sm(max-w-md)|md(lg)|lg(2xl)|xl(4xl), Escape to close, body scroll lock, backdrop bg-black/40 backdrop-blur-sm, AnimatePresence scale .95 / y 20 over 0.2s.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "<Modal isOpen onClose title? size?>children</Modal>",
+      "parameterize": "Add role=dialog, aria-modal, aria-labelledby, focus trap and focus restore, portal to document.body, click-outside option, mobile bottom-sheet variant (client portal hand-rolls one with items-end sm:items-center).",
+      "evidence": "32 usages; no focus management."
+    },
+    {
+      "id": "toast-system",
+      "name": "Toast system (Zustand store + Toaster)",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Toaster.tsx",
+        "agency-os/src/lib/toast-store.ts"
+      ],
+      "summary": "Zustand toast queue with useToast() helpers success/error/info/warning, default 3500 ms (error 5000), max 5 retained, fixed bottom-5 right-5 z-[9999], 360 px max width, progress bar, always-dark glass card.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "const toast = useToast(); toast.success(msg) | error | info | warning; <Toaster/> mounted once in AppShell",
+      "external": [
+        "zustand",
+        "framer-motion",
+        "lucide-react"
+      ],
+      "parameterize": "Add role=status/alert and aria-live, pause on hover, action button, theme-aware surface (currently inline rgba(10,10,15,.85) in both themes), position prop, reduced motion.",
+      "evidence": "25 call sites (35 success, 19 error, 2 info, 0 warning)."
+    },
+    {
+      "id": "badge-pill",
+      "name": "Badge / stage pill",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Badge.tsx"
+      ],
+      "summary": "Pill with dot, background ${color}18, border ${color}30, text colour = color, built on .stage-badge (radius 20px, 12px, weight 600). Colour comes from the status maps.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "<Badge color='#hex' className?>label</Badge>",
+      "parameterize": "Replace free hex input with semantic tone prop (success|warning|danger|info|neutral|brand) mapped to tokens; guarantee contrast (several mapped hues are 2.0-2.3:1 on white).",
+      "evidence": "44 usages."
+    },
+    {
+      "id": "avatar-initials",
+      "name": "Avatar",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Avatar.tsx"
+      ],
+      "summary": "Avatar with sizes xs(w-5, 8px text) | sm(w-8) | md(w-10) | lg(w-14), image or gradient-brand initials fallback.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "<Avatar name src? size?/>",
+      "parameterize": "Use next/image, add alt text, group/stack variant, status dot.",
+      "evidence": "36 usages."
+    },
+    {
+      "id": "skeleton-loaders",
+      "name": "Skeleton loaders",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/Skeleton.tsx"
+      ],
+      "summary": "Skeleton, StatCardSkeleton, TableRowSkeleton using animate-pulse bg-white/5. Zero importers: the app has no loading.tsx and no loading states beyond Loader2 spinners.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "S",
+      "parameterize": "Make theme-safe (bg-white/5 only becomes a faint rgba(0,0,0,.04) on light surfaces through the global remap hack), add CardSkeleton and ListSkeleton, wire into loading.tsx templates.",
+      "evidence": "Dead code (0 imports)."
+    },
+    {
+      "id": "empty-state-block",
+      "name": "EmptyState",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/EmptyState.tsx"
+      ],
+      "summary": "Icon + title + description + action empty-state block. Zero importers: every page hand-rolls its own empty state (no data vs no match variants appear in clients and activity pages).",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 5,
+      "effort": "S",
+      "parameterize": "Adopt as the only empty/no-results/error block with variants; add illustration slot.",
+      "evidence": "Dead code (0 imports)."
+    },
+    {
+      "id": "collapsible-section",
+      "name": "CollapsibleSection",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/CollapsibleSection.tsx"
+      ],
+      "summary": "Header-toggled section with AnimatePresence height animation (0.2s).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Add aria-expanded/aria-controls, controlled mode.",
+      "evidence": "3 usages."
+    },
+    {
+      "id": "error-boundary-and-pages",
+      "name": "Error boundary, error pages and 404",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/ui/ErrorBoundary.tsx",
+        "agency-os/src/app/(dashboard)/error.tsx",
+        "agency-os/src/app/(client-portal)/error.tsx",
+        "agency-os/src/app/not-found.tsx"
+      ],
+      "summary": "Class ErrorBoundary (getDerivedStateFromError) used once in the dashboard layout; route-level error.tsx with glass card, AlertTriangle in red-500/10 circle, error.message, btn-brand 'Try again' (reset); not-found with gradient '404', 'Page not found', link back to /dashboard.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "parameterize": "Hide raw error.message in production, add digest/support ID, add error/not-found for (public) and (viewer) groups, add loading.tsx.",
+      "evidence": "Only dashboard and client-portal groups have error.tsx."
+    },
+    {
+      "id": "stat-kpi-card",
+      "name": "Stat / KPI card pattern",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx",
+        "agency-os/src/styles/globals.css"
+      ],
+      "summary": "GlassCard with gradient icon tile (from-blue-500 to-indigo-500 etc.), label, large value, sub-line and optional alert colouring (text-amber-400), framer-motion stagger 0.08; .stat-card-glow variants exist in CSS but are unused.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "parameterize": "Extract <StatCard icon label value delta tone/> with trend arrow, loading skeleton and a11y; replace inline arrays of 4-6 hand-written cards on 6 pages.",
+      "evidence": "Repeated on dashboard, analytics, deliverables, invoices, team, social-analytics."
+    },
+    {
+      "id": "score-ring-svg",
+      "name": "Score ring and score badge (SVG)",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/components/research/ResearchPanel.tsx",
+        "agency-os/src/app/(viewer)/p/[token]/page.tsx"
+      ],
+      "summary": "SVG circular gauge (circumference/dashoffset, default size 72) with verdict colours (strong #22c55e >=70, average #f59e0b >=40, weak #ef4444) and a ScoreBadge variant on the public proposal.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "ScoreRing({score,size?}), ScoreBadge({score}), VERDICT_COLORS",
+      "parameterize": "Unify the two implementations; expose thresholds and tone tokens; add role=img with aria-label.",
+      "evidence": "Two separate implementations of the same idea."
+    },
+    {
+      "id": "chart-primitives-handrolled",
+      "name": "Hand-rolled chart primitives",
+      "category": "analytics-reporting",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/social-analytics/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/page.tsx"
+      ],
+      "summary": "No chart library. CSS vertical bars animated with framer-motion, horizontal bars, stacked progress bars, funnel, 3/6/12M range toggle, SVG area/line chart (viewBox 0..N x 0..100, preserveAspectRatio none, vectorEffect non-scaling-stroke, gradient #8b5cf6) and CSS group-hover tooltips.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "Inline per page; no shared component",
+      "parameterize": "Extract BarChart, HBar, StackedBar, AreaChart, Sparkline, Funnel with explicit-height grid layout and aria-label/table fallback; tooltip by pointer and focus, not only CSS group-hover; take colours from a categorical series token.",
+      "evidence": "Verified in browser: Revenue Trend and Monthly Completion bars collapse to 4 px (parent flex items-end h-40 with content-height columns); social-analytics chart (h-full) renders correctly."
+    },
+    {
+      "id": "destructive-confirm-patterns",
+      "name": "Destructive action confirm patterns",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/activity/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/team/page.tsx",
+        "agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx"
+      ],
+      "summary": "Three coexisting confirm styles: inline two-step (trash icon becomes Delete/X, activity), modal confirm with impact list (team DeleteMemberConfirm lists affected clients), two-step Accept/Decline with result card (public proposal). Native confirm() is used in 3 portfolio pages.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "parameterize": "Standardise on ConfirmDialog (modal, danger tone, impact list slot, typed-confirm option) plus an InlineConfirm button; remove native confirm().",
+      "evidence": "Pattern inconsistency is itself the finding."
+    },
+    {
+      "id": "markdown-renderer-lite",
+      "name": "Lightweight Markdown renderer",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/knowledge/[id]/page.tsx"
+      ],
+      "summary": "Hand-rolled MarkdownRenderer: headings, tables, code blocks, bold/italic/inline code, links, lists, styled with theme variables.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Sanitise link hrefs (javascript: URLs pass through unchecked) or swap for react-markdown with a sanitising plugin; share typography classes with a Prose component.",
+      "evidence": "One consumer; no tests."
+    },
+    {
+      "id": "tag-chip-adder",
+      "name": "Tag chips and list adders",
+      "category": "forms-validation",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/clients/[id]/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/portfolio/tags/page.tsx"
+      ],
+      "summary": "Tag (pill with remove X), TagAdder (input + plus button, Enter commits), ListAdder, SectionHead (icon tile + title + sub), FieldInput; used by the client DNA tab. Portfolio TagRow adds inline rename.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "parameterize": "Single ChipInput with paste-split, dedupe, max, suggestions, keyboard removal and aria-live announcements.",
+      "evidence": "Pattern repeated with different markup across pages."
+    },
+    {
+      "id": "command-palette",
+      "name": "Command palette (Cmd/Ctrl+K)",
+      "category": "search-filtering",
+      "paths": [
+        "agency-os/src/components/layout/Header.tsx"
+      ],
+      "summary": "Global palette opened from the header search trigger or Cmd/Ctrl+K: groups Pages, Clients, Proposals, Invoices, Contracts, Team, Deliverables (top 5 each), arrow/enter/esc navigation, hover selects, footer key hints.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "Embedded inside Header.tsx (692 lines); data pulled from the Zustand store",
+      "parameterize": "Extract <CommandPalette sources={[{id,label,items,onSelect}]}/>, render via portal (currently inside the backdrop-filter header, which makes the fixed overlay only 64 px tall and un-blurred), add role=combobox/listbox and aria-activedescendant, fuzzy match, recent items.",
+      "evidence": "Visual bug reproduced in shots/palette-dark.png: results overlap page content unreadably."
+    },
+    {
+      "id": "notification-dropdown",
+      "name": "Notification dropdown (derived alerts)",
+      "category": "messaging-notifications",
+      "paths": [
+        "agency-os/src/components/layout/Header.tsx"
+      ],
+      "summary": "Bell dropdown with a red dot; alerts are derived, not stored: overdue deliverables and invoices, sent/viewed proposals, follow-ups within 7 days; empty state 'All caught up!'.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "parameterize": "Make it a feed component fed by NotificationSource[] with read/unread persistence, severity tones, deep links and aria-live.",
+      "evidence": "Click-outside via a manual mousedown listener; no Escape close observed."
+    },
+    {
+      "id": "quick-add-fab",
+      "name": "Quick Add floating action menu",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "agency-os/src/components/layout/QuickActions.tsx"
+      ],
+      "summary": "Bottom-right FAB (gradient #6366f1 to #8b5cf6) opening a menu of 7 create actions (Proposal, Client, Invoice, Activity, Deliverable, Lead, Shoot, each routing with ?new=1), toggled with Cmd/Ctrl+/. Single-letter hints (P C I A D L S) are display only.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Take actions from config; bind the displayed letter shortcuts or remove them; hide on mobile screens where it overlaps content; use brand gradient tokens (FAB uses indigo, not brand).",
+      "evidence": "Overlaps dashboard content in screenshots; code comment says Ctrl+K but binds Ctrl+/."
+    },
+    {
+      "id": "app-shell-responsive",
+      "name": "Responsive app shell",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "agency-os/src/components/layout/AppShell.tsx",
+        "agency-os/src/app/(dashboard)/layout.tsx"
+      ],
+      "summary": "Fixed desktop sidebar (hidden md:block), mobile off-canvas drawer (x -280, 0.25s, backdrop bg-black/50 backdrop-blur-sm), motion.main marginLeft 200/72, content p-4 md:p-6, fixed mesh-bg, QuickActions and Toaster, store sync on mount.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "<AppShell>{children}</AppShell>; reads sidebar collapsed state and calls syncFromSupabase once",
+      "parameterize": "Single SIDEBAR_WIDTH constant (sidebar is 196/68 px but margin is 200/72, a 4 px gap), drop Supabase sync coupling, read sidebar-default setting, trap focus in drawer, add skip link and landmark roles.",
+      "evidence": "Screenshots at 1440x900 and 390x844 show it working; no tests."
+    },
+    {
+      "id": "sidebar-nav-collapsible",
+      "name": "Collapsible sidebar navigation",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "agency-os/src/components/layout/Sidebar.tsx",
+        "agency-os/src/components/portfolio/PortfolioNav.tsx"
+      ],
+      "summary": "196 px / 68 px glass sidebar with six sections (Overview, Business, Operations, Marketing, Knowledge, Portfolio), gradient active item, live red count badges (overdue deliverables, overdue/sent invoices, sent/viewed proposals, new leads), collapsed hover tooltips with 9+ cap, bottom Settings / Client Portal / Sign Out, per-module visibility via enabledModules[key] ?? true. PortfolioNav is a tab-pill sub-nav.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "<Sidebar collapsed onToggle onNavigate/>; navSections const array inside Sidebar.tsx; badge counts computed from store",
+      "parameterize": "Hoist navSections to a prop {sections:[{label,items:[{href,icon,label,moduleKey,badge}]}]}; swap store reads for a badge hook; add aria-current, aria-label on nav, keyboard tooltips; theme-aware logo.",
+      "evidence": "Verified in screenshots; wordmark disappears in light mode (logo-white.svg)."
+    },
+    {
+      "id": "top-header-bar",
+      "name": "Top header bar",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "agency-os/src/components/layout/Header.tsx"
+      ],
+      "summary": "h-16 glass header: mobile hamburger and page title (pageTitles map covers only 15 routes), search trigger with Cmd+K hint, notifications, theme toggle (Sun amber-400 / Moon), profile dropdown (Account Settings, Sign Out).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "Split into Header, PageTitle (from route metadata), UserMenu, ThemeToggle; use a shared Popover primitive instead of the per-component mousedown click-outside listeners (Header, QuickActions, chat, settings); fallback title from segment.",
+      "evidence": "692-line file combining five features."
+    },
+    {
+      "id": "pwa-manifest-offline",
+      "name": "PWA manifest and offline caching",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "agency-os/public/manifest.json",
+        "agency-os/next.config.js",
+        "agency-os/public/icons/icon-192.png",
+        "agency-os/public/icons/icon-512.png",
+        "agency-os/src/app/layout.tsx"
+      ],
+      "summary": "Standalone PWA manifest (background #0f0f1a, theme #6366f1, portrait, maskable icons, shortcuts to CRM/Proposals/Deliverables) with next-pwa 5.6 and a NetworkFirst runtime rule for all https requests (200 entries, 24 h). sw.js and workbox-*.js are committed build artefacts.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "external": [
+        "next-pwa 5.6"
+      ],
+      "parameterize": "Real brand icons, theme_color from the brand token (indigo #6366f1 is not the brand), exclude /api and auth routes from caching (current rule can serve stale data), do not commit generated sw.js.",
+      "evidence": "Icons are 412 B and 1495 B flat squares."
+    },
+    {
+      "id": "auth-split-login",
+      "name": "Split-screen login template",
+      "category": "layout-page-template",
+      "paths": [
+        "agency-os/src/app/login/page.tsx",
+        "agency-os/src/app/(client-portal)/client/login/page.tsx"
+      ],
+      "summary": "Two-column login: brand panel with three feature bullets plus glass form card (email, password with show/hide, error banner bg-red-500/10, loading spinner button); mobile shows a branding header instead of the panel.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "parameterize": "Take brand, bullets and fields as props; the client-portal login is a client-side email match with an 800 ms fake delay (not real auth); both pages always render light because no theme is applied outside the dashboard.",
+      "evidence": "Screenshot-verified."
+    },
+    {
+      "id": "dashboard-home-template",
+      "name": "Dashboard home template",
+      "category": "layout-page-template",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/page.tsx"
+      ],
+      "summary": "Time-based greeting, admin vs employee views, getting-started checklist, stat cards, Due Today, Needs Attention aggregate list (colour bar, date, Badge, hover arrow), Upcoming Deliverables table (min-w-[580px] with responsive hidden columns), upcoming shoots mini-calendar tiles, pipeline list, team load bars (>=80 red, >=60 amber, else emerald).",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "Extract Greeting, Checklist, AttentionList, DataTable (with column hiding), LoadBar; replace store reads with props.",
+      "evidence": "724 lines; screenshots dark/light/mobile."
+    },
+    {
+      "id": "crud-list-page-archetype",
+      "name": "CRUD list page archetype (cards / kanban / table)",
+      "category": "layout-page-template",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/clients/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/contracts/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/leads/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx"
+      ],
+      "summary": "Header with title and count line, view switcher (cards, kanban, table), pipeline funnel chips as filters, search plus select, CSV export, bulk import, primary Add button, two empty states (no data vs no match), detail Modal (size lg), ?new=1 deep link to open the add modal.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "L",
+      "parameterize": "Extract <ListPage columns entity views filters actions/> and a useListState hook; the same layout is re-implemented per entity in files of 650-1565 lines.",
+      "evidence": "Screenshot clients-dark.png; the '+ Add Lead' button defect is on this page."
+    },
+    {
+      "id": "kanban-board-readonly",
+      "name": "Kanban board (read-only)",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/clients/page.tsx"
+      ],
+      "summary": "Columns w-72 with colour dot headers and 3 px left border, cards inside, counts. No drag and drop.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "Add drag and drop with keyboard alternative (dnd-kit), column WIP limits and empty column states.",
+      "evidence": "Read-only by design today."
+    },
+    {
+      "id": "month-calendar-grid",
+      "name": "Month calendar grid with day detail",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/calendar/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/calendar/plan/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/calendar/preview/page.tsx"
+      ],
+      "summary": "grid-cols-7 month view with aspect-square cells, platform-coloured 7 px chips, selected-day detail panel, calendar/list toggle, four filters, share, print and plan-month planner.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "Generic <MonthGrid events renderChip onSelectDay/>; use semantic tokens instead of local #6c47ff/#a78bfa; add keyboard grid navigation and aria roles.",
+      "evidence": "Screenshot calendar-light.png was reviewed (not copied)."
+    },
+    {
+      "id": "activity-timeline-feed",
+      "name": "Activity timeline feed",
+      "category": "ui-component",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/activity/page.tsx"
+      ],
+      "summary": "Entries grouped by date, floating icon circle per type (ACTIVITY_TYPES array of {value,label,color}), type filter chips, inline two-step delete, empty states.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Generic <Timeline groups renderItem/>; localise date headings.",
+      "evidence": "One consumer."
+    },
+    {
+      "id": "client-portal-shell",
+      "name": "Client portal shell and approval flow",
+      "category": "layout-page-template",
+      "paths": [
+        "agency-os/src/app/(client-portal)/layout.tsx",
+        "agency-os/src/app/(client-portal)/client/dashboard/page.tsx",
+        "agency-os/src/app/(client-portal)/client/page.tsx"
+      ],
+      "summary": "Sticky glass header, tab bar (Overview, Deliverables, Invoices, Analytics, Chat) with amber count badges, progress bar, stat cards, 'Awaiting Your Approval' cards (approve or request revision), CSV download, bottom-sheet style revision modal.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "L",
+      "parameterize": "Split the 1442-line page into tab components; revision submit is fake (shows success, sends nothing) and logo is a hard-coded 'A'; needs real persistence before reuse.",
+      "evidence": "Unverified in browser; read from source."
+    },
+    {
+      "id": "public-portfolio-site",
+      "name": "Public portfolio gallery, detail and collections",
+      "category": "layout-page-template",
+      "paths": [
+        "agency-os/src/app/(public)/portfolio/page.tsx",
+        "agency-os/src/app/(public)/portfolio/[slug]/page.tsx",
+        "agency-os/src/app/(public)/portfolio/[slug]/ProjectDetailClient.tsx",
+        "agency-os/src/app/(public)/portfolio/collections/[slug]/page.tsx",
+        "agency-os/src/app/(public)/portfolio/layout.tsx",
+        "agency-os/src/app/(public)/layout.tsx"
+      ],
+      "summary": "Dark showcase site (radial bg #0d1a2e to #060b14), hero, featured-tag pills, search and filters panel, grid/list toggle, stagger animation, project detail with YouTubeEmbed, ImageLightbox (Esc closes), MediaArea, and password-gated collections.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "L",
+      "external": [
+        "framer-motion",
+        "next/og"
+      ],
+      "parameterize": "Fix invalid opacity utilities (bg-white/6 makes the search input white-on-white; border-white/8 falls back to a bright default border); filterService is never sent to the API; give public pages their own theme tokens instead of white overlays remapped by :root:not(.dark).",
+      "evidence": "Screenshot-verified defects; has SEO bundle (separate module)."
+    },
+    {
+      "id": "public-proposal-viewer",
+      "name": "Public proposal viewer with accept/decline",
+      "category": "domain-vertical",
+      "paths": [
+        "agency-os/src/app/(viewer)/p/[token]/page.tsx",
+        "agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx",
+        "agency-os/src/app/(viewer)/layout.tsx"
+      ],
+      "summary": "Token-addressed server page (force-dynamic, tracks views): gradient hero (#1e1b4b to #4f46e5 to #7c3aed), research findings with ScoreBadge, approach, services with outcomes, investment summary, About with hard-coded stats, next steps 01-04, CTA, plus Accept/Decline buttons with two-step confirm and result states.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "parameterize": "Replace hard-coded stats (10+ Years, 25+ Team, 400+ Clients, 50+ Industries) with AgencyProfile fields; SERVICE_GROUPS is duplicated with the proposal preview; inline rgba styles to tokens.",
+      "evidence": "Source-read only."
+    },
+    {
+      "id": "printable-a4-documents",
+      "name": "Printable A4 document templates",
+      "category": "documents-pdf-export",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/proposals/[id]/preview/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/invoices/[id]/preview/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/contracts/[id]/preview/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/reports/preview/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/calendar/preview/page.tsx",
+        "agency-os/src/app/(viewer)/preview/invoices/[id]/page.tsx",
+        "agency-os/src/app/(viewer)/preview/contracts/[id]/page.tsx"
+      ],
+      "summary": "Paper-white document pages with toolbar (copy link, portrait/landscape, download, send via WhatsApp), @media print @page A4 margin 0 plus .print-page, proposal deck (indigo to violet to purple cover with grid pattern, About, service pitches, investment summary with GST 18%), invoice (GSTIN, gradient rule, 'Tax Invoice', Bill To, items table, totals, gradient footer), contract and report templates.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "external": [
+        "html2canvas 1.4.1",
+        "jspdf 4.2.1"
+      ],
+      "parameterize": "Extract <DocumentPage/>, <DocToolbar/>, <DocHeader/>, <TotalsTable/> and a document token set (paper white, rule gradient, footer) that is separate from app theme; invoice and contract previews exist twice ((dashboard) and (viewer)) and differ.",
+      "evidence": "Production-style output (GST, GSTIN); no tests."
+    },
+    {
+      "id": "pdf-export-html2canvas",
+      "name": "Client-side PDF export",
+      "category": "documents-pdf-export",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/proposals/[id]/preview/page.tsx"
+      ],
+      "summary": "Exports each .print-page child via html2canvas (scale 2) to a JPEG (quality .95) and stitches into jsPDF, portrait or landscape; window.print() as the alternative.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "external": [
+        "html2canvas",
+        "jspdf"
+      ],
+      "parameterize": "Lift into exportElementsToPdf(elements, {orientation, filename}); lazy-import the libraries; embed fonts (Montserrat may not load).",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "portfolio-seo-bundle",
+      "name": "Page SEO bundle (metadata, OG image, sitemap, robots, JSON-LD)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "agency-os/src/app/(public)/portfolio/[slug]/page.tsx",
+        "agency-os/src/app/(public)/portfolio/[slug]/opengraph-image.tsx",
+        "agency-os/src/app/sitemap.ts",
+        "agency-os/src/app/robots.ts"
+      ],
+      "summary": "generateMetadata with canonical and OG, opengraph-image.tsx via next/og ImageResponse, sitemap.ts, robots.ts and a JSON-LD CreativeWork block.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "external": [
+        "next/og"
+      ],
+      "parameterize": "Take site name, base URL and image template from config; add Organization/WebSite JSON-LD; root layout still has the generic 'Agency OS' title and indigo themeColor.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "public-wizard-forms",
+      "name": "Public wizard and intake forms",
+      "category": "forms-validation",
+      "paths": [
+        "agency-os/src/app/(public)/join/page.tsx",
+        "agency-os/src/app/(public)/onboard/[id]/page.tsx",
+        "agency-os/src/app/(public)/careers/page.tsx",
+        "agency-os/src/app/(public)/shoots/request/page.tsx"
+      ],
+      "summary": "Four public forms on #0a0a0f with inline-style glass cards: join (2-step invite code), onboard (3-step with progress bars, emoji service chips, INR budget chips, timelines), careers (swallows submit errors and still shows success), shoot request (wa.me WhatsApp CTA).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "One <Wizard steps/> + <ChipGroup/> + <FormCard/> shared by all four; real validation and error surfaces; replace inline styles with tokens; /join hard-codes 'M' as logo.",
+      "evidence": "~20 near-duplicate hand-rolled form cards with inline styles."
+    },
+    {
+      "id": "html-email-templates",
+      "name": "HTML email templates",
+      "category": "messaging-notifications",
+      "paths": [
+        "agency-os/src/lib/emailTemplates.ts"
+      ],
+      "summary": "Table-based 600 px HTML emails (proposalEmailHtml, outreachEmailHtml, invoiceEmailHtml, buildOutreachBody) with indigo-to-violet gradient header (#4f46e5 to #7c3aed), CTA button and #f9fafb footer.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "parameterize": "HTML-escape every interpolated string (none escaped today), tokenise colours from brand, add plain-text parts, dark-mode meta, preview route.",
+      "evidence": "Security finding: unescaped interpolation."
+    },
+    {
+      "id": "integration-connect-cards",
+      "name": "Integration connect cards and settings sections",
+      "category": "admin-console",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/settings/page.tsx"
+      ],
+      "summary": "Settings page pattern: left section list (Agency Profile, Portfolio, Roles & Permissions, Notifications, Appearance, Integrations, Database, Modules, Security); integration cards (Notion, AiSensy, Postiz, Zoho Books, Metricool) with URL/key form, Test, status, list and Disconnect; SaveButton (Save to Saved for 2.5 s).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "parameterize": "Split the 2180-line file; IntegrationCard({name,fields,test,status}); never store credentials in localStorage or query strings; use SecretField primitive with mask/reveal.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "roles-permissions-matrix",
+      "name": "Roles and permissions matrix UI",
+      "category": "rbac-tenancy",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/settings/page.tsx",
+        "agency-os/src/types/index.ts",
+        "agency-os/src/components/layout/Sidebar.tsx"
+      ],
+      "summary": "Five access levels (owner, senior_manager, manager, specialist, viewer) with per-module toggles and canEdit, AccessLevelDropdown, ModulesSection toggle switches (w-10 h-5), and ACCESS_LEVEL_DEFAULTS in types; Sidebar hides modules via enabledModules.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "ACCESS_LEVELS, APP_MODULES, ACCESS_LEVEL_DEFAULTS; store.enabledModules/toggleModule",
+      "parameterize": "Extract <PermissionMatrix roles modules value onChange/> and <Switch/>; this is UI-only toggling (no server enforcement visible in these files).",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "line-item-builder",
+      "name": "Line-item builder rows",
+      "category": "forms-validation",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/contracts/page.tsx"
+      ],
+      "summary": "Repeatable rows: service select, title, description, qty, unit price, frequency (monthly|yearly|one_time), computed line total; invoice and contract builders reuse the idea (ScopeItemRow).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "parameterize": "Generic <LineItems columns totals/> with add/remove/reorder, tax (GST 18%) and discount rows, currency from config.",
+      "evidence": "Core flow; no tests."
+    },
+    {
+      "id": "api-key-reveal-pattern",
+      "name": "API key list with copy and one-time reveal",
+      "category": "admin-console",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx"
+      ],
+      "summary": "CopyButton (copied state) and a RevealModal that shows a new key once; uses native confirm() for revoke and hard-coded text-white on a light-mode surface.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "parameterize": "Use ConfirmDialog, token-based text colours, masked display, last-used column.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "ai-studio-panel",
+      "name": "AI Studio generator panel",
+      "category": "ai-llm",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/creative/page.tsx"
+      ],
+      "summary": "Two-panel generator: config (client, platform, tone chips with emoji, content-type chips) and output list (All/Saved filter, copy, save, export); POSTs /api/ai/generate and falls back to a hard-coded CAPTION_BANK.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "parameterize": "Abstract GeneratorPanel({controls, onGenerate, results}); visible fallback/offline state instead of silently using canned captions.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "chat-channel-ui",
+      "name": "Channel chat UI",
+      "category": "messaging-notifications",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/chat/page.tsx"
+      ],
+      "summary": "Channel list plus message pane, rounded-2xl bubbles, Today/Yesterday day headers, emoji reactions, share menu, mobile list/pane toggle.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "parameterize": "Presentation only (local store, no realtime); split ChannelList, MessageList, Composer.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "team-workload-views",
+      "name": "Team workload and allocation views",
+      "category": "domain-vertical",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/team/page.tsx"
+      ],
+      "summary": "Cards/table views, WorkloadDashboard bars, ClientAllocationTable and AllocationCell, MemberDetail, DeleteMemberConfirm modal listing impacted clients.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "parameterize": "Domain-specific (agency staffing); extract LoadBar and allocation grid only.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "leads-outbound-workspace",
+      "name": "Outbound leads workspace and slide-over drawer",
+      "category": "domain-vertical",
+      "paths": [
+        "agency-os/src/app/(dashboard)/dashboard/leads/outbound-tab.tsx",
+        "agency-os/src/app/(dashboard)/dashboard/leads/page.tsx",
+        "agency-os/src/components/research/ResearchPanel.tsx"
+      ],
+      "summary": "SetupWizard, AutopilotBar, EnrichedCard, ReviewCard, PipelineTable, ConfigPanel, right slide-over ProposalDrawer (max-w-md), ScoreBreakdown, ColdEmailPanel, AuditColdEmailPanel, SocialSnapshotSection (ResearchPanel 1057 lines).",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "L",
+      "parameterize": "Domain-specific; salvage the right slide-over Drawer primitive and the wizard/autopilot status bar.",
+      "evidence": "Source-read."
+    },
+    {
+      "id": "brand-voice-design-rules-kb",
+      "name": "Agency brand voice and design-principles content",
+      "category": "content-seo-marketing",
+      "paths": [
+        "agency-os/src/lib/kb-seed.ts"
+      ],
+      "summary": "The only written design and copy rules in the repo, seeded as knowledge-base articles: brand voice ('Professional + Inspirational. Modern + Futuristic. Direct + Crisp. Bold + Confident'), eight manifesto values, design principles (max 2 typefaces, max 3 type sizes per layout, 8pt grid, body min 14 px, line-height 1.4-1.6, never all-caps body, 1-2 primary colours), social image specs, client communication standards and response times.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Brand-specific; lift the rule structure (voice pillars, type/spacing rules, response SLAs) as a template and enforce the rules in lint/tokens.",
+      "evidence": "The app itself violates its own rules (text down to 7 px, many sizes, 3+ palettes)."
+    }
+  ],
+  "lessons": [
+    "Define semantic tokens (surface, surface-raised, border, text, text-muted, brand, status.*) per theme as CSS variables and map Tailwind to them; do not remap utilities with !important overlays (this repo remaps bg-white/N under :root:not(.dark) and breaks pages that are dark by hard-coded hex).",
+    "Ship a blocking pre-hydration theme script and apply the theme in the root layout for every route group; here login, public portfolio and viewer pages never receive .dark and the dashboard flashes.",
+    "Opacity utilities outside Tailwind's default scale compile to nothing: bg-white/3 (58 uses), /4 (20), /8 (37), /6, border-white/8 are not generated by Tailwind 3.4.19. Foundry should lint or define the scale explicitly.",
+    "Only a fraction of the declared tokens are used: shadow-glass*, backdrop-blur-glass*, rounded-glass*, bg-surface, bg-glass and animate-* have 0 uses while brand-400/500/300 carry the load. Generate tokens from usage and delete unused ones.",
+    "One source of truth for status colours: the app has Apple-system hues in types/index.ts, Tailwind hues in pages, indigo in documents and #6c47ff in the planner; calendar re-declares deliverable colours differently.",
+    "Primitives must be complete or they are bypassed: Button lacks inline-flex/nowrap/loading/disabled so 439 raw <button> exist next to 131 <Button>; Skeleton and EmptyState have 0 importers. Pair primitives with a lint rule against raw elements.",
+    "Accessibility baseline is absent (0 aria-*, 0 focus-visible, 4 htmlFor vs 206 label, no focus trap, 0 reduced-motion). Build it into Modal, Popover, Combobox, Toast, Switch and Tabs from day one.",
+    "Render overlays through a portal: the command palette sits inside a backdrop-filter header, which becomes the containing block for position:fixed and collapses the overlay to header height.",
+    "Chart primitives need explicit heights: flex items-end with content-height columns collapsed two charts to 4 px. Use grid/explicit height and a data-table fallback.",
+    "Use next/font for the typeface; a CSS @import after Tailwind rules is dropped by browsers (Montserrat effectively never loads here).",
+    "A runtime brand picker only works if Tailwind colours read the CSS variable (rgb(var(--brand-500) / <alpha-value>)); here the picker writes variables nothing consumes.",
+    "Share document chrome and copy: invoice/contract previews exist twice, SERVICE_GROUPS is duplicated, public pages hand-roll ~20 inline-style form cards, and the proposal viewer hard-codes agency stats.",
+    "Set a type-size floor and scale (this app uses 10px x274, 11px x60, 9px x14, 7-8px x8) and keep to the agency's own KB rule of body >= 14 px and <= 3 sizes per layout.",
+    "Escape interpolated user strings in HTML emails and sanitise markdown link hrefs.",
+    "Keep demo and fake flows labelled: client portal login and revision send are simulated, careers form swallows errors; template apps must not ship fake success states."
+  ],
+  "secrets_found": [],
+  "coverage": "Experience-lens survey of mrko (205 tracked files, one app: agency-os, Next.js 14 App Router). Read in full or in depth: tailwind.config.ts, src/styles/globals.css, src/hooks/useTheme.ts, src/app/layout.tsx, public/manifest.json, next.config.js, all 12 src/components/ui files, the 4 layout components, PortfolioNav, ResearchPanel, src/lib/{utils,export,toast-store,emailTemplates,kb-seed,store(defaults),mock-data}.ts, src/types/index.ts, login pages, dashboard home, clients list, analytics, social-analytics, calendar(+plan), deliverables, activity, team, chat, creative, settings, proposals builder and preview, invoice/contract/report previews, public proposal viewer, public portfolio (+detail, collections, OG, sitemap, robots), public forms (join, onboard, careers, shoots/request), client portal dashboard, leads outbound-tab, knowledge, portfolio admin (projects, tags, api-keys), social-meetings, ad-campaigns. Skimmed by structure only (component names and size, not line by line): clients/[id] (Overview and DNA tabs), invoices/contracts/leads/proposals builders beyond the list pages, reports, web-design, shoots, team/hire, team/onboarding, clients/[id]/onboarding, portfolio collections/analytics/edit. Evidence: measured usage counts over agency-os/src, WCAG contrast calculations, compiled-CSS check of opacity utilities, and 9 browser screenshots of the app run locally with seeded mock data (6 kept under shots/). Skipped as not visual: src/app/api/** route handlers, src/lib/{db,db-client,supabase,portfolio-db,portfolio-ingest,portfolio-schema.sql,notion,notion-config,research,mailer,webhook,api-key-auth,auth,data}.ts, src/auth.ts, src/middleware.ts, agency-os/supabase/schema.sql (covered by the platform lens), package-lock.json, generated public/sw.js and workbox-*.js, INSTALL.md (documents an unrelated tool), .claude/worktrees/ (empty stub entry), .gitignore/tsconfig/postcss config. No tests, loading.tsx, i18n library, Storybook or design documentation exist. Secrets: none committed; agency-os/.env.example contains placeholders only. Personal data (owner name, email, phone) is present as defaults in src/lib/store.ts and an email default in src/lib/mailer.ts; scrub before reuse."
+}

@@ -160,6 +160,14 @@
 - ui libs: tailwindcss 3.4.19, lucide-react 0.577.0, framer-motion 12.35.0, clsx 2.1.1
 - dark mode: Tailwind darkMode class toggled by useTheme (localStorage agencyos-theme) with CSS variable surfaces and glass tokens
 
+## mrko
+- language: Dark-first glassmorphism: blurred translucent cards over a fixed radial mesh gradient, a cyan to violet to magenta brand gradient on primary actions, active nav and logo, 12-16 px radii, very dense small type (10-12 px), English (en-IN), INR and GST.
+- palette: brand-400 #0094F0 (cyan, primary), brand-600 #6749F6 (violet), brand-800 #CE00FC (magenta), gradient-brand 135deg #0094F0 0%, #6749F6 50%, #CE00FC 100%, surface light #f0f2f8 (CSS var) / #f8f9fc (tailwind token); surface dark #0a0a14, text-primary #1a1a2e light / #f1f5f9 dark; text-secondary #64748b light / #94a3b8 dark, status (types/index.ts): success #34c759, warning #ff9f0a, danger #ff3b30, info #0099FF, accent #6633FF, neutral #aeaeb2, status (tailwind hues in pages): #22c55e, #f59e0b, #ef4444, #3b82f6, #8b5cf6, #10b981, off-brand indigo #6366f1 / #4f46e5 / #7c3aed (PWA themeColor, FAB, documents, emails) and #6c47ff (planner)
+- fonts: Montserrat 300-800 incl. italic (declared; @import placed after Tailwind rules so likely not applied), SF Pro Display, -apple-system, BlinkMacSystemFont, sans-serif (effective fallback), Tailwind font-mono (28 uses)
+- theming: Tailwind darkMode 'class' plus CSS variables on :root and .dark; hand-rolled useTheme hook (localStorage agencyos-theme: light/dark/system) toggling .dark on <html>; light mode additionally implemented by :root:not(.dark) !important remaps of white-alpha utilities.
+- ui libs: Tailwind CSS 3.4.19, framer-motion 12.35, lucide-react 0.577, clsx, Zustand 5, html2canvas 1.4.1 + jspdf 4.2.1
+- dark mode: Class-based, default 'dark' inside the hook; only applied in dashboard and client-portal headers; no pre-hydration script (flash); login, public and viewer pages never get .dark.
+
 ## nitksaa
 - language: TypeScript (strict), UI copy in plain calm English; internal surfaces 13-14px, public surfaces 18px with 44px targets (.public-surface)
 - palette: not examined (design lens belongs to another agent); docs mention --color-warning retuned to about oklch(0.47 0.12 70) for contrast and error red #b92f2e on #f9fafb in public surfaces

@@ -1,4 +1,4 @@
-# content-seo-marketing  (92 modules in 18 repos)
+# content-seo-marketing  (94 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -551,6 +551,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Base URL, entity list, revalidate interval, OG brand template.
 - evidence: Uses two base-URL env names; sitemap depends on the drifting schema.
 
+## mrko / portfolio-seo-bundle  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Page SEO bundle (metadata, OG image, sitemap, robots, JSON-LD)
+- paths: agency-os/src/app/(public)/portfolio/[slug]/page.tsx, agency-os/src/app/(public)/portfolio/[slug]/opengraph-image.tsx, agency-os/src/app/sitemap.ts, agency-os/src/app/robots.ts
+- summary: generateMetadata with canonical and OG, opengraph-image.tsx via next/og ImageResponse, sitemap.ts, robots.ts and a JSON-LD CreativeWork block.
+- interface: 
+- external: next/og
+- parameterise: Take site name, base URL and image template from config; add Organization/WebSite JSON-LD; root layout still has the generic 'Agency OS' title and indigo themeColor.
+- evidence: Source-read.
+
 ## nitksaa / metadata-title-template-noindex  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Metadata title template and noindex robots
 - paths: src/app/layout.tsx, src/app/robots.ts
@@ -811,6 +820,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: pg, bcryptjs, slugify, fireWebhook
 - parameterise: Fix the schema first, unify tag model and status vocabulary, generalise project to content type, restrict CORS.
 - evidence: Code/DDL drift: projects.tags, status 'published', portfolio_title naming, user_agent; public detail page swallows the error and shows Not found.
+
+## mrko / brand-voice-design-rules-kb  [experience]  reuse=3 maturity=2 coupling=high effort=S
+- name: Agency brand voice and design-principles content
+- paths: agency-os/src/lib/kb-seed.ts
+- summary: The only written design and copy rules in the repo, seeded as knowledge-base articles: brand voice ('Professional + Inspirational. Modern + Futuristic. Direct + Crisp. Bold + Confident'), eight manifesto values, design principles (max 2 typefaces, max 3 type sizes per layout, 8pt grid, body min 14 px, line-height 1.4-1.6, never all-caps body, 1-2 primary colours), social image specs, client communication standards and response times.
+- interface: 
+- external: 
+- parameterise: Brand-specific; lift the rule structure (voice pillars, type/spacing rules, response SLAs) as a template and enforce the rules in lint/tokens.
+- evidence: The app itself violates its own rules (text down to 7 px, many sizes, 3+ palettes).
 
 ## planet-group / sponsor-roi-estimator  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Sponsorship ROI / price estimator

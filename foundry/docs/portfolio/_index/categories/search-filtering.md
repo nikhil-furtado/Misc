@@ -1,4 +1,4 @@
-# search-filtering  (30 modules in 18 repos)
+# search-filtering  (31 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -217,6 +217,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: PostgreSQL pg_trgm
 - parameterise: City scope to a tenant/visibility scope.
 - evidence: Suites test-public-selects, test-events-price-filter, test-public-api-bounds, test-live-cities.
+
+## mrko / command-palette  [experience]  reuse=4 maturity=2 coupling=high effort=M
+- name: Command palette (Cmd/Ctrl+K)
+- paths: agency-os/src/components/layout/Header.tsx
+- summary: Global palette opened from the header search trigger or Cmd/Ctrl+K: groups Pages, Clients, Proposals, Invoices, Contracts, Team, Deliverables (top 5 each), arrow/enter/esc navigation, hover selects, footer key hints.
+- interface: Embedded inside Header.tsx (692 lines); data pulled from the Zustand store
+- external: 
+- parameterise: Extract <CommandPalette sources={[{id,label,items,onSelect}]}/>, render via portal (currently inside the backdrop-filter header, which makes the fixed overlay only 64 px tall and un-blurred), add role=combobox/listbox and aria-activedescendant, fuzzy match, recent items.
+- evidence: Visual bug reproduced in shots/palette-dark.png: results overlap page content unreadably.
 
 ## rolo / filter-chip-row  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: Filter / choice chip row

@@ -1,4 +1,4 @@
-# analytics-reporting  (83 modules in 22 repos)
+# analytics-reporting  (84 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -550,6 +550,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: stdlib only
 - parameterise: Rename to generic choice-set observations; worth keeping as a no-numpy fallback; otherwise use statsmodels/scikit-learn.
 - evidence: 20 unit tests; fitted in the walk-forward over 76 race days.
+
+## mrko / chart-primitives-handrolled  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Hand-rolled chart primitives
+- paths: agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx, agency-os/src/app/(dashboard)/dashboard/social-analytics/page.tsx, agency-os/src/app/(dashboard)/dashboard/page.tsx
+- summary: No chart library. CSS vertical bars animated with framer-motion, horizontal bars, stacked progress bars, funnel, 3/6/12M range toggle, SVG area/line chart (viewBox 0..N x 0..100, preserveAspectRatio none, vectorEffect non-scaling-stroke, gradient #8b5cf6) and CSS group-hover tooltips.
+- interface: Inline per page; no shared component
+- external: 
+- parameterise: Extract BarChart, HBar, StackedBar, AreaChart, Sparkline, Funnel with explicit-height grid layout and aria-label/table fallback; tooltip by pointer and focus, not only CSS group-hover; take colours from a categorical series token.
+- evidence: Verified in browser: Revenue Trend and Monthly Completion bars collapse to 4 px (parent flex items-end h-40 with content-height columns); social-analytics chart (h-full) renders correctly.
 
 ## planet-group / gsc-service-account-sync  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Google Search Console sync via hand-rolled service-account JWT

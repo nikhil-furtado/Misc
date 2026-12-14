@@ -1,4 +1,4 @@
-# forms-validation  (68 modules in 22 repos)
+# forms-validation  (71 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -335,6 +335,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Needs an auth backend for step-up and a permission check for operators.
 - evidence: e2e kill-switch spec and architecture rules; patterns documented in comments.
 
+## mrko / line-item-builder  [experience]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Line-item builder rows
+- paths: agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx, agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx, agency-os/src/app/(dashboard)/dashboard/contracts/page.tsx
+- summary: Repeatable rows: service select, title, description, qty, unit price, frequency (monthly/yearly/one_time), computed line total; invoice and contract builders reuse the idea (ScopeItemRow).
+- interface: 
+- external: 
+- parameterise: Generic <LineItems columns totals/> with add/remove/reorder, tax (GST 18%) and discount rows, currency from config.
+- evidence: Core flow; no tests.
+
 ## planet-group / lead-capture-form-suite  [experience]  reuse=5 maturity=3 coupling=medium effort=M
 - name: Lead capture forms (newsletter, sponsor, submission)
 - paths: apps/site/src/components/LeadCaptureBox.astro
@@ -505,6 +514,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: The mirror-layer highlight technique is generic; the intent grammar is domain.
 - evidence: tests/shell/intake.test.ts, tests/pages/saved-requests.test.ts, pasted-name tests; CommandPanel.tsx is 1033 lines
+
+## mrko / tag-chip-adder  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Tag chips and list adders
+- paths: agency-os/src/app/(dashboard)/dashboard/clients/[id]/page.tsx, agency-os/src/app/(dashboard)/dashboard/portfolio/tags/page.tsx
+- summary: Tag (pill with remove X), TagAdder (input + plus button, Enter commits), ListAdder, SectionHead (icon tile + title + sub), FieldInput; used by the client DNA tab. Portfolio TagRow adds inline rename.
+- interface: 
+- external: 
+- parameterise: Single ChipInput with paste-split, dedupe, max, suggestions, keyboard removal and aria-live announcements.
+- evidence: Pattern repeated with different markup across pages.
+
+## mrko / public-wizard-forms  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Public wizard and intake forms
+- paths: agency-os/src/app/(public)/join/page.tsx, agency-os/src/app/(public)/onboard/[id]/page.tsx, agency-os/src/app/(public)/careers/page.tsx, agency-os/src/app/(public)/shoots/request/page.tsx
+- summary: Four public forms on #0a0a0f with inline-style glass cards: join (2-step invite code), onboard (3-step with progress bars, emoji service chips, INR budget chips, timelines), careers (swallows submit errors and still shows success), shoot request (wa.me WhatsApp CTA).
+- interface: 
+- external: 
+- parameterise: One <Wizard steps/> + <ChipGroup/> + <FormCard/> shared by all four; real validation and error surfaces; replace inline styles with tokens; /join hard-codes 'M' as logo.
+- evidence: ~20 near-duplicate hand-rolled form cards with inline styles.
 
 ## planet-group / public-lead-capture-endpoint  [platform]  reuse=4 maturity=2 coupling=medium effort=M
 - name: Cross-origin public form intake with honeypot, lead/subscriber stores and webhook mirror

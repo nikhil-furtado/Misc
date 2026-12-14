@@ -1,4 +1,4 @@
-# rbac-tenancy  (34 modules in 18 repos)
+# rbac-tenancy  (35 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -289,6 +289,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: sqlalchemy
 - parameterise: Role enum + permission map; generic assignment table (resource_id, user_id); a single scoped_query(user, Model) helper; per-resource visibility flags.
 - evidence: Documented in architecture/user_roles.md and gemini.md invariant 8; drifts from code; no tests.
+
+## mrko / roles-permissions-matrix  [experience]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Roles and permissions matrix UI
+- paths: agency-os/src/app/(dashboard)/dashboard/settings/page.tsx, agency-os/src/types/index.ts, agency-os/src/components/layout/Sidebar.tsx
+- summary: Five access levels (owner, senior_manager, manager, specialist, viewer) with per-module toggles and canEdit, AccessLevelDropdown, ModulesSection toggle switches (w-10 h-5), and ACCESS_LEVEL_DEFAULTS in types; Sidebar hides modules via enabledModules.
+- interface: ACCESS_LEVELS, APP_MODULES, ACCESS_LEVEL_DEFAULTS; store.enabledModules/toggleModule
+- external: 
+- parameterise: Extract <PermissionMatrix roles modules value onChange/> and <Switch/>; this is UI-only toggling (no server enforcement visible in these files).
+- evidence: Source-read.
 
 ## mrko / rbac-access-levels-and-modules  [platform]  reuse=4 maturity=1 coupling=medium effort=M
 - name: Access levels and per-module permission model (unenforced)

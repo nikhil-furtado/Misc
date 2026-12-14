@@ -822,6 +822,16 @@
 | 15 | dev-process-agents | legalflow | phased-plan-findings-progress-logs | Three-file working memory: task_plan.md has five phases (Blueprint, Link, Architect, Stylize, Trigger) with [x]/[ ]/[/] markers; … |
 | 15 | database-data | mrko | pg-pool-and-transactions | Singleton Pool from DATABASE_URL (max 20, idle 30 s, connect timeout 5 s, TLS without verification in production), portfolioQuery… |
 | 15 | messaging-notifications | mrko | smtp-mailer-and-email-templates | Cached nodemailer transport (Gmail shorthand or custom SMTP), from-address helper, proposal/outreach/invoice HTML builders and a … |
+| 15 | other | mrko | format-helpers-en-in | cn (clsx only, no tailwind-merge), formatCurrency (Intl en-IN INR, 0 decimals), formatDate (en-IN, '3 Mar 2026'), getInitials, ge… |
+| 15 | ui-component | mrko | glass-card-primitive | motion.div card with .glass-card styling, mount animation (opacity 0 to 1, y 12 to 0, 0.4s, ease [0.4,0,0.2,1]), optional hover l… |
+| 15 | ui-component | mrko | toast-system | Zustand toast queue with useToast() helpers success/error/info/warning, default 3500 ms (error 5000), max 5 retained, fixed botto… |
+| 15 | ui-component | mrko | badge-pill | Pill with dot, background ${color}18, border ${color}30, text colour = color, built on .stage-badge (radius 20px, 12px, weight 60… |
+| 15 | ui-component | mrko | stat-kpi-card | GlassCard with gradient icon tile (from-blue-500 to-indigo-500 etc.), label, large value, sub-line and optional alert colouring (… |
+| 15 | app-shell-desktop-mobile | mrko | app-shell-responsive | Fixed desktop sidebar (hidden md:block), mobile off-canvas drawer (x -280, 0.25s, backdrop bg-black/50 backdrop-blur-sm), motion.… |
+| 15 | app-shell-desktop-mobile | mrko | sidebar-nav-collapsible | 196 px / 68 px glass sidebar with six sections (Overview, Business, Operations, Marketing, Knowledge, Portfolio), gradient active… |
+| 15 | layout-page-template | mrko | auth-split-login | Two-column login: brand panel with three feature bullets plus glass form card (email, password with show/hide, error banner bg-re… |
+| 15 | layout-page-template | mrko | crud-list-page-archetype | Header with title and count line, view switcher (cards, kanban, table), pipeline funnel chips as filters, search plus select, CSV… |
+| 15 | forms-validation | mrko | line-item-builder | Repeatable rows: service select, title, description, qty, unit price, frequency (monthly/yearly/one_time), computed line total; i… |
 | 15 | observability-security | nitksaa | sentry-and-security-headers | Sentry initialised only when SENTRY_DSN is set (traces 0.1, sendDefaultPii false, nodejs and edge, onRequestError); next.config.t… |
 | 15 | devops-deploy | nitksaa | docker-railway-deploy-kit | 3-stage node:22-bookworm-slim image (deps, builder, runner; npm prune --omit=dev; non-root uid 1001; HEALTHCHECK curl /robots.txt… |
 | 15 | testing-qa | picasso | quality-gate-runner | Runs 15 deterministic and 8 neural gate keys over a candidate. The runner re-stamps blocking from one definition, and any throw o… |
@@ -1118,6 +1128,13 @@
 | 12 | analytics-reporting | mrko | csv-json-export-utils | downloadCSV(filename, headers, rows) and downloadJSON(filename, data) via Blob and anchor. |
 | 12 | ui-component | mrko | toast-notification-store | zustand toast queue with success/error/info/warning and a useToast hook rendered by Toaster. |
 | 12 | design-tokens-theme | mrko | theme-toggle-hook | useTheme toggles the dark class on html and persists agencyos-theme; CSS variables for glass and surface colours; brand colour ov… |
+| 12 | design-tokens-theme | mrko | brand-tokens-tailwind | Tailwind theme extension: brand 50-900 scale (cyan #0094F0 at 400, violet #6749F6 at 600, magenta #CE00FC at 800), glass and surf… |
+| 12 | ui-component | mrko | avatar-initials | Avatar with sizes xs(w-5, 8px text) / sm(w-8) / md(w-10) / lg(w-14), image or gradient-brand initials fallback. |
+| 12 | ui-component | mrko | error-boundary-and-pages | Class ErrorBoundary (getDerivedStateFromError) used once in the dashboard layout; route-level error.tsx with glass card, AlertTri… |
+| 12 | layout-page-template | mrko | dashboard-home-template | Time-based greeting, admin vs employee views, getting-started checklist, stat cards, Due Today, Needs Attention aggregate list (c… |
+| 12 | documents-pdf-export | mrko | printable-a4-documents | Paper-white document pages with toolbar (copy link, portrait/landscape, download, send via WhatsApp), @media print @page A4 margi… |
+| 12 | documents-pdf-export | mrko | pdf-export-html2canvas | Exports each .print-page child via html2canvas (scale 2) to a JPEG (quality .95) and stitches into jsPDF, portrait or landscape; … |
+| 12 | content-seo-marketing | mrko | portfolio-seo-bundle | generateMetadata with canonical and OG, opengraph-image.tsx via next/og ImageResponse, sitemap.ts, robots.ts and a JSON-LD Creati… |
 | 12 | messaging-notifications | nitksaa | bulk-send-guardrails | assertBulkSendDomain forces mail from a strict subdomain of a root domain; bulkSendPreflight (pure) orders checks bulk_disabled, … |
 | 12 | third-party-integrations | nitksaa | ses-sns-webhook-ingest | Pure SNS signature verifier (canonical string per message type, cert URL must be https sns.<region>.amazonaws.com .pem, RSA-SHA1/… |
 | 12 | testing-qa | nitksaa | ai-eval-gates-harness | Golden sets (field extraction 100 items F1 >= 0.90, merge pairs 200 pairs precision >= 0.95 with a recall guard, draft copy 50 it… |

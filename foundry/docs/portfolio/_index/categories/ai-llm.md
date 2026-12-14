@@ -1,4 +1,4 @@
-# ai-llm  (58 modules in 16 repos)
+# ai-llm  (59 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -478,6 +478,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: BLACKBOX_API_KEY, pg
 - parameterise: Service catalogue and pricing from settings, tone, sender identity, auth, quota.
 - evidence: proposals/research selects tags and status='published' that the DDL lacks; service catalogue hard-coded in the UI.
+
+## mrko / ai-studio-panel  [experience]  reuse=3 maturity=2 coupling=high effort=M
+- name: AI Studio generator panel
+- paths: agency-os/src/app/(dashboard)/dashboard/creative/page.tsx
+- summary: Two-panel generator: config (client, platform, tone chips with emoji, content-type chips) and output list (All/Saved filter, copy, save, export); POSTs /api/ai/generate and falls back to a hard-coded CAPTION_BANK.
+- interface: 
+- external: 
+- parameterise: Abstract GeneratorPanel({controls, onGenerate, results}); visible fallback/offline state instead of silently using canned captions.
+- evidence: Source-read.
 
 ## stridez / ai-sigv4-bedrock-client  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Dependency-free AWS SigV4 signer and Bedrock event-stream client

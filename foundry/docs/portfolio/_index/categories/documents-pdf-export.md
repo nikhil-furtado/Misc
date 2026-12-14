@@ -1,4 +1,4 @@
-# documents-pdf-export  (34 modules in 14 repos)
+# documents-pdf-export  (36 modules in 14 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -208,6 +208,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: jspdf@4.2.1, html2canvas@1.4.1
 - parameterise: Page size and margins, pagination, server-side PDF (headless Chromium).
 - evidence: Raster output, client only; viewer variants of contract/invoice previews read the local store.
+
+## mrko / printable-a4-documents  [experience]  reuse=4 maturity=3 coupling=high effort=M
+- name: Printable A4 document templates
+- paths: agency-os/src/app/(dashboard)/dashboard/proposals/[id]/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/invoices/[id]/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/contracts/[id]/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/reports/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/calendar/preview/page.tsx, agency-os/src/app/(viewer)/preview/invoices/[id]/page.tsx, agency-os/src/app/(viewer)/preview/contracts/[id]/page.tsx
+- summary: Paper-white document pages with toolbar (copy link, portrait/landscape, download, send via WhatsApp), @media print @page A4 margin 0 plus .print-page, proposal deck (indigo to violet to purple cover with grid pattern, About, service pitches, investment summary with GST 18%), invoice (GSTIN, gradient rule, 'Tax Invoice', Bill To, items table, totals, gradient footer), contract and report templates.
+- interface: 
+- external: html2canvas 1.4.1, jspdf 4.2.1
+- parameterise: Extract <DocumentPage/>, <DocToolbar/>, <DocHeader/>, <TotalsTable/> and a document token set (paper white, rule gradient, footer) that is separate from app theme; invoice and contract previews exist twice ((dashboard) and (viewer)) and differ.
+- evidence: Production-style output (GST, GSTIN); no tests.
+
+## mrko / pdf-export-html2canvas  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Client-side PDF export
+- paths: agency-os/src/app/(dashboard)/dashboard/proposals/[id]/preview/page.tsx
+- summary: Exports each .print-page child via html2canvas (scale 2) to a JPEG (quality .95) and stitches into jsPDF, portrait or landscape; window.print() as the alternative.
+- interface: 
+- external: html2canvas, jspdf
+- parameterise: Lift into exportElementsToPdf(elements, {orientation, filename}); lazy-import the libraries; embed fonts (Montserrat may not load).
+- evidence: Source-read.
 
 ## vep / pdf-letterhead-documents  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: PDF letterhead sheet: receipts, certificates, QR passport
