@@ -1,0 +1,554 @@
+{
+ "version": 1,
+ "note": "One owning module per variable inside one app composition (an owner on another track, e.g. a Python unit, is a separate runtime). Users declare uses_env.",
+ "env": {
+  "ADMIN_BOOTSTRAP_TOKEN": {
+   "owners": [
+    "auth-bootstrap"
+   ],
+   "users": []
+  },
+  "AI_DAILY_SPEND_CAP_PAISE": {
+   "owners": [
+    "ai-controls"
+   ],
+   "users": []
+  },
+  "AI_DRIVER": {
+   "owners": [
+    "core-ids-utils"
+   ],
+   "users": []
+  },
+  "AI_KILL_SWITCH": {
+   "owners": [
+    "ai-controls"
+   ],
+   "users": []
+  },
+  "AI_MONTHLY_BUDGET_USD_MICROS": {
+   "owners": [
+    "ai-controls"
+   ],
+   "users": []
+  },
+  "ALLOW_DESTRUCTIVE_MIGRATION": {
+   "owners": [
+    "db-migrate"
+   ],
+   "users": []
+  },
+  "ANTHROPIC_API_KEY": {
+   "owners": [
+    "ai-gateway",
+    "py-llm-kit"
+   ],
+   "users": []
+  },
+  "APP_DATABASE_URL": {
+   "owners": [
+    "tenancy-rls"
+   ],
+   "users": []
+  },
+  "APP_ENV": {
+   "owners": [
+    "core-config-env",
+    "py-runtime"
+   ],
+   "users": []
+  },
+  "APP_URL": {
+   "owners": [
+    "core-config-env"
+   ],
+   "users": [
+    "auth-access",
+    "auth-credentials",
+    "auth-sessions"
+   ]
+  },
+  "AUTH_DISABLED": {
+   "owners": [
+    "auth-bootstrap"
+   ],
+   "users": []
+  },
+  "AUTH_PIN_PEPPER": {
+   "owners": [
+    "auth-credentials"
+   ],
+   "users": []
+  },
+  "AUTH_SHOW_CODE": {
+   "owners": [
+    "auth-access"
+   ],
+   "users": []
+  },
+  "AUTH_SIGNING_SECRETS": {
+   "owners": [
+    "auth-credentials"
+   ],
+   "users": [
+    "auth-sessions"
+   ]
+  },
+  "BACKUP_DIR": {
+   "owners": [
+    "py-data"
+   ],
+   "users": []
+  },
+  "BOSS_TELEGRAM_ID": {
+   "owners": [
+    "py-telegram"
+   ],
+   "users": []
+  },
+  "BRAND_TIMEZONE": {
+   "owners": [
+    "py-runtime"
+   ],
+   "users": []
+  },
+  "CHECKPOINT_REMOTE": {
+   "owners": [
+    "process-pack"
+   ],
+   "users": []
+  },
+  "CLAUDE_PROJECT_DIR": {
+   "owners": [
+    "agent-docs-kit"
+   ],
+   "users": []
+  },
+  "CLOUDFLARE_API_TOKEN": {
+   "owners": [
+    "ops-deploy-targets"
+   ],
+   "users": []
+  },
+  "CORS_ORIGINS": {
+   "owners": [
+    "py-security"
+   ],
+   "users": []
+  },
+  "CRON_SECRET": {
+   "owners": [
+    "jobs-scheduler"
+   ],
+   "users": [
+    "jobs-queue"
+   ]
+  },
+  "CSP_MODE": {
+   "owners": [
+    "sec-headers-ssrf"
+   ],
+   "users": []
+  },
+  "CSP_REPORT_URI": {
+   "owners": [
+    "sec-headers-ssrf"
+   ],
+   "users": []
+  },
+  "CSRF_SECRET": {
+   "owners": [
+    "py-security"
+   ],
+   "users": []
+  },
+  "DATABASE_PATH": {
+   "owners": [
+    "py-data"
+   ],
+   "users": []
+  },
+  "DATABASE_URL": {
+   "owners": [
+    "core-config-env",
+    "py-data"
+   ],
+   "users": [
+    "db-client",
+    "db-migrate"
+   ]
+  },
+  "DATA_DIR": {
+   "owners": [
+    "py-runtime"
+   ],
+   "users": []
+  },
+  "DB_PATH": {
+   "owners": [
+    "toolchain-root"
+   ],
+   "users": []
+  },
+  "DEID_SALT": {
+   "owners": [
+    "ai-controls"
+   ],
+   "users": []
+  },
+  "EMAIL_API_KEY": {
+   "owners": [
+    "comms-email"
+   ],
+   "users": []
+  },
+  "EMAIL_DRIVER": {
+   "owners": [
+    "comms-email"
+   ],
+   "users": [
+    "auth-access",
+    "auth-sessions"
+   ]
+  },
+  "EMAIL_FROM": {
+   "owners": [
+    "comms-email"
+   ],
+   "users": [
+    "auth-sessions"
+   ]
+  },
+  "ENCRYPTION_MASTER_KEY": {
+   "owners": [
+    "sec-field-crypto"
+   ],
+   "users": []
+  },
+  "ERROR_REPORTING_DSN": {
+   "owners": [
+    "ops-observability"
+   ],
+   "users": []
+  },
+  "FLAG_": {
+   "owners": [
+    "ops-runtime"
+   ],
+   "users": []
+  },
+  "INITIAL_SUPER_ADMIN_EMAIL": {
+   "owners": [
+    "auth-bootstrap"
+   ],
+   "users": []
+  },
+  "INVITE_FROM_EMAIL": {
+   "owners": [
+    "tenancy-app-scoped"
+   ],
+   "users": []
+  },
+  "JOBS_DRIVER": {
+   "owners": [
+    "jobs-queue"
+   ],
+   "users": []
+  },
+  "LANGFUSE_PUBLIC_KEY": {
+   "owners": [
+    "ai-structured-output"
+   ],
+   "users": []
+  },
+  "LLM_API_KEY": {
+   "owners": [
+    "ai-gateway",
+    "py-llm-kit"
+   ],
+   "users": []
+  },
+  "LLM_MODEL_FAST": {
+   "owners": [
+    "ai-gateway"
+   ],
+   "users": []
+  },
+  "LLM_MODEL_QUALITY": {
+   "owners": [
+    "ai-gateway"
+   ],
+   "users": []
+  },
+  "LLM_PROVIDER": {
+   "owners": [
+    "ai-gateway",
+    "py-llm-kit"
+   ],
+   "users": []
+  },
+  "LOG_DIR": {
+   "owners": [
+    "py-security"
+   ],
+   "users": []
+  },
+  "LOG_LEVEL": {
+   "owners": [
+    "core-observability"
+   ],
+   "users": []
+  },
+  "NET_ALLOW_PRIVATE_TARGETS": {
+   "owners": [
+    "sec-headers-ssrf"
+   ],
+   "users": []
+  },
+  "OPENBAO_ADDR": {
+   "owners": [
+    "core-config-env"
+   ],
+   "users": []
+  },
+  "OPERATOR_COOKIE_SECRET": {
+   "owners": [
+    "auth-bootstrap"
+   ],
+   "users": []
+  },
+  "OPERATOR_PASSWORD_HASH": {
+   "owners": [
+    "auth-bootstrap"
+   ],
+   "users": []
+  },
+  "OPERATOR_TOKEN": {
+   "owners": [
+    "auth-access"
+   ],
+   "users": []
+  },
+  "PORT": {
+   "owners": [
+    "ops-deploy-kit"
+   ],
+   "users": []
+  },
+  "PRD_PATH": {
+   "owners": [
+    "adr-trace-kit"
+   ],
+   "users": []
+  },
+  "RAILWAY_API_TOKEN": {
+   "owners": [
+    "ops-deploy-kit"
+   ],
+   "users": []
+  },
+  "RAZORPAY_KEY_ID": {
+   "owners": [
+    "pay-gateway"
+   ],
+   "users": []
+  },
+  "RAZORPAY_KEY_SECRET": {
+   "owners": [
+    "pay-gateway"
+   ],
+   "users": []
+  },
+  "RAZORPAY_WEBHOOK_SECRET": {
+   "owners": [
+    "pay-gateway"
+   ],
+   "users": []
+  },
+  "REDIS_URL": {
+   "owners": [
+    "sec-rate-limit"
+   ],
+   "users": [
+    "auth-credentials"
+   ]
+  },
+  "SCHEDULER_ENABLED": {
+   "owners": [
+    "jobs-scheduler"
+   ],
+   "users": []
+  },
+  "SENTRY_DSN": {
+   "owners": [
+    "ops-observability"
+   ],
+   "users": []
+  },
+  "SESSION_COOKIE_NAME": {
+   "owners": [
+    "auth-sessions"
+   ],
+   "users": []
+  },
+  "SESSION_SECRET": {
+   "owners": [
+    "auth-sessions",
+    "py-security"
+   ],
+   "users": []
+  },
+  "SITE_BRAND": {
+   "owners": [
+    "seo-kit"
+   ],
+   "users": []
+  },
+  "SITE_URL": {
+   "owners": [
+    "seo-kit"
+   ],
+   "users": []
+  },
+  "SMTP_URL": {
+   "owners": [
+    "comms-email"
+   ],
+   "users": []
+  },
+  "SSRF_ALLOWED_HOSTS": {
+   "owners": [
+    "sec-headers-ssrf"
+   ],
+   "users": []
+  },
+  "STORAGE_ACCESS_KEY_ID": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STORAGE_BUCKET": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STORAGE_DRIVER": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STORAGE_ENDPOINT": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STORAGE_SECRET_ACCESS_KEY": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STORAGE_SIGNING_SECRET": {
+   "owners": [
+    "storage-kit"
+   ],
+   "users": []
+  },
+  "STRIPE_SECRET_KEY": {
+   "owners": [
+    "pay-billing"
+   ],
+   "users": []
+  },
+  "STRIPE_WEBHOOK_SECRET": {
+   "owners": [
+    "pay-billing"
+   ],
+   "users": []
+  },
+  "SUPPORT_EMAIL": {
+   "owners": [
+    "seo-kit"
+   ],
+   "users": []
+  },
+  "TELEGRAM_ALLOWED_IDS": {
+   "owners": [
+    "py-telegram"
+   ],
+   "users": []
+  },
+  "TELEGRAM_BOT_TOKEN": {
+   "owners": [
+    "py-telegram"
+   ],
+   "users": []
+  },
+  "TEST_APP_DATABASE_URL": {
+   "owners": [
+    "tenancy-rls"
+   ],
+   "users": []
+  },
+  "TRUSTED_PROXY_HOPS": {
+   "owners": [
+    "sec-rate-limit"
+   ],
+   "users": [
+    "auth-credentials"
+   ]
+  },
+  "TZ": {
+   "owners": [
+    "module-verify"
+   ],
+   "users": []
+  },
+  "USD_INR_RATE": {
+   "owners": [
+    "ai-gateway"
+   ],
+   "users": []
+  },
+  "WEBHOOK_SIGNING_SECRET": {
+   "owners": [
+    "int-webhooks"
+   ],
+   "users": []
+  },
+  "WHATSAPP_APP_SECRET": {
+   "owners": [
+    "comms-notify"
+   ],
+   "users": []
+  },
+  "WHATSAPP_GATEWAY_URL": {
+   "owners": [
+    "auth-access"
+   ],
+   "users": []
+  },
+  "WHATSAPP_PHONE_NUMBER_ID": {
+   "owners": [
+    "comms-notify"
+   ],
+   "users": []
+  },
+  "WHATSAPP_TOKEN": {
+   "owners": [
+    "comms-notify"
+   ],
+   "users": []
+  },
+  "WHATSAPP_VERIFY_TOKEN": {
+   "owners": [
+    "comms-notify"
+   ],
+   "users": []
+  }
+ }
+}
