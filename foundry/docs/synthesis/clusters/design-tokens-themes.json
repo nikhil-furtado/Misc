@@ -8,7 +8,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "The single contract every Foundry app themes against: a three-layer token file (raw ramps, semantic roles, shadcn alias block) declared once per theme scope, bridged to utilities with Tailwind v4 `@theme inline`, plus a machine-readable role manifest that the contrast gate, the build emitters.",
+      "summary": "The single contract every Foundry app themes against: a three-layer token file (raw ramps, semantic roles, shadcn alias block) declared once per theme scope, bridged to utilities with Tailwind v4 `@theme inline`, plus a machine-readable role manifest that the contrast gate, the build emitters, the specimen page and the lint all read.",
       "sources": [
         {
           "repo": "evntx",
@@ -17,7 +17,7 @@
             "docs/DESIGN.md"
           ],
           "role": "primary",
-          "take": "Structure of the file: tokens on `:root,.theme-light` and `.dark`, shadcn alias block redeclared on every scope."
+          "take": "Structure of the file: tokens on `:root,.theme-light` and `.dark`, shadcn alias block redeclared on every scope, `@theme inline` map, canvas/surface-1..3/ink-1..3/line-1/line-ink/signal(+ink,+wash)/state (mark+wash) roles, viz-1..8, radius and density vars, `@custom-variant dark` that excludes `.theme-light` so any subtree can be forced either way, unlayered focus-ring fix."
         },
         {
           "repo": "getfit",
@@ -25,7 +25,7 @@
             "src/app/globals.css"
           ],
           "role": "secondary",
-          "take": "Layering discipline (raw hex vars, then `@theme inline`), scoped landing token set (`[data-board]`) living beside light."
+          "take": "Layering discipline (raw hex vars, then `@theme inline`), scoped landing token set (`[data-board]`) living beside light and dark, `chart` series and state pairs with documented ratios."
         },
         {
           "repo": "stridez",
@@ -42,7 +42,7 @@
             "src/app/globals.css"
           ],
           "role": "secondary",
-          "take": "OKLCH authoring with hue-locked neutrals, and every state carrying soft + border + ink variants so badges never invent."
+          "take": "OKLCH authoring with hue-locked neutrals, and every state carrying soft + border + ink variants so badges never invent colours."
         },
         {
           "repo": "edubuddy",
@@ -50,7 +50,7 @@
             "src/app/globals.css"
           ],
           "role": "reference",
-          "take": "`data-theme` single-attribute resolution."
+          "take": "`data-theme` single-attribute resolution, status pairs good/warning/serious/critical, `color-scheme` per theme."
         }
       ],
       "best_of_breed_reason": "evntx Datum is the only token file that is complete (surfaces, ink, lines, signal, four states with mark and wash steps, 8 viz slots, density, shadcn alias) and is CI-enforced by a pure-text WCAG test of about 40 pairs per theme.",
@@ -65,17 +65,17 @@
         "content-machine/cm-design-tokens",
         "vep/design-tokens-css-v4"
       ],
-      "interface": "Files: `tokens/tokens.css` (scopes `:root,.theme-light`, `.dark`, optional `[data-theme=<language>]`, `@theme inline`, `@custom-variant dark (&:where(.dark, .dark *))` that excludes `.theme-light`), `tokens/tokens.manifest.json`, `tokens/index.ts` (`TOKEN_ROLES`, `type ThemeTokens`, `tokenVar(role)`). Semantic roles (CSS custom properties): canvas, surface-1/2/3, overlay; ink-1/2/3/inverse; line-1, line-2, line-ui (3:1 non-text), line-ink; signal, signal-ink (text drawn on signal), signal-wash, signal-text; state roles positive/caution/critical/info each with `-mark`, `-wash`, `-line`, `-ink`.",
+      "interface": "Files: `tokens/tokens.css` (scopes `:root,.theme-light`, `.dark`, optional `[data-theme=<language>]`, `@theme inline`, `@custom-variant dark (&:where(.dark, .dark *))` that excludes `.theme-light`), `tokens/tokens.manifest.json`, `tokens/index.ts` (`TOKEN_ROLES`, `type ThemeTokens`, `tokenVar(role)`). Semantic roles (CSS custom properties): canvas, surface-1/2/3, overlay; ink-1/2/3/inverse; line-1, line-2, line-ui (3:1 non-text), line-ink; signal, signal-ink (text drawn on signal), signal-wash, signal-text; state roles positive/caution/critical/info each with `-mark`, `-wash`, `-line`, `-ink`; ring; viz-1..8 and seq/div ramps (owned by dataviz-palette); radius-sm/md/lg/pill; shadow-overlay; row-h/ctl-h/cell-x (owned by display-preferences).",
       "generalization": [
-        "Drop product prefixes (manch, ef, eb, sz): keep short unprefixed semantic names and prefix only where an alias collides with a library.",
+        "Drop product prefixes (manch, ef, eb, sz): keep short unprefixed semantic names and prefix only where an alias collides with a library variable.",
         "Replace Datum literal values with a neutral reference theme (two modes) authored once; presets override it.",
-        "Author dark as a separate selected palette, never an inverted copy: re-pick state wash/ink pairs and validate against the dark surfaces."
+        "Author dark as a separate selected palette, never an inverted copy: re-pick state wash/ink pairs and validate against the dark surfaces (edubuddy/nitksaa lesson)."
       ],
       "depends_on": [],
       "verification": [
-        "`tsc --noEmit` on `tokens/index.ts`; vitest: every role in the manifest is declared in every scope.",
+        "`tsc --noEmit` on `tokens/index.ts`; vitest: every role in the manifest is declared in every scope; no `var(--x)` without a declaration (parse test).",
         "contrast-gate passes for the reference theme in both modes (acceptance criterion, run in CI).",
-        "Tailwind v4 build of a fixture using bg-canvas, text-ink-1, border-line-1 and a `.theme-light` island inside `.dark`: computed colours match."
+        "Tailwind v4 build of a fixture using bg-canvas, text-ink-1, border-line-1 and a `.theme-light` island inside `.dark`: computed colours match the light scope."
       ],
       "effort": "L",
       "priority": "P0",
@@ -100,7 +100,7 @@
       "layer": "tooling",
       "track": "node",
       "category": "design-tokens-theme",
-      "summary": "A dependency-free Node CLI that treats a DTCG 2025.10 JSON file as the source of truth and emits every consumer form from it: multi-theme CSS, Tailwind v4 `@theme`, the legacy Tailwind v3 preset, shadcn HSL triplets, a Dart constants file, plain hex modules for email and PDF.",
+      "summary": "A dependency-free Node CLI that treats a DTCG 2025.10 JSON file as the source of truth and emits every consumer form from it: multi-theme CSS, Tailwind v4 `@theme`, the legacy Tailwind v3 preset, shadcn HSL triplets, a Dart constants file, plain hex modules for email and PDF, and theme-color values for manifests, with a `--check` mode that fails on drift.",
       "sources": [
         {
           "repo": "harness",
@@ -108,7 +108,7 @@
             "shared/brandExport.ts"
           ],
           "role": "primary",
-          "take": "`toDtcg` (DTCG 2025.10 with alias references like `{color.slug.step}`), `dtcgColors` alias-resolving reader (depth limit 8)."
+          "take": "`toDtcg` (DTCG 2025.10 with alias references like `{color.slug.step}`), `dtcgColors` alias-resolving reader (depth limit 8), `toCssVars`, `toTailwindTheme` (@theme with oklch ramps), `tokenColors` slug collision guards (reserved names and step suffixes), `fontStack`. Covers brand ramps only; extend to semantic themes."
         },
         {
           "repo": "isw",
@@ -122,11 +122,10 @@
         {
           "repo": "clinicos",
           "paths": [
-            "frontend/tailwind.config.js",
-            "frontend/src/index.css"
+            "frontend/tailwind.config.js"
           ],
           "role": "reference",
-          "take": "shadcn HSL-triplet var form (`--primary: 222 47% 11%`) mapped via."
+          "take": "shadcn HSL-triplet var form (`--primary: 222 47% 11%`) mapped via `hsl(var(--x))`."
         },
         {
           "repo": "dd",
@@ -137,7 +136,7 @@
           "take": "Second sample of unused shadcn HSL vars with a `.dark` block."
         }
       ],
-      "best_of_breed_reason": "harness/brandExport.ts is the only DTCG implementation in the portfolio, has alias resolution with a depth guard and slug-collision protection, and is covered by tests. It is brand-ramp only.",
+      "best_of_breed_reason": "harness/brandExport.ts is the only DTCG implementation in the portfolio, has alias resolution with a depth guard and slug-collision protection, and is covered by tests.",
       "absorbs": [
         "harness/brand-kit-token-export",
         "isw/isw-tailwind-preset",
@@ -156,8 +155,7 @@
       ],
       "verification": [
         "Golden-file snapshot tests per emitter against a fixture theme (CSS, tailwind4, tailwind3, hsl, dart, hex module).",
-        "Round-trip: `toDtcg` then `readDtcg` returns the original; alias cycle and depth over 8 throw a typed error.",
-        "Tailwind v4 compile of emitted CSS in a fixture; Tailwind v3 preset loads in a v3 fixture config."
+        "Round-trip: `toDtcg` then `readDtcg` returns the original; alias cycle and depth over 8 throw a typed error."
       ],
       "effort": "M",
       "priority": "P1",
@@ -181,7 +179,7 @@
       "layer": "foundation",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "One dependency-free TypeScript module for everything colour: parse any CSS colour to sRGB or null, OKLab/OKLCH conversion with chroma-reducing gamut mapping, alpha compositing, WCAG 2.x luminance and contrast with a floor-never-round label, grades, best-ink selection, 11-step ramps, harmony.",
+      "summary": "One dependency-free TypeScript module for everything colour: parse any CSS colour to sRGB or null, OKLab/OKLCH conversion with chroma-reducing gamut mapping, alpha compositing, WCAG 2.x luminance and contrast with a floor-never-round label, grades, best-ink selection, 11-step ramps, harmony, CIEDE2000, Machado 2009 colour vision deficiency simulation and confusable-pair detection.",
       "sources": [
         {
           "repo": "harness",
@@ -190,7 +188,7 @@
             "server/brain/creative/color.ts"
           ],
           "role": "primary",
-          "take": "OKLCH conversions, `contrast`, `ratioLabel` (floors, never rounds up), `grade`, `bestInk`, `deltaE`, `harmony`."
+          "take": "OKLCH conversions, `contrast`, `ratioLabel` (floors, never rounds up), `grade`, `bestInk`, `deltaE`, `harmony`, `ramp` (11 steps 50-950), `simulate` (Machado 2009 CVD), `confusablePairs`, `contrastMatrix`; the dependency-free OKLab/OKLCH core with `oklchToHex` gamut mapping, `normHex`, `mixHex`."
         },
         {
           "repo": "picasso",
@@ -218,7 +216,7 @@
           "take": "Grade vocabulary used by UI chips."
         }
       ],
-      "best_of_breed_reason": "harness has the broadest and best-tested implementation (OKLCH gamut mapping, CVD simulation, matrices, floor-based ratio labels, 85 golden files downstream). picasso contributes the only CIEDE2000 and the null-on-invalid contract; cohost contributes alpha compositing.",
+      "best_of_breed_reason": "harness has the broadest and best-tested implementation (OKLCH gamut mapping, CVD simulation, matrices, floor-based ratio labels, 85 golden files downstream). picasso contributes the only CIEDE2000 and the null-on-invalid contract.",
       "absorbs": [
         "picasso/colour-science-lib"
       ],
@@ -230,8 +228,8 @@
       ],
       "depends_on": [],
       "verification": [
-        "Unit tests against published vectors: WCAG ratios (black/white 21, #777 on white 4.48), OKLab reference values, CIEDE2000 Sharma test pairs.",
-        "Property tests: `oklchToHex(hexToOklch(h))` round-trips within 1/255; gamut mapping never returns out-of-range hex.",
+        "Unit tests against published vectors: WCAG ratios (black/white 21, #777 on white 4.48), OKLab reference values, CIEDE2000 Sharma test pairs, Machado matrices on pure primaries.",
+        "Property tests: `oklchToHex(hexToOklch(h))` round-trips within 1/255; gamut mapping never returns out-of-range hex; `ratioLabel(4.499)` is '4.4'.",
         "Fuzz `parseColor` with 1000 malformed strings: always returns null, never throws."
       ],
       "effort": "M",
@@ -253,7 +251,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "Given one or two seed colours it derives a complete semantic role set (paper, surface, ink, mute, accent, accent-text, on-accent, control, focus, night variants) where every pair meets its declared minimum contrast by construction.",
+      "summary": "Given one or two seed colours it derives a complete semantic role set (paper, surface, ink, mute, accent, accent-text, on-accent, control, focus, night variants) where every pair meets its declared minimum contrast by construction, using a lightness walk in OKLCH against the worst of several backgrounds.",
       "sources": [
         {
           "repo": "harness",
@@ -262,7 +260,7 @@
             "tests/site/tokens.test.ts"
           ],
           "role": "primary",
-          "take": "`toward()` (moves a colour along OKLCH lightness until it meets the minimum against the worst of several backgrounds)."
+          "take": "`toward()` (moves a colour along OKLCH lightness until it meets the minimum against the worst of several backgrounds), data-driven `PAIR_RULES` (ink 7:1 on paper/surface, mute/accentText/secondaryText 4.5:1, control 3:1, onAccent 4.5:1, night set), `solvePalette(seed)` (17 roles, mid-tone paper tint/shade fallback), `TONE_ROLES` data-tone switching, `contrastMatrix`; 788-line test file and 85 golden files."
         },
         {
           "repo": "cohost",
@@ -278,7 +276,7 @@
             "server/report/studio/palette.ts"
           ],
           "role": "reference",
-          "take": "Second consumer (report studio) showing the solver reused outside."
+          "take": "Second consumer (report studio) showing the solver reused outside sites."
         }
       ],
       "best_of_breed_reason": "harness/site/tokens.ts is the only solver that guarantees all pairs of a whole role set rather than one accent against one background, and it is driven by a table (`PAIR_RULES`) that can be tested and extended.",
@@ -296,8 +294,7 @@
       ],
       "verification": [
         "vitest: every `PAIR_RULES` pair meets its minimum for 200 random seeds including near-white, near-black, yellow and mid-tone seeds.",
-        "Golden snapshots for 12 fixed seeds; deterministic across runs.",
-        "Mid-tone seed (L around 0.55) takes the tint/shade fallback and still passes every rule."
+        "Golden snapshots for 12 fixed seeds; deterministic across runs."
       ],
       "effort": "M",
       "priority": "P1",
@@ -318,7 +315,7 @@
       "layer": "platform",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "Per-tenant, per-event or per-edition accent colour handling: sanitise a user-supplied hex, derive the set of role colours that are legible on the app's actual surfaces (accent, on-accent ink, accent text, accent on dark, soft wash, ring).",
+      "summary": "Per-tenant, per-event or per-edition accent colour handling: sanitise a user-supplied hex, derive the set of role colours that are legible on the app's actual surfaces (accent, on-accent ink, accent text, accent on dark, soft wash, ring), and apply it as inline CSS variables on a subtree and as plain hex for email, PDF and OG images.",
       "sources": [
         {
           "repo": "cohost",
@@ -327,7 +324,7 @@
             "tests/unit/public-color.test.ts"
           ],
           "role": "primary",
-          "take": "Zero-import leaf: `contrastRatio`, `blendOver`, `legibleOn(fg,bg,min)` bisection toward black, `accentForText`."
+          "take": "Zero-import leaf: `contrastRatio`, `blendOver`, `legibleOn(fg,bg,min)` bisection toward black, `accentForText`, `heroGradient`, `accentOnTint`, `FALLBACK_ACCENT`, `AA_NORMAL`."
         },
         {
           "repo": "isw",
@@ -336,7 +333,7 @@
             "apps/site/app/globals.css"
           ],
           "role": "secondary",
-          "take": "`parseAccent` (#RGB and #RRGGBB), `accentTokens` (accent/onAccent/accentText/accentOnDark/accentSoft)."
+          "take": "`parseAccent` (#RGB and #RRGGBB), `accentTokens` (accent/onAccent/accentText/accentOnDark/accentSoft), `accentStyle` returning React CSSProperties."
         },
         {
           "repo": "evntx",
@@ -350,14 +347,13 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/shell/brand-mark.tsx",
-            "src/components/ui/avatar-hue.ts"
+            "src/components/shell/brand-mark.tsx"
           ],
           "role": "reference",
           "take": "Accent rule/mark/ink pick and deterministic avatar hue."
         }
       ],
-      "best_of_breed_reason": "cohost has the most precise solver (bisection to an exact threshold), zero imports and a wiring test; isw has the cleanest output shape (named role set plus a style object) and the default-drift fix; evntx proves the multi-surface (portal, email, PDF) application.",
+      "best_of_breed_reason": "cohost has the most precise solver (bisection to an exact threshold), zero imports and a wiring test; isw has the cleanest output shape (named role set plus a style object) and the default-drift fix.",
       "absorbs": [
         "cohost/accent-contrast-engine",
         "isw/edition-accent-derivation",
@@ -376,8 +372,7 @@
       ],
       "verification": [
         "Unit: sanitiser rejects `red; background:url(x)`, `#12345`, `javascript:`, 8-digit hex when not allowed, non-strings.",
-        "Property: for 500 random valid hex, accentText meets 4.5:1 on canvas and surface-1 in both themes and onAccent meets 4.5:1 on accent.",
-        "Drift test: default accent in generated CSS equals the TS constant."
+        "Property: for 500 random valid hex, accentText meets 4.5:1 on canvas and surface-1 in both themes and onAccent meets 4.5:1 on accent."
       ],
       "effort": "M",
       "priority": "P1",
@@ -398,7 +393,7 @@
       "layer": "tooling",
       "track": "node",
       "category": "design-tokens-theme",
-      "summary": "A vitest helper plus CLI that parses a token CSS file in every theme scope and asserts a declared list of foreground/background pairs against WCAG minimums, auto-expanded across all ink and surface tokens, with extra rules for 3:1 non-text lines, viz slot hue bans and colour-vision separation.",
+      "summary": "A vitest helper plus CLI that parses a token CSS file in every theme scope and asserts a declared list of foreground/background pairs against WCAG minimums, auto-expanded across all ink and surface tokens, with extra rules for 3:1 non-text lines, viz slot hue bans and colour-vision separation, the unlayered focus-ring rule that Tailwind v4 needs, and a Playwright axe run in both themes.",
       "sources": [
         {
           "repo": "evntx",
@@ -415,7 +410,7 @@
             "tests/unit/ui/color-contrast.test.ts"
           ],
           "role": "secondary",
-          "take": "Parses `oklch()` tokens from globals.css, converts to hex, checks NORMAL_TEXT pairs in both themes."
+          "take": "Parses `oklch()` tokens from globals.css, converts to hex, checks NORMAL_TEXT pairs in both themes; grades and null-safe helpers."
         },
         {
           "repo": "harness",
@@ -423,7 +418,7 @@
             "tests/pages/theme-css.test.ts"
           ],
           "role": "secondary",
-          "take": "CSS specificity guard for light gauge overrides, every text token at least 4.5:1 on all surfaces."
+          "take": "CSS specificity guard for light gauge overrides, every text token at least 4.5:1 on all surfaces (found the `--faint` 2.98:1 bug), `--line-ui` 3:1, stage tokens in both themes."
         },
         {
           "repo": "gmblr",
@@ -438,10 +433,10 @@
       "absorbs": [
         "picasso/contrast-guardrails"
       ],
-      "interface": "Vitest: `defineContrastSuite({cssFile, scopes: {light: ':root,.theme-light', dark: '.dark'}, pairs, expand: {ink: [...], surface: [...]}, vizHueBan: [10,40], minDeltaE})`. CLI: `foundry-contrast --css tokens.css --manifest tokens.manifest.json [--scope name=selector]... [--json]`. Pair entry: `[fg, bg, min, purpose]` with groups text 4.5, large 3, ui 3 (non-text lines, focus ring, input borders), on-accent 4.5. Parses hex, rgb(), hsl() including shadcn `H S% L%` triplets, oklch(); resolves `var(--x)` aliases; composites alpha over canvas.",
+      "interface": "Vitest: `defineContrastSuite({cssFile, scopes: {light: ':root,.theme-light', dark: '.dark'}, pairs, expand: {ink: [...], surface: [...]}, vizHueBan: [10,40], minDeltaE})`. CLI: `foundry-contrast --css tokens.css --manifest tokens.manifest.json [--scope name=selector]... [--json]`. Pair entry: `[fg, bg, min, purpose]` with groups text 4.5, large 3, ui 3 (non-text lines, focus ring, input borders), on-accent 4.5. Parses hex, rgb(), hsl() including shadcn `H S% L%` triplets, oklch(); resolves `var(--x)` aliases; composites alpha over canvas. Template: `axe-both-themes.spec.ts` for @axe-core/playwright over a route list.",
       "generalization": [
         "Replace regex block extraction with postcss so nested `@layer` and multi-selector scopes parse reliably.",
-        "Read pairs from the manifest (tokens-core) and auto-expand every ink token against every surface token.",
+        "Read pairs from the manifest (tokens-core) and auto-expand every ink token against every surface token, then allow explicit exceptions with a reason string.",
         "Support any authored format by resolving through color-science.parseColor."
       ],
       "depends_on": [
@@ -476,7 +471,7 @@
       "layer": "platform",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "The framework-agnostic half of light/dark/system theming: exact-word preference parsing, a cookie that the server can read so a fixed choice paints correctly with no flash, a tiny ES5 pre-paint script generator (inline with optional nonce, or an external file for strict CSP).",
+      "summary": "The framework-agnostic half of light/dark/system theming: exact-word preference parsing, a cookie that the server can read so a fixed choice paints correctly with no flash, a tiny ES5 pre-paint script generator (inline with optional nonce, or an external file for strict CSP), meta theme-color that follows the chosen theme rather than the OS, and server helpers for Next.js.",
       "sources": [
         {
           "repo": "tcktng",
@@ -485,7 +480,7 @@
             "scripts/test-theme.ts"
           ],
           "role": "primary",
-          "take": "Pure/edge-safe `theme.ts`: `THEME_COOKIE`, `THEME_MAX_AGE`, `parseTheme` (exact words only), `themePreference`."
+          "take": "Pure/edge-safe `theme.ts`: `THEME_COOKIE`, `THEME_MAX_AGE`, `parseTheme` (exact words only), `themePreference`, `serverTheme`, `resolveTheme`, `themeAttributes(pref)`, `themeCookieString`, `themeInitScript()` (ES5, under 1.2 KB, defines `window.__ebTheme`, follows matchMedia, try/catch fail-safe); async server layout reading `cookies()` and spreading attributes on `<html suppressHydrationWarning>`; hand-rendered `<meta name=\"theme-color\">`; 61-check vm-sandbox test that runs the head script."
         },
         {
           "repo": "web-dashboard",
@@ -494,7 +489,7 @@
             "dashboard/preferences.js"
           ],
           "role": "secondary",
-          "take": "External CSP-safe boot file with a header recording the incident."
+          "take": "External CSP-safe boot file with a header recording the incident (inline script blocked, app.js then overwrote the saved choice)."
         },
         {
           "repo": "getfit",
@@ -506,15 +501,6 @@
           "take": "`THEME_BOOTSTRAP` (localStorage then matchMedia, `.dark` class, sidebar attribute, meta sync)."
         },
         {
-          "repo": "stridez",
-          "paths": [
-            "src/app/layout.tsx",
-            "src/app/global-error.tsx"
-          ],
-          "role": "secondary",
-          "take": "Script constant shared with the error boundary (global-error re-declares `<html>` and needs the same stamp)."
-        },
-        {
           "repo": "edubuddy",
           "paths": [
             "src/app/layout.tsx"
@@ -523,7 +509,7 @@
           "take": "try/catch around storage for private mode; `color-scheme` per theme."
         }
       ],
-      "best_of_breed_reason": "tcktng is the only implementation where the server knows the preference (cookie), so a stored choice has no flash and the theme-color meta is correct in the first byte.",
+      "best_of_breed_reason": "tcktng is the only implementation where the server knows the preference (cookie), so a stored choice has no flash and the theme-color meta is correct in the first byte, and it is the only one whose boot script has a real test (61 checks in a vm sandbox, size cap, ordering).",
       "absorbs": [
         "tcktng/theme-switcher-ssr-cookie",
         "tcktng/theme-preference-mechanism",
@@ -532,17 +518,17 @@
         "getfit/theme-boot-and-toggle",
         "expenseflow/theme-toggle-persist"
       ],
-      "interface": "`createThemeConfig({cookieName, storageKey, attribute: 'class'|'data-theme', colors: {light, dark}, defaultPreference: 'system'|'light'|'dark', systemFallback: 'light'|'dark', maxAge}) -> {parseTheme(raw), resolveTheme(pref, systemDark), serverTheme(cookieValue), themeAttributes(pref), themeCookieString(pref), metaThemeColor(resolved), initScript({nonce?}): string, bootFile(): string}`. Types `ThemePreference`, `ResolvedTheme`. Client global `window.__fndTheme {get, set, subscribe}` defined by the boot script. Next helpers in `next.ts`: `getServerTheme()` (reads `cookies()`).",
+      "interface": "`createThemeConfig({cookieName, storageKey, attribute: 'class'|'data-theme', colors: {light, dark}, defaultPreference: 'system'|'light'|'dark', systemFallback: 'light'|'dark', maxAge}) -> {parseTheme(raw), resolveTheme(pref, systemDark), serverTheme(cookieValue), themeAttributes(pref), themeCookieString(pref), metaThemeColor(resolved), initScript({nonce?}): string, bootFile(): string}`. Types `ThemePreference`, `ResolvedTheme`. Client global `window.__fndTheme {get, set, subscribe}` defined by the boot script. Next helpers in `next.ts`: `getServerTheme()` (reads `cookies()`), `<ThemeHead config nonce>` rendering the script and meta.",
       "generalization": [
         "Replace the `eb_`/`__eb` prefixes with a configurable cookie and global name.",
         "Support both attribute strategies (`class='dark'` for tokens-core and `data-theme`), chosen once in config.",
-        "Make the system-preference paint explicit: `systemFallback` decides what the server paints when the cookie says system."
+        "Make the system-preference paint explicit: `systemFallback` decides what the server paints when the cookie says system, then the script corrects it before first paint."
       ],
       "depends_on": [
         "tokens-core"
       ],
       "verification": [
-        "vm-sandbox suite: run the boot script against stubs for document, localStorage.",
+        "vm-sandbox suite: run the boot script against stubs for document, localStorage, matchMedia (system dark, system light, stored light, stored garbage, storage throwing).",
         "Size check: boot script under 1.2 KB.",
         "Layout structure test: script precedes body content, html has suppressHydrationWarning, no `viewport.themeColor` media usage."
       ],
@@ -553,7 +539,7 @@
         "next (peer, optional helpers only)"
       ],
       "lessons": [
-        "meta theme-color must follow the chosen theme, not prefers-color-scheme: stridez kept `viewport.themeColor` on the media query and the browser chrome disagreed with the page.",
+        "meta theme-color must follow the chosen theme, not prefers-color-scheme: stridez kept `viewport.themeColor` on the media query and the browser chrome disagreed with the page (getfit documented the same).",
         "An inline pre-paint script blocked by CSP silently paints the wrong theme and then app code overwrote the saved choice (web-dashboard).",
         "Key all CSS off one attribute, not class plus media query, to avoid conflicting sources of truth; 'system' means attribute absent and key removed."
       ],
@@ -567,7 +553,7 @@
       "layer": "ui",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "The React half of theming: a provider that adopts the stamp the boot script already wrote (no decision on the first frame), a `useTheme` hook built on useSyncExternalStore, a segmented radiogroup and a menu variant that meet keyboard and 44px targets, cross-tab sync.",
+      "summary": "The React half of theming: a provider that adopts the stamp the boot script already wrote (no decision on the first frame), a `useTheme` hook built on useSyncExternalStore, a segmented radiogroup and a menu variant that meet keyboard and 44px targets, cross-tab sync, a `ForceTheme` wrapper for specimen and preview subtrees, and a re-apply component for roots that remount.",
       "sources": [
         {
           "repo": "stridez",
@@ -576,7 +562,7 @@
             "src/components/ui/theme-toggle.tsx"
           ],
           "role": "primary",
-          "take": "Provider that adopts the pre-paint stamp, three states where 'system' removes the stored key, follows OS changes mid-session."
+          "take": "Provider that adopts the pre-paint stamp, three states where 'system' removes the stored key, follows OS changes mid-session, `storage` event cross-tab sync, `hydrated` flag."
         },
         {
           "repo": "tcktng",
@@ -584,7 +570,7 @@
             "src/components/ThemeSwitcher.tsx"
           ],
           "role": "primary",
-          "take": "Segmented radiogroup with roving tabindex, arrow/Home/End keys, 44px buttons; menu variant with menuitemradio."
+          "take": "Segmented radiogroup with roving tabindex, arrow/Home/End keys, 44px buttons."
         },
         {
           "repo": "evntx",
@@ -596,21 +582,12 @@
           "take": "next-themes with class strategy and the forceable `.theme-light`/`.dark` subtree contract."
         },
         {
-          "repo": "picasso",
-          "paths": [
-            "src/components/ui/theme-provider.tsx",
-            "src/components/ui/theme-toggle.tsx"
-          ],
-          "role": "secondary",
-          "take": "Toaster that follows the theme."
-        },
-        {
           "repo": "mrko",
           "paths": [
             "agency-os/src/hooks/useTheme.ts"
           ],
           "role": "reference",
-          "take": "Anti-pattern: icon flash on first render."
+          "take": "Anti-pattern: icon flash on first render, no listener cleanup after a manual choice."
         }
       ],
       "best_of_breed_reason": "stridez has the correct provider semantics (adopt, never decide on first frame; system removes key; cross-tab); tcktng has the best accessible control. evntx contributes the subtree-forcing contract that the specimen page needs.",
@@ -625,7 +602,7 @@
       "interface": "`<ThemeProvider config>`; `useTheme(): {preference, resolved, setPreference, hydrated}`; `<ThemeSwitcher variant='segmented'|'menu'|'icon-cycle' labels? />`; `<ForceTheme theme='light'|'dark'>` (adds the scope class to a wrapper); `<ReapplyTheme />`; `useAppliedTheme()` (reads the attribute, for canvas/chart consumers); optional `<ThemedToaster />` wrapper for sonner. Uses the config object from theme-runtime.",
       "generalization": [
         "Merge stridez's two toggles and tcktng's switcher into one component with variants.",
-        "Remove next-themes dependency; the provider adopts the runtime's stamp.",
+        "Remove next-themes dependency; the provider adopts the runtime's stamp (decision recorded: hand-rolled because it must honour the SSR cookie and CSP script).",
         "Render a fixed-size placeholder until hydrated so the icon never flashes the wrong glyph."
       ],
       "depends_on": [
@@ -635,7 +612,7 @@
       "verification": [
         "Testing Library: arrow/Home/End move selection in the radiogroup; click sets cookie, attribute and meta.",
         "First render with SSR attribute equal to stored choice renders the matching icon (no mismatch warning).",
-        "ForceTheme: nested `.theme-light` inside `.dark` yields light computed colours for a token consumer."
+        "ForceTheme: nested `.theme-light` inside `.dark` yields light computed colours for a token consumer (jsdom plus a CSS fixture or Playwright)."
       ],
       "effort": "M",
       "priority": "P0",
@@ -650,7 +627,7 @@
         "Remove OS listeners after a manual choice and clean up on unmount (mrko leaked them)."
       ],
       "risks": [
-        "Libraries that read `prefers-color-scheme` directly (some chart libs, maps) will ignore the stored choice."
+        "Libraries that read `prefers-color-scheme` directly (some chart libs, maps) will ignore the stored choice; expose `useAppliedTheme` and document it."
       ]
     },
     {
@@ -659,7 +636,7 @@
       "layer": "platform",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "A small typed, self-healing preference store plus the user-facing display switches built on it: density (`data-density` compact/comfortable/large driving row, control and cell sizes), a rem-scaled Larger text preference verified by a 200 percent reflow test.",
+      "summary": "A small typed, self-healing preference store plus the user-facing display switches built on it: density (`data-density` compact/comfortable/large driving row, control and cell sizes), a rem-scaled Larger text preference verified by a 200 percent reflow test, and the motion preference (full/reduced/static) that the OS reduced-motion setting can cap.",
       "sources": [
         {
           "repo": "web-dashboard",
@@ -668,7 +645,7 @@
             "dashboard/theme.js"
           ],
           "role": "primary",
-          "take": "77-line `createPreferences(storageProvider)` with enum/array/boolean/string/set/remove, try/catch guarded."
+          "take": "77-line `createPreferences(storageProvider)` with enum/array/boolean/string/set/remove, try/catch guarded, self-healing malformed values, UMD so Node tests can require it."
         },
         {
           "repo": "evntx",
@@ -677,7 +654,7 @@
             "apps/web/src/app/globals.css"
           ],
           "role": "primary",
-          "take": "Per-user density provider and nonce-protected `DENSITY_SCRIPT`; `data-density` vars `--row-h`, `--ctl-h`."
+          "take": "Per-user density provider and nonce-protected `DENSITY_SCRIPT`."
         },
         {
           "repo": "nitksaa",
@@ -687,15 +664,6 @@
           ],
           "role": "secondary",
           "take": "Two density modes by surface: dense internal 14px and large public 18px with 44px targets."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/styles.css",
-            "src/preferences.ts"
-          ],
-          "role": "secondary",
-          "take": "`html.large-type` 125 percent root scale, rem-only discipline and a 200 percent reflow verification."
         },
         {
           "repo": "harness",
@@ -725,8 +693,7 @@
       ],
       "verification": [
         "Unit: self-healing for malformed JSON, wrong enum, storage that throws, quota errors; subscribe fires once per change.",
-        "vm test for the composed boot script (same harness as theme-runtime).",
-        "Playwright: `data-density=large` yields control height of at least 44px; changing density does not change layout of non-density components."
+        "vm test for the composed boot script (same harness as theme-runtime)."
       ],
       "effort": "M",
       "priority": "P1",
@@ -749,7 +716,7 @@
       "layer": "design",
       "track": "cross",
       "category": "design-tokens-theme",
-      "summary": "The one base stylesheet every app starts from: box-sizing and text-size-adjust, a visible opaque focus ring with the Tailwind v4 outline fix, skip link and screen-reader utilities, tabular numerals, a reduced-motion reset that handles infinite animations, 44px coarse-pointer targets and 16px inputs.",
+      "summary": "The one base stylesheet every app starts from: box-sizing and text-size-adjust, a visible opaque focus ring with the Tailwind v4 outline fix, skip link and screen-reader utilities, tabular numerals, a reduced-motion reset that handles infinite animations, 44px coarse-pointer targets and 16px inputs, hover isolation, safe-area helpers, forced-colours and print blocks.",
       "sources": [
         {
           "repo": "nitksaa",
@@ -765,7 +732,7 @@
             "apps/web/src/app/globals.css"
           ],
           "role": "primary",
-          "take": "Unlayered `:focus-visible{--tw-outline-style:solid}` fix, forced-colors block, print block, reduced-motion block."
+          "take": "Unlayered `:focus-visible{--tw-outline-style:solid}` fix, forced-colors block, print block, reduced-motion block, sonner toast drain."
         },
         {
           "repo": "gmblr",
@@ -777,24 +744,15 @@
           "take": "Touch rules, 16px inputs on coarse pointers, per-animation reduced-motion overrides; the reset the other repos reinvent."
         },
         {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/globals.css",
-            "src/app/layout.tsx"
-          ],
-          "role": "secondary",
-          "take": "Focus ring, touch targets, reduced-motion baseline and skip link wiring."
-        },
-        {
           "repo": "content-machine",
           "paths": [
             "dashboard/src/styles/base.css"
           ],
           "role": "reference",
-          "take": "3px opaque focus ring written with `!important` so no component can."
+          "take": "3px opaque focus ring written with `!important` so no component can weaken it."
         }
       ],
-      "best_of_breed_reason": "Seven repos hand-built this same file; none is complete. nitksaa is the best skeleton, evntx owns the two hard-won fixes (outline layer, forced-colors), gmblr owns touch and iOS-zoom rules, getfit owns print. Fusing them removes the per-page re-fixing that cohost.",
+      "best_of_breed_reason": "Seven repos hand-built this same file; none is complete. nitksaa is the best skeleton, evntx owns the two hard-won fixes (outline layer, forced-colors), gmblr owns touch and iOS-zoom rules, getfit owns print.",
       "absorbs": [
         "nitksaa/base-layer-a11y-css",
         "evntx/motion-focus-a11y-css",
@@ -814,7 +772,7 @@
         "tokens-core"
       ],
       "verification": [
-        "Playwright with `reducedMotion: 'reduce'`: `document.getAnimations()` returns no running infinite animation on a fixture using every motion.",
+        "Playwright with `reducedMotion: 'reduce'`: `document.getAnimations()` returns no running infinite animation on a fixture using every motion utility.",
         "Tailwind v4 fixture using `outline-none` still shows a solid focus ring on `:focus-visible` (computed `outline-style: solid`).",
         "Coarse-pointer emulation: buttons and inputs measure at least 44px and inputs compute 16px font."
       ],
@@ -837,7 +795,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "A dependency-free Utopia-style generator for fluid type and spacing (clamp between 360 and 1440px) with guards against shrinking steps and absurd zoom ratios, plus the semantic type voices every repo ended up inventing: display, heading, body, label, identifier/mono.",
+      "summary": "A dependency-free Utopia-style generator for fluid type and spacing (clamp between 360 and 1440px) with guards against shrinking steps and absurd zoom ratios, plus the semantic type voices every repo ended up inventing: display, heading, body, label, identifier/mono, figure (tabular lining numerals) and unit, as Tailwind v4 utilities bound to font role variables.",
       "sources": [
         {
           "repo": "harness",
@@ -846,7 +804,7 @@
             "tests/site/type.test.ts"
           ],
           "role": "primary",
-          "take": "`fluid(minPx, maxPx, minVw=360, maxVw=1440)` emitting `clamp(rem, rem + vw, rem)`, `evalFluid` read-back."
+          "take": "`fluid(minPx, maxPx, minVw=360, maxVw=1440)` emitting `clamp(rem, rem + vw, rem)`, `evalFluid` read-back, `typeSteps` (-2..5, floor 11px, never shrinking), `displaySteps` (display-l 44 to 128, display-xl 52 to 168), `SPACE_STEPS` 3xs..3xl (2,4,8,12,20,32,52,84,136 at ratio 1.55), `gutterStep`, `zoomRisk` (ratio over 2.5), `typeSpecProblems` (the prototype once produced a 307px heading)."
         },
         {
           "repo": "evntx",
@@ -867,24 +825,15 @@
           "take": "Three-voice stack and an 11px density scale."
         },
         {
-          "repo": "dd",
-          "paths": [
-            "styles.css"
-          ],
-          "role": "secondary",
-          "take": "Fluid root font-size via `--fluid-font-size` (13.7 to 18.3px) so rem scales with the viewport; two-family display/body scale."
-        },
-        {
           "repo": "vep",
           "paths": [
-            "apps/web/src/app/layout.tsx",
-            "apps/web/src/app/globals.css"
+            "apps/web/src/app/layout.tsx"
           ],
           "role": "reference",
           "take": "Display face kit with eyebrow utility."
         }
       ],
-      "best_of_breed_reason": "harness's generator is the only tested one and encodes the failure modes (floor, no shrinking, zoom risk); evntx has the most disciplined semantic voices (identifier mono only for IDs, figures tabular). dd's fluid root is a different.",
+      "best_of_breed_reason": "harness's generator is the only tested one and encodes the failure modes (floor, no shrinking, zoom risk); evntx has the most disciplined semantic voices (identifier mono only for IDs, figures tabular).",
       "absorbs": [
         "harness/fluid-type-space-scale",
         "evntx/type-system-archivo-plex",
@@ -897,7 +846,7 @@
       "interface": "`fluid(minPx, maxPx, {minVw, maxVw}) -> string`; `typeScale({base: [min,max], ratio: [min,max], steps, floorPx}) -> Record<step, string>`; `spaceScale(...)`; `evalFluid(css, vw) -> px`; `zoomRisk(scale)`; `typeSpecProblems(spec) -> string[]`; `emitTypeCss(spec) -> string` (variables `--step--2..--step-5`, `--space-3xs..--space-3xl`, and `@theme inline` text-* entries). CSS voices: `.display`, `.h-*`, `.body`, `.lbl` (uppercase, letter-spacing at least 0.08em), `.font-id`, `.fig` (tabular lining), `.unit`.",
       "generalization": [
         "Lift `type.ts` out of the SiteSpec; take a plain spec with min/max viewport.",
-        "Voices reference font role variables (`--font-display`, `--font-body`, `--font-mono`) provided by font-pipeline.",
+        "Voices reference font role variables (`--font-display`, `--font-body`, `--font-mono`) provided by font-pipeline; no font names in this module.",
         "Offer the fluid root alternative as `rootScale: 'fluid'` with a design-lint rule banning px font sizes when enabled."
       ],
       "depends_on": [
@@ -905,8 +854,7 @@
       ],
       "verification": [
         "Unit tests: clamp strings for known inputs; `evalFluid` at 360 and 1440 returns min and max; no step below the floor; steps non-decreasing.",
-        "`zoomRisk` fails a spec whose h1 would reach 307px; `typeSpecProblems` returns empty for the shipped defaults.",
-        "Playwright: computed font-size of h1 at 360, 768, 1440 within bounds and body never below 16px (or 12px for labels)."
+        "`zoomRisk` fails a spec whose h1 would reach 307px; `typeSpecProblems` returns empty for the shipped defaults."
       ],
       "effort": "M",
       "priority": "P1",
@@ -927,7 +875,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "A repeatable way to ship fonts: build Latin and Latin-Extended (and script) subsets from a declared character set, declare each family twice so the browser fetches Latin-Extended only when a glyph needs it, add metric-matched fallbacks to prevent layout shift, serve with immutable caching.",
+      "summary": "A repeatable way to ship fonts: build Latin and Latin-Extended (and script) subsets from a declared character set, declare each family twice so the browser fetches Latin-Extended only when a glyph needs it, add metric-matched fallbacks to prevent layout shift, serve with immutable caching, lazy-load script fonts, and run a build check that fails when a subset lacks a codepoint, OpenType feature, axis or exceeds a size ceiling.",
       "sources": [
         {
           "repo": "stridez",
@@ -936,7 +884,7 @@
             "scripts/build-fonts.mjs"
           ],
           "role": "primary",
-          "take": "Double declaration (latin preloaded, latin-ext never preloaded) with documented chain-order rules."
+          "take": "Double declaration (latin preloaded, latin-ext never preloaded) with documented chain-order rules (`adjustFontFallback` off on latin and on for ext; generic stack on the last family)."
         },
         {
           "repo": "evntx",
@@ -954,18 +902,9 @@
           ],
           "role": "secondary",
           "take": "Latin plus Devanagari unicode-range split and licence credits file."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "styles.css",
-            "vercel.json"
-          ],
-          "role": "secondary",
-          "take": "Metric-matched fallback face (ascent/descent/size-adjust), `font-display`, immutable cache headers."
         }
       ],
-      "best_of_breed_reason": "stridez is the only repo that measured and fixed the cost (254 KB to 104.5 KB on a price page) and added a build check; its subset-plus-check pipeline is the template. evntx/getfit add the script and width-axis cases, dd the metric fallback and caching.",
+      "best_of_breed_reason": "stridez is the only repo that measured and fixed the cost (254 KB to 104.5 KB on a price page) and added a build check; its subset-plus-check pipeline is the template.",
       "absorbs": [
         "stridez/font-pipeline-selfhost",
         "getfit/font-pipeline-latin-devanagari",
@@ -982,8 +921,7 @@
       "depends_on": [],
       "verification": [
         "`foundry-fonts check` passes on shipped fonts and fails on a fixture subset missing the rupee sign, tnum or the wght axis.",
-        "Playwright network trace: an English page does not request the Latin-Extended file.",
-        "Lighthouse or manual CLS under 0.1 with the metric-matched fallback on a throttled load."
+        "Playwright network trace: an English page does not request the Latin-Extended file; a page containing a rupee sign requests only the Latin file."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1007,7 +945,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "One motion vocabulary: easing and duration tokens, a small keyframe library (fade-up, fade-in, shimmer, pulse, marquee), reveal and stagger utilities, a count-up helper, matching TypeScript constants for JS animation, and a three-level motion preference (full/reduced/static) honoured by CSS.",
+      "summary": "One motion vocabulary: easing and duration tokens, a small keyframe library (fade-up, fade-in, shimmer, pulse, marquee), reveal and stagger utilities, a count-up helper, matching TypeScript constants for JS animation, and a three-level motion preference (full/reduced/static) honoured by CSS, a React provider and the OS setting.",
       "sources": [
         {
           "repo": "vep",
@@ -1034,15 +972,6 @@
           ],
           "role": "secondary",
           "take": "Keyframes in a Tailwind preset, all gated by `prefers-reduced-motion`."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "styles.css",
-            "app.js"
-          ],
-          "role": "secondary",
-          "take": "Expo-out easing, duration scale, marquee speeds, count-up."
         },
         {
           "repo": "evntx",
@@ -1074,8 +1003,7 @@
       ],
       "verification": [
         "Playwright with `reducedMotion: 'reduce'` on a fixture using every utility: no running infinite animation, no transform change on reveal.",
-        "Unit: every `@keyframes` name has a reduced override (parse CSS); TS constants equal parsed CSS values.",
-        "React: MotionProvider reads the preference; `static` renders children without motion wrappers."
+        "Unit: every `@keyframes` name has a reduced override (parse CSS); TS constants equal parsed CSS values."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1098,7 +1026,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "The shape and depth vocabulary: a radius scale, ink-tinted layered elevation, a border-or-shadow rule, glass and glow utilities with solid fallbacks, grain and atmosphere backgrounds, chamfered housings, and shared overlay, menu and media-plate style constants so popovers.",
+      "summary": "The shape and depth vocabulary: a radius scale, ink-tinted layered elevation, a border-or-shadow rule, glass and glow utilities with solid fallbacks, grain and atmosphere backgrounds, chamfered housings, and shared overlay, menu and media-plate style constants so popovers, menus and tooltips look the same.",
       "sources": [
         {
           "repo": "nitksaa",
@@ -1126,21 +1054,12 @@
           "take": "Shadows, glass, gradients, grain and ticket-date edge utilities."
         },
         {
-          "repo": "picasso",
-          "paths": [
-            "src/components/ui/overlay-styles.ts",
-            "tests/unit/ui/overlay-styles.test.ts"
-          ],
-          "role": "secondary",
-          "take": "Shared overlay, menu and media-plate style constants with a unit test."
-        },
-        {
           "repo": "mrko",
           "paths": [
             "agency-os/src/styles/globals.css"
           ],
           "role": "reference",
-          "take": "Glass CSS system whose light mode needs `!important` remaps."
+          "take": "Glass CSS system whose light mode needs `!important` remaps (inferior)."
         }
       ],
       "best_of_breed_reason": "nitksaa defines shape and elevation as tokens beside colour; vep has the most careful tinted elevation and atmosphere; picasso is the only repo that centralised overlay styles with a test. mrko's glass is the weakest (light mode needs !important).",
@@ -1156,16 +1075,14 @@
       "interface": "Tokens `--radius-sm|md|lg|pill`, `--shadow-1|2|3` (two-layer, tinted with an ink token), `--shadow-overlay`; utilities `.surface`, `.surface-raised`, `.glass` (backdrop-filter with `@supports not` opaque fallback), `.glow-<role>`, `.grain` (svg noise data URI), `.chamfer`, `.atmosphere`; TS `OVERLAY_STYLES.{popover, menu, tooltip, mediaPlate}`; doctrine helper: border greater than 0 means shadow alpha below 0.04.",
       "generalization": [
         "Express shadows as ink-tinted via `color-mix` against `--ink-1` so they follow the theme.",
-        "Add `prefers-reduced-transparency` fallback for glass (gap in all repos).",
-        "Light-mode glass must be authored, never remapped with `!important`."
+        "Add `prefers-reduced-transparency` fallback for glass (gap in all repos)."
       ],
       "depends_on": [
         "tokens-core"
       ],
       "verification": [
         "Gate check: text on `.glass` over worst-case backgrounds meets 4.5:1 in both themes.",
-        "`@supports not (backdrop-filter)` fixture falls back to an opaque surface.",
-        "Unit test for OVERLAY_STYLES (ported from picasso) and a test that shadow tokens obey the border-or-shadow rule."
+        "`@supports not (backdrop-filter)` fixture falls back to an opaque surface."
       ],
       "effort": "M",
       "priority": "P2",
@@ -1173,8 +1090,7 @@
       "external": [],
       "lessons": [
         "Border and shadow are mutually exclusive on one element (web-design doctrine): if border is present, shadow alpha stays under 0.04.",
-        "Layered two-shadow elevation (ambient plus key) reads better than a single default soft shadow; the default soft shadow is a tell (ST13).",
-        "Glass authored for dark and remapped for light with `!important` is unmaintainable (mrko)."
+        "Layered two-shadow elevation (ambient plus key) reads better than a single default soft shadow; the default soft shadow is a tell (ST13)."
       ],
       "risks": [
         "backdrop-filter is expensive on low-end phones; document a budget and provide a no-blur preset."
@@ -1186,7 +1102,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "Chart colour that cannot go wrong: eight fixed-order categorical slots that clamp rather than cycle, sequential and diverging ramps (reversed in dark), status colours kept apart from series colours, a module that Server Components can import.",
+      "summary": "Chart colour that cannot go wrong: eight fixed-order categorical slots that clamp rather than cycle, sequential and diverging ramps (reversed in dark), status colours kept apart from series colours, a module that Server Components can import, and a validator script that checks contrast against surfaces and colour-vision separation.",
       "sources": [
         {
           "repo": "edubuddy",
@@ -1195,7 +1111,7 @@
             "src/app/globals.css"
           ],
           "role": "primary",
-          "take": "`seriesColor(i)` clamps at slot 8 and never cycles, `seqColor(t, ordinal)`, `SEQ_STEPS`, `STATUS_COLORS`, `ChartDatum`."
+          "take": "`seriesColor(i)` clamps at slot 8 and never cycles, `seqColor(t, ordinal)`, `SEQ_STEPS`, `STATUS_COLORS`, `ChartDatum`, `ValueFormat` tokens."
         },
         {
           "repo": "evntx",
@@ -1204,7 +1120,7 @@
             "docs/DESIGN.md"
           ],
           "role": "primary",
-          "take": "viz-1..8 (#2f5bd9 #b27d00 #d54c8c #7d8a00 #9b3d8a #2f8a2f #6a4bd0 #12a086)."
+          "take": "viz-1..8 (#2f5bd9 #b27d00 #d54c8c #7d8a00 #9b3d8a #2f8a2f #6a4bd0 #12a086), orange hue banned from viz so it never collides with the signal colour, emphasis default, chart/table twin, status glyph grammar (shape plus word); references a `validate_palette.js` that is not in the repo."
         },
         {
           "repo": "tcktng",
@@ -1215,14 +1131,6 @@
           "take": "Categorical palettes for seat tiers, lineup stages and categories."
         },
         {
-          "repo": "harness",
-          "paths": [
-            "shared/color.ts"
-          ],
-          "role": "secondary",
-          "take": "`simulate` and `confusablePairs` for CVD separation checks."
-        },
-        {
           "repo": "web-dashboard",
           "paths": [
             "dashboard/styles.css"
@@ -1231,7 +1139,7 @@
           "take": "Four status pairs defined separately from series colours."
         }
       ],
-      "best_of_breed_reason": "edubuddy's palette module is correct at the framework boundary (RSC-safe, clamp not cycle, format tokens instead of functions across the RSC line) and evntx's values and rules are the better-validated set. Neither ships the validator.",
+      "best_of_breed_reason": "edubuddy's palette module is correct at the framework boundary (RSC-safe, clamp not cycle, format tokens instead of functions across the RSC line) and evntx's values and rules are the better-validated set.",
       "absorbs": [
         "edubuddy/tokens-dataviz-palette",
         "tcktng/categorical-series-palettes"
@@ -1239,7 +1147,7 @@
       "interface": "`seriesColor(i: number): string` (clamps at 8); `seqColor(t: number, steps?: number): string`; `divergingColor(t: number): string`; `STATUS_COLORS`; `type ValueFormat = 'int'|'money'|'pct'|...` (string tokens, not functions); CSS `--viz-1..8`, `--seq-100..700`, `--div-*` redeclared per theme; `validate-palette.mjs --css tokens.css --scope dark --min-contrast 3 --min-delta-e 8 --types deutan,protan,tritan`. Documentation of the chart rules: one axis, fixed slot order, legend at 2+ series, table twin on every chart, headline aria-label.",
       "generalization": [
         "Merge edubuddy's helpers with evntx's value set; keep the helper file free of 'use client'.",
-        "Write the missing validator on color-science: contrast of each slot against canvas and surface-1/2 (3:1 for graphics).",
+        "Write the missing validator on color-science: contrast of each slot against canvas and surface-1/2 (3:1 for graphics), pairwise CIEDE2000 after CVD simulation, and hue-ban ranges.",
         "Dark mode gets its own slot values and a reversed sequential ramp; never reuse light hex."
       ],
       "depends_on": [
@@ -1248,8 +1156,7 @@
       ],
       "verification": [
         "Validator passes the shipped slots in both themes and fails when two slots collapse under simulated deuteranopia.",
-        "Unit: `seriesColor(99)` returns slot 8; `seqColor` monotonic in lightness; ramp reversed in dark.",
-        "RSC import test in a Next fixture: a Server Component calls `seriesColor` at build without error."
+        "Unit: `seriesColor(99)` returns slot 8; `seqColor` monotonic in lightness; ramp reversed in dark."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1270,7 +1177,7 @@
       "layer": "foundation",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "The class-name combiner every component uses, configured so custom text sizes, custom colour tokens and semantic voice utilities do not clobber each other. Includes a generated config from the type scale and a regression test that every size and colour pair survives a merge.",
+      "summary": "The class-name combiner every component uses, configured so custom text sizes, custom colour tokens and semantic voice utilities do not clobber each other.",
       "sources": [
         {
           "repo": "getfit",
@@ -1278,7 +1185,7 @@
             "src/lib/cn.ts"
           ],
           "role": "primary",
-          "take": "`extendTailwindMerge` with `override` and the incident record: 634 badges rendered at 13px instead of 11px because."
+          "take": "`extendTailwindMerge` with `override` and the incident record: 634 badges rendered at 13px instead of 11px because tailwind-merge conflated `text-` size and colour groups."
         },
         {
           "repo": "evntx",
@@ -1328,7 +1235,7 @@
       "layer": "ui",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "One tone vocabulary (neutral, info, success, warning, danger, accent) mapped once to wash, hairline, dot, solid and text classes that meet contrast in both themes, plus product accent roles and typed status maps that translate domain statuses to tones.",
+      "summary": "One tone vocabulary (neutral, info, success, warning, danger, accent) mapped once to wash, hairline, dot, solid and text classes that meet contrast in both themes, plus product accent roles and typed status maps that translate domain statuses to tones, and the cva variant helpers (badge, button, field) built on them.",
       "sources": [
         {
           "repo": "picasso",
@@ -1354,7 +1261,7 @@
             "agency-os/src/types/index.ts"
           ],
           "role": "reference",
-          "take": "Status and stage colour maps keyed by domain enum."
+          "take": "Status and stage colour maps keyed by domain enum (superseded by a single tone vocabulary)."
         },
         {
           "repo": "evntx",
@@ -1362,7 +1269,7 @@
             "docs/DESIGN.md"
           ],
           "role": "reference",
-          "take": "Status glyph grammar: every status is shape plus word."
+          "take": "Status glyph grammar: every status is shape plus word, never colour alone."
         }
       ],
       "best_of_breed_reason": "picasso has the cleanest tone invariant and a cva layer; evntx supplies the non-colour cue rule; vep supplies the product-accent idea. mrko's per-enum colour maps are what the single vocabulary replaces.",
@@ -1382,9 +1289,8 @@
         "class-merge-cn"
       ],
       "verification": [
-        "Gate: every tone's wash/line/dot/solid/text combination meets contrast on canvas.",
-        "Type test: `defineStatusMap` errors when a status is missing (exhaustiveness).",
-        "Snapshot tests of variant class strings; cva outputs pass through cn without conflict."
+        "Gate: every tone's wash/line/dot/solid/text combination meets contrast on canvas, surface-1/2 in both themes (this fixes picasso solid warn 3.08:1).",
+        "Type test: `defineStatusMap` errors when a status is missing (exhaustiveness)."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1407,7 +1313,7 @@
       "layer": "process",
       "track": "cross",
       "category": "design-tokens-theme",
-      "summary": "The written design doctrine every new app is briefed and reviewed against: a rule registry with ids, severity (hard or default) and a machine check or a manual-review flag; the anti-AI-aesthetic tells table; design principles; a 7-point review checklist; visitor modes and design dials.",
+      "summary": "The written design doctrine every new app is briefed and reviewed against: a rule registry with ids, severity (hard or default) and a machine check or a manual-review flag; the anti-AI-aesthetic tells table; design principles; a 7-point review checklist.",
       "sources": [
         {
           "repo": "web-design",
@@ -1424,7 +1330,7 @@
             "docs/DESIGN.md"
           ],
           "role": "primary",
-          "take": "The most operational form: 14-row anti-slop table, 8 principles, 7-point review checklist, status glyph grammar."
+          "take": "The most operational form: 14-row anti-slop table, 8 principles, 7-point review checklist, status glyph grammar, dataviz method."
         },
         {
           "repo": "getfit",
@@ -1435,23 +1341,15 @@
           "take": "Principles for a dense, accessible product UI and its theme/board scoping."
         },
         {
-          "repo": "stridez",
-          "paths": [
-            "docs/BUILD_CONTRACT.md"
-          ],
-          "role": "secondary",
-          "take": "Tokens-only build contract and measured-ratio documentation habit."
-        },
-        {
           "repo": "rolo",
           "paths": [
             "gemini.md"
           ],
           "role": "reference",
-          "take": "A design-rules brief whose rules the code does not meet."
+          "take": "A design-rules brief whose rules the code does not meet (drift lesson)."
         }
       ],
-      "best_of_breed_reason": "evntx DESIGN.md is the most usable (tables and a checklist) and web-design KNOWLEDGE_BASE is the broadest doctrine; harness is the only repo that made the rules executable with ids and weights. The pack unifies them and resolves contradictions (see lessons).",
+      "best_of_breed_reason": "evntx DESIGN.md is the most usable (tables and a checklist) and web-design KNOWLEDGE_BASE is the broadest doctrine; harness is the only repo that made the rules executable with ids and weights.",
       "absorbs": [
         "web-design/design-language-anti-ai-ruleset",
         "rolo/design-rules-brief"
@@ -1478,7 +1376,7 @@
         "Design tools that generate light themes from dark ones (tcktng) exist because the strategy was not decided up front; make the language and the mode support a brief decision."
       ],
       "risks": [
-        "Overlap with the content cluster's tells and copy linter (harness site-qa) and the dev-process cluster's design spec and review process."
+        "Overlap with the content cluster's tells and copy linter (harness site-qa) and the dev-process cluster's design spec and review process (evntx)."
       ]
     },
     {
@@ -1487,7 +1385,7 @@
       "layer": "tooling",
       "track": "node",
       "category": "design-tokens-theme",
-      "summary": "A fast Node linter that turns the design doctrine into CI failures: raw colour literals and palette classes outside token files, unlisted fonts, px font sizes under a rem-scaled root, text under 12px, uppercase without tracking, `h-screen` heroes, emoji and em dash in user-facing copy.",
+      "summary": "A fast Node linter that turns the design doctrine into CI failures: raw colour literals and palette classes outside token files, unlisted fonts, px font sizes under a rem-scaled root, text under 12px, uppercase without tracking, `h-screen` heroes, emoji and em dash in user-facing copy, hover without the pointer media query, and the structural tells (one eyebrow per three sections, three equal cards).",
       "sources": [
         {
           "repo": "tcktng",
@@ -1505,7 +1403,7 @@
             "server/site/qa/rulekit.ts"
           ],
           "role": "secondary",
-          "take": "Rule-id and weight architecture of the tells linter (ST01 to ST17) and its static HTML/CSS checks; the generic."
+          "take": "Rule-id and weight architecture of the tells linter (ST01 to ST17) and its static HTML/CSS checks."
         },
         {
           "repo": "web-design",
@@ -1517,14 +1415,6 @@
           "take": "Emoji regex gate, em-dash ban, `h-screen` ban, uppercase tracking and eyebrow-frequency rules to implement."
         },
         {
-          "repo": "stridez",
-          "paths": [
-            "docs/BUILD_CONTRACT.md"
-          ],
-          "role": "secondary",
-          "take": "Tokens-only rule wording."
-        },
-        {
           "repo": "clinicos",
           "paths": [
             "frontend/src/index.css"
@@ -1533,7 +1423,7 @@
           "take": "Negative example: 7537 raw slate classes versus 0 semantic uses."
         }
       ],
-      "best_of_breed_reason": "tcktng's scanner already enumerates colour literals with an allowlist and a test; harness proves the id-weight-forbidden-list architecture at scale. Neither alone is a general design lint.",
+      "best_of_breed_reason": "tcktng's scanner already enumerates colour literals with an allowlist and a test; harness proves the id-weight-forbidden-list architecture at scale.",
       "absorbs": [
         "tcktng/light-theme-generator-layer"
       ],
@@ -1549,8 +1439,7 @@
       ],
       "verification": [
         "One fixture file per rule asserting exact findings (line, column, rule id); a clean fixture yields none.",
-        "Run on the evntx web app (expected near-clean after allowlisting token files) and on clinicos (expected thousands of raw palette classes) as.",
-        "Performance: 2000 files lint in under 5 s on CI hardware."
+        "Run on the evntx web app (expected near-clean after allowlisting token files) and on clinicos (expected thousands of raw palette classes) as benchmarks."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1574,7 +1463,7 @@
       "layer": "ui",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "A development-only `/design` route generated from the token manifest: foundations (colour swatches with live values and contrast, type scale, spacing, radius, elevation, density, motion, focus ring), status and tones, dataviz palette, and slots where the component library registers its specimens.",
+      "summary": "A development-only `/design` route generated from the token manifest: foundations (colour swatches with live values and contrast, type scale, spacing, radius, elevation, density, motion, focus ring), status and tones, dataviz palette, and slots where the component library registers its specimens, every section rendered under light and dark side by side.",
       "sources": [
         {
           "repo": "evntx",
@@ -1583,7 +1472,7 @@
             "apps/web/src/app/design/_components/sections.ts"
           ],
           "role": "primary",
-          "take": "Env-gated route (404 unless enabled, noindex), 12-section registry kept out of the client module."
+          "take": "Env-gated route (404 unless enabled, noindex), 12-section registry kept out of the client module, light and dark rendered side by side with force classes, sticky section navigation."
         },
         {
           "repo": "stridez",
@@ -1592,10 +1481,10 @@
             "src/app/design/_data.ts"
           ],
           "role": "primary",
-          "take": "Data-driven gallery (`_data.ts` lists tokens, ramps, type and spacing scales), `Specimen`/`SpecGrid`/`Swatch` helpers."
+          "take": "Data-driven gallery (`_data.ts` lists tokens, ramps, type and spacing scales), `Specimen`/`SpecGrid`/`Swatch` helpers, interactive demos as the e2e target, dataviz gallery."
         }
       ],
-      "best_of_breed_reason": "evntx has the route security (env gate, noindex) and side-by-side theming; stridez has the data-driven structure that keeps the page in step with tokens and was used as a test target. Combined, foundations come from the manifest and components register themselves.",
+      "best_of_breed_reason": "evntx has the route security (env gate, noindex) and side-by-side theming; stridez has the data-driven structure that keeps the page in step with tokens and was used as a test target.",
       "absorbs": [
         "evntx/design-specimen-page",
         "stridez/design-gallery-styleguide"
@@ -1613,8 +1502,7 @@
       ],
       "verification": [
         "Playwright: production build returns 404 on `/design` without the env var and 200 with noindex when set.",
-        "axe: zero serious or critical violations in both themes on the route.",
-        "Completeness test: every manifest role renders a swatch."
+        "axe: zero serious or critical violations in both themes on the route."
       ],
       "effort": "M",
       "priority": "P1",
@@ -1638,7 +1526,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "Eight proven application design languages, each a DTCG token file with a light and a dark mode that passes the contrast gate, so a new app picks a language (`data-theme`) instead of inventing a palette. They are the distinct languages found in the portfolio.",
+      "summary": "Eight proven application design languages, each a DTCG token file with a light and a dark mode that passes the contrast gate, so a new app picks a language (`data-theme`) instead of inventing a palette.",
       "sources": [
         {
           "repo": "evntx",
@@ -1647,7 +1535,7 @@
             "docs/DESIGN.md"
           ],
           "role": "primary",
-          "take": "Datum (Swiss precision futurism): light canvas #f7f7f4, surface-1 #fff, ink-1 #0e0e0d, ink-2 #45443f, ink-3 #64635c."
+          "take": "Datum (Swiss precision futurism): light canvas #f7f7f4, surface-1 #fff, ink-1 #0e0e0d, ink-2 #45443f, ink-3 #64635c, line-1 #e4e3dd."
         },
         {
           "repo": "getfit",
@@ -1655,7 +1543,7 @@
             "src/app/globals.css"
           ],
           "role": "primary",
-          "take": "Akhara: paper #f7f8fa / #0b1220, surface #fff / #111a2e, accent #2463eb / #2f6bea; ok #067647, warn #b54708, risk #b42318."
+          "take": "Akhara: paper #f7f8fa / #0b1220, surface #fff / #111a2e, accent #2463eb / #2f6bea."
         },
         {
           "repo": "harness",
@@ -1664,15 +1552,7 @@
             "src/styles/base.css"
           ],
           "role": "primary",
-          "take": "Night Grid dark bg #070b16, action #ff8a3d; Blueprint Paper light bg #efe9dd, action #e2621b."
-        },
-        {
-          "repo": "stridez",
-          "paths": [
-            "src/styles/tokens.css"
-          ],
-          "role": "primary",
-          "take": "Turf and Paper: paper #faf7f0, turf #0b3d2e, gold #c8a24b (Grade 1 only), dark pine #071c16."
+          "take": "Night Grid dark bg #070b16, action #ff8a3d; Blueprint Paper light bg #efe9dd, action #e2621b; `data-theme` plus `data-motion`."
         },
         {
           "repo": "expenseflow",
@@ -1680,7 +1560,7 @@
             "dashboard/index.html"
           ],
           "role": "reference",
-          "take": "Crimson #c0392b dark-first; dashboard and Mini App token sets."
+          "take": "Crimson #c0392b dark-first; dashboard and Mini App token sets divergent."
         }
       ],
       "best_of_breed_reason": "These are the languages that are complete enough to become themes: each has dark and light values, status pairs and documented ratios. Datum and Akhara are the most disciplined and are CI-tested.",
@@ -1705,8 +1585,7 @@
       ],
       "verification": [
         "contrast-gate passes for each preset in each declared mode (the main acceptance test).",
-        "Every preset defines every required role in the manifest (completeness test).",
-        "Playwright: on the specimen page switching `data-theme` changes `--signal` computed value and keeps layout identical."
+        "Every preset defines every required role in the manifest (completeness test)."
       ],
       "effort": "L",
       "priority": "P1",
@@ -1727,7 +1606,7 @@
       "layer": "design",
       "track": "ts-next",
       "category": "design-tokens-theme",
-      "summary": "A second set of design languages for consumer and brand-led products that are more opinionated than the app-UI set: nightlife violet, warm stone editorial, neo-brutalist outlines, navy/orange/green brand-not-beige, glass gradient dark.",
+      "summary": "A second set of design languages for consumer and brand-led products that are more opinionated than the app-UI set: nightlife violet, warm stone editorial, neo-brutalist outlines, navy/orange/green brand-not-beige, glass gradient dark, ember orange ramp and rust-gold editorial with a dark ops sibling.",
       "sources": [
         {
           "repo": "tcktng",
@@ -1744,7 +1623,7 @@
             "apps/web/src/app/globals.css"
           ],
           "role": "primary",
-          "take": "Warm stone: canvas #f9f8f7, brand #ab1f24, product accents teach/proof/office, 52px graph-paper grid, light only."
+          "take": "Warm stone: canvas #f9f8f7, brand #ab1f24, product accents teach/proof/office, 52px graph-paper grid, light only, no pink or purple."
         },
         {
           "repo": "planet-group",
@@ -1754,18 +1633,9 @@
           ],
           "role": "primary",
           "take": "Brisk neo-editorial: 2px ink outlines with hard offset shadows and four accents."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/tailwind-preset.ts",
-            "packages/ui/src/styles.css"
-          ],
-          "role": "primary",
-          "take": "Brand not beige: navy #101820, orange #F47B20, green #176B3A, paper #F8F7F2; tricolor rule; Tailwind v3 preset."
         }
       ],
-      "best_of_breed_reason": "These languages are distinctive and in use, but each is less complete or less audited than the app set: tcktng and vep are the best structured; isw and cohost are Tailwind v3; planet-group drifted; mrko's light mode needs !important remaps; dd's greys fail contrast.",
+      "best_of_breed_reason": "These languages are distinctive and in use, but each is less complete or less audited than the app set: tcktng and vep are the best structured; isw and cohost are Tailwind v3; planet-group drifted; mrko's light mode needs !important remaps.",
       "absorbs": [
         "tcktng/tokens-brand-accent-neutral",
         "planet-group/brisk-design-tokens",
@@ -1778,8 +1648,7 @@
       "interface": "Same shape as theme-presets-app: `presets/<id>/tokens.json`, generated scoped CSS and `PRESETS` metadata. Ids: violet-night, warm-stone, brisk-brutal, brand-not-beige, glass-night, ember, rust-gold. Each preset states `modes`, `doctrineTags` (which design-lint defaults it overrides, e.g. gradient allowed) and a `forbidden` list.",
       "generalization": [
         "Strip client names (Design Democracy, Cohost, ISW, Planet Group, Mrko); keep colour grammar and rules.",
-        "Resolve measured failures: dd muted #9F9E9E (2.67:1), gold on white (1.83:1), kicker pink #E76181 (3.27:1), rust on #121212 (2.84:1).",
-        "Author mrko-style glass in both modes; do not remap with `!important`."
+        "Resolve measured failures: dd muted #9F9E9E (2.67:1), gold on white (1.83:1), kicker pink #E76181 (3.27:1), rust on #121212 (2.84:1)."
       ],
       "depends_on": [
         "tokens-core",
@@ -1788,8 +1657,7 @@
       ],
       "verification": [
         "contrast-gate passes per preset and mode after the fixes.",
-        "Completeness: all required roles defined; unused roles flagged.",
-        "design-lint accepts each preset's own sample page with its documented overrides."
+        "Completeness: all required roles defined; unused roles flagged."
       ],
       "effort": "M",
       "priority": "P2",
@@ -1797,11 +1665,10 @@
       "external": [],
       "lessons": [
         "Two visual languages in one repo (dd light editorial plus dark ops directory) share only brand colours; a token layer with light and dark themes lets one system serve both.",
-        "planet-group's token copies drifted between site and dashboard; one source file per product.",
-        "An accent that must never fill a button (tcktng orange) belongs in the preset's rules, not in prose."
+        "planet-group's token copies drifted between site and dashboard; one source file per product."
       ],
       "risks": [
-        "dd is a static reconstruction of a live third-party site; its logo colours are brand assets of another organisation and must not ship as."
+        "dd is a static reconstruction of a live third-party site."
       ]
     },
     {
@@ -1810,7 +1677,7 @@
       "layer": "design",
       "track": "static",
       "category": "design-tokens-theme",
-      "summary": "The web-design studio's seven token families normalised into presets for static and WordPress-style sites: alabaster and gold luxury, khadi and terracotta daylight, dark premium (three variants), Linear-style dark ops, workshop blue and cyber glass, event navy and teal, and quiet luxury black.",
+      "summary": "The web-design studio's seven token families normalised into presets for static and WordPress-style sites: alabaster and gold luxury, khadi and terracotta daylight, dark premium (three variants), Linear-style dark ops, workshop blue and cyber glass, event navy and teal, and quiet luxury black, paper and brass.",
       "sources": [
         {
           "repo": "web-design",
@@ -1837,14 +1704,6 @@
           ],
           "role": "primary",
           "take": "Dark premium family: Brev #05020a with #f5a623, Restaurant #0d0e12 with #cfa278, Demo #0d0d0d with lime #D2FF00."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "dashboard.html"
-          ],
-          "role": "secondary",
-          "take": "Linear-style ops dark: #010102 with #5e6ad2."
         }
       ],
       "best_of_breed_reason": "web-design is the only source of marketing-site languages and has one family per client with no shared token file; this candidate creates that shared source. Prettyu, Mysore and HOR are the most faithful to the doctrine.",
@@ -1860,8 +1719,7 @@
       "interface": "`presets/<id>/tokens.json` plus emitted `theme.css` (plain `:root` custom properties, no Tailwind needed) and `tailwind.snippet.js` for CDN or v3 configs; `PRESETS` metadata with visitor mode (Persuade/Operate/Read/Experience), dials (DESIGN_VARIANCE, MOTION_INTENSITY, VISUAL_DENSITY), font pairing and `forbidden`. Ids: alabaster-gold, khadi-terracotta, dark-premium-aubergine, dark-premium-slate-gold, dark-premium-lime, ops-dark, workshop-blue, cyber-glass, event-navy, quiet-luxury.",
       "generalization": [
         "Map each family's ad-hoc names (`--bg-primary`, `--accent-gold`, `--color-terracotta`) onto tokens-core roles.",
-        "Strip client copy and names; keep colours, type pairings and rules.",
-        "Resolve doctrine conflicts: replace banned Fraunces in dark premium; flag khadi-terracotta as a deliberate ST11 override."
+        "Strip client copy and names; keep colours, type pairings and rules."
       ],
       "depends_on": [
         "tokens-core",
@@ -1871,8 +1729,7 @@
       ],
       "verification": [
         "contrast-gate passes per preset (text, muted, accent text on bg).",
-        "Static smoke: a fixture HTML page links `theme.css` and shows the expected computed background and accent with no JS.",
-        "Doctrine check: each preset's `forbidden` and overrides are present and design-lint passes the sample page."
+        "Static smoke: a fixture HTML page links `theme.css` and shows the expected computed background and accent with no JS."
       ],
       "effort": "M",
       "priority": "P2",
@@ -1880,8 +1737,7 @@
       "external": [],
       "lessons": [
         "Warm tinted neutrals, one sharp accent, serif display plus geometric sans: the common thread of every faithful preset.",
-        "No shared token file existed across web-design sites: each client got an independent block and drift; a shared preset source prevents it.",
-        "Uppercase text always letter-spaced; HOR shows the extreme (0.22 to 0.32em) works only with large type."
+        "No shared token file existed across web-design sites: each client got an independent block and drift; a shared preset source prevents it."
       ],
       "risks": [
         "Client-specific identity in the source sites; names and copy must be stripped before publishing as framework presets."
@@ -1893,7 +1749,7 @@
       "layer": "design",
       "track": "node",
       "category": "design-tokens-theme",
-      "summary": "A unified `DesignLanguage` data schema that merges harness's twelve site personalities (blueprint, brutal, civic, editorial, gallery, market, menucard, monolith, playbill, soft-local, swiss, wildcard, each with a list of forbidden tells) and its ten deck languages.",
+      "summary": "A unified `DesignLanguage` data schema that merges harness's twelve site personalities (blueprint, brutal, civic, editorial, gallery, market, menucard, monolith, playbill, soft-local, swiss, wildcard, each with a list of forbidden tells) and its ten deck languages (blueprint, fieldnotes, gallery, ledger, monument, newsprint, riso, specimen, swiss, terminal) so generators and the preset catalogue share one vocabulary, with each language declared as data that seeds the palette solver and type system.",
       "sources": [
         {
           "repo": "harness",
@@ -1902,7 +1758,7 @@
             "server/site/personalities/types.ts"
           ],
           "role": "primary",
-          "take": "A personality is data, not code: colour seeds, type, shape, hero variants, section variants, picture policy."
+          "take": "A personality is data, not code: colour seeds, type, shape, hero variants, section variants, picture policy, fit per business kind (0..3), forbidden tells (ST ids), kicker policy, numeral style, motion level, texture; `TokenSeed` structural match so `buildTokens(personality)` needs no adapter; banned seed pairs."
         },
         {
           "repo": "harness",
@@ -1921,8 +1777,7 @@
       "interface": "`DesignLanguage {id, name, kind: 'site'|'deck'|'app', seed: {paper, ink, accent}, type: {display, body, mono, scale}, shape: {radius, border, shadow}, motion: 'none'|'hero'|'calm'|'bold', texture, kickerPolicy, numerals, fit: Record<Archetype, 0|1|2|3>, forbidden: string[]}`; `LANGUAGES` registry; `languageToSeed(lang)` feeding palette-solver; `validateLanguage(lang)` (slop pair ban, font in bank, type spec problems); `pickLanguages(brief, n)` ranking by fit.",
       "generalization": [
         "Remove SiteSpec, PatchOp, Archetype and plate types; keep a small neutral business-kind taxonomy configurable per app.",
-        "One schema for site, deck and app languages; `kind` selects which fields are required.",
-        "Languages reference doctrine rule ids in `forbidden` rather than harness ST ids (map table)."
+        "One schema for site, deck and app languages; `kind` selects which fields are required."
       ],
       "depends_on": [
         "palette-solver",
@@ -1932,8 +1787,7 @@
       ],
       "verification": [
         "Registry test: every language validates (fonts exist in the bank, no slop pair, type spec problems empty).",
-        "Property test: each language's solved palette passes PAIR_RULES.",
-        "Test that hero variants listed by languages exist in the section definition (ported from harness)."
+        "Property test: each language's solved palette passes PAIR_RULES."
       ],
       "effort": "M",
       "priority": "P2",
@@ -1941,8 +1795,7 @@
       "external": [],
       "lessons": [
         "Make a look a data file: a thirteenth personality is one data file and one registry line (harness).",
-        "Ban seed pairs mechanically (cream plus terracotta, near-black plus acid green) with OKLCH hue and chroma ranges instead of prose.",
-        "Fit scores per business kind keep the generator from choosing a language for a poor match."
+        "Ban seed pairs mechanically (cream plus terracotta, near-black plus acid green) with OKLCH hue and chroma ranges instead of prose."
       ],
       "risks": [
         "Largely valuable only for generators of sites or decks; defer unless Foundry generates marketing sites or reports."
@@ -1954,7 +1807,7 @@
       "layer": "design",
       "track": "flutter",
       "category": "design-tokens-theme",
-      "summary": "The Flutter counterpart of tokens-core: generated `AppColors`/`AppTypography`/`AppDimensions` constants (from the shared DTCG source), a Material 3 `ThemeData` factory that takes an accent, a ThemeExtension for semantic roles Material lacks (states, score bands, brand channels).",
+      "summary": "The Flutter counterpart of tokens-core: generated `AppColors`/`AppTypography`/`AppDimensions` constants (from the shared DTCG source), a Material 3 `ThemeData` factory that takes an accent, a ThemeExtension for semantic roles Material lacks (states, score bands, brand channels), a persisted theme-mode and accent controller, icon conventions and motion presets, with a proper light mode and contrast tests in Dart.",
       "sources": [
         {
           "repo": "rolo",
@@ -1963,7 +1816,7 @@
             "lib/app/theme/app_typography.dart"
           ],
           "role": "primary",
-          "take": "Dark-first token constants (dark navy #0B0F19, violet #7C74FF, Space Grotesk plus Inter, spacing, radius, sizes, icon sizes)."
+          "take": "Dark-first token constants (dark navy #0B0F19, violet #7C74FF, Space Grotesk plus Inter, spacing, radius, sizes, icon sizes) in 597 lines across the theme folder."
         },
         {
           "repo": "rolo",
@@ -1985,22 +1838,13 @@
         {
           "repo": "rolo",
           "paths": [
-            "pubspec.yaml",
-            "lib/app/theme/app_dimensions.dart"
-          ],
-          "role": "secondary",
-          "take": "Phosphor Bold icon convention (phosphor_flutter) with size constants."
-        },
-        {
-          "repo": "rolo",
-          "paths": [
             "lib/features/contacts/domain/health_score_calculator.dart"
           ],
           "role": "reference",
           "take": "Score band scale (health, tier, stage) mapped to colour."
         }
       ],
-      "best_of_breed_reason": "rolo is the only Flutter app in the portfolio, so it is the only source; its structure (consts plus a theme factory) is sound but its light mode is weak and its written design rules are not met in code. The candidate keeps the structure.",
+      "best_of_breed_reason": "rolo is the only Flutter app in the portfolio, so it is the only source; its structure (consts plus a theme factory) is sound but its light mode is weak and its written design rules are not met in code.",
       "absorbs": [
         "rolo/design-tokens-dart",
         "rolo/material3-theme-factory",
@@ -2011,17 +1855,15 @@
       ],
       "interface": "Generated `tokens.g.dart` (`AppColors`, `AppDimensions`); `AppTypography.textTheme(brightness)`; `buildAppTheme({Brightness, Color accent}) -> ThemeData`; `FoundryColors extends ThemeExtension<FoundryColors>` (states, wash/line, score bands, channel colours) with `lerp`; `ThemeController` (Riverpod notifier) persisting `ThemeMode` and accent in shared_preferences; `ScoreBand.of(score)`; `AppIcons` (Phosphor Bold, sizes from AppDimensions); `Motion` constants honoring `MediaQuery.disableAnimations`.",
       "generalization": [
-        "Generate colour and dimension constants from the DTCG source via tokens-build `--target dart`.",
-        "Author a real light mode (rolo's is weak) with contrast tests rather than inverting dark.",
-        "Persist mode and accent (StateProvider alone does not survive restart); accent goes through a Dart port of the AA derivation rule."
+        "Generate colour and dimension constants from the DTCG source via tokens-build `--target dart`; the hand-edited file becomes an extension point.",
+        "Author a real light mode (rolo's is weak) with contrast tests rather than inverting dark."
       ],
       "depends_on": [
         "tokens-build"
       ],
       "verification": [
         "`dart analyze` clean and `flutter test` green.",
-        "Contrast unit tests over every ColorScheme and extension pair in both brightness modes (ported thresholds from contrast-gate).",
-        "Golden test of a theme sampler widget in both modes."
+        "Contrast unit tests over every ColorScheme and extension pair in both brightness modes (ported thresholds from contrast-gate)."
       ],
       "effort": "M",
       "priority": "P2",
@@ -2035,8 +1877,7 @@
       ],
       "lessons": [
         "rolo's written design rules (gemini.md) are not met in the code: constants and rules must be tested, not just documented.",
-        "Light mode was an afterthought; define both modes at the token level.",
-        "Social and channel brand colours are third-party marks with usage rules; keep them out of the core theme."
+        "Light mode was an afterthought; define both modes at the token level."
       ],
       "risks": [
         "Single source repo; the module is unproven beyond one app, and Material 3 changes frequently."
@@ -2048,7 +1889,7 @@
       "layer": "tooling",
       "track": "node",
       "category": "design-tokens-theme",
-      "summary": "A Node script set that turns a name, a mark and a seed colour into the full set of brand files an app needs: wordmark and mark SVGs, favicon, PWA icons including maskable, apple-touch icon, social OG image and a web manifest whose theme and background colours come from the tokens.",
+      "summary": "A Node script set that turns a name, a mark and a seed colour into the full set of brand files an app needs: wordmark and mark SVGs, favicon, PWA icons including maskable, apple-touch icon, social OG image and a web manifest whose theme and background colours come from the tokens, optionally extracting the seed colour from a logo image.",
       "sources": [
         {
           "repo": "harness",
@@ -2071,8 +1912,7 @@
         {
           "repo": "harness",
           "paths": [
-            "server/site/favicon.ts",
-            "server/site/ogcard.ts"
+            "server/site/favicon.ts"
           ],
           "role": "reference",
           "take": "Favicon and OG card generation used by the site builder."
@@ -2080,11 +1920,10 @@
         {
           "repo": "mrko",
           "paths": [
-            "agency-os/public/logo-mark.svg",
-            "agency-os/public/logo-full.svg"
+            "agency-os/public/logo-mark.svg"
           ],
           "role": "reference",
-          "take": "Logo variants layout (mark, full, white, all-white) as a naming."
+          "take": "Logo variants layout (mark, full, white, all-white) as a naming convention."
         }
       ],
       "best_of_breed_reason": "harness has generator scripts rather than static files; picasso adds seed extraction. Static logo assets (mrko, expenseflow, isw motifs) are client artefacts and are not reusable.",
@@ -2094,8 +1933,7 @@
       "interface": "CLI `foundry-brand build --name <n> --mark <svg|text> --seed <hex> [--logo <png>] --out public/`. Outputs `logo-mark.svg`, `logo-full.svg`, `logo-white.svg`, `favicon.ico`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `og.png` (1200x630), `manifest.webmanifest` with theme_color and background_color read from the token build. Library: `extractSeed(imagePath) -> hex` (sharp).",
       "generalization": [
         "Remove the Taskmith name and its SVG; a template wordmark and a text-mark fallback replace them.",
-        "theme_color and background_color come from `emitThemeColors`, not literals.",
-        "Maskable icon respects an 80 percent safe zone."
+        "theme_color and background_color come from `emitThemeColors`, not literals."
       ],
       "depends_on": [
         "color-science",
@@ -2103,8 +1941,7 @@
       ],
       "verification": [
         "Run the CLI in a temp dir; assert every file exists with the exact pixel dimensions (via sharp metadata).",
-        "Manifest validates and its theme_color equals the token value.",
-        "Maskable icon content bounding box fits inside the safe zone."
+        "Manifest validates and its theme_color equals the token value."
       ],
       "effort": "M",
       "priority": "P2",

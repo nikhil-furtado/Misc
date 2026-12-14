@@ -1,95 +1,94 @@
 # Integrations, messaging, scraping, payments and documents: cluster synthesis
 
-Cluster id: `integrations-comms-money`. Inputs: the five category slices (third-party-integrations, messaging-notifications, scraping-ingestion, payments-billing, documents-pdf-export) and the source repositories under /home/user. Output: 78 candidates, 20 deferred modules, 15 gaps. Structured twin: `integrations-comms-money.json` (same directory; compacted so it fits one structured answer, full detail is in the Candidate details section below).
+Cluster id: `integrations-comms-money`. Inputs: the five category slices (third-party-integrations, messaging-notifications, scraping-ingestion, payments-billing, documents-pdf-export) and the source repositories under /home/user. Output: 77 candidates, 20 deferred modules, 15 gaps. Structured twin: `integrations-comms-money.json` (same directory; compacted so it fits one structured answer, the full text is in the Candidate details section below).
 
 ## Narrative
 
-This cluster covers 204 distinct surveyed modules (reuse 3 or higher) across email, WhatsApp, Telegram, push, wallet passes, Stripe, Razorpay, GST invoicing, ledgers, PDF and CSV export, scraping and ingestion, Google, and social APIs, and it condenses to 78 buildable candidates plus 20 deferrals. The strongest assets are evntx (provider registry with sandbox drivers, idempotent webhook receiver, money primitives, double-entry ledger, Chromium PDF renderer), cohost (a Stripe engine that derives plan state from current subscriptions and survives out-of-order webhooks), isw (WhatsApp pipeline, consent ledger, dependency-free Web Push and wallet passes, outbound webhooks), nitksaa (email driver facade, bulk guardrails, SNS verification) and content-machine (Telegram library, OAuth connect flow, social provider contract with fake servers). getfit supplies the best money engine, CSV guard and GST modules, stridez the gapless invoice numbering, ingestion drift detection and simulated payment provider, tcktng the Razorpay semantics, three-path fulfilment and polite scraper, and web-dashboard the PDF render gate, alert gating and Google service-account client. Most capabilities exist two to five times with different flaws (the CSV formula guard four times, Telegram senders in seven repos, Sheets mirrors three times), so each candidate names one primary source and folds in the fixes the others discovered. The P0 set is deliberately short: integration-kit, idempotency-store, webhook-inbound, money-core, csv-safe and email-sender, because they are needed by almost every app and carry the security-critical rules (fail-closed webhooks, integer money, formula-safe export, no open-relay mail). The weakest area is verification against reality: no repo has exercised real email, WhatsApp, SMS, Telegram or payment gateways end to end, many dispatchers and payment links are stubs that fabricate success, and the hand-rolled crypto in Web Push and wallet passes must be gated by RFC test vectors. Large single-file sources (content-machine lib_publish 4455 lines and lib_oauth 1887 lines, nitksaa imports 1342 lines, stridez fanout 929 lines) must be split during extraction to fit the one-day candidate size. The main gaps are live-delivery acceptance, a shared retry and dead-letter primitive, India SMS with DLT, mobile push, inbound email, non-GST tax, dispute and settlement reconciliation, a TypeScript OAuth connected-accounts service, TypeScript provider fakes and webhook developer tooling.
+This cluster covers 204 distinct surveyed modules (reuse 3 or higher) across email, WhatsApp, Telegram, push, wallet passes, Stripe, Razorpay, GST invoicing, ledgers, PDF and CSV export, scraping and ingestion, Google, and social APIs, and it condenses to 77 buildable candidates plus 20 deferrals, aligned to the ids of the sibling clusters (consent, OAuth, CSV import, outbox, retry and Drive delivery are layered on theirs, not duplicated). The strongest assets are evntx (provider registry with sandbox drivers, idempotent webhook receiver, money primitives, double-entry ledger, Chromium PDF renderer), cohost (a Stripe engine that derives plan state from current subscriptions and survives out-of-order webhooks), isw (WhatsApp pipeline, consent ledger, dependency-free Web Push and wallet passes, outbound webhooks), nitksaa (email driver facade, bulk guardrails, SNS verification) and content-machine (Telegram library, OAuth connect flow, social provider contract with fake servers). getfit supplies the best money engine, CSV guard and GST modules, stridez the gapless invoice numbering, ingestion drift detection and simulated payment provider, tcktng the Razorpay semantics, three-path fulfilment and polite scraper, and web-dashboard the PDF render gate, alert gating and Google service-account client. Most capabilities exist two to five times with different flaws (the CSV formula guard four times, Telegram senders in seven repos, Sheets mirrors three times), so each candidate names one primary source and folds in the fixes the others discovered. The P0 set is deliberately short: integration-kit, idempotency-store, webhook-inbound, money-core, csv-safe and email-sender, because they are needed by almost every app and carry the security-critical rules (fail-closed webhooks, integer money, formula-safe export, no open-relay mail). The weakest area is verification against reality: no repo has exercised real email, WhatsApp, SMS, Telegram or payment gateways end to end, many dispatchers and payment links are stubs that fabricate success, and the hand-rolled crypto in Web Push and wallet passes must be gated by RFC test vectors. Large single-file sources (content-machine lib_publish 4455 lines and lib_oauth 1887 lines, nitksaa imports 1342 lines, stridez fanout 929 lines) must be split during extraction to fit the one-day candidate size. The main gaps are live-delivery acceptance, India SMS with DLT, mobile push, inbound email, non-GST tax, dispute and settlement reconciliation, Google Calendar and Gmail APIs, TypeScript provider fakes and webhook developer tooling.
 
 ## Candidates
 
-Sorted by priority, then layer. The primary source column names the repository and the first path of the best-of-breed implementation; the why column is the first sentence of the full justification in the JSON (including what the other variants add and which are inferior). Dependencies written without a candidate in this table (config-env, errors-core, rate-limit, job-queue, db-migrations, audit-log, tokens-core, ssrf-safe-fetch, envelope-encryption, kill-switch-flags, feature-flags, design-tokens, ui-primitives) are assumed canonical ids from other clusters and must be reconciled at integration.
+Sorted by priority, then layer. The primary source column names the repository and the first path of the best-of-breed implementation; the why column is the first sentence of the full justification in the JSON (including what the other variants add and which are inferior). Dependencies written without a candidate in this table are canonical ids from the sibling cluster files (for example error-model, rate-limit-core, jobs-queue, db-migrate-runner, outbox-core, retry-backoff, consent-ledger, oauth-connect-accounts, csv-import-engine, auth-tokens-signed, tokens-core, ui-form-wizard); config-env, audit-log, envelope-encryption, kill-switch-flags, secret-resolver and ssrf-safe-fetch come from the ops cluster. Each was checked against the sibling JSON files.
 
 | id | layer | primary source | priority | effort | why this source |
 |---|---|---|---|---|---|
-| csv-safe | foundation | getfit: src/modules/portability/csv.ts (+1) | P0 | M | getfit's is the only version that keeps numbers numeric while neutralising text, round-trips through restore, and has line-numbered parse errors with tests; nitksaa and vep prefix a quote on any leading minus and corrupt negative amounts; |
+| csv-safe | foundation | getfit: src/modules/portability/csv.ts (+1) | P0 | M | getfit's is the only version that keeps numbers numeric while neutralising text, round-trips through restore, and has line-numbered parse errors with tests; nitksaa and vep prefix a quote on any leading minus and corrupt negative amounts... |
 | idempotency-store | foundation | harness: server/integrations/api/idempotency.ts (+1) | P0 | S | harness is the only implementation that is a reusable component with a fingerprint check and the three distinct HTTP outcomes; its own review flagged the one defect (keys were global, not scoped per API key), which this candidate fixes. |
-| integration-kit | foundation | evntx: packages/integrations/src/shared/http.ts (+1) | P0 | M | evntx is the only repo that made the registry, the sandbox and the error taxonomy one coherent, tested layer (areas email, whatsapp, storage, einvoice, verification, esign, paymentLinks, payouts) with an injectable fetch and clock. |
-| money-core | foundation | getfit: src/lib/money.ts (+1) | P0 | M | getfit's engine is the most correct and thoroughly tested (bigint, allocation, the compact-format rounding fix) and evntx adds bps, milli-quantities, FY helpers and property tests; isw adds the multi-currency registry. edubuddy's kit is a... |
-| email-sender | platform | nitksaa: src/lib/email/send.ts (+1) | P0 | M | nitksaa has the cleanest driver abstraction and the strictest validation, and a real SES v2 driver; isw has the best Resend client semantics (deadline, idempotent retry, per-class identity, record-first logging); cohost has the only... |
-| webhook-inbound | platform | evntx: packages/core/src/webhooks/index.ts (+1) | P0 | M | evntx is the only implementation with the full chain (signature registry, idempotent store, savepoint semantics, per-provider event-id derivation, rate limits, sandbox signer) and its own audit fixed the three real holes (public... |
+| integration-kit | foundation | evntx: packages/integrations/src/shared/http.ts (+2) | P0 | M | evntx is the only repo that made the registry, the sandbox and the error taxonomy one coherent, tested layer (areas email, whatsapp, storage, einvoice, verification, esign, paymentLinks, payouts) with an injectable fetch and clock. |
+| money-core | foundation | getfit: src/lib/money.ts (+2) | P0 | M | getfit's engine is the most correct and thoroughly tested (bigint, allocation, the compact-format rounding fix) and evntx adds bps, milli-quantities, FY helpers and property tests; isw adds the multi-currency registry. edubuddy's kit is a... |
+| email-sender | platform | nitksaa: src/lib/email/send.ts (+2) | P0 | M | nitksaa has the cleanest driver abstraction and the strictest validation, and a real SES v2 driver; isw has the best Resend client semantics (deadline, idempotent retry, per-class identity, record-first logging); cohost has the only... |
+| webhook-inbound | platform | evntx: packages/core/src/webhooks/index.ts (+2) | P0 | M | evntx is the only implementation with the full chain (signature registry, idempotent store, savepoint semantics, per-provider event-id derivation, rate limits, sandbox signer). |
 | integration-kit-py | foundation | content-machine: tools/lib_direct_http.py (+1) | P1 | S | content-machine is the only Python code base with a disciplined integration layer (fake servers for every network, classifier, redaction); the other Python repos call requests inline with no deadline or classification. |
 | alert-gating | platform | web-dashboard: src/notifyRules.js (+1) | P1 | M | web-dashboard has the richest gating rules and the only correct quiet-hours arithmetic; picasso has the database-backed dedupe and sweep that web-dashboard keeps in files. |
 | api-operation-registry | platform | harness: server/integrations/api/registry.ts (+1) | P1 | L | harness is the only repo that derives routes, OpenAPI and error shape from one registry; picasso's helpers are the same idea at route level without a registry. |
 | billing-entitlements-lifecycle | platform | cohost: lib/billing/plans.ts (+1) | P1 | M | stridez has the only total state machine with a grace period and tests; cohost has the entitlement and trial lifecycle; ecom has the data-driven multi-currency catalogue. |
-| consent-ledger | platform | isw: packages/db/src/consent.ts (+1) | P1 | S | isw is the only repo with an append-only ledger and a single rule function, and it learned the hard way (ticked website boxes overwrote consent and undid STOP). getfit and evntx store a flag per contact, which loses history. |
+| consent-precedence-rules | platform | isw: packages/db/src/consent.ts (+1) | P1 | S | isw is the only repo that encodes channel precedence in one rule function over an append-only table, and it learned the hard way (ticked website boxes overwrote consent and undid STOP). |
 | credential-vault-byok | platform | picasso: src/lib/credentials/store.ts (+1) | P1 | M | picasso is the only repo that encrypts at rest, separates resolve from store, and halts work on unhealthy keys; clinicos stores integration keys in plain settings columns with masking only at display, which is a leak waiting to happen. |
-| csv-import-engine | platform | nitksaa: src/lib/csv/parse.ts (+1) | P1 | L | nitksaa has the only complete, tested parse-and-resume engine; gmblr adds the operator CLI discipline (idempotent, ordered, exit codes). |
+| csv-decode-resumable-import | platform | nitksaa: src/lib/csv/parse.ts (+1) | P1 | L | nitksaa has the only complete, tested parse-and-resume engine; gmblr adds the operator CLI discipline (idempotent, ordered, exit codes). |
 | email-bulk-guardrails | platform | nitksaa: src/lib/email/guard.ts (+1) | P1 | M | Only nitksaa implements bulk-send safety; the only known hole is a missing public-suffix check on MAIL_ROOT_DOMAIN (a root of 'co.uk' would be accepted), which this module adds. |
-| email-deliverability | platform | isw: apps/web/lib/comms/unsubscribe.ts (+1) | P1 | M | isw has the best suppression semantics and token design, and nitksaa's SNS verifier is the most security-complete (cert URL host pinning, replay window, TopicArn equality, redirect refusal); neither alone covers both providers. tcktng has... |
+| email-deliverability | platform | isw: apps/web/lib/comms/unsubscribe.ts (+1) | P1 | M | isw has the best suppression semantics and token design, and nitksaa's SNS verifier is the most security-complete (cert URL host pinning, replay window, TopicArn equality, redirect refusal). |
 | google-workspace-client | platform | web-dashboard: src/collectors/google.js (+1) | P1 | M | web-dashboard is the only dependency-free, tested Google client with delegation and base-URL guard; assetbot supplies the Drive Shared Drive rules. rolo's People sync mixes user OAuth with server routes and is a reference only. |
 | google-workspace-py | platform | expenseflow: tools/sheets_sync.py (+1) | P1 | M | expenseflow has the replica and restore design and tests; ecom has the cleanest exporter; legalflow the shortest mirror. |
 | ingestion-pipeline | platform | stridez: src/lib/ingestion/types.ts (+1) | P1 | L | stridez is the only repo with drift detection and last-good snapshots with a tested resilience suite; tcktng adds the runner and queue. |
-| invoice-engine | platform | stridez: src/lib/billing/invoices.ts (+1) | P1 | M | stridez enforces gaplessness and immutability in the database (the only robust way), getfit has the richest document model (credit notes, notes, proration), web-dashboard shows the high-water-mark guard when numbering is in a file. |
-| notification-dispatcher | platform | evntx: packages/core/src/notify/service.ts (+1) | P1 | L | evntx has the cleanest consent-aware dispatcher with an outbox; stridez has the best dedupe and templating tests; nitksaa has the retry outbox; edubuddy has the idea (an attention budget per recipient) but only as schema. |
-| oauth-connected-accounts | platform | content-machine: tools/lib_oauth.py (+1) | P1 | L | content-machine is the only complete, tested, multi-provider OAuth implementation (fake OAuth server, state hashing, return-to safety). |
+| invoice-engine | platform | stridez: src/lib/billing/invoices.ts (+1) | P1 | M | stridez enforces gaplessness and immutability in the database (the only robust way), getfit has the richest document model (credit notes, notes, proration). |
+| notification-dispatcher | platform | evntx: packages/core/src/notify/service.ts (+1) | P1 | L | evntx has the cleanest consent-aware dispatcher with an outbox; stridez has the best dedupe and templating tests; nitksaa has the retry outbox. |
 | outbound-send-policy | platform | getfit: src/modules/conversations/outbound.ts (+1) | P1 | S | getfit's pipeline is a clean, tested, pure function with honest delivery states; isw adds the concurrency lock, window logic and queue expiry; web-dashboard shows the timezone-correct hour computation (Date.getHours is a 5.5 hour bug on a... |
-| payment-fulfilment-idempotent | platform | tcktng: src/lib/fulfil.ts (+1) | P1 | M | tcktng's fulfil is the most complete and has the money map document and test script; edubuddy contributes the intent-first rule and a single idempotency key per intent; stridez contributes exactly-once webhook transactions. |
+| payment-fulfilment-idempotent | platform | tcktng: src/lib/fulfil.ts (+1) | P1 | M | tcktng's fulfil is the most complete and has the money map document and test script; edubuddy contributes the intent-first rule and a single idempotency key per intent. |
 | payment-gateway-core | platform | isw: apps/web/lib/payments/gateway.ts (+1) | P1 | L | isw is the only repo with a real two-provider gateway plus a reconcile path and return-URL safety; stridez adds the simulated provider that exercises the real webhook path; getfit adds a tested rail interface. clinicos's links are a stub. |
 | pdf-lib-documents | platform | getfit: src/modules/billing/invoice-pdf.ts (+1) | P1 | M | getfit's renderer is the most thorough and deterministic; vep adds letterhead, certificate and QR. |
 | pdf-render-chromium | platform | web-dashboard: src/pdf.js | P1 | M | web-dashboard's service is the best-engineered gate and cache; evntx's renderer has the strongest isolation and a content hash; isw has per-person quotas and a graceful fallback. |
-| polite-scraper | platform | tcktng: src/lib/scrape/fetch.ts (+1) | P1 | M | tcktng's fetch layer is the most disciplined (robots, pacing, bot-wall classification, SSRF pin) and has tests; planet-group's engine shows multi-format sources without dependencies but loses data on failure; |
-| razorpay-client | platform | tcktng: src/lib/razorpay.ts (+1) | P1 | M | tcktng has the most battle-tested semantics (capture mode, refund idempotency, amount and currency matching, go-live doc, previous-secret rotation, production mock guard) but depends on the razorpay SDK and surfaces SDK plain-object errors; |
-| stripe-billing-engine | platform | cohost: lib/billing/subscription.ts (+1) | P1 | L | cohost's engine is the only one built as a pure, port-injected state derivation with explicit race handling (its review fixed trialing invisibility in the quantity sync, key bucketing, connect timeouts, clock margin on expires_at). |
+| polite-scraper | platform | tcktng: src/lib/scrape/fetch.ts (+1) | P1 | M | tcktng's fetch layer is the most disciplined (robots, pacing, bot-wall classification, SSRF pin) and has tests. |
+| razorpay-client | platform | tcktng: src/lib/razorpay.ts (+1) | P1 | M | tcktng has the most battle-tested semantics (capture mode, refund idempotency, amount and currency matching, go-live doc, previous-secret rotation, production mock guard). |
+| stripe-billing-engine | platform | cohost: lib/billing/subscription.ts (+1) | P1 | L | cohost's engine is the only one built as a pure, port-injected state derivation with explicit race handling. |
 | telegram-bot-node | platform | web-dashboard: src/telegramBot.js (+1) | P1 | M | web-dashboard's is the more complete, tested bot (persisted offset, action tokens, diagnosis); harness adds the linking flow that avoids pasting chat ids. |
-| telegram-bot-py | platform | content-machine: tools/lib_telegram_bot.py (+1) | P1 | M | content-machine's bot is the only one with revision-stamped callbacks, mode switching and a gatekeeper; expenseflow shows the FastAPI hosting shape; assetbot shows the operational rules (single poller, executor, drop_pending_updates). |
-| telegram-notify-py | platform | content-machine: tools/lib_telegram.py (+1) | P1 | M | content-machine's library is the only one that treats Telegram as an unreliable network (classified failures, bounded retries, plain-text fallback, token redaction, verified delivery, a fake server). expenseflow's templates and role... |
+| telegram-bot-py | platform | content-machine: tools/lib_telegram_bot.py (+1) | P1 | M | content-machine's bot is the only one with revision-stamped callbacks, mode switching and a gatekeeper; expenseflow shows the FastAPI hosting shape. |
+| telegram-notify-py | platform | content-machine: tools/lib_telegram.py (+1) | P1 | M | content-machine's library is the only one that treats Telegram as an unreliable network (classified failures, bounded retries, plain-text fallback, token redaction, verified delivery, a fake server). |
 | usage-metering-wallet | platform | ecom: db.py (+1) | P1 | S | Only source; the SQL pattern is right but the code re-meters on retry and has no per-job usage key, which this candidate fixes. |
-| web-push | platform | isw: packages/db/src/wallet/web-push.ts (+1) | P1 | M | isw's dependency-free sender is the only one with an endpoint allowlist and a payload-size guard and no native dependency, so it is primary, but hand-rolled crypto must be gated by the RFC 8291 Appendix A test vector before it is trusted; |
-| webhook-outbound | platform | isw: apps/web/lib/webhooks.ts (+1) | P1 | M | isw has the most complete production shape (delivery rows, replay UI, connect-time SSRF check, bounded attempts). harness has the best signing and resilience (Standard Webhooks compatibility, jittered ladder, circuit breaker, coalescing). |
-| whatsapp-cloud | platform | isw: packages/db/src/whatsapp-send.ts (+1) | P1 | L | isw has the only complete production pipeline (parameter hygiene, window logic, queue, webhook, provider modes); evntx has the best provider object (BSP base URL, full component builder, webhook parsing, opt-out regex); getfit adds the... |
-| csv-import-wizard-ui | ui | nitksaa: src/components/imports/mapping-screen.tsx (+1) | P1 | M | Single source; pairs with csv-import-engine. |
-| email-templates | ui | nitksaa: src/lib/email/templates/layout.ts (+1) | P1 | M | nitksaa's block DSL with a tested text twin is the cleanest renderer; evntx adds the typed registry that unifies email and WhatsApp bodies and the contrast-safe button; isw adds preheader and legal footer. |
+| web-push | platform | isw: packages/db/src/wallet/web-push.ts (+1) | P1 | M | isw's dependency-free sender is the only one with an endpoint allowlist and a payload-size guard and no native dependency, so it is primary. |
+| webhook-outbound | platform | isw: apps/web/lib/webhooks.ts (+1) | P1 | M | isw has the most complete production shape (delivery rows, replay UI, connect-time SSRF check, bounded attempts). |
+| whatsapp-cloud | platform | isw: packages/db/src/whatsapp-send.ts (+1) | P1 | L | isw has the only complete production pipeline (parameter hygiene, window logic, queue, webhook, provider modes). |
+| csv-import-wizard-ui | ui | nitksaa: src/components/imports/mapping-screen.tsx (+1) | P1 | M | Single source; pairs with csv-decode-resumable-import and the csv-import-engine candidate of the data cluster. |
+| email-templates | ui | nitksaa: src/lib/email/templates/layout.ts (+1) | P1 | M | nitksaa's block DSL with a tested text twin is the cleanest renderer; evntx adds the typed registry that unifies email and WhatsApp bodies and the contrast-safe button. |
 | in-app-notifications | ui | tcktng: src/lib/notify.ts (+1) | P1 | M | tcktng and cohost have working, data-backed implementations; tcktng's mute lists and cohost's per-type preferences are merged. cc and rolo are UI mocks without data. |
 | print-css-pagination-kit | ui | clinicos: frontend/src/index.css (+1) | P1 | M | clinicos has the only thermal and A4 dual layout with a print hook; web-dashboard has the only measured pagination; getfit has the cleanest component API. mrko's client-side raster PDF is blurry and large and is inferior. |
 | source-rights-register | process | gmblr: docs/product/source-register.md (+1) | P1 | S | Single source and the only repo that treated terms-of-use as a first-class gate; lessons say terms forbade copying, so the adapter refuses without the flag. |
-| gst-tax-engine | vertical | getfit: src/modules/billing/pricing.ts (+1) | P1 | M | getfit's modules are the most complete (place of supply, states, words, notes) and are tested; stridez is a smaller tested alternative whose rounding rules are cross-checked in the merged suite; web-dashboard contributes GSTIN checksum... |
+| gst-tax-engine | vertical | getfit: src/modules/billing/pricing.ts (+1) | P1 | M | getfit's modules are the most complete (place of supply, states, words, notes) and are tested; stridez is a smaller tested alternative whose rounding rules are cross-checked in the merged suite. |
 | zip-writer | foundation | evntx: packages/core/src/privacy/zip.ts | P2 | S | evntx's writer supports deflate and is used for privacy exports; isw's stored-only variant is the pkpass requirement. |
-| apify-client | platform | content-machine: tools/lib_apify_scrapers.py (+1) | P2 | S | content-machine is richer (budgets, RSS, trends); mrko is the TypeScript start-and-poll. |
-| broadcast-sequence-engine | platform | getfit: src/modules/broadcasts/audience.ts (+1) | P2 | L | getfit's engine is the most general (audiences, offsets, outcomes) and tested; cohost contributes duplicate suppression and the outbox; isw contributes sequences; web-dashboard contributes the gate. |
-| connector-runtime | platform | harness: server/integrations/connectors/runtime.ts (+1) | P2 | M | Single source; strongest asset is the consent-policy split (read vs write vs destructive) which no other repo has. |
-| contact-enrichment-waterfall | platform | nitksaa: src/lib/verification/types.ts (+1) | P2 | M | Single source, tidy contract; spend cap and cost ledger are the valuable parts. |
+| apify-client | platform | content-machine: tools/lib_apify_scrapers.py | P2 | S | content-machine is richer (budgets, RSS, trends); mrko is the TypeScript start-and-poll. |
+| broadcast-sequence-engine | platform | getfit: src/modules/broadcasts/audience.ts | P2 | L | getfit's engine is the most general (audiences, offsets, outcomes) and tested; cohost contributes duplicate suppression and the outbox. |
+| connector-runtime | platform | harness: server/integrations/connectors/runtime.ts | P2 | M | Single source; strongest asset is the consent-policy split (read vs write vs destructive) which no other repo has. |
+| contact-enrichment-waterfall | platform | nitksaa: src/lib/verification/types.ts | P2 | M | Single source, tidy contract; spend cap and cost ledger are the valuable parts. |
 | digest-builder | platform | web-dashboard: src/digest.js | P2 | S | web-dashboard has the idempotency and size handling; getfit has typed settings and tests. |
-| domain-registrar-clients | platform | web-dashboard: src/collectors/domains.js (+1) | P2 | M | web-dashboard's is tested and safer (TXT-only writes); web-design is the Python twin with fewer guards. |
-| esign-providers | platform | evntx: packages/integrations/src/esign (+1) | P2 | M | Single source with real signature verification and sandbox. |
-| evidence-fetch-cache | platform | gmblr: scripts/fetch_mysore.py (+1) | P2 | M | Single source, unusually careful about reproducibility and evidence; reduce to the generic fetcher and cache and leave race-club parsing behind. |
-| ical-sync-engine | platform | cohost: lib/ical (+1) | P2 | M | Single source with a unique test harness; domain-light enough to generalise to any calendar-feed use. |
-| ledger-double-entry | platform | evntx: packages/domain/ledger/src/accounts.ts (+1) | P2 | M | evntx has the cleaner domain package with property tests and the fix that the same posting key with different lines must raise CONFLICT; edubuddy adds the hash chain (but the chain head update is not locked, so concurrent posts can fork... |
-| mcp-client-hub | platform | harness: server/integrations/mcp/hub.ts (+1) | P2 | L | Single source with unusually careful security design (hash-pinned approval, scan before exposure). |
-| mcp-server-surface | platform | harness: server/mcp.ts (+1) | P2 | M | Single source; designed so MCP tools and REST routes come from one operation list, which fits api-operation-registry. |
-| notion-sync-adapter | platform | mrko: agency-os/src/lib/notion.ts (+1) | P2 | M | mrko covers read and write as a data layer; rolo covers setup and push. rolo stores per-user Notion tokens in plaintext, which the vault replaces. |
-| open-media-search | platform | planet-group: tools/draft.mjs (+1) | P2 | S | planet-group has the Wikimedia clients; harness has the multi-source aggregator with licence metadata. |
-| payout-orchestration | platform | evntx: packages/core/src/payouts/service.ts (+1) | P2 | M | evntx has the maker-checker lifecycle; tcktng has the balances, statements and reconciliation. |
-| postiz-scheduler-client | platform | content-machine: tools/lib_postiz.py (+1) | P2 | M | content-machine's client is the only complete one with a fake and private-URL guard; mrko's is a proxy with config in localStorage. |
-| product-scraper-py | platform | ecom: scrapers/base.py (+1) | P2 | L | Single source. |
-| report-deck-studio | platform | harness: server/report/studio/ (+1) | P2 | L | Single source; heavy and harness-specific, so P2 and best reduced to the export pipeline and deck checks. |
-| review-queue-entity-resolution | platform | stridez: src/lib/canon/resolve.ts (+1) | P2 | L | stridez has the principled resolver with tests; tcktng has the working review queue for scraped listings. |
-| share-links-tracked | platform | mrko: agency-os/src/app/api/proposals/share/route.ts (+1) | P2 | S | Single source; simple and workable but stores raw IP and uses a tracking pixel without privacy handling. |
-| signed-public-api | platform | isw: apps/web/lib/api/public-api-auth.ts (+1) | P2 | M | Only isw implements this as a deliberate, tested pattern (its public site consumes it). |
-| sms-gateway | platform | getfit: src/server/auth/gateway.ts (+1) | P2 | S | getfit's transport is small, tested and has the transactional-only rule; tcktng's is a plain Twilio call. |
-| social-provider-contract-py | platform | content-machine: tools/lib_publish.py (+1) | P2 | M | Only source and highly battle-tested in its own tests (unconfirmed send handling is the standout). |
-| social-providers-linkedin-x | platform | content-machine: tools/lib_provider_linkedin.py (+1) | P2 | M | Only source; X provider is large and must be trimmed. |
-| social-providers-meta-youtube | platform | content-machine: tools/lib_provider_meta.py (+1) | P2 | M | Only source; both providers are large, so extract publish paths first. |
-| social-quota-budgets | platform | content-machine: tools/lib_direct_budget.py (+1) | P2 | S | Only source and small. |
-| wallet-passes | platform | isw: packages/db/src/wallet/pkpass.ts (+1) | P2 | L | isw is dependency-free and covers update push and redemptions with a decision record; tcktng is simpler (library-based) and covers the ticket QR state machine. |
-| markdown-safe-renderer | ui | harness: src/features/artifacts/markdown.ts (+1) | P2 | M | Single source with tests; sanitisation is the valuable part. |
-| message-template-editor-ui | ui | cohost: components/automations/TemplateDrawer.tsx (+1) | P2 | S | Only source; polished and data-driven. |
-| og-share-card | ui | tcktng: src/lib/certificate-image.tsx (+1) | P2 | M | tcktng has server routes in production shape; harness has the client canvas variant and tests. |
-| pdf-document-templates | ui | evntx: packages/pdf/src/documents (+1) | P2 | M | evntx has typed DTOs, validation and a set of seven documents; web-dashboard adds the UPI QR invoice and Chromium footer. |
-| accounting-export-tally-einvoice | vertical | getfit: src/modules/billing/tally.ts (+1) | P2 | L | getfit has the cleanest, tested document-to-XML and e-invoice payload code; evntx has the sync architecture and the bridge and its lesson that three key formats caused bugs. |
-| identity-verification-india | vertical | evntx: packages/integrations/src/verification/index.ts (+1) | P2 | S | Single source; sandbox-by-default makes it easy to adopt. |
-| recurring-mandate-billing | vertical | getfit: src/modules/payments/billingRun.ts (+1) | P2 | M | getfit has the run and gates; stridez has the mandate assessment. |
-| browser-session-downloader | tooling | assetbot: assetbot.py (+1) | P2 | S | Single source; small and honest, but a ToS-sensitive tool, so P2 and flagged. |
+| domain-registrar-clients | platform | web-dashboard: src/collectors/domains.js | P2 | M | web-dashboard's is tested and safer (TXT-only writes); web-design is the Python twin with fewer guards. |
+| esign-providers | platform | evntx: packages/integrations/src/esign | P2 | M | Single source with real signature verification and sandbox. |
+| evidence-fetch-cache | platform | gmblr: scripts/fetch_mysore.py | P2 | M | Single source, unusually careful about reproducibility and evidence; reduce to the generic fetcher and cache and leave race-club parsing behind. |
+| ical-sync-engine | platform | cohost: lib/ical | P2 | M | Single source with a unique test harness; domain-light enough to generalise to any calendar-feed use. |
+| ledger-double-entry | platform | evntx: packages/domain/ledger/src/accounts.ts | P2 | M | evntx has the cleaner domain package with property tests and the fix that the same posting key with different lines must raise CONFLICT. |
+| mcp-client-hub | platform | harness: server/integrations/mcp/hub.ts | P2 | L | Single source with unusually careful security design (hash-pinned approval, scan before exposure). |
+| mcp-server-surface | platform | harness: server/mcp.ts | P2 | M | Single source; designed so MCP tools and REST routes come from one operation list, which fits api-operation-registry. |
+| notion-sync-adapter | platform | mrko: agency-os/src/lib/notion.ts | P2 | M | mrko covers read and write as a data layer; rolo covers setup and push. rolo stores per-user Notion tokens in plaintext, which the vault replaces. |
+| open-media-search | platform | planet-group: tools/draft.mjs | P2 | S | planet-group has the Wikimedia clients; harness has the multi-source aggregator with licence metadata. |
+| payout-orchestration | platform | evntx: packages/core/src/payouts/service.ts | P2 | M | evntx has the maker-checker lifecycle; tcktng has the balances, statements and reconciliation. |
+| postiz-scheduler-client | platform | content-machine: tools/lib_postiz.py | P2 | M | content-machine's client is the only complete one with a fake and private-URL guard; mrko's is a proxy with config in localStorage. |
+| product-scraper-py | platform | ecom: scrapers/base.py | P2 | L | Single source. |
+| report-deck-studio | platform | harness: server/report/studio/ | P2 | L | Single source; heavy and harness-specific, so P2 and best reduced to the export pipeline and deck checks. |
+| review-queue-entity-resolution | platform | stridez: src/lib/canon/resolve.ts | P2 | L | stridez has the principled resolver with tests; tcktng has the working review queue for scraped listings. |
+| share-links-tracked | platform | mrko: agency-os/src/app/api/proposals/share/route.ts | P2 | S | Single source; simple and workable but stores raw IP and uses a tracking pixel without privacy handling. |
+| signed-public-api | platform | isw: apps/web/lib/api/public-api-auth.ts | P2 | M | Only isw implements this as a deliberate, tested pattern (its public site consumes it). |
+| sms-gateway | platform | getfit: src/server/auth/gateway.ts | P2 | S | getfit's transport is small, tested and has the transactional-only rule; tcktng's is a plain Twilio call. |
+| social-provider-contract-py | platform | content-machine: tools/lib_publish.py | P2 | M | Only source and highly battle-tested in its own tests (unconfirmed send handling is the standout). |
+| social-providers-linkedin-x | platform | content-machine: tools/lib_provider_linkedin.py | P2 | M | Only source; X provider is large and must be trimmed. |
+| social-providers-meta-youtube | platform | content-machine: tools/lib_provider_meta.py | P2 | M | Only source; both providers are large, so extract publish paths first. |
+| social-quota-budgets | platform | content-machine: tools/lib_direct_budget.py | P2 | S | Only source and small. |
+| wallet-passes | platform | isw: packages/db/src/wallet/pkpass.ts | P2 | L | isw is dependency-free and covers update push and redemptions with a decision record. |
+| markdown-safe-renderer | ui | harness: src/features/artifacts/markdown.ts | P2 | M | Single source with tests; sanitisation is the valuable part. |
+| message-template-editor-ui | ui | cohost: components/automations/TemplateDrawer.tsx | P2 | S | Only source; polished and data-driven. |
+| og-share-card | ui | tcktng: src/lib/certificate-image.tsx | P2 | M | tcktng has server routes in production shape; harness has the client canvas variant and tests. |
+| pdf-document-templates | ui | evntx: packages/pdf/src/documents | P2 | M | evntx has typed DTOs, validation and a set of seven documents; web-dashboard adds the UPI QR invoice and Chromium footer. |
+| accounting-export-tally-einvoice | vertical | getfit: src/modules/billing/tally.ts | P2 | L | getfit has the cleanest, tested document-to-XML and e-invoice payload code; evntx has the sync architecture and the bridge. |
+| identity-verification-india | vertical | evntx: packages/integrations/src/verification/index.ts | P2 | S | Single source; sandbox-by-default makes it easy to adopt. |
+| recurring-mandate-billing | vertical | getfit: src/modules/payments/billingRun.ts | P2 | M | getfit has the run and gates; stridez has the mandate assessment. |
+| browser-session-downloader | tooling | assetbot: assetbot.py | P2 | S | Single source; small and honest, but a ToS-sensitive tool, so P2 and flagged. |
 
 ## Candidate details
 
@@ -116,11 +115,11 @@ Generalisation:
 - Take getfit's guard as the base; add 'strip' mode for bank files; remove the 'nitkaa-' prefix from filenames (prefix is a parameter).
 - XLSX: text cells explicit strings; formulas only from a typed formula cell, never from user strings.
 - Streaming for large exports with backpressure; BOM option for Excel UTF-8.
-- Parser: delimiter and encoding hooks (see csv-import-engine for the sniffing); null vs empty-string preserved.
+- Parser: delimiter and encoding hooks (see csv-decode-resumable-import for the sniffing); null vs empty-string preserved.
 - Client ExportButton uses Blob and URL.createObjectURL, not data URIs.
 - Delete the four local copies when apps adopt the module; add a lint rule banning hand-written CSV joins.
 
-Depends on: `errors-core`
+Depends on: `error-model`
 
 External (packages and env var names): exceljs; fast-check (dev)
 
@@ -157,7 +156,7 @@ Generalisation:
 - Store only the response body and status needed for replay, with a size cap; never store request secrets.
 - Write audit rows in the same transaction as the change (isw lesson).
 
-Depends on: `db-migrations`, `errors-core`
+Depends on: `db-migrate-runner`, `error-model`
 
 Verification:
 - Concurrency test: 20 parallel calls with one key execute the handler once; 19 get 409 or the replayed response.
@@ -193,7 +192,7 @@ Generalisation:
 - Sandbox drivers write to a pluggable outboxSink so a dev inbox page and tests can read what would have been sent.
 - Keep each area interface to 2 to 5 methods; no vendor-specific types leak out.
 
-Depends on: `config-env`, `errors-core`
+Depends on: `config-env`, `error-model`
 
 External (packages and env var names): env FOUNDRY_INTEGRATIONS_MODE
 
@@ -238,7 +237,7 @@ Generalisation:
 - Export drizzle column helpers (bigint('amount_minor'), char('currency')) and a Postgres CHECK convention.
 - Merge the three test suites; keep fast-check properties (allocate sums to total, parse(format(x)) round trip).
 
-Depends on: `errors-core`
+Depends on: `error-model`
 
 Verification:
 - Run merged suite (getfit 100+ cases, evntx 53 including fast-check); coverage over 95 percent for the package.
@@ -277,7 +276,7 @@ Generalisation:
 - All sender identities come from config (no hard-coded domain or brand); sanitise SES tags to [A-Za-z0-9_-] max 256.
 - Dev driver writes .eml files plus a viewable dev inbox route; stored bodies redact one-time links.
 
-Depends on: `integration-kit`, `email-deliverability`, `config-env`, `errors-core`
+Depends on: `integration-kit`, `email-deliverability`, `config-env`, `error-model`, `retry-backoff`
 
 External (packages and env var names): resend (raw fetch, no SDK); @aws-sdk/client-sesv2; nodemailer (optional); env EMAIL_DRIVER; env EMAIL_FROM_TRANSACTIONAL; env EMAIL_FROM_MARKETING; env RESEND_API_KEY; env AWS_REGION; env SES_CONFIGURATION_SET; env SMTP_HOST; env SMTP_PORT; env SMTP_USER; env SMTP_PASS; env MAIL_REPLY_TO
 
@@ -321,7 +320,7 @@ Generalisation:
 - Sandbox signing is only available when integration mode is sandbox and NODE_ENV is not production; the production boot guard refuses any public sandbox secret.
 - Ship fixtures per provider (Razorpay, Stripe, Meta WhatsApp, Resend/Svix, Twilio, SES SNS) and a generic CLI to sign and POST a fixture for local testing.
 
-Depends on: `integration-kit`, `rate-limit`, `db-migrations`, `config-env`, `errors-core`
+Depends on: `integration-kit`, `rate-limit-core`, `db-migrate-runner`, `config-env`, `error-model`
 
 External (packages and env var names): env RAZORPAY_WEBHOOK_SECRET; env RAZORPAY_WEBHOOK_SECRET_PREVIOUS; env STRIPE_WEBHOOK_SECRET; env WHATSAPP_APP_SECRET; env RESEND_WEBHOOK_SECRET; env WEBHOOK_MAX_PER_MINUTE; env WEBHOOK_GLOBAL_MAX_PER_MINUTE
 
@@ -392,7 +391,7 @@ Generalisation:
 - Quiet hours via outbound-send-policy.quietHoursEnd; incident categories bypass.
 - Admin page lists open alerts with acknowledge and mute.
 
-Depends on: `outbound-send-policy`, `telegram-bot-node`, `db-migrations`
+Depends on: `outbound-send-policy`, `telegram-bot-node`, `db-migrate-runner`
 
 External (packages and env var names): env ALERT_WEBHOOK_URL; env QUIET_HOURS_TZ
 
@@ -424,7 +423,7 @@ Generalisation:
 - Generate typed client SDK stubs from the same registry (optional second milestone).
 - Keep the docs page static HTML with no CDN assets.
 
-Depends on: `errors-core`, `idempotency-store`, `rate-limit`, `config-env`
+Depends on: `error-model`, `idempotency-store`, `rate-limit-core`, `config-env`, `auth-api-keys`
 
 External (packages and env var names): zod
 
@@ -457,8 +456,9 @@ Generalisation:
 - Past_due remains entitled during grace; grace length configurable.
 - A CI check asserts every feature listed on the pricing page has an enforcement call site.
 - Currency from explicit user choice then country header, never from IP alone.
+- Entitlement checks are delegated to entitlements-plans (identity cluster); this module keeps the plan catalogue, state machine, grace and trial.
 
-Depends on: `money-core`, `stripe-billing-engine`, `feature-flags`
+Depends on: `money-core`, `stripe-billing-engine`, `feature-flags-settings`, `entitlements-plans`
 
 External (packages and env var names): env ENFORCE_SUBSCRIPTION; env INTERNAL_SYNC_SECRET
 
@@ -470,28 +470,28 @@ Verification:
 Lessons to encode:
 - Keep plan feature flags tied to enforced behaviour; ecom advertised 11 platforms with 9 scrapers and priority queues that did not exist.
 
-### consent-ledger (P1, platform, effort S, ts-next, messaging-notifications)
+### consent-precedence-rules (P1, platform, effort S, ts-next, messaging-notifications)
 
-**Consent ledger: append-only records with a single rule function.** Records every grant and withdrawal of contact consent per subject, channel and purpose as append-only rows, and exposes exactly one function that changes consent so the precedence rules live in one place (a ticked website box can never undo a STOP; withdrawal propagates to sibling contacts that share an address or number).
+**Channel consent precedence rules: one changeConsent function over the consent ledger.** The contact-channel rule layer that sits on top of the append-only consent-ledger (ops cluster): exactly one function changes consent per subject, channel and purpose, with the precedence that kept isw safe (explicit withdrawal and STOP beat any implicit or website grant; re-consent needs an explicit source), withdrawal propagated to sibling contacts that share an address or number, and a canContact query every outbound channel calls.
 
-Why this source: isw is the only repo with an append-only ledger and a single rule function, and it learned the hard way (ticked website boxes overwrote consent and undid STOP). getfit and evntx store a flag per contact, which loses history.
+Why this source: isw is the only repo that encodes channel precedence in one rule function over an append-only table, and it learned the hard way (ticked website boxes overwrote consent and undid STOP). getfit and evntx store a flag per contact, which loses history. The privacy-side ledger (notices as data, generated privacy page) is the consent-ledger candidate of the ops cluster; this module is the channel rules on top of it.
 
 Sources:
 - primary, isw: `packages/db/src/consent.ts`, `apps/web/lib/consent.ts`, `apps/web/lib/comms/consent-contact.ts`, `apps/web/lib/queries/person-consent.ts`, `packages/db/prisma/schema.prisma (ConsentRecord)`, `docs/decisions/0011-whatsapp-session-replies.md`. Append-only ConsentRecord, single changeConsent rule function, withdrawal across sibling contacts, WhatsApp session-reply decision record.
 - secondary, getfit: `src/modules/conversations/optout.ts`. STOP keyword parsing and opt-out persistence.
-- secondary, evntx: `packages/core/src/notify/service.ts`. consent_log table use in the notification dispatcher.
+- secondary, evntx: `packages/core/src/notify/service.ts`. consent_log use inside the notification dispatcher.
 
 Absorbs: `isw/consent-ledger`
 
-Interface: changeConsent({subject:{type,id}, channel, purpose, status:'granted'|'withdrawn', source, evidence?, at}) -> ConsentRecord; currentConsent(subject, channel, purpose) -> {status, since, source}; canContact(subject, channel, purpose) -> boolean; withdrawAcross(subject) ; table consent_record (append-only, no updates, no deletes).
+Interface: changeConsent({subject:{type,id}, channel, purpose, status:'granted'|'withdrawn', source, evidence?, at}) -> ConsentRecord; currentConsent(subject, channel, purpose) -> {status, since, source}; canContact(subject, channel, purpose) -> boolean; withdrawAcross(subject); table consent_record (append-only, no updates, no deletes).
 
 Generalisation:
+- Build on consent-ledger (append-only table, notices as data); add channel and purpose dimensions and the precedence function here.
 - Generalise Person to a polymorphic subject; channels email, sms, whatsapp, push, voice; purposes transactional, marketing, product-updates.
 - Encode precedence: explicit withdrawal beats implicit grant; a grant after withdrawal needs an explicit re-consent source (not a pre-ticked or inferred box).
-- Database trigger forbids UPDATE and DELETE on the table.
-- Export for subject-access requests.
+- Database trigger from db-integrity-triggers forbids UPDATE and DELETE on the table; export for subject-access requests.
 
-Depends on: `db-migrations`, `audit-log`
+Depends on: `consent-ledger`, `db-integrity-triggers`, `db-migrate-runner`
 
 Verification:
 - Rule tests: STOP then website tick keeps withdrawn; re-consent via explicit source restores; sibling contacts sharing a number all withdrawn.
@@ -521,7 +521,7 @@ Generalisation:
 - Emit audit-log entries for put, rotate, delete and resolve-denied; never for the value.
 - Kill-switch flag per provider so ops can stop all calls using a key.
 
-Depends on: `envelope-encryption`, `audit-log`, `kill-switch-flags`, `integration-kit`, `db-migrations`
+Depends on: `envelope-encryption`, `audit-log`, `kill-switch-flags`, `integration-kit`, `db-migrate-runner`, `secret-resolver`
 
 Verification:
 - Tests: ciphertext at rest differs per row; resolve for the wrong tenant is denied; scrub removes values from nested logs; health failure halts and raises an alert.
@@ -530,9 +530,9 @@ Verification:
 Lessons to encode:
 - Recipient addresses and integration secrets in plaintext columns are a standing risk; decide early which columns are encrypted (evntx review).
 
-### csv-import-engine (P1, platform, effort L, ts-next, scraping-ingestion)
+### csv-decode-resumable-import (P1, platform, effort L, ts-next, scraping-ingestion)
 
-**CSV import engine: encoding sniff, mapping, per-row transactions, conflicts, resumable, idempotent CLI.** Import spreadsheets safely: decode (UTF-8, BOM, UTF-16, Windows-1252 sniffing), delimiter and header detection (title rows, duplicate headers, ragged rows), a column-mapping step, per-row transactions with a resumable job and a report, conflict handling with provenance, dry-run, and an idempotent dependency-ordered operator CLI with exit codes 0, 1, 2.
+**CSV decode and resumable import core: encoding sniff, per-row transactions, conflicts, idempotent CLI.** Import spreadsheets safely: decode (UTF-8, BOM, UTF-16, Windows-1252 sniffing), delimiter and header detection (title rows, duplicate headers, ragged rows), a column-mapping step, per-row transactions with a resumable job and a report, conflict handling with provenance, dry-run, and an idempotent dependency-ordered operator CLI with exit codes 0, 1, 2.
 
 Why this source: nitksaa has the only complete, tested parse-and-resume engine; gmblr adds the operator CLI discipline (idempotent, ordered, exit codes). The roster-specific 1342-line process.ts must be generalised to a registered entity importer.
 
@@ -551,7 +551,7 @@ Generalisation:
 - Formula and encoding hostile input tested; uploads limited by size and type.
 - CLI twin uses the same importer registry.
 
-Depends on: `csv-safe`, `job-queue`, `db-migrations`, `audit-log`
+Depends on: `csv-safe`, `jobs-queue`, `db-migrate-runner`, `audit-log`
 
 External (packages and env var names): papaparse; iconv-lite or TextDecoder
 
@@ -616,7 +616,7 @@ Generalisation:
 - Key suppression on the normalised address value, not on a contact id, so a deleted-and-reimported contact stays suppressed.
 - Complaint-rate and bounce-rate counters exposed for email-bulk-guardrails circuit breaker.
 
-Depends on: `webhook-inbound`, `consent-ledger`, `tokens-core`, `db-migrations`
+Depends on: `webhook-inbound`, `consent-precedence-rules`, `auth-tokens-signed`, `db-migrate-runner`
 
 External (packages and env var names): env SES_TOPIC_ARN; env SES_WEBHOOK_SECRET; env RESEND_WEBHOOK_SECRET; env UNSUBSCRIBE_SIGNING_SECRET
 
@@ -638,7 +638,7 @@ Why this source: web-dashboard is the only dependency-free, tested Google client
 
 Sources:
 - primary, web-dashboard: `src/collectors/google.js`, `src/collectors/provision.js`, `src/googleLink.js`. Service-account JWT with node:crypto, GOOGLE_IMPERSONATE_SUBJECT, token URL and API base overrides restricted to loopback or googleapis, GA4 and Search Console collectors (714 lines).
-- secondary, assetbot: `gdrive.py`. Drive resumable upload to a Shared Drive: supportsAllDrives=true, 8 MB chunks, role reader type anyone link; service accounts have zero personal quota.
+- reference, assetbot: `gdrive.py`. Reference only (the Python Drive delivery is py-gdrive-delivery in the data cluster): supportsAllDrives=true, 8 MB chunks; service accounts have zero personal quota.
 - secondary, rolo: `backend/src/app/api/sync/google/route.ts`. Google People contacts sync reference; token refresh bugs make it a cautionary example.
 
 Absorbs: `web-dashboard/google-service-account-client`, `rolo/google-people-contacts-sync`
@@ -666,7 +666,7 @@ Lessons to encode:
 
 ### google-workspace-py (P1, platform, effort M, python, third-party-integrations)
 
-**Google Sheets and Drive for Python: gspread worksheet helper, durable replica with restore, mirrors.** Python helpers for Google Sheets as a durable replica or export target: worksheet getter that takes inline JSON or a file path and returns None when unconfigured, snapshot sync (atomic replace, RAW input) with restore on a cold start, a write-through mirror, WooCommerce-style exporter with in-place header update, and Drive upload to a Shared Drive.
+**Google Sheets and Drive for Python: gspread worksheet helper, durable replica with restore, mirrors.** Python helpers for Google Sheets as a durable replica or export target: worksheet getter that takes inline JSON or a file path and returns None when unconfigured, snapshot sync (atomic replace, RAW input) with restore on a cold start, a write-through mirror, and a WooCommerce-style exporter with in-place header update (Drive delivery lives in py-gdrive-delivery of the data cluster).
 
 Why this source: expenseflow has the replica and restore design and tests; ecom has the cleanest exporter; legalflow the shortest mirror. All three have flaws that the module must fix: clear-then-append is non-atomic, USER_ENTERED allows formula injection, and a display formula overwrote a machine key column.
 
@@ -674,11 +674,10 @@ Sources:
 - primary, expenseflow: `tools/sheets_sync.py`, `tools/test_sheets.py`. gspread service-account helper (inline JSON or path), durable replica with restore_from_sheets, tests.
 - secondary, legalflow: `tools/sheets_sync.py`. Write-through mirror (89 lines) with key-optional fallback.
 - secondary, ecom: `sheets.py`, `static/app.js`. Sheets exporter: header row updated in place, best-effort formatting, price parsing.
-- secondary, assetbot: `gdrive.py`, `gdrive_cleanup.py`. Drive resumable upload to Shared Drive and cleanup.
 
 Absorbs: `expenseflow/google-sheets-service-account-client`, `expenseflow/sheets-durable-replica`, `legalflow/google-sheets-mirror`, `ecom/google-sheets-woocommerce-exporter`
 
-Interface: get_worksheet(name) -> Worksheet | None; replace_rows(ws, headers, rows, input='RAW'); restore_rows(ws) -> list[dict]; mirror(entity, row); export_products(rows, fields); drive_upload(path, parent_id, shared_drive=True).
+Interface: get_worksheet(name) -> Worksheet | None; replace_rows(ws, headers, rows, input='RAW'); restore_rows(ws) -> list[dict]; mirror(entity, row); export_products(rows, fields).
 
 Generalisation:
 - Replace clear-then-append with update of the whole range then clear of the leftover tail (atomic enough: no empty-tab window).
@@ -688,7 +687,7 @@ Generalisation:
 - Formatting is best-effort and never fails the export.
 - Blocking calls run off the event loop in async apps.
 
-Depends on: `integration-kit-py`, `csv-safe`
+Depends on: `integration-kit-py`, `csv-safe`, `py-gdrive-delivery`
 
 External (packages and env var names): gspread==6.1.2; google-auth; env GOOGLE_SHEETS_ID; env GOOGLE_SERVICE_ACCOUNT_JSON
 
@@ -720,7 +719,7 @@ Generalisation:
 - Records written through a upsert-by-natural-key contract with provenance (source, run id, fetched_at).
 - Serve last-good snapshot with a visible stale banner flag in the API.
 
-Depends on: `polite-scraper`, `job-queue`, `kill-switch-flags`, `alert-gating`, `db-migrations`, `source-rights-register`
+Depends on: `polite-scraper`, `jobs-queue`, `kill-switch-flags`, `alert-gating`, `db-migrate-runner`, `source-rights-register`
 
 Verification:
 - Resilience tests: shape change flagged; failed run keeps last good; kill switch halts; SLA breach alerts once.
@@ -752,8 +751,9 @@ Generalisation:
 - Document totals come from money-core and gst-tax-engine; the invoice stores a frozen snapshot of customer and supplier.
 - Denormalised status is a projection with a named invariant that reports disagreement.
 - Optional hooks (stock deduction, ledger posting) are ports, not built in.
+- Numbering uses db-document-numbering and immutability uses db-integrity-triggers (data cluster); this module keeps lifecycle, credit notes, void and frozen notes.
 
-Depends on: `money-core`, `gst-tax-engine`, `db-migrations`, `ledger-double-entry`
+Depends on: `money-core`, `gst-tax-engine`, `db-migrate-runner`, `ledger-double-entry`, `db-document-numbering`, `db-integrity-triggers`
 
 Verification:
 - Concurrency test: 50 parallel issues yield gapless sequence; rollback does not consume a number.
@@ -791,7 +791,7 @@ Generalisation:
 - Encrypt or hash recipient addresses at rest (decide per deployment); never store sign-in links in comm logs.
 - Template registry keyed by event type with required-variable schema shared with email-templates.
 
-Depends on: `consent-ledger`, `outbound-send-policy`, `email-sender`, `job-queue`, `db-migrations`
+Depends on: `consent-precedence-rules`, `outbound-send-policy`, `email-sender`, `outbox-core`, `retry-backoff`, `jobs-queue`, `db-migrate-runner`
 
 Verification:
 - Table tests: consent withdrawn skips channel; dedupe key suppresses repeat within window; budget exhausted defers non-urgent; ladder falls to next channel on permanent failure.
@@ -802,43 +802,6 @@ Lessons to encode:
 - Recipient addresses on notification, outbox and magic-link rows are stored in plaintext; decide early which PII columns are encrypted (evntx review).
 - Inline sends tie request latency to providers; always enqueue (nitksaa outbox).
 - Never ship a dispatcher that records 'sent' without a provider call (clinicos, vep).
-
-### oauth-connected-accounts (P1, platform, effort L, python, third-party-integrations)
-
-**OAuth connected accounts: authorize, state, PKCE, token refresh, revoke, safe return-to.** Let a user connect third-party accounts (Google, Meta, X, LinkedIn): adapter per provider with auth URL, code exchange, refresh and revoke; state stored hashed and single-use, PKCE for X, safe_return_to validation, scope diffing, token expiry and proactive refresh, revoke on cancel, a connected-accounts list with health, and fake OAuth servers for tests. The TypeScript port is a required deliverable because no TS repo has a reliable implementation (rolo's refresh logic is broken).
-
-Why this source: content-machine is the only complete, tested, multi-provider OAuth implementation (fake OAuth server, state hashing, return-to safety). It is 1887 lines in one file and must be split into core, adapters and storage. rolo's connected-accounts code is UI with a broken refresh path.
-
-Sources:
-- primary, content-machine: `tools/lib_oauth.py`, `tools/lib_direct_auth.py`, `tools/fake_oauth.py`, `tools/lib_redact.py`, `tools/lib_ssrf_guard.py`. lib_oauth.py (1887 lines): Adapter classes for Google, Meta, X and LinkedIn, state hashing, safe_return_to, revoke on cancel; lib_direct_auth (540 lines): token lifecycle.
-- secondary, rolo: `lib/features/settings/presentation/connected_accounts_screen.dart`, `backend/src/app/api/sync/google/route.ts`. Connected accounts list UI reference; sync route shows failure modes.
-- secondary, picasso: `src/lib/credentials/resolve.ts`. Credential resolution and health halting to pair with token storage.
-
-Absorbs: no surveyed module (new composition or carved out of a larger source)
-
-Interface: begin_connect(provider, user, return_to) -> {authorize_url, state}; complete_connect(provider, code, state) -> Connection; refresh(connection) ; revoke(connection); list_connections(user) -> [{provider, account, scopes, expires_at, health}]; safe_return_to(url); Adapter protocol(authorize_url, exchange, refresh, revoke, whoami).
-
-Generalisation:
-- Split lib_oauth.py into core (state, PKCE, return_to), adapters (one file per provider) and store (encrypted tokens via credential-vault-byok).
-- Ship TypeScript twin with identical protocol and shared fixture tests.
-- State stored hashed, single use, 10 minute expiry; open redirects refused.
-- Proactive refresh job; failed refresh marks the connection needs-reconnect only on auth failures per the classifier.
-- Scope diff on reconnect; revoke at provider on disconnect.
-
-Depends on: `integration-kit-py`, `credential-vault-byok`, `job-queue`
-
-External (packages and env var names): env GOOGLE_CLIENT_ID; env GOOGLE_CLIENT_SECRET; env META_APP_ID; env META_APP_SECRET; env X_CLIENT_ID; env X_CLIENT_SECRET; env LINKEDIN_CLIENT_ID; env LINKEDIN_CLIENT_SECRET; env YOUTUBE_CLIENT_ID; env YOUTUBE_CLIENT_SECRET
-
-Verification:
-- pytest against fake_oauth: happy path, replayed state, expired state, open-redirect return_to, refresh failure classification, revoke.
-- TypeScript twin passes the same fixture scenarios.
-
-Lessons to encode:
-- Only an auth failure means reconnect; permission, quota and rate-limit failures do not (content-machine).
-- Store state hashed and single use; validate return_to against an allowlist.
-
-Risks:
-- Large; build the core and Google adapter first, then others.
 
 ### outbound-send-policy (P1, platform, effort S, ts-next, messaging-notifications)
 
@@ -861,7 +824,7 @@ Generalisation:
 - Deferred messages are persisted with notBefore and must be picked up by a flush job registered at startup (isw held messages that nothing flushed).
 - Add the dispatcher hook so every channel (email, WhatsApp, SMS, push) shares one decision path.
 
-Depends on: `consent-ledger`, `job-queue`
+Depends on: `consent-precedence-rules`, `jobs-queue`, `consent-ledger`
 
 Verification:
 - Table tests across channels and purposes including defer-until computation across DST-free IST and a DST timezone.
@@ -895,7 +858,7 @@ Generalisation:
 - POST_PAYMENT markers make recoverable follow-ups (send ticket, grant access) durable and retried.
 - Webhook path registered with webhook-inbound; permanent data errors answered 200.
 
-Depends on: `payment-gateway-core`, `razorpay-client`, `webhook-inbound`, `money-core`, `idempotency-store`, `job-queue`, `db-migrations`
+Depends on: `payment-gateway-core`, `razorpay-client`, `webhook-inbound`, `money-core`, `idempotency-store`, `jobs-queue`, `db-migrate-runner`, `exactly-once-send-claim`
 
 Verification:
 - Concurrency tests: verify, webhook and reconcile race on one order; domain effect runs exactly once.
@@ -966,7 +929,7 @@ Generalisation:
 - Pin pdf-lib 1.17.1; set creation and modification dates to a given value for byte-stable output.
 - Input is the same document DTO used by pdf-document-templates so Chromium and pdf-lib render the same invoice.
 
-Depends on: `money-core`, `gst-tax-engine`, `design-tokens`
+Depends on: `money-core`, `gst-tax-engine`, `tokens-core`
 
 External (packages and env var names): pdf-lib 1.17.1; @pdf-lib/fontkit; qrcode; fonts: Noto Sans, Noto Sans Devanagari, Noto Sans Kannada
 
@@ -1002,7 +965,7 @@ Generalisation:
 - Recycle the browser after N renders or on crash; health endpoint reports queue depth.
 - Large reports run as background jobs on a worker with more RAM than the web process.
 
-Depends on: `config-env`, `rate-limit`, `job-queue`
+Depends on: `config-env`, `rate-limit-core`, `jobs-queue`
 
 External (packages and env var names): playwright-core; env PDF_MAX_CONCURRENT; env PDF_MAX_QUEUE; env PDF_MAX_PUBLIC_CONCURRENT; env PDF_CACHE_TTL_MS; env PDF_RENDER_TIMEOUT_MS; env CHROMIUM_EXECUTABLE_PATH
 
@@ -1042,7 +1005,7 @@ Generalisation:
 - Use ssrf-safe-fetch for DNS pinning; headless fetch only as an opt-in worker, not in a web request.
 - Adapters return normalised records plus raw snapshot hash for evidence-fetch-cache and ingestion-pipeline.
 
-Depends on: `ssrf-safe-fetch`, `config-env`, `job-queue`
+Depends on: `ssrf-safe-fetch`, `config-env`, `jobs-queue`
 
 External (packages and env var names): cheerio or linkedom (HTML parse); env SCRAPER_USER_AGENT; env SCRAPER_CONTACT_URL
 
@@ -1119,7 +1082,7 @@ Generalisation:
 - Stripe SDK optional: default to raw fetch for the handful of calls used (customers, subscriptions, checkout sessions, portal), SDK pinned adapter available.
 - Checkout expires_at uses a clock margin over the 30 minute floor (35 minutes).
 
-Depends on: `integration-kit`, `webhook-inbound`, `idempotency-store`, `billing-entitlements-lifecycle`, `money-core`, `db-migrations`
+Depends on: `integration-kit`, `webhook-inbound`, `idempotency-store`, `billing-entitlements-lifecycle`, `money-core`, `db-migrate-runner`
 
 External (packages and env var names): stripe@17 (optional); env STRIPE_SECRET_KEY; env STRIPE_WEBHOOK_SECRET; env STRIPE_PRICE_ID_*
 
@@ -1191,7 +1154,7 @@ Generalisation:
 - Callback payloads carry (action, item_id, revision) and are refused when the revision changed.
 - Blocking calls (requests, Playwright, Drive upload) run in run_in_executor.
 
-Depends on: `telegram-notify-py`, `config-env`
+Depends on: `telegram-notify-py`, `config-env`, `auth-telegram-access`
 
 External (packages and env var names): python-telegram-bot==21.x; fastapi; env TELEGRAM_BOT_TOKEN; env TELEGRAM_WEBHOOK_SECRET; env WEBAPP_URL
 
@@ -1263,7 +1226,7 @@ Generalisation:
 - Period boundaries tie to the subscription period when present, else calendar month in UTC.
 - Activity counts come from an activity table, not credit transactions (quota usage never touches the credit ledger).
 
-Depends on: `db-migrations`, `idempotency-store`, `billing-entitlements-lifecycle`
+Depends on: `db-migrate-runner`, `idempotency-store`, `billing-entitlements-lifecycle`
 
 Verification:
 - Concurrency test: 50 parallel consume calls at quota-1 admit exactly one against quota and the rest fall to the wallet or are denied; wallet never negative.
@@ -1295,7 +1258,7 @@ Generalisation:
 - Mute lists per notification type and quiet-hours deferral via outbound-send-policy.
 - Payload minimisation: send an id and short title, fetch details on click (payload cap and privacy).
 
-Depends on: `config-env`, `notification-dispatcher`, `db-migrations`
+Depends on: `config-env`, `notification-dispatcher`, `db-migrate-runner`
 
 External (packages and env var names): env WEB_PUSH_VAPID_PUBLIC_KEY; env WEB_PUSH_VAPID_PRIVATE_KEY; env WEB_PUSH_SUBJECT; web-push (optional driver)
 
@@ -1334,8 +1297,9 @@ Generalisation:
 - Plug the SSRF check from the shared ssrf-safe-fetch module; keep WEBHOOK_ALLOW_PRIVATE_URLS as a dev-only flag refused in production.
 - Add jitter to the ladder and a per-endpoint circuit breaker with auto-disable and an alert after N consecutive days of failure.
 - Secrets stored encrypted (envelope-encryption) and shown once at creation, rotation supports two active secrets.
+- Queue, backoff ladder and dead letters come from outbox-core and retry-backoff (data cluster); this module keeps signing, subscriptions and the circuit breaker.
 
-Depends on: `integration-kit`, `ssrf-safe-fetch`, `job-queue`, `db-migrations`, `envelope-encryption`, `audit-log`
+Depends on: `integration-kit`, `ssrf-safe-fetch`, `jobs-queue`, `db-migrate-runner`, `envelope-encryption`, `audit-log`, `outbox-core`, `retry-backoff`
 
 External (packages and env var names): env WEBHOOK_ALLOW_PRIVATE_URLS (dev only); env HARNESS_WEBHOOK_SECRET (rename)
 
@@ -1368,14 +1332,14 @@ Absorbs: `isw/whatsapp-cloud-api-pipeline-inbox`, `mrko/whatsapp-aisensy-sender`
 Interface: interface WhatsAppProvider{name, isConfigured(), sendTemplate({to, template, language, params, header?, buttons?}), sendText({to, body}), markRead(id)}; sendWhatsApp({recipient, template|text, purpose, idempotencyKey}) -> {status:'sent'|'queued'|'denied'|'deferred', reason?}; parseCloudWebhook(payload) -> events[]; verify with webhook-inbound 'meta' verifier; template registry with status draft|approved|rejected and variable schema; flushQueued(now).
 
 Generalisation:
-- Route every send through outbound-send-policy and consent-ledger; drop isw's embedded person tables.
+- Route every send through outbound-send-policy and consent-precedence-rules; drop isw's embedded person tables.
 - Provider modes from integration-kit; BSP support via baseUrl and authHeader config.
 - Template registry stores Meta template name, language, approved status and a zod schema for positional params; an unapproved template cannot be sent.
 - Inbox UI is out of scope here (UI cluster); keep message and status tables.
 - Media upload and receipt handling kept minimal (image, document).
 - Webhook verify token handshake (GET hub.challenge) included.
 
-Depends on: `integration-kit`, `webhook-inbound`, `consent-ledger`, `outbound-send-policy`, `job-queue`, `db-migrations`
+Depends on: `integration-kit`, `webhook-inbound`, `consent-precedence-rules`, `outbound-send-policy`, `jobs-queue`, `db-migrate-runner`, `consent-ledger`
 
 External (packages and env var names): env WHATSAPP_PROVIDER; env WHATSAPP_ACCESS_TOKEN; env WHATSAPP_PHONE_NUMBER_ID; env WHATSAPP_APP_SECRET; env WHATSAPP_WEBHOOK_VERIFY_TOKEN; env WHATSAPP_BASE_URL (BSP); env AISENSY_API_KEY
 
@@ -1398,7 +1362,7 @@ Risks:
 
 **CSV import wizard UI: upload, column mapping, conflict review, report.** The user-facing import flow: upload with file rules, automatic column mapping suggestions with manual override and preview, conflict field resolution, progress, and the final report with downloadable error rows.
 
-Why this source: Single source; pairs with csv-import-engine.
+Why this source: Single source; pairs with csv-decode-resumable-import and the csv-import-engine candidate of the data cluster.
 
 Sources:
 - primary, nitksaa: `src/components/imports/mapping-screen.tsx`, `src/components/imports/upload-form.tsx`, `src/components/imports/conflict-fields.tsx`, `src/components/imports/report.tsx`. Mapping screen, upload form, conflict fields and report components.
@@ -1411,7 +1375,7 @@ Generalisation:
 - Design-system primitives and tokens; accessible stepper; error rows downloadable through csv-safe.
 - Mapping suggestions from header similarity.
 
-Depends on: `csv-import-engine`, `ui-primitives`, `design-tokens`
+Depends on: `csv-decode-resumable-import`, `csv-import-engine`, `ui-form-wizard`, `ui-data-table`, `ui-feedback-states`, `tokens-core`
 
 Verification:
 - Component tests per step; Playwright flow with a fixture CSV.
@@ -1441,7 +1405,7 @@ Generalisation:
 - Dark-mode safe (color-scheme meta, no pure white backgrounds); max width 600; inline CSS only.
 - Dev gallery route renders every template with fixture variables for visual review.
 
-Depends on: `design-tokens`, `email-sender`
+Depends on: `tokens-core`, `email-sender`
 
 Verification:
 - Snapshot tests of html and text for each template; text twin has no markup and keeps links.
@@ -1476,7 +1440,7 @@ Generalisation:
 - Preferences stored per user per event type per channel, shared with notification-dispatcher.
 - Accessible: live region for new items, keyboard navigation in the dropdown.
 
-Depends on: `notification-dispatcher`, `design-tokens`, `ui-primitives`
+Depends on: `notification-dispatcher`, `tokens-core`, `ui-feedback-states`, `ui-overlays`
 
 Verification:
 - Component tests (Testing Library): unread badge, mark all read, empty state, error state.
@@ -1505,7 +1469,7 @@ Generalisation:
 - Letterhead slots from tenant config; no clinic-specific classes.
 - Chromium footer and header templates (page numbers) documented for pdf-render-chromium.
 
-Depends on: `design-tokens`, `ui-primitives`
+Depends on: `tokens-core`
 
 Verification:
 - Playwright print-to-PDF tests: A4 invoice fits one page; 80 mm receipt width correct; long table breaks with repeated header.
@@ -1594,7 +1558,7 @@ Generalisation:
 - Fixed mtime option for reproducible output.
 - Add zip64 refusal with a clear error (out of scope).
 
-Depends on: `errors-core`
+Depends on: `error-model`
 
 External (packages and env var names): node:zlib
 
@@ -1649,7 +1613,7 @@ Generalisation:
 - Scheduler is one job on job-queue with a per-run idempotency key; automations toggleable with an audit row.
 - Date arithmetic in the business timezone with date-only values; never new Date('YYYY-MM-DD').
 
-Depends on: `notification-dispatcher`, `job-queue`, `outbound-send-policy`, `consent-ledger`
+Depends on: `notification-dispatcher`, `jobs-queue`, `outbound-send-policy`, `consent-precedence-rules`
 
 External (packages and env var names): env AUTOMATIONS_DAILY_AT; env INTERNAL_JOBS_SECRET
 
@@ -1732,7 +1696,7 @@ Generalisation:
 - Period key stored in a digest_run table with unique(digestId, periodKey).
 - Send through notification-dispatcher; chunk on section boundaries.
 
-Depends on: `notification-dispatcher`, `job-queue`
+Depends on: `notification-dispatcher`, `jobs-queue`
 
 External (packages and env var names): env AUTOMATIONS_DAILY_AT
 
@@ -1756,6 +1720,7 @@ Interface: domainExpiry(domain) -> {expiresAt, registrar, source}; upsertTxtReco
 Generalisation:
 - Registrar adapters registered with sandbox fixtures; credentials from vault.
 - TXT-only guard enforced in code and tested; no delete beyond own-created records.
+- Expiry and DNS findings are published as data; alerting and uptime rollups belong to site-monitoring (ops cluster).
 
 Depends on: `integration-kit`, `credential-vault-byok`, `alert-gating`
 
@@ -1832,7 +1797,7 @@ Generalisation:
 - Event model generic (resource, start, end, uid, status).
 - Feed tokens via tokens-core, revocable.
 
-Depends on: `ssrf-safe-fetch`, `tokens-core`, `job-queue`
+Depends on: `ssrf-safe-fetch`, `auth-access-links`, `jobs-queue`
 
 External (packages and env var names): env INTERNAL_SYNC_SECRET
 
@@ -1860,7 +1825,7 @@ Generalisation:
 - Scope invariants precisely (receivable_vs_invoices compares only charge postings that carry an invoice id).
 - Reconciliation exceptions table with resolve actions.
 
-Depends on: `money-core`, `db-migrations`
+Depends on: `money-core`, `db-migrate-runner`
 
 Verification:
 - Property tests: every entry balances; replay with same key and lines is no-op; different lines conflict.
@@ -1920,7 +1885,7 @@ Generalisation:
 - Use the shared scoped-api-key grants and hash-chained audit log.
 - Event stream cursor must be commit-ordered (stream_cursor row incremented in the writing transaction) not an auto-increment id.
 
-Depends on: `api-operation-registry`, `audit-log`, `rate-limit`
+Depends on: `api-operation-registry`, `audit-log`, `rate-limit-core`
 
 Verification:
 - Tests: tool call without scope denied and audited; events after cursor are never skipped under concurrent commits (Postgres test).
@@ -2086,7 +2051,7 @@ Generalisation:
 - Keep the DeckModel, checks and exporters; leave the harness UI for the design cluster.
 - Fonts embedded and subset; resvg-wasm for SVG.
 
-Depends on: `pdf-render-chromium`, `design-tokens`
+Depends on: `pdf-render-chromium`, `tokens-core`
 
 External (packages and env var names): pptxgenjs; @resvg/resvg-wasm; fontkit
 
@@ -2115,7 +2080,7 @@ Generalisation:
 - Thresholds configurable and logged; every decision audit-logged.
 - Review UI left to design system (table plus diff panel).
 
-Depends on: `ingestion-pipeline`, `audit-log`, `db-migrations`
+Depends on: `ingestion-pipeline`, `audit-log`, `db-migrate-runner`
 
 External (packages and env var names): env DISCOVERY_ENABLED; env INGEST_API_KEY
 
@@ -2140,7 +2105,7 @@ Generalisation:
 - Privacy: hash IP, honour DNT, no pixel for non-recipients.
 - Respond actions need confirmation to avoid mail-scanner triggers.
 
-Depends on: `tokens-core`, `db-migrations`, `notification-dispatcher`
+Depends on: `auth-access-links`, `db-migrate-runner`, `notification-dispatcher`
 
 Verification:
 - Tests: expired link 410; revoked link 404; double respond idempotent; GET never mutates state.
@@ -2163,7 +2128,7 @@ Generalisation:
 - Scope keys per tenant and reuse the shared api-key store; HMAC secret per key, not global.
 - Use idempotency-store for write endpoints.
 
-Depends on: `idempotency-store`, `rate-limit`, `config-env`
+Depends on: `idempotency-store`, `rate-limit-core`, `config-env`, `auth-api-keys`
 
 External (packages and env var names): env PUBLIC_API_HMAC_SECRET; env SITE_REVALIDATE_URL; env SITE_REVALIDATE_SECRET
 
@@ -2217,7 +2182,7 @@ Generalisation:
 - Unconfirmed result: when a request may have reached the network and the response is lost, record the handle and require manual confirmation (resolve_unconfirmed) before any re-send.
 - Default live_posting_enabled false; MockProvider and ManualProvider for dev.
 
-Depends on: `integration-kit-py`
+Depends on: `integration-kit-py`, `exactly-once-send-claim`
 
 Verification:
 - pytest: failure kind to retry policy table; unconfirmed flow never auto-resends; weighted length vectors for X (links count 23); thread split numbering.
@@ -2246,7 +2211,7 @@ Generalisation:
 - Trim X provider to publish, delete, mentions and metrics; budgets via social-quota-budgets.
 - API versions via env (LINKEDIN_API_VERSION); no hard-coded dates.
 
-Depends on: `social-provider-contract-py`, `oauth-connected-accounts`, `social-quota-budgets`
+Depends on: `social-provider-contract-py`, `oauth-connect-accounts`, `social-quota-budgets`
 
 External (packages and env var names): env LINKEDIN_API_VERSION; env X_MONTHLY_BUDGET_USD; env X_DAILY_READ_BUDGET_USD; env X_MENTION_NAMES
 
@@ -2270,7 +2235,7 @@ Generalisation:
 - Graph version from META_GRAPH_VERSION; container publish flow for Instagram with polling and media public URL check.
 - YouTube quota day is Pacific time (handled by social-quota-budgets).
 
-Depends on: `social-provider-contract-py`, `oauth-connected-accounts`, `social-quota-budgets`
+Depends on: `social-provider-contract-py`, `oauth-connect-accounts`, `social-quota-budgets`
 
 External (packages and env var names): env META_GRAPH_VERSION; env YOUTUBE_CLIENT_ID; env YOUTUBE_CLIENT_SECRET
 
@@ -2294,7 +2259,7 @@ Generalisation:
 - Generalise network to any vendor key; day rules table configurable.
 - Atomic increment with SQL.
 
-Depends on: `db-migrations`
+Depends on: `db-migrate-runner`
 
 External (packages and env var names): env X_MONTHLY_BUDGET_USD; env X_DAILY_READ_BUDGET_USD
 
@@ -2321,7 +2286,7 @@ Generalisation:
 - Certificates and keys read through the credential vault, never from the repository; document the Pass Type ID certificate process.
 - Pass data minimised: QR payload is a signed short token (tokens-core), not personal data.
 
-Depends on: `zip-writer`, `tokens-core`, `credential-vault-byok`, `web-push`
+Depends on: `zip-writer`, `auth-tokens-signed`, `credential-vault-byok`, `web-push`
 
 External (packages and env var names): env APPLE_WALLET_CERT; env APPLE_WALLET_KEY; env APPLE_WALLET_KEY_PASSPHRASE; env APPLE_WALLET_WWDR_CERT; env APPLE_WALLET_PASS_TYPE_ID; env APPLE_WALLET_TEAM_ID; env APPLE_WALLET_ORG_NAME; env GOOGLE_WALLET_ISSUER_ID; env GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL; env GOOGLE_WALLET_PRIVATE_KEY; env GOOGLE_WALLET_CLASS_SUFFIX; passkit-generator (optional); jose
 
@@ -2376,7 +2341,7 @@ Generalisation:
 - Variables come from the template registry schema, with validation messages and unused/unknown variable warnings.
 - Respect WhatsApp template rules (no newlines in params) in the preview warnings.
 
-Depends on: `design-tokens`, `ui-primitives`, `email-templates`
+Depends on: `tokens-core`, `ui-form-field`, `ui-feedback-states`, `email-templates`
 
 Verification:
 - Component tests: variable insertion, preview substitution, unknown variable warning.
@@ -2400,7 +2365,7 @@ Generalisation:
 - Route cache headers and revalidation; input length limits.
 - Abstract the ticket-specific badge into a template with slots.
 
-Depends on: `design-tokens`
+Depends on: `tokens-core`
 
 External (packages and env var names): sharp; next/og
 
@@ -2426,7 +2391,7 @@ Generalisation:
 - React SSR loaded with require at call time inside Next server components; automatic JSX runtime pragma and tsconfig jsx react-jsx so workers do not crash with 'React is not defined'.
 - Share DTOs with pdf-lib-documents.
 
-Depends on: `pdf-render-chromium`, `print-css-pagination-kit`, `money-core`, `gst-tax-engine`, `design-tokens`
+Depends on: `pdf-render-chromium`, `print-css-pagination-kit`, `money-core`, `gst-tax-engine`, `tokens-core`
 
 Verification:
 - Snapshot of HTML for each document; PDF render smoke asserting one page and embedded fonts; DTO validation rejects missing GSTIN.
@@ -2480,9 +2445,9 @@ Interface: verifyPan(pan, name?) ; verifyGstin(gstin) ; verifyBankAccount({accou
 
 Generalisation:
 - Register through integration-kit; mask identifiers in logs; store only result plus last four.
-- Consent record before verification (consent-ledger).
+- Consent record before verification (consent-precedence-rules).
 
-Depends on: `integration-kit`, `consent-ledger`, `gst-tax-engine`
+Depends on: `integration-kit`, `consent-precedence-rules`, `gst-tax-engine`
 
 External (packages and env var names): env CASHFREE_VERIFICATION_CLIENT_ID; env CASHFREE_VERIFICATION_CLIENT_SECRET; env VERIFICATION_DRIVER
 
@@ -2520,7 +2485,7 @@ Verification:
 Why this source: Single source; small and honest, but a ToS-sensitive tool, so P2 and flagged.
 
 Sources:
-- primary, assetbot: `assetbot.py`, `gdrive.py`. Cookie converter (lowercase sameSite mapping, id removal, expires -1), downloader registry and URL router, Playwright session downloader.
+- primary, assetbot: `assetbot.py`. Cookie converter (lowercase sameSite mapping, id removal, expires -1), downloader registry and URL router, Playwright session downloader.
 
 Absorbs: `assetbot/browser-cookie-export-to-playwright-converter`, `assetbot/downloader-registry-url-router`, `assetbot/playwright-cookie-session-downloader`
 
@@ -2547,10 +2512,10 @@ Risks:
 ## Suggested build order
 
 1. P0 foundation: integration-kit, idempotency-store, webhook-inbound, money-core, csv-safe, email-sender (each is a day or less except where marked M).
-2. Trust and delivery layer: email-deliverability, consent-ledger, outbound-send-policy, notification-dispatcher, email-templates, email-bulk-guardrails, credential-vault-byok.
+2. Trust and delivery layer: email-deliverability, consent-precedence-rules, outbound-send-policy, notification-dispatcher, email-templates, email-bulk-guardrails, credential-vault-byok.
 3. Money path: razorpay-client, payment-gateway-core, payment-fulfilment-idempotent, gst-tax-engine, invoice-engine, billing-entitlements-lifecycle, stripe-billing-engine, usage-metering-wallet.
 4. Channels and documents: whatsapp-cloud, telegram-notify-py, telegram-bot-py, telegram-bot-node, web-push, in-app-notifications, alert-gating, pdf-render-chromium, pdf-lib-documents, print-css-pagination-kit.
-5. Data in: polite-scraper, ingestion-pipeline, csv-import-engine and its wizard, google-workspace-client and -py, oauth-connected-accounts, source-rights-register.
+5. Data in: polite-scraper, ingestion-pipeline, csv-decode-resumable-import and its wizard, google-workspace-client and -py, source-rights-register.
 6. P2 as products demand: social providers, wallet passes, ledger and payouts, accounting export, report and deck studio, MCP and connector runtime, and the rest.
 
 ## Deferred modules
@@ -2565,7 +2530,7 @@ Risks:
 - `picasso/provenance-xmp-c2pa-disclosure`: AI-generated media provenance (XMP, EXIF, C2PA-shaped sidecar); belongs with the AI and media cluster, not documents.
 - `planet-group/discovery-inbox-queue`: Wikipedia topic-gap finder feeding an editorial inbox; editorial vertical. The inbox idea is covered by review-queue-entity-resolution.
 - `planet-group/newsletter-compiler`: Editorial weekly newsletter compile with sponsor slots and no ESP; layout is absorbed by email-templates, the compile step is content-specific.
-- `rolo/connected-accounts-screen`: Flutter settings screen; mobile track. The protocol and server behaviour live in oauth-connected-accounts; a Flutter screen belongs to the mobile cluster.
+- `rolo/connected-accounts-screen`: Flutter settings screen; mobile track. The protocol and server behaviour live in oauth-connect-accounts (identity cluster); a Flutter screen belongs to the mobile cluster.
 - `rolo/contact-channel-deeplink-launcher`: Flutter url_launcher deep links for call, WhatsApp, SMS; mobile cluster.
 - `rolo/device-address-book-import`: Flutter flutter_contacts plugin wrapper with platform permissions; mobile cluster.
 - `rolo/qr-vcard-mecard-parser`: Flutter QR scanner with vCard and MeCard classification; mobile cluster (the parser logic is small and portable if needed).
@@ -2579,7 +2544,7 @@ Risks:
 ## Gaps: capabilities every new app needs that no repo implements well
 
 - No verified live delivery anywhere: no source repo has sent a real email through SES or Resend, a WhatsApp template, an SMS or a Telegram message under test with real credentials in CI; every channel module needs a documented live acceptance checklist and a sandbox-to-live switch test.
-- No shared retry, circuit-breaker and dead-letter primitive: webhook-outbound, notification outbox, email retry and payment reconcile each reimplement a ladder; it should be one job-queue feature (assumed id job-queue) consumed by all.
+- No shared retry, circuit-breaker and dead-letter primitive: webhook-outbound, notification outbox, email retry and payment reconcile each reimplement a ladder; the data cluster now owns outbox-core and retry-backoff, and these modules must be rebased on them rather than keep their own ladders.
 - No India SMS with DLT compliance (MSG91, Gupshup) and no sender or template registration flow; only Twilio and a generic gateway exist.
 - No mobile app push (FCM and APNs for installed apps); only Web Push and wallet-pass APNs exist.
 - No inbound email handling (reply parsing, forward-to-create, bounce mailbox) beyond SES and Resend event webhooks.
@@ -2588,8 +2553,8 @@ Risks:
 - No refund, dispute and chargeback workflow or settlement reconciliation against provider settlement reports; only schema (edubuddy) and a partial organiser dispute table (tcktng) exist.
 - No tax regime beyond India GST (no VAT, US sales tax, reverse charge, MOSS), and no e-invoicing outside IRP.
 - No PDF accessibility (PDF/UA beyond tagged output), PDF/A archival, or digital signature on generated PDFs; Unicode font coverage (Devanagari, Kannada) is only identified as a bug, not solved in any repo.
-- No TypeScript OAuth connected-accounts service with reliable token refresh for Google, Notion and Meta; the only complete implementation is Python in content-machine, and rolo's refresh path is broken.
+- No Google Calendar or Gmail API integration (events, free-busy, watch channels, push notifications) beyond iCal feeds and Sheets or Drive; every scheduling app rebuilds it.
 - No TypeScript fake-server kit for providers: content-machine has Python fakes for every network, evntx has sandbox drivers, but nobody has in-process HTTP fakes plus webhook signers for TS tests of Razorpay, Stripe, Meta and Google.
 - No local webhook developer tooling (tunnel helper, signed-event replay UI, 'stripe listen' equivalent) so developers test webhooks by hand.
 - No third-party spend and quota dashboard: budgets exist per provider (X, enrichment, Places) but nothing aggregates cost, quota and key health across vendors.
-- No shared SSRF-safe fetch module: tcktng, isw, harness, cohost and content-machine each built a partial guard; this cluster depends on one (assumed id ssrf-safe-fetch) that the security cluster must deliver.
+- No shared SSRF-safe fetch module: tcktng, isw, harness, cohost and content-machine each built a partial guard; this cluster depends on the ops cluster's ssrf-safe-fetch and every outbound fetch here must go through it.

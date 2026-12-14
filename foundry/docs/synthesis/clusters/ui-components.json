@@ -1,6 +1,6 @@
 {
   "cluster": "ui-components",
-  "narrative": "placeholder",
+  "narrative": "This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded into 56 candidates (10 P0, 34 P1, 12 P2) plus 36 deferred modules that are domain-bound, decorative or belong to other clusters. The strongest sources are evntx (a real packages/ui with a cn() that survives custom classes, a link seam, a full Radix overlay set, a TanStack DataTable and the only tested CSV formula-injection escape), picasso (tone registry with the label-stays-ink invariant, a dependency-free table with 13 sort tests, type-enforced accessible names), getfit (context-wired Field, two-live-region toasts, self-explaining metrics, India money formatters), stridez (the only tested overlay hooks, correct under reduced motion), harness (toast store, shortcut registry with keyboard reorder) and isw (the return-focus fix for controlled Radix dialogs and the server-action error humaniser with its lint rule). The same component was usually rebuilt many times, often inside one repo (nitksaa has six useAction hooks and five tab bars, isw four tab strips, clinicos 64 hand-rolled overlays with no role=\"dialog\" and 146 native alert/confirm calls), so most candidates pick one primary source and fuse the missing behaviour from the others. Accessibility floors the repos encode as tests or fail on became hard requirements: 16px input text, 44px targets, 3:1 control-border contrast (isw, nitksaa and gmblr all measured below it), status never by colour alone, errors as role=\"alert\", and content visible without JavaScript. The Radix-plus-cva-plus-tailwind shadcn style (evntx, isw, picasso, nitksaa) is the primary ts-next track because it gives focus trapping and ARIA for free, with a dependency-free overlay and table path kept for apps that avoid Radix, a static CSS and vanilla-DOM track (web-dashboard, expenseflow, planet-group, web-design) that mirrors the same variant and state names, and a small Flutter track from Rolo that is untested and kept at P2. P0 is deliberately short: the package scaffold, button, form field, form controls, overlays, toast, feedback states, status tones, the accessibility kit and the server-action result contract. Reads of the actual code (Field, Button, overlays, toast, tables, command palette, server-action and error helpers, request-body readers, CSV helpers) back the choices for those; wizard, calendar, intake, lightbox, Flutter and most static modules rest on survey evidence and say so. The largest gaps are an accessible async combobox and multi-select, a form error summary and schema-driven form renderer, virtualised grids, rich text and upload UX, i18n and RTL, and a component gallery with axe and token-derived contrast tests in CI.",
   "candidates": [
     {
       "id": "ui-package-scaffold",
@@ -15,8 +15,7 @@
           "paths": [
             "packages/ui/src/lib/utils.ts",
             "packages/ui/src/components/link.tsx",
-            "packages/ui/package.json",
-            "packages/ui/test/csv.test.ts"
+            "packages/ui/package.json"
           ],
           "role": "primary",
           "take": "cn() built on extendTailwindMerge with custom size and label groups; humanize() and initials(); LinkProvider/AppLink/useNavigate so the UI package never imports next/*; package layout with a test directory."
@@ -25,13 +24,10 @@
           "repo": "isw",
           "paths": [
             "packages/ui/src/components",
-            "packages/ui/src/index.ts",
-            "packages/ui/src/lib",
-            "apps/web/components/shared",
             "packages/ui/src/components/button-variants.ts"
           ],
           "role": "secondary",
-          "take": "Shared shadcn-style package consumed by two Next apps; buttonVariants kept in a non-'use client' file so server components can style links. Counter-example: data-table imports @tanstack/react-table without declaring it."
+          "take": "Shared shadcn-style package consumed by two Next apps; buttonVariants kept in a non-'use client' file so server"
         },
         {
           "repo": "edubuddy",
@@ -39,30 +35,21 @@
             "src/components/ui/index.tsx"
           ],
           "role": "reference",
-          "take": "Proof that a single index.tsx of token-driven primitives is enough for a small app; shows the token-class contract (TONE_CLASSES) a package must expose."
-        },
-        {
-          "repo": "picasso",
-          "paths": [
-            "src/components/ui/button-variants.ts"
-          ],
-          "role": "reference",
-          "take": "Architecture-test discipline: ui components may not import app code."
+          "take": "Proof that a single index.tsx of token-driven primitives is enough for a small"
         }
       ],
-      "best_of_breed_reason": "evntx is the only repo that solved both halves of the package problem: a cn() that does not silently drop custom classes (read utils.ts: extendTailwindMerge with custom text-size and label groups) and a link seam that keeps the package framework-agnostic (read link.tsx). isw shows the server-component hazard (buttonVariants must live outside 'use client'). Everything evntx hard-codes (Datum token names surface-1/ink-1/line-2/signal, 2px radius) is parameterised.",
+      "best_of_breed_reason": "evntx is the only repo that solved both halves of the package problem: a cn() that does not silently drop custom classes (read utils.ts: extendTailwindMerge with custom text-size and label groups) and a link seam that keeps the package framework-agnostic (read link.tsx). isw shows the server-component hazard (buttonVariants must live outside 'use client')",
       "absorbs": [
         "evntx/tailwind-merge-cn",
         "evntx/link-abstraction-seam",
         "isw/ui-kit-shadcn-package",
         "edubuddy/ui-primitives-token-driven"
       ],
-      "interface": "Exports: cn(...inputs), createCn(tokenScale), humanize(s), initials(name), LinkProvider({component, useNavigate}), AppLink, useNavigate(), Slot re-export, cva re-export. Package layout: src/components/<name>.tsx (one file per primitive, data-slot attributes), src/lib, test/, exports map with subpaths (@foundry/ui/button). Token contract: components only reference semantic classes (bg-surface-1, text-ink-1, border-line-1, bg-accent) defined by tokens-core.",
+      "interface": "Exports: cn(...inputs), createCn(tokenScale), humanize(s), initials(name), LinkProvider({component, useNavigate}), AppLink, useNavigate(), Slot re-export, cva re-export. Package layout: src/components/<name>.tsx (one file per primitive, data-slot attributes), src/lib, test/, exports map with subpaths (@foundry/ui/button)",
       "generalization": [
-        "Replace Datum token names with the Foundry semantic names from tokens-core; generate the extendTailwindMerge class groups from the token scale so adding a size token cannot silently break cn().",
+        "Replace Datum token names with the Foundry semantic names from tokens-core; generate the extendTailwindMerge class groups from the token scale so adding a size token cannot silently break",
         "Ship a default AppLink (plain anchor) and a Next adapter (next/link + useRouter) in a separate subpath so the core stays free of next imports.",
-        "Add an architecture test: no file in the package may import next/*, app code, or an undeclared dependency.",
-        "Add a repo-level 'use client' rule: only files that use state, effects or Radix get the directive; *-variants.ts files never do."
+        "Add an architecture test: no file in the package may import next/*, app code, or an undeclared dependency."
       ],
       "depends_on": [
         "tokens-core",
@@ -72,9 +59,7 @@
         "tsc --noEmit strict",
         "vitest: cn() keeps a custom text-dense class when merged with text-sm and still dedupes p-2 p-4",
         "vitest: AppLink renders a plain anchor with no provider and the supplied component with one",
-        "dependency-check script: every import in src/ is declared in package.json",
-        "architecture test: no next/* import under src/",
-        "build the exports map and import every subpath from a scratch consumer"
+        "dependency-check script: every import in src/ is declared in package.json"
       ],
       "effort": "M",
       "priority": "P0",
@@ -90,8 +75,7 @@
       "lessons": [
         "Without extendTailwindMerge, custom size and label classes are dropped silently when merged (evntx and getfit both hit this).",
         "A UI package that imports next/link cannot be reused in a non-Next app; evntx fixed this with a seam provider.",
-        "isw's data-table imports @tanstack/react-table without declaring it; a dependency check must run in CI.",
-        "nitksaa carried shadcn wrappers with no importers and mrko had dead EmptyState/Skeleton: gate on an unused-export check and the component gallery."
+        "isw's data-table imports @tanstack/react-table without declaring it; a dependency check must run in CI."
       ],
       "risks": [
         "Subpath exports complicate bundler config for consumers; keep one barrel plus subpaths and test both."
@@ -122,7 +106,7 @@
             "packages/ui/src/components/button.tsx"
           ],
           "role": "secondary",
-          "take": "cva structure, loading sets aria-busy and disabled, asChild via Slot (loading ignored with asChild), 90ms transitions, ink label on the accent colour."
+          "take": "cva structure, loading sets aria-busy and disabled, asChild via Slot (loading ignored with asChild), 90ms transitions"
         },
         {
           "repo": "isw",
@@ -132,50 +116,9 @@
           ],
           "role": "secondary",
           "take": "buttonVariants in a non-client file so server components and links can use the same styles."
-        },
-        {
-          "repo": "getfit",
-          "paths": [
-            "src/ui/Button.tsx"
-          ],
-          "role": "secondary",
-          "take": "LinkButton, ButtonGroup, SegmentButton, 44px hit band for coarse pointers."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/styles.css:66-77",
-            "src/styles.css:147-160",
-            "src/styles.css:685-726",
-            "src/styles.css:1025-1031",
-            "src/styles.css:2284-2286",
-            "src/App.tsx:407-426",
-            "src/App.tsx:1323-1359",
-            "src/App.tsx:1451-1498",
-            "src/styles.css:74-78",
-            "src/styles.css:1319-1322"
-          ],
-          "role": "secondary",
-          "take": "56px primary and 44px secondary targets; blocked action keeps the control focusable (aria-disabled) with the reason shown in text."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/Button.tsx"
-          ],
-          "role": "reference",
-          "take": "Counter-example: no default type, so a button inside a form submits by accident."
-        },
-        {
-          "repo": "web-dashboard",
-          "paths": [
-            "dashboard/styles.css"
-          ],
-          "role": "reference",
-          "take": "Distinct busy state versus disabled state (feeds the static CSS candidate)."
         }
       ],
-      "best_of_breed_reason": "Seven repos hand-rolled a button; five use cva. picasso's contract is the safest (type='button' default, label kept while loading, IconButton unbuildable without aria-label, read in source) and evntx's cva and Slot structure is the most battle-tested shape (read in source). isw contributes the server-component split; getfit and gmblr contribute touch-target rules; gmblr contributes the only disabled-with-reason treatment. mrko and tcktng class systems are inferior (no type default, no loading semantics).",
+      "best_of_breed_reason": "Seven repos hand-rolled a button; five use cva. picasso's contract is the safest (type='button' default, label kept while loading, IconButton unbuildable without aria-label, read in source) and evntx's cva and Slot structure is the most battle-tested shape (read in source)",
       "absorbs": [
         "picasso/button-and-icon-button",
         "isw/ui-button-cva",
@@ -192,8 +135,7 @@
       "generalization": [
         "Map variants to tokens-core semantic colours; the label colour on the accent fill is a token pair validated by the contrast test (ink on orange passes, white on orange does not).",
         "Add disabledReason: renders aria-disabled, links the reason via aria-describedby, swallows click and keeps focus (gmblr).",
-        "Raise targets to 44px under (pointer: coarse) and offer a 56px 'primary-large' size for kiosk and elderly-user flows.",
-        "Keep icon-only usage honest: IconButton requires aria-label by type and wraps in a Tooltip when the overlays candidate is present."
+        "Raise targets to 44px under (pointer: coarse) and offer a 56px 'primary-large' size for kiosk and elderly-user flows."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -204,9 +146,7 @@
         "vitest: default type is button; inside a form it does not submit",
         "vitest: loading keeps the label text, sets aria-busy and blocks click",
         "type test (expect-type): IconButton without aria-label fails to compile",
-        "vitest: disabledReason keeps focusability, fires no onClick, exposes the reason via aria-describedby",
-        "axe on every variant; contrast test for each variant label/fill pair using the token contrast helper",
-        "visual smoke in the component gallery for all variant x size x state"
+        "vitest: disabledReason keeps focusability, fires no onClick, exposes the reason via aria-describedby"
       ],
       "effort": "S",
       "priority": "P0",
@@ -217,8 +157,7 @@
       "lessons": [
         "White text on signal orange measures 2.5 to 2.73:1; use dark ink on orange.",
         "A button without type='button' submits its parent form (mrko).",
-        "Busy is not disabled: a disabled button loses focus and its label; keep the label and announce the state.",
-        "nitksaa carries two button systems; one source of truth only."
+        "Busy is not disabled: a disabled button loses focus and its label; keep the label and announce the state."
       ],
       "repos_with_it": 9
     },
@@ -245,7 +184,7 @@
             "src/components/public/field.tsx"
           ],
           "role": "secondary",
-          "take": "id, hint and error ids joined into describedby; role='alert' error with a warning glyph; FieldContext and useFieldProps(); FieldRow; large-type public variant."
+          "take": "id, hint and error ids joined into describedby; role='alert' error with a warning glyph"
         },
         {
           "repo": "picasso",
@@ -254,58 +193,10 @@
             "src/components/ui/field-variants.ts"
           ],
           "role": "secondary",
-          "take": "Render-prop Field ({id, describedBy, invalid}) as the escape hatch for third-party controls; fieldVariants sm/md/lg heights 32/36/44. Gap: its error paragraph has no role='alert' and no icon."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/components/ui/Field.tsx"
-          ],
-          "role": "secondary",
-          "take": "'optional' written as a word, inline layout, NumberField and DateTimeField, icon/prefix/suffix Input."
-        },
-        {
-          "repo": "stridez",
-          "paths": [
-            "src/components/ui/field.tsx"
-          ],
-          "role": "secondary",
-          "take": "sr-only '(required)' plus aria-hidden asterisk."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/styles.css:1300-1340",
-            "src/styles.css:1359-1376",
-            "src/styles.css:1144-1160",
-            "src/App.tsx:1263-1359",
-            "src/App.tsx:1416-1446"
-          ],
-          "role": "secondary",
-          "take": "56px inputs and selects, 16px minimum font, label above control."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/globals.css",
-            "src/app/(auth)/login/page.tsx",
-            "src/app/organizer/ui.tsx"
-          ],
-          "role": "reference",
-          "take": "Form field conventions encoded in CSS."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/Input.tsx",
-            "agency-os/src/components/ui/Select.tsx",
-            "agency-os/src/styles/globals.css"
-          ],
-          "role": "reference",
-          "take": "Counter-example: bare Input/Select without wiring."
+          "take": "Render-prop Field ({id, describedBy, invalid}) as the escape hatch for third-party controls"
         }
       ],
-      "best_of_breed_reason": "Six repos converge on the same Field shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes 'optional' in words, picasso's render-prop covers third-party widgets. stridez and picasso lack role='alert' on the error (read in source), so they are the weaker base. The fusion adds the 16px, 44px and 56px rules that gmblr and nitksaa encode as tests.",
+      "best_of_breed_reason": "Six repos converge on the same Field shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes 'optional' in words, picasso's render-prop covers third-party widgets",
       "absorbs": [
         "getfit/form-controls",
         "nitksaa/ui-field-and-inputs",
@@ -318,13 +209,11 @@
         "gmblr/large-target-form-field",
         "tcktng/form-field-styles-inputs"
       ],
-      "interface": "<Field label hint error optional required id>{children | (props) => node}</Field>; useFieldProps(); <Input/>, <Textarea/>, <NativeSelect/> consume the context; <FieldRow/> for side-by-side fields; <Fieldset legend/>; <ErrorSummary errors/> (links to each invalid field); fieldVariants({size:'sm|md|lg', invalid, mono}). Errors are role='alert' with a text glyph; required is communicated in words (sr-only) and 'Optional' is shown as a word.",
+      "interface": "<Field label hint error optional required id>{children | (props) => node}</Field>; useFieldProps(); <Input/>, <Textarea/>, <NativeSelect/> consume the context; <FieldRow/> for side-by-side fields; <Fieldset legend/>; <ErrorSummary errors/> (links to each invalid field); fieldVariants({size:'sm|md|lg', invalid, mono})",
       "generalization": [
         "Merge the three context shapes into one FieldContext; keep the render-prop as the escape hatch for Radix Select, OTP and date pickers.",
         "Auto-wire label htmlFor from the Field id (getfit leaves it to the caller, which is a latent bug).",
-        "Make error glyph and colour come from tokens-core status tokens; never colour alone.",
-        "Enforce 16px input text, 44px minimum height at md, and non-text contrast >= 3:1 for the control border (see lessons).",
-        "Add ErrorSummary (nobody implements it well): focus moves to the summary on submit failure, each item is a link to the field."
+        "Make error glyph and colour come from tokens-core status tokens; never colour alone."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -332,12 +221,10 @@
         "ui-status-tones"
       ],
       "verification": [
-        "vitest + testing-library: label is associated by htmlFor/id; invalid sets aria-invalid and the alert is announced; hint and error both appear in aria-describedby",
+        "vitest + testing-library: label is associated by htmlFor/id; invalid sets aria-invalid and the alert is announced",
         "vitest: required renders sr-only text, optional renders the word",
         "computed-style test: input font-size >= 16px and min-height >= 44px",
-        "contrast test: control border against its background >= 3:1 in light and dark tokens",
-        "axe on the field matrix (text, textarea, select, disabled, invalid)",
-        "ErrorSummary test: focus lands on the summary, links move focus to the field"
+        "contrast test: control border against its background >= 3:1 in light and dark tokens"
       ],
       "effort": "M",
       "priority": "P0",
@@ -347,8 +234,7 @@
       "lessons": [
         "Control borders measured 1.35:1 (isw), 1.30 to 1.60:1 (nitksaa) and 1.5:1 (gmblr), all failing WCAG non-text contrast; make the contrast test a gate.",
         "Inputs under 16px zoom the page on iOS; keep text at 16px even in dense layouts.",
-        "A red asterisk is not an accessible required indicator; write 'optional' or '(required)' in words.",
-        "Errors need role='alert' and an icon or word, not colour alone; picasso's error paragraph lacks both."
+        "A red asterisk is not an accessible required indicator; write 'optional' or '(required)' in words."
       ],
       "repos_with_it": 10
     },
@@ -363,11 +249,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/button.tsx",
-            "packages/ui/src/components/input.tsx",
-            "packages/ui/src/components/textarea.tsx",
-            "packages/ui/src/components/select.tsx",
-            "packages/ui/src/components/checkbox.tsx"
+            "packages/ui/src/components/button.tsx"
           ],
           "role": "primary",
           "take": "Radix-based checkbox, radio-group, switch, toggle, toggle-group, select, progress, tooltip with tokens and data-slot attributes."
@@ -383,59 +265,10 @@
         {
           "repo": "harness",
           "paths": [
-            "src/components/ui/Button.tsx",
-            "src/components/ui/Switch.tsx",
-            "src/components/ui/Segmented.tsx",
-            "src/components/ui/Select.tsx",
-            "src/components/ui/Tabs.tsx"
+            "src/components/ui/Button.tsx"
           ],
           "role": "secondary",
           "take": "Switch, Segmented, Select, Kbd with keyboard handling."
-        },
-        {
-          "repo": "cohost",
-          "paths": [
-            "components/settings/NotificationToggles.tsx",
-            "components/automations/RecipeCard.tsx"
-          ],
-          "role": "secondary",
-          "take": "Optimistic toggle that reverts on failure (the revert is the lesson)."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/components/SaveButton.tsx",
-            "src/components/profile/FollowButton.tsx",
-            "src/app/events/[slug]/TicketSelector.tsx"
-          ],
-          "role": "secondary",
-          "take": "Save/follow toggle with fetch and revert; quantity stepper with a live count region."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/clients/[id]/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/portfolio/tags/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Tag chips and list adder behaviour."
-        },
-        {
-          "repo": "content-machine",
-          "paths": [
-            "dashboard/src/ui/primitives.jsx"
-          ],
-          "role": "reference",
-          "take": "Radix switch/select wrappers in a JSX codebase."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/ui/misc.tsx",
-            "src/components/ui/select.tsx"
-          ],
-          "role": "reference",
-          "take": "Radix wrappers (tabs go to the navigation candidate)."
         }
       ],
       "best_of_breed_reason": "evntx wraps the full Radix control set with one consistent token vocabulary and is the only package that also ships toggle-group and progress (read the file list in source). getfit's Switch carries the touch-target fix, and cohost and tcktng carry the optimistic-revert behaviour that the shadcn controls lack.",
@@ -453,8 +286,7 @@
       "generalization": [
         "Reduce each wrapper to Radix primitive + tokens; delete Datum-specific class names.",
         "SaveToggle takes an async function and owns pending/revert state so call sites stop re-implementing it.",
-        "QuantityStepper exposes a polite live region with the current count and respects min/max with aria-valuemin/max semantic.",
-        "TagInput: Enter/comma to add, Backspace to remove with an announced status, duplicates rejected with a message."
+        "QuantityStepper exposes a polite live region with the current count and respects min/max with aria-valuemin/max semantic."
       ],
       "depends_on": [
         "ui-form-field",
@@ -465,8 +297,7 @@
         "vitest: keyboard operation of every control (space/enter/arrows)",
         "vitest: SaveToggle reverts the visual state and announces when the promise rejects",
         "axe over the control matrix",
-        "hit-area test: Switch and Checkbox hit band >= 44px under coarse pointer",
-        "type tests for controlled and uncontrolled usage"
+        "hit-area test: Switch and Checkbox hit band >= 44px under coarse pointer"
       ],
       "effort": "M",
       "priority": "P0",
@@ -490,11 +321,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/form.tsx",
-            "packages/ui/src/components/label.tsx",
-            "packages/ui/src/components/input.tsx",
-            "packages/ui/src/components/validation-list.tsx",
-            "packages/ui/src/lib/validation.ts"
+            "packages/ui/src/components/form.tsx"
           ],
           "role": "primary",
           "take": "Form, FormField, FormItem, FormLabel (optional marker), FormControl, FormDescription, FormMessage (role=alert + diamond glyph), validation-list, save-bar."
@@ -502,10 +329,7 @@
         {
           "repo": "isw",
           "paths": [
-            "apps/club/src/components/join/join-form.tsx",
-            "apps/club/src/components/join/join-success.tsx",
-            "apps/club/src/components/join/payment-pending.tsx",
-            "apps/club/src/lib/phone.ts"
+            "apps/club/src/components/join/join-form.tsx"
           ],
           "role": "secondary",
           "take": "Join form: RHF + zod, server errors surfaced next to fields, consent checkboxes, payment-mode branches."
@@ -555,11 +379,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/money-input.tsx",
-            "packages/ui/src/components/input-otp.tsx",
-            "packages/ui/src/components/date-picker.tsx",
-            "packages/ui/src/components/calendar.tsx",
-            "packages/ui/src/components/file-dropzone.tsx"
+            "packages/ui/src/components/money-input.tsx"
           ],
           "role": "primary",
           "take": "MoneyInput, OTP (input-otp), date and masked fields in one place with consistent field wiring."
@@ -567,9 +387,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/ui/file-drop.tsx",
-            "src/components/ui/file-validation.ts",
-            "tests/unit/ui/file-validation.test.ts"
+            "src/components/ui/file-drop.tsx"
           ],
           "role": "secondary",
           "take": "FileDrop that works from the keyboard, validates type and size, and reports rejections in text."
@@ -577,29 +395,10 @@
         {
           "repo": "cohost",
           "paths": [
-            "app/(auth)/signup/page.tsx",
-            "app/(auth)/login/page.tsx",
-            "lib/host-input/response-error.ts"
+            "app/(auth)/signup/page.tsx"
           ],
           "role": "secondary",
           "take": "Password field, strength meter and error conventions on signup."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/public/contact.ts",
-            "tests/unit/public/contact.test.ts"
-          ],
-          "role": "secondary",
-          "take": "One-box email-or-phone parser with a pure function and tests."
-        },
-        {
-          "repo": "getfit",
-          "paths": [
-            "src/ui/Field.tsx"
-          ],
-          "role": "reference",
-          "take": "MoneyInput exists but is rupee-specific; generalise rather than copy."
         }
       ],
       "best_of_breed_reason": "evntx has the broadest set wired to the same Field contract; picasso's FileDrop is the only one that offers a keyboard path; cohost's password pattern is the only one with a strength meter; nitksaa's parser is a pure, testable function. getfit's MoneyInput proves the need but hard-codes rupees.",
@@ -613,8 +412,7 @@
       "generalization": [
         "MoneyInput stores integer minor units and formats with the ui-money-display formatters; currency and grouping come from props, not rupee constants.",
         "Strength meter is advisory (never blocks), announced politely, with text not just colour.",
-        "OTP uses autocomplete='one-time-code' and handles paste of the full code.",
-        "FileDrop validates on the client for UX only; the server remains the authority (document it)."
+        "OTP uses autocomplete='one-time-code' and handles paste of the full code."
       ],
       "depends_on": [
         "ui-form-field",
@@ -624,8 +422,7 @@
         "vitest: MoneyInput round-trips 12345.67 to 1234567 minor units with Indian and western grouping",
         "vitest: OTP paste distributes digits",
         "vitest: FileDrop keyboard activation opens the picker and rejects oversize files with a message",
-        "parseContact table test (emails, +91 numbers, garbage)",
-        "axe on each input"
+        "parseContact table test (emails, +91 numbers, garbage)"
       ],
       "effort": "M",
       "priority": "P1",
@@ -649,8 +446,7 @@
         {
           "repo": "cohost",
           "paths": [
-            "components/booking/DateRangePicker.tsx",
-            "lib/guest/date-range-rules.ts"
+            "components/booking/DateRangePicker.tsx"
           ],
           "role": "primary",
           "take": "Accessible date-range picker with host accent (survey maturity 4)."
@@ -658,11 +454,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/money-input.tsx",
-            "packages/ui/src/components/input-otp.tsx",
-            "packages/ui/src/components/date-picker.tsx",
-            "packages/ui/src/components/calendar.tsx",
-            "packages/ui/src/components/file-dropzone.tsx"
+            "packages/ui/src/components/money-input.tsx"
           ],
           "role": "secondary",
           "take": "react-day-picker v9 calendar and date picker wired to Field."
@@ -670,8 +462,7 @@
         {
           "repo": "clinicos",
           "paths": [
-            "frontend/src/pages/patient/DoctorDirectory.jsx",
-            "frontend/src/pages/patient/ClinicBooking.jsx"
+            "frontend/src/pages/patient/DoctorDirectory.jsx"
           ],
           "role": "secondary",
           "take": "Time-slot buckets and selection."
@@ -722,9 +513,6 @@
           "repo": "content-machine",
           "paths": [
             "dashboard/src/pages/brands/NewBrandWizard.jsx",
-            "dashboard/src/pages/brands/SetupChecklist.jsx",
-            "dashboard/src/pages/brands/ProfileEditor.jsx",
-            "dashboard/src/ui/primitives.jsx",
             "dashboard/src/pages/posts/useDraftSaver.js"
           ],
           "role": "primary",
@@ -745,36 +533,6 @@
           ],
           "role": "reference",
           "take": "Onboarding wizard for clients."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(public)/join/page.tsx",
-            "agency-os/src/app/(public)/onboard/[id]/page.tsx",
-            "agency-os/src/app/(public)/careers/page.tsx",
-            "agency-os/src/app/(public)/shoots/request/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Public join and intake wizards."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "websites/mysore-yoga/shala-matchmaker.html",
-            "websites/mysore-yoga/app.js",
-            "websites/mysore-yoga/styles.css"
-          ],
-          "role": "reference",
-          "take": "Quiz-style matchmaker flow."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/site/src/pages/index.astro"
-          ],
-          "role": "reference",
-          "take": "Checklist with progress persisted in localStorage."
         }
       ],
       "best_of_breed_reason": "Six repos hand-roll a wizard; only content-machine pairs the wizard with draft autosave and a completeness meter at maturity 4, so it is the base. Sources were taken from survey records and not re-read in code.",
@@ -825,11 +583,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/dna/editor-controls.tsx",
-            "src/components/dna/section-rail.tsx",
-            "src/components/dna/list-diff.ts",
-            "src/components/plan/inline-field.tsx",
-            "tests/unit/ui/list-diff.test.ts"
+            "src/components/dna/editor-controls.tsx"
           ],
           "role": "primary",
           "take": "List fields, inline edit, section rail and list diff (survey maturity 3)."
@@ -837,10 +591,7 @@
         {
           "repo": "nitksaa",
           "paths": [
-            "src/components/batches/capture-form.tsx",
-            "src/components/batches/duplicate-panel.tsx",
-            "src/components/batches/bulk-paste.tsx",
-            "src/components/batches/rep-panel.tsx"
+            "src/components/batches/capture-form.tsx"
           ],
           "role": "secondary",
           "take": "Keyboard-first capture with a live duplicate lookup."
@@ -848,49 +599,10 @@
         {
           "repo": "mrko",
           "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/contracts/page.tsx"
+            "agency-os/src/app/(dashboard)/dashboard/proposals/page.tsx"
           ],
           "role": "secondary",
           "take": "Line-item rows used on proposals (reuse 5)."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/NewPatient.jsx"
-          ],
-          "role": "reference",
-          "take": "Kiosk-style rapid entry."
-        },
-        {
-          "repo": "cc",
-          "paths": [
-            "agencyos/src/app/(dashboard)/calendar/page.tsx",
-            "agencyos/src/app/(dashboard)/crm/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Click-to-edit cell."
-        },
-        {
-          "repo": "cohost",
-          "paths": [
-            "components/settings/SettingsTabs.tsx",
-            "components/settings/ProfileForm.tsx",
-            "components/settings/PreferencesForm.tsx",
-            "components/settings/BrandForm.tsx",
-            "components/settings/DeleteAccountButton.tsx"
-          ],
-          "role": "reference",
-          "take": "Settings tabs with profile and preference forms."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/dashboard/src/components/cms/ItemModal.tsx"
-          ],
-          "role": "reference",
-          "take": "Editor modal with FAQ builder and markdown preview."
         }
       ],
       "best_of_breed_reason": "No single repo has more than maturity 3 here, so this is a synthesis candidate: picasso supplies the cleanest pattern set, nitksaa the keyboard-first behaviour, mrko the most-reused line-item shape. These patterns are P2 because the base kit must land first.",
@@ -933,7 +645,7 @@
       "layer": "platform",
       "track": "ts-next",
       "category": "forms-validation",
-      "summary": "One contract for server-side mutations in Next: ActionResult ({ok:true,data} | {ok:false,error,field?}), ok()/fail(), a safe ActionError, a wrapper that turns anything thrown into a displayable result (while letting redirect/notFound escape), the production-redaction workaround so hand-written messages still reach users, a never-throwing useAction hook, and an ESLint rule that makes the wrapper mandatory.",
+      "summary": "One contract for server-side mutations in Next: ActionResult ({ok:true,data} | {ok:false,error,field?}), ok()/fail(), a safe ActionError, a wrapper that turns anything thrown into a displayable result (while letting redirect/notFound escape), the production-redaction workaround so hand-written messages still reach users",
       "sources": [
         {
           "repo": "nitksaa",
@@ -942,7 +654,7 @@
             "src/components/queue/use-action.ts"
           ],
           "role": "primary",
-          "take": "ActionResult union, ok/fail, ActionError (deliberately safe messages), toActionResult as the single place an unexpected error becomes a sentence, control-flow errors (NEXT_REDIRECT, NEXT_NOT_FOUND) escape, first zod issue becomes {error, field}. useAction hook exists in six copies (queue, enrichment, settings and more)."
+          "take": "ActionResult union, ok/fail, ActionError (deliberately safe messages), toActionResult as the single place an unexpected error becomes a sentence, control-flow errors (NEXT_REDIRECT, NEXT_NOT_FOUND) escape"
         },
         {
           "repo": "isw",
@@ -950,28 +662,18 @@
             "packages/ui/src/lib/errors.ts"
           ],
           "role": "secondary",
-          "take": "withUserFacingErrors writes the display-safe message into error.digest because Next redacts thrown server-action messages in production; describeError reads it back, humanises zod issues, rejects Prisma and network dumps; an ESLint rule enforces the wrapper."
+          "take": "withUserFacingErrors writes the display-safe message into error.digest because Next redacts thrown server-action"
         },
         {
           "repo": "getfit",
           "paths": [
-            "src/server/action.ts",
-            "src/ui/Feedback.tsx",
-            "src/components/dashboard/TodayList.tsx"
+            "src/server/action.ts"
           ],
           "role": "secondary",
           "take": "action() wrapper and the UI handling of results."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/lib/actions.ts"
-          ],
-          "role": "secondary",
-          "take": "Never-throwing mutation wrapper and useAction with pending state and toast."
         }
       ],
-      "best_of_breed_reason": "nitksaa's types.ts is the cleanest result contract and has the right control-flow escape (read in source); isw's errors.ts solves a production-only failure the others will hit (Next redacts thrown messages in production builds) and is paired with a lint rule (read in source). nitksaa has six near-identical use-action hooks, which proves the need for one shared hook. harness contributes the never-throwing guarantee and the pending toast.",
+      "best_of_breed_reason": "nitksaa's types.ts is the cleanest result contract and has the right control-flow escape (read in source); isw's errors.ts solves a production-only failure the others will hit (Next redacts thrown messages in production builds) and is paired with a lint rule (read in source). nitksaa has six near-identical use-action hooks, which proves the need for one shared hook",
       "absorbs": [
         "nitksaa/action-result-withaction",
         "nitksaa/use-action-and-actionresult",
@@ -984,20 +686,16 @@
       "generalization": [
         "Remove the AuthError import: add a pluggable classify(err) so auth, rate-limit and domain errors map to messages without this module knowing about them.",
         "Duck-type ZodError and Prisma-like errors (no hard dependency on either library).",
-        "useAction takes an optional notify callback (wired to ui-toast) instead of importing the toast.",
-        "Ship the ESLint rule with a fixture test and a codemod note for wrapping existing actions."
+        "useAction takes an optional notify callback (apps wire it to ui-toast) instead of importing the toast, so this module has no UI dependency."
       ],
       "depends_on": [
-        "config-env",
-        "ui-toast"
+        "config-env"
       ],
       "verification": [
         "vitest: redirect() and notFound() errors are re-thrown, not converted",
         "vitest: ZodError becomes first issue with a dotted field path",
         "vitest: Prisma-style multi-line message returns undefined from describeError",
-        "vitest: digest round-trip reproduces the hand-written message under a simulated production redaction",
-        "ESLint RuleTester: unwrapped exported action is flagged",
-        "vitest: useAction never rejects and resets pending"
+        "vitest: digest round-trip reproduces the hand-written message under a simulated production redaction"
       ],
       "effort": "M",
       "priority": "P0",
@@ -1009,9 +707,7 @@
       "lessons": [
         "Next replaces thrown server-action messages with a generic production message; carry the safe text in error.digest (isw), or return a result object instead of throwing.",
         "redirect() and notFound() throw by design; a catch-all wrapper must re-throw them.",
-        "zod's default messages ('Required') are not user copy; humanise or require sentence-style messages.",
-        "Never let a database constraint name or stack reach the browser (nitksaa, isw).",
-        "Six copies of useAction in one repo drifted apart; ship one."
+        "zod's default messages ('Required') are not user copy; humanise or require sentence-style messages."
       ],
       "risks": [
         "Digest-based passing depends on Next internals; keep the result-object path as the primary and the digest as a fallback."
@@ -1029,10 +725,7 @@
         {
           "repo": "isw",
           "paths": [
-            "apps/site/src/components/ui/form-bits.tsx",
-            "apps/site/src/components/forms/form-parts.tsx",
-            "apps/site/src/lib/form-state.ts",
-            "apps/site/src/components/contact/contact-form.tsx"
+            "apps/site/src/components/ui/form-bits.tsx"
           ],
           "role": "primary",
           "take": "Field, inputCls, Honeypot, idempotency key, SubmitButton, Sent and Offline panels (survey maturity 5)."
@@ -1041,10 +734,7 @@
           "repo": "nitksaa",
           "paths": [
             "src/components/public/submission-form.tsx",
-            "src/components/public/info-request-form.tsx",
-            "src/app/(public)/submit/page.tsx",
-            "src/components/public/field.tsx",
-            "src/components/public/styles.ts"
+            "src/components/public/field.tsx"
           ],
           "role": "secondary",
           "take": "Server-action form that works without JavaScript; large-type public field set."
@@ -1052,31 +742,10 @@
         {
           "repo": "stridez",
           "paths": [
-            "src/components/account/auth-form.tsx",
-            "src/components/account/error-summary.tsx",
-            "src/components/account/panel.tsx",
-            "src/components/account/gate.tsx",
-            "src/components/account/signed-out-panel.tsx"
+            "src/components/account/auth-form.tsx"
           ],
           "role": "secondary",
           "take": "Auth form and account panel with no-JS-first error handling."
-        },
-        {
-          "repo": "getfit",
-          "paths": [
-            "src/components/website/EnquiryForm.tsx"
-          ],
-          "role": "secondary",
-          "take": "Honeypot plus rate limit; disables submit until hydrated when the form depends on JavaScript."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "index.html:122 (form in 'STAY UPDATED')",
-            "app.js:299-317"
-          ],
-          "role": "reference",
-          "take": "Counter-example: fake success state with no backend."
         }
       ],
       "best_of_breed_reason": "isw's site-form-kit is the only complete kit (honeypot, idempotency, offline and sent panels) rated 5/4 in the survey; nitksaa adds the no-JS path and stridez the auth-form variant. dd's newsletter form shows the failure mode (a success message with nothing behind it).",
@@ -1124,11 +793,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/app/actions/website-enquiry.ts",
-            "src/app/g/_lib/enquiry.ts",
-            "src/app/g/_lib/rate-store.ts",
-            "src/app/g/_lib/callback.ts",
-            "src/app/g/_lib/record.ts"
+            "src/app/actions/website-enquiry.ts"
           ],
           "role": "primary",
           "take": "Abuse-guarded enquiry action (survey maturity 4)."
@@ -1136,11 +801,7 @@
         {
           "repo": "nitksaa",
           "paths": [
-            "src/server/actions/public.ts",
-            "src/app/(public)/submit/",
-            "src/app/(public)/status/",
-            "src/lib/submissions/create.ts",
-            "src/lib/env.ts"
+            "src/server/actions/public.ts"
           ],
           "role": "secondary",
           "take": "No-JS echo, outage copy, intake pause, token-overrides-post."
@@ -1148,25 +809,10 @@
         {
           "repo": "planet-group",
           "paths": [
-            "apps/dashboard/src/app/api/public/leads/route.ts",
-            "apps/dashboard/src/lib/cities.ts (recordPublicLead)",
-            "apps/site/src/components/LeadCaptureBox.astro",
-            "apps/site/src/layouts/Base.astro (waitlist form)"
+            "apps/dashboard/src/app/api/public/leads/route.ts"
           ],
           "role": "secondary",
           "take": "Cross-origin intake with honeypot, lead and subscriber stores, webhook mirror."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/api/public/careers/route.ts",
-            "agency-os/src/app/api/public/onboard/route.ts",
-            "agency-os/src/app/api/public/shoots/route.ts",
-            "agency-os/src/app/(public)/careers/page.tsx",
-            "agency-os/src/app/(public)/onboard/[id]/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Careers, client onboarding and shoot-request routes; counter-example for validation depth."
         }
       ],
       "best_of_breed_reason": "Four repos accept anonymous submissions and each guards a different subset; getfit's guard and nitksaa's resilience rules are the most complete, planet-group adds cross-origin handling and webhook mirroring. Sources are survey-derived and need a read-through at build time.",
@@ -1190,8 +836,7 @@
         "vitest: honeypot hit returns success shape without storing",
         "vitest: same idempotency key stores once",
         "vitest: disallowed origin gets 403 with no CORS headers",
-        "vitest: paused intake returns outage copy with 503",
-        "load smoke: rate limit trips at the configured threshold"
+        "vitest: paused intake returns outage copy with 503"
       ],
       "effort": "M",
       "priority": "P1",
@@ -1214,7 +859,7 @@
             "src/lib/request-body.ts"
           ],
           "role": "primary",
-          "take": "readJsonObject() never throws and answers null on empty, malformed, non-object or oversize bodies; readBodyCapped() stops reading at the limit and cancels the stream so a chunked upload without Content-Length cannot be buffered whole; MAX_INT32 guard."
+          "take": "readJsonObject() never throws and answers null on empty, malformed, non-object or oversize bodies; readBodyCapped() stops reading at the limit and cancels the stream so a chunked upload without Content-Length"
         },
         {
           "repo": "stridez",
@@ -1222,27 +867,15 @@
             "src/lib/accounts/http.ts"
           ],
           "role": "secondary",
-          "take": "jsonOk/jsonError envelope, readJson(req, schema), readQuery, assertSameOrigin, clientIp, withSession cookie helpers, limit()."
+          "take": "jsonOk/jsonError envelope, readJson(req, schema), readQuery, assertSameOrigin, clientIp, withSession cookie helpers"
         },
         {
           "repo": "cohost",
           "paths": [
-            "lib/host-input/records.ts",
-            "lib/host-input/http.ts",
-            "lib/host-input/create-limits.ts",
-            "lib/host-input/text-limits.ts",
-            "lib/host-input/property.ts"
+            "lib/host-input/records.ts"
           ],
           "role": "secondary",
           "take": "Per-tenant creation caps and JSON helpers."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "backend/src/services/patients.js"
-          ],
-          "role": "reference",
-          "take": "Phone normalisation logic to turn into a pure function."
         }
       ],
       "best_of_breed_reason": "tcktng's body reader is the most careful (read in source: size cap by declared and actual bytes, stream cancel, never throws); stridez adds the typed zod parsing and same-origin check (read in source). cohost contributes tenancy caps, clinicos phone normalisation.",
@@ -1265,8 +898,7 @@
         "vitest: empty body, malformed JSON, array body and 300 KB body all give null/413 without throwing",
         "vitest: chunked body with no Content-Length stops at the cap",
         "vitest: assertSameOrigin rejects mismatched Origin",
-        "table tests for normalizePhone",
-        "fuzz test for clampText and safeUrl (javascript: rejected)"
+        "table tests for normalizePhone"
       ],
       "effort": "S",
       "priority": "P1",
@@ -1290,11 +922,7 @@
         {
           "repo": "harness",
           "paths": [
-            "shared/api.ts",
-            "server/schemas.ts",
-            "server/control/schemas.ts",
-            "src/lib/api.ts",
-            "shared/domain.ts"
+            "shared/api.ts"
           ],
           "role": "primary",
           "take": "Typed route table in shared/api.ts consumed by server and client (survey maturity 5)."
@@ -1302,8 +930,7 @@
         {
           "repo": "gmblr",
           "paths": [
-            "src/research.ts",
-            "src/research.test.ts"
+            "src/research.ts"
           ],
           "role": "secondary",
           "take": "Hand-written runtime parsers that fail loudly on drift."
@@ -1311,8 +938,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/lib/domain/enums.ts",
-            "src/lib/db/schema/enums.ts"
+            "src/lib/domain/enums.ts"
           ],
           "role": "secondary",
           "take": "Zod enums mirrored as Postgres enums via drizzle."
@@ -1360,9 +986,7 @@
         {
           "repo": "gmblr",
           "paths": [
-            "api/app.py",
-            "api/tests/test_api.py",
-            "api/tests/test_horse_identity.py"
+            "api/app.py"
           ],
           "role": "primary",
           "take": "StrictInput base, UTC normalisation, reason-code error contract (survey maturity 4)."
@@ -1408,13 +1032,10 @@
           "paths": [
             "apps/web/src/lib/csv.ts",
             "packages/ui/test/csv.test.ts",
-            "packages/core/src/imports/csv.ts",
-            "packages/core/src/imports/service.ts",
-            "packages/core/src/imports/templates.ts",
-            "packages/core/src/imports/index.ts"
+            "packages/core/src/imports/csv.ts"
           ],
           "role": "primary",
-          "take": "parseCsv (RFC4180), csvToObjects, csvCell with apostrophe prefix for = + - @ tab CR except plain numbers, toCsv; tests for =1+1, +91 98450, @SUM, -cmd, tab-prefixed; -1250.5 and '-42' left untouched. Import pipeline with templates, validation report, apply."
+          "take": "parseCsv (RFC4180), csvToObjects, csvCell with apostrophe prefix for = + - @ tab CR except plain numbers, toCsv; tests for =1+1, +91 98450, @SUM, -cmd, tab-prefixed; -1250.5 and '-42' left untouched"
         },
         {
           "repo": "clinicos",
@@ -1474,10 +1095,7 @@
           "repo": "evntx",
           "paths": [
             "packages/ui/src/components/dialog.tsx",
-            "packages/ui/src/components/alert-dialog.tsx",
-            "packages/ui/src/components/sheet.tsx",
-            "packages/ui/src/components/drawer.tsx",
-            "packages/ui/src/components/popover.tsx"
+            "packages/ui/src/components/sheet.tsx"
           ],
           "role": "primary",
           "take": "Full Radix set plus vaul drawer; Sheet side variants right/left/top/bottom with SheetBody scroll; read dialog.tsx and sheet.tsx."
@@ -1485,11 +1103,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/ui/dialog.tsx",
-            "src/components/ui/alert-dialog.tsx",
-            "src/components/ui/sheet.tsx",
-            "src/components/ui/popover.tsx",
-            "src/components/ui/hover-card.tsx"
+            "src/components/ui/dialog.tsx"
           ],
           "role": "secondary",
           "take": "DialogContent requires a title (type-level), AlertDialog tone and confirming state, HoverCard."
@@ -1502,34 +1116,9 @@
           ],
           "role": "secondary",
           "take": "useReturnFocus: Radix does not return focus for controlled dialogs that have no Trigger; Dialog uses it; sm/md/lg sizes."
-        },
-        {
-          "repo": "content-machine",
-          "paths": [
-            "dashboard/src/ui/overlays.jsx"
-          ],
-          "role": "secondary",
-          "take": "useRestoreFocusOnClose(open, fallback, always) with a fallback target list and a MutationObserver for targets that re-render."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/ui/dialog.tsx",
-            "src/components/ui/dropdown-menu.tsx"
-          ],
-          "role": "reference",
-          "take": "Dialog Header/Body/Footer family and a dropdown wrapper."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/student-record.tsx"
-          ],
-          "role": "reference",
-          "take": "Right-side detail sheet with sticky header and sectioned record."
         }
       ],
-      "best_of_breed_reason": "Radix gives focus trap, scroll lock, aria wiring and escape handling that hand-rolled overlays keep getting wrong (clinicos has 64 hand-rolled overlays with zero role='dialog'). evntx has the broadest, cleanest set (read in source); picasso's type-level title requirement and isw's/content-machine's focus-return fixes close the two known Radix gaps. Hand-rolled variants are covered in ui-overlays-headless for apps that avoid Radix.",
+      "best_of_breed_reason": "Radix gives focus trap, scroll lock, aria wiring and escape handling that hand-rolled overlays keep getting wrong (clinicos has 64 hand-rolled overlays with zero role='dialog'). evntx has the broadest, cleanest set (read in source); picasso's type-level title requirement and isw's/content-machine's focus-return fixes close the two known Radix gaps",
       "absorbs": [
         "evntx/ui-overlays",
         "picasso/overlay-kit",
@@ -1543,8 +1132,7 @@
       "generalization": [
         "Merge isw's useReturnFocus and content-machine's restore (fallback list plus MutationObserver) into one hook living in ui-a11y-kit.",
         "z-index comes from a token scale: toast > dialog > popover > sticky nav.",
-        "Sheet and Drawer share the Dialog content contract so there is one title/description rule.",
-        "Honour prefers-reduced-motion in all enter and exit animations."
+        "Sheet and Drawer share the Dialog content contract so there is one title/description rule."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -1556,8 +1144,7 @@
         "vitest + testing-library: Escape closes, focus is trapped, focus returns to the trigger and, for controlled dialogs without a trigger, to the fallback target",
         "type test: DialogContent without title fails to compile",
         "axe in open state for every overlay",
-        "reduced-motion test: no transition classes applied",
-        "Playwright smoke: open a sheet from a menu item and verify focus return"
+        "reduced-motion test: no transition classes applied"
       ],
       "effort": "M",
       "priority": "P0",
@@ -1568,8 +1155,7 @@
       "lessons": [
         "Radix Dialog does not return focus when the dialog is controlled and has no Trigger (isw useReturnFocus, content-machine).",
         "A dialog without a title is an accessibility failure; require it in the type.",
-        "Getfit's Overlay documents `inert` for the background but never applies it; test the behaviour, not the comment.",
-        "Nested overlays: body scroll lock must be reference counted (stridez found overflow lock clobbering on nesting)."
+        "Getfit's Overlay documents `inert` for the background but never applies it; test the behaviour, not the comment."
       ],
       "repos_with_it": 6
     },
@@ -1584,23 +1170,15 @@
         {
           "repo": "stridez",
           "paths": [
-            "src/components/ui/dialog.tsx",
-            "src/components/ui/sheet.tsx",
-            "src/components/ui/popover.tsx",
-            "src/components/ui/tooltip.tsx",
-            "src/components/ui/use-modal-layer.ts"
+            "src/components/ui/dialog.tsx"
           ],
           "role": "primary",
-          "take": "useModalLayer (focus trap, Esc, restore, body overflow lock), useLayerTransition (enter/open/closing state, 200ms enter and 140ms exit, double rAF, no lingering state under reduced motion), Dialog with inert while closing, Sheet test."
+          "take": "useModalLayer (focus trap, Esc, restore, body overflow lock), useLayerTransition (enter/open/closing state, 200ms enter and 140ms exit, double rAF, no lingering state under reduced motion)"
         },
         {
           "repo": "harness",
           "paths": [
-            "src/components/ui/Overlay.tsx",
-            "src/components/ui/Popover.tsx",
-            "src/components/ui/Menu.tsx",
-            "src/components/ui/Tooltip.tsx",
-            "src/components/ui/internal.tsx"
+            "src/components/ui/Overlay.tsx"
           ],
           "role": "secondary",
           "take": "Portal overlay with topmost-only Escape, presence handling, anchored popover with flip and clamp, ConfirmDialog."
@@ -1609,75 +1187,13 @@
           "repo": "getfit",
           "paths": [
             "src/ui/Overlay.tsx",
-            "src/ui/Menu.tsx",
-            "src/components/shell/useMenu.ts"
+            "src/ui/Menu.tsx"
           ],
           "role": "secondary",
           "take": "Drawer (right/left/bottom) and Dialog with focus trap and scroll lock; useMenu hook and Menu items."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/App.tsx:229-235",
-            "src/App.tsx:539-597",
-            "src/styles.css:972-1024",
-            "scripts/verify-browser.mjs:662-730"
-          ],
-          "role": "secondary",
-          "take": "Native <dialog> preferences panel (showModal gives focus trap and inert for free)."
-        },
-        {
-          "repo": "cohost",
-          "paths": [
-            "lib/hooks/useDialog.ts",
-            "components/automations/useDialogFocus.ts"
-          ],
-          "role": "reference",
-          "take": "useDialog hook; three divergent copies in one repo."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/events/EventFilterSheet.tsx",
-            "src/components/CityPicker.tsx",
-            "src/app/account/tickets/TicketQRSheet.tsx",
-            "src/components/ThemeSwitcher.tsx",
-            "src/components/NotificationBell.tsx",
-            "src/components/Header.tsx"
-          ],
-          "role": "reference",
-          "take": "Bottom-sheet pattern, menuitemradio menu, notification bell dropdown."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/components/CSVImportWizard.jsx",
-            "frontend/src/pages/Encounter.jsx",
-            "frontend/src/pages/IPD.jsx",
-            "frontend/src/pages/Settings.jsx",
-            "frontend/src/pages/patient/PatientApp.jsx"
-          ],
-          "role": "reference",
-          "take": "Counter-example: 64 hand-rolled overlays, none with role='dialog'."
-        },
-        {
-          "repo": "cc",
-          "paths": [
-            "agencyos/src/components/ui/modal.tsx"
-          ],
-          "role": "reference",
-          "take": "Simple modal; inferior."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/Modal.tsx"
-          ],
-          "role": "reference",
-          "take": "Simple modal; inferior."
         }
       ],
-      "best_of_breed_reason": "stridez has the only overlay set with tests for sheet behaviour and a transition hook that is correct under reduced motion (read use-modal-layer.ts, use-layer-transition.ts and dialog.tsx in source). harness adds the topmost-only Escape and anchored popover geometry; gmblr proves the native <dialog> route; cohost, cc, mrko and clinicos are inferior copies and are folded in as the simple fallback.",
+      "best_of_breed_reason": "stridez has the only overlay set with tests for sheet behaviour and a transition hook that is correct under reduced motion (read use-modal-layer.ts, use-layer-transition.ts and dialog.tsx in source)",
       "absorbs": [
         "stridez/ui-overlay-system",
         "harness/ui-overlay-system",
@@ -1696,8 +1212,7 @@
       "generalization": [
         "Single layer stack shared by dialogs, sheets and popovers so only the topmost reacts to Escape.",
         "Scroll lock is reference counted so closing an inner overlay does not unlock the page under an outer one.",
-        "Apply inert to the background (getfit documents it but does not).",
-        "Document when to choose this over ui-overlays: no Radix dependency, small bundle."
+        "Apply inert to the background (getfit documents it but does not)."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -1707,8 +1222,7 @@
         "vitest: focus trap cycles Tab and Shift+Tab, Escape closes only the topmost layer",
         "vitest: nested open/close keeps body scroll locked until the last layer closes",
         "vitest: reduced-motion path leaves no closing state",
-        "vitest: popover flips near the viewport edge",
-        "axe in open state"
+        "vitest: popover flips near the viewport edge"
       ],
       "effort": "M",
       "priority": "P1",
@@ -1732,9 +1246,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/consequence.tsx",
-            "packages/ui/src/components/confirm-approve.tsx",
-            "packages/ui/src/components/reason-dialog.tsx"
+            "packages/ui/src/components/consequence.tsx"
           ],
           "role": "primary",
           "take": "Consequence list with approval and reason dialogs (survey maturity 4)."
@@ -1743,12 +1255,7 @@
           "repo": "picasso",
           "paths": [
             "src/components/ui/alert-dialog.tsx",
-            "src/components/settings/step-up.tsx",
-            "src/components/ops/kill-switches.tsx",
-            "src/components/ops/brand-deletion.tsx",
-            "src/components/review/reject-dialog.tsx",
-            "src/components/review/approve-dialog.tsx",
-            "src/components/preflight/approve-dialog.tsx"
+            "src/components/review/reject-dialog.tsx"
           ],
           "role": "secondary",
           "take": "Destructive and step-up patterns; reason-code reject and approve dialogs."
@@ -1757,33 +1264,11 @@
           "repo": "nitksaa",
           "paths": [
             "src/components/campaigns/send-controls.tsx",
-            "src/components/enrichment/confirm-start.tsx",
             "src/components/queue/action-bar.tsx",
-            "src/components/merge-review/decision-bar.tsx",
-            "src/components/queue/use-action.ts",
             "src/components/roster/export-menu.tsx"
           ],
           "role": "secondary",
           "take": "Typed-count confirmation with re-cost on open; review action bar; export with consent."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/activity/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/team/page.tsx",
-            "agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Counter-example of ad hoc confirm patterns."
-        },
-        {
-          "repo": "web-dashboard",
-          "paths": [
-            "dashboard/app.js"
-          ],
-          "role": "reference",
-          "take": "Promise-based confirmDestructive (feeds the static kit)."
         }
       ],
       "best_of_breed_reason": "evntx makes consequences explicit before the click; picasso makes reason codes structured; nitksaa's typed-count confirmation is the right friction for irreversible bulk actions. mrko's ad hoc patterns (and the 146 native alert/confirm calls in clinicos) are what this replaces.",
@@ -1836,7 +1321,7 @@
             "src/components/ui/announce.ts"
           ],
           "role": "primary",
-          "take": "External store via useSyncExternalStore; coalesces repeats with an xN badge; MAX_TOASTS 5; severity durations (about 4.5s, 4.5s, 7s, 9s); toast.success/error/warning/info/dismiss/clear; pause on hover and focus; role='alert' only for errors; announce() uses a lazily created polite live region with clear-then-set after 30ms."
+          "take": "External store via useSyncExternalStore; coalesces repeats with an xN badge; MAX_TOASTS 5; severity durations (about 4.5s, 4.5s, 7s, 9s); toast.success/error/warning/info/dismiss/clear"
         },
         {
           "repo": "getfit",
@@ -1844,7 +1329,7 @@
             "src/ui/Feedback.tsx"
           ],
           "role": "secondary",
-          "take": "Two always-mounted live regions (status and alert), risk toasts never auto-dismiss, 5s for others, timers cleared on unmount, memoised context."
+          "take": "Two always-mounted live regions (status and alert), risk toasts never auto-dismiss, 5s for others"
         },
         {
           "repo": "web-dashboard",
@@ -1853,54 +1338,9 @@
           ],
           "role": "secondary",
           "take": "actionToast with an undo action and a 12 second window (lines around 570 and 604)."
-        },
-        {
-          "repo": "evntx",
-          "paths": [
-            "packages/ui/src/components/sonner.tsx"
-          ],
-          "role": "secondary",
-          "take": "Sonner skin: inverse toast, bottom-left, 6s, ToastGlyph so status is not colour only."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/src/components/toast.tsx"
-          ],
-          "role": "reference",
-          "take": "Sonner with token overrides."
-        },
-        {
-          "repo": "stridez",
-          "paths": [
-            "src/components/ui/toast.tsx",
-            "src/components/ui/toast-store.ts",
-            "tests/components/toast.test.tsx"
-          ],
-          "role": "reference",
-          "take": "Zustand store plus Toaster, tested."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/Toaster.tsx",
-            "agency-os/src/lib/toast-store.ts"
-          ],
-          "role": "reference",
-          "take": "Inferior: no aria, contrast fails."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/InvoiceDetail.jsx",
-            "frontend/src/pages/TeleConsult.jsx",
-            "frontend/src/pages/superadmin/SuperAdminClinics.jsx"
-          ],
-          "role": "reference",
-          "take": "Inferior: inline copies."
         }
       ],
-      "best_of_breed_reason": "harness's store has every behaviour the others lack (coalescing, cap, severity durations, pause on hover and focus; read toast.ts and Toast.tsx in source), getfit's two always-mounted live regions are the correct announcement strategy (read Feedback.tsx), and web-dashboard supplies undo. Sonner is not the base because its accessibility defaults and API cannot enforce the never-auto-dismiss-risk rule, but it is kept as an adapter because four repos use it. mrko, expenseflow and clinicos toasts are inferior.",
+      "best_of_breed_reason": "harness's store has every behaviour the others lack (coalescing, cap, severity durations, pause on hover and focus; read toast.ts and Toast.tsx in source), getfit's two always-mounted live regions are the correct announcement strategy (read Feedback.tsx), and web-dashboard supplies undo",
       "absorbs": [
         "harness/toast-notice-system",
         "getfit/toast-note-meter",
@@ -1915,8 +1355,7 @@
       "generalization": [
         "Merge harness's store with getfit's two live regions: one status (polite) region, one alert (assertive) region, both mounted from first render.",
         "Severity decides duration and persistence: errors and risk toasts persist until dismissed or acted on.",
-        "Toasts only for transient confirmations; anything the user must act on becomes an inline alert (picasso's rule).",
-        "Glyph per severity so colour is never the only signal; tokens from tokens-core."
+        "Toasts only for transient confirmations; anything the user must act on becomes an inline alert (picasso's rule)."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -1927,9 +1366,7 @@
         "vitest: duplicate toast coalesces to xN; the sixth toast evicts the oldest",
         "vitest: hover and focus pause the timer, leave resumes it",
         "vitest: error uses the alert region, success the status region",
-        "vitest: undo action fires once and dismisses",
-        "vitest: timers are cleared on unmount",
-        "axe with three stacked toasts"
+        "vitest: undo action fires once and dismisses"
       ],
       "effort": "M",
       "priority": "P0",
@@ -1939,8 +1376,7 @@
       "lessons": [
         "Live regions must exist before the first message or screen readers miss it.",
         "Auto-dismissing a risk or error toast hides the thing the user needed; keep it until acknowledged.",
-        "Toast timers that outlive the component leak and fire setState on unmounted trees.",
-        "Contrast on toast surfaces failed in mrko and expenseflow; test the pairs."
+        "Toast timers that outlive the component leak and fire setState on unmounted trees."
       ],
       "repos_with_it": 7
     },
@@ -1955,11 +1391,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/ui/empty-state.tsx",
-            "src/components/ui/error-state.tsx",
-            "src/components/ui/unavailable-state.tsx",
-            "src/components/ui/callout.tsx",
-            "src/components/ui/skeleton.tsx"
+            "src/components/ui/empty-state.tsx"
           ],
           "role": "primary",
           "take": "Empty (headline required), error, unavailable, callout, skeleton, spinner."
@@ -1967,11 +1399,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/empty-state.tsx",
-            "packages/ui/src/components/inline-alert.tsx",
-            "packages/ui/src/components/skeleton.tsx",
-            "apps/web/src/components/status-screens.tsx",
-            "apps/web/src/components/icon-empty-state.tsx"
+            "packages/ui/src/components/empty-state.tsx"
           ],
           "role": "secondary",
           "take": "Left-aligned EmptyState, instructive 'columns' skeleton that previews the table, action with keyboard Shortcut."
@@ -1979,103 +1407,13 @@
         {
           "repo": "stridez",
           "paths": [
-            "src/components/ui/banner.tsx",
-            "src/components/ui/empty-state.tsx",
-            "src/components/ui/error-state.tsx",
-            "src/components/ui/skeleton.tsx",
-            "src/components/ui/spinner.tsx"
+            "src/components/ui/banner.tsx"
           ],
           "role": "secondary",
           "take": "ErrorState with lastGoodAt and code; Banner with sr-only tone word; data-honesty banner."
-        },
-        {
-          "repo": "getfit",
-          "paths": [
-            "src/ui/EmptyState.tsx",
-            "src/ui/Skeleton.tsx"
-          ],
-          "role": "secondary",
-          "take": "EmptyState as a server component; Skeleton family."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/ui/feedback.tsx"
-          ],
-          "role": "secondary",
-          "take": "Alert roles per tone (a Spinner exists but is unused)."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/styles.css:1414-1459",
-            "src/research.css:305-319",
-            "src/research.css:1060-1079",
-            "src/main.tsx:39-93",
-            "index.html:58-77",
-            "src/styles.css:328-387",
-            "src/styles.css:1032-1086",
-            "src/styles.css:651-678",
-            "src/styles.css:1271-1279",
-            "src/research.css:127-139",
-            "src/App.tsx:486-516",
-            "src/App.tsx:1688-1722",
-            "src/demo.ts:81-104",
-            "src/styles.css:895-928"
-          ],
-          "role": "secondary",
-          "take": "Reserved-space skeletons, banner family, always-visible demo labelling."
-        },
-        {
-          "repo": "cohost",
-          "paths": [
-            "components/layout/TrialBanner.tsx",
-            "components/layout/VerifyEmailBanner.tsx",
-            "components/calendar/ConflictBanner.tsx",
-            "components/ui/Skeleton.tsx",
-            "app/blog/(index)/loading.tsx"
-          ],
-          "role": "reference",
-          "take": "Plan, verify-email, conflict banners; skeleton set."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/art.tsx",
-            "apps/web/src/components/erp-kit.tsx"
-          ],
-          "role": "reference",
-          "take": "Subject-specific line art for empty states."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/EmptyState.tsx",
-            "agency-os/src/components/ui/Skeleton.tsx"
-          ],
-          "role": "reference",
-          "take": "Dead code: components with zero importers."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/organizer/Skeleton.tsx",
-            "src/app/(home)/loading.tsx",
-            "src/app/events/(browse)/loading.tsx"
-          ],
-          "role": "reference",
-          "take": "Skeleton and loading.tsx patterns for Next."
-        },
-        {
-          "repo": "edubuddy",
-          "paths": [
-            "src/components/ui/index.tsx"
-          ],
-          "role": "reference",
-          "take": "EmptyState and toned Note/Hint."
         }
       ],
-      "best_of_breed_reason": "Eleven repos have an empty state and most omit the action. picasso makes the headline required and splits error from unavailable (read in source), evntx's columns skeleton teaches users what the table will show, stridez's ErrorState shows data age and a code. getfit's server-component version avoids needless client JS. mrko's EmptyState and Skeleton have zero importers, which is what an ungated kit becomes.",
+      "best_of_breed_reason": "Eleven repos have an empty state and most omit the action. picasso makes the headline required and splits error from unavailable (read in source), evntx's columns skeleton teaches users what the table will show, stridez's ErrorState shows data age and a code. getfit's server-component version avoids needless client JS",
       "absorbs": [
         "evntx/empty-error-loading-states",
         "picasso/feedback-states",
@@ -2098,8 +1436,7 @@
       "generalization": [
         "Require a headline and (for page-level empties) an action by type; allow action={null} only with an explicit reason prop.",
         "Alert role by tone: error/risk role='alert', info/success role='status'; sr-only tone word on banners.",
-        "Skeleton reserves final height to avoid layout shift; shimmer is disabled under reduced motion.",
-        "Move app-specific art out; accept an illustration slot."
+        "Skeleton reserves final height to avoid layout shift; shimmer is disabled under reduced motion."
       ],
       "depends_on": [
         "ui-package-scaffold",
@@ -2111,8 +1448,7 @@
         "vitest: EmptyState without headline fails to compile; renders action",
         "vitest: ErrorState shows code and last-good timestamp and retry fires",
         "vitest: Callout role by tone",
-        "layout-shift test: Skeleton height equals the loaded height in the gallery",
-        "axe on every state"
+        "layout-shift test: Skeleton height equals the loaded height in the gallery"
       ],
       "effort": "M",
       "priority": "P0",
@@ -2134,10 +1470,7 @@
         {
           "repo": "content-machine",
           "paths": [
-            "dashboard/src/ui/query.jsx",
-            "dashboard/src/ui/ai.jsx",
-            "dashboard/src/api/errors.js",
-            "dashboard/src/app/ErrorBoundary.jsx"
+            "dashboard/src/ui/query.jsx"
           ],
           "role": "primary",
           "take": "Fetch-state and error UX contract on TanStack Query with chunk-load detection."
@@ -2145,11 +1478,7 @@
         {
           "repo": "gmblr",
           "paths": [
-            "src/ResearchView.tsx:89",
-            "src/ResearchView.tsx:203-297",
-            "src/ResearchView.tsx:328-330",
-            "src/ResearchView.tsx:432-461",
-            "src/research.ts:1545-1557"
+            "src/ResearchView.tsx:89"
           ],
           "role": "secondary",
           "take": "Connection and freshness bar that mirrors state into the tab title."
@@ -2157,25 +1486,10 @@
         {
           "repo": "mrko",
           "paths": [
-            "agency-os/src/components/ui/ErrorBoundary.tsx",
-            "agency-os/src/app/(dashboard)/error.tsx",
-            "agency-os/src/app/(client-portal)/error.tsx",
-            "agency-os/src/app/not-found.tsx"
+            "agency-os/src/components/ui/ErrorBoundary.tsx"
           ],
           "role": "secondary",
           "take": "ErrorBoundary, error pages and 404."
-        },
-        {
-          "repo": "picasso",
-          "paths": [
-            "src/components/job/live-cost.tsx",
-            "src/components/shell/inference-pill.tsx",
-            "src/components/shell/inference-status.ts",
-            "src/components/shell/cap-readout.ts",
-            "tests/unit/shell/cap-readout.test.ts"
-          ],
-          "role": "secondary",
-          "take": "Honest-state components such as live cost with estimate labelling."
         }
       ],
       "best_of_breed_reason": "content-machine is the only repo with a single contract mapping query status to UI (survey maturity 4, reuse 5); gmblr's freshness bar is the best answer to 'is this data current'. Survey-derived; verify at build time.",
@@ -2226,13 +1540,12 @@
             "tests/unit/ui/data-table-sort.test.ts"
           ],
           "role": "primary",
-          "take": "Required caption and empty props, stickyHeader default, aria-sort, skeleton rows with aria-busy, keyboard-selectable rows; pure helpers: nextSortState (asc/desc/none), compareValues (numeric collator), stable sortRows with nullish last, ariaSort; covered by 13 sort tests."
+          "take": "Required caption and empty props, stickyHeader default, aria-sort, skeleton rows with aria-busy, keyboard-selectable rows"
         },
         {
           "repo": "getfit",
           "paths": [
             "src/ui/Table.tsx",
-            "src/ui/ScrollRail.tsx",
             "src/ui/ScrollRegion.tsx"
           ],
           "role": "secondary",
@@ -2245,32 +1558,6 @@
           ],
           "role": "secondary",
           "take": "Required caption on the table primitive."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/ui/table.tsx",
-            "src/components/roster/roster-table.tsx"
-          ],
-          "role": "reference",
-          "take": "Server-driven sortable header links."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/erp-kit.tsx",
-            "apps/web/src/app/globals.css"
-          ],
-          "role": "reference",
-          "take": "Table/Row/Cell with scroll wrapper."
-        },
-        {
-          "repo": "edubuddy",
-          "paths": [
-            "src/components/ui/index.tsx"
-          ],
-          "role": "reference",
-          "take": "TableWrap/Table/Th/Td/Tr."
         }
       ],
       "best_of_breed_reason": "picasso's table is the only one with the sort logic extracted, tested and with required caption and empty (read data-table.tsx and data-table-sort.ts in source); getfit's primitives bring the scroll-region and row-pitch rules; stridez and nitksaa add required caption and server-driven sorting. It has no virtualisation and no mobile fallback, which ui-data-table covers.",
@@ -2298,8 +1585,7 @@
         "vitest: port picasso's 13 sort tests and add tri-state cycle and stable-order cases",
         "vitest: aria-sort on the active header only",
         "vitest: caption is required by type",
-        "axe on table with sticky header and scroll region",
-        "visual smoke at 320px width"
+        "axe on table with sticky header and scroll region"
       ],
       "effort": "M",
       "priority": "P1",
@@ -2320,14 +1606,10 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/data-table.tsx",
-            "packages/ui/src/components/data-table-parts.tsx",
-            "packages/ui/src/components/table.tsx",
-            "apps/web/src/lib/csv.ts",
-            "packages/ui/test/csv.test.ts"
+            "packages/ui/src/components/data-table.tsx"
           ],
           "role": "primary",
-          "take": "Props: columns, data, facets, bulkActions, getRowHref, csvFilename, density, mobileLayout cards|scroll; ColumnMeta augmentation (label, numeric, align, csv, search); csvCell formula-injection escape; read data-table.tsx head."
+          "take": "Props: columns, data, facets, bulkActions, getRowHref, csvFilename, density, mobileLayout cards|scroll; ColumnMeta augmentation (label, numeric, align, csv, search); csvCell formula-injection escape"
         },
         {
           "repo": "isw",
@@ -2335,7 +1617,7 @@
             "packages/ui/src/components/data-table.tsx"
           ],
           "role": "secondary",
-          "take": "Progressive disclosure (defaultVisibleCount), row keyboard activation only when e.target is the row, mobile card list below sm with role='button' and aria-labelledby/describedby. Undeclared @tanstack/react-table dependency."
+          "take": "Progressive disclosure (defaultVisibleCount), row keyboard activation only when e.target is the row"
         },
         {
           "repo": "picasso",
@@ -2344,15 +1626,6 @@
           ],
           "role": "secondary",
           "take": "Pure sort helpers and aria-sort, reused for non-TanStack fallback."
-        },
-        {
-          "repo": "web-dashboard",
-          "paths": [
-            "dashboard/styles.css",
-            "dashboard/app.js"
-          ],
-          "role": "reference",
-          "take": "Pinned columns, density, column chooser, bulk bar, card collapse; defect: sticky clip at 1440px."
         }
       ],
       "best_of_breed_reason": "evntx's wrapper has the most complete feature set at maturity 5 (read data-table.tsx and csv.ts in source); isw adds progressive disclosure and the best mobile card accessibility; picasso contributes the table contract (caption, empty). web-dashboard shows the sticky-column bug to avoid.",
@@ -2364,8 +1637,7 @@
       "generalization": [
         "Strip Datum tokens; reuse ui-table-primitives for markup and csv-import-export for csvCell.",
         "Make caption and empty required; add aria-sort via ui-table-primitives helpers.",
-        "Declare @tanstack/react-table as a peer dependency (isw omitted it).",
-        "Add optional row virtualisation hook for large lists (gap in every repo)."
+        "Declare @tanstack/react-table as a peer dependency (isw omitted it)."
       ],
       "depends_on": [
         "ui-table-primitives",
@@ -2377,8 +1649,7 @@
         "vitest: sorting, filtering and bulk selection",
         "vitest: CSV export escapes =, +, -, @ prefixes but leaves negative numbers",
         "vitest: mobile cards expose name via aria-labelledby",
-        "Playwright: keyboard activation and bulk bar at 390px and 1440px",
-        "axe in both layouts"
+        "Playwright: keyboard activation and bulk bar at 390px and 1440px"
       ],
       "effort": "M",
       "priority": "P1",
@@ -2403,11 +1674,7 @@
           "repo": "picasso",
           "paths": [
             "src/components/ui/tones.ts",
-            "src/components/ui/badge.tsx",
-            "src/components/ui/chip.tsx",
-            "src/components/ui/stat.tsx",
-            "src/components/ui/meter.tsx",
-            "src/components/ui/progress.tsx"
+            "src/components/ui/badge.tsx"
           ],
           "role": "primary",
           "take": "TONES: neutral, flare, signal, pass, warn, fail, info with solid/wash/line/accent/dot maps and the invariant that label text stays ink."
@@ -2416,9 +1683,6 @@
           "repo": "evntx",
           "paths": [
             "packages/ui/src/components/glyph.tsx",
-            "packages/ui/src/components/status-badge.tsx",
-            "packages/ui/src/components/badge.tsx",
-            "packages/ui/src/lib/status.ts",
             "packages/ui/test/status-trace.test.ts"
           ],
           "role": "secondary",
@@ -2431,70 +1695,6 @@
           ],
           "role": "secondary",
           "take": "StateCell: plain-word status, pill reserved for exceptions."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/ui/badge.tsx",
-            "src/lib/submissions/state-machine.ts",
-            "src/lib/outreach/shared.ts",
-            "src/components/campaigns/status-badge.tsx",
-            "src/components/queue/badges.tsx"
-          ],
-          "role": "secondary",
-          "take": "Registries mapping domain status to tone and label."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/ui.tsx",
-            "apps/web/src/components/erp-kit.tsx",
-            "apps/web/src/components/viz.tsx"
-          ],
-          "role": "reference",
-          "take": "Never colour alone."
-        },
-        {
-          "repo": "cohost",
-          "paths": [
-            "lib/automations/status.ts",
-            "components/automations/LogStatusBadge.tsx",
-            "components/dashboard/logStatus.ts",
-            "components/bookings/BookingCard.tsx",
-            "components/admin/plan-meta.ts"
-          ],
-          "role": "reference",
-          "take": "Status to tone to badge map."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/components/ui/Status.tsx",
-            "src/components/ui/Identity.tsx",
-            "src/lib/labels.ts"
-          ],
-          "role": "reference",
-          "take": "LED, pills, priority, confidence, tags."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/Appointments.jsx",
-            "frontend/src/pages/QueueBoard.jsx",
-            "frontend/src/pages/Billing.jsx",
-            "frontend/src/pages/Home.jsx",
-            "frontend/src/pages/Patients.jsx"
-          ],
-          "role": "reference",
-          "take": "Counter-example: inline colour maps repeated per page."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/src/components/status-pill.tsx"
-          ],
-          "role": "reference",
-          "take": "StatusPill and GateHealthDot."
         }
       ],
       "best_of_breed_reason": "Nine repos have a badge system and each has its own colour map. picasso's registry with the 'label stays ink' invariant (read tones.ts in source) is the contract that survives dark mode and contrast checks; evntx adds the glyph grammar that makes status readable without colour (read in source) and getfit adds the restraint of using a pill only for exceptions.",
@@ -2527,8 +1727,7 @@
         "vitest: every tone's text/background pair >= 4.5:1 and its line/background pair >= 3:1 in both themes",
         "vitest: a glyph or text word is always rendered, never colour alone",
         "forced-colors snapshot",
-        "axe",
-        "defineStatusMap type test (exhaustive over the union)"
+        "axe"
       ],
       "effort": "M",
       "priority": "P0",
@@ -2551,9 +1750,6 @@
           "repo": "getfit",
           "paths": [
             "src/ui/StatCard.tsx",
-            "src/ui/Bucket.tsx",
-            "src/components/dashboard/BandBar.tsx",
-            "src/components/dashboard/BucketFigure.tsx",
             "src/ui/Metric.tsx"
           ],
           "role": "primary",
@@ -2562,9 +1758,7 @@
         {
           "repo": "clinicos",
           "paths": [
-            "frontend/src/pages/Home.jsx",
-            "frontend/src/pages/superadmin/SuperAdminDashboard.jsx",
-            "frontend/src/pages/IPD.jsx"
+            "frontend/src/pages/Home.jsx"
           ],
           "role": "secondary",
           "take": "KPI card with tone map and sparkline."
@@ -2573,30 +1767,10 @@
           "repo": "cohost",
           "paths": [
             "app/(dashboard)/dashboard/page.tsx",
-            "app/(dashboard)/analytics/page.tsx",
-            "components/dashboard/RevenueGoal.tsx",
-            "app/(dashboard)/billing/page.tsx"
+            "components/dashboard/RevenueGoal.tsx"
           ],
           "role": "reference",
           "take": "KPI tile grid and goal widgets."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx",
-            "agency-os/src/styles/globals.css"
-          ],
-          "role": "reference",
-          "take": "Stat card pattern."
-        },
-        {
-          "repo": "edubuddy",
-          "paths": [
-            "src/components/ui/index.tsx"
-          ],
-          "role": "reference",
-          "take": "Severity progress bar."
         }
       ],
       "best_of_breed_reason": "getfit's two metric modules are rated 5/5 and add the one thing the others omit: an in-place explanation of how each number is computed, plus the no-data rule for percentages. Other repos supply sparklines and tone maps.",
@@ -2644,10 +1818,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/ui/Money.tsx",
-            "src/lib/money.ts",
-            "src/lib/dates.ts",
-            "src/ui/PageGreeting.tsx"
+            "src/ui/Money.tsx"
           ],
           "role": "primary",
           "take": "Money/Count/Percent components and INR/IST formatters on bigint paise with Indian grouping (survey maturity 4)."
@@ -2655,10 +1826,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/money.tsx",
-            "packages/ui/src/components/money-strip.tsx",
-            "packages/ui/src/components/tax-trace.tsx",
-            "packages/ui/src/lib/trace.ts"
+            "packages/ui/src/components/money.tsx"
           ],
           "role": "secondary",
           "take": "Money display, money strip and tax trace (strip and trace are domain-bound)."
@@ -2702,11 +1870,7 @@
         {
           "repo": "picasso",
           "paths": [
-            "src/components/ui/panel.tsx",
-            "src/components/ui/stack.tsx",
-            "src/components/ui/grid.tsx",
-            "src/components/ui/section.tsx",
-            "src/components/ui/toolbar.tsx"
+            "src/components/ui/panel.tsx"
           ],
           "role": "primary",
           "take": "Panel, Stack, Grid, Section, SplitPane with token-driven spacing."
@@ -2714,9 +1878,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/ui/Panel.tsx",
-            "src/ui/KeyValue.tsx",
-            "src/ui/SectionHeader.tsx"
+            "src/ui/Panel.tsx"
           ],
           "role": "secondary",
           "take": "Panel, SectionLabel, DescriptionList, StatRow, KeyValue."
@@ -2729,87 +1891,6 @@
           ],
           "role": "secondary",
           "take": "Card family; PageHeader, Stat, Section, DescriptionList."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/src/components/card.tsx",
-            "packages/ui/src/components/skeleton.tsx",
-            "packages/ui/src/components/empty-state.tsx",
-            "packages/ui/src/components/avatar.tsx"
-          ],
-          "role": "secondary",
-          "take": "Card, Skeleton, EmptyState, Avatar."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/ui.tsx",
-            "apps/web/src/components/erp-kit.tsx"
-          ],
-          "role": "reference",
-          "take": "Card, PageHeader, Eyebrow, SectionTitle, Figure, Panel."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/organizer/ui.tsx",
-            "src/app/admin/ui.tsx"
-          ],
-          "role": "reference",
-          "take": "Panel, PageHeader, Kpi, Delta, Pill, Empty, Fill, table classes."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/components/ui/Display.tsx",
-            "src/components/ui/Panel.tsx",
-            "src/components/ui/Ring.tsx",
-            "src/components/ui/Swatch.tsx",
-            "src/components/ui/CopyChip.tsx"
-          ],
-          "role": "reference",
-          "take": "Panel, Stat, Money, Chip, CopyChip, Swatch."
-        },
-        {
-          "repo": "stridez",
-          "paths": [
-            "src/components/ui/button.tsx",
-            "src/components/ui/chip.tsx",
-            "src/components/ui/badge.tsx",
-            "src/components/ui/card.tsx",
-            "src/components/ui/section-heading.tsx"
-          ],
-          "role": "reference",
-          "take": "Button, Chip, Badge, Card, SectionHeading, Avatar."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/styles.css:755-791",
-            "src/styles.css:1168-1201",
-            "src/styles.css:1460-1493",
-            "src/styles.css:1509-1544",
-            "src/research.css:657-695"
-          ],
-          "role": "reference",
-          "take": "Tappable rows in bordered card lists."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/GlassCard.tsx"
-          ],
-          "role": "reference",
-          "take": "Glass card; decorative."
-        },
-        {
-          "repo": "edubuddy",
-          "paths": [
-            "src/components/ui/index.tsx"
-          ],
-          "role": "reference",
-          "take": "Card parts and masked definition list rows."
         }
       ],
       "best_of_breed_reason": "Eleven repos implement Card and PageHeader. picasso's primitives are token-driven and composable (read layout-primitives in the survey) and getfit's DescriptionList is the most reused detail layout. Nothing here is hard, so the value is one consistent spacing and heading-order contract.",
@@ -2869,9 +1950,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/ui/Avatar.tsx",
-            "src/ui/Icon.tsx",
-            "src/ui/Caret.tsx"
+            "src/ui/Avatar.tsx"
           ],
           "role": "secondary",
           "take": "Avatar, Icon wrapper over phosphor, Caret."
@@ -2879,85 +1958,10 @@
         {
           "repo": "stridez",
           "paths": [
-            "src/components/icons/Icon.tsx",
-            "src/components/icons/paths.tsx",
-            "tests/components/icons.test.tsx"
+            "src/components/icons/Icon.tsx"
           ],
           "role": "secondary",
           "take": "Line icon system on a 24px grid."
-        },
-        {
-          "repo": "web-dashboard",
-          "paths": [
-            "dashboard/app.js",
-            "dashboard/index.html",
-            "dashboard/login.html",
-            "dashboard/fonts/NOTICE.txt",
-            "src/portfolioPage.js"
-          ],
-          "role": "reference",
-          "take": "Inline Phosphor registry with size-dependent weight (vanilla)."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/lib/brand-logo.ts",
-            "src/components/BrandLogo.tsx"
-          ],
-          "role": "reference",
-          "take": "Themeable inline-SVG brand logo."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/app-shell/wordmark.tsx",
-            "src/components/public/masthead.tsx"
-          ],
-          "role": "reference",
-          "take": "Wordmark and masthead."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/site/src/layouts/Base.astro"
-          ],
-          "role": "reference",
-          "take": "Brand lockup with emblem."
-        },
-        {
-          "repo": "content-machine",
-          "paths": [
-            "dashboard/src/ui/brand.jsx",
-            "dashboard/src/lib/format.js"
-          ],
-          "role": "reference",
-          "take": "Brand identity widgets and colour utilities."
-        },
-        {
-          "repo": "cc",
-          "paths": [
-            "agencyos/src/components/ui/social-icons.tsx"
-          ],
-          "role": "reference",
-          "take": "Social platform icons."
-        },
-        {
-          "repo": "edubuddy",
-          "paths": [
-            "src/components/ui/index.tsx",
-            "src/lib/utils.ts"
-          ],
-          "role": "reference",
-          "take": "Initials avatar."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/Avatar.tsx"
-          ],
-          "role": "reference",
-          "take": "Avatar."
         }
       ],
       "best_of_breed_reason": "vep's name-hashed hue gives stable colours per person and AvatarStack is the only overlap-safe stack; stridez and getfit supply icon wrappers that handle accessible naming. Brand lockups are app-specific and exist as parameterised slots only.",
@@ -3012,10 +2016,6 @@
           "repo": "stridez",
           "paths": [
             "src/components/ui/tabs.tsx",
-            "src/components/ui/segmented-control.tsx",
-            "src/components/ui/pagination.tsx",
-            "src/components/ui/breadcrumbs.tsx",
-            "src/components/ui/disclosure.tsx",
             "tests/components/tabs.test.tsx"
           ],
           "role": "primary",
@@ -3024,10 +2024,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/ui/Tabs.tsx",
-            "src/components/shell/AccessTabs.tsx",
-            "src/components/settings/SettingsTabs.tsx",
-            "src/components/reports/ReportTabs.tsx"
+            "src/ui/Tabs.tsx"
           ],
           "role": "secondary",
           "take": "LinkTabs, Tabs, TabPanel, nameWithCount for tab labels (survey maturity 4)."
@@ -3035,83 +2032,10 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/tabs.tsx",
-            "packages/ui/src/components/breadcrumb.tsx",
-            "packages/ui/src/components/pagination.tsx",
-            "packages/ui/src/components/accordion.tsx",
-            "packages/ui/src/components/collapsible.tsx"
+            "packages/ui/src/components/tabs.tsx"
           ],
           "role": "secondary",
           "take": "Radix tabs with tokens."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/queue/queue-tabs.tsx",
-            "src/components/merge-review/queue-tabs.tsx",
-            "src/components/settings/settings-tabs.tsx",
-            "src/app/(app)/users/users-tabs.tsx",
-            "src/components/coverage/controls.tsx"
-          ],
-          "role": "reference",
-          "take": "Five copies of tab bars in one repo; the case for one component."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "apps/web/components/editions/edition-tab-strip.tsx",
-            "apps/web/components/finance/finance-tab-strip.tsx",
-            "apps/web/components/vendors/vendors-tab-strip.tsx",
-            "apps/web/components/club/club-card-tab-strip.tsx"
-          ],
-          "role": "reference",
-          "take": "Server-rendered URL-state tab strips; four copies."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/app/organizer/ui.tsx",
-            "src/app/admin/ui.tsx"
-          ],
-          "role": "secondary",
-          "take": "URL-driven filter chips and search form."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/research.css:376-418",
-            "src/research.css:1200-1245",
-            "src/ResearchView.tsx:344-360",
-            "src/ResearchView.tsx:596-627",
-            "src/research.ts:1536-1542",
-            "src/research.css:344-367",
-            "src/research.css:118-126",
-            "src/ResearchView.tsx:381-388",
-            "src/ResearchView.tsx:577-595"
-          ],
-          "role": "secondary",
-          "take": "Scroll strip with edge shadows and auto-centering; jump-link pill row."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/Analytics.jsx",
-            "frontend/src/pages/patient/PatientApp.jsx",
-            "frontend/src/pages/Billing.jsx",
-            "frontend/src/pages/Appointments.jsx"
-          ],
-          "role": "reference",
-          "take": "Segmented control and filter pills."
-        },
-        {
-          "repo": "picasso",
-          "paths": [
-            "src/components/ui/tabs.tsx",
-            "src/components/ui/accordion.tsx",
-            "src/components/ui/collapsible.tsx"
-          ],
-          "role": "reference",
-          "take": "Tabs, Accordion, Collapsible wrappers."
         }
       ],
       "best_of_breed_reason": "nitksaa has five copies of link tab bars and isw four tab strips, so the portfolio needs one. stridez has the tested primitive set; getfit's LinkTabs is the best URL-driven variant and nameWithCount (a count in the accessible name) is a detail the others miss.",
@@ -3171,88 +2095,20 @@
           "take": "Pagination with a unit test file (the only tested pagination in the portfolio)."
         },
         {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/styles/brisk.css"
+          ],
+          "role": "primary",
+          "take": "Breadcrumbs with BreadcrumbList JSON-LD; FAQ accordion on native <details> with FAQPage JSON-LD."
+        },
+        {
           "repo": "isw",
           "paths": [
             "packages/ui/src/components/pagination.tsx"
           ],
           "role": "secondary",
           "take": "Server-friendly Pagination."
-        },
-        {
-          "repo": "nitksaa",
-          "paths": [
-            "src/components/queue/pager.tsx",
-            "src/components/roster/pager.tsx",
-            "src/components/assets/pager.tsx",
-            "src/components/imports/pager.tsx",
-            "src/components/merge-review/pager.tsx",
-            "src/components/ui/disclosure.tsx"
-          ],
-          "role": "secondary",
-          "take": "Link-based pager (five copies in the repo); native details/summary Disclosure."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/site/src/pages/guides/[slug].astro",
-            "apps/site/src/components/RegistryDetail.astro",
-            "apps/site/src/lib/registries.ts"
-          ],
-          "role": "primary",
-          "take": "Breadcrumbs with BreadcrumbList JSON-LD; FAQ accordion on native <details> with FAQPage JSON-LD."
-        },
-        {
-          "repo": "gmblr",
-          "paths": [
-            "src/research.css:200-230",
-            "src/research.css:810-819",
-            "src/research.css:1006-1019",
-            "src/ResearchView.tsx:475-502",
-            "src/ResearchView.tsx:1601-1630"
-          ],
-          "role": "reference",
-          "take": "details/summary chevron and aria-expanded toggles."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/marketing/LandingPage.jsx",
-            "frontend/src/pages/marketing/PricingPage.jsx",
-            "frontend/src/pages/Patients.jsx",
-            "frontend/src/pages/Appointments.jsx",
-            "frontend/src/pages/IPD.jsx",
-            "frontend/src/pages/Queue.jsx"
-          ],
-          "role": "reference",
-          "take": "FAQ accordion with framer-motion; pagination footer."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "app.js",
-            "websites/brev-theme/js/animations.js",
-            "websites/mysore-yoga/app.js",
-            "websites/mysore-yoga/styles.css"
-          ],
-          "role": "reference",
-          "take": "Accordion/FAQ (vanilla)."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "index.html:99 (#partner-header-*, #partner-content-*)"
-          ],
-          "role": "reference",
-          "take": "Sponsor-tier accordion (domain styling)."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/components/ui/CollapsibleSection.tsx"
-          ],
-          "role": "reference",
-          "take": "CollapsibleSection."
         }
       ],
       "best_of_breed_reason": "Native <details>/<summary> needs no JavaScript and is accessible by default (nitksaa and planet-group both use it); planet-group is the only repo that pairs breadcrumbs and FAQ with structured data for SEO. getfit's Pagination is the only one with a unit test.",
@@ -3314,42 +2170,15 @@
             "src/components/app-shell/command-palette.tsx"
           ],
           "role": "secondary",
-          "take": "Dependency-free ARIA combobox; entries built from the same role-filtered nav the sidebar renders so the palette cannot link to a screen the user may not open; deterministic score ranks 0 to 6 (exact, prefix, substring, keyword, group, detail); rule that nothing is palette-only."
+          "take": "Dependency-free ARIA combobox; entries built from the same role-filtered nav the sidebar renders so the palette cannot"
         },
         {
           "repo": "web-dashboard",
           "paths": [
-            "dashboard/styles.css",
-            "dashboard/app.js",
-            "dashboard/index.html"
+            "dashboard/styles.css"
           ],
           "role": "secondary",
           "take": "Fuzzy paletteScore for a vanilla app."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/src/components/command-palette.tsx",
-            "apps/web/components/shell/command-palette-provider.tsx"
-          ],
-          "role": "reference",
-          "take": "cmdk shell."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/superadmin/SuperAdminLayout.jsx"
-          ],
-          "role": "reference",
-          "take": "Spotlight modal."
-        },
-        {
-          "repo": "tcktng",
-          "paths": [
-            "src/components/SearchBar.tsx"
-          ],
-          "role": "secondary",
-          "take": "ARIA combobox search bar with recents."
         }
       ],
       "best_of_breed_reason": "evntx and isw both wrap cmdk (it provides the aria wiring, read in source); nitksaa's contribution is the policy (sources derive from the role-filtered nav; every command is reachable another way) and a deterministic scoring function that does not depend on a library. The kit takes the cmdk shell and adds nitksaa's pure rank() so ranking is testable.",
@@ -3400,9 +2229,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/sidebar.tsx",
-            "packages/ui/src/hooks/use-mobile.ts",
-            "packages/ui/src/lib/constants.ts"
+            "packages/ui/src/components/sidebar.tsx"
           ],
           "role": "primary",
           "take": "Sidebar primitive rated maturity 5, reuse 5 in the survey; coupling to the evntx shell."
@@ -3444,11 +2271,7 @@
         {
           "repo": "evntx",
           "paths": [
-            "packages/ui/src/components/copy-button.tsx",
-            "packages/ui/src/components/relative-time.tsx",
-            "packages/ui/src/components/avatar-stack.tsx",
-            "packages/ui/src/components/description-list.tsx",
-            "packages/ui/src/components/metric-delta.tsx"
+            "packages/ui/src/components/copy-button.tsx"
           ],
           "role": "primary",
           "take": "Copy button and other utilities."
@@ -3456,8 +2279,7 @@
         {
           "repo": "nitksaa",
           "paths": [
-            "src/components/batches/copy-link.tsx",
-            "src/components/assets/copy-url.tsx"
+            "src/components/batches/copy-link.tsx"
           ],
           "role": "secondary",
           "take": "Fallbacks: textarea and manual-select."
@@ -3465,21 +2287,10 @@
         {
           "repo": "cohost",
           "paths": [
-            "components/ui/CopyButton.tsx",
-            "components/guest/GuestPortal.tsx"
+            "components/ui/CopyButton.tsx"
           ],
           "role": "reference",
           "take": "Copy button."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/site/src/layouts/Base.astro",
-            "apps/site/src/pages/index.astro",
-            "apps/site/src/components/RegistryDetail.astro"
-          ],
-          "role": "reference",
-          "take": "Copy link and copy brief with transient feedback."
         }
       ],
       "best_of_breed_reason": "nitksaa's fallback chain is the one that works on insecure origins and old webviews; evntx's version is the cleanest wrapper.",
@@ -3522,14 +2333,7 @@
           "repo": "harness",
           "paths": [
             "src/lib/shortcuts.ts",
-            "src/app/ShortcutSheet.tsx",
-            "src/app/GlobalShortcuts.tsx",
-            "tests/foundation/routes-shortcuts.test.ts",
-            "src/components/ui/DataTable.tsx",
-            "src/components/ui/useListNavigation.ts",
-            "src/components/ui/useReorder.ts",
-            "src/components/ui/reorder.ts",
-            "tests/pages/reorder.test.ts"
+            "src/components/ui/DataTable.tsx"
           ],
           "role": "primary",
           "take": "Registry and cheat sheet; useListNavigation and useReorder (keyboard alternative to dragging, WCAG 2.5.7)."
@@ -3537,9 +2341,7 @@
         {
           "repo": "content-machine",
           "paths": [
-            "dashboard/src/app/theme.js",
-            "dashboard/src/app/AppShell.jsx",
-            "dashboard/src/pages/settings/SettingsPage.jsx"
+            "dashboard/src/app/theme.js"
           ],
           "role": "secondary",
           "take": "Keyboard shortcut engine."
@@ -3547,24 +2349,10 @@
         {
           "repo": "nitksaa",
           "paths": [
-            "src/components/app-shell/shortcuts-dialog.tsx",
-            "src/components/queue/shortcuts.ts",
-            "src/components/app-shell/app-shell.tsx"
+            "src/components/app-shell/shortcuts-dialog.tsx"
           ],
           "role": "secondary",
           "take": "Registry with visible alternatives and help dialog."
-        },
-        {
-          "repo": "picasso",
-          "paths": [
-            "src/components/review/keys.ts",
-            "src/components/review/shortcuts.tsx",
-            "src/components/review/grid-plan.ts",
-            "tests/unit/review/keys.test.ts",
-            "tests/unit/review/grid-plan.test.ts"
-          ],
-          "role": "secondary",
-          "take": "Keyboard-first grid navigation model (src/components/review/keys.ts)."
         }
       ],
       "best_of_breed_reason": "harness's registry pairs the cheat sheet with the bindings, so it cannot drift, and its reorder hook gives drag users a keyboard path. nitksaa's rule that every shortcut has a visible alternative is the policy.",
@@ -3603,16 +2391,12 @@
       "layer": "ui",
       "track": "ts-next",
       "category": "ui-component",
-      "summary": "The shared accessibility plumbing other components depend on: a polite/assertive announcer (clear-then-set), focusHeading and rescue-focus after route or content changes, useReturnFocus, a skip link and landmarks, a 24px target floor, accessible-name helpers, ScrollRegion and VisuallyHidden, plus CSS for focus rings, forced-colors and reduced-motion.",
+      "summary": "The shared accessibility plumbing other components depend on: a polite/assertive announcer (clear-then-set), focusHeading and rescue-focus after route or content changes, useReturnFocus, a skip link and landmarks, a 24px target floor, accessible-name helpers, ScrollRegion and VisuallyHidden, plus CSS for focus rings",
       "sources": [
         {
           "repo": "gmblr",
           "paths": [
-            "src/App.tsx:162-182",
-            "src/App.tsx:394-406",
-            "src/App.tsx:1744-1751",
-            "src/App.tsx:272-282",
-            "src/ResearchView.tsx:162-172"
+            "src/App.tsx:162-182"
           ],
           "role": "primary",
           "take": "say() announcer with clear-then-set, focusHeading, useRescueFocus, usePhone."
@@ -3620,8 +2404,7 @@
         {
           "repo": "getfit",
           "paths": [
-            "src/lib/a11y.ts",
-            "src/ui/ScrollRegion.tsx"
+            "src/lib/a11y.ts"
           ],
           "role": "secondary",
           "take": "nameWithCount and accessible-name helpers, scroll-region wrapper."
@@ -3629,35 +2412,10 @@
         {
           "repo": "vep",
           "paths": [
-            "apps/web/src/app/globals.css",
-            "apps/web/src/app/layout.tsx"
+            "apps/web/src/app/globals.css"
           ],
           "role": "secondary",
           "take": "Focus ring, skip link, landmarks, 24px target floor."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/components/ui/announce.ts"
-          ],
-          "role": "reference",
-          "take": "Lazily created polite live region."
-        },
-        {
-          "repo": "isw",
-          "paths": [
-            "packages/ui/src/lib/use-return-focus.ts"
-          ],
-          "role": "secondary",
-          "take": "useReturnFocus for controlled dialogs."
-        },
-        {
-          "repo": "content-machine",
-          "paths": [
-            "dashboard/src/ui/overlays.jsx"
-          ],
-          "role": "reference",
-          "take": "Restore-focus fallback list and MutationObserver."
         }
       ],
       "best_of_breed_reason": "All the overlay, toast and form candidates need the same four primitives; gmblr's kit is the most complete announcer plus focus management (survey 5/5), and the best parts of the return-focus code are in isw and content-machine. Putting them here avoids five copies of an announcer.",
@@ -3679,8 +2437,7 @@
         "vitest: announce clears then sets so repeated messages are re-read",
         "vitest: useReturnFocus uses the fallback list and survives re-renders",
         "vitest: SkipLink moves focus to main",
-        "axe-based test of a page using the kit",
-        "forced-colors and reduced-motion snapshot tests"
+        "axe-based test of a page using the kit"
       ],
       "effort": "S",
       "priority": "P0",
@@ -3702,21 +2459,8 @@
           "repo": "gmblr",
           "paths": [
             "src/App.tsx:104",
-            "src/App.tsx:428",
-            "src/App.tsx:706-713",
-            "src/App.tsx:855-889",
-            "src/styles.css:410-421",
             "src/speech.ts",
-            "src/speech.test.ts",
-            "src/preferences.ts",
-            "src/App.tsx:252-287",
-            "src/App.tsx:626-654",
-            "src/ResearchView.tsx:984-998",
-            "src/ResearchView.tsx:1308-1374",
-            "src/App.tsx:655-689",
-            "src/styles.css:942-971",
-            "src/domain.ts:79-83",
-            "src/App.tsx:116-121"
+            "src/App.tsx:655-689"
           ],
           "role": "primary",
           "take": "Four gmblr modules (survey maturity 3 to 4)."
@@ -3761,11 +2505,7 @@
           "repo": "isw",
           "paths": [
             "apps/site/src/components/ui/reveal.tsx",
-            "apps/site/src/components/ui/count-up.tsx",
-            "apps/site/src/components/ui/countdown.tsx",
-            "apps/site/src/components/ui/marquee.tsx",
-            "apps/club/src/components/motion/reveal.tsx",
-            "apps/club/app/providers.tsx"
+            "apps/club/src/components/motion/reveal.tsx"
           ],
           "role": "primary",
           "take": "Reveal, CountUp, Countdown, Marquee that never hide content; MotionConfig wrapper."
@@ -3773,11 +2513,7 @@
         {
           "repo": "stridez",
           "paths": [
-            "src/components/media/reveal.tsx",
-            "src/components/media/parallax.tsx",
-            "src/components/media/ambient-video.tsx",
-            "src/components/media/pattern.tsx",
-            "src/styles/globals.css"
+            "src/components/media/reveal.tsx"
           ],
           "role": "secondary",
           "take": "ArmOnView, Parallax, AmbientVideo gates, press and scroll-spine helpers; tests for reveal, arm-on-view, parallax."
@@ -3786,42 +2522,10 @@
           "repo": "tcktng",
           "paths": [
             "src/components/MotionProvider.tsx",
-            "src/components/hero/Motion.tsx",
-            "src/app/inside-events-nearby/Reveal.tsx",
             "src/components/seating/HoldCountdown.tsx"
           ],
           "role": "secondary",
           "take": "MotionConfig reducedMotion='user'; HoldCountdown corrected by the server clock with role='timer'."
-        },
-        {
-          "repo": "vep",
-          "paths": [
-            "apps/web/src/components/motion.tsx"
-          ],
-          "role": "secondary",
-          "take": "Reveal, Stagger, CountUp, flash-on-change, spinner hooks."
-        },
-        {
-          "repo": "getfit",
-          "paths": [
-            "src/app/welcome/LoopVideo.tsx",
-            "src/app/welcome/MotionToggle.tsx",
-            "src/app/welcome/Slot.tsx"
-          ],
-          "role": "reference",
-          "take": "LoopVideo with poster, MotionToggle."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "websites/prettyumakeovers/assets/css/style.css",
-            "websites/brev-theme/src/input.css",
-            "global-alumni-convention-2026.html",
-            "app.js",
-            "websites/mysore-yoga/app.js"
-          ],
-          "role": "reference",
-          "take": "Vanilla marquee and countdown."
         }
       ],
       "best_of_breed_reason": "Five repos animate on scroll; isw's primitives are the only ones designed so content is visible if JavaScript or animation fails, and stridez has tests for its arming logic. tcktng's countdown fixes the clock-skew problem every countdown has.",
@@ -3888,29 +2592,10 @@
         {
           "repo": "cc",
           "paths": [
-            "agencyos/src/app/(dashboard)/tasks/page.tsx",
-            "agencyos/src/app/(dashboard)/shoots/page.tsx",
-            "agencyos/src/app/(dashboard)/crm/page.tsx"
+            "agencyos/src/app/(dashboard)/tasks/page.tsx"
           ],
           "role": "reference",
           "take": "HTML5 drag and drop; mouse only."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/pages/Queue.jsx",
-            "frontend/src/pages/QueueBoard.jsx"
-          ],
-          "role": "reference",
-          "take": "Drag-to-reorder queue; mouse only."
-        },
-        {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/clients/page.tsx"
-          ],
-          "role": "reference",
-          "take": "Read-only board."
         }
       ],
       "best_of_breed_reason": "evntx is the only one with a keyboard sensor (verified: KeyboardSensor imported from @dnd-kit/core); the other four use HTML5 drag events that offer no keyboard path.",
@@ -3960,9 +2645,6 @@
           "repo": "evntx",
           "paths": [
             "packages/ui/src/components/timeline.tsx",
-            "packages/ui/src/components/stepper.tsx",
-            "apps/web/src/components/audit-timeline.tsx",
-            "apps/web/src/components/portal/approval-timeline.tsx",
             "packages/ui/src/components/diff-table.tsx"
           ],
           "role": "primary",
@@ -3971,8 +2653,7 @@
         {
           "repo": "nitksaa",
           "paths": [
-            "src/components/public/status-timeline.tsx",
-            "src/components/queue/audit-trail.tsx"
+            "src/components/public/status-timeline.tsx"
           ],
           "role": "secondary",
           "take": "Status stepper and audit trail."
@@ -4033,9 +2714,7 @@
         {
           "repo": "isw",
           "paths": [
-            "apps/site/src/components/ui/photo.tsx",
-            "apps/site/src/components/ui/video-embed.tsx",
-            "apps/club/src/components/home/photo.tsx"
+            "apps/site/src/components/ui/photo.tsx"
           ],
           "role": "secondary",
           "take": "Photo that removes itself on failure; click-to-load VideoEmbed."
@@ -4043,61 +2722,10 @@
         {
           "repo": "tcktng",
           "paths": [
-            "src/components/SmartImage.tsx",
-            "src/lib/image-hosts.ts"
+            "src/components/SmartImage.tsx"
           ],
           "role": "secondary",
           "take": "next/image wrapper with host allowlist and fallback."
-        },
-        {
-          "repo": "clinicos",
-          "paths": [
-            "frontend/src/components/ImageViewer.jsx"
-          ],
-          "role": "reference",
-          "take": "Zoom, brightness, contrast viewer."
-        },
-        {
-          "repo": "expenseflow",
-          "paths": [
-            "dashboard/index.html:780-786",
-            "dashboard/index.html:1185-1195",
-            "app.py:450-475"
-          ],
-          "role": "reference",
-          "take": "Vanilla lightbox; SVG placeholder served by the API."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "index.html:133 (#dd-video-modal)",
-            "app.js:230-294",
-            "styles.css:111-114"
-          ],
-          "role": "reference",
-          "take": "YouTube modal that resets the iframe on close."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "websites/prettyumakeovers/assets/js/main.js",
-            "websites/prettyumakeovers/assets/css/style.css",
-            "websites/prettyumakeovers/portfolio.html"
-          ],
-          "role": "reference",
-          "take": "Gallery with filter pills and compare tabs."
-        },
-        {
-          "repo": "harness",
-          "paths": [
-            "src/features/gallery/justified.ts",
-            "src/features/gallery/useScrollWindow.ts",
-            "src/features/gallery/Gallery.tsx",
-            "src/features/gallery/Tile.tsx",
-            "tests/pages/justified.test.ts"
-          ],
-          "role": "reference",
-          "take": "Justified rows with a scroll window."
         }
       ],
       "best_of_breed_reason": "No single repo is strong here (maturity 3 to 4); build on ui-overlays' Dialog for the lightbox, take isw's facades for resilience and tcktng's allowlist for safety. P2.",
@@ -4146,9 +2774,7 @@
         {
           "repo": "web-design",
           "paths": [
-            "index.html",
-            "app.js",
-            "websites/HOR/assets/theme.js"
+            "index.html"
           ],
           "role": "primary",
           "take": "Scroll-snap carousel and testimonial slider."
@@ -4156,15 +2782,11 @@
         {
           "repo": "dd",
           "paths": [
-            "index.html:84 (#home-banner)",
-            "app.js:90-154",
-            "index.html:84 (speakers), index.html:92 (DD Focus)",
-            "app.js:159-225",
-            "index.html:84,90-92 (div.hide-scrollbar.flex.overflow-x-auto, about 8 instances)",
-            "styles.css:74-80"
+            "index.html:84",
+            "index.html:84,90-92"
           ],
           "role": "reference",
-          "take": "Crossfade hero, counter carousel, peek scroller; JavaScript in this repo is broken."
+          "take": "Crossfade hero, counter carousel, peek scroller"
         }
       ],
       "best_of_breed_reason": "web-design's scroll-snap approach needs no JavaScript for the core behaviour; dd's modules are broken and supply styling ideas only. P2.",
@@ -4255,9 +2877,7 @@
         {
           "repo": "cohost",
           "paths": [
-            "app/page.tsx",
-            "components/marketing/CommissionCalculator.tsx",
-            "components/marketing/BlogImagePlaceholder.tsx"
+            "app/page.tsx"
           ],
           "role": "primary",
           "take": "FAQ, comparison, marquee, pricing, bento (survey reuse 5, maturity 3)."
@@ -4266,9 +2886,7 @@
           "repo": "isw",
           "paths": [
             "apps/site/src/components/ui/bits.tsx",
-            "apps/site/src/components/ui/page-hero.tsx",
-            "apps/club/src/components/home/join-bar.tsx",
-            "apps/site/src/components/microsite/blocks.tsx"
+            "apps/club/src/components/home/join-bar.tsx"
           ],
           "role": "secondary",
           "take": "btn, Eyebrow, SectionHeading, Container, PageHero, Steps; sticky join and ticket bars."
@@ -4314,11 +2932,7 @@
         {
           "repo": "planet-group",
           "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/dashboard/src/app/globals.css",
-            "apps/site/src/components/RegistryHub.astro",
-            "apps/site/src/pages/guides/index.astro",
-            "apps/site/src/lib/city.ts"
+            "apps/site/src/styles/brisk.css"
           ],
           "role": "primary",
           "take": "Neo-editorial primitives; content card; prose styles (apps/site/src/styles/brisk.css)."
@@ -4326,11 +2940,7 @@
         {
           "repo": "web-design",
           "paths": [
-            "styles.css",
-            "websites/brev-theme/src/input.css",
-            "websites/restaurant-theme/src/input.css",
-            "websites/demo-site/src/styles/global.css",
-            "websites/mysore-yoga/styles.css"
+            "styles.css"
           ],
           "role": "secondary",
           "take": "Glass, spotlight and double-bezel card kit."
@@ -4338,23 +2948,12 @@
         {
           "repo": "dd",
           "paths": [
-            "index.html:84,90-99 (DD Talks, Special Exhibitions, DD Focus, Magazine, Newsroom sections; the file is minified into about 140 very long lines)",
-            "exhibitors.html:427-499 (renderCards)",
-            "exhibitors.html:58-65 (.card-transition)",
-            "index.html:84 (10 speakers, mobile list + desktop 3-up track)"
+            "index.html:84,90-99",
+            "exhibitors.html:427-499",
+            "index.html:84"
           ],
           "role": "reference",
           "take": "Media card with kicker, listing card, person card."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/site/src/pages/index.astro",
-            "apps/site/src/layouts/Base.astro"
-          ],
-          "role": "reference",
-          "take": "Remaining editorial pieces."
         }
       ],
       "best_of_breed_reason": "planet-group's brisk.css is the most coherent static kit (14 of its modules live in one stylesheet); web-design adds surface effects. P2: valuable for content sites, not for apps.",
@@ -4405,8 +3004,7 @@
         {
           "repo": "web-dashboard",
           "paths": [
-            "dashboard/app.js",
-            "dashboard/styles.css"
+            "dashboard/app.js"
           ],
           "role": "primary",
           "take": "trapFocus with focusTraps stack and fallback returnTo list, setModalOpen, promise dialogs; actionToast undo 12s (dashboard/app.js)."
@@ -4414,8 +3012,7 @@
         {
           "repo": "expenseflow",
           "paths": [
-            "webapp/index.html:120-127",
-            "webapp/index.html:204-209"
+            "webapp/index.html:120-127"
           ],
           "role": "reference",
           "take": "Toast pill."
@@ -4423,24 +3020,10 @@
         {
           "repo": "planet-group",
           "paths": [
-            "apps/site/src/styles/brisk.css",
-            "apps/site/src/layouts/Base.astro",
-            "apps/dashboard/src/app/globals.css",
-            "apps/dashboard/src/components/cms/ItemModal.tsx"
+            "apps/site/src/styles/brisk.css"
           ],
           "role": "reference",
           "take": "CSS modal shell."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "app.js",
-            "styles.css",
-            "dashboard.html",
-            "websites/mysore-yoga/app.js"
-          ],
-          "role": "reference",
-          "take": "Modal overlay in app.js."
         }
       ],
       "best_of_breed_reason": "web-dashboard's implementation is the only vanilla one that handles stacked traps, fallback focus targets and promise-returning confirmations (read app.js lines 690 to 830); the others are simple show/hide.",
@@ -4483,11 +3066,7 @@
         {
           "repo": "web-dashboard",
           "paths": [
-            "dashboard/styles.css",
-            "dashboard/app.js",
-            "dashboard/login.html",
-            "dashboard/login.js",
-            "dashboard/index.html"
+            "dashboard/styles.css"
           ],
           "role": "primary",
           "take": "Button system with busy state; password field and inline validation; segmented controls and sub-tabs (dashboard/styles.css)."
@@ -4504,52 +3083,11 @@
           "repo": "expenseflow",
           "paths": [
             "dashboard/index.html:125-137",
-            "dashboard/index.html:231-237",
-            "dashboard/index.html:297-311",
-            "dashboard/index.html:378-389",
-            "dashboard/index.html:1386-1400",
             "dashboard/index.html:224-230",
-            "dashboard/index.html:322-330",
-            "webapp/index.html:60-96",
-            "dashboard/index.html:331-344",
-            "dashboard/index.html:880-887"
+            "dashboard/index.html:331-344"
           ],
           "role": "secondary",
           "take": "Async label-swap buttons, field wrapper, toggle."
-        },
-        {
-          "repo": "web-design",
-          "paths": [
-            "websites/prettyumakeovers/assets/css/style.css",
-            "websites/mysore-yoga/styles.css",
-            "websites/brev-theme/src/input.css",
-            "websites/HOR/assets/theme.css",
-            "index.html"
-          ],
-          "role": "reference",
-          "take": "Button, badge and filter pill set."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "index.html:84-99 (a.inline-flex.bg-[#1E1E1E] x15)",
-            "styles.css:148 (hover/active utilities)",
-            "exhibitors.html:222-239 (.hall-tab, .role-filter)",
-            "exhibitors.html:653-684",
-            "exhibitors.html:196-218 (#btnViewCards, #btnViewTable, #btnViewMaps)",
-            "exhibitors.html:687-715"
-          ],
-          "role": "reference",
-          "take": "CTA button, pill tabs with counts, view toggle."
-        },
-        {
-          "repo": "planet-group",
-          "paths": [
-            "apps/dashboard/src/app/globals.css",
-            "apps/dashboard/src/components/TopBar.tsx"
-          ],
-          "role": "reference",
-          "take": "Button, chip, input, table, tabs, log in admin CSS."
         }
       ],
       "best_of_breed_reason": "web-dashboard's buttons separate busy from disabled and its forms have inline validation UX; content-machine's stylesheet is the most complete CSS-only set. This is the CSS twin of ui-button, ui-form-field and ui-navigation-tabs.",
@@ -4600,9 +3138,7 @@
         {
           "repo": "web-dashboard",
           "paths": [
-            "dashboard/styles.css",
-            "dashboard/app.js",
-            "dashboard/index.html"
+            "dashboard/styles.css"
           ],
           "role": "primary",
           "take": "Dense table with pinned columns, density, column chooser, bulk bar; stat tiles; chips; honest states."
@@ -4611,20 +3147,8 @@
           "repo": "expenseflow",
           "paths": [
             "dashboard/index.html:213-254",
-            "dashboard/index.html:757-777",
-            "dashboard/index.html:1148-1204",
             "dashboard/index.html:562-617",
-            "dashboard/index.html:1154-1169",
-            "dashboard/index.html:179-211",
-            "dashboard/index.html:312-318",
-            "dashboard/index.html:712-755",
-            "dashboard/index.html:256-267",
-            "bot/handlers/status_handler.py:11-24",
-            "dashboard/index.html:158-166",
-            "dashboard/index.html:269",
-            "dashboard/index.html:539-542",
-            "dashboard/index.html:641",
-            "dashboard/index.html:776"
+            "dashboard/index.html:179-211"
           ],
           "role": "secondary",
           "take": "Table with toolbar; CSS-only table-to-card collapse under 600px; KPI cards; status chips; state messages."
@@ -4632,26 +3156,10 @@
         {
           "repo": "content-machine",
           "paths": [
-            "dashboard/src/styles/components.css",
-            "dashboard/src/styles/pages.css"
+            "dashboard/src/styles/components.css"
           ],
           "role": "reference",
           "take": "Tables that collapse to cards."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "exhibitors.html:258-277",
-            "exhibitors.html:501-545 (renderTable)",
-            "exhibitors.html:130-148 (#statTotalExhibitors, #statHallsCount, #statSponsorsCount, #statFilteredCount)",
-            "exhibitors.html:368-396 (getHallBadgeClass, getRoleBadge)",
-            "exhibitors.html:308-321 (#noResultsState)",
-            "index.html:84,92,99 (animate-pulse bg-gray-100 blocks)",
-            "index.html:100-105 (<style> @keyframes shimmer, shimmer overlays)",
-            "styles.css:148"
-          ],
-          "role": "reference",
-          "take": "Dark table, counter strip, badge pills, empty state, shimmer."
         }
       ],
       "best_of_breed_reason": "web-dashboard's table has the broadest feature set but a known 1440px sticky-clip defect; expenseflow's CSS-only collapse is the simplest reliable mobile pattern. Combine and fix.",
@@ -4714,12 +3222,7 @@
           "repo": "web-design",
           "paths": [
             "websites/prettyumakeovers/assets/js/main.js",
-            "websites/prettyumakeovers/contact.html",
-            "websites/prettyumakeovers/assets/css/style.css",
-            "websites/mysore-yoga/shala-matchmaker.html",
-            "websites/mysore-yoga/admin/admin.js",
-            "websites/mysore-yoga/admin/index.html",
-            "websites/mysore-yoga/contact.html"
+            "websites/mysore-yoga/shala-matchmaker.html"
           ],
           "role": "secondary",
           "take": "Quote form with WhatsApp dispatch; dual-mode lead capture and static admin CRM."
@@ -4727,21 +3230,10 @@
         {
           "repo": "expenseflow",
           "paths": [
-            "webapp/index.html",
-            "bot/handlers/webapp_handler.py",
-            "bot/handlers/submit_handler.py"
+            "webapp/index.html"
           ],
           "role": "reference",
           "take": "Single-column mini-app form kit; intake with photo follow-up."
-        },
-        {
-          "repo": "dd",
-          "paths": [
-            "index.html:122 (form in 'STAY UPDATED')",
-            "app.js:299-317"
-          ],
-          "role": "reference",
-          "take": "Counter-example: fake success message."
         }
       ],
       "best_of_breed_reason": "No variant is rated above 3 in maturity; planet-group's suite is the only one backed by a real endpoint (see public-intake-endpoint). P2.",
@@ -4785,11 +3277,7 @@
         {
           "repo": "web-design",
           "paths": [
-            "websites/restaurant-theme/js/animations.js",
-            "websites/restaurant-theme/js/navigation.js",
-            "websites/demo-site/src/pages/index.astro",
-            "websites/brev-theme/js/animations.js",
-            "app.js"
+            "websites/restaurant-theme/js/animations.js"
           ],
           "role": "primary",
           "take": "Motion rig (survey reuse 5, maturity 3)."
@@ -4836,15 +3324,7 @@
           "paths": [
             "lib/core/widgets/glass_card.dart",
             "lib/core/widgets/gradient_background.dart",
-            "lib/features/settings/presentation/settings_screen.dart",
-            "lib/features/contacts/presentation/contact_detail_screen.dart",
-            "lib/core/widgets/tier_badge.dart",
-            "lib/features/communication/presentation/channel_picker_sheet.dart",
-            "lib/features/contacts/presentation/contacts_screen.dart",
-            "lib/features/lists/presentation/lists_screen.dart",
-            "lib/features/search/presentation/search_screen.dart",
-            "lib/features/lists/presentation/list_detail_screen.dart",
-            "lib/features/dashboard/presentation/dashboard_screen.dart"
+            "lib/features/settings/presentation/settings_screen.dart"
           ],
           "role": "primary",
           "take": "Widgets in lib/core/widgets and feature presentation folders; all maturity 1 to 3 and untested (no test directory)."
@@ -4902,17 +3382,8 @@
           "repo": "rolo",
           "paths": [
             "lib/main.dart",
-            "lib/app/theme/app_theme.dart",
             "lib/features/contacts/presentation/contact_detail_screen.dart",
-            "lib/features/contacts/presentation/contact_form_screen.dart",
-            "lib/features/settings/presentation/connected_accounts_screen.dart",
-            "lib/features/communication/presentation/channel_picker_sheet.dart",
-            "lib/features/lists/presentation/rule_editor_sheet.dart",
-            "lib/features/lists/presentation/list_member_picker_sheet.dart",
-            "lib/features/dashboard/presentation/dashboard_screen.dart",
-            "lib/features/scanner/presentation/scan_review_screen.dart",
-            "lib/features/settings/presentation/settings_screen.dart",
-            "lib/core/providers/providers.dart"
+            "lib/features/communication/presentation/channel_picker_sheet.dart"
           ],
           "role": "primary",
           "take": "Snackbar via riverpod and connectivity; bottom sheet with handle and draggable; form screens."
@@ -4964,8 +3435,7 @@
         {
           "repo": "edubuddy",
           "paths": [
-            "src/components/charts/index.tsx",
-            "src/components/charts/palette.ts"
+            "src/components/charts/index.tsx"
           ],
           "role": "primary",
           "take": "Hand-built accessible SVG chart kit (survey maturity 3)."
@@ -4973,8 +3443,7 @@
         {
           "repo": "clinicos",
           "paths": [
-            "frontend/src/pages/patient/PatientApp.jsx",
-            "frontend/src/pages/superadmin/SuperAdminDashboard.jsx"
+            "frontend/src/pages/patient/PatientApp.jsx"
           ],
           "role": "reference",
           "take": "Ring and score bar."
@@ -4982,19 +3451,10 @@
         {
           "repo": "mrko",
           "paths": [
-            "agency-os/src/components/research/ResearchPanel.tsx",
-            "agency-os/src/app/(viewer)/p/[token]/page.tsx"
+            "agency-os/src/components/research/ResearchPanel.tsx"
           ],
           "role": "reference",
           "take": "Score ring and badge SVG."
-        },
-        {
-          "repo": "evntx",
-          "paths": [
-            "packages/ui/package.json"
-          ],
-          "role": "reference",
-          "take": "evntx uses recharts; the charts kit should avoid a heavyweight dependency for simple charts."
         }
       ],
       "best_of_breed_reason": "edubuddy is the only chart kit designed for accessibility (table twin); rings from clinicos and mrko are small. Pair with the dataviz guidance in the design cluster for palettes.",
@@ -5077,9 +3537,7 @@
         {
           "repo": "tcktng",
           "paths": [
-            "src/components/CookieNotice.tsx",
-            "src/lib/consent.ts",
-            "scripts/test-consent.ts"
+            "src/components/CookieNotice.tsx"
           ],
           "role": "primary",
           "take": "Cookie notice with essential-only option (survey maturity 4)."
@@ -5087,8 +3545,7 @@
         {
           "repo": "vep",
           "paths": [
-            "apps/web/src/app/student/page.tsx",
-            "apps/web/src/app/parent/page.tsx"
+            "apps/web/src/app/student/page.tsx"
           ],
           "role": "secondary",
           "take": "Per-purpose switches with guardian read-only mode."
@@ -5129,26 +3586,20 @@
       "summary": "Calendar displays: month grid with day detail drawer, weekly timetable grid with add-slot form, with keyboard grid navigation.",
       "sources": [
         {
-          "repo": "mrko",
-          "paths": [
-            "agency-os/src/app/(dashboard)/dashboard/calendar/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/calendar/plan/page.tsx",
-            "agency-os/src/app/(dashboard)/dashboard/calendar/preview/page.tsx"
-          ],
-          "role": "secondary",
-          "take": "Month grid with day detail."
-        },
-        {
           "repo": "cohost",
           "paths": [
-            "components/calendar/CalendarView.tsx",
-            "components/calendar/BookingDrawer.tsx",
-            "components/calendar/NewBookingModal.tsx",
-            "components/calendar/BlockDatesButton.tsx",
-            "components/calendar/GapAlerts.tsx"
+            "components/calendar/CalendarView.tsx"
           ],
           "role": "primary",
           "take": "Month grid with booking drawer (survey maturity 3, effort L, booking domain)."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/app/(dashboard)/dashboard/calendar/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "Month grid with day detail."
         },
         {
           "repo": "vep",
