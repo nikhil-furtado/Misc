@@ -1,4 +1,4 @@
-# app-shell-desktop-mobile  (72 modules in 21 repos)
+# app-shell-desktop-mobile  (73 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -504,7 +504,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: AppBottomNav({currentIndex, onTap}), AppShell({child}), appRouter ShellRoute
 - external: go_router ^14.8.1, phosphor_flutter ^2.1.0
 - parameterise: Drive items from a config list (icon, label, route, optional centre action) instead of 5 hard-coded entries; use InkWell/NavigationBar semantics and tooltips; theme colours for light mode; add responsive rail/sidebar variant for tablet/desktop; centre-action icon/label should match its meaning.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Tabs consistent on all main screens (a stated invariant). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Tabs consistent on all main screens (a stated invariant). No tests (repo has no test/ dir).
 
 ## tcktng / site-header-nav  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Sticky site header with desktop nav and mobile menu
@@ -631,6 +631,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: lucide-react ^1.31.0, next ^16.3.1
 - parameterise: Rebuild on a Radix/Headless popover with focus management; add sign-out, profile and tenant (campus) switcher; keep the no-JS form-post pattern for the demo-role switcher.
 - evidence: Works in the live run (role switch to Class Teacher re-scoped the page, screenshot exp-05). Escape does not close it (aria-expanded stays true), the first Tab stop is the invisible full-viewport 'Close' button, no role=menu or arrow-key navigation.
+
+## mrko / next-pwa-setup  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: next-pwa installable app setup
+- paths: agency-os/next.config.js, agency-os/public/manifest.json, agency-os/public/sw.js, agency-os/public/workbox-cb477421.js, agency-os/public/icons
+- summary: next-pwa wrapper with NetworkFirst caching of every http(s) request (cache agency-os-cache, 200 entries, 24 h), manifest with theme color #6366f1, committed generated service worker.
+- interface: withPWA(nextConfig); manifest.json.
+- external: next-pwa@5.6.0
+- parameterise: Exclude /api/**, do not commit generated workers, fix icons and theme.
+- evidence: Cache-all regex also caches authenticated API GETs; generated files committed.
 
 ## vep / expo-mobile-scaffold  [platform]  reuse=2 maturity=1 coupling=low effort=S
 - name: Expo mobile chat scaffold

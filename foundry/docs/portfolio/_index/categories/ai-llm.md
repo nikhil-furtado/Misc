@@ -1,4 +1,4 @@
-# ai-llm  (55 modules in 15 repos)
+# ai-llm  (58 modules in 16 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -317,6 +317,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Persist state in DB or Redis and have the gateway read it; switch names; fail-closed default for restart.
 - evidence: test_cascade.py kill-switch cases; runbook documents the procedure
 
+## mrko / llm-json-call-with-mock-fallback  [platform]  reuse=5 maturity=2 coupling=low effort=S
+- name: LLM JSON call with parse and deterministic mock fallback (pattern, 6 copies)
+- paths: agency-os/src/app/api/ai/generate/route.ts, agency-os/src/app/api/outbound/proposal/route.ts, agency-os/src/app/api/inbound/scan/route.ts, agency-os/src/app/api/inbound/cold-email/route.ts, agency-os/src/app/api/proposals/research/route.ts, agency-os/src/lib/portfolio-ingest.ts
+- summary: Repeated fetch to Blackbox chat/completions, fence-strip or regex JSON extraction, JSON.parse without schema validation, and mock content when the key is missing or the call fails; no cost, retry or eval controls.
+- interface: No shared function exists; each route builds prompt, fetches, parses and falls back.
+- external: BLACKBOX_API_KEY, fetch
+- parameterise: One callLlmJson(schema,prompt) with provider/model from env, zod validation, timeout, retry, token and cost accounting, per-user quota, caching.
+- evidence: Idea is reusable, implementation is six divergent copies; two of the routes using it are unauthenticated.
+
 ## assetbot / gathos-async-image-job-client  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: Gathos image-generation client (submit job, poll, typed errors)
 - paths: gathos.py
@@ -451,6 +460,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL (declared; no Langfuse client is implemented)
 - parameterise: Implement a real Langfuse sink; wire quota enforcement to ai_usage; schedule pruneGenerations.
 - evidence: No dedicated test.
+
+## mrko / ai-marketing-copy-generator  [platform]  reuse=3 maturity=2 coupling=medium effort=S
+- name: AI Studio marketing copy generator
+- paths: agency-os/src/app/api/ai/generate/route.ts, agency-os/src/app/(dashboard)/dashboard/creative/page.tsx
+- summary: Authenticated POST that generates captions or ad copy from contentType, platform, tone, client, industry, topic and agency name; returns a generic failure string with HTTP 200 on error.
+- interface: POST /api/ai/generate {contentType,platform,tone,clientName,industry,topic,agencyName} -> {result}.
+- external: BLACKBOX_API_KEY
+- parameterise: Brand voice profile, platform spec table, proper error status.
+- evidence: Read in full; outputs not persisted or moderated.
+
+## mrko / ai-sales-drafting  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: AI cold-email, proposal draft, research summary and lead enrichment
+- paths: agency-os/src/app/api/inbound/cold-email/route.ts, agency-os/src/app/api/outbound/proposal/route.ts, agency-os/src/app/api/proposals/research/route.ts, agency-os/src/app/api/outbound/enrich/route.ts
+- summary: LLM routes producing outreach sequences, proposal drafts with a mock fallback, research summaries from portfolio projects and enriched leads; two are unauthenticated.
+- interface: POST /api/inbound/cold-email, /api/outbound/proposal, /api/proposals/research, /api/outbound/enrich.
+- external: BLACKBOX_API_KEY, pg
+- parameterise: Service catalogue and pricing from settings, tone, sender identity, auth, quota.
+- evidence: proposals/research selects tags and status='published' that the DDL lacks; service catalogue hard-coded in the UI.
 
 ## stridez / ai-sigv4-bedrock-client  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Dependency-free AWS SigV4 signer and Bedrock event-stream client

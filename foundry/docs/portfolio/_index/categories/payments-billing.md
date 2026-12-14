@@ -1,4 +1,4 @@
-# payments-billing  (37 modules in 12 repos)
+# payments-billing  (38 modules in 13 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -289,6 +289,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: stdlib fractions, TypeScript BigInt
 - parameterise: Extract the integer-minor-units + floor-rounding + parity-test pattern for any billing or ledger module; drop betting specifics.
 - evidence: 35 + 11 tests including a PRD worked example; never connected to real money, advice disabled.
+
+## mrko / invoice-numbering-and-gst-billing  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Invoice numbering, INR formatting and GST line math
+- paths: agency-os/src/lib/utils.ts, agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx, agency-os/src/app/(dashboard)/dashboard/invoices/[id]/preview/page.tsx, agency-os/src/lib/emailTemplates.ts
+- summary: nextInvoiceNumber (max-parse+1, INV-0001), formatCurrency en-IN, GST 0.18 hard-coded, invoice status flow and email template; no payment gateway exists.
+- interface: nextInvoiceNumber(invoices, offset), formatCurrency, invoiceEmailHtml.
+- external: 
+- parameterise: Tax rate(s) and currency from settings, numbering series per year, per-line tax, rounding, gateway integration.
+- evidence: tax_rate means 18 in one schema and 0.18 elsewhere; numbering not concurrency-safe; invoices generated from contracts exist only locally.
 
 ## clinicos / billing-rules-presets  [platform]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Per-tenant billing rules

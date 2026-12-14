@@ -1,4 +1,4 @@
-# admin-console  (50 modules in 16 repos)
+# admin-console  (52 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -155,6 +155,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Content only.
 - evidence: Types file documents authoring rules ('name buttons exactly as on screen').
 
+## mrko / agency-settings-singleton  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Single-row settings table and settings API
+- paths: agency-os/src/app/api/portfolio/settings/route.ts, agency-os/src/app/(dashboard)/dashboard/portfolio/settings/page.tsx, agency-os/src/lib/portfolio-schema.sql
+- summary: agency_settings with CHECK (id = 1) holding webhook url and secret and branding; owner GET/PUT.
+- interface: GET/PUT /api/portfolio/settings.
+- external: pg
+- parameterise: Column set, encrypt secrets, per-tenant key if multi-tenant.
+- evidence: Secret stored plaintext; duplicated by hard-coded agencyProfile in the Zustand store.
+
 ## picasso / permission-matrix-and-member-ui  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: Permission matrix, member table and credential shelf
 - paths: src/components/settings/permission-matrix.tsx, src/components/settings/member-table.tsx, src/components/settings/credential-shelf.tsx, src/components/settings/custody-model.tsx
@@ -253,6 +262,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Nav items, plan table, row actions; replace window.confirm with a dialog.
 - evidence: In use by the platform operator; audit items UI-desktop-29 (own-row Remove admin enabled but refused), RV-dashboard-analytics-D8 (/admin/revenue overflows 17px at 390px).
+
+## mrko / module-visibility-toggles  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Agency-wide module on/off toggles
+- paths: agency-os/src/components/layout/Sidebar.tsx, agency-os/src/app/(dashboard)/dashboard/settings/page.tsx, agency-os/src/lib/store.ts
+- summary: enabledModules map filtered in the Sidebar with enabledModules[key] ?? true and toggled in Settings ModulesSection.
+- interface: Store enabledModules: Record<string, boolean>.
+- external: zustand
+- parameterise: Central module registry (key, label, icon, route); server-side enforcement.
+- evidence: Works as navigation hiding only; per-browser persistence; no tests.
 
 ## picasso / ops-admin-surfaces  [platform]  reuse=3 maturity=3 coupling=high effort=L
 - name: Operations and settings admin pages

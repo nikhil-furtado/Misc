@@ -1,4 +1,4 @@
-# ui-component  (302 modules in 21 repos)
+# ui-component  (303 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -1260,7 +1260,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: SectionHeader({title}); AppTypography.sectionHeader
 - external: 
 - parameterise: One SectionHeader widget with optional trailing action and Semantics(header: true); fix tertiary-text contrast; sentence-case alternative for localisation.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 
 ## rolo / settings-row-kit  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Settings / list row family
@@ -1269,7 +1269,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _DataActionRow({icon,title,subtitle,onTap}); _ToggleRow({title,subtitle,value,onChanged}); _AccountRow({icon,name,status,isConnected,onConnect}); _InfoRow({icon,label,value,onTap}); _ColorDot({color,isActive,onTap})
 - external: phosphor_flutter
 - parameterise: Promote to public SettingsGroup + SettingsTile (leading, title, subtitle, trailing: caret/switch/status/button, destructive tone); 48 dp targets; semantics; dividers from theme.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 
 ## tcktng / dialog-sheet-pattern  [experience]  reuse=5 maturity=3 coupling=low effort=M
 - name: Bottom-sheet / modal dialog pattern
@@ -1676,6 +1676,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Label, href and hide-targets.
 - evidence: Landing-page e2e in apps/club/e2e/landing-page.spec.ts.
 
+## mrko / toast-notification-store  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Toast notification store and Toaster
+- paths: agency-os/src/lib/toast-store.ts, agency-os/src/components/ui/Toaster.tsx
+- summary: zustand toast queue with success/error/info/warning and a useToast hook rendered by Toaster.
+- interface: useToastStore, useToast(), ToastType.
+- external: zustand, framer-motion
+- parameterise: Duration, position, max visible.
+- evidence: Used across pages; no tests.
+
 ## nitksaa / ui-radix-wrappers-switch-progress-tabs-tooltip-popover  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Radix wrappers: Switch, Progress, Tooltip, Popover, Separator (Tabs and Select unused)
 - paths: src/components/ui/misc.tsx, src/components/ui/select.tsx
@@ -1845,7 +1854,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: GlassCard({child, padding, margin, borderRadius, onTap, backgroundColor, borderColor, enableBlur=true, blurSigma, width, height})
 - external: dart:ui
 - parameterise: Default enableBlur to false (list rows pay a BackdropFilter each); add InkWell ripple, focus and Semantics(button) when onTap is set; read colours from a ThemeExtension; add variants (flat, elevated, tinted/accent, outlined).
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Used in 10 files (26 call sites). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Used in 10 files (26 call sites). No tests (repo has no test/ dir).
 
 ## rolo / status-badge-pill  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Tinted status badge / pill
@@ -1854,7 +1863,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: TierBadge({tier, compact}); _StatusChip({label, color}); _ChannelChip({icon, label, color, disabled, onTap})
 - external: 
 - parameterise: Unify into Badge(label, tone: neutral/accent/success/warning/danger/info, size, icon) with contrast-checked foreground per tone (gold/green fail 4.5:1 on light surfaces).
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Three divergent implementations. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Three divergent implementations. No tests (repo has no test/ dir).
 
 ## rolo / offline-sync-status-ui  [experience]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Offline/sync status UI
@@ -1863,7 +1872,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: isOnlineProvider, pendingSyncCountProvider, lastSyncTimeProvider; _formatTimeAgo(DateTime)
 - external: connectivity_plus, flutter_riverpod
 - parameterise: SyncStatusBadge(state, pending, lastSyncedAt) + global banner variant; locale-aware relative time via intl; tap to retry.
-- evidence: Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No tests (repo has no test/ dir).
 
 ## stridez / ui-table-primitive  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Accessible table primitive
@@ -2079,7 +2088,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: showModalBottomSheet wrappers: ChannelPickerSheet.show, RuleEditorSheet.show, ListMemberPickerSheet.show, InteractionLogDialog, _showMoreActions, _NotificationsSheet, _AddAccountSheet
 - external: 
 - parameterise: AppSheet.show(context, title, trailing, child, size: auto/half/full, frosted) handling handle, safe area, keyboard inset, scroll controller, dismiss rules; use theme bottomSheetTheme for radius and colour.
-- evidence: Used in 7 flows. No automated tests exist for this unit (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).
+- evidence: Used in 7 flows. No tests (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).
 
 ## rolo / empty-state  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Empty state block
@@ -2088,7 +2097,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: (none; inline)
 - external: phosphor_flutter
 - parameterise: EmptyState(icon, title, message, action) with optional illustration; also LoadingState (skeleton) and ErrorState(retry) siblings.
-- evidence: 4 copies. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: 4 copies. No tests (repo has no test/ dir).
 
 ## rolo / snackbar-feedback-system  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Global toast and connectivity feedback
@@ -2097,7 +2106,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: rootScaffoldMessengerKey; ref.listen<bool>(isOnlineProvider)
 - external: flutter_riverpod, connectivity_plus ^7.0.0
 - parameterise: Toast service with typed levels (success/info/warning/error), dedupe/replace, optional action, contrast-safe tokens, icon not emoji, Semantics live region; message catalogue for localisation.
-- evidence: Works on device. No automated tests exist for this unit (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).
+- evidence: Works on device. No tests (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).
 
 ## rolo / destructive-confirm-dialog  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Destructive confirmation dialog
@@ -2106,7 +2115,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: (none; inline showDialog<bool>)
 - external: 
 - parameterise: confirmDestructive(context, title, message, confirmLabel) returning bool, optionally with undo snackbar; consistent copy; focus on Cancel.
-- evidence: 3 copies. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: 3 copies. No tests (repo has no test/ dir).
 
 ## vep / button-kit  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Buttons: LinkButton (gradient, accent) and Button (ink/ghost/danger, busy)
@@ -2304,7 +2313,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: HealthRing({score, child, size=46, strokeWidth=2.5, showBackground=true}); AppColors.healthColor(int)
 - external: 
 - parameterise: Rename to ProgressRing; pass a colour/band resolver instead of hard-wired health bands; add an implicit animation to the sweep and a Semantics label ('Health 72 of 100').
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Repaint guarded by score/stroke. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Repaint guarded by score/stroke. No tests (repo has no test/ dir).
 
 ## tcktng / location-scope-picker  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: City / location scope picker
@@ -2439,7 +2448,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _TabButton({label, isActive, onTap}); _LogicToggle({value, onChanged})
 - external: 
 - parameterise: One SegmentedPill<T>(options, value, onChanged, size); animated thumb; Semantics(selected, role tab/radio); theme-aware colours.
-- evidence: Used on lists and rule editor. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used on lists and rule editor. No tests (repo has no test/ dir).
 
 ## rolo / entity-list-row-card  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Entity list row (avatar ring + title/subtitle + meta + badge)
@@ -2448,7 +2457,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _ContactRow({id,name,role,healthScore,tier,platforms}); _MemberRow({name,role,health,tier,id}); _SuggestionRow({id,name,reason,healthScore}); search result card
 - external: phosphor_flutter, flutter_animate
 - parameterise: Generic EntityRow(leading, title, subtitle, trailing[], onTap) with slots; non-blurred default; Dismissible/swipe actions; image avatar via cached_network_image fallback to initials.
-- evidence: Used on 4 screens. No automated tests exist for this unit (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.
+- evidence: Used on 4 screens. No tests (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.
 
 ## rolo / ai-snapshot-card  [experience]  reuse=4 maturity=2 coupling=low effort=S
 - name: AI-generated content card (labelled, markdown)
@@ -2457,7 +2466,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: inline in _InsightsTabContent
 - external: flutter_markdown ^0.7.7+1 (check upstream maintenance status before reuse)
 - parameterise: AiContentCard(markdown, generatedAt, onRegenerate, model label, feedback buttons); stale-badge; copy action; semantic label 'AI generated'.
-- evidence: Used in Insights tab. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in Insights tab. No tests (repo has no test/ dir).
 
 ## tcktng / notification-bell-dropdown  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Notification bell dropdown
@@ -2601,7 +2610,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: GradientBackground({child})
 - external: 
 - parameterise: Pull gradient stops from tokens; make it optional/page-level via the theme rather than wrapper-per-screen; support accent-tinted halo variant.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 
 ## rolo / action-channel-picker  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Action/channel chooser sheet
@@ -2610,7 +2619,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ChannelPickerSheet({contact, commService}).show(); CommunicationService.allChannels / getAvailableChannels(contact)
 - external: phosphor_flutter
 - parameterise: Make it a generic ActionPicker(items[{id,label,icon,color,enabled,reason}]); show why an item is unavailable; Semantics and larger targets.
-- evidence: Used from contact detail. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used from contact detail. No tests (repo has no test/ dir).
 
 ## rolo / scan-frame-overlay  [experience]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Camera scan frame, controls and QR overlay
@@ -2619,7 +2628,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ScannerScreen, QrScannerScreen, _ScanOverlayPainter
 - external: camera ^0.11.0+2, mobile_scanner ^7.2.0, image_picker
 - parameterise: Separate pure UI overlay from camera plumbing; aspect ratio and copy as parameters; haptic on detect; permission-denied state.
-- evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used. No tests (repo has no test/ dir).
 
 ## rolo / interaction-timeline-tile  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Activity/timeline tile
@@ -2628,7 +2637,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _InteractionTile({type, date, summary, icon})
 - external: phosphor_flutter, flutter_animate
 - parameterise: TimelineTile with connector line, grouped by day, locale date formatting, expandable body.
-- evidence: Used in Interactions tab. No automated tests exist for this unit (repo has no test/ dir). Dates are raw ISO strings.
+- evidence: Used in Interactions tab. No tests (repo has no test/ dir). Dates are raw ISO strings.
 
 ## vep / campus-scene-illustration  [experience]  reuse=2 maturity=3 coupling=high effort=S
 - name: Token-driven inline SVG illustration (campus scene, ruled paper)
@@ -2682,7 +2691,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: (none; inline)
 - external: cached_network_image (declared, unused)
 - parameterise: Create Avatar(name, imageUrl, size, ringScore?, tone) with safe initials (Unicode-aware, max 2), deterministic background tint from name hash, image fallback, Semantics label.
-- evidence: Pattern appears in 6 files. No automated tests exist for this unit (repo has no test/ dir). Crash-prone.
+- evidence: Pattern appears in 6 files. No tests (repo has no test/ dir). Crash-prone.
 
 ## dd / step-carousel-counter  [experience]  reuse=4 maturity=1 coupling=low effort=M
 - name: Step carousel with n/N counter and arrow buttons (desktop translate, mobile swipe)

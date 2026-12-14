@@ -1,4 +1,4 @@
-# documents-pdf-export  (32 modules in 13 repos)
+# documents-pdf-export  (34 modules in 14 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -190,6 +190,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Read colours from tokens instead of the hand-copied C constant.
 - evidence: tests/pages/share.test.ts
+
+## mrko / shareable-proposal-links-with-tracking  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Public share links for documents with open tracking and accept/decline
+- paths: agency-os/src/app/api/proposals/share/route.ts, agency-os/src/app/api/p/[token]/respond/route.ts, agency-os/src/app/api/track/open/[token]/route.ts, agency-os/src/app/(viewer)/p/[token]/page.tsx, agency-os/src/app/(viewer)/p/[token]/respond-buttons.tsx
+- summary: Server-side JSON snapshot in proposal_shares keyed by a base64url(12 bytes) token; public server-rendered viewer; accepted/declined response with timestamp; tracking pixel; table created lazily.
+- interface: POST /api/proposals/share {proposalId,payload}; GET ?proposalId/proposalIds; /p/[token]; POST /api/p/[token]/respond {response}; GET /api/track/open/[token].
+- external: pg, nodemailer, table proposal_shares
+- parameterise: Document type, expiry, branding from settings, view-log table, noindex, rate limit.
+- evidence: Only reliable cross-device sharing path in the repo; pixel token vs proposal_id may mismatch; respond route has no rate limit.
+
+## mrko / print-and-pdf-documents  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Printable document previews with client-side PDF export
+- paths: agency-os/src/app/(dashboard)/dashboard/proposals/[id]/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/contracts/[id]/preview/page.tsx, agency-os/src/app/(dashboard)/dashboard/invoices/[id]/preview/page.tsx, agency-os/src/styles/globals.css
+- summary: A4 portrait/landscape preview pages exported per child element with html2canvas (scale 2) and jsPDF (JPEG 0.95), plus @media print utilities.
+- interface: Preview pages with export button; print CSS classes in globals.css.
+- external: jspdf@4.2.1, html2canvas@1.4.1
+- parameterise: Page size and margins, pagination, server-side PDF (headless Chromium).
+- evidence: Raster output, client only; viewer variants of contract/invoice previews read the local store.
 
 ## vep / pdf-letterhead-documents  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: PDF letterhead sheet: receipts, certificates, QR passport

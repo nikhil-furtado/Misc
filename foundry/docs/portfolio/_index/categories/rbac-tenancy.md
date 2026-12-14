@@ -1,4 +1,4 @@
-# rbac-tenancy  (32 modules in 17 repos)
+# rbac-tenancy  (34 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -289,3 +289,21 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: sqlalchemy
 - parameterise: Role enum + permission map; generic assignment table (resource_id, user_id); a single scoped_query(user, Model) helper; per-resource visibility flags.
 - evidence: Documented in architecture/user_roles.md and gemini.md invariant 8; drifts from code; no tests.
+
+## mrko / rbac-access-levels-and-modules  [platform]  reuse=4 maturity=1 coupling=medium effort=M
+- name: Access levels and per-module permission model (unenforced)
+- paths: agency-os/src/types/index.ts, agency-os/src/app/(dashboard)/dashboard/settings/page.tsx, agency-os/src/lib/store.ts
+- summary: AccessLevel owner/senior_manager/manager/specialist/viewer, AppModule list, ACCESS_LEVEL_DEFAULTS, TeamMemberPermissions {access_level, modules[], can_edit}, settings UI and crm_team_permissions table; nothing enforces it.
+- interface: Types AccessLevel, AppModule, TeamMemberPermissions; store setTeamAccessLevel, updateTeamPermissions.
+- external: zustand
+- parameterise: Module list and level names; add a server-side can(user,module,action) used by routes and navigation.
+- evidence: Grep confirms only the settings page and store reference it; no server enforcement.
+
+## mrko / collection-visibility-gate  [platform]  reuse=2 maturity=2 coupling=medium effort=S
+- name: Collection visibility with password gate
+- paths: agency-os/src/app/api/portfolio/collections/[id]/route.ts, agency-os/src/app/api/portfolio/collections/[id]/verify-password/route.ts, agency-os/src/app/(public)/portfolio/collections/[slug]/page.tsx
+- summary: public/private/password visibility with bcrypt password; verify route compares; the detail GET returns the project list before any password check.
+- interface: POST /api/portfolio/collections/[id]/verify-password; needs_password flag in GET.
+- external: bcryptjs
+- parameterise: Signed short-lived cookie after success and server-side enforcement on reads; rate limit.
+- evidence: Gate is UI-only; no rate limit; bcrypt cost 10 on create vs 12 on update.

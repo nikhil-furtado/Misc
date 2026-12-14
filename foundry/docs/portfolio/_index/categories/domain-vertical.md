@@ -1,4 +1,4 @@
-# domain-vertical  (119 modules in 22 repos)
+# domain-vertical  (124 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -767,6 +767,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: India-specific content; the calculator chrome is reusable.
 - evidence: founder-resources.spec.ts (7 tools, 390px no horizontal scroll).
 
+## mrko / sales-pipeline-lifecycle  [platform]  reuse=3 maturity=2 coupling=high effort=L
+- name: Client lifecycle: proposal to contract to invoice with activity log
+- paths: agency-os/src/lib/store.ts, agency-os/src/types/index.ts, agency-os/src/app/(dashboard)/dashboard/clients, agency-os/src/app/(dashboard)/dashboard/proposals, agency-os/src/app/(dashboard)/dashboard/contracts, agency-os/src/app/(dashboard)/dashboard/deliverables, agency-os/src/app/(dashboard)/dashboard/activity
+- summary: Stage and status enums for clients, proposals, contracts, deliverables and invoices with store actions convertProposalToContract, generateInvoiceFromContract and addActivity.
+- interface: Store actions and types in store.ts and types/index.ts.
+- external: zustand
+- parameterise: Stage names, status enums, document templates; move to server transactions.
+- evidence: Derived writes are local-only and overwritten on sync; enums duplicated in types and UI.
+
+## mrko / lead-intent-scoring  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Intent-signal catalogue and hot/warm lead scoring
+- paths: agency-os/src/types/index.ts, agency-os/src/app/(dashboard)/dashboard/leads/page.tsx, agency-os/src/app/api/inbound/scan/route.ts, agency-os/src/app/api/intent-webhook/route.ts
+- summary: 16 weighted intent-signal types, hot >= 50 and warm >= 20 thresholds; ingestion is an LLM that fabricates signals plus a log-only unauthenticated webhook stub.
+- interface: Intent signal types and weights; POST /api/inbound/scan; POST /api/intent-webhook.
+- external: BLACKBOX_API_KEY
+- parameterise: Signal catalogue and weights from config; real signed ingestion.
+- evidence: Scoring idea reusable; ingestion is not real.
+
+## mrko / kb-knowledge-base  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Knowledge base articles with link unfurl
+- paths: agency-os/src/app/(dashboard)/dashboard/knowledge, agency-os/src/lib/kb-seed.ts, agency-os/src/app/api/kb/fetch-link/route.ts
+- summary: Article list/detail, crm_kb_articles persistence and a 1,016-line agency handbook seed.
+- interface: Knowledge pages; dbInsertKBArticle/Update/Delete.
+- external: pg
+- parameterise: Remove seed, add FTS and markdown rendering.
+- evidence: Seed content is agency-specific; no FTS.
+
 ## picasso / local-deterministic-renderer  [platform]  reuse=2 maturity=3 coupling=high effort=L
 - name: Keyless in-process deterministic renderer adapter
 - paths: src/lib/adapters/local-render/
@@ -983,6 +1010,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Rename entities (matter, event, expert); configurable status workflow and milestone stages; court list as data.
 - evidence: Core app of the repo, used in local dev; no tests.
 
+## mrko / hiring-and-onboarding  [platform]  reuse=2 maturity=2 coupling=high effort=L
+- name: Hiring pipeline and employee and client onboarding records
+- paths: agency-os/src/app/(dashboard)/dashboard/team/hire/page.tsx, agency-os/src/app/(dashboard)/dashboard/team/onboarding/page.tsx, agency-os/src/app/(dashboard)/dashboard/clients/[id]/onboarding/page.tsx, agency-os/src/app/api/public/careers/route.ts, agency-os/src/app/api/public/onboard/route.ts
+- summary: Hiring applications, employee onboarding with PAN, Aadhaar and bank details, and client onboarding; PII sits in plaintext columns and in browser storage.
+- interface: Team hire/onboarding pages; dbInsertHiringApplication, dbInsertEmployeeOnboarding, dbInsertClientOnboarding.
+- external: pg
+- parameterise: Field sets by country, encrypt PII, remove from browser store.
+- evidence: Hiring location JSONB insert bug; India-specific fields.
+
 ## planet-group / network-registry-and-expansion-blueprint  [platform]  reuse=2 maturity=2 coupling=high effort=S
 - name: Sibling-portal registry, 26-city expansion blueprint and waitlist voting
 - paths: cities/_network/network.json, cities/_network/expansion-blueprint.json, apps/dashboard/src/components/ExpansionClient.tsx, apps/dashboard/src/app/expansion/page.tsx, apps/dashboard/src/app/api/network/fleet/route.ts, apps/site/src/layouts/Base.astro (network switcher, waitlist)
@@ -1063,6 +1099,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: SUREPASS_API_KEY, services: Surepass, services.ecourts.gov.in
 - parameterise: Only useful for Indian court products; generalise as an 'ID lookup provider' plugin of external-source-sync-engine.
 - evidence: No keys, no recorded successful run; no tests.
+
+## mrko / client-portal-lite  [platform]  reuse=2 maturity=1 coupling=high effort=M
+- name: Client portal login and dashboard (local-store lookup)
+- paths: agency-os/src/app/(client-portal)
+- summary: Email lookup in the local persisted store then redirect to /client/dashboard?cid=<id>; no server authentication.
+- interface: /client/login, /client/dashboard?cid=.
+- external: zustand
+- parameterise: Replace with magic-link or password auth and server-side data scoping.
+- evidence: Works only on the agency device; client id is a query parameter.
 
 ## vep / explainer-svg-diagrams  [experience]  reuse=1 maturity=2 coupling=high effort=S
 - name: Hand-written explainer SVG diagrams for tutor answers

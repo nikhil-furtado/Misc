@@ -820,6 +820,8 @@
 | 15 | database-data | legalflow | sqlalchemy-session-kit | Env-driven engine: DATABASE_URL default sqlite:///./legal_flow.db, check_same_thread=False only for SQLite, SessionLocal(autocomm… |
 | 15 | dev-process-agents | legalflow | project-constitution-doc | Single source of truth for an agent-built project: overview and roles, JSON schemas for every entity, numbered architectural inva… |
 | 15 | dev-process-agents | legalflow | phased-plan-findings-progress-logs | Three-file working memory: task_plan.md has five phases (Blueprint, Link, Architect, Stylize, Trigger) with [x]/[ ]/[/] markers; … |
+| 15 | database-data | mrko | pg-pool-and-transactions | Singleton Pool from DATABASE_URL (max 20, idle 30 s, connect timeout 5 s, TLS without verification in production), portfolioQuery… |
+| 15 | messaging-notifications | mrko | smtp-mailer-and-email-templates | Cached nodemailer transport (Gmail shorthand or custom SMTP), from-address helper, proposal/outreach/invoice HTML builders and a … |
 | 15 | observability-security | nitksaa | sentry-and-security-headers | Sentry initialised only when SENTRY_DSN is set (traces 0.1, sendDefaultPii false, nodejs and edge, onRequestError); next.config.t… |
 | 15 | devops-deploy | nitksaa | docker-railway-deploy-kit | 3-stage node:22-bookworm-slim image (deps, builder, runner; npm prune --omit=dev; non-root uid 1001; HEALTHCHECK curl /robots.txt… |
 | 15 | testing-qa | picasso | quality-gate-runner | Runs 15 deterministic and 8 neural gate keys over a candidate. The runner re-stamps blocking from one definition, and any throw o… |
@@ -1105,6 +1107,17 @@
 | 12 | content-seo-marketing | isw | legal-document-templates | Prose layout for Terms/Privacy/Refunds/Contact with a small in-house markdown renderer; the site rule is that legal pages never i… |
 | 12 | admin-console | isw | in-app-staff-guide | A /guide route whose content is plain typed data (GuideGroup, GuideSection with summary, tour, tasks, tips, careful), screenshots… |
 | 12 | domain-vertical | isw | offline-first-scanner-ui | Camera scanner for door staff: IndexedDB queue and roster download, service-worker offline shell, haptic patterns via navigator.v… |
+| 12 | auth-identity | mrko | api-key-auth | pk_ + 32 random bytes hex, SHA-256 hash stored with 10-char prefix, scope read<write<admin, revoked_at, async last_used_at; raw k… |
+| 12 | documents-pdf-export | mrko | shareable-proposal-links-with-tracking | Server-side JSON snapshot in proposal_shares keyed by a base64url(12 bytes) token; public server-rendered viewer; accepted/declin… |
+| 12 | scraping-ingestion | mrko | portfolio-ingest-pipeline | ingestUrl fetches HTML metadata, builds a ScreenshotOne thumbnail, asks the LLM for title, description, project type, service typ… |
+| 12 | search-filtering | mrko | postgres-fts-project-listing | Generated search_vector tsvector with GIN index; list routes filter by status, type, tag, search (plainto_tsquery english) and pa… |
+| 12 | search-filtering | mrko | tag-taxonomy-manager | Tag CRUD, merge and featured toggles with transactional syncProjectTags maintaining usage_count and project_tags. |
+| 12 | content-seo-marketing | mrko | seo-sitemap-robots-og | Next metadata routes generating sitemap from the database, robots and per-project OG image via next/og. |
+| 12 | admin-console | mrko | agency-settings-singleton | agency_settings with CHECK (id = 1) holding webhook url and secret and branding; owner GET/PUT. |
+| 12 | documents-pdf-export | mrko | print-and-pdf-documents | A4 portrait/landscape preview pages exported per child element with html2canvas (scale 2) and jsPDF (JPEG 0.95), plus @media prin… |
+| 12 | analytics-reporting | mrko | csv-json-export-utils | downloadCSV(filename, headers, rows) and downloadJSON(filename, data) via Blob and anchor. |
+| 12 | ui-component | mrko | toast-notification-store | zustand toast queue with success/error/info/warning and a useToast hook rendered by Toaster. |
+| 12 | design-tokens-theme | mrko | theme-toggle-hook | useTheme toggles the dark class on html and persists agencyos-theme; CSS variables for glass and surface colours; brand colour ov… |
 | 12 | messaging-notifications | nitksaa | bulk-send-guardrails | assertBulkSendDomain forces mail from a strict subdomain of a root domain; bulkSendPreflight (pure) orders checks bulk_disabled, … |
 | 12 | third-party-integrations | nitksaa | ses-sns-webhook-ingest | Pure SNS signature verifier (canonical string per message type, cert URL must be https sns.<region>.amazonaws.com .pem, RSA-SHA1/… |
 | 12 | testing-qa | nitksaa | ai-eval-gates-harness | Golden sets (field extraction 100 items F1 >= 0.90, merge pairs 200 pairs precision >= 0.95 with a recall guard, draft copy 50 it… |

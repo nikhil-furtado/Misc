@@ -1,4 +1,4 @@
-# auth-identity  (56 modules in 22 repos)
+# auth-identity  (59 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -335,6 +335,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Swap the routes served to the phone; keep remoteCrypto.ts as is. GOTCHAS: replay protection needs a seen-nonce store sized to the +/-5 min window; the LAN server must stay a separate listener from the loopback door.
 - evidence: TESTS: tests/runtime/remote.test.ts, remote-hardening.test.ts, control-phone.test.ts.
 
+## mrko / api-key-auth  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Scoped API keys (hashed, revocable) with v1 REST guard
+- paths: agency-os/src/lib/api-key-auth.ts, agency-os/src/app/api/portfolio/api-keys/route.ts, agency-os/src/app/api/portfolio/api-keys/[id]/route.ts, agency-os/src/app/api/v1/portfolio, agency-os/src/app/(dashboard)/dashboard/portfolio/api-keys/page.tsx
+- summary: pk_ + 32 random bytes hex, SHA-256 hash stored with 10-char prefix, scope read<write<admin, revoked_at, async last_used_at; raw key shown once; Bearer validation helper and CORS headers.
+- interface: generateApiKey() -> {raw,hash,prefix}; validateApiKey(req, 'read'/'write'/'admin') -> {ok,scope}/{ok:false,status,error}; corsHeaders().
+- external: pg, node crypto, table api_keys
+- parameterise: Key prefix, table name, scope list, CORS origin allowlist instead of *, per-key rate limit and expiry.
+- evidence: Read in full (57 lines); used by 5 v1 routes; no tests.
+
 ## vep / named-operator-admin-keys  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Named operator admin keys with break-glass shared key
 - paths: apps/api/src/modules/identity/service.ts, apps/api/src/app.ts, apps/api/test/admin-auth.test.ts
@@ -379,6 +388,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: SECRET_KEY (render.yaml uses JWT_SECRET), python-jose[cryptography]
 - parameterise: Fail-fast on missing/default secret; configurable algorithm and TTL; access+refresh pair; swap lib to PyJWT; cookie or header transport.
 - evidence: Exercised in local dev only; no tests.
+
+## mrko / nextauth-credentials-owner-employee  [platform]  reuse=5 maturity=2 coupling=medium effort=M
+- name: NextAuth v5 credentials login (env owner + DB employees)
+- paths: agency-os/src/auth.ts, agency-os/src/lib/auth.ts, agency-os/src/middleware.ts, agency-os/src/app/api/auth/[...nextauth]/route.ts, agency-os/src/app/login/page.tsx, agency-os/src/app/providers.tsx
+- summary: Credentials provider with JWT sessions; owner comes from ADMIN_* env, employees from portfolio_users with bcrypt; role and id copied into token and session; middleware redirects /dashboard and /api/notion to /login with callbackUrl.
+- interface: src/auth.ts exports handlers, auth, signIn, signOut; session.user.role and id; middleware matcher ["/dashboard/:path*","/api/notion/:path*"].
+- external: next-auth@5.0.0-beta.31, bcryptjs, pg, NEXTAUTH_SECRET, NEXTAUTH_URL, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME, DATABASE_URL
+- parameterise: Hash the owner password; add next-auth type augmentation; make role list and user table configurable; protect /api/* by default with a public-route allowlist; add login rate limit and constant-time compare.
+- evidence: In daily use by the owner (code read, not executed); no tests; plain === owner password compare, no lockout, role never revalidated, matcher leaves most /api routes open.
 
 ## content-machine / cm-auth-signin-gate  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: Shared-password sign-in gate
@@ -433,6 +451,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: TELEGRAM_BOT_TOKEN, python stdlib hmac/hashlib/urllib.parse, Telegram WebApp JS (telegram-web-app.js, missing)
 - parameterise: Settings object for the bot token; max auth_date age; provisioning policy (invite-only vs auto-create with default role); remove or hard-gate the dev bypass behind an explicit ENV=dev; configurable role claim.
 - evidence: Bot token verified for the bot (progress.md 2026-05-14); local dev 'fully functional' per progress.md; no automated tests; no production evidence.
+
+## mrko / owner-managed-user-accounts  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Owner-managed employee accounts and invite join
+- paths: agency-os/src/app/api/portfolio/employees/route.ts, agency-os/src/app/(dashboard)/dashboard/portfolio/employees/page.tsx, agency-os/src/app/api/auth/join/route.ts, agency-os/src/app/api/auth/verify-invite/route.ts, agency-os/src/app/(public)/join/page.tsx
+- summary: Owner-only CRUD of portfolio_users with bcrypt hashes; invite-code gated self-join page; the join route writes to the wrong table and non-existent columns.
+- interface: GET/POST/PATCH/DELETE /api/portfolio/employees (owner); POST /api/auth/verify-invite; POST /api/auth/join.
+- external: bcryptjs, pg, INVITE_CODE
+- parameterise: User table, roles, password policy, email-based invites instead of a shared code, password reset.
+- evidence: employees route works against portfolio_users; auth/join broken by code reading (not executed).
 
 ## planet-group / shared-password-admin-auth  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Shared-password admin login with HMAC session cookie and edge middleware gate

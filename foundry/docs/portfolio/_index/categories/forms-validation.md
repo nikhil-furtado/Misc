@@ -1,4 +1,4 @@
-# forms-validation  (67 modules in 21 repos)
+# forms-validation  (68 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -522,7 +522,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ContactFormScreen({contactId}); _buildTextField({label, controller, hint, validator, keyboardType})
 - external: flutter_riverpod, drift (Value)
 - parameterise: Extract AppTextField(label, ...) + FormScaffold(saving, onSave, onDelete) with validators library (required, email, phone, url, date), field focus chain, dirty-state guard, snackbar on error.
-- evidence: Used for new/edit. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used for new/edit. No tests (repo has no test/ dir).
 
 ## clinicos / phone-normalization-validators  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Phone normalisation and validation
@@ -542,6 +542,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: useEnterAdvance(refs) hook and <BigField/> input; strip simulated verification.
 - evidence: Code read; targets in gemini.md: check-in under 60 seconds.
 
+## mrko / public-intake-forms  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Public intake forms: careers, client onboarding, shoot requests
+- paths: agency-os/src/app/api/public/careers/route.ts, agency-os/src/app/api/public/onboard/route.ts, agency-os/src/app/api/public/shoots/route.ts, agency-os/src/app/(public)/careers/page.tsx, agency-os/src/app/(public)/onboard/[id]/page.tsx, agency-os/src/app/(public)/shoots/request/page.tsx
+- summary: Unauthenticated POST endpoints and pages persisting submissions; onboard creates its table lazily and stores social credentials in plaintext; no validation library, rate limit or spam control.
+- interface: POST /api/public/{careers,onboard,shoots}.
+- external: pg
+- parameterise: Schema-driven fields with server validation, honeypot or captcha, rate limiting, encryption of sensitive fields, file upload.
+- evidence: Read; hiring location JSONB gets a raw string; PAN/Aadhaar/bank fields elsewhere are plaintext.
+
 ## planet-group / content-editor-modal  [experience]  reuse=3 maturity=2 coupling=high effort=M
 - name: Content editor modal (fields, FAQ builder, media picker, markdown preview)
 - paths: apps/dashboard/src/components/cms/ItemModal.tsx
@@ -558,7 +567,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: InteractionLogDialog({contactId})
 - external: flutter_riverpod
 - parameterise: QuickCaptureSheet(options, notePlaceholder, onSave) with validation, date/time picker, optimistic insert + toast.
-- evidence: Used. No automated tests exist for this unit (repo has no test/ dir). No validation or success feedback; saves empty notes.
+- evidence: Used. No tests (repo has no test/ dir). No validation or success feedback; saves empty notes.
 
 ## web-design / dual-mode-lead-capture-crm  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Dual-mode lead capture and static admin CRM
@@ -594,7 +603,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ScanReviewScreen({imagePath, scannedContact}); _buildFieldRow({label, controller, icon, confidence})
 - external: image_picker ^1.1.2
 - parameterise: Accept fields[{key,label,icon,value,confidence}] from the extractor; show 'low confidence, please check' text; side-by-side source image; diff vs existing record.
-- evidence: Used in scan flow. No automated tests exist for this unit (repo has no test/ dir). Confidence is fake.
+- evidence: Used in scan flow. No tests (repo has no test/ dir). Confidence is fake.
 
 ## edubuddy / config-driven-compliance-schema  [platform]  reuse=3 maturity=1 coupling=medium effort=L
 - name: Versioned compliance rule schemas with fix-naming export errors

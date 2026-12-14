@@ -1,4 +1,4 @@
-# messaging-notifications  (56 modules in 22 repos)
+# messaging-notifications  (58 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -199,6 +199,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: agency time zone setting
 - parameterise: Section content; send day and hour (SEND_AT).
 - evidence: About 20 smoke titles mention digest.
+
+## mrko / smtp-mailer-and-email-templates  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: SMTP mailer and branded HTML email templates
+- paths: agency-os/src/lib/mailer.ts, agency-os/src/lib/emailTemplates.ts, agency-os/src/app/api/email/send/route.ts
+- summary: Cached nodemailer transport (Gmail shorthand or custom SMTP), from-address helper, proposal/outreach/invoice HTML builders and a send route that currently has no auth.
+- interface: getTransport(), fromAddress(), proposalEmailHtml(), outreachEmailHtml(), invoiceEmailHtml(), buildOutreachBody(); POST /api/email/send.
+- external: nodemailer@7.0.13, SMTP_USER, SMTP_PASS, SMTP_HOST, SMTP_PORT, SMTP_FROM, NEXT_PUBLIC_APP_URL
+- parameterise: Brand and colours from settings, escape all interpolations, provider abstraction (SES/Resend), plain-text part, auth and rate limit.
+- evidence: Used for proposal, outreach and invoice sends; templates do not HTML-escape input; send route is an open relay.
 
 ## tcktng / email-sms-whatsapp-senders  [platform]  reuse=5 maturity=3 coupling=low effort=M
 - name: Email (Resend), SMS (Twilio) and WhatsApp (Meta Cloud) senders with stub fallbacks
@@ -461,6 +470,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Useful only for sales-heavy apps; keep as optional module.
 - evidence: Dev provider only; the launch check adds an Exotel callback-token rule. No dedicated spec confirmed.
 
+## mrko / whatsapp-aisensy-sender  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: AiSensy WhatsApp campaign sender
+- paths: agency-os/src/app/api/outbound/whatsapp/route.ts
+- summary: Authenticated route that calls the AiSensy campaign API with template params and returns a configured:false mock when the key is missing.
+- interface: POST /api/outbound/whatsapp.
+- external: fetch, AISENSY_API_KEY
+- parameterise: Provider adapter (Twilio/Meta Cloud), template ids from settings, opt-in tracking.
+- evidence: Read in full; the calling UI sends the dashboard preview URL instead of the public share link.
+
 ## planet-group / newsletter-compiler  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Weekly newsletter HTML/text compiler with sponsor slot
 - paths: tools/newsletter.mjs, apps/dashboard/src/app/api/cities/[id]/newsletter/route.ts, apps/dashboard/src/components/cms/MonetizationTab.tsx, cities/<id>/newsletters/*
@@ -504,4 +522,4 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _NotificationsSheet, _NotificationTile({icon, color, title, subtitle, time})
 - external: phosphor_flutter
 - parameterise: NotificationList(items[], onTap, onMarkRead) with unread dot, grouping by day, empty state.
-- evidence: Static content only. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Static content only. No tests (repo has no test/ dir).

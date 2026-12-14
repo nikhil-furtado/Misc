@@ -1,4 +1,4 @@
-# layout-page-template  (106 modules in 22 repos)
+# layout-page-template  (107 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -630,7 +630,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ContactDetailScreen({contactId}); _QuickActionButton; _SliverTabHeaderDelegate; _OverviewTabContent; _InteractionsTabContent; _InsightsTabContent
 - external: flutter_markdown ^0.7.7+1, url_launcher ^6.3.1, flutter_animate
 - parameterise: Extract ProfileScaffold(header, actions, tabs[]) taking slots; fix nested scrolling (NestedScrollView) and light-mode colours; 'title at company' guard when either part is empty (currently renders ' at ').
-- evidence: Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No tests (repo has no test/ dir).
 
 ## vep / grouped-rail-console-shell  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Grouped sidebar rail that collapses to a horizontal chip strip
@@ -684,7 +684,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: SettingsScreen; _showEditProfileDialog; _showBackendUrlDialog
 - external: file_picker ^10.3.10, image_picker ^1.1.2, share_plus ^12.0.1
 - parameterise: Split into declarative sections of SettingsTile; move actions to controllers; confirm destructive actions; persist theme; account/profile/billing slots for other apps.
-- evidence: Used; 916-line file mixing UI and side-effects. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used; 916-line file mixing UI and side-effects. No tests (repo has no test/ dir).
 
 ## clinicos / settings-vertical-tabs-template  [experience]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Settings page with vertical tab navigation
@@ -766,6 +766,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: qrcode
 - parameterise: Token verification and page copy.
 - evidence: Only the badge page was read in depth; others share the layout by convention.
+
+## mrko / app-shell-sidebar-header-cmdk  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Dashboard shell with sidebar, header command palette and quick actions
+- paths: agency-os/src/components/layout/AppShell.tsx, agency-os/src/components/layout/Sidebar.tsx, agency-os/src/components/layout/Header.tsx, agency-os/src/components/layout/QuickActions.tsx, agency-os/src/app/(dashboard)/layout.tsx
+- summary: Layout with module-aware sidebar, cmd-K palette over pages and entities, derived notifications (overdue invoices, follow-ups) and a keyboard-shortcut FAB.
+- interface: AppShell, Sidebar, Header, QuickActions components.
+- external: lucide-react, framer-motion, zustand
+- parameterise: Navigation registry, searchable-entity providers, notification rules.
+- evidence: Header is 692 lines and bound to the CRM store.
 
 ## picasso / dashboard-overview-template  [experience]  reuse=3 maturity=3 coupling=high effort=M
 - name: Attention / in-flight / trend / changes overview
@@ -900,7 +909,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: DashboardScreen (ConsumerWidget) with private cards
 - external: fl_chart, go_router, flutter_riverpod
 - parameterise: Make a DashboardTemplate(header, kpis[], sections[]) of card slots; remove personal literals; real greeting by locale; empty/loading skeletons.
-- evidence: Main tab; hard-coded owner name/initials and placeholder deltas. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Main tab; hard-coded owner name/initials and placeholder deltas. No tests (repo has no test/ dir).
 
 ## rolo / splash-onboarding-intro  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Splash and welcome/onboarding
@@ -909,7 +918,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: SplashScreen, OnboardingScreen, _ValuePropCard({icon,title,description})
 - external: flutter_animate ^4.5.2, phosphor_flutter
 - parameterise: Take brand (logo widget, name, tagline), value props list and CTA callbacks as parameters; skip artificial 2.5 s delay (wait for init); respect reduced motion; real first-run flag and auth gate.
-- evidence: Splash is live; onboarding is orphaned. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Splash is live; onboarding is orphaned. No tests (repo has no test/ dir).
 
 ## dd / festival-home-page-template  [experience]  reuse=3 maturity=2 coupling=high effort=L
 - name: Event landing page composition (ticker, hero, speakers, content rails, partners, press, social, gallery, footer)
@@ -927,7 +936,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ListsScreen; ListDetailScreen({listId, listName}); _ListCard({id, emoji, name, color, isSmart})
 - external: emoji_picker_flutter (declared, unused)
 - parameterise: Generic CollectionGrid(items, onCreate) and DetailHeaderStats(stats[]); real emoji picker; confirm-delete and rename.
-- evidence: Used. No automated tests exist for this unit (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.
+- evidence: Used. No tests (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.
 
 ## web-design / astro-dark-scroll-site-starter  [experience]  reuse=3 maturity=2 coupling=low effort=M
 - name: Astro dark scroll site starter

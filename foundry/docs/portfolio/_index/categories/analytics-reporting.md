@@ -1,4 +1,4 @@
-# analytics-reporting  (80 modules in 21 repos)
+# analytics-reporting  (83 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -353,6 +353,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: View schema per entity from a registry; CSV column sets as data.
 - evidence: saved-view-digest-authz.spec.ts, finance-today-export.spec.ts.
 
+## mrko / csv-json-export-utils  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: CSV and JSON download helpers
+- paths: agency-os/src/lib/export.ts
+- summary: downloadCSV(filename, headers, rows) and downloadJSON(filename, data) via Blob and anchor.
+- interface: downloadCSV, downloadJSON.
+- external: 
+- parameterise: Quoting policy, BOM for Excel, formula-injection neutralisation.
+- evidence: Small pure browser helpers; no CSV formula-injection guard; no tests.
+
 ## nitksaa / kpi-tiles-guardrail-dashboard  [experience]  reuse=3 maturity=4 coupling=high effort=M
 - name: KPI tiles and guardrail table
 - paths: src/components/dashboard/headline.tsx, src/components/dashboard/guardrails.tsx, src/components/dashboard/queue-health.tsx, src/components/dashboard/deliverability.tsx, src/components/dashboard/spend.tsx, src/components/dashboard/coverage-summary.tsx, src/components/dashboard/switches.tsx, src/components/dashboard/metrics.ts
@@ -405,7 +414,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _StatCard({label, value, icon, subtitle, change, changePositive, onPressed}); _StatGridCard({title, value, trend, icon, color}); _SummaryStat({label, value})
 - external: phosphor_flutter
 - parameterise: Merge into one StatCard with layout variants (compact, tile, strip), loading skeleton, delta with direction icon (not colour only), tabular numerals, tap target; drive from a data model.
-- evidence: Used on dashboard, analytics, list detail; deltas are placeholders. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used on dashboard, analytics, list detail; deltas are placeholders. No tests (repo has no test/ dir).
 
 ## getfit / churn-risk-decision-stumps  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Additive decision-stump churn risk with single-pass index
@@ -614,6 +623,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Declarative KPI definitions (entity, filter, group-by); SQL aggregation; configurable window.
 - evidence: Used in local dev; no tests.
 
+## mrko / page-view-analytics  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Project page-view and search analytics
+- paths: agency-os/src/app/api/portfolio/projects/[id]/view/route.ts, agency-os/src/app/api/portfolio/analytics/route.ts, agency-os/src/app/(dashboard)/dashboard/portfolio/analytics/page.tsx
+- summary: Unauthenticated view logging into project_views and an owner analytics aggregate; insert and select use columns missing from the DDL and search_queries is never written.
+- interface: POST /api/portfolio/projects/[id]/view; GET /api/portfolio/analytics.
+- external: pg
+- parameterise: Dedup window, bot filter, retention, no raw IP storage.
+- evidence: Drift found by cross-reading code and schema (not executed).
+
 ## nitksaa / coverage-contactability-metrics  [platform]  reuse=2 maturity=3 coupling=high effort=M
 - name: Materialised contactability ladder and coverage grid
 - paths: src/lib/coverage/contactability.ts, src/lib/coverage/grid.ts, src/app/(app)/coverage/, src/components/coverage/, tests/unit/coverage/
@@ -630,7 +648,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _NetworkDonutChart({avgScore, stats: Map<String,int>}), _LegendItem({color, label, value})
 - external: fl_chart ^0.70.2
 - parameterise: Take generic series [{label, value, colour}]; remove clamp; add loading/empty states and Semantics summary; make colours come from a chart-series token list.
-- evidence: Used on dashboard. No automated tests exist for this unit (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.
+- evidence: Used on dashboard. No tests (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.
 
 ## rolo / funnel-progress-bars  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Pipeline funnel bars
@@ -639,7 +657,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _PipelineVisualization({stats: Map<String,int>}) with stages list [{label,key,color}]
 - external: flutter_animate ^4.5.2
 - parameterise: Pass stages as data; unique colour per stage from series tokens; shimmer only on load; label + percent for accessibility.
-- evidence: Used on analytics. No automated tests exist for this unit (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.
+- evidence: Used on analytics. No tests (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.
 
 ## isw / cohort-bar-chart  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: Cohort bar chart (recharts)
@@ -649,6 +667,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: recharts ^2.15.0
 - parameterise: Needs a chart theme (series palette, axis, tooltip) before it is reusable.
 - evidence: No shared chart theme, palette or axis components exist.
+
+## mrko / contract-derived-analytics-and-health-score  [platform]  reuse=2 maturity=2 coupling=high effort=M
+- name: Revenue trend and client health score
+- paths: agency-os/src/app/(dashboard)/dashboard/analytics/page.tsx, agency-os/src/app/(dashboard)/dashboard/page.tsx
+- summary: Browser-side revenue trend from contracts and a client health score (>= 70 healthy, >= 40 at risk) plus KPI cards.
+- interface: Page-level computations.
+- external: 
+- parameterise: Score inputs and thresholds; compute in SQL on the server.
+- evidence: Computed from the local store, so not reproducible across devices.
 
 ## rolo / derived-stats-riverpod-providers  [platform]  reuse=2 maturity=2 coupling=high effort=S
 - name: Derived dashboard statistics providers
@@ -666,7 +693,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _HealthTrendChart() (no props)
 - external: fl_chart ^0.70.2
 - parameterise: Accept series, x labels, formatter; add tooltips/touch, multi-series with series tokens, empty/loading, reduced-motion, Semantics summary.
-- evidence: Renders sample data only. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Renders sample data only. No tests (repo has no test/ dir).
 
 ## vep / answer-routing-ladder-chart  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: Horizontal ladder bar chart of routing tiers (L0-L5)

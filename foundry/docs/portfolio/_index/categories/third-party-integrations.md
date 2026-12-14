@@ -1,4 +1,4 @@
-# third-party-integrations  (49 modules in 18 repos)
+# third-party-integrations  (53 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -317,6 +317,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Ledger names, voucher types, threshold, document-number rule; add IRP submission and signed-QR handling separately.
 - evidence: Unit tests exist; payload never submitted to a real IRP.
 
+## mrko / postiz-social-scheduler-client  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Postiz social scheduling proxy, planner UI and webhook
+- paths: agency-os/src/app/api/postiz, agency-os/src/app/api/webhooks/postiz/route.ts, agency-os/src/app/(dashboard)/dashboard/calendar/plan/page.tsx, agency-os/src/app/(dashboard)/dashboard/calendar/page.tsx
+- summary: Proxy routes (test, integrations, posts, schedule) to a user-supplied Postiz URL with raw Authorization header, content planner UI, and an unsigned inbound webhook; credentials live in browser localStorage.
+- interface: POST /api/postiz/{test,integrations,posts,schedule} with url and apiKey; POST /api/webhooks/postiz.
+- external: Postiz REST API, browser localStorage key postiz-config
+- parameterise: Server-side credentials per agency, base-URL allowlist, webhook signature, auth on all routes.
+- evidence: Encodes Postiz quirks (no Bearer prefix, __type required); unauthenticated SSRF-capable proxy; webhook targets a missing crm_deliverables.postiz_id column.
+
+## mrko / notion-sync-adapter  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Notion-backed data layer with env-first runtime config
+- paths: agency-os/src/lib/notion.ts, agency-os/src/lib/notion-config.ts, agency-os/src/lib/data.ts, agency-os/src/app/api/notion
+- summary: Maps Notion databases to clients, team, deliverables and users; config reads env first then a git-ignored .notion-config.json (disabled on serverless); data.ts falls back to mock data.
+- interface: getNotionConfig, isNotionConfigured, saveNotionConfig, clearNotionConfig; getClients, getTeamMembers, getDashboardStats; /api/notion/{setup,sync,test}.
+- external: @notionhq/client@2.3.0, NOTION_API_KEY, NOTION_CLIENTS_DB, NOTION_TEAM_DB, NOTION_DELIVERABLES_DB, NOTION_USERS_DB, VERCEL, AWS_LAMBDA_FUNCTION_NAME
+- parameterise: Property-name mapping config; DB-backed config for serverless.
+- evidence: Notion routes sit under the middleware matcher; .env.example documents NOTION_DATABASE_ID but code reads NOTION_*_DB; second source of truth next to Postgres.
+
 ## legalflow / key-optional-integration-fallbacks  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Graceful degradation when integration keys are absent (skip, lazy import, mock provider)
 - paths: tools/sheets_sync.py (L13-24), tools/sync_engine.py (mock_ecourts_sync L52-85, run_sync L92-100), tools/reminder_engine.py (L18-26), tools/ecourts_sync.py (provider order L219-230), main.py (local uploads/ instead of S3), architecture/case_management.md ('Fallback & Mock Integrations')
@@ -326,6 +344,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Provider registry with is_configured() and mode (live, mock, disabled); startup log or /api/health field listing live integrations; tag mock data in the database (is_mock or source column); refuse mock mode when ENV=production; keep security checks fail-closed.
 - evidence: Pattern is documented in the SOP and visible in four scripts; no automated tests and no evidence the live (non-mock) branches ever ran.
 
+## mrko / outbound-webhook-dispatcher  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: HMAC-signed outbound webhook from settings row
+- paths: agency-os/src/lib/webhook.ts, agency-os/src/app/api/portfolio/settings/route.ts
+- summary: fireWebhook posts {event,data,timestamp} to agency_settings.webhook_url with X-Portfolio-Signature sha256 HMAC; fire-and-forget with no retry or timeout.
+- interface: fireWebhook(event: string, payload: unknown): Promise<void>.
+- external: node crypto, fetch, table agency_settings
+- parameterise: Multiple endpoints, event filter, retry/backoff with delivery log, timeout, SSRF guard, encrypted secret, signed timestamp.
+- evidence: 23-line module read in full; secret stored plaintext; PORTFOLIO_WEBHOOK_SECRET in .env.example is unused.
+
 ## rolo / connected-accounts-screen  [experience]  reuse=4 maturity=2 coupling=high effort=M
 - name: Connected accounts / integrations list
 - paths: lib/features/settings/presentation/connected_accounts_screen.dart, lib/features/settings/presentation/settings_screen.dart
@@ -333,7 +360,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: ConnectedAccountsScreen; _AccountCard({email, provider, status, lastSync}); _AddAccountSheet({onGoogle, onSocial})
 - external: google_sign_in ^7.2.0, url_launcher
 - parameterise: Provider registry (id, name, icon, brand colour, scopes, connect handler) driving both screens; state chips (active, syncing, error, expired) with re-auth CTA; confirm disconnect.
-- evidence: Used for multi-account sync. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used for multi-account sync. No tests (repo has no test/ dir).
 
 ## assetbot / freepik-magnific-api-downloader  [platform]  reuse=2 maturity=3 coupling=medium effort=S
 - name: Freepik / Magnific official-API downloader
@@ -442,3 +469,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: proposed env: AYRSHARE_API_KEY
 - parameterise: Build a provider-agnostic SocialPublisher adapter (post, schedule, analytics) with Ayrshare as first driver
 - evidence: Research only; no code in repo calls any social API
+
+## mrko / ads-and-esign-thin-adapters  [platform]  reuse=2 maturity=1 coupling=low effort=S
+- name: Google Ads, Meta Ads and Zoho Sign thin adapters
+- paths: agency-os/src/app/api/ads/google/route.ts, agency-os/src/app/api/ads/meta/route.ts, agency-os/src/app/api/sign/zoho/route.ts
+- summary: Unauthenticated fetch wrappers pinned to Google Ads v14 and Meta Graph v18.0 with static tokens, plus a Zoho Sign trigger with no UI caller.
+- interface: GET /api/ads/google, GET /api/ads/meta, POST /api/sign/zoho.
+- external: GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CUSTOMER_ID, GOOGLE_ADS_ACCESS_TOKEN, META_APP_ID, META_ACCESS_TOKEN, META_AD_ACCOUNT_ID, ZOHO_SIGN_API_TOKEN
+- parameterise: OAuth refresh flows, current API versions, auth on every route.
+- evidence: Sketch quality; leak error detail; no token refresh.

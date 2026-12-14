@@ -565,6 +565,22 @@
 - Dead references: App.openEditHearingModal is called but never defined; four unused dependencies (boto3, requests, passlib, watchfiles); pin versions.
 - Fail-soft fallbacks are right for outbound integrations (skip, lazy import, mock provider) but must never apply to security checks, and mock data written into real tables needs an is_mock/source tag; surface which integrations are live at startup.
 
+## mrko (platform)
+- Never let the client mint ids that the server later replaces: store ids like c${Date.now()} are inserted without id, Postgres assigns UUIDs, later updates and deletes with the local id fail silently and child rows referencing local ids fail to insert; derived writes (convertProposalToContract, generateInvoiceFromContract) are local-only and overwritten by the next sync (inferred, not executed).
+- node-pg serialises JS arrays as Postgres array literals, not JSON: pass JSON.stringify for every JSONB parameter (dbInsertClient/dbUpdateClient pass raw arrays; hiring location passes a raw string).
+- A hand-rolled SQL splitter silently drops DDL: api/portfolio/migrate split on ;\s*\n and skipped comment-prefixed chunks; simulated, 7 of 19 chunks run. Use a versioned migration runner.
+- Schema and code drifted with no migration discipline: projects.tags, status 'published', user_agent, results_count/created_at and crm_deliverables.postiz_id are used by code but absent in DDL; add a schema-contract check.
+- Default-open middleware is dangerous: matcher covers only /dashboard and /api/notion, leaving 17 routes unauthenticated (open SMTP relay, paid LLM and Apify calls, SSRF proxies); protect /api/* by default and allowlist public routes.
+- UI gates are not access control: collection passwords, client portal login and the RBAC permission UI are client-side only; enforce on the server.
+- Do not embed secrets in returned URLs, localStorage or query strings: ScreenshotOne access key persisted in thumbnail_url, Postiz key in localStorage, Apify token in query, plaintext webhook secret and onboarding PII.
+- One LLM wrapper, not six copies: add schema validation, timeouts, retries, quotas and cost accounting; do not let an LLM invent leads.
+- Keep tax rate and currency in settings: GST 0.18 hard-coded in at least 4 places and tax_rate means 18 in one schema and 0.18 in another.
+- Server-side document snapshots with a random token (proposal_shares) work across devices; previews that read the local store do not, and outreach must send the public link not the dashboard URL.
+- Do not ship fake integrations in the UI: Zoho Books and Metricool cards are setTimeout stubs, intent-webhook only logs, social metrics DAL functions return null.
+- Name drift hurts: Supabase removed but syncFromSupabase and /api/supabase/setup remain, portfolio-db.ts serves everything, Claude prompt constants call Blackbox, NOTION_DATABASE_ID documented vs NOTION_*_DB read.
+- Exercise the join/invite flow: api/auth/join inserts non-existent columns into a different table than login reads and compares INVITE_CODE with !==.
+- Pin external API versions deliberately and implement token refresh: Google Ads v14, Meta Graph v18 and static one-hour access tokens are stale by design.
+
 ## nitksaa (platform)
 - D0 blocker: unanchored .gitignore entries swallowed source (storage/ ignored src/lib/storage/, 7 files never committed, clean checkout failed typecheck with 43 errors). Anchor patterns with a leading slash and run a fresh-clone job first in CI (scripts/check-tracked-tree.mjs).
 - A committed type error passes vitest because vitest does not typecheck; CI must run tsc --noEmit, plus format:check, lint and a production build.

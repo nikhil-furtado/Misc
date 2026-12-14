@@ -1,4 +1,4 @@
-# design-tokens-theme  (105 modules in 20 repos)
+# design-tokens-theme  (106 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -576,7 +576,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: AppColors.* (const Color), AppColors.healthColor(int)/tierColor(int)/tierLabel(int); AppTypography.* (static TextStyle), AppTypography.textTheme; AppDimensions.s2..s80, radius*, avatar*, icon*, buttonHeight, blurSigma
 - external: google_fonts ^6.2.1 (runtime font fetch), Flutter Material
 - parameterise: Move to one JSON token file and generate Dart/CSS/Tailwind; split domain tokens (health, tier, social) out of the core palette; drop baked text colours from body/label styles; add light-mode values as first-class pairs; bundle Inter and Space Grotesk instead of google_fonts runtime fetch; add tabular-numeral variant for stats; add motion and elevation tokens.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.
 
 ## rolo / material3-theme-factory  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Material 3 ThemeData factory with injected accent
@@ -585,7 +585,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: AppTheme.dark(Color primary), AppTheme.light(Color primary) -> ThemeData; consumed by MaterialApp.router(theme, darkTheme, themeMode) in lib/main.dart
 - external: Flutter Material 3
 - parameterise: Replace inline light literals with token pairs; add TabBarTheme, NavigationBarTheme, ListTileTheme, TooltipTheme, page transitions, FilledButton; remove the infinite-width minimumSize default on Elevated/OutlinedButton; surface semantic colours (success/warning/info, brand) through a ThemeExtension so widgets stop reading AppColors directly.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 
 ## clinicos / typography-surface-recipes  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Typography and surface recipes (Inter + Outfit, uppercase micro-labels, dotted canvas, radius/shadow ladder)
@@ -668,6 +668,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Brand-distinctive: ship as an optional skin; the element cannot scroll itself and shadows need a wrapper.
 - evidence: used on every panel, modal and button; documented rules in DESIGN.md and ui README
 
+## mrko / theme-toggle-hook  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Dark-mode and brand-colour theme hook
+- paths: agency-os/src/hooks/useTheme.ts, agency-os/src/styles/globals.css, agency-os/tailwind.config.ts
+- summary: useTheme toggles the dark class on html and persists agencyos-theme; CSS variables for glass and surface colours; brand colour override key agencyos-brand-color.
+- interface: useTheme().
+- external: 
+- parameterise: Storage key, system-preference default, inline no-flash script.
+- evidence: Works with Tailwind darkMode class; no no-flash script (inferred).
+
 ## picasso / type-voices-and-scale  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Three-voice type stack and 11px density scale
 - paths: src/app/layout.tsx, src/app/globals.css
@@ -684,7 +693,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: PhosphorIconsBold.*; AppDimensions.iconSm/iconMd/iconLg/iconXl
 - external: phosphor_flutter ^2.1.0
 - parameterise: Publish an icon map (semantic name to glyph) and weight rules (Bold for nav, Regular for inline, Fill for active); web equivalent via @phosphor-icons.
-- evidence: Consistent across all screens. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Consistent across all screens. No tests (repo has no test/ dir).
 
 ## tcktng / light-theme-generator-layer  [experience]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Generated light-theme layer (colour-literal scanner and CSS generator)
@@ -765,7 +774,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: themeModeProvider (StateProvider<ThemeMode>), accentColorIndexProvider (int), accentColorProvider (Provider<Color>); UI: _ColorDot, _ToggleRow
 - external: flutter_riverpod ^2.6.1
 - parameterise: Persist to storage; add ThemeMode.system as a 3-way control; define the accent palette as data (list of named colours) shared by provider and picker; extract the picker as a reusable settings tile; verify every accent keeps 4.5:1 for text.
-- evidence: Works on device per findings.md ('Theming [Fixed]'). No automated tests exist for this unit (repo has no test/ dir). Resets on every cold start.
+- evidence: Works on device per findings.md ('Theming [Fixed]'). No tests (repo has no test/ dir). Resets on every cold start.
 
 ## dd / fluid-root-font-scaling  [experience]  reuse=3 maturity=3 coupling=low effort=S
 - name: Fluid root font-size via --fluid-font-size (rem scales with viewport)
@@ -864,7 +873,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: Markdown sections: Color System, Glassmorphism Rules, Consistency Rules
 - external: 
 - parameterise: Convert into a DESIGN.md template with token tables generated from the JSON token source and lint rules that enforce each rule.
-- evidence: Authoritative in project memory; drifted from code (see Inconsistencies 4). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Authoritative in project memory; drifted from code (see Inconsistencies 4). No tests (repo has no test/ dir).
 
 ## dd / dd-brand-colour-tokens  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Brand colour token set (rust / charcoal / gold / grey + category kickers)
@@ -900,7 +909,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: AppColors.healthColor(int), tierColor(int), tierLabel(int); HealthScoreCalculator.getHealthLabel(int)
 - external: 
 - parameterise: Generic ScoreScale(bands[{min,color,label}]) token; colour-blind-safe variant with icons/patterns; contrast-checked on both themes.
-- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 
 ## expenseflow / brand-assets-red-network-pattern  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: ExpenseFlow logo and red-on-charcoal network login pattern
@@ -927,7 +936,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: AppColors.linkedin/twitter/instagram/whatsapp/facebook/email; CommunicationService.allChannels[].color
 - external: phosphor_flutter (brand glyphs)
 - parameterise: One BrandPalette keyed by provider id with light/dark foreground variants (X must invert); include icon and display name; used by badges, dots and pickers.
-- evidence: No automated tests exist for this unit (repo has no test/ dir). Duplicated and inconsistent.
+- evidence: No tests (repo has no test/ dir). Duplicated and inconsistent.
 
 ## rolo / motion-presets  [experience]  reuse=3 maturity=1 coupling=low effort=S
 - name: Motion presets (entrance, stagger, shimmer)
@@ -936,7 +945,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: (none; inline .animate().fade().slideY(...) chains)
 - external: flutter_animate ^4.5.2
 - parameterise: Define duration tokens (fast 150-200, base 300, slow 600-800), easing tokens, and extension methods (fadeInUp, staggered(index)); honour MediaQuery.disableAnimations.
-- evidence: Used in 6 files. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used in 6 files. No tests (repo has no test/ dir).
 
 ## edubuddy / tokens-message-tier-classes  [experience]  reuse=2 maturity=1 coupling=medium effort=S
 - name: Message priority tier classes (emergency/transactional/actionable/informational)

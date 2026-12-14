@@ -1,4 +1,4 @@
-# content-seo-marketing  (89 modules in 17 repos)
+# content-seo-marketing  (92 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -542,6 +542,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Legal text per project (needs counsel review).
 - evidence: legal-pages.spec.ts in apps/club/e2e.
 
+## mrko / seo-sitemap-robots-og  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: DB-driven sitemap, robots and OG image
+- paths: agency-os/src/app/robots.ts, agency-os/src/app/sitemap.ts, agency-os/src/app/(public)/portfolio/[slug]/opengraph-image.tsx
+- summary: Next metadata routes generating sitemap from the database, robots and per-project OG image via next/og.
+- interface: default exports of robots.ts, sitemap.ts, opengraph-image.tsx.
+- external: next/og, pg, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_BASE_URL
+- parameterise: Base URL, entity list, revalidate interval, OG brand template.
+- evidence: Uses two base-URL env names; sitemap depends on the drifting schema.
+
 ## nitksaa / metadata-title-template-noindex  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Metadata title template and noindex robots
 - paths: src/app/layout.tsx, src/app/robots.ts
@@ -677,6 +686,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Question/score config, result bands and CTA as props.
 - evidence: Present both embedded and as a dedicated page; read in slices.
 
+## mrko / prospect-audit-engine  [platform]  reuse=3 maturity=3 coupling=medium effort=L
+- name: Prospect website, PageSpeed and social audit with scoring
+- paths: agency-os/src/app/api/research/website/route.ts, agency-os/src/app/api/research/pagespeed/route.ts, agency-os/src/app/api/research/social/route.ts, agency-os/src/lib/research.ts, agency-os/src/components/research/ResearchPanel.tsx
+- summary: Server fetch with 15 s timeout extracts SEO/UX/tech signals and sitemap/robots presence, scores issues from 100 with severity penalties; pure helpers compute engagement benchmarks, CWV ratings, presence matrix, opportunities and outreach hooks.
+- interface: POST/GET /api/research/{website,pagespeed,social}; research.ts exports engagementBenchmark, computeSocialInsight, rateCwv, buildPresenceMatrix, buildOpportunities, buildResearchNarrative, buildOutreachHooks.
+- external: cheerio@1.2.0, PAGESPEED_API_KEY
+- parameterise: Industry benchmarks, scoring weights, narrative templates, SSRF guard and auth.
+- evidence: 448-line route and 424-line pure lib; routes are unauthenticated and SSRF-capable; no tests.
+
 ## picasso / landing-page-sections  [experience]  reuse=3 maturity=3 coupling=high effort=L
 - name: Landing page sections (paper, ink, client chapters)
 - paths: src/app/(marketing)/page.tsx, src/app/(marketing)/_sections/hero.tsx, src/app/(marketing)/_sections/chapters.tsx, src/app/(marketing)/_sections/gallery.tsx, src/app/(marketing)/_sections/product-bento.tsx, src/app/(marketing)/_sections/refusals.tsx, src/app/(marketing)/_sections/section.tsx, src/app/(marketing)/_data/frames.ts, src/app/(marketing)/_data/signature.ts
@@ -784,6 +802,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Move entries to a data file; add RSS or dismissible dot in nav.
 - evidence: Audit UI-desktop-28 (stale) and REV-dashboard-analytics-honesty-14 (overclaims).
+
+## mrko / portfolio-cms-and-v1-rest-api  [platform]  reuse=3 maturity=2 coupling=medium effort=L
+- name: Portfolio CMS with public site and API-key REST v1
+- paths: agency-os/src/app/api/portfolio/projects, agency-os/src/app/api/portfolio/collections, agency-os/src/app/api/v1/portfolio, agency-os/src/app/(public)/portfolio, agency-os/src/app/(dashboard)/dashboard/portfolio, agency-os/src/components/portfolio/PortfolioNav.tsx
+- summary: Projects, collections, tags and public pages with Cache-Control public s-maxage=60 swr=300 and v1 read API behind scoped keys; fires webhooks on events.
+- interface: /api/portfolio/*, /api/v1/portfolio/{projects,projects/[slug],collections,collections/[slug],tags}, public /portfolio pages.
+- external: pg, bcryptjs, slugify, fireWebhook
+- parameterise: Fix the schema first, unify tag model and status vocabulary, generalise project to content type, restrict CORS.
+- evidence: Code/DDL drift: projects.tags, status 'published', portfolio_title naming, user_agent; public detail page swallows the error and shows Not found.
 
 ## planet-group / sponsor-roi-estimator  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Sponsorship ROI / price estimator

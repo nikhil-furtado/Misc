@@ -152,6 +152,14 @@
 - ui libs: Tailwind CSS 3.4 + tailwindcss-animate, Radix UI, class-variance-authority, lucide-react, cmdk, sonner, @tanstack/react-table, react-hook-form + zod, recharts, framer-motion (club)
 - dark mode: None. The preset sets darkMode ['class'] but there are zero dark: utilities, no next-themes and no prefers-color-scheme; dark areas (sidebar, heroes) are fixed navy sections.
 
+## mrko
+- language: TypeScript
+- palette: #0094F0, #6749F6, #CE00FC, #0080D4, #9A25FC, #6366f1, #f0f2f8, #0a0a14
+- fonts: Montserrat
+- theming: CSS variables (--glass-bg, --surface-bg, --text-primary, --text-secondary) plus Tailwind brand-50..900 scale; brand colour override stored under agencyos-brand-color
+- ui libs: tailwindcss 3.4.19, lucide-react 0.577.0, framer-motion 12.35.0, clsx 2.1.1
+- dark mode: Tailwind darkMode class toggled by useTheme (localStorage agencyos-theme) with CSS variable surfaces and glass tokens
+
 ## nitksaa
 - language: TypeScript (strict), UI copy in plain calm English; internal surfaces 13-14px, public surfaces 18px with 44px targets (.public-surface)
 - palette: not examined (design lens belongs to another agent); docs mention --color-warning retuned to about oklch(0.47 0.12 70) for contrast and error red #b92f2e on #f9fafb in public surfaces

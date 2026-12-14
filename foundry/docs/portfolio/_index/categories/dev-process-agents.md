@@ -1,4 +1,4 @@
-# dev-process-agents  (64 modules in 22 repos)
+# dev-process-agents  (65 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -541,6 +541,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env names referenced: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 - parameterise: Ship as a Foundry SOP template plus a checklist that every integration module must have a verification SOP and a matching doctor check. Add a 'Learned' section so self-annealing has a home.
 - evidence: 22-36 lines each, written in Session 7 (Link phase). Not revisited after implementation: pipeline doc says 'Gemini 1.5 Pro', code uses gemini-2.0-flash, verify_gemini.py uses gemini-1.5-flash. The doc'd BullMQ worker and FCM notify are not implemented. Tests: None.
+
+## mrko / claude-code-best-practice-bootstrap  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Claude Code best-practice kit install guide
+- paths: INSTALL.md, .gitignore, .claude/worktrees
+- summary: INSTALL.md steps to install an external best-practice kit (agents, commands, hooks via CLAUDE_PROJECT_DIR hooks.py, skills, settings.json merge with permissions, spinnerVerbs, statusLine, attribution) into ~/.claude/; .claude/ is git-ignored.
+- interface: Manual install steps in INSTALL.md.
+- external: shanraisshan/claude-code-best-practice
+- parameterise: Pin to an upstream commit, make settings merge idempotent.
+- evidence: Only process document in the repo; a stray worktree gitlink is tracked; repo has no CLAUDE.md of its own.
 
 ## rolo / prd-structure-template  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: PRD structure used for Rolodex AI

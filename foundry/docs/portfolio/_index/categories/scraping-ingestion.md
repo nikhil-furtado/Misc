@@ -1,4 +1,4 @@
-# scraping-ingestion  (27 modules in 12 repos)
+# scraping-ingestion  (30 modules in 13 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -91,6 +91,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: none (documents plus an argparse flag)
 - parameterise: Lift the register and letter into a Foundry template; make the gate a shared CLI helper.
 - evidence: Used for five fetches and 76 backfilled days; only an operator attestation is on file, so launch is documented as blocked on written permission.
+
+## mrko / portfolio-ingest-pipeline  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: URL to enriched portfolio project ingest (scrape, screenshot, LLM)
+- paths: agency-os/src/lib/portfolio-ingest.ts, agency-os/src/app/api/portfolio/ingest/route.ts, agency-os/src/app/api/public/og/route.ts
+- summary: ingestUrl fetches HTML metadata, builds a ScreenshotOne thumbnail, asks the LLM for title, description, project type, service type and tags, and flags needs_review without AI; human review before save.
+- interface: ingestUrl(sourceUrl): Promise<EnrichedProject>; POST /api/portfolio/ingest; POST /api/public/og {url}.
+- external: cheerio, SCREENSHOTONE_API_KEY, BLACKBOX_API_KEY
+- parameterise: Type enums, prompt, screenshot provider, object storage for screenshots.
+- evidence: 259-line module; thumbnail URL embeds the API key and is persisted; public/og is unauthenticated; Claude naming leftovers.
 
 ## planet-group / event-scraper-engine  [platform]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Multi-source event ingester: JSON-LD, iCal, RSS, curated recurring, dedupe and prune
@@ -218,6 +227,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Define a Downloader protocol (name, url_patterns, requires_credentials, download() -> DownloadResult(path, title, size, mime), status() for /status); register instances in a list; per-downloader timeout and concurrency limit (semaphore); a progress callback for status-message updates; generate the 'Supported URLs' help text from the registry.
 - evidence: Two working implementations share the signature in production; the routing is plain if/else, not a registry; no tests.
 
+## mrko / apify-run-poll-scraper  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Apify actor run start and poll for business scraping
+- paths: agency-os/src/app/api/outbound/scrape/route.ts
+- summary: POST starts an Apify run for cities/category/limit and returns runId; GET ?runId= polls status and maps results; client polls every 4 s.
+- interface: POST /api/outbound/scrape {cities,category,limit}; GET /api/outbound/scrape?runId=.
+- external: APIFY_API_TOKEN, Apify REST
+- parameterise: Actor id and input mapping, webhook completion instead of polling, auth, server-side quotas.
+- evidence: Unauthenticated (spends Apify credit); token in query string; daily limit enforced only in the browser.
+
 ## rolo / qr-vcard-mecard-parser  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: QR scanner with vCard / MeCard / URL / text classification
 - paths: lib/features/scanner/presentation/qr_scanner_screen.dart
@@ -235,6 +253,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: City profile, adapters, venue alias dictionary, thresholds.
 - evidence: Spec in gemini.md lines 3744-4103; documented result 121 events across 3 cities is unverifiable here; no code or tests.
+
+## mrko / outbound-lead-pipeline  [platform]  reuse=2 maturity=2 coupling=high effort=L
+- name: Browser-driven outbound lead pipeline (scrape, enrich, propose, outreach)
+- paths: agency-os/src/app/(dashboard)/dashboard/leads/outbound-tab.tsx, agency-os/src/app/(dashboard)/dashboard/leads/page.tsx, agency-os/src/app/api/outbound, agency-os/src/app/api/inbound
+- summary: 1,230-line wizard plus autopilot bar, review queue and outreach actions; state in localStorage outbound-leads-v2; nothing runs without an open tab.
+- interface: Leads page Outbound tab; routes under /api/outbound/*.
+- external: APIFY_API_TOKEN, BLACKBOX_API_KEY, SMTP_*, AISENSY_API_KEY
+- parameterise: Verticals, geography, services, pricing, sender; move orchestration to a server job.
+- evidence: Hard-coded service catalogue, cities and categories; only the pipeline shape is reusable.
 
 ## assetbot / envato-browserless-signed-url-download  [platform]  reuse=2 maturity=1 coupling=high effort=M
 - name: Browserless Envato download via internal download.data endpoint (prototype)

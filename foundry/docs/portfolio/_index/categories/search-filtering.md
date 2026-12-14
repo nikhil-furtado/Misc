@@ -1,4 +1,4 @@
-# search-filtering  (28 modules in 17 repos)
+# search-filtering  (30 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -119,6 +119,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Searchable entity registry.
 - evidence: search-access.spec.ts.
 
+## mrko / postgres-fts-project-listing  [platform]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Postgres full-text search listing with filters and pagination
+- paths: agency-os/src/lib/portfolio-schema.sql, agency-os/src/app/api/portfolio/projects/route.ts, agency-os/src/app/api/v1/portfolio/projects/route.ts
+- summary: Generated search_vector tsvector with GIN index; list routes filter by status, type, tag, search (plainto_tsquery english) and paginate with limit clamped 1 to 100.
+- interface: GET /api/portfolio/projects?status&type&search&tag&page&limit; GET /api/v1/portfolio/projects.
+- external: pg
+- parameterise: Weighted fields, language config, filter whitelist, ts_rank, websearch_to_tsquery.
+- evidence: Both routes read; tag filter depends on drifting tag model; no ranking.
+
+## mrko / tag-taxonomy-manager  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Tag manager with merge, featured flag and usage counts
+- paths: agency-os/src/app/api/portfolio/tags, agency-os/src/lib/portfolio-db.ts, agency-os/src/app/(dashboard)/dashboard/portfolio/tags/page.tsx
+- summary: Tag CRUD, merge and featured toggles with transactional syncProjectTags maintaining usage_count and project_tags.
+- interface: /api/portfolio/tags, /tags/[id], /tags/[id]/merge, /tags/[id]/featured; syncProjectTags().
+- external: pg, slugify@1.6.9
+- parameterise: Make taggable entity generic; pick a single tag model.
+- evidence: Join-table model coexists with an incompatible jsonb tags model used by v1 routes.
+
 ## nitksaa / filter-rail-get-form  [experience]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Filter rail as a plain GET form with chips
 - paths: src/components/queue/filter-rail.tsx, src/components/roster/filter-rail.tsx, src/components/merge-review/filter-rail.tsx, src/components/assets/filter-rail.tsx, src/lib/submissions/filters.ts
@@ -153,7 +171,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: RuleEditorSheet.show(context, initialRules) -> SmartRuleGroup?; SmartRuleGroup{logic, rules[]}, SmartRule{field, operator, value}, RuleField/RuleOperator enums
 - external: 
 - parameterise: Make field list and per-field operator/value editors schema-driven (type-aware: text, number, enum, date); nested groups; accessible dropdown labels; unit tests for the engine.
-- evidence: Smart-list feature works end to end (engine + UI). No automated tests exist for this unit (repo has no test/ dir). Engine is pure Dart and testable.
+- evidence: Smart-list feature works end to end (engine + UI). No tests (repo has no test/ dir). Engine is pure Dart and testable.
 
 ## stridez / search-ui-surface  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Search surface: form, grouped results, highlight, non-list states
@@ -207,7 +225,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: _FilterChip({label, isActive, onTap}); _FilterChip({label, icon}); _TypeChip({label, icon, isSelected, onSelected})
 - external: 
 - parameterise: Single FilterChipRow(options[{id,label,icon}], selected, onChanged, multi); compare by id not label; 44 dp min height; Semantics(selected).
-- evidence: Used on contacts, search, interaction log. No automated tests exist for this unit (repo has no test/ dir). Active-state comparison uses different strings than the setter.
+- evidence: Used on contacts, search, interaction log. No tests (repo has no test/ dir). Active-state comparison uses different strings than the setter.
 
 ## rolo / fullscreen-search-screen  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Full-screen search with suggestions
@@ -216,7 +234,7 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - interface: SearchScreen; searchControllerProvider (StateProvider<String>); filteredContactsProvider
 - external: flutter_riverpod, flutter_animate
 - parameterise: Persist recents; debounce; highlight matches; keyboard action 'search'; separate filter state from query; result sections; semantics for live result count.
-- evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
+- evidence: Used. No tests (repo has no test/ dir).
 
 ## clinicos / global-spotlight-search  [platform]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Cross-tenant spotlight search (Cmd+K)

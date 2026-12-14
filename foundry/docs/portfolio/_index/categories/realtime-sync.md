@@ -1,4 +1,4 @@
-# realtime-sync  (16 modules in 11 repos)
+# realtime-sync  (17 modules in 12 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -127,6 +127,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @prisma/client, lucide-react
 - parameterise: Realtime transport (SSE/WebSocket/Pusher or polling), membership model + authorization per channel, sender from session, attachment storage, unread counts, search
 - evidence: Channels and channel messages persist; everything else is client state
+
+## mrko / local-first-zustand-writethrough-store  [platform]  reuse=3 maturity=2 coupling=high effort=M
+- name: Local-first Zustand store with fire-and-forget DB write-through
+- paths: agency-os/src/lib/store.ts, agency-os/src/lib/db-client.ts, agency-os/src/components/layout/AppShell.tsx
+- summary: Persisted store (key agency-os-store-v5) mutates locally then calls db helpers; AppShell bulk-pulls 15 tables and replaces collections wholesale.
+- interface: useAppStore with per-entity add/update/delete actions and syncFromSupabase().
+- external: zustand@5.0.11
+- parameterise: Server-assigned ids merged back, outbox with retry, conflict policy, do not persist PII.
+- evidence: 706-line store; id divergence, last-write-wins and lost derived writes found by reading; no tests.
 
 ## rolo / optimistic-concurrency-409-protocol  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Optimistic concurrency via lastUpdatedAt and HTTP 409

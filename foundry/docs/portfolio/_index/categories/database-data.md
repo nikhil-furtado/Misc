@@ -1,4 +1,4 @@
-# database-data  (57 modules in 22 repos)
+# database-data  (60 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -290,6 +290,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Settings-driven URL with scheme normalisation; Alembic wiring instead of create_all; pool options; async variant.
 - evidence: Runs locally on SQLite (progress.md); imported by main.py and four tools/ scripts; no tests.
 
+## mrko / pg-pool-and-transactions  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Lazy pg pool with query helpers and a transaction pattern
+- paths: agency-os/src/lib/portfolio-db.ts
+- summary: Singleton Pool from DATABASE_URL (max 20, idle 30 s, connect timeout 5 s, TLS without verification in production), portfolioQuery/portfolioQueryOne, and syncProjectTags showing BEGIN/COMMIT bulk upsert.
+- interface: portfolioQuery<T>(sql, params): T[]; portfolioQueryOne<T>(sql, params): T/null; syncProjectTags(projectId, tagNames).
+- external: pg@8.21.0, DATABASE_URL, NODE_ENV
+- parameterise: Pool settings from env, proper TLS CA, withTransaction helper, statement timeout, rename away from portfolio.
+- evidence: Backs every route in the app; no tests.
+
 ## rolo / prisma7-pg-adapter-neon-setup  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Prisma 7 + pg driver adapter + Neon Postgres wiring
 - paths: backend/src/lib/prisma.ts, backend/prisma.config.ts, backend/prisma/prisma.config.ts, backend/package.json, backend/.gitignore, backend/prisma/schema.prisma (generator and datasource blocks)
@@ -506,6 +515,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Implement column mapper, diff and rollback executor.
 - evidence: Pure schema; mapper, dry-run diff and rollback are unbuilt.
 
+## mrko / crm-action-dispatch-dal  [platform]  reuse=2 maturity=2 coupling=high effort=L
+- name: Single action-dispatch CRM endpoint with hand-written DAL
+- paths: agency-os/src/app/api/crm/route.ts, agency-os/src/lib/db/index.ts, agency-os/src/lib/db-client.ts
+- summary: POST /api/crm {action,id,data} switch over about 40 insert/update/delete actions, GET syncAll over 15 tables, snake/camel mappers and a buildUpdate dynamic SET builder; errors swallowed.
+- interface: POST /api/crm {action,id?,data?}; GET /api/crm?action=syncAll; db-client wrappers dbInsertClient, dbUpdateInvoice, dbSyncAll.
+- external: pg
+- parameterise: Generate dispatcher and mappers from an entity registry; per-entity authorisation; return server ids.
+- evidence: 994-line DAL; bugs found by reading (JSONB array serialisation, id divergence); session-exists-only authorisation; no tests.
+
 ## web-design / json-file-inventory-store  [platform]  reuse=2 maturity=2 coupling=low effort=S
 - name: JSON-file inventory store with schema
 - paths: server.js, inventory.json, architecture/schema/inventory_schema.json
@@ -514,3 +532,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Path, schema, atomic write with lock; swap for SQLite; separate credentials from data.
 - evidence: Schema only; no locking between Node and Python writers; committed with live data.
+
+## mrko / schema-bootstrap-endpoints  [platform]  reuse=2 maturity=1 coupling=medium effort=S
+- name: Idempotent schema bootstrap endpoints (setup and migrate)
+- paths: agency-os/src/app/api/supabase/setup/route.ts, agency-os/src/app/api/portfolio/migrate/route.ts, agency-os/src/lib/portfolio-schema.sql, agency-os/supabase/schema.sql
+- summary: setup creates 16 crm_* tables with IF NOT EXISTS and reports table status; migrate runs portfolio-schema.sql with a regex splitter that silently skips comment-prefixed chunks (7 of 19 executed in simulation).
+- interface: POST/GET /api/supabase/setup (any session); POST /api/portfolio/migrate (owner).
+- external: pg
+- parameterise: Replace with a versioned migration runner and applied-migrations table.
+- evidence: Splitter simulated with node; supabase/schema.sql is stale and unused.

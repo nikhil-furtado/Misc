@@ -1,4 +1,4 @@
-# observability-security  (91 modules in 19 repos)
+# observability-security  (92 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -793,6 +793,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Site list, thresholds.
 - evidence: Documents real remediation rounds 3-8; not backed by code here (audit_legacy_wordpress.py is absent).
+
+## mrko / ssrf-guarded-link-preview  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Link unfurl with SSRF guard
+- paths: agency-os/src/app/api/kb/fetch-link/route.ts
+- summary: Authenticated GET ?url= with isSafeUrl (http/https only, blocks localhost and private IPv4) returning page metadata; guard misses IPv6, 0.0.0.0, DNS rebinding and redirects.
+- interface: GET /api/kb/fetch-link?url=.
+- external: fetch
+- parameterise: Resolve and re-check IPs, block link-local and metadata ranges, validate redirects, cap size and time, share as safeFetch.
+- evidence: Only route with an SSRF check; incomplete.
 
 ## assetbot / inmemory-sliding-window-rate-limiter  [platform]  reuse=4 maturity=1 coupling=low effort=S
 - name: In-memory sliding-window rate limiter (per chat and user)

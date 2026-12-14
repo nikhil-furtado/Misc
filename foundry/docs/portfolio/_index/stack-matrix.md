@@ -2,31 +2,31 @@
 
 | technology | repos | which |
 |---|---|---|
-| tailwind css | 14 | cc, clinicos, cohost, dd, edubuddy, evntx, getfit, isw, nitksaa, picasso, stridez, tcktng, vep, web-design |
-| next.js | 12 | cc, cohost, edubuddy, evntx, getfit, isw, nitksaa, picasso, planet-group, stridez, tcktng, vep |
-| react | 12 | clinicos, cohost, content-machine, edubuddy, evntx, getfit, gmblr, harness, nitksaa, picasso, stridez, tcktng |
-| lucide-react | 12 | clinicos, cohost, content-machine, edubuddy, evntx, gmblr, harness, isw, nitksaa, picasso, tcktng, vep |
-| typescript | 10 | cohost, edubuddy, evntx, gmblr, harness, isw, nitksaa, picasso, stridez, tcktng |
+| tailwind css | 15 | cc, clinicos, cohost, dd, edubuddy, evntx, getfit, isw, mrko, nitksaa, picasso, stridez, tcktng, vep, web-design |
+| next.js | 13 | cc, cohost, edubuddy, evntx, getfit, isw, mrko, nitksaa, picasso, planet-group, stridez, tcktng, vep |
+| react | 13 | clinicos, cohost, content-machine, edubuddy, evntx, getfit, gmblr, harness, mrko, nitksaa, picasso, stridez, tcktng |
+| lucide-react | 13 | clinicos, cohost, content-machine, edubuddy, evntx, gmblr, harness, isw, mrko, nitksaa, picasso, tcktng, vep |
+| typescript | 11 | cohost, edubuddy, evntx, gmblr, harness, isw, mrko, nitksaa, picasso, stridez, tcktng |
 | vitest | 8 | edubuddy, evntx, getfit, gmblr, nitksaa, picasso, stridez, vep |
 | zod | 7 | edubuddy, getfit, harness, isw, nitksaa, picasso, stridez |
 | eslint | 6 | cc, clinicos, cohost, picasso, stridez, web-dashboard |
 | python | 6 | content-machine, expenseflow, legalflow, picasso, rolo, web-design |
-| next-auth | 4 | cc, cohost, isw, rolo |
+| next-auth | 5 | cc, cohost, isw, mrko, rolo |
+| framer-motion | 5 | clinicos, cohost, isw, mrko, picasso |
 | prisma | 4 | cc, cohost, rolo, tcktng |
 | vite | 4 | clinicos, content-machine, gmblr, harness |
-| framer-motion | 4 | clinicos, cohost, isw, picasso |
 | recharts | 4 | clinicos, content-machine, evntx, isw |
 | tailwind | 4 | cohost, evntx, isw, web-design |
 | pnpm | 4 | edubuddy, evntx, isw, vep |
 | postgresql | 4 | evntx, isw, nitksaa, picasso |
 | docker (node | 4 | evntx, nitksaa, vep, web-dashboard |
+| zustand | 4 | evntx, mrko, picasso, stridez |
 | node >= | 4 | harness, picasso, planet-group, web-dashboard |
 | playwright | 4 | harness, isw, picasso, web-dashboard |
 | @tanstack/react-query | 3 | clinicos, content-machine, stridez |
 | playwright-core | 3 | cohost, edubuddy, evntx |
 | drizzle-orm | 3 | edubuddy, getfit, vep |
 | drizzle orm | 3 | edubuddy, picasso, stridez |
-| zustand | 3 | evntx, picasso, stridez |
 | @sentry/nextjs | 3 | getfit, isw, nitksaa |
 | express | 3 | harness, web-dashboard, web-design |
 | react-router-dom | 2 | clinicos, content-machine |
@@ -34,6 +34,7 @@
 | cmdk | 2 | content-machine, picasso |
 | sonner | 2 | content-machine, picasso |
 | plain css custom properties (no tailwind, no css-in-js) | 2 | content-machine, harness |
+| pg | 2 | edubuddy, mrko |
 | tsx | 2 | edubuddy, tcktng |
 | clsx | 2 | edubuddy, stridez |
 | bullmq | 2 | evntx, isw |
@@ -132,7 +133,6 @@
 | layout: flat single app | 1 | ecom |
 | next | 1 | edubuddy |
 | tailwindcss | 1 | edubuddy |
-| pg | 1 | edubuddy |
 | railway deploy via dockerfile builder (railway.toml, predeploycommand migrate) | 1 | edubuddy |
 | single package, not a monorepo; no auth library, payment sdk, queue, ai sdk, logger, error tracker, rate limiter, ci or working linter | 1 | edubuddy |
 | hand-built svg charts (no chart library) | 1 | edubuddy |
