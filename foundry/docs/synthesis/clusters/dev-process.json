@@ -1,0 +1,1783 @@
+{
+  "cluster": "dev-process",
+  "narrative": "Twenty-three repos carry development-process material, and the same four ideas recur in nearly all of them: an agent rules file, a plan-findings-progress memory kit, a traceable PRD with requirement ids, and a set of prose conventions that the code later drifts away from. The strongest assets are executable rather than prose: picasso's architecture tests (with companion and staleness checks that stop rules from becoming unfalsifiable), getfit's traceability registry with a P0-needs-a-test gate, harness's pure ADR, spec and evidence-claims libraries, isw's never-stop-at-first-failure verify gate, and nitksaa's fresh-clone check that catches .gitignore patterns swallowing source. The strongest process assets are evntx's task briefs and architecture contract (run by 14 parallel agents), getfit's invariants table with an Enforced-by column, gmblr's evidence-gated claims, mutation-reviewed fixes and operator-first runbooks, and isw's adversarial conformance audit, which overturned 79 'Done' claims. The weakest areas are the memory protocol files, which are copied almost verbatim into nine repos and have drifted, leaked secrets or personal data, grown to 4103 lines, been truncated, or contain machine-local paths and a blanket-autonomy line; the synthesis therefore proposes one small, linted, append-only kit instead of a ninth copy. Foundry should ship 21 candidates in three groups: the protocol and template packs (agent rules, project memory, architecture contract, PRD, engineering docs, SOP and runbooks, design docs, parallel-agent playbook, audit protocol), the enforcement tooling (architecture rules enforcer, release gate runner, repo integrity check, requirements trace, ADR kit, spec lint, evidence lint, Claude config kit, CLI conventions) and a small UI and platform tail (UI conventions contract, component gallery, skill parser). Five candidates are P0 because every new app needs them or others build on them: agent-rules-file, project-memory-protocol, architecture-contract-template, arch-rules-enforcer and release-gate-runner. Four modules are deferred: two are third-party or reference-data (an unlicensed skill pack, a design-system cloner), one is a Windows-specific installer check, and one is a UI snippet catalogue that belongs in the ui and motion clusters. The largest gaps are docs-versus-code drift detection, CI health monitoring, a project scaffolder that stamps all of this in one step, Python-side equivalents of every enforcement tool, and repeatable mutation testing.",
+  "candidates": [
+    {
+      "id": "agent-rules-file",
+      "name": "Agent rules file kit (CLAUDE.md and AGENTS.md)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "A single source-of-truth rules file for coding agents: read-first document list, numbered non-negotiables where every rule carries its reason and the check that enforces it, a stop-and-ask list, a verify command, and commit/CHANGELOG/TODO-id conventions. AGENTS.md is generated as a pointer to CLAUDE.md. Optional rule packs (money in integer minor units, tenancy, same-transaction audit, idempotency keys, no hard deletes, AI drafts and humans decide) are stamped in only when the product needs them.",
+      "sources": [
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "CLAUDE.md"
+          ],
+          "role": "primary",
+          "take": "Numbered non-negotiables structure (integer paise money, derived balances, same-transaction audit, idempotency keys, AI drafts and humans decide, no hard deletes) and the auto-managed framework agent-rules block with BEGIN/END markers."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "CLAUDE.md",
+            "TODO.md",
+            "FOLDER-STRUCTURE.md"
+          ],
+          "role": "secondary",
+          "take": "Each rule is written with its reason and the audit round that produced it; folder-structure map; TODO format."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "CLAUDE.md",
+            "TODO.md",
+            "CHANGELOG.md"
+          ],
+          "role": "secondary",
+          "take": "Stop-and-ask list, CHANGELOG [Unreleased] updated before every push, TODO(T-nn) ids so work can be cited, design docs whose step 0 re-checks code anchors. Take the shape only: the 35KB length is a defect."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "CLAUDE.md",
+            "AGENTS.md"
+          ],
+          "role": "secondary",
+          "take": "Read ARCHITECTURE, PRD and ADRs first; the principle 'code decides, models only write'; AGENTS.md as a thin pointer."
+        }
+      ],
+      "best_of_breed_reason": "edubuddy has the clearest numbered, testable non-negotiables; cohost is the only repo that records why each rule exists (which lets an agent judge edge cases); tcktng has the most complete operational conventions but is far too long (35KB) so only its list shapes are taken. The inferior variants (rolo, web-design, clinicos gemini.md) mix rules with schemas and carry a blanket 'run all commands without asking' line that must not be copied.",
+      "absorbs": [
+        "edubuddy/claude-md-nonnegotiables-template",
+        "cohost/claude-md-conventions-and-audit-protocol",
+        "tcktng/dev-process-rules-and-docs"
+      ],
+      "interface": "Stamped files: CLAUDE.md (sections: Read first, Non-negotiables N1..Nn each as 'rule | why | enforced by <path or UNENFORCED>', Stop-and-ask, Commands, Conventions, Generated blocks), AGENTS.md (pointer only), rule-packs/*.md (money, tenancy, audit-log, idempotency, soft-delete, ai-drafts), scripts/check-rules-file.mjs. Lint (exit 1 on failure): every rule has Why and Enforced-by; every Enforced-by path exists; AGENTS.md matches CLAUDE.md pointer; file under a size budget (default 400 lines); no machine-local absolute paths; no credentials; no blanket-autonomy phrases; generated-block markers untouched.",
+      "generalization": [
+        "Replace domain specifics (paise, students, fee ledgers, FR ids) with placeholders; move each domain rule group into an opt-in rule pack.",
+        "Name files agent-neutrally: CLAUDE.md canonical, AGENTS.md generated pointer; do not generate GEMINI.md.",
+        "Turn the 'Enforced by' column into a checkable path reference and let the lint verify the path exists.",
+        "Strip the blanket-autonomy line, Windows/local paths, credentials sections and emoji from every source.",
+        "Add a size budget with detail pushed into docs/, since long rules files are truncated in agent context."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test unit tests for check-rules-file: rule without Why fails, Enforced-by pointing at a missing path fails, AGENTS.md drift fails, oversize file fails.",
+        "Smoke: stamp the template into a temp directory with the money and tenancy packs, then run the lint and expect exit 0.",
+        "Snapshot test that the stamped CLAUDE.md contains no absolute paths or secret-shaped strings."
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "lessons": [
+        "A rule counts only if it names its enforcing check: picasso rule 3 grepped for openSecret( while the code used openSecretBuffer(, so it could never fail.",
+        "Prose rules drift without checks: 'tokens only' and 'no emoji' rules coexisted with raw hex and 366 emoji; mark unenforced rules as UNENFORCED rather than implying a guarantee.",
+        "Write the reason with the rule (cohost) so agents can handle cases the rule did not foresee.",
+        "Update CHANGELOG [Unreleased] before every push and cite work by TODO id.",
+        "Never put blanket permission to run commands in the rules file; permissions belong in settings (see claude-config-kit).",
+        "Framework-injected blocks (Next agent rules) need BEGIN/END markers that the lint and any regeneration leave alone."
+      ],
+      "risks": [
+        "Different agents expect different file names; the pointer approach covers CLAUDE.md and AGENTS.md only.",
+        "Rule packs can bloat the file; the size budget is the control."
+      ],
+      "external": [],
+      "repos_with_it": 4
+    },
+    {
+      "id": "project-memory-protocol",
+      "name": "Project memory protocol (constitution, plan, findings, progress, work log)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "The file set an agent reads at session start and appends to at session end: a short CONSTITUTION.md (law: purpose, schema pointer, behavioural rules, invariants, maintenance log), task_plan.md, findings.md, progress.md and a WORK_LOG with the save-first rule. Encodes B.L.A.S.T. phases (Blueprint, Link, Architect, Stylize, Trigger) behind a Protocol 0 gate (no tools code until discovery questions are answered, the schema is in the constitution and the blueprint is approved), the A.N.T. three-layer layout (architecture SOPs, navigation, deterministic tools), the data-first rule, a self-annealing repair loop and the definition of done (deliverable is in its destination). Ships an idempotent init script and a structural lint.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "gemini.md",
+            "task_plan.md",
+            "findings.md",
+            "progress.md",
+            "CLAUDE.md",
+            "AGENTS.md",
+            "architecture/SOP_SERVER_CORE.md",
+            "architecture/SOP_DESKTOP_SHELL.md"
+          ],
+          "role": "primary",
+          "take": "The 30-line A.N.T. constitution, the three protocol logs and per-layer SOPs. Do NOT copy harness/findings.md: it contains personal data and a local path."
+        },
+        {
+          "repo": "rolo",
+          "paths": [
+            "gemini.md",
+            "task_plan.md",
+            "findings.md",
+            "progress.md"
+          ],
+          "role": "secondary",
+          "take": "Protocol 0 gate, B.L.A.S.T. phases, data-first rule, self-annealing loop (analyze, patch, test, update the SOP), '.tmp/' intermediates. Omit the blanket-autonomy line."
+        },
+        {
+          "repo": "legalflow",
+          "paths": [
+            "gemini.md",
+            "task_plan.md",
+            "findings.md",
+            "progress.md",
+            "architecture/case_management.md",
+            "architecture/user_roles.md",
+            "architecture/deployment.md",
+            "tools/*.py"
+          ],
+          "role": "secondary",
+          "take": "Phased plan with checkboxes, three-layer SOP-to-tools architecture, constitution of about 147 lines as a size reference."
+        },
+        {
+          "repo": "cc",
+          "paths": [
+            "WORK_LOG.md",
+            "docs/WORK_LOG.md"
+          ],
+          "role": "secondary",
+          "take": "'Save First, Work Second': write the user's request and feedback to the log before acting (created after a session lost feedback)."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "gemini.md",
+            "KNOWLEDGE_BASE.md",
+            "architecture/"
+          ],
+          "role": "reference",
+          "take": "Negative example: gemini.md grew to 4103 lines of client schemas; also the 'Git On-Demand' and 'Sacred Copy' mandates. Do not copy 'Dual Directory Sync' (drift risk)."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "gemini.md",
+            "progress.md",
+            "architecture/monitoring_sop.md"
+          ],
+          "role": "reference",
+          "take": "SOP examples; negative example of credentials in a protocol file."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "gemini.md",
+            "findings.md",
+            "task_plan.md",
+            "progress.md",
+            "architecture",
+            "docs/plans",
+            "docs/DEPLOY.md"
+          ],
+          "role": "reference",
+          "take": "Same kit with a docs/plans layer on top (feeds engineering-doc-templates)."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "gemini.md",
+            "task_plan.md",
+            "findings.md",
+            "progress.md"
+          ],
+          "role": "reference",
+          "take": "Same kit; negative example of Windows paths in progress.md."
+        },
+        {
+          "repo": "expenseflow",
+          "paths": [
+            "gemini.md",
+            "task_plan.md",
+            "findings.md",
+            "progress.md"
+          ],
+          "role": "reference",
+          "take": "Same kit; negative example of a 'fully audited' claim that was narrative not executable."
+        }
+      ],
+      "best_of_breed_reason": "Nine repos carry near-identical copies of this kit, so the choice is about which copy is smallest and cleanest. harness keeps the constitution to about 30 lines and adds per-layer SOPs; rolo has the clearest phase and gate wording; legalflow has the best plan format; web-design is the cautionary tale (4103-line constitution). The fused kit adds what none of them have: append-only logs with a lint, a resume-here block, and an idempotent installer.",
+      "absorbs": [
+        "harness/agent-protocol-files-kit",
+        "legalflow/project-constitution-doc",
+        "legalflow/phased-plan-findings-progress-logs",
+        "legalflow/three-layer-sop-architecture",
+        "rolo/blast-ant-project-constitution",
+        "web-design/blast-protocol-and-agent-docs",
+        "expenseflow/protocol-files-constitution",
+        "web-dashboard/constitution-sop-process-docs",
+        "clinicos/project-memory-protocol",
+        "cc/worklog-save-first-protocol",
+        "content-machine/dev-process-docs"
+      ],
+      "interface": "Layout stamped by `node tools/protocol/init.mjs [--dir .] [--name <project>] [--profile full|lite] [--dry-run]` (idempotent, never overwrites an existing file): CONSTITUTION.md (alias gemini.md accepted), task_plan.md, findings.md, progress.md, WORK_LOG.md, architecture/ (SOP layer, template included), tools/ (deterministic scripts), .tmp/ (gitignored). `node tools/protocol/lint.mjs [--base <git-ref>]` checks: required files and headings; Protocol 0 gate section present in full profile; progress.md and findings.md only grew relative to --base (append-only); no truncation markers such as '[rest of log]'; no machine-local absolute paths; plan items carry a status; dates are ISO; constitution under a size budget.",
+      "generalization": [
+        "Rename gemini.md to CONSTITUTION.md and keep gemini.md as an accepted alias so existing repos adopt without renames.",
+        "Constitution template holds only purpose, north star, behavioural rules, invariants, pointer to the code-owned schema, and a maintenance log; client or product schemas live in docs/ or in code.",
+        "Make the phase list configurable: B.L.A.S.T. full profile and a two-phase lite profile for small projects.",
+        "progress.md template carries a 'Resume here' block updated at the end of each session so a compacted or new session recovers state.",
+        "Strip Windows and machine-local paths, credentials sections, emoji, the blanket-autonomy line and the Dual Directory Sync rule.",
+        "Do not include a secret/PII scan here; repo-integrity-check scans these files, and this lint stays structural."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test: init is idempotent, refuses to overwrite, supports --dry-run; lint fixtures for truncation marker, absolute path, missing gate, shrunken append-only log.",
+        "Smoke: init into a temp git repo, commit, append to progress.md, lint with --base HEAD exits 0; delete a line and expect exit 1.",
+        "Typecheck is not applicable (plain ESM .mjs with JSDoc); run `node --check` on every script."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "rolo's progress.md was truncated with a literal '[rest of log]': logs must be append-only and linted for truncation markers.",
+        "Protocol files leaked secrets and personal data (web-dashboard gemini.md, harness findings.md); they are committed documents and must be scanned like code.",
+        "Machine-local paths and OS-specific commands in progress.md (legalflow, clinicos) rot immediately; use repo-relative paths.",
+        "web-design's gemini.md reached 4103 lines of client schemas; the constitution is law, not a data dump.",
+        "Constitution schemas drift from the code in almost every repo; point to the code-owned schema and let the drift check diff them.",
+        "A PRD was lost to context compaction (isw ADR 0007 and 0008): requirements and decisions must live in files, and the log needs a resume block.",
+        "cc created 'Save First, Work Second' after a session lost user feedback: write the request to the log before acting.",
+        "Protocol 0 works: no tools code before discovery answered, schema in the constitution, blueprint approved."
+      ],
+      "risks": [
+        "Ceremony cost on tiny apps; the lite profile exists for that.",
+        "Agents ignoring the files; the read-first list in agent-rules-file is the mitigation."
+      ],
+      "external": [],
+      "repos_with_it": 9
+    },
+    {
+      "id": "architecture-contract-template",
+      "name": "Architecture contract template (invariants, ownership, deviations)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "An ARCHITECTURE.md template an agent team builds against: pinned stack table, layout, module-boundary map, a machine-readable invariants table (id, statement, enforced-by, status), optional packs (money, tenancy, auth, integrations, tax), testing policy, env-var table, a deviation log (PRD clause, what was built, why, what is preserved or lost), frozen contracts with directory ownership, and the agent git workflow. A small checker keeps the table honest so arch-rules-enforcer and the drift check have one place to read rules from.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/ARCHITECTURE.md"
+          ],
+          "role": "primary",
+          "take": "The 13-section structure (stack pinned, layout, money, tenancy, module boundaries, tax, auth, integrations, UI, testing, env vars, deviations, git workflow for agents)."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "docs/ARCHITECTURE.md",
+            "gemini.md",
+            "README.md"
+          ],
+          "role": "secondary",
+          "take": "Invariants table I1-I17 with an 'Enforced by' column naming the check or test."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "docs/BUILD_CONTRACT.md",
+            "docs/decisions.md",
+            "docs/traceability.md",
+            "docs/deployment.md"
+          ],
+          "role": "secondary",
+          "take": "Frozen contracts and directory ownership; decisions D1-D25 recording what failed, why, cost and reversal."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "docs/BUILD-CONVENTIONS.md",
+            "docs/DECISIONS.md",
+            "docs/OPERATIONS.md",
+            "docs/ACCESSIBILITY.md"
+          ],
+          "role": "secondary",
+          "take": "Deviation log (PRD clause, built, why, preserved or lost) and operations/accessibility conventions."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "docs/ARCHITECTURE.md"
+          ],
+          "role": "secondary",
+          "take": "Section 5 file-ownership table and section 6 verification checklist."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "docs/ARCHITECTURE.md"
+          ],
+          "role": "reference",
+          "take": "Rules written to be mirrored one-to-one by architecture tests."
+        }
+      ],
+      "best_of_breed_reason": "evntx's contract is the most complete and was used by 14 parallel agents, so it is the skeleton. getfit's Enforced-by column is the single most valuable idea in the cluster and is fused into the invariants section. stridez and nitksaa are honest about deviations, which no other repo is; their logs are fused in. harness contributes the ownership table; picasso shows how to pair rules with tests.",
+      "absorbs": [
+        "evntx/architecture-contract-doc",
+        "getfit/project-constitution-docs",
+        "stridez/dev-process-docs-contract",
+        "nitksaa/dev-process-conventions"
+      ],
+      "interface": "docs/ARCHITECTURE.md (template with fenced `invariants` table: id | statement | enforced_by | status = enforced|manual|aspirational), docs/DECISIONS.md (deviation-log template), docs/BUILD_CONTRACT.md (frozen contracts and an ownership table of path globs to owner), optional pack snippets under packs/ (money-minor-units, tenancy, integrations). scripts/check-architecture-doc.mjs: invariant ids unique; an `enforced` invariant must name an existing path that mentions the id; ownership globs do not overlap; env-var table names are unique.",
+      "generalization": [
+        "Parameterise the stack table (framework, db, orm, test runner, versions) and drop product names, currencies and tax rules into optional packs.",
+        "Make the invariants table machine-readable so other tools can consume it, and generate the rules summary in README from it.",
+        "Express ownership as path globs so parallel-agent-playbook can check diffs against it.",
+        "Add a change protocol for frozen contracts: additive edits only, version bump, owner named.",
+        "Keep the env-var table in the shape config-env expects so the two cannot diverge."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "node:test on the checker with fixtures: duplicate id, enforced invariant with missing path, overlapping ownership globs.",
+        "Smoke: stamp the template, fill the example invariants, run the checker and expect exit 0.",
+        "Review: every packs/ snippet states which rule in arch-rules-enforcer enforces it (or says manual)."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "getfit's Enforced-by column is what made I1-I17 real; an invariant with no named check drifts.",
+        "evntx parallel agents collided on migration numbers; the contract fixes number ranges per agent.",
+        "Record deviations from the PRD with cost and reversal path (stridez decisions D1-D25, nitksaa DECISIONS); several repos documented pieces that were never built.",
+        "Pin the stack with versions in the contract; frameworks changed under agents mid-project.",
+        "A contract section nobody can check (aspirational) must say so, not read as a guarantee."
+      ],
+      "risks": [
+        "The doc goes stale unless the checker and drift check run in the gate.",
+        "Heavy for small apps; offer a short profile with only stack, invariants and env table."
+      ],
+      "external": [],
+      "repos_with_it": 5
+    },
+    {
+      "id": "arch-rules-enforcer",
+      "name": "Architecture rules enforcer (declarative rules run as vitest tests and CLI)",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "dev-process-agents",
+      "summary": "A small rule engine that turns prose architecture rules into failing tests. A declarative config lists layers and who may import whom, forbidden identifiers outside an allowlist (provider names only in adapters, decrypt entry points), banned patterns in UI text (requirement ids, retired vocabulary, emoji, raw hex), single-definition checks and tracked-tree checks. Every rule is paired with a companion check that the entry points it names still exist, and every allowlist with a staleness check, so a rule cannot silently become unfalsifiable. Runs under vitest and as a CLI for the release gate.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "tests/unit/architecture.test.ts",
+            "docs/ARCHITECTURE.md",
+            "src/lib/vocabulary.ts",
+            "tests/unit/marketing/landing-claims.test.ts"
+          ],
+          "role": "primary",
+          "take": "Helpers walk/rel/read/importsOf (four import shapes) and stripComments; rules 1-7; companion check 3b (named entry points still exist); allowlist-staleness check 7b; tracked-tree tests; single-definition-of-blocking-gate check; banned requirement ids in UI text; RETIRED_TERMS scan over string literals and JSX text."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/api/scripts/check-module-boundaries.mjs",
+            ".github/workflows/ci.yml"
+          ],
+          "role": "secondary",
+          "take": "ALLOWED map of module to permitted imports as a zero-dependency CLI that exits 1 with a violation list; module exemptions for shared/context/workers."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "tests/architecture/walls.test.ts"
+          ],
+          "role": "secondary",
+          "take": "'Guard the guard' pattern: tests that assert the wall tests themselves still cover the directories they claim to."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "scripts/check-zero-float.js"
+          ],
+          "role": "secondary",
+          "take": "Line lint for float arithmetic on money with a mandatory-reason inline escape hatch (`// zero-float-allow: <reason>`)."
+        }
+      ],
+      "best_of_breed_reason": "picasso's test is the only implementation with falsifiability built in (companion and staleness checks) and the only one covering string-literal and JSX scans, so it is the engine. vep's ALLOWED-map CLI is simpler but regex-on-relative-imports only (alias imports bypass it), so it contributes only the config shape and CLI. getfit's reason-required escape hatch and stridez's guard-the-guard are fused as first-class features. Inferior: ad hoc grep rules in edubuddy/nitksaa that live only in prose.",
+      "absorbs": [
+        "picasso/architecture-tests-import-rules",
+        "vep/module-boundary-check"
+      ],
+      "interface": "`defineRules({ root, srcGlobs, tsconfigPaths?, layers:[{name,paths,mayImport}], forbidden:[{id,pattern,outside,mustExist?}], banned:[{id,regex,scope:'string-literals'|'jsx-text'|'any',in,allowComment?}], single:[{id,symbol,definedIn}], tracked:[{id,mustBeTracked}] })`; `runRules(rules): Violation[]` (pure, file:line:rule-id); `registerArchitectureTests(rules)` for vitest; CLI `node tools/arch/check.mjs --config architecture.rules.mjs [--json]`; `// <rule-id>-allow: <reason>` inline escape requires a non-empty reason; meta tests: `assertEntryPointsExist`, `assertAllowlistsNotStale`.",
+      "generalization": [
+        "Strip product specifics from picasso: provider list, PROHIBITED_OWNERSHIP_ASSERTIONS, blocksApproval, refused surfaces, RETIRED_TERMS contents; keep them as an example config.",
+        "Make directories, layers and allowlists config-driven; resolve '@/' style aliases from tsconfig paths so alias imports cannot bypass layers.",
+        "Return structured violations with file, line, rule id and fix hint; keep the engine pure so it is unit-testable on fixture trees.",
+        "Support .ts/.tsx/.js/.mjs; remain dependency-free (regex scanner with documented limits) and leave an AST option for later.",
+        "Generate the rules table for ARCHITECTURE.md from the config so prose and tests cannot diverge."
+      ],
+      "depends_on": [],
+      "verification": [
+        "vitest fixtures: for each rule kind one passing tree and one failing tree; assert the violation message names file and line.",
+        "Meta tests: a rule whose named entry point is renamed fails with 'entry point missing'; an allowlist entry that no longer needs exemption fails as stale.",
+        "Typecheck (tsc --noEmit) on the package; smoke: run the CLI against the template app (exit 0) and a deliberately broken fixture (exit 1)."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "picasso rule 3 grepped openSecret( while the code used openSecretBuffer(, so the rule passed forever; every rule needs a companion proving the symbol it names still exists (check 3b).",
+        "Allowlists rot; fail when an exempted file no longer needs the exemption (check 7b).",
+        "Import scanning must handle static, side-effect, dynamic and re-export shapes and strip comments first, or commented-out code triggers or hides violations.",
+        "Escape hatches must require a reason (getfit) so exceptions are reviewable.",
+        "Scan only string literals and JSX text for vocabulary rules; scanning identifiers produces false positives.",
+        "vep's boundary map covered only relative imports; alias imports bypassed it.",
+        "Prose rules without tests drift: raw hex despite a tokens rule, 366 emoji despite a no-emoji rule."
+      ],
+      "risks": [
+        "Regex scanning has false positives and negatives compared with an AST; document the limits.",
+        "Python repos need an analogue (import-linter or pytest architecture tests); see gaps."
+      ],
+      "external": [
+        "vitest (npm, dev)",
+        "tsx (npm, dev)",
+        "git (for tracked-tree rules)"
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "release-gate-runner",
+      "name": "Release gate runner (one verify command, local source of truth)",
+      "layer": "tooling",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "One command that runs every check a release needs, in order, from a config file: typecheck, lint, unit, architecture rules, repo integrity, traceability, build, e2e. It never stops at the first failure, reruns each failed step once, reports PASS, PASS-ON-RERUN or FAIL, writes per-step logs and a status.txt (commit SHA, dirty flag, step table, test counts) and supports a timezone matrix. CI calls the same command, so the local run remains the source of truth when hosted CI is dead.",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "scripts/verify-all.sh"
+          ],
+          "role": "primary",
+          "take": "Sequential gate that never stops at first failure, reruns failures once with --last-failed, statuses PASS / PASS-ON-RERUN / FAIL, writes status.txt and per-step logs."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "scripts/run-tests.mjs"
+          ],
+          "role": "secondary",
+          "take": "Runs scripts/test-*.ts files and TZ variants of the suite."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "package.json"
+          ],
+          "role": "secondary",
+          "take": "`verify` composite script (check:money, typecheck, lint, vitest, check:fr)."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            ".github/workflows/ci.yml"
+          ],
+          "role": "reference",
+          "take": "Job list (boundary check, sbom, typescript, ai-gateway, web-vitals) to be expressed as gate steps."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/runbooks/launch.md"
+          ],
+          "role": "reference",
+          "take": "'Freeze and verify locally': record the SHA, run the full set, keep the output; git status clean."
+        }
+      ],
+      "best_of_breed_reason": "isw is the only repo whose gate reports every failure in one run and distinguishes a flaky pass from a clean pass. It is bash only, so the fused version is a thin Node core with a config file (works for Windows-hosted repos too) and keeps a bash wrapper. tcktng contributes TZ variants; getfit proves the composite verify script idea. Inferior: per-repo ad hoc npm scripts with && chains that stop at the first failure.",
+      "absorbs": [],
+      "interface": "gate.config.json: `{ steps:[{id, cmd, cwd?, timeoutSec?, env?, tz?:[...], shard?, required:true, rerunOnFail:true}] }`. CLI `node tools/gate/run.mjs [--only id,id] [--last-failed] [--out .gate]`. Outputs .gate/status.txt (overall status, SHA, dirty flag, node version, step table with duration and status, parsed test counts), .gate/logs/<step>.log, .gate/summary.json; exit 0 only for PASS or PASS-ON-RERUN (the latter prints a warning). Includes a .github/workflows/verify.yml stub that runs the same command and a `gate:doctor` command that reports recent CI run failures via the gh CLI when available.",
+      "generalization": [
+        "Port verify-all.sh to a config-driven Node runner with a thin bash wrapper; steps live in config, not code.",
+        "Add per-step timeouts, TZ matrix, shard arguments and env redaction in logs.",
+        "Record the commit SHA and dirty-tree flag, and generate test counts into status.txt so README and docs link to it instead of typing counts.",
+        "Ship a default step list that includes arch-rules-enforcer, repo-integrity-check and requirements-trace --check when present.",
+        "Add 'unpushed commits' to the report to cover the checkpoint script's exit-0-on-push-failure behaviour."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test with fixture commands: passing step, failing step, flaky step (fails once via counter file) giving PASS, FAIL, PASS-ON-RERUN; a failing step does not stop later steps.",
+        "Smoke: run the gate on a tiny fixture project with three steps and check status.txt contents.",
+        "Verify exit codes and that no secret env values appear in logs."
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "lessons": [
+        "Hosted CI went dark in two repos (gmblr, isw: every run since 24 September failed at billing before any job started); the local gate is the only reliable signal, and the gate should detect dead CI.",
+        "Never stop at the first failure; one run should list every failing step (isw).",
+        "A rerun that passes is data about flakiness: report PASS-ON-RERUN, never plain green.",
+        "Test counts typed into READMEs went stale (vep, harness); generate them.",
+        "Keep each Playwright run to about 20 spec files and never use pkill -f to clean up servers (evntx).",
+        "TZ variants of the suite catch date bugs that a single timezone hides (tcktng)."
+      ],
+      "risks": [
+        "Overlaps a CI/CD cluster candidate; merge at synthesis and keep this runner as the single local entry point.",
+        "Windows shell differences for step commands; document using argv arrays in config."
+      ],
+      "external": [
+        "node >= 20",
+        "bash (optional wrapper)",
+        "gh CLI (optional, for doctor)",
+        "env: TZ, CI"
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "repo-integrity-check",
+      "name": "Repo integrity check (fresh-clone, protocol-file scan, docs-vs-code drift)",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "One script with checks typecheck cannot do. Fresh-clone check: .gitignore patterns that shadow needed source (via git check-ignore --no-index) and source files that exist locally but are untracked. Document scan: machine-local absolute paths, secret-shaped and personal-data-shaped strings, truncated-log markers and stray artefacts (committed __pycache__, diff dumps) in committed docs, reporting path:line and kind only, never the value. Drift check: backticked repo paths in docs exist, env var names in README, .env.example and code agree, and hand-typed counts are flagged.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "scripts/check-tracked-tree.mjs"
+          ],
+          "role": "primary",
+          "take": "Two checks: ignore-rule shadowing using `git check-ignore --no-index` (unanchored patterns like `storage/` swallowing `src/lib/storage`), and untracked source files. Keep the algorithm, drop repo specifics."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "tests/unit/architecture.test.ts"
+          ],
+          "role": "secondary",
+          "take": "Tracked-tree tests using `git ls-files --others --ignored --exclude-standard --directory src scripts`; the 'entry points named by a rule still exist' idea reused for doc path references."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "server/brain/validation.ts"
+          ],
+          "role": "reference",
+          "take": "parseTestCounts and stripAnsi for generating counts instead of typing them."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "docs/prd-conformance.md"
+          ],
+          "role": "reference",
+          "take": "Evidence that documents claim files and tests that do not exist."
+        }
+      ],
+      "best_of_breed_reason": "nitksaa's script is the only complete fresh-clone check and was written after real data loss; picasso's variant is embedded in a test and covers fewer cases. The scan and drift checks have no good existing implementation; they are specified from lessons seen in nearly every repo and the secrets report (which lists paths and kinds only, never values).",
+      "absorbs": [],
+      "interface": "`node tools/integrity/check.mjs [--only tree,scan,drift] [--json] [--config integrity.config.json]`; config: docs globs, env files, allowlisted paths, extra secret patterns, size thresholds. Exit 1 on any finding. Findings are `{check, path, line, kind, hint}` and never include matched secret text. Exports `findShadowedSource()`, `findLocalOnlyFiles()`, `scanDocs()`, `checkDocPaths()`, `diffEnvNames()` for tests.",
+      "generalization": [
+        "Make roots and doc globs configurable; default to docs, README, protocol files, *.md and *.json at repo root and docs/.",
+        "Use a conservative secret list (known key prefixes plus high-entropy assignment values) with an allowlist file and an option to delegate to gitleaks when installed.",
+        "Redact: print only path, line and kind; unit-test that the offending value never appears in output.",
+        "Read env var names from config-env's schema when present, else from .env.example, and diff against process.env usages in code.",
+        "Flag, rather than parse, hand-typed counts (tests, modules) in docs and suggest linking to .gate/status.txt."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "node:test creating temp git repos: shadowed directory, local-only file, secret-shaped string in a markdown file (assert the value is absent from output), missing path reference, env name drift.",
+        "Smoke: run on this repository and on a clean fixture (exit 0).",
+        "Run with --json and validate the schema of the output."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Unanchored .gitignore patterns such as `storage/` swallowed src/lib/storage in nitksaa and picasso: the code existed locally and was absent from a fresh clone.",
+        "Committed artefacts: __pycache__ in a skill (tcktng), a diff dump (rolo), an inventory file with personal data (web-design), a findings file with personal data (harness).",
+        "Docs reference files and tests that do not exist (isw's conformance audit overturned 79 'Done' claims); verify paths mechanically.",
+        "Machine-local paths in progress logs (legalflow, clinicos) break other machines.",
+        "Never print a matched secret value; report location and kind."
+      ],
+      "risks": [
+        "Secret heuristics produce false positives; keep the allowlist workflow cheap.",
+        "Env drift check needs a parsable env convention; config-env defines it."
+      ],
+      "external": [
+        "git",
+        "gitleaks (optional)"
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "requirements-trace",
+      "name": "Requirements traceability (registry, scanner, check gate)",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "Links requirement ids to code and tests. docs/requirements.json is the registry (id, priority, area, statement, acceptance), optionally extracted from a PRD markdown. The scanner finds citations such as FR-12 in configured source and test roots, separates implementation sites from test sites, writes a generated TRACEABILITY.md and, with --check, fails when a P0 requirement has no test or a citation points at an unknown id.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "scripts/traceability.js",
+            "docs/requirements.json",
+            "docs/TRACEABILITY.md"
+          ],
+          "role": "primary",
+          "take": "Registry of 81 requirements (id, priority, area, statement); scan of src, edge, drizzle and e2e; impl-versus-test split; --check fails when a P0 has no test; wired as `check:fr` inside `verify`."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "scripts/trace.ts",
+            "docs/REQUIREMENTS-TRACE.md",
+            "tests/unit/traceability/"
+          ],
+          "role": "secondary",
+          "take": "Regex FR-(\\d{1,3}), cites code vs tests, requirement text extracted from the PRD, a test that every cited id exists. Fix its hard-coded PRD path (PRD_PATH override)."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/PRD.md",
+            "docs/TRACEABILITY.md",
+            "packages/core/test/acceptance/prd-7-2.test.ts"
+          ],
+          "role": "secondary",
+          "take": "One acceptance test file per PRD clause so coverage is test-backed, not claimed."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "docs/prd-traceability.md"
+          ],
+          "role": "reference",
+          "take": "Hand-written traceability table, the thing to replace with generation."
+        }
+      ],
+      "best_of_breed_reason": "getfit's registry plus `--check` gate is the only version that fails a build on a real gap and is already wired into verify. picasso's PRD extraction and unknown-citation test cover the other direction; evntx's acceptance-test-per-clause convention makes coverage honest. vep's hand-written table is the inferior pattern.",
+      "absorbs": [
+        "getfit/traceability-requirements-check",
+        "picasso/requirements-traceability",
+        "evntx/prd-acceptance-traceability",
+        "vep/requirements-traceability-and-compliance-docs"
+      ],
+      "interface": "`node tools/trace/trace.mjs [--registry docs/requirements.json] [--prd docs/PRD.md] [--pattern 'FR-\\d+'] [--impl src,edge] [--tests tests,e2e] [--write docs/TRACEABILITY.md] [--check]`. Library: `extractRequirements(prdMarkdown)`, `scanCitations(roots, pattern)`, `buildMatrix(registry, citations)`, `checkMatrix(matrix, policy)`. Env: PRD_PATH overrides --prd. Exit 1 when --check finds a P0 without a test site, an unknown cited id, or a registry id with no citation at all (P1 and lower warn).",
+      "generalization": [
+        "Remove picasso's PRD default path that pointed at a non-repo upload; require --prd or the registry.",
+        "Make the id grammar, roots and test-site detection (file globs or it()/test() titles) configurable.",
+        "Generate TRACEABILITY.md and counts; never accept hand-edited counts.",
+        "Accept module prefixes (FR-BILL-3) and multiple registries for monorepos.",
+        "Treat a citation inside a test title or file header as a test site, not any comment."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test on fixtures: P0 without a test fails, unknown id fails, P1 gap warns, PRD extraction yields the expected registry.",
+        "Smoke: run --check on a fixture repo as a gate step and confirm exit codes.",
+        "Snapshot of generated TRACEABILITY.md is deterministic (sorted, no timestamps)."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "Only P0-without-test should fail the build; failing on everything trains people to ignore the gate (getfit).",
+        "Check both directions: requirements without citations and citations without requirements (picasso's uncovered-citation test caught typos).",
+        "A hard-coded PRD path outside the repo broke the script on a fresh clone (picasso).",
+        "Generated counts only; hand-typed test counts went stale in vep and harness READMEs.",
+        "Requirement ids must not leak into end-user UI text (enforced by arch-rules-enforcer).",
+        "evntx's per-clause acceptance tests make 'covered' mean a test runs, not a comment exists."
+      ],
+      "risks": [
+        "Citations can be gamed by commenting an id; test-site detection by test title mitigates."
+      ],
+      "external": [
+        "env: PRD_PATH"
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "adr-kit",
+      "name": "ADR kit (MADR 4.0 library and CLI with safe file IO)",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "Architecture decision records as files with real tooling: create, number, lint, supersede and list MADR 4.0 records in docs/decisions. A pure core parses and renders both MADR and Nygard layouts, allocates the next number, tracks supersedes and supersededBy, and detects overlapping or contradicting decisions; a thin CLI and safe IO layer never overwrite files it did not write. Records must have a Confirmation section naming the test or check that proves the decision still holds.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "shared/adr.ts",
+            "server/brain/adr.ts",
+            "server/engine/adrFiles.ts",
+            "docs/decisions/README.md",
+            "docs/decisions/0018-*.md"
+          ],
+          "role": "primary",
+          "take": "Types and limits, parseAdrRef, slugify, adrFileName, nextAdrNumber, parseStatus, normalizeAdr, adrProblems, adrToMarkdown, parseAdrMarkdown (MADR and Nygard), adrOverlaps, adrContradictions; safe IO (realpath containment, O_NOFOLLOW, never overwrite unmanaged files, ADR_IMPORT_FOLDERS list); MADR 4.0 records 0001-0019 with Confirmation sections."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "docs/decisions"
+          ],
+          "role": "reference",
+          "take": "Inferior log: duplicate numbers (0010 twice, 0011 three times). Useful only as content: ADRs 0007 and 0008 recorded the PRD lost to context compaction."
+        }
+      ],
+      "best_of_breed_reason": "harness's ADR code is pure, bounded-regex, round-trips two layouts and has hardened file IO, and its records follow MADR 4.0 with a Confirmation section that names tests. isw's log has the same intent but duplicate numbering and no tooling, so it is the inferior variant and contributes only lint rules that would have caught its defects.",
+      "absorbs": [
+        "harness/adr-decision-records",
+        "isw/adr-decision-log"
+      ],
+      "interface": "Library: `parseAdrRef`, `slugify`, `adrFileName`, `nextAdrNumber(dirEntries)`, `parseStatus`, `normalizeAdr`, `adrProblems`, `adrToMarkdown`, `parseAdrMarkdown`, `adrOverlaps`, `adrContradictions`. CLI: `adr new \"<title>\" [--status proposed]`, `adr list [--status]`, `adr lint`, `adr supersede <old> <new>`. Lint rules: unique numbers, filename matches title slug, valid status, supersedes and supersededBy symmetric, Confirmation names an existing path, unmanaged files untouched.",
+      "generalization": [
+        "Remove harness app and UI coupling (AdrRecord UI limits, LLM drafting); keep pure core, CLI and safe IO.",
+        "Make folder, import folders and template configurable; default MADR 4.0 with Confirmation.",
+        "Add the lint that would have caught isw's duplicate numbers and the check that Confirmation paths exist.",
+        "Keep regexes bounded and add adversarial-input tests."
+      ],
+      "depends_on": [],
+      "verification": [
+        "Port harness's unit tests; add property tests: nextAdrNumber never reuses a number, MADR and Nygard round-trip parse and render.",
+        "Security tests: path traversal, symlink out of the repo and overwrite of an unmanaged file are refused.",
+        "Typecheck (tsc --noEmit); smoke: `adr new`, `adr lint`, `adr supersede` in a temp repo."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "isw's ADR log reached 0010 twice and 0011 three times: allocate numbers by scanning the directory and lint uniqueness.",
+        "Decisions that matter get lost with context (isw ADRs 0007 and 0008: the PRD lost to compaction); record them as files.",
+        "A Confirmation section naming the test turns a decision into something that can fail.",
+        "ADR import and save must never follow symlinks out of the repository or overwrite hand-written files.",
+        "Bound the regexes; ADR text is untrusted input when imported."
+      ],
+      "risks": [
+        "Two layouts (MADR and Nygard) double the parser surface; keep Nygard read-only."
+      ],
+      "external": [
+        "typescript (dev)",
+        "tsx (dev)"
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "spec-driven-lint",
+      "name": "Spec-driven lint (rules, plan and tasks coverage analyser)",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "A deterministic analyser for the specify, clarify, plan, tasks workflow under a constitution. Specs list rules R1.., tasks look like `T1 (R1)`, and the analyser reports unresolved [needs answer] markers, missing sections, rules with no task, tasks serving no rule, rules the plan never mentions and plans with no test-writing task. Includes templates for spec, plan and tasks and a CLI; the model-driven specify and clarify steps of the original are left out.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "server/brain/specdriven.ts",
+            "server/engine/specFiles.ts",
+            "shared/dev.ts",
+            "docs/specs/"
+          ],
+          "role": "primary",
+          "take": "Pure functions parseRules, parseTasks, nextSpecNumber, specSlug, analyzeSpec and SPEC_SECTIONS; spec files labelled verified/docs/inferred."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/plans/2026-09-14-gmblr.md"
+          ],
+          "role": "reference",
+          "take": "Plan format (Goal, Architecture, Tech Stack, numbered Tasks with Files and test-first steps) that the templates should resemble."
+        }
+      ],
+      "best_of_breed_reason": "harness is the only repo that implements the pipeline, and its analyser is pure and dependency-free. The orchestration around it depends on harness's model layer and is not portable, so only the analyser, parsers and templates are taken.",
+      "absorbs": [
+        "harness/spec-driven-pipeline"
+      ],
+      "interface": "Templates specs/NNN-slug/{spec.md, plan.md, tasks.md}. Library: `parseRules(specMd)`, `parseTasks(tasksMd)`, `nextSpecNumber(dir)`, `specSlug(title)`, `analyzeSpec({spec, plan, tasks}) -> Finding[]` (severity error|warn, code, message). CLI: `spec new <title>`, `spec analyze [dir]` with exit 1 on errors; optional mapping of R-ids to requirements-trace registry ids.",
+      "generalization": [
+        "Drop LLM-driven generation and harness event types; keep parsers, analyser, templates.",
+        "Make constitution and spec directories configurable.",
+        "Allow an R-id to FR-id mapping line so specs feed requirements-trace.",
+        "Keep regexes bounded; support CRLF."
+      ],
+      "depends_on": [],
+      "verification": [
+        "Port harness's analyzeSpec tests; add fixtures for each finding code (orphan task, uncovered rule, unresolved marker, no test task).",
+        "Typecheck; smoke: `spec new` then `spec analyze` shows expected errors, then fix and exit 0."
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "Coverage in both directions (every rule has a task, every task serves a rule) catches more than a prose 'looks complete' review.",
+        "Unresolved [needs answer] markers must block the plan step so guesses do not slip into code.",
+        "A plan without a task that writes a test should be flagged.",
+        "Label claims in specs as verified, documented or inferred (harness docs/specs)."
+      ],
+      "risks": [
+        "Low reuse outside harness (reuse 3); keep it small and optional."
+      ],
+      "external": [
+        "typescript (dev)"
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "evidence-claims-lint",
+      "name": "Evidence-before-claims checker and evidence-doc templates",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "Two linked pieces. A pure checker that reads an agent or human report plus the list of commands actually run and flags claims without evidence (tests pass, build clean, verified, fixed), missing red-green proof, tests that were not added, debugging without reproduction, and verdicts without evidence, tolerating hedges and honest 'not run' statements. And evidence-doc templates in the gmblr style: claim, decision rule fixed before the data, evidence, verdict, what only the owner can supply, dated.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "server/brain/discipline.ts",
+            "server/brain/validation.ts"
+          ],
+          "role": "primary",
+          "take": "runsIn, claimsIn (with hedge detection), saysNotRun, testPathsIn; rules evidence, claims, tests_added, red_green, debugging, verdict; parseTestCounts and stripAnsi; bounded regexes."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/product/acceptance-evidence.md",
+            "docs/product/pricing-evidence.md",
+            "docs/product/launch-readiness.md",
+            "docs/product/implementation-status.md"
+          ],
+          "role": "secondary",
+          "take": "Evidence-gated claims: each document states a decision rule, the evidence, and 'what only the owner can supply', dated."
+        }
+      ],
+      "best_of_breed_reason": "Neither source has a competitor in the portfolio. harness provides the executable checker (497 lines, pure, tested); gmblr provides the human-side process of refusing to claim without evidence. They are fused because the checker enforces the same discipline the templates ask for.",
+      "absorbs": [
+        "gmblr/evidence-gated-claims-process"
+      ],
+      "interface": "Library: `checkReport({ reportText, commands: [{cmd, exitCode, stdout?}], filesChanged: string[] }) -> Finding[]` with rules evidence, claims, tests_added, red_green, debugging, verdict. CLI: `node tools/evidence/check.mjs --report report.md --commands commands.jsonl [--strict]` (warn by default, error in strict). Templates: evidence/CLAIM-TEMPLATE.md (Claim, Decision rule, Evidence, Verdict, Only the owner can supply, Date).",
+      "generalization": [
+        "Decouple from harness event shapes: accept a generic transcript or commands list.",
+        "Make the claim vocabulary and hedge list configurable and bound every regex.",
+        "Ship both advisory and strict modes; default advisory to limit false positives.",
+        "Add the evidence-doc template and a lint that every evidence doc has a decision rule and a date."
+      ],
+      "depends_on": [],
+      "verification": [
+        "Port discipline.ts tests; add adversarial inputs (very long lines) to confirm bounded regex behaviour.",
+        "Fixtures: claim with and without a matching command run, hedged claim, 'not run' statement, red-green proof by reverting a fix.",
+        "Typecheck; smoke on a sample report."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "lessons": [
+        "A claim of 'tests pass', 'build clean' or 'fixed' with no matching command run is the core finding.",
+        "A statement that something was not run is legitimate and should not be penalised.",
+        "A test is proven only by showing it fails without the fix (red-green).",
+        "Fix the decision rule before looking at the data (gmblr pre-registration).",
+        "Evidence documents list what only the owner can supply instead of inventing it."
+      ],
+      "risks": [
+        "Heuristic false positives; stay advisory by default.",
+        "Overlaps audit-and-review-protocol on process wording; keep this one as the executable part."
+      ],
+      "external": [
+        "typescript (dev)"
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "parallel-agent-playbook",
+      "name": "Parallel agent playbook (task briefs, ownership, worktrees, checkpoint commits)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "The protocol and small tools for running several coding agents at once without collisions: a task-brief template (role, owned paths, read-only contracts, requirement ids, migration-number range, deliverables, definition of done, honest known gaps), a file-ownership table, isolated worktrees on wip/<package> branches pushed early, additive edits to shared files, a structured report vocabulary, and a path-scoped checkpoint-commit script that retries on index.lock and push races. A checker fails a branch that touches files outside its brief's owned globs.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/tasks/hardening.md",
+            "docs/tasks/sync.md",
+            "docs/tasks/demo.md",
+            "docs/tasks"
+          ],
+          "role": "primary",
+          "take": "14-brief template: role, owned paths, contract references, FR ids, e2e and visual QA, module-doc deliverable with an FR coverage table, definition of done, honest known_gaps, migration-number ranges assigned in the brief."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "docs/launch-hardening-rules.md",
+            "docs/launch-remaining-work.md"
+          ],
+          "role": "secondary",
+          "take": "Engineering rules for parallel work packages, environment rules, structured report format (FIXED, ALREADY_OK, NOT_FIXED, OWNER_DECISION, HANDED_OFF). Do not copy the hard-coded session-URL trailer in that file."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "scripts/checkpoint.sh",
+            "docs/ARCHITECTURE.md"
+          ],
+          "role": "secondary",
+          "take": "Checkpoint script: commits only the given paths, retries index.lock up to 10 times and push races up to 5 times with exponential backoff, exits 0 on push failure leaving the commit local. Section 5 file-ownership table. Remove the hard-coded trailer."
+        }
+      ],
+      "best_of_breed_reason": "evntx's briefs were executed by 14 agents and include the honest known_gaps field and migration-number ranges, which isw's rules lack; isw's report vocabulary and environment rules fill what evntx omits; harness's script is the only reusable automation but contains a hard-coded trailer (session URL and model name) and path assumptions that must become parameters.",
+      "absorbs": [
+        "evntx/agent-task-brief-template",
+        "isw/parallel-agent-work-package-protocol",
+        "harness/agent-checkpoint-script"
+      ],
+      "interface": "docs/tasks/_TEMPLATE.md; docs/OWNERSHIP.md (path glob to owner table); docs/PARALLEL-PROTOCOL.md (worktrees, branch naming, report outcomes, never force-push, never `pkill -f`, e2e file cap); tools/checkpoint-commit.sh `<message> <path>...` (env: CHECKPOINT_REMOTE, CHECKPOINT_BRANCH, CHECKPOINT_TRAILER optional and empty by default); tools/check-ownership.mjs `--brief docs/tasks/x.md --base <ref>` exits 1 when the diff leaves the owned globs.",
+      "generalization": [
+        "Remove the checkpoint script's hard-coded trailer, session URL, model name and paths; take trailer, remote and branch from environment variables.",
+        "Parameterise the brief template; keep the FR coverage deliverable optional when no registry exists.",
+        "Express ownership as globs that check-ownership can evaluate against a git diff.",
+        "Document migration-number range allocation and a pre-merge collision check.",
+        "Log checkpoint push failures to a status file that release-gate-runner reports as unpushed commits."
+      ],
+      "depends_on": [
+        "architecture-contract-template"
+      ],
+      "verification": [
+        "shellcheck on checkpoint-commit.sh; tests in temp git repos: only the given paths are committed, index.lock retry (simulated lock), push race against a bare remote, exit 0 with a local commit when the push fails.",
+        "node:test for check-ownership: in-scope diff passes, out-of-scope diff fails.",
+        "Smoke: two worktrees edit disjoint paths and merge cleanly."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "evntx parallel agents collided on migration numbers; assign ranges in the brief.",
+        "Each agent works in an isolated worktree on a wip/<package> branch pushed early; shared files get additive edits only; never force-push.",
+        "Prove a failing-first spec by reverting the fix, not by assertion.",
+        "Never use `pkill -f`: it killed sibling agents' servers.",
+        "Cap Playwright runs at about 20 spec files per run.",
+        "The checkpoint script must commit only the given paths (no `git add -A`) so agents do not sweep up each other's work.",
+        "A brief must list honest known_gaps and a module-doc deliverable."
+      ],
+      "risks": [
+        "Exit 0 on push failure can hide unpushed work; report unpushed commits in the gate."
+      ],
+      "external": [
+        "git",
+        "shellcheck (dev)",
+        "env: CHECKPOINT_REMOTE, CHECKPOINT_BRANCH, CHECKPOINT_TRAILER"
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "audit-and-review-protocol",
+      "name": "Audit and review protocol (parallel review, conformance audit, finding tracker)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "A repeatable audit method with templates and a small status tool. Parallel independent reviewers produce typed findings; fix streams are file-disjoint and each finding is reproduced first; fresh reviewers re-check; a mutation pass tests the tests; every fixed finding names its regression test, proven by removing the fix. A conformance matrix grades each PRD requirement (Done, Partial, Missing, Drifted) with evidence, followed by an adversarial second pass. Owner decisions in force are recorded with dates.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/product/launch-readiness.md",
+            "docs/research/model-candidates-backtest.md"
+          ],
+          "role": "primary",
+          "take": "Parallel independent reviewers, file-disjoint fix streams each reproduced first, fresh re-check reviewers, mutation pass (24 of 28 mutants caught), tests proven by removing the fix, pre-registered split, adoption rule and spent holdout."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "docs/prd-conformance.md",
+            "docs/launch-hardening-rules.md",
+            "docs/ISW-OS-PRD.md"
+          ],
+          "role": "secondary",
+          "take": "16 conformance audits plus an adversarial second pass that overturned 79 'Done' claims and found 172 missed requirements; owner decisions in force, engineering rules and report format."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "docs/audit/open",
+            "docs/audit/fixer-risks.md",
+            "docs/audit/cross-domain-requests.md",
+            "CLAUDE.md"
+          ],
+          "role": "secondary",
+          "take": "Typed finding ids (RV runtime verification, REV adversarial review, UI browser sweep, DOS measured DoS sweep, NEW and XD noticed by the fixer), per-domain open files, fixer-risks, cross-domain requests marked [applied] or open, TODO(audit...) code markers."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "docs/AUDIT.md",
+            "docs/AUDIT-2.md"
+          ],
+          "role": "secondary",
+          "take": "Remediation status box per finding in a handover audit."
+        }
+      ],
+      "best_of_breed_reason": "gmblr's ritual is the most rigorous about test quality (mutation pass, red-green by removal) and about deciding rules before looking at data. isw's method is the only one with measured outcomes (79 overturned claims) and so justifies the adversarial second pass. cohost contributes the finding taxonomy and cross-domain bookkeeping; nitksaa the remediation box. expenseflow's 'fully audited' claim shows the inferior alternative: narrative with no executable check.",
+      "absorbs": [
+        "gmblr/parallel-audit-and-mutation-review-protocol",
+        "isw/conformance-audit-method",
+        "isw/hardening-rules-owner-decisions"
+      ],
+      "interface": "docs/audit/README.md (protocol), docs/audit/_templates/finding.md (id, type, severity, repro, owner, remediation box open|fixed|wontfix|owner-decision, regression test path), docs/audit/open/<domain>.md, docs/audit/fixer-risks.md, docs/audit/cross-domain-requests.md, docs/audit/conformance-matrix.md, docs/OWNER-DECISIONS.md (dated). tools/audit-status.mjs: counts per domain and state, fails when a finding is fixed with no regression test path, when a TODO(audit-<id>) marker has no open finding, or when a finding id is duplicated.",
+      "generalization": [
+        "Remove product specifics (racing, billing, ledger) from the templates; keep finding types configurable.",
+        "Make the second adversarial pass an explicit step with its own template and success measure (claims overturned, requirements added).",
+        "Add a mutation-testing step checklist with a pointer to a language-specific tool (see gaps).",
+        "Record pre-registered decision rules and owner decisions with dates in one file."
+      ],
+      "depends_on": [
+        "requirements-trace",
+        "parallel-agent-playbook"
+      ],
+      "verification": [
+        "node:test on audit-status with fixture findings: fixed without test path fails, orphan TODO marker fails, duplicate id fails.",
+        "Dry run of the protocol on a fixture repo, producing a filled conformance matrix.",
+        "Review that templates contain no product-specific content."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "First-pass 'Done' claims are unreliable: isw's adversarial second pass overturned 79 and found 172 missed requirements.",
+        "Fix streams must be file-disjoint, and each finding reproduced before it is fixed.",
+        "A fix's test is proven only by removing the fix and watching it fail; a mutation pass (24 of 28 caught) shows how many tests would notice a regression.",
+        "Fresh re-check reviewers see what the original reviewers stopped seeing.",
+        "Decide the split, adoption rule and holdout before looking at results (gmblr).",
+        "Record owner decisions in force with dates so agents do not relitigate them."
+      ],
+      "risks": [
+        "Heavy process for small repos; provide a light profile (single reviewer, no mutation pass)."
+      ],
+      "external": [],
+      "repos_with_it": 4
+    },
+    {
+      "id": "prd-template-pack",
+      "name": "PRD template pack (requirement ids, acceptance, maintenance policy, open questions)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "A PRD skeleton designed to be consumed by tools: vision, users and roles, scope and non-goals, a requirement table with id, priority, statement, acceptance and status, non-functional requirements, risks and glossary. Adds a maintenance policy and changelog (who may change the PRD, changelog before code) and an OPEN-QUESTIONS protocol: when a question cannot be answered, build the seam and record it rather than inventing a plausible default.",
+      "sources": [
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "PRD.md",
+            "README.md"
+          ],
+          "role": "primary",
+          "take": "Requirement-id scheme and table structure usable by traceability tooling."
+        },
+        {
+          "repo": "cc",
+          "paths": [
+            "docs/PRD.md"
+          ],
+          "role": "secondary",
+          "take": "PRD maintenance policy and changelog section."
+        },
+        {
+          "repo": "rolo",
+          "paths": [
+            "PRD-RolodexAI.md"
+          ],
+          "role": "secondary",
+          "take": "Section skeleton for a product PRD."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "docs/OPEN-QUESTIONS.md",
+            "src/lib/vocabulary.ts"
+          ],
+          "role": "secondary",
+          "take": "Open-questions protocol (build the seam, no plausible default) and the retired-vocabulary idea (enforced via arch-rules-enforcer)."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/PRD.md"
+          ],
+          "role": "reference",
+          "take": "Numbered clauses with acceptance used by per-clause acceptance tests."
+        }
+      ],
+      "best_of_breed_reason": "edubuddy's ids are the only ones designed to feed tooling (they match requirements-trace's grammar); cc has the only explicit maintenance policy; rolo's structure is a reasonable skeleton but has no ids; picasso's open-questions practice stops invented defaults.",
+      "absorbs": [
+        "edubuddy/prd-requirement-id-template",
+        "cc/prd-maintenance-policy-and-changelog",
+        "rolo/prd-structure-template",
+        "picasso/open-questions-and-vocabulary"
+      ],
+      "interface": "docs/PRD.md template (requirement table: `FR-nn | P0-P2 | statement | acceptance | status`), docs/PRD-CHANGELOG.md plus maintenance policy, docs/OPEN-QUESTIONS.md (Q-id, question, no default, seam built, owner, due date), docs/requirements.schema.json (shape of docs/requirements.json consumed by requirements-trace), tools/prd-lint.mjs (ids unique, every P0 has acceptance, Q-ids resolved or owned).",
+      "generalization": [
+        "Neutral product domain; remove product names and domain sections.",
+        "Make the id grammar configurable and identical to requirements-trace defaults.",
+        "Add a status vocabulary (planned, built, verified, dropped) that is linted.",
+        "State that requirement ids are internal and must not appear in user-facing text."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test for prd-lint: duplicate id fails, P0 without acceptance fails, unresolved Q without owner fails.",
+        "Smoke: stamp the template, add two requirements, run requirements-trace extraction and check the registry."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "A PRD held only in a chat upload was lost to compaction (isw); keep it in the repo and append to a changelog.",
+        "When a question cannot be answered, build the seam and log it; do not choose a plausible default (picasso).",
+        "Requirement ids and internal vocabulary leaking into UI copy is a real defect class (picasso's tests).",
+        "PRD changes land in the changelog before the code that implements them (cc)."
+      ],
+      "risks": [
+        "Templates that are too domain-flavoured; keep an example set separate from the skeleton."
+      ],
+      "external": [],
+      "repos_with_it": 4
+    },
+    {
+      "id": "engineering-doc-templates",
+      "name": "Engineering doc templates (module docs, change records, plans, status, integration briefs)",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "Document templates that make engineering output auditable: module doc (purpose, public surface, decisions, FR coverage table, known gaps, foundation fixes), change record (the problem, what changed, measured, tests, not done, plus a dependency-decision table with evidence), implementation plan (goal, architecture, tech stack, numbered tasks with files and test-first steps), a dated status doc where each claim is labelled verified, documented or inferred, a design doc whose step 0 re-checks its code anchors, and an integration brief that labels third-party behaviour UNVERIFIED with a register of how each gets settled.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/modules",
+            "docs/TRACEABILITY.md"
+          ],
+          "role": "primary",
+          "take": "Module-doc template: purpose, public surface, Decisions, FR coverage table, Known gaps, Foundation fixes."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "docs/changes",
+            "docs/specs",
+            "docs/research",
+            "docs/TESTING.md"
+          ],
+          "role": "secondary",
+          "take": "Change record structure (The problem, What changed, Measured, Tests, Not done) with a dependency-decision table; spec and research docs with verified/docs/inferred labels."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/plans/2026-09-14-gmblr.md",
+            "docs/product/implementation-status.md",
+            "docs/product/deployment.md"
+          ],
+          "role": "secondary",
+          "take": "Plan format with numbered tasks (Files, test-first steps) and an honest, dated implementation status."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "docs/plans",
+            "docs/research"
+          ],
+          "role": "secondary",
+          "take": "Integration brief: per-network honest verdict table, UNVERIFIED marker with an appendix listing each claim and how it gets settled, test-seam section (base-URL override honoured only under a test flag, fakes with fault switches, zero real network enforced in tests)."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "docs/designs/README.md",
+            "docs/designs/money-map.md"
+          ],
+          "role": "secondary",
+          "take": "Design docs whose step 0 re-checks that code anchors still exist."
+        }
+      ],
+      "best_of_breed_reason": "evntx's module doc is the only one with a requirement coverage table, which ties documents to traceability. harness's change record forces a 'Not done' section and measured results. gmblr and content-machine contribute the labelling disciplines (dated status; verified vs unverified claims) that stop documents from asserting what nobody checked.",
+      "absorbs": [
+        "evntx/module-doc-fr-coverage-template",
+        "harness/change-record-and-spec-templates",
+        "gmblr/task-plan-and-status-doc-set"
+      ],
+      "interface": "docs/modules/_TEMPLATE.md, docs/changes/_TEMPLATE.md, docs/plans/_TEMPLATE.md, docs/designs/_TEMPLATE.md, docs/STATUS.md (dated; claim | label verified|documented|inferred | evidence), docs/briefs/integration-brief._TEMPLATE.md; tools/doc-lint.mjs checks required headings per doc type, FR ids in coverage tables exist in the registry, dates are ISO, UNVERIFIED items appear in the register.",
+      "generalization": [
+        "Remove product-specific sections and names; keep each template under about 80 lines with one worked example in examples/.",
+        "Make the FR coverage table optional but linted against the registry when present.",
+        "Define heading contracts per doc type so doc-lint is table-driven.",
+        "Include the test-seam checklist (base-URL override only under a test flag, fakes with fault switches, zero real network in tests) for integration work."
+      ],
+      "depends_on": [
+        "prd-template-pack"
+      ],
+      "verification": [
+        "node:test for doc-lint with one valid and one invalid fixture per doc type.",
+        "Smoke: stamp all templates into a temp directory and lint them (exit 0).",
+        "Review that no template contains product names or real client data."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Status documents must be dated and distinguish verified from documented from inferred claims.",
+        "Stale counts in READMEs (vep, harness) came from hand-typing; link to generated status.",
+        "A change record with a mandatory 'Not done' section keeps summaries honest.",
+        "Design docs rot; step 0 re-checks code anchors before anyone acts on them (tcktng).",
+        "Third-party API behaviour must be labelled UNVERIFIED until a real call confirms it, with a register of how each item is settled (content-machine).",
+        "Tests for integrations must never touch the real network; enforce that in a fixture."
+      ],
+      "risks": [
+        "Template sprawl; doc-lint and a short index keep the set navigable."
+      ],
+      "external": [],
+      "repos_with_it": 5
+    },
+    {
+      "id": "sop-runbook-templates",
+      "name": "SOP, runbook and playbook templates",
+      "layer": "process",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "Templates for the operational documents every deployed app needs: a business SOP (purpose, trigger, owner, timeline, checklist, quality checkpoints, escalation, templates), an engineering SOP (goal, inputs, logic, edge cases, plus a 'Learned' section updated when the self-annealing loop fixes something), a launch runbook, a backup-and-restore drill with RPO and RTO and a drill log table, a phase-based launch playbook with a quality gate, and a service README (setup, service unit, commands, operations, auth).",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/runbooks/launch.md",
+            "docs/runbooks/railway-backend.md",
+            "docs/runbooks/database-migrations.md",
+            "docs/runbooks/import-meeting.md"
+          ],
+          "role": "primary",
+          "take": "Runbook structure: 'Inputs only the operator can supply', ordered numbered steps, local verification first, rollback rules stated up front (migrations that cannot downgrade mean rollback is a code rollback)."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "docs/runbooks/restore-drill.md",
+            "docs/compliance/dpia.md"
+          ],
+          "role": "secondary",
+          "take": "RPO/RTO table of what is backed up, drill procedure restoring to a new instance with integrity checks, pass criterion, and a drill log table left empty until a drill is run; kill-switch runbook with a named owner per switch."
+        },
+        {
+          "repo": "cc",
+          "paths": [
+            "docs/sops/01-client-onboarding.md",
+            "docs/sops/02-monthly-calendar-creation.md"
+          ],
+          "role": "secondary",
+          "take": "Business SOP shape: Purpose, Trigger, Owner, Timeline, Checklist, Quality Checkpoints, Escalation, App Integration, Templates."
+        },
+        {
+          "repo": "rolo",
+          "paths": [
+            "architecture/db_verification_sop.md",
+            "architecture/google_oauth_verification_sop.md"
+          ],
+          "role": "secondary",
+          "take": "Engineering SOP shape: Goal, Inputs, Logic, Edge Cases (+ proposed 'Learned' section)."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "docs/LAUNCH-PLAYBOOK.md",
+            "docs/DEPLOYMENT.md"
+          ],
+          "role": "secondary",
+          "take": "Phase-based playbook ending in a quality gate and a deploy step; generalise 'new city' to 'new tenant or site'."
+        },
+        {
+          "repo": "assetbot",
+          "paths": [
+            "README.md"
+          ],
+          "role": "secondary",
+          "take": "Service README: setup, session or cookie provisioning with IP-binding caveat, systemd unit, commands table, operations commands, access control by allowed ids."
+        }
+      ],
+      "best_of_breed_reason": "gmblr's runbook was written against real incidents (dead CI, irreversible migrations) and is the only one that stops the operator before step 2 until inputs exist; vep's drill is the only tested-restore procedure. cc and rolo disagree on SOP structure, so both shapes ship, one for business processes and one for engineering verification.",
+      "absorbs": [
+        "gmblr/launch-and-ops-runbook-templates",
+        "cc/sop-template-library",
+        "rolo/sop-markdown-template-set",
+        "planet-group/launch-playbook-and-quality-gate-sops",
+        "assetbot/service-readme-runbook-template"
+      ],
+      "interface": "docs/sops/_TEMPLATE.md, architecture/_SOP_TEMPLATE.md, docs/runbooks/launch._TEMPLATE.md, docs/runbooks/restore-drill._TEMPLATE.md, docs/playbooks/_TEMPLATE.md, docs/service-README._TEMPLATE.md; tools/runbook-lint.mjs checks each runbook has an 'Inputs only the operator can supply' section, a verify line after each numbered step, a rollback section, and a drill log table with a date column.",
+      "generalization": [
+        "Strip product specifics (racing club permissions, Envato cookies, city names); keep their structure.",
+        "Parameterise the deploy target section (platform, service manager) with examples for two targets.",
+        "Include the RPO and RTO table with a 'last drilled' column that the lint flags when empty past a threshold.",
+        "Add explicit secrets guidance: names of environment variables only, never values."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test for runbook-lint with valid and invalid fixtures.",
+        "Smoke: stamp the templates and lint them.",
+        "Review that no template contains credentials, real hostnames or client data."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "List inputs only the operator can supply and stop until they exist (gmblr).",
+        "State rollback rules up front; irreversible migrations make rollback a code rollback.",
+        "A backup that has never been restored is a hope; run the drill and keep the log (vep).",
+        "Verify after every step, and use a local run when hosted CI is unavailable.",
+        "Browser-session credentials can be IP-bound and expire silently (assetbot); document the refresh procedure.",
+        "Update the SOP's 'Learned' section whenever a repair loop fixes a failure."
+      ],
+      "risks": [
+        "Operational facts differ per host; templates must stay generic and link to config."
+      ],
+      "external": [],
+      "repos_with_it": 6
+    },
+    {
+      "id": "design-doc-and-brief-templates",
+      "name": "Design doc and brief templates (PRODUCT.md, DESIGN.md, UX specs, design review)",
+      "layer": "design",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "The design documents an agent needs before touching UI: PRODUCT.md (users, purpose, brand personality, anti-references, principles), DESIGN.md written from what shipped (tokens narrative, typography, colour, motion, components, accessibility), per-surface context files, a UX spec template (actors, state table for empty, loading, error and success, copy, accessibility, events, open questions) and a design-review checklist.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "PRODUCT.md",
+            "docs/DESIGN.md",
+            ".impeccable/surfaces/console.md",
+            ".impeccable/surfaces/landing.md"
+          ],
+          "role": "primary",
+          "take": "Product and design context pair plus per-surface context files; brand rules; design doc derived from what shipped."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "PRODUCT.md",
+            "DESIGN.md",
+            "docs/product/proposed-design.md"
+          ],
+          "role": "secondary",
+          "take": "Same pair plus a proposed-design doc kept separate from shipped design."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "docs/reserved-seating/ux-buyer.md"
+          ],
+          "role": "secondary",
+          "take": "UX spec for a buyer flow: states, copy and edge cases per screen."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "docs/DESIGN.md",
+            "docs/modules"
+          ],
+          "role": "secondary",
+          "take": "Design spec and review process tied to module docs and visual QA."
+        }
+      ],
+      "best_of_breed_reason": "getfit separates product intent, shipped design and per-surface context, which is what makes the docs usable as agent input; gmblr proves the same pair works elsewhere and adds the proposed-versus-shipped split; tcktng's UX spec is the only complete flow spec; evntx connects design review to visual QA.",
+      "absorbs": [
+        "getfit/design-doc-and-brand-rules",
+        "gmblr/product-design-brief-docs",
+        "tcktng/ux-spec-template",
+        "evntx/design-spec-and-review-process"
+      ],
+      "interface": "PRODUCT.md, DESIGN.md, docs/design/surfaces/<surface>.md, docs/ux/_TEMPLATE.md (states table, copy, a11y, events, open questions), docs/design-review.md (checklist), tools/design-doc-lint.mjs (token names referenced in DESIGN.md exist in the tokens-core output; every UX spec has all four states).",
+      "generalization": [
+        "Remove brand names, domain copy and product-specific surfaces; keep section structure.",
+        "Bind DESIGN.md token references to tokens-core names so the lint can check them.",
+        "Separate 'proposed design' from 'shipped design' with a status field.",
+        "Treat third-party skill-pack context files as references only (see claude-config-kit), not vendored content."
+      ],
+      "depends_on": [
+        "tokens-core"
+      ],
+      "verification": [
+        "node:test for design-doc-lint with fixtures (unknown token, missing state).",
+        "Smoke: stamp templates, fill a sample surface, lint.",
+        "Review that DESIGN.md template describes shipped behaviour only."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "A design doc written before the build drifts from the tokens; write it from what shipped and mark proposals separately.",
+        "Every UX spec needs empty, loading, error and success states or they get invented ad hoc.",
+        "Per-surface context stops a console and a landing page from sharing one voice (getfit).",
+        "'Sacred copy' and 'zero emoji' mandates need tests to hold (see ui-conventions-contract)."
+      ],
+      "risks": [
+        "Overlaps the design cluster; coordinate on the PRODUCT.md and DESIGN.md formats."
+      ],
+      "external": [],
+      "repos_with_it": 4
+    },
+    {
+      "id": "ui-conventions-contract",
+      "name": "UI conventions contract (rules document plus enforcement rule pack)",
+      "layer": "design",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "A UI contract of numbered rules, each with a reason and an enforcing check, plus a ready-made rule pack for arch-rules-enforcer. Covers: pages import primitives only from the UI barrel, colours come from tokens (no raw hex), no emoji in source or copy, skeletons rather than spinners for known layouts, status never conveyed by colour alone, requirement ids and internal vocabulary banned from user-facing text, a single Button and Card primitive.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "docs/ARCHITECTURE.md",
+            "src/components/ui/index.ts",
+            "tests/unit/architecture.test.ts",
+            "src/lib/vocabulary.ts"
+          ],
+          "role": "primary",
+          "take": "UI barrel contract and the tests that enforce it; banned requirement ids and retired vocabulary in UI text."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "docs/BUILD-CONVENTIONS.md",
+            "docs/DECISIONS.md",
+            ".prettierrc.json"
+          ],
+          "role": "secondary",
+          "take": "UI conventions section and formatting config."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "CLAUDE.md",
+            "src/components/ui/index.tsx",
+            "src/components/charts/index.tsx"
+          ],
+          "role": "secondary",
+          "take": "UI agent rules and the primitives/charts barrels."
+        }
+      ],
+      "best_of_breed_reason": "picasso is the only repo where UI rules are executable. edubuddy and nitksaa state similar rules in prose only, and both drifted (raw hex despite a tokens rule, 366 emoji despite a no-emoji rule), which is the strongest argument for shipping the rule pack with the document.",
+      "absorbs": [
+        "picasso/ui-architecture-contract",
+        "nitksaa/ui-conventions-contract",
+        "edubuddy/ui-conventions-agent-rules"
+      ],
+      "interface": "docs/UI-CONTRACT.md (rules U1..Un: rule, reason, enforced-by), rule-packs/ui.rules.mjs exporting `uiRules({ barrel, tokensGlob, bannedText, allowSpinnerIn })` for arch-rules-enforcer, and prettier/ESLint config snippets. Rules shipped: barrel-only imports, no raw colour literals outside tokens, no emoji, no spinner in listed routes, status components require icon or label, banned ids and vocabulary in string literals and JSX text.",
+      "generalization": [
+        "Remove brand names and domain vocabulary; the banned-vocabulary list becomes configuration.",
+        "Map colour rules to tokens-core names and the chosen CSS variable prefix.",
+        "Keep every rule's severity configurable and every escape hatch reason-required.",
+        "Document which rules need runtime checks (accessibility) and cross-reference the a11y test tooling in the ui cluster."
+      ],
+      "depends_on": [
+        "arch-rules-enforcer",
+        "tokens-core"
+      ],
+      "verification": [
+        "vitest fixtures for each rule: passing and failing tree via arch-rules-enforcer's runRules.",
+        "Smoke: run the rule pack against the template app (exit 0) and a fixture with a raw hex and an emoji (exit 1).",
+        "Review that each rule in the document has an enforced-by reference or is marked manual."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Prose UI rules drift: raw hex despite a tokens rule and 366 emoji despite a no-emoji rule.",
+        "Barrel-only imports keep primitives swappable and make the layer rule testable.",
+        "User-facing language is a contract: requirement ids and internal vocabulary in UI text are defects (picasso).",
+        "Status must never be conveyed by colour alone; make the component API require an icon or label.",
+        "Skeletons for known layouts, spinners only for unknown durations."
+      ],
+      "risks": [
+        "Overlaps ui and design clusters; this candidate owns only the enforcement and the document."
+      ],
+      "external": [],
+      "repos_with_it": 3
+    },
+    {
+      "id": "component-gallery",
+      "name": "Component gallery (registry-driven living styleguide)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "dev-process-agents",
+      "summary": "A /styleguide route generated from a component registry instead of hand-written JSX. Each story declares variants and states; the page renders every primitive in light and dark, with a reduced-motion toggle and density switch, and doubles as the surface for accessibility sweeps and visual regression screenshots. The registry also generates the component inventory for the README and is disabled in production unless a flag is set.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "src/components/ui/Styleguide.tsx",
+            "src/components/ui/StyleguideVisual.tsx",
+            "src/components/ui/styles/styleguide.css",
+            "src/components/ui/README.md"
+          ],
+          "role": "primary",
+          "take": "Coverage list and layout of the living styleguide (2031 lines hand-written), a visual companion (195 lines), CSS (450 lines) and the README rules plus inventory."
+        }
+      ],
+      "best_of_breed_reason": "harness is the only repo with a living styleguide at scale. It is also the cautionary example: 2031 lines of hand-written page rot as soon as a primitive changes, so the module is rebuilt as a registry. No inferior variants exist.",
+      "absorbs": [
+        "harness/styleguide-living-docs"
+      ],
+      "interface": "`defineStory({ id, title, component, variants:[{name, props}], states?:[...] })`; `<StyleguidePage stories={...} />`; `listStories()` for inventory generation; toggles for theme, density and reduced motion; a `data-story` attribute per story for tests; NEXT_PUBLIC_STYLEGUIDE flag (name only) gates it in production.",
+      "generalization": [
+        "Replace the hand-written page with registry-driven rendering and generate the README inventory from it.",
+        "Use tokens-core variables for theming; remove harness-specific components and copy.",
+        "Provide a Playwright helper that iterates stories for axe and screenshot sweeps.",
+        "404 in production unless the flag is on."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "ui-conventions-contract"
+      ],
+      "verification": [
+        "Typecheck and component tests that every registered story renders without console errors in both themes.",
+        "Playwright smoke: open the route, iterate stories, run an axe check on each (zero serious violations).",
+        "Test that the route 404s in production mode without the flag."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "lessons": [
+        "A 2031-line hand-written styleguide is unmaintainable; derive it from metadata.",
+        "The gallery must cover every primitive in both themes and with motion off, or regressions hide there.",
+        "It makes the best surface for accessibility and visual regression sweeps.",
+        "Hide it from production by default."
+      ],
+      "risks": [
+        "The ui or design cluster may propose the same capability; merge at synthesis and keep one canonical id."
+      ],
+      "external": [
+        "next",
+        "react",
+        "@axe-core/playwright (dev, optional)",
+        "env: NEXT_PUBLIC_STYLEGUIDE"
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "claude-config-kit",
+      "name": "Claude config kit (settings baseline, skills lock, idempotent installer)",
+      "layer": "tooling",
+      "track": "cross",
+      "category": "dev-process-agents",
+      "summary": "The repository-side configuration for coding agents: a .claude/settings.json baseline (least-privilege permission allowlist, hooks via the project-dir variable, enabled plugins), a skills lock file pinning each referenced skill pack by source, commit and computed hash with its licence, a verifier that fails on hash drift or unknown licences, and an idempotent installer that fetches pinned skills into an untracked directory. Third-party packs are referenced through the lock, never vendored.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            ".claude/agents",
+            ".claude/skills",
+            "skills-lock.json",
+            ".impeccable/surfaces/console.md",
+            "PRODUCT.md"
+          ],
+          "role": "primary",
+          "take": "skills-lock.json entries {source, sourceType, skillPath, computedHash}; agent definitions under .claude/agents."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "INSTALL.md",
+            ".gitignore",
+            ".claude/worktrees"
+          ],
+          "role": "secondary",
+          "take": "Global kit install: hooks.py invoked through ${CLAUDE_PROJECT_DIR}, settings merge, worktrees directory ignored. Currently a manual, non-idempotent procedure; convert to a script."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            ".claude/settings.json"
+          ],
+          "role": "secondary",
+          "take": "enabledPlugins pinned in project settings."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            ".claude/README.md",
+            ".claude/agents"
+          ],
+          "role": "secondary",
+          "take": "Documents the upstream licence of each vendored skill; the pattern to automate as a generated licence table."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            ".claude/skills/ui-ux-pro-max/SKILL.md"
+          ],
+          "role": "reference",
+          "take": "Negative example: third-party skill with no licence file and committed __pycache__."
+        }
+      ],
+      "best_of_breed_reason": "getfit's lock file with a computed hash is the only integrity mechanism in the portfolio; mrko's installer is the only attempt at repeatable setup but is manual; stridez documents licences by hand. Fused, they give a pinned, licence-checked, idempotent setup. The vendored copies in stridez, getfit and tcktng are the inferior approach: Apache-2.0 requires notices to be retained, MIT requires the copyright notice, and one pack has no licence file at all.",
+      "absorbs": [
+        "getfit/agent-and-skill-setup",
+        "mrko/claude-code-best-practice-bootstrap",
+        "stridez/vendored-design-skills",
+        "getfit/impeccable-skill-pack",
+        "web-dashboard/design-plugins-and-reference-blueprints"
+      ],
+      "interface": ".claude/settings.json baseline; .claude/skills.lock.json entries `{name, source, sourceType, ref, skillPath, computedHash, license (SPDX), licenseVerified}`; tools/skills/verify-lock.mjs (recompute hashes; fail on drift, unknown licence or a tracked vendored tree with a non-permissive or unknown licence); tools/skills/install.mjs (idempotent fetch of pinned refs into an ignored .claude/skills/ directory; merge settings without duplicating hooks); generated .claude/README.md licence table. Provided by the host: CLAUDE_PROJECT_DIR.",
+      "generalization": [
+        "Reference rather than vendor third-party packs (impeccable under Apache-2.0, taste-skill under MIT, frontend-design, ui-ux-pro-max with no licence file found): pinned lock entries only, licences verified before use.",
+        "Make the installer idempotent and mergeable (running twice changes nothing; user keys in settings are preserved).",
+        "Baseline permissions are read-only commands allowed, destructive commands denied; no blanket autonomy; local overrides stay in untracked settings.local.json.",
+        "Use ${CLAUDE_PROJECT_DIR} in hooks, never absolute paths."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test: hash verification on a fixture skill, tamper detection, unknown-licence failure, installer run twice leaves identical output, settings merge preserves existing keys.",
+        "Smoke: install into a temp project from a local fixture source, then verify-lock exits 0.",
+        "Review that no third-party skill content is committed in the repository."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "A computedHash pin detects silent upstream changes to a skill pack (getfit).",
+        "Vendored packs with an unknown licence (ui-ux-pro-max has no licence file) cannot be redistributed; check before depending.",
+        "Apache-2.0 and MIT packs still require their notices to be kept; reference instead of vendoring.",
+        "Hooks must use the project-dir variable rather than absolute paths (mrko).",
+        "A manual install guide is non-idempotent and goes stale; ship a script.",
+        "Local permission grants belong in the untracked local settings file, never in committed settings."
+      ],
+      "risks": [
+        "Network fetch at install time; pin by commit and cache. Upstream licence changes need a re-verify step."
+      ],
+      "external": [
+        "node >= 20",
+        "git",
+        "env: CLAUDE_PROJECT_DIR (provided by host)"
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "skill-frontmatter-parser",
+      "name": "Skill front-matter parser and directive classifier",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "dev-process-agents",
+      "summary": "A small library for apps that load user- or team-supplied agent skills: a YAML-subset front-matter parser that refuses lines it cannot read (no anchors, no tags), manifest validation, a directive classifier that accepts only tightening directives and rejects any that would loosen constraints, and a filesystem loader with progressive disclosure (metadata first, body on demand). Persistence and trust tiers stay outside.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/learning/skill-frontmatter.ts",
+            "src/lib/learning/skill-directives.ts",
+            "src/lib/learning/skills.ts",
+            "src/lib/db/schema/craft.ts"
+          ],
+          "role": "primary",
+          "take": "skill-frontmatter.ts (325 lines, YAML subset, errors on unread lines, no anchors or tags) and skill-directives.ts (tightening-only classifier; instruction-like prose treated as data). skills.ts (857 lines) and the schema are DB-coupled: reference only."
+        }
+      ],
+      "best_of_breed_reason": "Single source. The parser and classifier are cleanly separable from picasso's DB-coupled loader and are the safe-by-default part worth keeping.",
+      "absorbs": [
+        "picasso/agent-skills-loader"
+      ],
+      "interface": "`parseFrontmatter(text) -> { data, body, errors }`; `validateSkillManifest(data, schema) -> { ok, errors }`; `classifyDirectives(skill, currentPolicy) -> { tightening, rejectedLoosening }`; `loadSkillDir(dir) -> SkillMeta[]` (lazy body load). No database, no network.",
+      "generalization": [
+        "Split the pure parser, validator and classifier from picasso's DB tables, trust tiers and versioning.",
+        "Make the manifest schema and directive vocabulary pluggable.",
+        "Keep zero runtime dependencies and bounded regexes.",
+        "Treat body text as data and never execute or follow instructions in it."
+      ],
+      "depends_on": [],
+      "verification": [
+        "Port picasso's unit tests; add adversarial fixtures (YAML anchors, tags, huge lines, duplicate keys, loosening directives).",
+        "Typecheck; smoke: load a sample directory of three skills and list metadata without reading bodies."
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "A parser that silently skips lines it cannot read hides malformed or hostile input; refuse it.",
+        "Disallow YAML anchors and tags to avoid expansion and object-construction attacks.",
+        "Skill-supplied directives may only tighten constraints; loosening is rejected.",
+        "Instruction-like prose in a skill body is data, not instruction (prompt-injection posture)."
+      ],
+      "risks": [
+        "Needed only by apps that load user-supplied skills (low reuse); keep it small and P2."
+      ],
+      "external": [
+        "typescript (dev)"
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "node-cli-conventions",
+      "name": "Node CLI tool conventions and shared mini-library",
+      "layer": "tooling",
+      "track": "node",
+      "category": "dev-process-agents",
+      "summary": "Conventions and a zero-dependency helper library for repo-local operational CLIs: first positional argument names the tenant or target, hand-validated flags with generated --help, a single .env loader that never overrides existing variables, consistent log prefix, exit codes (0 ok, 1 failure, 2 usage), stdout for data and stderr for logs, argv-array process execution with no shell, and atomic JSON writes. Includes a template tool.",
+      "sources": [
+        {
+          "repo": "planet-group",
+          "paths": [
+            "tools/validate.mjs",
+            "tools/*.mjs",
+            "package.json",
+            ".env.example"
+          ],
+          "role": "primary",
+          "take": "17 tools with the first positional as tenant id, hand-parsed flags, '[tool]' log prefix, exit 1 on failure, execFileSync with argv arrays. Note the six-line .env loader duplicated in the draft, gsc and media tools, and dependencies resolved only by workspace hoisting."
+        }
+      ],
+      "best_of_breed_reason": "Single source, but the consistency of 17 tools makes the conventions worth codifying. The duplicated loader and undeclared hoisted dependencies are the defects the shared library and a dependency check remove.",
+      "absorbs": [
+        "planet-group/node-cli-tool-conventions"
+      ],
+      "interface": "`tools/lib/cli.mjs`: `parseArgs(argv, spec)` (unknown flag errors, generated --help), `loadEnv(path?)` (no overwrite of existing env), `makeLog(toolName)` (prefixed logger), `die(message, code = 1)`, `run(cmd, args, opts)` (execFileSync, no shell), `readJson`, `writeJsonAtomic`; template tools/_TEMPLATE.mjs; conventions in docs/CLI-CONVENTIONS.md.",
+      "generalization": [
+        "Remove the tenant-specific positional; make the first positional's name and validation configurable.",
+        "Replace the three duplicated .env loaders with one; align with config-env's schema so tools validate the same variables.",
+        "Declare dependencies in each package instead of relying on hoisting.",
+        "Work on Windows (no shell assumptions, path.join everywhere)."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "node:test for parseArgs, loadEnv (does not override), writeJsonAtomic (crash-safe), run (no shell injection with hostile arguments).",
+        "Smoke: run the template tool with --help, with a bad flag (exit 2) and with valid input (exit 0)."
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "Duplicated loader code drifted across the draft, gsc and media tools; share one copy.",
+        "Use execFile with argv arrays, never a shell string, so arguments cannot inject commands.",
+        "Relying on workspace hoisting for dependencies breaks single-package installs; declare them.",
+        "Log to stderr and data to stdout so tools compose in pipelines.",
+        "Distinct exit codes for usage errors versus runtime failure help scripts and agents."
+      ],
+      "risks": [
+        "Little value for apps with no operational CLIs; P2."
+      ],
+      "external": [
+        "node >= 20"
+      ],
+      "repos_with_it": 1
+    }
+  ],
+  "deferred": [
+    {
+      "module": "clinicos/verification-sop-installer-check",
+      "reason": "Reuse 2. Windows-specific installer verification script for one product's dependencies; the verify-before-proceeding pattern is already covered by sop-runbook-templates and release-gate-runner."
+    },
+    {
+      "module": "tcktng/ui-ux-pro-max-skill",
+      "reason": "Third-party skill pack with no licence file found and a committed __pycache__; it must not be vendored. If it is wanted, reference it through claude-config-kit's lock once its licence is verified."
+    },
+    {
+      "module": "web-design/design-systems-registry-cloner",
+      "reason": "Reuse 2. Script that clones third-party open-source design-system repositories (network access and per-repo licensing); the registry belongs to the design cluster as reference data, not to development process."
+    },
+    {
+      "module": "web-design/reusable-design-blueprints-catalog",
+      "reason": "Reuse 5 but it is a catalogue of about 18 UI and motion snippets and tutorials in markdown, not process. It should become tested components in the ui and motion clusters; the process rule 'read the blueprint catalogue before building UI' is covered by agent-rules-file."
+    }
+  ],
+  "gaps": [
+    "Docs-versus-code drift detection in CI: partly built in repo-integrity-check, but nothing diffs a constitution's schema against the actual models, or generated tables (rules, env vars, module inventory) against hand-written prose; almost every surveyed repo has a stale gemini.md or README.",
+    "CI health and dead-CI detection: two repos lost hosted CI to billing failures for weeks without notice; no repo checks that CI ran, passed and covers the same steps as the local gate.",
+    "Session resume and compaction-safe memory: isw lost its PRD to context compaction; no repo has a tested resume protocol beyond append-only logs (the resume-here block in project-memory-protocol is a first cut).",
+    "Executable audits: audits are narrative (expenseflow claimed 'fully audited'); only isw measured outcomes. A tool that turns each finding into a failing test or gate step does not exist.",
+    "Mutation testing tooling: gmblr ran a manual mutation pass; no repo has a repeatable mutation-testing setup (for example Stryker for TypeScript, mutmut for Python).",
+    "Python-side equivalents: all enforcement code is TypeScript or Node. Python repos (assetbot, content-machine, rolo, clinicos, legalflow) have no architecture tests (import-linter or pytest-based layer checks), no gate runner config and no traceability scanner.",
+    "Scaffolding and generator: no `foundry new` that stamps the agent rules file, memory protocol, gate config, architecture contract and wiring in one idempotent step with a profile (lite, full); today adoption means copying files by hand and every repo diverged.",
+    "Pre-commit and secret hygiene: no repo runs a pre-commit secret and personal-data scan; leaks happened in protocol files and committed inventories.",
+    "Module maturity registry: stridez and edubuddy docs describe pieces that were never built; there is no per-module status file (real, seam, planned) generated from tests and checked against documentation.",
+    "Parameterised process documents: brand and product prefixes are baked into SOPs and briefs (client names, city names, product names); no repo parameterises them for reuse across clients or locales."
+  ],
+  "json_path": "/home/user/Misc/foundry/docs/synthesis/clusters/dev-process.json",
+  "md_path": "/home/user/Misc/foundry/docs/synthesis/clusters/dev-process.md"
+}
