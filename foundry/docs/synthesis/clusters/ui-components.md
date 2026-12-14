@@ -17,9 +17,9 @@ This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded
 | id | layer | primary source | priority | effort | why this source |
 |---|---|---|---|---|---|
 | `ui-package-scaffold` | foundation | evntx: packages/ui/src/lib/utils.ts | P0 | M | evntx is the only repo that solved both halves of the package problem: a cn() that does not silently drop custom classes (read utils.ts: extendTailwindMerge with custom text-size and label groups) and a link seam that keeps the package framework-agnostic (read link.tsx). |
-| `ui-button` | ui | picasso: src/components/ui/button.tsx | P0 | S | Seven repos hand-rolled a button; five use cva. |
-| `ui-form-field` | ui | getfit: src/ui/Field.tsx | P0 | M | Six repos converge on the same Field shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes 'optional' in words,... |
-| `ui-form-controls` | ui | evntx: packages/ui/src/components/button.tsx | P0 | M | evntx wraps the full Radix control set with one consistent token vocabulary and is the only package that also ships toggle-group and progress (read the file list in source). |
+| `ui-button` | ui | picasso: src/components/ui/button.tsx | P0 | S | Fifteen repos define their own button and only four (evntx, isw, nitksaa, picasso) use cva. |
+| `ui-form-field` | ui | getfit: src/ui/Field.tsx | P0 | M | Ten repos define a Field and most converge on the same shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes... |
+| `ui-form-controls` | ui | evntx: packages/ui/src/components/checkbox.tsx | P0 | M | evntx wraps the full Radix control set with one consistent token vocabulary and is the only package that also ships toggle-group and progress (read the file list in source). |
 | `ui-form-rhf-zod` | ui | evntx: packages/ui/src/components/form.tsx | P1 | S | evntx's form.tsx (read in source) is the cleanest binding and already renders errors as role='alert' with a glyph; isw's join form is the only worked example that maps server errors back to fields and handles consent checkboxes. |
 | `ui-specialised-inputs` | ui | evntx: packages/ui/src/components/money-input.tsx | P1 | M | evntx has the broadest set wired to the same Field contract; picasso's FileDrop is the only one that offers a keyboard path; cohost's password pattern is the only one with a strength meter; nitksaa's parser is a pure, testable function. |
 | `ui-date-time-pickers` | ui | cohost: components/booking/DateRangePicker.tsx | P1 | M | cohost's range picker is the only maturity-4 range implementation in the portfolio; evntx's calendar shows the v9 integration; clinicos supplies slot bucketing. |
@@ -40,26 +40,26 @@ This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded
 | `ui-query-state-freshness` | ui | content-machine: dashboard/src/ui/query.jsx | P1 | S | content-machine is the only repo with a single contract mapping query status to UI (survey maturity 4, reuse 5); gmblr's freshness bar is the best answer to 'is this data current'. |
 | `ui-table-primitives` | ui | picasso: src/components/ui/data-table.tsx | P1 | M | picasso's table is the only one with the sort logic extracted, tested and with required caption and empty (read data-table.tsx and data-table-sort.ts in source); getfit's primitives bring the scroll-region and row-pitch rules; stridez and nitksaa add required caption and... |
 | `ui-data-table` | ui | evntx: packages/ui/src/components/data-table.tsx | P1 | M | evntx's wrapper has the most complete feature set at maturity 5 (read data-table.tsx and csv.ts in source); isw adds progressive disclosure and the best mobile card accessibility; picasso contributes the table contract (caption, empty). |
-| `ui-status-tones` | ui | picasso: src/components/ui/tones.ts | P0 | M | Nine repos have a badge system and each has its own colour map. |
+| `ui-status-tones` | ui | picasso: src/components/ui/tones.ts | P0 | M | Thirteen repos have a badge system and each has its own colour map. |
 | `ui-stat-metric` | ui | getfit: src/ui/StatCard.tsx | P1 | S | getfit's two metric modules are rated 5/5 and add the one thing the others omit: an in-place explanation of how each number is computed, plus the no-data rule for percentages. |
 | `ui-money-display` | ui | getfit: src/ui/Money.tsx | P1 | S | getfit's formatters are the only bigint-safe, grouping-correct implementation; evntx adds a money strip but its tax trace is domain-specific and is deferred. |
 | `ui-surface-layout` | ui | picasso: src/components/ui/panel.tsx | P1 | M | Eleven repos implement Card and PageHeader. |
 | `ui-avatar-icons-brand` | ui | vep: apps/web/src/components/avatar.tsx | P1 | S | vep's name-hashed hue gives stable colours per person and AvatarStack is the only overlap-safe stack; stridez and getfit supply icon wrappers that handle accessible naming. |
 | `ui-navigation-tabs` | ui | stridez: src/components/ui/tabs.tsx | P1 | M | nitksaa has five copies of link tab bars and isw four tab strips, so the portfolio needs one. |
 | `ui-navigation-structure` | ui | getfit: src/ui/Pagination.tsx | P1 | S | Native <details>/<summary> needs no JavaScript and is accessible by default (nitksaa and planet-group both use it); planet-group is the only repo that pairs breadcrumbs and FAQ with structured data for SEO. |
-| `ui-command-palette` | ui | evntx: packages/ui/src/components/command.tsx | P1 | M | evntx and isw both wrap cmdk (it provides the aria wiring, read in source); nitksaa's contribution is the policy (sources derive from the role-filtered nav; every command is reachable another way) and a deterministic scoring function that does not depend on a library. |
+| `ui-command-palette-core` | ui | evntx: packages/ui/src/components/command.tsx | P1 | M | evntx and isw both wrap cmdk (it provides the aria wiring, read in source); nitksaa's contribution is the policy (sources derive from the role-filtered nav; every command is reachable another way) and a deterministic scoring function that does not depend on a library. |
 | `ui-app-shell-sidebar` | ui | evntx: packages/ui/src/components/sidebar.tsx | P1 | S | Only evntx ships a reusable sidebar primitive; others embed navigation in layouts. |
 | `ui-small-utilities` | ui | evntx: packages/ui/src/components/copy-button.tsx | P1 | S | nitksaa's fallback chain is the one that works on insecure origins and old webviews; evntx's version is the cleanest wrapper. |
 | `ui-keyboard-shortcuts` | ui | harness: src/lib/shortcuts.ts | P1 | M | harness's registry pairs the cheat sheet with the bindings, so it cannot drift, and its reorder hook gives drag users a keyboard path. |
 | `ui-a11y-kit` | ui | gmblr: src/App.tsx:162-182 | P0 | S | All the overlay, toast and form candidates need the same four primitives; gmblr's kit is the most complete announcer plus focus management (survey 5/5), and the best parts of the return-focus code are in isw and content-machine. |
 | `ui-preferences-speech` | ui | gmblr: src/App.tsx:104 | P2 | S | Only gmblr built these; no competing variants. |
-| `ui-motion-primitives` | ui | isw: apps/site/src/components/ui/reveal.tsx | P1 | M | Five repos animate on scroll; isw's primitives are the only ones designed so content is visible if JavaScript or animation fails, and stridez has tests for its arming logic. |
-| `ui-kanban-dnd` | ui | evntx: apps/web/src/app/(app)/pipeline/_components/pipeline-board.tsx | P1 | M | evntx is the only one with a keyboard sensor (verified: KeyboardSensor imported from @dnd-kit/core); the other four use HTML5 drag events that offer no keyboard path. |
+| `ui-motion-primitives` | ui | isw: apps/site/src/components/ui/reveal.tsx | P1 | M | Six repos animate on scroll; isw's primitives are the only ones designed so content is visible if JavaScript or animation fails, and stridez has tests for its arming logic. |
+| `ui-kanban-dnd` | ui | evntx: apps/web/src/app/(app)/pipeline/_components/pipeline-board.tsx | P1 | M | evntx is the only one with a keyboard sensor (verified: KeyboardSensor imported from @dnd-kit/core); isw, cc and clinicos use HTML5 drag events that offer no keyboard path, and mrko's board is read-only. |
 | `ui-timeline-history` | ui | evntx: packages/ui/src/components/timeline.tsx | P1 | S | evntx's pair is the most reusable; nitksaa adds a public status timeline with an audit trail. |
 | `ui-media-lightbox-gallery` | ui | cohost: components/properties/DirectBookingPage.tsx | P2 | M | No single repo is strong here (maturity 3 to 4); build on ui-overlays' Dialog for the lightbox, take isw's facades for resilience and tcktng's allowlist for safety. |
 | `ui-carousel-scroller` | ui | web-design: index.html | P2 | S | web-design's scroll-snap approach needs no JavaScript for the core behaviour; dd's modules are broken and supply styling ideas only. |
 | `ui-markdown-lite` | ui | vep: apps/web/src/components/markdown.tsx | P1 | S | vep's renderer avoids innerHTML by construction; mrko's accepts javascript: URLs, the defect the kit must test for. |
-| `marketing-sections-kit` | ui | cohost: app/page.tsx | P2 | M | cohost has the widest set, isw the most disciplined primitives. |
+| `ui-marketing-blocks` | ui | cohost: app/page.tsx | P2 | M | cohost has the widest set, isw the most disciplined primitives. |
 | `static-editorial-kit` | ui | planet-group: apps/site/src/styles/brisk.css | P2 | M | planet-group's brisk.css is the most coherent static kit (14 of its modules live in one stylesheet); web-design adds surface effects. |
 | `static-overlay-toast-kit` | ui | web-dashboard: dashboard/app.js | P1 | M | web-dashboard's implementation is the only vanilla one that handles stacked traps, fallback focus targets and promise-returning confirmations (read app.js lines 690 to 830); the others are simple show/hide. |
 | `static-css-controls` | ui | web-dashboard: dashboard/styles.css | P1 | M | web-dashboard's buttons separate busy from disabled and its forms have inline validation UX; content-machine's stylesheet is the most complete CSS-only set. |
@@ -81,7 +81,7 @@ This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded
 - **Dialog and overlays**: Radix set from evntx and picasso (title required by type) with isw's useReturnFocus and content-machine's fallback list and MutationObserver, because Radix does not return focus for controlled dialogs without a Trigger. A separate headless path from stridez (tested hooks, reduced-motion-correct transitions), harness (topmost-only Escape, popover flip) and gmblr (native dialog). Read: evntx, picasso, isw, content-machine, stridez, harness.
 - **Toast**: harness's external store (coalescing, cap, severity durations, pause on hover and focus) with getfit's two always-mounted live regions and never-auto-dismiss for risk, web-dashboard's undo action and evntx's sonner skin as an adapter. mrko, expenseflow and clinicos toasts fail aria and contrast. Read: harness, getfit, evntx, web-dashboard.
 - **Data table**: evntx's TanStack wrapper (filters, density, bulk bar, CSV export, mobile cards) with isw's progressive disclosure and card accessibility for the advanced table; picasso's dependency-free table (required caption and empty, aria-sort, 13 sort tests) with getfit's scroll region and row pitch as the primitive layer. web-dashboard's pinned-column clip at 1440px is a test case. Read: evntx, isw, picasso, getfit.
-- **Status tones**: picasso's TONES registry (label stays ink) with evntx's glyph grammar and getfit's rule that a pill is for exceptions. Nine repos had their own colour map. Read: picasso, evntx.
+- **Status tones**: picasso's TONES registry (label stays ink) with evntx's glyph grammar and getfit's rule that a pill is for exceptions. Thirteen repos had their own colour map. Read: picasso, evntx.
 - **Command palette**: cmdk shell (evntx, isw) for ARIA wiring, with nitksaa's role-filtered sources, deterministic rank() and the rule that nothing is palette-only; web-dashboard's fuzzy scorer as an optional ranker. Read: evntx, nitksaa.
 - **Kanban**: evntx is the only one with a dnd-kit KeyboardSensor; isw, cc and clinicos use HTML5 drag and drop with no keyboard path. Read: evntx.
 - **Request guards and CSV**: tcktng's size-capped never-throwing body reader and stridez's zod parse helpers; evntx's csvCell formula-injection escape with its tests. Read: tcktng, stridez, evntx.
@@ -92,8 +92,8 @@ This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded
 - Wave 1: `ui-package-scaffold`, `ui-a11y-kit`, `server-action-result-contract`, `ui-money-display`, `request-input-guards`, `schema-validation-kit`, `python-strict-input-models`, `ui-carousel-scroller`, `static-editorial-kit`, `static-css-controls`, `static-css-data-display`, `flutter-core-widgets`
 - Wave 2: `ui-button`, `ui-status-tones`, `ui-navigation-tabs`, `public-intake-endpoint`, `ui-overlays-headless`, `ui-surface-layout`, `ui-avatar-icons-brand`, `ui-preferences-speech`, `ui-motion-primitives`, `ui-markdown-lite`, `static-overlay-toast-kit`, `flutter-feedback-sheets-forms`
 - Wave 3: `ui-form-field`, `ui-overlays`, `ui-feedback-states`, `ui-toast`, `ui-navigation-structure`, `ui-small-utilities`, `ui-kanban-dnd`, `ui-timeline-history`, `static-forms-kit`, `static-motion-rig`
-- Wave 4: `ui-form-controls`, `ui-form-rhf-zod`, `ui-specialised-inputs`, `ui-date-time-pickers`, `public-form-kit`, `csv-import-export`, `ui-confirm-consequence-dialogs`, `ui-query-state-freshness`, `ui-table-primitives`, `ui-stat-metric`, `ui-keyboard-shortcuts`, `ui-app-shell-sidebar`, `ui-media-lightbox-gallery`, `marketing-sections-kit`, `ui-qr-code-scanner`
-- Wave 5: `ui-form-wizard`, `ui-form-composition-patterns`, `ui-data-table`, `ui-command-palette`, `ui-chart-kit-a11y`, `consent-and-cookie-ui`, `ui-calendar-grids`
+- Wave 4: `ui-form-controls`, `ui-form-rhf-zod`, `ui-specialised-inputs`, `ui-date-time-pickers`, `public-form-kit`, `csv-import-export`, `ui-confirm-consequence-dialogs`, `ui-query-state-freshness`, `ui-table-primitives`, `ui-stat-metric`, `ui-keyboard-shortcuts`, `ui-app-shell-sidebar`, `ui-media-lightbox-gallery`, `ui-marketing-blocks`, `ui-qr-code-scanner`
+- Wave 5: `ui-form-wizard`, `ui-form-composition-patterns`, `ui-data-table`, `ui-command-palette-core`, `ui-chart-kit-a11y`, `consent-and-cookie-ui`, `ui-calendar-grids`
 
 ## Deferred modules
 
@@ -126,7 +126,7 @@ This cluster covers 384 surveyed modules (reuse 3 or more) from 22 repos, folded
 - `tcktng/location-scope-picker`: City and location scope picker using geolocation; coupled to ticketing catalogue.
 - `tcktng/poster-event-card`: 2:3 poster event card; ticketing domain.
 - `tcktng/profile-page-parts`: Public profile page parts; coupled to tcktng's profile model.
-- `tcktng/status-verdict-overlay`: Full-screen admit/warn/deny verdict for ticket check-in; vertical (event entry). The pattern (unmissable full-screen verdict with sound/haptics) is noted in gaps.
+- `tcktng/status-verdict-overlay`: Full-screen admit/warn/deny verdict for ticket check-in; vertical (event entry).
 - `vep/chat-thread-ui`: AI chat thread with citations, feedback and composer; belongs in an AI chat UI cluster rather than general UI primitives.
 - `vep/human-in-loop-review-card`: AI pre-grade review card with override and draft-publish stages; education-vertical workflow.
 - `web-design/budget-currency-calculator`: Budget and multi-currency calculator for a yoga-retreat site; one-off domain widget.
@@ -172,14 +172,14 @@ The shell every other ts-next UI candidate lives in: a workspace package (@found
 - Verification: (1) tsc --noEmit strict (2) vitest: cn() keeps a custom text-dense class when merged with text-sm and still dedupes p-2 p-4 (3) vitest: AppLink renders a plain anchor with no provider and the supplied component with one (4) dependency-check script: every import in src/ is declared in package.json (5) architecture test: no next/* import under src/ (6) build the exports map and import every subpath from a scratch consumer
 - External: clsx, tailwind-merge, class-variance-authority, @radix-ui/react-slot, vitest, @testing-library/react, vitest-axe
 - Lessons: (1) Without extendTailwindMerge, custom size and label classes are dropped silently when merged (evntx and getfit both hit this). (2) A UI package that imports next/link cannot be reused in a non-Next app; evntx fixed this with a seam provider. (3) isw's data-table imports @tanstack/react-table without declaring it; a dependency check must run in CI. (4) nitksaa carried shadcn wrappers with no importers and mrko had dead EmptyState/Skeleton: gate on an unused-export check and the component gallery.
-- Risks: Subpath exports complicate bundler config for consumers; keep one barrel plus subpaths and test both.
+- Risks: cn() duplicates design-tokens class-merge-cn; keep one owner and re-export it here. Subpath exports complicate bundler config for consumers; keep one barrel plus subpaths and test both.
 
 ### `ui-button` (P0, S, ts-next)
 
 One accessible button family: variants and sizes via cva, a loading state that keeps the label and sets aria-busy, asChild composition, an IconButton that cannot be built without an accessible name, a server-safe buttonVariants for styling links, and a blocked-action pattern (aria-disabled plus a visible reason).
 
 - Sources: picasso (primary) src/components/ui/button.tsx, src/components/ui/button-variants.ts, src/components/ui/icon-button.tsx; evntx (secondary) packages/ui/src/components/button.tsx; isw (secondary) packages/ui/src/components/button-variants.ts, packages/ui/src/components/button.tsx; getfit (secondary) src/ui/Button.tsx; gmblr (secondary) src/styles.css:66-77, src/App.tsx:407-426; mrko (reference) agency-os/src/components/ui/Button.tsx; web-dashboard (reference) dashboard/styles.css
-- Why: Seven repos hand-rolled a button; five use cva. picasso's contract is the safest (type='button' default, label kept while loading, IconButton unbuildable without aria-label, read in source) and evntx's cva and Slot structure is the most battle-tested shape (read in source). isw contributes the server-component split; getfit and gmblr contribute touch-target rules; gmblr contributes the only disabled-with-reason treatment. mrko and tcktng class systems are inferior (no type default, no loading semantics).
+- Why: Fifteen repos define their own button and only four (evntx, isw, nitksaa, picasso) use cva. picasso's contract is the safest (type='button' default, label kept while loading, IconButton unbuildable without aria-label, read in source) and evntx's cva and Slot structure is the most battle-tested shape (read in source). isw contributes the server-component split; getfit and gmblr contribute touch-target rules; gmblr contributes the only disabled-with-reason treatment. mrko and tcktng class systems are inferior (no type default, no loading semantics).
 - Absorbs: picasso/button-and-icon-button, isw/ui-button-cva, getfit/button-family, nitksaa/ui-button-cva, edubuddy/ui-button, mrko/button-primitive, vep/button-kit, tcktng/button-system, gmblr/buttons-primary-secondary-text-icon, gmblr/blocked-action-with-stated-reason
 - Interface: <Button variant='primary|secondary|ghost|outline|danger|subtle' size='xs|sm|md|lg' loading icon iconRight block asChild disabledReason?: string />; <IconButton aria-label: string />; <LinkButton href />; <ButtonGroup/>; <SegmentButton selected/>; buttonVariants({variant,size,block}) exported from button-variants.ts (no 'use client').
 - Generalisation: (1) Map variants to tokens-core semantic colours; the label colour on the accent fill is a token pair validated by the contrast test (ink on orange passes, white on orange does not). (2) Add disabledReason: renders aria-disabled, links the reason via aria-describedby, swallows click and keeps focus (gmblr). (3) Raise targets to 44px under (pointer: coarse) and offer a 56px 'primary-large' size for kiosk and elderly-user flows. (4) Keep icon-only usage honest: IconButton requires aria-label by type and wraps in a Tooltip when the overlays candidate is present.
@@ -193,7 +193,7 @@ One accessible button family: variants and sizes via cva, a loading state that k
 A Field that wires id, aria-describedby, aria-invalid and aria-required into whatever control it wraps (via context, with a render-prop escape hatch), renders errors as role='alert' with a glyph, says 'optional' in words, and ships 16px text with large targets so mobile browsers never zoom.
 
 - Sources: getfit (primary) src/ui/Field.tsx; nitksaa (secondary) src/components/ui/field.tsx, src/components/public/field.tsx; picasso (secondary) src/components/ui/field.tsx, src/components/ui/field-variants.ts; harness (secondary) src/components/ui/Field.tsx; stridez (secondary) src/components/ui/field.tsx; gmblr (secondary) src/styles.css:1300-1340; tcktng (reference) src/app/globals.css; mrko (reference) agency-os/src/components/ui/Input.tsx
-- Why: Six repos converge on the same Field shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes 'optional' in words, picasso's render-prop covers third-party widgets. stridez and picasso lack role='alert' on the error (read in source), so they are the weaker base. The fusion adds the 16px, 44px and 56px rules that gmblr and nitksaa encode as tests.
+- Why: Ten repos define a Field and most converge on the same shape, and the best parts are scattered: getfit's context wiring means a developer cannot forget aria-invalid (read in source), nitksaa's alert-with-glyph error and describedby joining is the most correct, harness writes 'optional' in words, picasso's render-prop covers third-party widgets. stridez and picasso lack role='alert' on the error (read in source), so they are the weaker base. The fusion adds the 16px, 44px and 56px rules that gmblr and nitksaa encode as tests.
 - Absorbs: getfit/form-controls, nitksaa/ui-field-and-inputs, picasso/form-controls-kit, harness/ui-form-fields, stridez/ui-form-field-kit, vep/form-field-kit, isw/ui-form-controls, mrko/form-field-primitives, gmblr/large-target-form-field, tcktng/form-field-styles-inputs
 - Interface: <Field label hint error optional required id>{children | (props) => node}</Field>; useFieldProps(); <Input/>, <Textarea/>, <NativeSelect/> consume the context; <FieldRow/> for side-by-side fields; <Fieldset legend/>; <ErrorSummary errors/> (links to each invalid field); fieldVariants({size:'sm|md|lg', invalid, mono}). Errors are role='alert' with a text glyph; required is communicated in words (sr-only) and 'Optional' is shown as a word.
 - Generalisation: (1) Merge the three context shapes into one FieldContext; keep the render-prop as the escape hatch for Radix Select, OTP and date pickers. (2) Auto-wire label htmlFor from the Field id (getfit leaves it to the caller, which is a latent bug). (3) Make error glyph and colour come from tokens-core status tokens; never colour alone. (4) Enforce 16px input text, 44px minimum height at md, and non-text contrast >= 3:1 for the control border (see lessons). (5) Add ErrorSummary (nobody implements it well): focus moves to the summary on submit failure, each item is a link to the field.
@@ -206,7 +206,7 @@ A Field that wires id, aria-describedby, aria-invalid and aria-required into wha
 
 The non-text controls forms need, as Radix wrappers with Foundry tokens: Checkbox, RadioGroup, Switch (role='switch', 44px hit band), Select, Toggle and ToggleGroup, plus the three composites that recur (tag/chip adder, quantity stepper with live count, optimistic save toggle that reverts on failure).
 
-- Sources: evntx (primary) packages/ui/src/components/button.tsx; getfit (secondary) src/ui/Field.tsx; harness (secondary) src/components/ui/Button.tsx; cohost (secondary) components/settings/NotificationToggles.tsx; tcktng (secondary) src/components/SaveButton.tsx, src/app/events/[slug]/TicketSelector.tsx; mrko (reference) agency-os/src/app/(dashboard)/dashboard/clients/[id]/page.tsx; content-machine (reference) dashboard/src/ui/primitives.jsx; nitksaa (reference) src/components/ui/misc.tsx
+- Sources: evntx (primary) packages/ui/src/components/checkbox.tsx, packages/ui/src/components/switch.tsx, packages/ui/src/components/select.tsx; getfit (secondary) src/ui/Field.tsx; harness (secondary) src/components/ui/Button.tsx; cohost (secondary) components/settings/NotificationToggles.tsx; tcktng (secondary) src/components/SaveButton.tsx, src/app/events/[slug]/TicketSelector.tsx; mrko (reference) agency-os/src/app/(dashboard)/dashboard/clients/[id]/page.tsx; content-machine (reference) dashboard/src/ui/primitives.jsx; nitksaa (reference) src/components/ui/misc.tsx
 - Why: evntx wraps the full Radix control set with one consistent token vocabulary and is the only package that also ships toggle-group and progress (read the file list in source). getfit's Switch carries the touch-target fix, and cohost and tcktng carry the optimistic-revert behaviour that the shadcn controls lack.
 - Absorbs: evntx/ui-core-controls, content-machine/cm-ui-primitives, harness/ui-controls-core, nitksaa/ui-radix-wrappers-switch-progress-tabs-tooltip-popover, cohost/toggle-switch, tcktng/optimistic-toggle-button, tcktng/quantity-stepper, mrko/tag-chip-adder
 - Interface: <Checkbox/>, <RadioGroup><Radio/></RadioGroup>, <Switch checked onCheckedChange/>, <Select items/>, <Toggle/>, <ToggleGroup/>, <TagInput value onChange suggestions/>, <QuantityStepper min max value onChange label/>, <SaveToggle initial onToggle(next) => Promise<void>/> (optimistic with revert and an announced failure).
@@ -234,7 +234,7 @@ The shadcn-style Form/FormField/FormItem/FormControl/FormMessage binding for rea
 
 The inputs that need more than a text box: a currency-neutral MoneyInput (minor units), OTP, masked input, password field with show/hide and a non-blocking strength meter, a FileDrop with a keyboard path and validation, and a one-box email-or-phone parser.
 
-- Sources: evntx (primary) packages/ui/src/components/money-input.tsx; picasso (secondary) src/components/ui/file-drop.tsx; cohost (secondary) app/(auth)/signup/page.tsx; nitksaa (secondary) src/components/public/contact.ts; getfit (reference) src/ui/Field.tsx
+- Sources: evntx (primary) packages/ui/src/components/money-input.tsx, packages/ui/src/components/input-otp.tsx, packages/ui/src/components/masked-field.tsx; picasso (secondary) src/components/ui/file-drop.tsx; cohost (secondary) app/(auth)/signup/page.tsx; nitksaa (secondary) src/components/public/contact.ts; getfit (reference) src/ui/Field.tsx
 - Why: evntx has the broadest set wired to the same Field contract; picasso's FileDrop is the only one that offers a keyboard path; cohost's password pattern is the only one with a strength meter; nitksaa's parser is a pure, testable function. getfit's MoneyInput proves the need but hard-codes rupees.
 - Absorbs: evntx/specialised-inputs, cohost/password-field-patterns, picasso/file-drop, nitksaa/smart-contact-input-parser
 - Interface: <MoneyInput currency minorUnits value onChange/> (value is an integer of minor units); <OtpInput length onComplete/>; <PasswordField strength showToggle/>; <FileDrop accept maxBytes onFiles onReject/>; parseContact(s) => {kind:'email'|'phone'|'unknown', value}.
@@ -248,7 +248,7 @@ The inputs that need more than a text box: a currency-neutral MoneyInput (minor 
 
 Accessible date picking: a single-date and range picker on react-day-picker v9 with keyboard support and a host accent, plus a time-slot picker bucketed into Morning/Afternoon/Evening.
 
-- Sources: cohost (primary) components/booking/DateRangePicker.tsx; evntx (secondary) packages/ui/src/components/money-input.tsx; clinicos (secondary) frontend/src/pages/patient/DoctorDirectory.jsx
+- Sources: cohost (primary) components/booking/DateRangePicker.tsx; evntx (secondary) packages/ui/src/components/calendar.tsx, packages/ui/src/components/date-picker.tsx; clinicos (secondary) frontend/src/pages/patient/DoctorDirectory.jsx
 - Why: cohost's range picker is the only maturity-4 range implementation in the portfolio; evntx's calendar shows the v9 integration; clinicos supplies slot bucketing. Source files were not re-read in code for this synthesis (survey evidence only), so the first build task is a read-through.
 - Absorbs: cohost/date-range-picker, clinicos/time-slot-picker
 - Interface: <DatePicker value onChange min max/>; <DateRangePicker value onChange presets/>; <TimeSlotPicker slots value onChange buckets/>; ISO date strings in and out; timezone passed explicitly.
@@ -339,6 +339,7 @@ Small dependency-free helpers that make route handlers safe by default: a size-c
 - Verification: (1) vitest: empty body, malformed JSON, array body and 300 KB body all give null/413 without throwing (2) vitest: chunked body with no Content-Length stops at the cap (3) vitest: assertSameOrigin rejects mismatched Origin (4) table tests for normalizePhone (5) fuzz test for clampText and safeUrl (javascript: rejected)
 - External: zod
 - Lessons: (1) req.json() on untrusted input throws on empty bodies and is a 500 waiting to happen. (2) Request size limits must apply to chunked bodies, not only declared Content-Length.
+- Risks: Overlaps ops-security-quality input-guards (cohost bounded readers); merge or make one depend on the other.
 
 ### `schema-validation-kit` (P1, M, ts-next)
 
@@ -380,6 +381,7 @@ RFC 4180 CSV parsing and writing with spreadsheet formula-injection escaping, a 
 - Depends on: ui-form-field, ui-feedback-states
 - Verification: (1) vitest: RFC4180 edge cases (quotes, embedded newlines, empty fields) (2) vitest: formula-injection table including tab and CR prefixes and negative numbers (3) vitest: import report counts valid, invalid and duplicate rows (4) wizard smoke test with a fixture file
 - Lessons: (1) CSV export of user text without escaping is a formula-injection vector in Excel and Sheets. (2) Two helpers in one repo drifted; one module only.
+- Risks: Overlaps sibling csv-safe, csv-export, csv-import-engine and csv-import-wizard-ui; keep one CSV core and one wizard.
 
 ### `ui-overlays` (P0, M, ts-next)
 
@@ -495,13 +497,14 @@ The feature-rich table for admin screens: TanStack-based columns with typed Colu
 One vocabulary for status: a tone registry (neutral, accent, ok, warn, fail, info) with solid, wash, line and dot class maps, a glyph per state so colour is never alone, Badge/Pill/StateCell components, lifecycle-to-tone maps, and the invariant that the label stays ink.
 
 - Sources: picasso (primary) src/components/ui/tones.ts, src/components/ui/badge.tsx; evntx (secondary) packages/ui/src/components/glyph.tsx, packages/ui/test/status-trace.test.ts; getfit (secondary) src/ui/Badge.tsx; nitksaa (secondary) src/components/ui/badge.tsx; vep (reference) apps/web/src/components/ui.tsx; cohost (reference) lib/automations/status.ts; harness (reference) src/components/ui/Status.tsx; clinicos (reference) frontend/src/pages/Appointments.jsx; isw (reference) packages/ui/src/components/status-pill.tsx
-- Why: Nine repos have a badge system and each has its own colour map. picasso's registry with the 'label stays ink' invariant (read tones.ts in source) is the contract that survives dark mode and contrast checks; evntx adds the glyph grammar that makes status readable without colour (read in source) and getfit adds the restraint of using a pill only for exceptions.
+- Why: Thirteen repos have a badge system and each has its own colour map. picasso's registry with the 'label stays ink' invariant (read tones.ts in source) is the contract that survives dark mode and contrast checks; evntx adds the glyph grammar that makes status readable without colour (read in source) and getfit adds the restraint of using a pill only for exceptions.
 - Absorbs: evntx/status-glyph-grammar, getfit/badge-state-cell, nitksaa/ui-badge-and-status-tone-registries, picasso/status-and-display-atoms, isw/ui-status-pill, edubuddy/ui-badge-status-pill, clinicos/status-badge-system, cohost/status-tone-badges, mrko/badge-pill, vep/badge-pill-status-chip, harness/status-vocabulary, tcktng/accent-badge-dot, gmblr/chip-badge-and-pill-set
 - Interface: TONES[tone] => {solid, wash, line, accent, dot}; <Badge tone variant='wash|line|solid' glyph/>; <StateCell state/>; defineStatusMap({draft:{tone,label,glyph}, ...}); <StatusDot tone label/>; Kbd, Chip, Meter re-exported from the atoms.
 - Generalisation: (1) Tone names are semantic (ok/warn/fail/info/accent/neutral); the Datum 'signal/flare/pass' names stay in picasso only. (2) Every tone maps to a token pair validated for contrast in light, dark and forced-colors. (3) Domain registries (invoice status, order status) are app code built with defineStatusMap, not part of the kit.
 - Depends on: ui-package-scaffold, tokens-core
 - Verification: (1) vitest: every tone's text/background pair >= 4.5:1 and its line/background pair >= 3:1 in both themes (2) vitest: a glyph or text word is always rendered, never colour alone (3) forced-colors snapshot (4) axe (5) defineStatusMap type test (exhaustive over the union)
 - Lessons: (1) Status by colour alone fails WCAG 1.4.1; a glyph or word is mandatory. (2) Per-page colour maps drift (clinicos); registries must be single source. (3) Label text stays ink; coloured text on tinted wash fails contrast.
+- Risks: Overlaps design-tokens tone-variants (picasso TONES); keep one tone map and have the other re-export it.
 
 ### `ui-stat-metric` (P1, S, ts-next)
 
@@ -515,6 +518,7 @@ Number display for dashboards: StatCard with tone and optional sparkline slot, F
 - Depends on: ui-status-tones, ui-money-display, ui-overlays
 - Verification: (1) vitest: Percent n/d with d=0 renders no-data (2) vitest: Delta shows glyph and screen-reader word (3) axe (4) visual smoke in gallery for 1-4 column grids
 - Lessons: (1) Showing 0% when there is no data is a lie; use an explicit no-data state.
+- Risks: Overlaps ai-content-analytics stat-tile (P0); merge at synthesis and keep one tile primitive.
 
 ### `ui-money-display` (P1, S, ts-next)
 
@@ -583,7 +587,7 @@ Page-structure navigation: server-friendly Pagination (links, not buttons), brea
 - Verification: (1) vitest: pagination window logic for 1, 5, 50 pages (2) vitest: breadcrumbJsonLd matches schema.org shape (3) vitest: faqJsonLd output validated against schema fixture (4) axe
 - Lessons: (1) Accordions implemented with div+JS lose keyboard and find-in-page behaviour that <details> keeps.
 
-### `ui-command-palette` (P1, M, ts-next)
+### `ui-command-palette-core` (P1, M, ts-next)
 
 A Cmd/Ctrl+K palette: cmdk-based shell inside the Dialog, a pure ranking function, a provider interface so sources (navigation, commands, records) are pluggable and role-filtered, plus an ARIA search combobox with recent searches.
 
@@ -596,6 +600,7 @@ A Cmd/Ctrl+K palette: cmdk-based shell inside the Dialog, a pure ranking functio
 - Verification: (1) vitest: rank orders exact, prefix, substring, keyword, group, detail (2) vitest: items the user may not access never appear (3) vitest: Cmd+K opens, Escape closes, focus returns (4) axe in open state
 - External: cmdk
 - Lessons: (1) cmdk ranks within groups but does not reliably reorder groups; rank groups by best item score (evntx). (2) Shortcut-only features violate accessibility; mirror each in the UI.
+- Risks: Sibling id ui-command-palette (data-jobs-storage, isw server search) overlaps; make it depend on this core or merge.
 
 ### `ui-app-shell-sidebar` (P1, S, ts-next)
 
@@ -635,6 +640,7 @@ A shortcut registry with a generated cheat sheet, scoped and conflict-checked bi
 - Depends on: ui-overlays, ui-a11y-kit
 - Verification: (1) vitest: conflicting bindings throw in dev (2) vitest: shortcuts do not fire in text inputs (3) vitest: reorder via keyboard produces the same result as drag (4) axe on the cheat sheet dialog
 - Lessons: (1) Shortcut-only functionality excludes keyboard-less and screen-reader users; always provide a visible equivalent.
+- Risks: Overlaps layouts shell-keyboard-layer (registry and wiring); keep the hooks here and the shell wiring there.
 
 ### `ui-a11y-kit` (P0, S, ts-next)
 
@@ -667,7 +673,7 @@ Progressive disclosure and preferences: a simple/expert density mode, storage-sa
 Motion that never hides content: Reveal, Stagger, CountUp, Marquee, ambient video with gates, a MotionConfig provider that honours reduced motion, ArmOnView, press feedback, a motion toggle, and a server-clock-corrected countdown.
 
 - Sources: isw (primary) apps/site/src/components/ui/reveal.tsx, apps/club/src/components/motion/reveal.tsx; stridez (secondary) src/components/media/reveal.tsx; tcktng (secondary) src/components/MotionProvider.tsx, src/components/seating/HoldCountdown.tsx; vep (secondary) apps/web/src/components/motion.tsx; getfit (reference) src/app/welcome/LoopVideo.tsx; web-design (reference) websites/prettyumakeovers/assets/css/style.css
-- Why: Five repos animate on scroll; isw's primitives are the only ones designed so content is visible if JavaScript or animation fails, and stridez has tests for its arming logic. tcktng's countdown fixes the clock-skew problem every countdown has.
+- Why: Six repos animate on scroll; isw's primitives are the only ones designed so content is visible if JavaScript or animation fails, and stridez has tests for its arming logic. tcktng's countdown fixes the clock-skew problem every countdown has.
 - Absorbs: isw/site-safe-motion-primitives, isw/framer-motion-reveal-stagger, stridez/motion-reveal-ambient, tcktng/motion-primitives, vep/motion-react-primitives, getfit/loop-video-and-motion-toggle, tcktng/hold-countdown-timer, web-design/marquee-countdown-progress-widgets
 - Interface: <Reveal/>; <Stagger/>; <CountUp value/>; <Marquee/>; <Countdown to serverNow/> (role='timer'); <MotionProvider/>; useReducedMotion(); <AmbientVideo poster/>.
 - Generalisation: (1) Content renders in its final state without JS; animation only adds. (2) Everything checks reduced-motion and saves-data. (3) Countdown takes the server time offset instead of trusting the client clock.
@@ -681,7 +687,7 @@ Motion that never hides content: Reveal, Stagger, CountUp, Marquee, ambient vide
 Board, column and card primitives on dnd-kit with a keyboard sensor, announcements for moves, and a read-only variant.
 
 - Sources: evntx (primary) apps/web/src/app/(app)/pipeline/_components/pipeline-board.tsx; isw (reference) packages/ui/src/components/kanban.tsx; cc (reference) agencyos/src/app/(dashboard)/tasks/page.tsx; clinicos (reference) frontend/src/pages/Queue.jsx; mrko (reference) agency-os/src/app/(dashboard)/dashboard/clients/page.tsx
-- Why: evntx is the only one with a keyboard sensor (verified: KeyboardSensor imported from @dnd-kit/core); the other four use HTML5 drag events that offer no keyboard path.
+- Why: evntx is the only one with a keyboard sensor (verified: KeyboardSensor imported from @dnd-kit/core); isw, cc and clinicos use HTML5 drag events that offer no keyboard path, and mrko's board is read-only.
 - Absorbs: evntx/kanban-board, isw/ui-kanban-board, cc/kanban-status-board-dnd, mrko/kanban-board-readonly, clinicos/drag-reorder-queue-board
 - Interface: <Board columns onMove/>; <Column/>; <Card/>; useBoard(); keyboard move with Space/arrows; screen-reader announcements for pick up, move, drop.
 - Generalisation: (1) Strip pipeline domain; columns and cards are render props. (2) Always provide a non-drag alternative (move menu) per WCAG 2.5.7.
@@ -689,6 +695,7 @@ Board, column and card primitives on dnd-kit with a keyboard sensor, announcemen
 - Verification: (1) vitest: keyboard move between columns (2) vitest: announcements text (3) Playwright: drag with pointer and keyboard (4) axe
 - External: @dnd-kit/core, @dnd-kit/sortable
 - Lessons: (1) HTML5 drag and drop has no keyboard or touch path; avoid it.
+- Risks: domain-verticals kanban-board-optimistic builds on this board; keep the optimistic update logic out of it.
 
 ### `ui-timeline-history` (P1, S, ts-next)
 
@@ -741,8 +748,9 @@ A tiny Markdown renderer that builds React elements (no innerHTML), whitelists U
 - Depends on: ui-package-scaffold
 - Verification: (1) vitest: javascript: and data: links are dropped (2) vitest: HTML in source is escaped (3) snapshot tests for the supported subset
 - Lessons: (1) Markdown from users or LLMs is untrusted input; never use dangerouslySetInnerHTML.
+- Risks: Overlaps ai-content-analytics markdown-lite-renderer (cohost based); keep one renderer and port the other's tests.
 
-### `marketing-sections-kit` (P2, M, ts-next)
+### `ui-marketing-blocks` (P2, M, ts-next)
 
 Landing-page sections as composable components: Container, SectionHeading, PageHero, Steps, Eyebrow, comparison table, pricing, bento grid, sticky mobile CTA bars.
 
@@ -754,6 +762,7 @@ Landing-page sections as composable components: Container, SectionHeading, PageH
 - Depends on: ui-button, ui-surface-layout, ui-navigation-structure, ui-motion-primitives
 - Verification: (1) vitest: heading outline (2) axe (3) visual smoke at 360, 768, 1440
 - Lessons: (1) Sticky bars can cover focused elements; use scroll-padding.
+- Risks: Sibling marketing-sections-kit (layouts) owns hero and section header; keep only FAQ, pricing, bento, CTA here.
 
 ### `static-editorial-kit` (P2, M, static)
 

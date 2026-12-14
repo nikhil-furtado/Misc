@@ -32,7 +32,7 @@
   },
   {
    "module": "mrko/ai-studio-panel",
-   "reason": "Two-panel generator UI that POSTs to the unauthenticated generate route and falls back to a hard-coded caption bank; replaced by ai-assist-ui and llm-structured-output."
+   "reason": "Two-panel generator UI that POSTs to the unauthenticated generate route and falls back to a hard-coded caption bank; replaced by ai-review-queue and llm-structured-output."
   },
   {
    "module": "content-machine/brand-discovery-profile",
@@ -84,7 +84,7 @@
   },
   {
    "module": "web-design/wp-mu-plugin-ga4-injector",
-   "reason": "WordPress MU-plugin deployed over SSH with insecure host-key checking disabled; rejected on security grounds, ga4-tag-tools covers the need."
+   "reason": "WordPress MU-plugin deployed over SSH with insecure host-key checking disabled; rejected on security grounds, search-analytics-tools covers the need."
   }
  ],
  "gaps": [

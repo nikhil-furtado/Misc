@@ -1,6 +1,6 @@
 {
  "cluster": "domain-verticals",
- "narrative": "This cluster holds 180 surveyed modules from the domain-vertical and other categories (104 with reuse of at least 3), and they fall into three groups: roughly 35 duplicated formatting, date, timezone and utility helpers (the same en-IN formatter exists in about 14 repos with visible drift), about 45 genuinely reusable workflow, booking, inventory, CRM and approval primitives, and about 100 product-specific screens and schemas that belong in vertical starters or are one-offs. The strongest sources are evntx (signed rulesets, append-only approvals enforced in the database, optimistic-concurrency documents, a hardened client portal and the only real formatter package), nitksaa (the best state machine with DB checks, the adapter-driver pattern and in-process entity resolution with a golden set), getfit (the most tested membership lifecycle, stock ledger, CSV round-trip and zero-dependency QR encoder), tcktng (the only full concurrency discipline for scarce inventory with lock ordering, DB guards and an invariant auditor) and cohost (date-only types, booking overlap and pricing with 2,229 tests). The weakest sources are clinicos (stubs, slot and stock concurrency defects, fake seeded reviews), expenseflow (approval bypass through a second entry point), rolo and mrko (client-side state, mock auth) and the racing, AI-studio and harness visualisation modules, which are one-offs whose only transferable parts are small patterns. The synthesis yields 79 candidates: foundation utilities that every app needs first (format-locale, date-tz-kit, ports-adapters-di, csv-safe-io), platform primitives (workflow-state-machine, approval-chain, rule-checks-with-override, versioned-document, client-approval-portal, booking-core, stock-ledger, crm-pipeline-core, membership-lifecycle), UI kits, and 11 vertical starters that compose them. Only four candidates are P0 (format-locale, date-tz-kit, ports-adapters-di, workflow-state-machine) because they are either needed by nearly every app or are the base that the other candidates build on. Reusable vertical starters are events and ticketing, gym/studio/club memberships, expense approvals, city/multi-tenant content portals, rental host operations and agency operations; school OS, clinic, legal matters, event-agency finance and conference operations are starters with caveats (minors' data, regulatory review, India-specific tax), while racing analytics, AI-studio surfaces and the contact manager are one-offs whose patterns are extracted and whose remaining modules are deferred with reasons. Every one of the 104 modules with reuse of at least 3 is absorbed into a candidate or deferred, and the candidates name the concrete defects to fix while generalising (check-then-insert races, clamp-at-zero stock, base64 photos, wildcard CORS, non-atomic rewards, unverified phone identity). Full per-candidate records (every source with paths, interfaces, generalisation steps, verification, lessons, risks) are in the JSON file at json_path; the structured answer carries the same candidates, absorbs and dependencies with condensed prose. The main gaps are real i18n, a reliable outbox and messaging gateway, country-aware phone handling, a seed factory that drives real services, an evidence/attachment pipeline, a tenant-configurable workflow builder and a single money type shared by formatting and arithmetic.",
+ "narrative": "This cluster holds 180 surveyed modules from the domain-vertical and other categories (104 with reuse of at least 3), and they fall into three groups: roughly 35 duplicated formatting, date, timezone and utility helpers (the same en-IN formatter exists in about 14 repos with visible drift), about 45 genuinely reusable workflow, booking, inventory, CRM and approval primitives, and about 100 product-specific screens and schemas that belong in vertical starters or are one-offs. The strongest sources are evntx (signed rulesets, append-only approvals enforced in the database, optimistic-concurrency documents, a hardened client portal and the only real formatter package), nitksaa (the best state machine with DB checks, the adapter-driver pattern and in-process entity resolution with a golden set), getfit (the most tested membership lifecycle, stock ledger and class waitlist), tcktng (the only full concurrency discipline for scarce inventory, with DB guards and an invariant auditor) and cohost (date-only types, booking overlap and pricing with 2,229 tests). The weakest sources are clinicos (stubs, slot and stock concurrency defects, fake seeded reviews), expenseflow (approval bypass through a second entry point), rolo and mrko (client-side state, mock auth) and the racing, AI-studio and harness visualisation modules, which are one-offs whose only transferable parts are small patterns. After reconciling with the nine sibling cluster syntheses, the synthesis yields 70 candidates: foundation utilities (format-locale, date-tz-kit, ports-adapters-di, india-identifiers, core-utils), platform primitives (workflow-state-machine, approval-chain, rule-checks-with-override, versioned-document, client-approval-portal, booking-core, stock-ledger, crm-pipeline-core, membership-lifecycle), UI kits, and 11 vertical starters that compose them. Eleven modules whose capability another cluster already owns (CSV safety, i18n, retry and cache, legal pages, demo guard, ICS, in-app guide, colour science, sponsor pricing, preferences) are deferred as explicit hand-offs that name the contribution to merge into that cluster's candidate. Only four candidates are P0 (format-locale, date-tz-kit, ports-adapters-di, workflow-state-machine) because they are either needed by nearly every app or are the base that the other candidates build on. Reusable vertical starters are events and ticketing, gym/studio/club memberships, expense approvals, city/multi-tenant content portals, rental host operations and agency operations; school OS, legal matters, event-agency finance and conference operations are starters with caveats (minors' data, scraping terms, India-specific tax), while clinic management and the contact manager are reference-only (defects dominate) and racing analytics and AI-studio surfaces are one-offs, so none of those four gets a candidate. Every one of the 104 modules with reuse of at least 3 is absorbed into a candidate or deferred, and the candidates name the concrete defects to fix while generalising (check-then-insert races, clamp-at-zero stock, base64 photos, non-atomic rewards, unverified phone identity, bot-only approval checks). Full per-candidate records (every source with paths, interfaces, generalisation steps, verification, lessons, risks) are in the JSON file at json_path; the structured answer carries the same candidates, absorbs and dependencies with condensed prose. The main gaps are residual i18n (fonts, lang, per-document language), country-aware phone and address handling, a vertical scaffolder with a seed factory that drives real services, a tenant-configurable workflow builder, subtasks and dependencies, and FX with provenance.",
  "candidates": [
   {
    "id": "format-locale",
@@ -117,7 +117,8 @@
     "Move GSTIN/PAN/IFSC validators out to india-identifiers so this module stays locale-only"
    ],
    "depends_on": [
-    "date-tz-kit"
+    "date-tz-kit",
+    "money-core"
    ],
    "verification": [
     "tsc --noEmit strict, no any",
@@ -138,7 +139,8 @@
    ],
    "risks": [
     "Overlaps with the payments cluster money-core (arithmetic); keep this module formatting-only and import the MinorUnits type from one place",
-    "Plan merger may find another cluster also proposing a locale formatter; this id is the Foundry canonical for it"
+    "Plan merger may find another cluster also proposing a locale formatter; this id is the Foundry canonical for it",
+    "ui-money-display (ui-components cluster; getfit Money.tsx and evntx money.tsx) overlaps: recommend it becomes the React layer depending on format-locale for the pure functions"
    ],
    "repos_with_it": 14
   },
@@ -392,11 +394,11 @@
   },
   {
    "id": "core-utils",
-   "name": "Core UI and text utilities",
+   "name": "Pure text and statistics helpers",
    "layer": "foundation",
    "track": "ts-next",
    "category": "utilities",
-   "summary": "Small, pure helper set used by every screen: cn (clsx + tailwind-merge), clamp/percent/groupBy/median/percentile, initials, pluralize, truncate at word boundary, maskIdentifier, status-to-tone map, stable slugify, safe localStorage preferences store that self-heals, and browser file download helpers.",
+   "summary": "Small pure helpers every screen leans on that no other cluster owns: clamp, zero-safe percent, groupBy, sum, median, percentile (linear interpolation), initials, pluralize, word-boundary truncate, maskIdentifier (last four), slugify, stableStringify, relative-time labels and sequence-number formatting. The class combiner (class-merge-cn), status tones (ui-status-tones), preference store (display-preferences) and CSV (csv-safe) live in other clusters and are deliberately not duplicated here.",
    "sources": [
     {
      "repo": "edubuddy",
@@ -431,34 +433,23 @@
      ],
      "role": "secondary",
      "take": "getRelativeTime, nextInvoiceNumber and downloadCSV shapes (fix: cn lacked tailwind-merge)"
-    },
-    {
-     "repo": "web-dashboard",
-     "paths": [
-      "dashboard/preferences.js"
-     ],
-     "role": "secondary",
-     "take": "Guarded localStorage typed readers that self-heal on corrupt JSON"
     }
    ],
-   "best_of_breed_reason": "edubuddy's two overlapping files are the same module in two copies and carry the most helpers with tests; cc contributes the tone map, which is the only piece not duplicated elsewhere; web-dashboard contributes the only safe browser-storage wrapper.",
+   "best_of_breed_reason": "edubuddy's utils-kit and ui-cn-and-text-helpers are the same file in two repos and carry the most tested helpers (clamp, percent, groupBy, median, percentile, initials, pluralize, truncate, maskIdentifier). cc adds slugify and progress; mrko adds relative-time labels. The class combiner, tone maps and preferences were removed because other clusters own them.",
    "absorbs": [
     "edubuddy/utils-kit",
     "edubuddy/ui-cn-and-text-helpers",
     "cc/app-utils-formatters",
-    "mrko/format-helpers-en-in",
-    "web-dashboard/preferences-store"
+    "mrko/format-helpers-en-in"
    ],
-   "interface": "cn(...), clamp, percent(n,d), formatPercent, groupBy, sum, median, percentile, initials(name), pluralize(n, one, many), truncateWords, maskIdentifier(s), toneForStatus(status, map?), slugify, stableStringify, createPreferences<T>(key, schema, defaults) -> {get,set,subscribe}, downloadBlob(name, blob).",
+   "interface": "clamp, percent(n,d), formatPercent, groupBy, sum, median, percentile, initials(name), pluralize(n, one, many), truncateWords, maskIdentifier(s), slugify, stableStringify, relativeLabel(iso, now), formatSequence(prefix, n, width).",
    "generalization": [
-    "Status to tone map takes a per-domain table instead of one global list of 20 strings",
-    "Preferences store validated by a zod-like schema parameter and namespaced by app id",
-    "Move formatPhone to india-identifiers and money/date to format-locale to avoid duplication",
-    "Drop class-variance-authority (installed, never imported in cc)"
+    "Drop cn (use class-merge-cn), status-to-tone maps (use ui-status-tones) and the preferences store (use display-preferences)",
+    "Move formatPhone to india-identifiers and money/date formatting to format-locale",
+    "Take the clock as a parameter in relativeLabel so tests are deterministic",
+    "Invoice/receipt numbering belongs to db-document-numbering; keep only the pure formatter here"
    ],
-   "depends_on": [
-    "format-locale"
-   ],
+   "depends_on": [],
    "verification": [
     "vitest unit tests for each helper incl. empty/zero inputs",
     "localStorage corruption test (invalid JSON, quota error) returns defaults",
@@ -466,135 +457,7 @@
    ],
    "effort": "S",
    "priority": "P1",
-   "external": [
-    "clsx",
-    "tailwind-merge"
-   ],
    "repos_with_it": 6
-  },
-  {
-   "id": "csv-safe-io",
-   "name": "CSV export/import with spreadsheet-formula neutralisation",
-   "layer": "foundation",
-   "track": "ts-next",
-   "category": "data-portability",
-   "summary": "RFC 4180 CSV writer and parser in one small module, with formula-injection neutralisation that is exactly reversible on import, null versus empty-string distinction, and stable column order. The formula helper has been reimplemented four times across repos.",
-   "sources": [
-    {
-     "repo": "getfit",
-     "paths": [
-      "src/modules/portability/csv.ts",
-      "src/modules/portability/csv.test.ts"
-     ],
-     "role": "primary",
-     "take": "192-line two-direction RFC 4180 implementation with neutraliseFormula/restoreFormulaText inverse and tests"
-    },
-    {
-     "repo": "evntx",
-     "paths": [
-      "apps/web/src/lib/csv.ts",
-      "packages/ui/test/csv.test.ts"
-     ],
-     "role": "secondary",
-     "take": "Compare formula trigger set; add accounting-export column conventions"
-    },
-    {
-     "repo": "isw",
-     "paths": [
-      "apps/web/lib/csv.ts"
-     ],
-     "role": "reference",
-     "take": "Third copy; delete"
-    },
-    {
-     "repo": "expenseflow",
-     "paths": [
-      "tools/expense_crud.py"
-     ],
-     "role": "reference",
-     "take": "Lesson list: documented formula-injection finding"
-    }
-   ],
-   "best_of_breed_reason": "getfit's is the only one that round-trips (export neutralises, import restores) and the only one covered by quote/newline/comma fixtures; the others export-only and differ in trigger sets.",
-   "absorbs": [],
-   "interface": "toCsv(columns, rows, {bom?:boolean}) -> string; parseCsv(text) -> {columns, rows, nulls}; neutraliseFormula(text); restoreFormulaText(text); csvResponse(name, csv) -> Response with Content-Disposition and no-store.",
-   "generalization": [
-    "Parameterise trigger set (add leading space+= and unicode fullwidth equals)",
-    "Add streaming writer for large exports",
-    "Provide a Python twin (csv_safe.py) with the same fixtures for FastAPI services"
-   ],
-   "depends_on": [],
-   "verification": [
-    "vitest including injection fixtures (=HYPERLINK, +91..., -5 stays a number, '=cmd stays round-trip)",
-    "Fuzz: random strings round-trip parse(toCsv(x)) == x",
-    "tsc strict"
-   ],
-   "effort": "S",
-   "priority": "P1",
-   "lessons": [
-    "A name typed on a public enquiry form can be =HYPERLINK(...) and the owner opens the CSV in Excel (getfit)",
-    "Plain negative numbers must not get an apostrophe",
-    "Empty unquoted vs empty quoted field distinguishes null from blank"
-   ],
-   "repos_with_it": 5
-  },
-  {
-   "id": "resilience-kit",
-   "name": "Retry/backoff and TTL-version cache",
-   "layer": "foundation",
-   "track": "node",
-   "category": "resilience",
-   "summary": "Two tiny infrastructure primitives: a jittered retry-with-backoff helper that only retries idempotent calls on 429/5xx/network errors, and a bounded TTL cache whose entries die by clock or by data version so a page stating a balance is never served after the write that changed it.",
-   "sources": [
-    {
-     "repo": "web-dashboard",
-     "paths": [
-      "src/ttlCache.js"
-     ],
-     "role": "primary",
-     "take": "48-line ttlCache with dataEpoch bump on every write, bounded by count"
-    },
-    {
-     "repo": "content-machine",
-     "paths": [
-      "tools/lib_retry.py"
-     ],
-     "role": "secondary",
-     "take": "retry_with_backoff semantics (statuses, max attempts, jitter, MaxRetriesExceeded with last error); port to TS"
-    },
-    {
-     "repo": "tcktng",
-     "paths": [
-      "src/lib/seating/tx.ts"
-     ],
-     "role": "secondary",
-     "take": "withSeatTxRetry for serialisation failures and deadlocks with jitter"
-    }
-   ],
-   "best_of_breed_reason": "Each of the three is correct but tiny and single-purpose; fused they give one retry primitive with an `isRetryable` predicate and one cache primitive. web-dashboard's cache is the only one with version invalidation.",
-   "absorbs": [
-    "web-dashboard/ttl-version-cache",
-    "content-machine/retry-backoff"
-   ],
-   "interface": "retry(fn, {maxAttempts=3, baseMs=2000, maxMs=30000, jitter=true, isRetryable, onRetry}) -> Promise<T> throws MaxRetriesExceeded{cause, attempts}; retryTx(fn) for Postgres 40001/40P01; createTtlCache<K,V>({maxEntries, ttlMs, version: () => number}) -> {get,set,clear}; bumpVersion().",
-   "generalization": [
-    "Take isRetryable as a predicate so callers decide idempotency; default list only for GET/HEAD",
-    "Add AbortSignal support and a total deadline",
-    "Python twin retry.py for the Python track"
-   ],
-   "depends_on": [],
-   "verification": [
-    "vitest with fake timers: delays follow base*2^n capped, jitter within bounds",
-    "Non-idempotent sends are not retried by default (test)",
-    "Cache: write bumps version and prior entry is not returned; eviction at maxEntries"
-   ],
-   "effort": "S",
-   "priority": "P1",
-   "lessons": [
-    "Never wrap a non-idempotent send (message, payment capture) in retry without an idempotency key (content-machine)",
-    "Cache keyed on data version, not only TTL, so balances never show stale after a write"
-   ],
-   "repos_with_it": 3
   },
   {
    "id": "ports-adapters-di",
@@ -668,7 +531,8 @@
     "Held-message flush jobs that nobody schedules: pair outbox ports with a runner"
    ],
    "risks": [
-    "Likely overlaps notify-fanout and storage modules from other clusters; this candidate is only the shared mechanics"
+    "Likely overlaps notification-dispatcher and storage modules from other clusters; this candidate is only the shared mechanics",
+    "integration-kit (integrations cluster) covers outbound HTTP and provider registry; this module is only driver selection, AppContext, status() and test doubles"
    ],
    "repos_with_it": 6
   },
@@ -678,7 +542,7 @@
    "layer": "foundation",
    "track": "node",
    "category": "service-skeleton",
-   "summary": "buildApp(ctx) skeleton: ZodError mapped to 400 with issues, upstream timeout mapped to 503, unknown errors logged with method/path/stack but never the request body, principal-resolving preHandler, deep health endpoint, compiled output (not tsx) for production, graceful shutdown with a force-exit timer and CORS from an env allow-list.",
+   "summary": "Fastify service kernel (the stack variant no other cluster covers): ZodError to 400, upstream timeout to 503, body-free error logging, principal-resolving hook and graceful shutdown with a force-exit timer, composed with error-model, health-checks and request-context from the ops cluster; Express and FastAPI baselines are http-hardening-express and fastapi-security-kit.",
    "sources": [
     {
      "repo": "vep",
@@ -717,20 +581,23 @@
    "generalization": [
     "Never log request bodies; allow-list headers",
     "CORS origins from CORS_ORIGIN comma list; reject '*' with credentials",
-    "Principal resolution is a callback supplied by auth-session",
+    "Principal resolution is a callback supplied by auth-sessions",
     "Build with tsc/tsup and run node dist; remove tsx from production start"
    ],
    "depends_on": [
     "ports-adapters-di",
-    "config-env"
+    "config-env",
+    "error-model",
+    "health-checks",
+    "request-context"
    ],
    "verification": [
     "vitest using app.inject(): validation error shape, 503 on stub timeout, no body in logs",
     "Boot smoke: node dist/server.js answers /health 200",
     "SIGTERM test: process exits within shutdownMs"
    ],
-   "effort": "M",
-   "priority": "P1",
+   "effort": "S",
+   "priority": "P2",
    "external": [
     "fastify",
     "zod"
@@ -739,111 +606,6 @@
     "Child or patient data must never reach logs (vep)",
     "Do not ship tsx to production",
     "Deep health must go through ports.status() not just return ok"
-   ],
-   "repos_with_it": 2
-  },
-  {
-   "id": "demo-mode-gate",
-   "name": "Demo-mode sandbox gate",
-   "layer": "platform",
-   "track": "ts-next",
-   "category": "safety",
-   "summary": "DEMO_MODE flag that mints sessions for clearly flagged seeded demo identities only, caps seeded rows, is reported as a production-readiness blocker, and is covered by a test proving it is off by default. Prevents the demo sign-in from forging real admin sessions.",
-   "sources": [
-    {
-     "repo": "vep",
-     "paths": [
-      "apps/api/src/modules/demo/seed.ts",
-      "apps/api/src/app.ts",
-      "apps/api/test/demo.test.ts"
-     ],
-     "role": "primary",
-     "take": "POST /api/demo/session guarded by DEMO_MODE, seed cap 500, readiness blocker, test/demo.test.ts"
-    },
-    {
-     "repo": "tcktng",
-     "paths": [
-      "CLAUDE.md"
-     ],
-     "role": "reference",
-     "take": "Lesson list: demo sign-in forged admin sessions in a previous build"
-    }
-   ],
-   "best_of_breed_reason": "vep's is the only one that treats demo mode as a deploy-blocking state and tests it; tcktng's bug is the justification.",
-   "absorbs": [
-    "vep/demo-mode-sandbox"
-   ],
-   "interface": "isDemoMode(env) ; requireDemo(handler) ; mintDemoSession(role) -> Session with demo:true claim; readiness check demoModeOff(); seedDemo(ctx, {cap}).",
-   "generalization": [
-    "Demo identities carry a demo:true claim that real RBAC denies for writes to real tenants",
-    "Seeds go through real services (not raw inserts) so they exercise invariants",
-    "Readiness check wired into health/deep and CI"
-   ],
-   "depends_on": [
-    "auth-session",
-    "ports-adapters-di"
-   ],
-   "verification": [
-    "Test: DEMO_MODE unset -> demo route 404",
-    "Test: production readiness fails when DEMO_MODE=true",
-    "Demo session cannot reach admin routes"
-   ],
-   "effort": "S",
-   "priority": "P1",
-   "external": [
-    "env: DEMO_MODE"
-   ],
-   "lessons": [
-    "Demo sign-in must never mint a role that real data accepts (tcktng)",
-    "Seed through services so seed data respects invariants"
-   ],
-   "repos_with_it": 2
-  },
-  {
-   "id": "legal-pages-kit",
-   "name": "Privacy, terms and data-deletion pages",
-   "layer": "template",
-   "track": "cross",
-   "category": "compliance-pages",
-   "summary": "Template-driven /privacy, /terms and /data-deletion pages parameterised by legal entity and contact, required by Meta and Google app review, with a stable URL set and last-updated stamp.",
-   "sources": [
-    {
-     "repo": "content-machine",
-     "paths": [
-      "tools/lib_legal.py"
-     ],
-     "role": "primary",
-     "take": "lib_legal.py (242 lines) templates and routes"
-    }
-   ],
-   "best_of_breed_reason": "Single existing source and it was exercised through real Meta app review.",
-   "absorbs": [
-    "content-machine/legal-pages"
-   ],
-   "interface": "renderLegalPages({entity, contactEmail, jurisdiction, dataCategories[], retentionDays}) -> {privacy, terms, dataDeletion} (HTML or MDX); route registration helper for Next and FastAPI.",
-   "generalization": [
-    "Parameterise entity name, address, grievance officer, data categories, processors list",
-    "Generate a data-deletion instructions page with a mailto and a form endpoint",
-    "Emit sitemap entries and noindex toggles"
-   ],
-   "depends_on": [],
-   "verification": [
-    "Snapshot test of rendered pages",
-    "Link check: all three URLs return 200 with required headings",
-    "Lint: no unresolved {{placeholders}}"
-   ],
-   "effort": "S",
-   "priority": "P1",
-   "external": [
-    "env: PRIVACY_CONTACT_EMAIL",
-    "env: LEGAL_ENTITY_NAME"
-   ],
-   "lessons": [
-    "Meta and Google app review requires privacy, terms and data-deletion URLs before OAuth scopes are granted",
-    "Templates are not legal advice; mark reviewed-by field"
-   ],
-   "risks": [
-    "Legal text needs counsel review per tenant"
    ],
    "repos_with_it": 2
   },
@@ -878,7 +640,7 @@
     "Generalise from booking to any embeddable form (enquiry, ticket)"
    ],
    "depends_on": [
-    "design-tokens"
+    "tokens-core"
    ],
    "verification": [
     "Playwright: host page embeds iframe, resize message adjusts height",
@@ -889,55 +651,6 @@
    "lessons": [
     "Exempt only /embed/* from X-Frame-Options",
     "postMessage must verify event.origin"
-   ],
-   "repos_with_it": 1
-  },
-  {
-   "id": "in-app-guide-generator",
-   "name": "In-app staff guide with Playwright-refreshed screenshots",
-   "layer": "tooling",
-   "track": "node",
-   "category": "documentation",
-   "summary": "Guide content as typed TypeScript modules rendered in an in-app /guide area, with screenshots regenerated from the running app by a dedicated Playwright config so documentation cannot drift from the UI.",
-   "sources": [
-    {
-     "repo": "isw",
-     "paths": [
-      "apps/web/lib/guide",
-      "apps/web/app/(dashboard)/guide",
-      "apps/web/playwright.guide.config.ts",
-      "apps/web/e2e-guide",
-      "apps/web/public/guide"
-     ],
-     "role": "primary",
-     "take": "apps/web/lib/guide, e2e-guide, playwright.guide.config.ts"
-    }
-   ],
-   "best_of_breed_reason": "Only implementation and it already solves doc rot with generated screenshots.",
-   "absorbs": [
-    "isw/staff-guide-generator"
-   ],
-   "interface": "defineGuide({id, title, steps:[{text, screenshot:{route, selector, as}}]}); pnpm guide:shots (Playwright); <GuideViewer guide/>.",
-   "generalization": [
-    "Make guide content data-driven per role and per tenant",
-    "Fail CI if a screenshot selector no longer exists",
-    "Strip over-promising copy (isw lesson: guide described unbuilt features)"
-   ],
-   "depends_on": [
-    "test-harness",
-    "ui-kit-core"
-   ],
-   "verification": [
-    "pnpm guide:shots completes against the seeded demo and writes PNGs",
-    "Selector-missing check fails loudly"
-   ],
-   "effort": "M",
-   "priority": "P2",
-   "external": [
-    "@playwright/test"
-   ],
-   "lessons": [
-    "Guide copy over-promised features not yet built; every claim must map to a screenshot step"
    ],
    "repos_with_it": 1
   },
@@ -982,109 +695,6 @@
     "Keep ticket payloads short (signed token, not full JSON) so the QR stays low-version"
    ],
    "repos_with_it": 3
-  },
-  {
-   "id": "colour-science",
-   "name": "Colour science: CIEDE2000, WCAG contrast, seeded k-means",
-   "layer": "design",
-   "track": "ts-next",
-   "category": "colour",
-   "summary": "Pure TypeScript colour conversions, CIEDE2000 verified to 1e-4 on the 34-pair reference table, WCAG contrast and deterministic seeded k-means dominant-colour extraction; feeds token generation from a brand logo.",
-   "sources": [
-    {
-     "repo": "picasso",
-     "paths": [
-      "src/lib/colour/ciede2000.ts",
-      "src/lib/colour/convert.ts",
-      "src/lib/colour/contrast.ts",
-      "src/lib/colour/extract.ts",
-      "src/lib/colour/kmeans.ts",
-      "src/lib/colour/prng.ts",
-      "src/lib/colour/types.ts"
-     ],
-     "role": "primary",
-     "take": "src/lib/colour/{ciede2000,convert,contrast,extract,kmeans}.ts"
-    }
-   ],
-   "best_of_breed_reason": "Only implementation; reference-table verification is the right standard.",
-   "absorbs": [
-    "picasso/ciede2000-colour-library"
-   ],
-   "interface": "deltaE2000(a,b), srgbToLab, contrastRatio(fg,bg), passesWcag(fg,bg,'AA'), dominantColours(pixels, k, seed) , nearestToken(colour, tokens).",
-   "generalization": [
-    "Remove sharp dependency from the core (pixel measurement stays in an optional adapter)",
-    "Expose APCA as optional alongside WCAG 2.x"
-   ],
-   "depends_on": [
-    "design-tokens"
-   ],
-   "verification": [
-    "Reference 34-pair table within 1e-4",
-    "k-means deterministic for same seed",
-    "tsc strict"
-   ],
-   "effort": "S",
-   "priority": "P2",
-   "repos_with_it": 1
-  },
-  {
-   "id": "i18n-message-catalogue",
-   "name": "Message catalogue with language fallback and switcher",
-   "layer": "foundation",
-   "track": "ts-next",
-   "category": "i18n",
-   "summary": "Typed message tables keyed by language with fallback to the default, a persisted language switcher and per-document switching for clinical/prescription output. This is a deliberately small baseline; no repo has real locale negotiation, ICU plurals, lang attributes or Indic fonts, which is a named gap.",
-   "sources": [
-    {
-     "repo": "vep",
-     "paths": [
-      "apps/ai-gateway/gateway/cascade.py",
-      "apps/ai-gateway/gateway/guardrails.py",
-      "apps/web/src/app/pilot/page.tsx"
-     ],
-     "role": "primary",
-     "take": "dict[lang] tables with _msg(table, lang) fallback to en; web Record<'en'|'kn'> suggestions and tab switch"
-    },
-    {
-     "repo": "clinicos",
-     "paths": [
-      "frontend/src/pages/Encounter.jsx",
-      "frontend/src/pages/patient/PublicPrescription.jsx"
-     ],
-     "role": "secondary",
-     "take": "Per-document language registry and switcher UI"
-    }
-   ],
-   "best_of_breed_reason": "Both are minimal but real (Kannada in vep, regional-language prescriptions in clinicos); together they define the small catalogue contract to grow from.",
-   "absorbs": [
-    "vep/bilingual-message-tables",
-    "clinicos/rx-language-switcher"
-   ],
-   "interface": "defineMessages({en:{...}, kn:{...}}) -> t(key, params, lang?) with typed keys; resolveLanguage({cookie, header, user, default}); <LanguageSwitcher/>; missing-key report script.",
-   "generalization": [
-    "Typed keys generated from the default language",
-    "ICU-style plural and number formatting via format-locale",
-    "Set <html lang> and font stack per language (Noto Sans Kannada/Devanagari subset)",
-    "Server (Python) twin reads the same JSON catalogue"
-   ],
-   "depends_on": [
-    "format-locale"
-   ],
-   "verification": [
-    "tsc: missing keys in non-default language flagged",
-    "Script reports untranslated keys",
-    "Playwright: switch to Kannada renders lang attribute and non-tofu glyphs"
-   ],
-   "effort": "M",
-   "priority": "P1",
-   "lessons": [
-    "Fallback to English silently hides missing translations; surface a report",
-    "Language is per-user and per-document (patient prescription language differs from staff UI language)"
-   ],
-   "risks": [
-    "Partial gap; plan merger may already have an i18n candidate in the UI cluster"
-   ],
-   "repos_with_it": 2
   },
   {
    "id": "city-portal-data-pack",
@@ -1139,7 +749,10 @@
     "Preview status forces robots noindex and sitemap exclusion",
     "Emergency-number directory is region data not code"
    ],
-   "depends_on": [],
+   "depends_on": [
+    "astro-multi-tenant-site-template",
+    "editorial-lifecycle"
+   ],
    "verification": [
     "Create tenant then validate passes",
     "Corrupt pack fails with named field",
@@ -1222,8 +835,8 @@
    ],
    "depends_on": [
     "audit-log",
-    "outbox-events",
-    "db-migrations"
+    "outbox-core",
+    "db-migrate-runner"
    ],
    "verification": [
     "tsc strict",
@@ -1308,13 +921,14 @@
     "DB: approvals table INSERT-only (REVOKE UPDATE/DELETE and trigger for owner role)",
     "Document hash is SHA-256 of the canonical JSON of the approved version",
     "Chains declared as data; steps can require distinct users and distinct roles",
-    "Emit events to outbox-events for notifications"
+    "Emit events to outbox-core for notifications"
    ],
    "depends_on": [
     "workflow-state-machine",
     "audit-log",
-    "rbac-matrix",
-    "money-core"
+    "rbac-core",
+    "money-core",
+    "db-integrity-triggers"
    ],
    "verification": [
     "vitest: threshold boundaries (equal -> apply, one paisa more -> request)",
@@ -1473,9 +1087,9 @@
    ],
    "depends_on": [
     "workflow-state-machine",
-    "notify-fanout",
+    "notification-dispatcher",
     "date-tz-kit",
-    "rbac-matrix"
+    "rbac-core"
    ],
    "verification": [
     "Property test: for random roles the excluded role is never in recipients",
@@ -1497,7 +1111,7 @@
    "layer": "platform",
    "track": "ts-next",
    "category": "intake",
-   "summary": "Zod-validated public intake with phone normalisation, reference codes, consent capture, headline dedupe that groups instead of rejecting, a review queue with state machine, second-reviewer rule, SLA overdue sweep and CSV export.",
+   "summary": "Review side of public intake: a queue with state machine, second-reviewer rule, headline dedupe that groups instead of rejecting, SLA overdue sweep and CSV export. The public submit handler (zod, honeypot, rate limit, idempotency) comes from public-intake-endpoint; nitksaa create.ts is its secondary source.",
    "sources": [
     {
      "repo": "nitksaa",
@@ -1527,10 +1141,11 @@
    ],
    "depends_on": [
     "workflow-state-machine",
-    "csv-safe-io",
+    "csv-safe",
     "india-identifiers",
     "consent-ledger",
-    "rate-limit"
+    "rate-limit-core",
+    "public-intake-endpoint"
    ],
    "verification": [
     "vitest for create/validate/dedupe",
@@ -1606,7 +1221,9 @@
     "workflow-state-machine",
     "money-core",
     "audit-log",
-    "db-migrations"
+    "db-migrate-runner",
+    "optimistic-concurrency",
+    "db-integrity-triggers"
    ],
    "verification": [
     "Integration: concurrent saveDraft, second gets conflict",
@@ -1633,7 +1250,7 @@
    "layer": "platform",
    "track": "ts-next",
    "category": "portal",
-   "summary": "Unguessable-token pages for external clients (proposal, plan, calendar, quote) with view tracking, Accept/Decline with two-step confirm, rate-limited actions, per-link throttles, SECURITY DEFINER state lookup so the portal role never reads base tables, and append-only approval records.",
+   "summary": "Approval and status pages for external clients on top of auth-access-links (revocable capability tokens, SHA-256 at rest) and token-link-pages (expired/used/revoked states): Accept/Decline with two-step confirm, view tracking, per-link throttles, SECURITY DEFINER state lookup so the portal role never reads base tables, append-only approval records, frozen version snapshot and a read-only live status variant.",
    "sources": [
     {
      "repo": "evntx",
@@ -1710,15 +1327,16 @@
     "Token = 128-bit random, only hash stored",
     "Brand and agency profile come from tenant config; no hard-coded stats",
     "Frozen snapshot: portal shows the version hash that was sent",
-    "Rate limits come from rate-limit module",
+    "Rate limits come from rate-limit-core module",
     "Add a read-only live status page variant (delivery records, activity, polling pauses when the tab is hidden)"
    ],
    "depends_on": [
-    "magic-link-tokens",
     "approval-chain",
     "versioned-document",
-    "rate-limit",
-    "tenancy-rls"
+    "rate-limit-core",
+    "tenancy-rls-postgres",
+    "token-link-pages",
+    "share-links-tracked"
    ],
    "verification": [
     "Integration: portal role cannot SELECT base tables",
@@ -1734,7 +1352,10 @@
     "Portal 404 for expired and unknown tokens identically",
     "Show the exact version the client approved (hash)"
    ],
-   "repos_with_it": 3
+   "repos_with_it": 3,
+   "risks": [
+    "Token creation and revocation belong to auth-access-links; this module owns only the decision flow, snapshot and status pages"
+   ]
   },
   {
    "id": "signed-ruleset-engine",
@@ -1789,7 +1410,7 @@
    ],
    "depends_on": [
     "config-env",
-    "test-harness"
+    "test-kit-node"
    ],
    "verification": [
     "Tamper test: edited ruleset fails to load",
@@ -1856,7 +1477,7 @@
    ],
    "risks": [
     "Statutory accuracy needs a CA review each year; flag as maintained pack",
-    "Likely overlaps gst-invoicing from the payments cluster; keep this to the rules and let invoicing consume it"
+    "Likely overlaps invoice-engine from the payments cluster; keep this to the rules and let invoicing consume it"
    ],
    "repos_with_it": 1
   },
@@ -1917,7 +1538,7 @@
    "layer": "platform",
    "track": "ts-next",
    "category": "billing",
-   "summary": "Invoice issue from an approved quotation, receipts with allocation to invoices, collections ageing and reminders, using document versions and approval records; consumes gst-invoicing numbering and pdf-render from the payments cluster.",
+   "summary": "Invoice issue from an approved quotation, receipts with allocation to invoices, collections ageing and reminders, using document versions and approval records; consumes invoice-engine numbering and pdf-render-chromium from the payments cluster.",
    "sources": [
     {
      "repo": "evntx",
@@ -1954,15 +1575,17 @@
    "interface": "issueInvoice(tx, {quotationVersionId}) ; recordReceipt(tx, {amountMinor, mode, ref}) ; allocate(receiptId, [{invoiceId, amountMinor}]) ; ageing(asOf) -> Bucket[] ; reverse(docId, reason).",
    "generalization": [
     "Corrections only through reversal rows (never edit or delete)",
-    "Numbering from gst-invoicing; PDF via pdf-render",
+    "Numbering from invoice-engine; PDF via pdf-render-chromium",
     "Reminder schedule configurable"
    ],
    "depends_on": [
     "versioned-document",
-    "gst-invoicing",
+    "invoice-engine",
+    "gst-tax-engine",
     "ledger-double-entry",
-    "pdf-render",
-    "money-core"
+    "pdf-render-chromium",
+    "money-core",
+    "db-document-numbering"
    ],
    "verification": [
     "Allocation cannot exceed receipt or invoice balance (property test)",
@@ -1975,7 +1598,8 @@
     "Finance corrections via reversal rows, never edits (isw ADR 0010)"
    ],
    "risks": [
-    "Heavy overlap with payments cluster; may be fully replaced by their invoicing modules"
+    "Heavy overlap with payments cluster; may be fully replaced by their invoicing modules",
+    "Overlaps invoice-engine and payment-fulfilment-idempotent; keep only receipts allocation, ageing and reversal rows if those cover issue and numbering"
    ],
    "repos_with_it": 2
   },
@@ -2082,12 +1706,12 @@
    "generalization": [
     "Day computed in tenant timezone via date-tz-kit",
     "Item wording snapshotted into the tick row",
-    "Permissions via rbac-matrix"
+    "Permissions via rbac-core"
    ],
    "depends_on": [
     "date-tz-kit",
-    "rbac-matrix",
-    "ui-kit-core"
+    "rbac-core",
+    "ui-package-scaffold"
    ],
    "verification": [
     "Item state table across a day with fixed clock",
@@ -2104,7 +1728,7 @@
    "layer": "platform",
    "track": "ts-next",
    "category": "operations",
-   "summary": "Token portal for a field worker (cleaner, inspector, installer) with a checklist validator, photo evidence limits and magic-byte checks, per-job completion and manager review; photos stored as object-storage ids not base64 in a JSON column.",
+   "summary": "Checklist validator and job lifecycle for field workers (cleaner, inspector, installer): pure validator with photo caps (1.5 MiB per photo, 10 MiB total, 50 items), manager review and idempotent submit. The token portal UI is token-link-pages (cohost token-task-portal) and upload sniffing is upload-validate-sniff; photos are stored as object ids, not base64 in JSON.",
    "sources": [
     {
      "repo": "cohost",
@@ -2128,19 +1752,20 @@
    "generalization": [
     "Photos uploaded to object storage and referenced by id (cohost stores base64 in JSON: flaw)",
     "Limits configurable",
-    "Portal uses magic-link-tokens"
+    "Portal uses auth-access-links"
    ],
    "depends_on": [
-    "magic-link-tokens",
-    "file-storage",
-    "recurring-checklist"
+    "recurring-checklist",
+    "token-link-pages",
+    "storage-driver",
+    "upload-validate-sniff"
    ],
    "verification": [
     "Magic byte tests for png/jpg/webp, reject svg",
     "Caps enforced",
     "Submit twice is idempotent"
    ],
-   "effort": "M",
+   "effort": "S",
    "priority": "P2",
    "lessons": [
     "Base64 photos in a JSON column bloat rows; store ids",
@@ -2194,7 +1819,7 @@
    "depends_on": [
     "date-tz-kit",
     "workflow-state-machine",
-    "db-migrations"
+    "db-migrate-runner"
    ],
    "verification": [
     "vitest: same-day turnover allowed, one-night overlap rejected",
@@ -2256,12 +1881,12 @@
     "Unique (provider_id, starts_at) and capacity counter checked under advisory lock",
     "Leaves subtract from generated slots",
     "Timezone of the provider drives slot boundaries",
-    "Reminders through notify-fanout"
+    "Reminders through notification-dispatcher"
    ],
    "depends_on": [
     "date-tz-kit",
     "booking-core",
-    "notify-fanout"
+    "notification-dispatcher"
    ],
    "verification": [
     "Concurrent booking test: capacity 1 yields one winner",
@@ -2406,69 +2031,6 @@
    "repos_with_it": 2
   },
   {
-   "id": "sponsorship-slots-estimator",
-   "name": "Sponsorship slots, tiers and package price estimator",
-   "layer": "platform",
-   "track": "ts-next",
-   "category": "commerce",
-   "summary": "Sponsorship price book and slot inventory per tenant (tiers with billing cycle and deliverables, named placement slots such as home-strip, events-top and guide-inline, active sponsors) with a package estimator applying volume (number of cities or tenants) and duration discounts and pre-filling the sponsor enquiry form. Reach figures are never invented: only measured analytics or clearly labelled assumptions are shown.",
-   "sources": [
-    {
-     "repo": "planet-group",
-     "paths": [
-      "apps/site/src/pages/advertise/index.astro",
-      "apps/dashboard/src/components/cms/MonetizationTab.tsx",
-      "apps/dashboard/src/app/api/cities/[id]/monetization/route.ts"
-     ],
-     "role": "primary",
-     "take": "monetization.json schema (currency, newsletter, sponsorshipTiers[], activeSponsors[]), advertise page estimator (city-count discount 15/25/35% at 3/10/20, duration discount 5/10/20% at 3/6/12 months, flat syndicate tier), CMS tab (maturity 2)"
-    },
-    {
-     "repo": "isw",
-     "paths": [
-      "apps/web/app/(dashboard)/sponsorship",
-      "apps/web/app/(dashboard)/finance",
-      "apps/web/app/(dashboard)/vendors",
-      "apps/web/lib/actions/deals.ts",
-      "apps/web/lib/actions/finance.ts",
-      "apps/web/lib/actions/invoices.ts",
-      "apps/web/lib/actions/vendors.ts",
-      "apps/web/lib/services/deal-routing.ts"
-     ],
-     "role": "reference",
-     "take": "Sponsor pipeline and finance corrections; separate from estimator"
-    }
-   ],
-   "best_of_breed_reason": "Only price-book and slot model for sponsorship in the portfolio; it is maturity 2 (no payment, invoicing or contract flow behind the pricing) and its reach numbers are fabricated multipliers, so the schema and discount maths are kept and the reach figures are explicitly excluded.",
-   "absorbs": [
-    "planet-group/sponsorship-inventory-and-roi-estimator"
-   ],
-   "interface": "definePriceBook({currency, tiers:[{id,name,priceMonthlyMinor,billingCycle,deliverables[]}], discounts:{volume:[{min,pct}], duration:[{months,pct}]}}); estimatePackage({tierId, units, months}) -> {lines, totalMinor, discountsApplied}; listSlots(tenant); activeSponsors(slot); sponsor enquiry payload {estimatedValueMinor, notes}.",
-   "generalization": [
-    "Price book and currency in config, not India-specific constants",
-    "Discount ladders as data",
-    "No reach or impression estimates unless backed by analytics (label 'assumption' otherwise)",
-    "Hand-off to crm-pipeline-core (lead) and invoice-receipts-collections for the missing contract/invoice flow",
-    "Fleet analytics default value per unvalued lead (INR 15,000) becomes a visible setting"
-   ],
-   "depends_on": [
-    "money-core",
-    "crm-pipeline-core"
-   ],
-   "verification": [
-    "Golden package prices across the discount ladders",
-    "Estimator returns the same total as the server recompute (no client-only maths)",
-    "Slot schema validation"
-   ],
-   "effort": "S",
-   "priority": "P2",
-   "lessons": [
-    "Fabricated audience numbers (cities x 28,000 readers) while every tenant had zero subscribers: never show invented reach",
-    "Pricing without a payment or contract flow misleads sponsors; link the estimator to a real enquiry pipeline"
-   ],
-   "repos_with_it": 1
-  },
-  {
    "id": "stock-ledger",
    "name": "Append-only stock movement ledger",
    "layer": "platform",
@@ -2526,7 +2088,7 @@
    ],
    "depends_on": [
     "money-core",
-    "db-migrations",
+    "db-migrate-runner",
     "task-core"
    ],
    "verification": [
@@ -2550,7 +2112,7 @@
    "layer": "platform",
    "track": "ts-next",
    "category": "reservation",
-   "summary": "Concurrency toolkit for scarce inventory (seats, rooms, slots): hold with expiry-as-predicate (never a cleanup job), a global lock ordering with FOR NO KEY UPDATE, bounded lock timeout and serialisation-failure retry, DB guard SQL (triggers, CHECKs, partial unique indexes) and an invariant auditor that can be run in production.",
+   "summary": "Domain layer for scarce inventory (seats, rooms, slots) on top of pg-concurrency-toolkit (advisory and ordered row locks, lock timeout, serialisation retry): hold with expiry-as-predicate (never a cleanup job), the domain's declared global lock order, DB guard SQL (triggers, CHECKs, partial unique indexes), sell/release flows and an invariant auditor that can be run in production.",
    "sources": [
     {
      "repo": "tcktng",
@@ -2604,9 +2166,9 @@
     "Never run prisma migrate dev or db push (hand-written SQL guards would be dropped)"
    ],
    "depends_on": [
-    "db-migrations",
-    "jobs-queue",
-    "resilience-kit"
+    "db-migrate-runner",
+    "pg-concurrency-toolkit",
+    "retry-backoff"
    ],
    "verification": [
     "Concurrency test: 50 buyers race for 10 units, no oversell and no deadlock",
@@ -2625,7 +2187,8 @@
    ],
    "risks": [
     "Largest and most intricate module in the portfolio; split reviewable pieces: locks+retry, holds, guards, auditor",
-    "Heavy coupling to Prisma models; port to repository interface"
+    "Heavy coupling to Prisma models; port to repository interface",
+    "Locks and transaction retry now come from pg-concurrency-toolkit (tcktng locks.ts is its primary source); keep only the domain lock-order declaration here"
    ],
    "repos_with_it": 1
   },
@@ -2723,14 +2286,14 @@
    ],
    "interface": "<SeatCanvas layout availability selection onSelect/>, usePanZoom(), useSeatAvailability(eventId,{pollMs}), pickBest(n, availability), <HoldCountdown expiresAt/>, <FloorPlan image hotspots=[{id,x,y,w,h,label}] onSelect/>.",
    "generalization": [
-    "Tier palette from design-tokens",
+    "Tier palette from tokens-core",
     "Keyboard navigation and aria labels",
     "Virtualise large halls"
    ],
    "depends_on": [
     "seat-layout-document",
-    "design-tokens",
-    "ui-kit-core"
+    "tokens-core",
+    "ui-package-scaffold"
    ],
    "verification": [
     "Playwright: select, hold, expire",
@@ -2781,11 +2344,11 @@
    "generalization": [
     "Claim-once via UPDATE ... WHERE status='offered' RETURNING",
     "Offer TTL configurable",
-    "Notify via notify-fanout"
+    "Notify via notification-dispatcher"
    ],
    "depends_on": [
     "reservable-inventory-core",
-    "notify-fanout",
+    "notification-dispatcher",
     "jobs-queue"
    ],
    "verification": [
@@ -2799,11 +2362,11 @@
   },
   {
    "id": "offline-scan-queue",
-   "name": "Offline-first scan queue and roster cache",
+   "name": "Scan roster cache, local lookup and result states (over offline-write-queue)",
    "layer": "platform",
    "track": "ts-next",
    "category": "checkin",
-   "summary": "Pure logic for door check-in that works without network: IndexedDB roster cache, queued scans that leave the queue ONLY when the server answered for that exact reference, result states (SUCCESS, DUPLICATE, NOT_FOUND, LOCKED, ERROR, TICKET_VOID), own-scan DUPLICATE treated as success, conflict handling on reconnect.",
+   "summary": "Door check-in logic that works without network, built on the generic durable queue (offline-write-queue): roster snapshot cache, local lookup, result states (SUCCESS, DUPLICATE, NOT_FOUND, LOCKED, ERROR, TICKET_VOID), own-scan DUPLICATE treated as success, and a rule that a scan leaves the queue only when the server answered for that exact reference.",
    "sources": [
     {
      "repo": "tcktng",
@@ -2849,14 +2412,15 @@
     "Roster snapshot versioning"
    ],
    "depends_on": [
-    "ports-adapters-di"
+    "ports-adapters-di",
+    "offline-write-queue"
    ],
    "verification": [
     "Simulated network flapping: no scan lost or double-applied",
     "Duplicate scan by same device returns success",
     "Queue persists across reload (fake-indexeddb)"
    ],
-   "effort": "M",
+   "effort": "S",
    "priority": "P1",
    "lessons": [
     "An item leaves the queue only when the server answered for THAT ref",
@@ -2871,7 +2435,7 @@
    "layer": "ui",
    "track": "ts-next",
    "category": "checkin",
-   "summary": "Camera QR scanner with BarcodeDetector shim, manual entry fallback, door feedback (haptic, sound, colour), attendee list and bar mode; consumes offline-scan-queue.",
+   "summary": "Check-in scanner screen: result banner with distinct LOCKED/VOID states, manual entry fallback, door feedback (haptic, sound, colour), attendee list and bar mode, consuming offline-scan-queue; the camera and BarcodeDetector layer comes from ui-qr-code-scanner.",
    "sources": [
     {
      "repo": "tcktng",
@@ -2907,15 +2471,16 @@
    ],
    "depends_on": [
     "offline-scan-queue",
-    "ui-kit-core",
-    "qr-svg-encoder"
+    "ui-package-scaffold",
+    "qr-svg-encoder",
+    "ui-qr-code-scanner"
    ],
    "verification": [
     "Playwright with fake camera stream",
     "Manual entry path",
     "Result banner states snapshot"
    ],
-   "effort": "M",
+   "effort": "S",
    "priority": "P2",
    "repos_with_it": 2
   },
@@ -2994,7 +2559,7 @@
     "Empty states"
    ],
    "depends_on": [
-    "ui-kit-core"
+    "ui-package-scaffold"
    ],
    "verification": [
     "Snapshot",
@@ -3059,54 +2624,6 @@
     "Comments claimed a transaction that did not exist; closeSession must be atomic"
    ],
    "repos_with_it": 1
-  },
-  {
-   "id": "ics-export",
-   "name": "ICS calendar export",
-   "layer": "platform",
-   "track": "ts-next",
-   "category": "calendar",
-   "summary": "RFC 5545 ICS generator with escaping, folding, UID stability, timezone-correct events and all-day dates; separable from the moon-day engine it came with.",
-   "sources": [
-    {
-     "repo": "web-design",
-     "paths": [
-      "websites/mysore-yoga/app.js",
-      "websites/mysore-yoga/mysore-moon-days.html"
-     ],
-     "role": "primary",
-     "take": "exportMoonDaysICS in mysore-yoga/app.js"
-    },
-    {
-     "repo": "tcktng",
-     "paths": [
-      "src/components/CalendarSubscribe.tsx"
-     ],
-     "role": "secondary",
-     "take": "Calendar subscribe UI"
-    }
-   ],
-   "best_of_breed_reason": "Only generator in the portfolio; useful to every events/booking app.",
-   "absorbs": [
-    "web-design/moon-day-ics-export"
-   ],
-   "interface": "toIcs(events, {calName, tz}) -> string; icsResponse(name, ics); subscribeLinks(feedUrl).",
-   "generalization": [
-    "Line folding at 75 octets and escaping",
-    "Stable UIDs from entity id",
-    "DateOnly all-day events via date-tz-kit"
-   ],
-   "depends_on": [
-    "date-tz-kit"
-   ],
-   "verification": [
-    "Validate against an ICS parser (ical.js) in tests",
-    "Escape fixtures",
-    "Folding fixtures"
-   ],
-   "effort": "S",
-   "priority": "P2",
-   "repos_with_it": 2
   },
   {
    "id": "crm-pipeline-core",
@@ -3190,7 +2707,7 @@
    "depends_on": [
     "workflow-state-machine",
     "envelope-encryption",
-    "tenancy-rls",
+    "tenancy-rls-postgres",
     "audit-log"
    ],
    "verification": [
@@ -3211,11 +2728,11 @@
   },
   {
    "id": "kanban-board-optimistic",
-   "name": "Kanban board with optimistic move and rollback",
+   "name": "Kanban behaviour layer: optimistic move, rollback, confirm, per-currency totals",
    "layer": "ui",
    "track": "ts-next",
    "category": "crm-ui",
-   "summary": "Generic kanban with optimistic drag/move, rollback with toast on server failure, confirm dialogs for terminal stages, per-currency column totals that never blend currencies, owner filter persisted in the URL and a quick-view sheet.",
+   "summary": "Behaviour layer on top of the ui-kanban-dnd primitives: optimistic move with visible rollback and toast on server failure, confirm dialogs for terminal stages (SIGN, LOST), per-currency column totals that never blend currencies, owner filter persisted in the URL and a quick-view sheet.",
    "sources": [
     {
      "repo": "isw",
@@ -3247,15 +2764,16 @@
    ],
    "depends_on": [
     "format-locale",
-    "ui-kit-core",
-    "crm-pipeline-core"
+    "ui-package-scaffold",
+    "crm-pipeline-core",
+    "ui-kanban-dnd"
    ],
    "verification": [
     "RTL tests: failed mutation restores card and shows toast",
     "Column totals per currency",
     "Keyboard move test"
    ],
-   "effort": "M",
+   "effort": "S",
    "priority": "P1",
    "lessons": [
     "Never sum amounts across currencies",
@@ -3311,7 +2829,7 @@
     "Deterministic: no randomness, stable ordering"
    ],
    "depends_on": [
-    "test-harness"
+    "test-kit-node"
    ],
    "verification": [
     "Golden pairs: precision/recall printed and gated",
@@ -3327,7 +2845,8 @@
     "Keep a golden set and gate any scoring change on it"
    ],
    "risks": [
-    "score.ts is 1,165 lines: generic core must be cut to about 800 lines or split into score and comparators"
+    "score.ts is 1,165 lines: generic core must be cut to about 800 lines or split into score and comparators",
+    "review-queue-entity-resolution (integrations cluster, stridez canon/resolve.ts) covers the same band-and-queue idea; nitksaa is the stronger engine (golden pairs, reversible merge), so merge into one id with nitksaa as primary and stridez ingest as an adapter"
    ],
    "repos_with_it": 1
   },
@@ -3407,7 +2926,7 @@
    ],
    "depends_on": [
     "entity-resolution-core",
-    "ui-kit-core"
+    "ui-package-scaffold"
    ],
    "verification": [
     "Storybook states (match, review, distinct)",
@@ -3634,7 +3153,7 @@
     "No seeded reviews; demo data flagged and excluded"
    ],
    "depends_on": [
-    "magic-link-tokens",
+    "auth-access-links",
     "intake-review-queue"
    ],
    "verification": [
@@ -3701,7 +3220,9 @@
    ],
    "depends_on": [
     "date-tz-kit",
-    "stock-ledger"
+    "stock-ledger",
+    "usage-metering-wallet",
+    "entitlements-plans"
    ],
    "verification": [
     "Consume concurrency test",
@@ -3710,7 +3231,10 @@
    ],
    "effort": "M",
    "priority": "P2",
-   "repos_with_it": 3
+   "repos_with_it": 3,
+   "risks": [
+    "Overlaps usage-metering-wallet (atomic quota consumption) and entitlements-plans; keep period-unique quota rows and the capacity rail UI, take consumption from usage-metering-wallet if it fits"
+   ]
   },
   {
    "id": "kb-articles",
@@ -3744,15 +3268,15 @@
    "absorbs": [
     "mrko/kb-knowledge-base"
    ],
-   "interface": "createArticle; updateArticle; search(q) via tsvector; renderMarkdown(md) sanitised; unfurl(url) via ssrf-guard.",
+   "interface": "createArticle; updateArticle; search(q) via tsvector; renderMarkdown(md) sanitised; unfurl(url) via ssrf-safe-fetch.",
    "generalization": [
     "Markdown sanitised (no raw HTML)",
     "FTS with ranking",
-    "Unfurl behind ssrf-guard"
+    "Unfurl behind ssrf-safe-fetch"
    ],
    "depends_on": [
-    "ssrf-guard",
-    "db-migrations"
+    "ssrf-safe-fetch",
+    "db-migrate-runner"
    ],
    "verification": [
     "Search ranks title above body",
@@ -3802,7 +3326,7 @@
     "Pagination 50 rows"
    ],
    "depends_on": [
-    "ui-kit-core",
+    "ui-package-scaffold",
     "consent-ledger"
    ],
    "verification": [
@@ -3853,7 +3377,7 @@
    ],
    "depends_on": [
     "crm-pipeline-core",
-    "rate-limit"
+    "rate-limit-core"
    ],
    "verification": [
     "Band thresholds table",
@@ -3935,7 +3459,8 @@
     "workflow-state-machine",
     "client-approval-portal",
     "date-tz-kit",
-    "task-core"
+    "task-core",
+    "editorial-lifecycle"
    ],
    "verification": [
     "Transition matrix test with both gates on/off",
@@ -3984,8 +3509,8 @@
     "No scraping of platform UI"
    ],
    "depends_on": [
-    "design-tokens",
-    "ui-kit-core"
+    "tokens-core",
+    "ui-package-scaffold"
    ],
    "verification": [
     "Snapshot per platform",
@@ -4038,13 +3563,13 @@
    ],
    "interface": "TemplateSpec v1 JSON schema; renderTemplate(spec, content, tokens) -> SVG string; exportPng via resvg; catalogue validation CLI.",
    "generalization": [
-    "Colour tokens resolve from design-tokens",
-    "Fonts via file-storage list",
+    "Colour tokens resolve from tokens-core",
+    "Fonts via storage-driver list",
     "Golden SVG outputs"
    ],
    "depends_on": [
-    "design-tokens",
-    "colour-science"
+    "tokens-core",
+    "color-science"
    ],
    "verification": [
     "Schema validation of the 10 templates",
@@ -4089,7 +3614,7 @@
     "Error text mapping via i18n catalogue"
    ],
    "depends_on": [
-    "i18n-message-catalogue"
+    "i18n-core"
    ],
    "verification": [
     "Mock fetch tests: status 0, 401 broadcast, 404 soft",
@@ -4138,7 +3663,7 @@
     "Keyboard scrubbing preserved"
    ],
    "depends_on": [
-    "ui-kit-core"
+    "ui-package-scaffold"
    ],
    "verification": [
     "Layout unit tests for diamond and fan-in graphs",
@@ -4202,7 +3727,7 @@
    ],
    "depends_on": [
     "format-locale",
-    "ui-kit-core"
+    "ui-package-scaffold"
    ],
    "verification": [
     "Golden values per calculator",
@@ -4259,7 +3784,7 @@
     "Split theme.css (4,064 lines) into section CSS"
    ],
    "depends_on": [
-    "design-tokens"
+    "tokens-core"
    ],
    "verification": [
     "shopify theme check passes",
@@ -4322,14 +3847,13 @@
     "offline-scan-queue",
     "scanner-ui",
     "event-day-ui-kit",
-    "event-day-ui-kit",
     "claimable-directory-pages",
     "qr-svg-encoder",
-    "ics-export",
+    "ical-sync-engine",
     "client-approval-portal",
-    "payment-gateway-adapter",
-    "webhook-inbox",
-    "tenancy-rls"
+    "payment-gateway-core",
+    "webhook-inbound",
+    "tenancy-rls-postgres"
    ],
    "verification": [
     "Create app from starter: pnpm dev boots with seed",
@@ -4431,7 +3955,7 @@
     "stock-ledger",
     "referral-program-rules",
     "qr-svg-encoder",
-    "csv-safe-io",
+    "csv-safe",
     "inbox-two-pane",
     "event-day-ui-kit",
     "entitlement-quota-tracker",
@@ -4521,8 +4045,8 @@
     "approval-chain",
     "intake-review-queue",
     "entity-resolution-core",
-    "i18n-message-catalogue",
-    "tenancy-rls",
+    "i18n-core",
+    "tenancy-rls-postgres",
     "ledger-double-entry",
     "consent-ledger"
    ],
@@ -4579,18 +4103,18 @@
    "generalization": [
     "Single server-side enforcement point; the bot calls the same service",
     "Actors are user ids",
-    "Receipt upload via file-storage",
-    "CSV via csv-safe-io"
+    "Receipt upload via storage-driver",
+    "CSV via csv-safe"
    ],
    "depends_on": [
     "workflow-state-machine",
     "approval-chain",
-    "csv-safe-io",
+    "csv-safe",
     "rule-checks-with-override",
-    "notify-fanout",
-    "file-storage",
-    "rbac-matrix",
-    "auth-session"
+    "notification-dispatcher",
+    "storage-driver",
+    "rbac-core",
+    "auth-sessions"
    ],
    "verification": [
     "Bypass attempt via bot adapter rejected",
@@ -4655,14 +4179,15 @@
    ],
    "interface": "Starter pack. Schema: Case, Party, Hearing, Document, Reminder. Workflows: case intake, hearing scheduling, reminder digest, status sync. Screens: matter list, matter detail timeline, calendar, reminders. Seed: 5 demo matters flagged demo.",
    "generalization": [
-    "Replace Telegram-only auth with auth-session (Telegram optional)",
+    "Replace Telegram-only auth with auth-sessions (Telegram optional)",
     "Scraper behind adapter and rate limit",
-    "Reminders through notify-fanout"
+    "Reminders through notification-dispatcher"
    ],
    "depends_on": [
-    "fastapi-app-factory",
+    "fastapi-security-kit",
+    "py-sqlalchemy-db-kit",
     "workflow-state-machine",
-    "notify-fanout",
+    "notification-dispatcher",
     "date-tz-kit",
     "ports-adapters-di"
    ],
@@ -4739,7 +4264,8 @@
     "api-client-actions",
     "legal-pages-kit",
     "py-locale-time-kit",
-    "resilience-kit"
+    "retry-backoff",
+    "cache-kit"
    ],
    "verification": [
     "Plan lifecycle e2e",
@@ -4788,16 +4314,16 @@
    "generalization": [
     "Remove brand and city names",
     "PNG og:image",
-    "Sponsor slots and package estimator from sponsorship-slots-estimator; no invented reach figures"
+    "Sponsor slots and package estimator from directory-monetisation-kit; no invented reach figures"
    ],
    "depends_on": [
     "city-portal-data-pack",
-    "sponsorship-slots-estimator",
+    "directory-monetisation-kit",
     "claimable-directory-pages",
-    "ics-export",
+    "ical-sync-engine",
     "legal-pages-kit",
-    "seo-kit",
-    "astro-site-template"
+    "seo-static-site-kit",
+    "astro-multi-tenant-site-template"
    ],
    "verification": [
     "Scaffold + validate + build succeeds",
@@ -4947,7 +4473,7 @@
     "reviews-reputation",
     "embed-widget-kit",
     "date-tz-kit",
-    "ics-export"
+    "ical-sync-engine"
    ],
    "verification": [
     "Overlap e2e",
@@ -5017,7 +4543,7 @@
     "india-gst-rulepack",
     "india-tds-rulepack",
     "invoice-receipts-collections",
-    "tenancy-rls",
+    "tenancy-rls-postgres",
     "ledger-double-entry"
    ],
    "verification": [
@@ -5078,7 +4604,7 @@
     "scanner-ui",
     "invoice-receipts-collections",
     "calculator-registry-ui",
-    "in-app-guide-generator"
+    "admin-in-app-guide"
    ],
    "verification": [
     "Jury scoring audit reproducible",
@@ -5134,8 +4660,9 @@
     "Drawer component split so chart is separate"
    ],
    "depends_on": [
-    "ui-kit-core",
-    "design-tokens"
+    "ui-package-scaffold",
+    "tokens-core",
+    "explainable-score"
    ],
    "verification": [
     "Snapshot with positive and negative factors",
@@ -5203,8 +4730,8 @@
    "depends_on": [
     "qr-svg-encoder",
     "date-tz-kit",
-    "design-tokens",
-    "ui-kit-core"
+    "tokens-core",
+    "ui-package-scaffold"
    ],
    "verification": [
     "Visual snapshots for both card types",
@@ -5231,7 +4758,7 @@
   },
   {
    "module": "gmblr/race-result-and-form-displays",
-   "reason": "Racing-specific displays; the honest-record idea is covered by honest-record-ui."
+   "reason": "Racing-specific displays; the honest-record idea is covered by trust-surfaces-ui."
   },
   {
    "module": "gmblr/race-card-composite-runner-list",
@@ -5259,7 +4786,7 @@
   },
   {
    "module": "stridez/domain-vertical-racing-isf",
-   "reason": "Racing vertical (no wagering); treated as a one-off product, patterns extracted into honest-record-ui and forecast-evidence-kit only."
+   "reason": "Racing vertical (no wagering); treated as a one-off product, only the honest-record display pattern is extracted (trust-surfaces-ui)."
   },
   {
    "module": "harness/creative-direction-engine",
@@ -5340,22 +4867,62 @@
   {
    "module": "rolo/crm-contact-prisma-schema",
    "reason": "Contact manager is a defects-first reference (no unique email per user, fake-success client, mock-token auth); useful rules (unique owner+email, PII encryption) are encoded in crm-pipeline-core."
+  },
+  {
+   "module": "picasso/ciede2000-colour-library",
+   "reason": "Folded into color-science (design-tokens cluster; picasso colour lib is already a secondary source there). Contribute ciede2000.ts (34-pair reference table verified to 1e-4) and the seeded k-means dominant-colour extraction as an optional extension; sharp stays out of the core."
+  },
+  {
+   "module": "content-machine/legal-pages",
+   "reason": "Folded into legal-pages-kit (ai-content-analytics cluster, different primary source). Contribute: the Meta/Google app-review URL set (/privacy, /terms, /data-deletion with instructions page), PRIVACY_CONTACT_EMAIL and LEGAL_ENTITY_NAME parameters and a placeholder-unresolved lint."
+  },
+  {
+   "module": "vep/demo-mode-sandbox",
+   "reason": "Folded into demo-mode-seed-guard (ops-security-quality cluster). Contribute: DEMO_MODE=true reported as a production-readiness blocker, demo sessions carry a demo claim that real RBAC denies, seed cap of 500 rows, test proving the route is absent when the flag is off."
+  },
+  {
+   "module": "web-dashboard/ttl-version-cache",
+   "reason": "Folded into cache-kit (data-jobs-storage cluster). Contribute: entries die by clock OR by a data version (every API write bumps dataEpoch so a cached page stating a balance is never served after the write that changed it), bounded by entry count."
+  },
+  {
+   "module": "content-machine/retry-backoff",
+   "reason": "Folded into retry-backoff (data-jobs-storage cluster). Contribute: the rule that non-idempotent sends are never wrapped without an idempotency key, the retryable status set (429/500/502/503/504 plus connection errors) and a Python decorator twin with MaxRetriesExceeded carrying the last error."
+  },
+  {
+   "module": "vep/bilingual-message-tables",
+   "reason": "Folded into i18n-core (ai-content-analytics cluster, which already has locale negotiation and plurals). Contribute: Python-side dict[lang] message tables with fallback to the default so FastAPI/gateway services share one JSON catalogue with the web app."
+  },
+  {
+   "module": "clinicos/rx-language-switcher",
+   "reason": "Folded into i18n-core. Contribute: per-document language (a prescription or invoice language differs from the staff UI language) as a first-class concept."
+  },
+  {
+   "module": "planet-group/sponsorship-inventory-and-roi-estimator",
+   "reason": "Folded into directory-monetisation-kit (ai-content-analytics cluster, which already absorbs planet-group sponsor-roi-estimator and pricing tiers). Contribute: monetization.json schema (currency, newsletter, sponsorshipTiers, activeSponsors with slots home-strip/events-top/guide-inline) and the discount ladders (volume 15/25/35% at 3/10/20 cities, duration 5/10/20% at 3/6/12 months). Exclude the fabricated reach multipliers (cities x 28,000 readers) and the unvalued-lead INR 15,000 default; hand off to crm-pipeline-core and invoice-receipts-collections for the missing contract and invoice flow."
+  },
+  {
+   "module": "web-design/moon-day-ics-export",
+   "reason": "Folded into ical-sync-engine (integrations cluster, which has a full iCalendar import/export engine). Nothing unique beyond all-day event generation; keep line folding at 75 octets and stable UIDs as test cases."
+  },
+  {
+   "module": "isw/staff-guide-generator",
+   "reason": "Folded into admin-in-app-guide (identity-access cluster, which absorbs the isw in-app staff guide). Contribute: playwright.guide.config.ts plus e2e-guide screenshot regeneration and a CI check that fails when a screenshot selector no longer exists; guide copy must not over-promise unbuilt features."
+  },
+  {
+   "module": "web-dashboard/preferences-store",
+   "reason": "Folded into display-preferences (design-tokens-themes cluster, whose primary source is the same dashboard/preferences.js). Nothing further to add."
   }
  ],
  "gaps": [
-  "Locale negotiation and real i18n: no repo has ICU plurals, locale routing, html lang attributes, per-language font stacks (Noto Indic subsets) or RTL support; only two-language message tables (vep) and a prescription language switcher (clinicos). i18n-message-catalogue is a baseline, not a solution.",
-  "A scheduler-backed outbox and notification digest runner shared across verticals: several repos queue or hold messages (getfit queued messages the desk must send, clinicos stubs, cohost) with no job that flushes them reliably, and no repo has a verified live WhatsApp/SMS gateway with opt-out (STOP), template approval and the 24-hour window rules.",
-  "Country-aware phone and address handling: every normaliser is India-first; nothing stores E.164 plus national format with libphonenumber metadata, and no repo validates postal addresses beyond pincode.",
-  "A generic availability/booking engine at the database level: only cohost's overlap predicate and tcktng's guards exist, and no repo offers a migration generator for EXCLUDE constraints on tstzrange or daterange for arbitrary resources (booking-core adds the pattern but not a generator for slots with capacity).",
-  "A vertical seed-data factory that drives real services (so invariants, audit and events fire) and flags demo rows; today seeds are raw inserts, some insert fake reviews into production (clinicos), and demo mode once forged admin sessions (tcktng).",
-  "Subtasks, dependencies and recurring-task templates: task-core has flat tasks with offsets; no repo has a task graph, SLAs per task type or workload balancing beyond a read-only workload view (mrko).",
-  "Attachment and evidence pipeline: photos and documents are stored base64 in JSON (cohost), as plain URLs or not at all; no repo has object storage with magic-byte validation, size caps, malware scanning, thumbnails and signed URLs as one module.",
-  "Tenant-configurable workflow and rule builder: every workflow, gate and rule is code or hand-edited JSON; no admin UI lets an owner change stages, approval thresholds or required documents with preview and audit.",
-  "One shared money type: evntx uses safe-integer paise, getfit bigint paise, isw 32-bit minor units (cap about 21.4 million INR); format-locale accepts number or bigint but the arithmetic layer (allocate, prorate, split tax) must be unified by the payments cluster.",
-  "Multi-currency with FX provenance: isw never blends currencies but nothing converts with a stored rate, date and source, which sponsorship, conference and exporter apps all need.",
-  "Reusable drift-guard tests: source-reading tests (no raw toLocaleString, no Date.getHours, every route has an auth check, every table has RLS) exist ad hoc in evntx, tcktng and cohost but not as a shared test pack.",
-  "Reporting and export engine: only CSV exists (csv-safe-io); no scheduled report packs, XLSX with formula-safe cells, PDF statement generation parameterised by template, or saved-view sharing.",
-  "Search: no shared full-text or typo-tolerant search module across entities (kb FTS is only planned, nitksaa uses pg_trgm for one dedupe path)."
+  "Residual i18n: i18n-core covers locale negotiation, plurals and review-gating, but no repo has Indic font stacks (Noto subsets) with html lang handling, RTL support, or per-document language (prescription or invoice language differing from the UI language) wired end to end.",
+  "Country-aware phone and address handling: every normaliser is India-first (india-identifiers is a baseline); nothing stores E.164 plus national format with libphonenumber metadata, validates postal addresses beyond pincode, or handles shared and recycled numbers beyond the 'phones are not identity' rule.",
+  "A database-level availability engine for capacity-bearing resources: booking-core adds EXCLUDE constraints for date ranges, but no repo has a migration generator for tstzrange slots with capacity (provider appointments, classes, rooms) plus leaves and working hours.",
+  "A vertical starter scaffolder and seed-data factory: nobody can instantiate a vertical (schema, workflows, screens, seed) from a config, and seeds today are raw inserts (some insert fake reviews, clinicos) rather than calls through real services with demo rows flagged.",
+  "Subtasks, dependencies and recurring-task templates: task-core has flat tasks with offsets; no repo has a task graph, per-type SLAs or workload balancing beyond a read-only workload view (mrko).",
+  "A tenant-configurable workflow and stage builder: stages, approval thresholds, required documents and gates are code or hand-edited JSON in every repo; rules-engine-core only covers automation rules, and no admin UI edits a workflow with preview, validation against the SQL CHECK and audit.",
+  "Multi-currency with FX provenance: isw never blends currencies and money-core totals per currency, but nothing converts with a stored rate, date and source, which sponsorship, conference and export apps all need.",
+  "Credential and certificate issuance with a public verification endpoint: vep (passport verify page), isw (badge QR) and edubuddy each hand-roll signed or looked-up credentials; no signed, revocable credential module exists that wallet-passes or the verify page can share.",
+  "Domain-neutral scheduling UX: provider availability pickers, drag-to-reschedule calendars and no-show handling exist only inside clinicos and getfit screens; ui-calendar-grids covers the grid, not the booking interaction."
  ],
  "json_path": "/home/user/Misc/foundry/docs/synthesis/clusters/domain-verticals.json",
  "md_path": "/home/user/Misc/foundry/docs/synthesis/clusters/domain-verticals.md"
