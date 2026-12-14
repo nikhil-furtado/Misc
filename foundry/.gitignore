@@ -1,0 +1,15 @@
+# bootstrap ignore rules (toolchain-root takes ownership of this file and replaces it)
+node_modules/
+modules/*/node_modules/
+.verify/
+catalog/
+.venv/
+__pycache__/
+.pytest_cache/
+.next/
+dist/
+coverage/
+*.log
+.env
+.env.local
+.DS_Store
