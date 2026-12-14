@@ -1693,7 +1693,7 @@
       ],
       "interface": "`presets/<id>/tokens.json` (DTCG with modes), generated `presets/<id>/theme.css` scoped `:root[data-theme=<id>]` and `:root[data-theme=<id>].dark`, `presets/index.ts` exporting `PRESETS: Record<id, {name, modes: ('light'|'dark')[], defaultMode, fonts, density, doctrineTags, visitorMode, sourceNote}>`. Ids: datum, akhara, night-grid (with blueprint-paper light), turf-paper, calm-blue, warm-oklch, dark-ops, utility-warm. Optional crimson preset only on request. Switching `data-theme` swaps every tokens-core role; fonts and density arrive as variables.",
       "generalization": [
-        "Normalise each language to the tokens-core roles (surfaces, ink steps, lines, signal and its ink, four states with mark/wash/line/ink, viz.",
+        "Normalise each language to the tokens-core roles: surfaces, ink steps, lines, signal and its ink, four states, viz, radius, density.",
         "Rename product-bound names (Manch, Datum branding, Akhara, Taskmith); keep the descriptive language and values.",
         "Fix every known failure while porting: edubuddy light ink-3 to #666a70; picasso dark ink-3 on surface-2 and solid warn."
       ],
