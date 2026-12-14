@@ -80,7 +80,7 @@
       "maturity": 3,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.",
       "external": [
         "google_fonts ^6.2.1 (runtime font fetch)",
         "Flutter Material"
@@ -100,7 +100,7 @@
       "maturity": 3,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).",
       "external": [
         "Flutter Material 3"
       ],
@@ -121,7 +121,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Works on device per findings.md ('Theming [Fixed]'). No automated tests exist for this unit (repo has no test/ dir). Resets on every cold start.",
+      "evidence": "Works on device per findings.md ('Theming [Fixed]'). No tests (repo has no test/ dir). Resets on every cold start.",
       "external": [
         "flutter_riverpod ^2.6.1"
       ],
@@ -140,7 +140,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Used in 10 files (26 call sites). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Used in 10 files (26 call sites). No tests (repo has no test/ dir).",
       "external": [
         "dart:ui"
       ],
@@ -159,7 +159,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).",
       "external": [],
       "interface": "GradientBackground({child})",
       "parameterize": "Pull gradient stops from tokens; make it optional/page-level via the theme rather than wrapper-per-screen; support accent-tinted halo variant."
@@ -178,7 +178,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Tabs consistent on all main screens (a stated invariant). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Tabs consistent on all main screens (a stated invariant). No tests (repo has no test/ dir).",
       "external": [
         "go_router ^14.8.1",
         "phosphor_flutter ^2.1.0"
@@ -199,7 +199,7 @@
       "maturity": 3,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Repaint guarded by score/stroke. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Repaint guarded by score/stroke. No tests (repo has no test/ dir).",
       "external": [],
       "interface": "HealthRing({score, child, size=46, strokeWidth=2.5, showBackground=true}); AppColors.healthColor(int)",
       "parameterize": "Rename to ProgressRing; pass a colour/band resolver instead of hard-wired health bands; add an implicit animation to the sweep and a Semantics label ('Health 72 of 100')."
@@ -218,7 +218,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Three divergent implementations. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Three divergent implementations. No tests (repo has no test/ dir).",
       "external": [],
       "interface": "TierBadge({tier, compact}); _StatusChip({label, color}); _ChannelChip({icon, label, color, disabled, onTap})",
       "parameterize": "Unify into Badge(label, tone: neutral|accent|success|warning|danger|info, size, icon) with contrast-checked foreground per tone (gold/green fail 4.5:1 on light surfaces)."
@@ -237,7 +237,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Used on dashboard, analytics, list detail; deltas are placeholders. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used on dashboard, analytics, list detail; deltas are placeholders. No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter"
       ],
@@ -256,7 +256,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used on dashboard. No automated tests exist for this unit (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.",
+      "evidence": "Used on dashboard. No tests (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.",
       "external": [
         "fl_chart ^0.70.2"
       ],
@@ -275,7 +275,7 @@
       "maturity": 1,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Renders sample data only. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Renders sample data only. No tests (repo has no test/ dir).",
       "external": [
         "fl_chart ^0.70.2"
       ],
@@ -294,7 +294,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used on analytics. No automated tests exist for this unit (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.",
+      "evidence": "Used on analytics. No tests (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.",
       "external": [
         "flutter_animate ^4.5.2"
       ],
@@ -315,7 +315,7 @@
       "maturity": 3,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).",
       "external": [],
       "interface": "SectionHeader({title}); AppTypography.sectionHeader",
       "parameterize": "One SectionHeader widget with optional trailing action and Semantics(header: true); fix tertiary-text contrast; sentence-case alternative for localisation."
@@ -333,7 +333,7 @@
       "maturity": 3,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter"
       ],
@@ -354,7 +354,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used on contacts, search, interaction log. No automated tests exist for this unit (repo has no test/ dir). Active-state comparison uses different strings than the setter.",
+      "evidence": "Used on contacts, search, interaction log. No tests (repo has no test/ dir). Active-state comparison uses different strings than the setter.",
       "external": [],
       "interface": "_FilterChip({label, isActive, onTap}); _FilterChip({label, icon}); _TypeChip({label, icon, isSelected, onSelected})",
       "parameterize": "Single FilterChipRow(options[{id,label,icon}], selected, onChanged, multi); compare by id not label; 44 dp min height; Semantics(selected)."
@@ -372,7 +372,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used on lists and rule editor. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used on lists and rule editor. No tests (repo has no test/ dir).",
       "external": [],
       "interface": "_TabButton({label, isActive, onTap}); _LogicToggle({value, onChanged})",
       "parameterize": "One SegmentedPill<T>(options, value, onChanged, size); animated thumb; Semantics(selected, role tab/radio); theme-aware colours."
@@ -394,7 +394,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "M",
-      "evidence": "Used in 7 flows. No automated tests exist for this unit (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).",
+      "evidence": "Used in 7 flows. No tests (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).",
       "external": [],
       "interface": "showModalBottomSheet wrappers: ChannelPickerSheet.show, RuleEditorSheet.show, ListMemberPickerSheet.show, InteractionLogDialog, _showMoreActions, _NotificationsSheet, _AddAccountSheet",
       "parameterize": "AppSheet.show(context, title, trailing, child, size: auto|half|full, frosted) handling handle, safe area, keyboard inset, scroll controller, dismiss rules; use theme bottomSheetTheme for radius and colour."
@@ -412,7 +412,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used from contact detail. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used from contact detail. No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter"
       ],
@@ -434,7 +434,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used on 4 screens. No automated tests exist for this unit (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.",
+      "evidence": "Used on 4 screens. No tests (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.",
       "external": [
         "phosphor_flutter",
         "flutter_animate"
@@ -459,7 +459,7 @@
       "maturity": 1,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Pattern appears in 6 files. No automated tests exist for this unit (repo has no test/ dir). Crash-prone.",
+      "evidence": "Pattern appears in 6 files. No tests (repo has no test/ dir). Crash-prone.",
       "external": [
         "cached_network_image (declared, unused)"
       ],
@@ -478,7 +478,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "M",
-      "evidence": "Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No tests (repo has no test/ dir).",
       "external": [
         "flutter_markdown ^0.7.7+1",
         "url_launcher ^6.3.1",
@@ -499,7 +499,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "M",
-      "evidence": "Main tab; hard-coded owner name/initials and placeholder deltas. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Main tab; hard-coded owner name/initials and placeholder deltas. No tests (repo has no test/ dir).",
       "external": [
         "fl_chart",
         "go_router",
@@ -521,7 +521,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "M",
-      "evidence": "Used; 916-line file mixing UI and side-effects. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used; 916-line file mixing UI and side-effects. No tests (repo has no test/ dir).",
       "external": [
         "file_picker ^10.3.10",
         "image_picker ^1.1.2",
@@ -543,7 +543,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Splash is live; onboarding is orphaned. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Splash is live; onboarding is orphaned. No tests (repo has no test/ dir).",
       "external": [
         "flutter_animate ^4.5.2",
         "phosphor_flutter"
@@ -564,7 +564,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.",
+      "evidence": "Used. No tests (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.",
       "external": [
         "emoji_picker_flutter (declared, unused)"
       ],
@@ -584,7 +584,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used. No tests (repo has no test/ dir).",
       "external": [
         "flutter_riverpod",
         "flutter_animate"
@@ -607,7 +607,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "S",
-      "evidence": "4 copies. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "4 copies. No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter"
       ],
@@ -627,7 +627,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "M",
-      "evidence": "Smart-list feature works end to end (engine + UI). No automated tests exist for this unit (repo has no test/ dir). Engine is pure Dart and testable.",
+      "evidence": "Smart-list feature works end to end (engine + UI). No tests (repo has no test/ dir). Engine is pure Dart and testable.",
       "external": [],
       "interface": "RuleEditorSheet.show(context, initialRules) -> SmartRuleGroup?; SmartRuleGroup{logic, rules[]}, SmartRule{field, operator, value}, RuleField/RuleOperator enums",
       "parameterize": "Make field list and per-field operator/value editors schema-driven (type-aware: text, number, enum, date); nested groups; accessible dropdown labels; unit tests for the engine."
@@ -644,7 +644,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used for new/edit. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used for new/edit. No tests (repo has no test/ dir).",
       "external": [
         "flutter_riverpod",
         "drift (Value)"
@@ -664,7 +664,7 @@
       "maturity": 1,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used in scan flow. No automated tests exist for this unit (repo has no test/ dir). Confidence is fake.",
+      "evidence": "Used in scan flow. No tests (repo has no test/ dir). Confidence is fake.",
       "external": [
         "image_picker ^1.1.2"
       ],
@@ -684,7 +684,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "M",
-      "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used. No tests (repo has no test/ dir).",
       "external": [
         "camera ^0.11.0+2",
         "mobile_scanner ^7.2.0",
@@ -706,7 +706,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "S",
-      "evidence": "Works on device. No automated tests exist for this unit (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).",
+      "evidence": "Works on device. No tests (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).",
       "external": [
         "flutter_riverpod",
         "connectivity_plus ^7.0.0"
@@ -728,7 +728,7 @@
       "maturity": 2,
       "reuse": 5,
       "effort": "S",
-      "evidence": "3 copies. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "3 copies. No tests (repo has no test/ dir).",
       "external": [],
       "interface": "(none; inline showDialog<bool>)",
       "parameterize": "confirmDestructive(context, title, message, confirmLabel) returning bool, optionally with undo snackbar; consistent copy; focus on Cancel."
@@ -747,7 +747,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No tests (repo has no test/ dir).",
       "external": [
         "connectivity_plus",
         "flutter_riverpod"
@@ -767,7 +767,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Used in Insights tab. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in Insights tab. No tests (repo has no test/ dir).",
       "external": [
         "flutter_markdown ^0.7.7+1 (check upstream maintenance status before reuse)"
       ],
@@ -786,7 +786,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used in Interactions tab. No automated tests exist for this unit (repo has no test/ dir). Dates are raw ISO strings.",
+      "evidence": "Used in Interactions tab. No tests (repo has no test/ dir). Dates are raw ISO strings.",
       "external": [
         "phosphor_flutter",
         "flutter_animate"
@@ -809,7 +809,7 @@
       "maturity": 1,
       "reuse": 3,
       "effort": "S",
-      "evidence": "No automated tests exist for this unit (repo has no test/ dir). Duplicated and inconsistent.",
+      "evidence": "No tests (repo has no test/ dir). Duplicated and inconsistent.",
       "external": [
         "phosphor_flutter (brand glyphs)"
       ],
@@ -829,7 +829,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).",
       "external": [],
       "interface": "AppColors.healthColor(int), tierColor(int), tierLabel(int); HealthScoreCalculator.getHealthLabel(int)",
       "parameterize": "Generic ScoreScale(bands[{min,color,label}]) token; colour-blind-safe variant with icons/patterns; contrast-checked on both themes."
@@ -847,7 +847,7 @@
       "maturity": 3,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Consistent across all screens. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Consistent across all screens. No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter ^2.1.0"
       ],
@@ -872,7 +872,7 @@
       "maturity": 1,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used in 6 files. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used in 6 files. No tests (repo has no test/ dir).",
       "external": [
         "flutter_animate ^4.5.2"
       ],
@@ -891,7 +891,7 @@
       "maturity": 1,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Static content only. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Static content only. No tests (repo has no test/ dir).",
       "external": [
         "phosphor_flutter"
       ],
@@ -911,7 +911,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "M",
-      "evidence": "Used for multi-account sync. No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Used for multi-account sync. No tests (repo has no test/ dir).",
       "external": [
         "google_sign_in ^7.2.0",
         "url_launcher"
@@ -931,7 +931,7 @@
       "maturity": 2,
       "reuse": 4,
       "effort": "S",
-      "evidence": "Authoritative in project memory; drifted from code (see Inconsistencies 4). No automated tests exist for this unit (repo has no test/ dir).",
+      "evidence": "Authoritative in project memory; drifted from code (see Inconsistencies 4). No tests (repo has no test/ dir).",
       "external": [],
       "interface": "Markdown sections: Color System, Glassmorphism Rules, Consistency Rules",
       "parameterize": "Convert into a DESIGN.md template with token tables generated from the JSON token source and lint rules that enforce each rule."
@@ -948,7 +948,7 @@
       "maturity": 2,
       "reuse": 3,
       "effort": "S",
-      "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir). No validation or success feedback; saves empty notes.",
+      "evidence": "Used. No tests (repo has no test/ dir). No validation or success feedback; saves empty notes.",
       "external": [
         "flutter_riverpod"
       ],

@@ -320,7 +320,7 @@ Common to every module: **Tests that exist: none.** All paths are relative to `a
 - **Interface.** `POST /api/outbound/whatsapp` calls the AiSensy campaign API with campaign name and template params; returns `configured:false` mock when the key is absent.
 - **External.** `fetch`; env `AISENSY_API_KEY`.
 - **Parameterise.** Provider adapter (Twilio/Meta Cloud), template ids from settings, opt-in tracking.
-- **Gotchas.** No auth on the route; sends the dashboard preview URL, not the public share link.
+- **Gotchas.** Route requires a session (one of the few outbound routes that does); the calling UI passes the auth-protected dashboard preview URL (`/dashboard/proposals/${id}/preview`) rather than the public `/p/[token]` share URL; no rate limit or opt-in tracking.
 
 ### postiz-social-scheduler-client
 - **Interface.** `api/postiz/{test,integrations,posts,schedule}` proxy to a user-supplied Postiz base URL with raw `Authorization` header (no `Bearer` prefix); `webhooks/postiz` receives status updates; planner UI in `dashboard/calendar/plan`. Postiz URL and key stored in `localStorage` key `postiz-config`.

@@ -2,7 +2,7 @@
 
 Repo: `/home/user/rolo` (Flutter 3.27+/Dart ^3.6.2 mobile app "Rolodex AI", plus a Next.js backend in `backend/` that has no UI beyond the untouched create-next-app template). Lens: how the product looks, feels and reads. All paths below are relative to the repo root. Everything here was read from source; the app could not be run (no Flutter SDK in this sandbox), so the two images in `shots/` are renders of the token values, not screenshots of the app.
 
-Headline: a coherent dark-glass design language with a small, real token layer (`lib/app/theme/`, 5 files, 4 of them token/theme code) and 5 shared widgets, wrapped around ~16 screens that mostly re-implement the same handful of patterns privately. The token ideas are strong and reusable; the component layer is thin, duplicated and dark-locked; there are no tests, no localisation, no accessibility semantics, no skeletons and no reduced-motion handling.
+Headline: a coherent dark-glass design language with a small, real token layer (`lib/app/theme/`, 5 files, 4 of them token/theme code) and 5 shared widgets, wrapped around 15 screens that mostly re-implement the same handful of patterns privately. The token ideas are strong and reusable; the component layer is thin, duplicated and dark-locked; there are no tests, no localisation, no accessibility semantics, no skeletons and no reduced-motion handling.
 
 ## Design language
 
@@ -307,7 +307,7 @@ There is no auth screen, billing, admin, public landing or marketing page. The s
 
 ## Localisation
 
-None. English only, Latin script, left-to-right. No `flutter_localizations`, no `l10n.yaml`/ARB files, no `Intl` formatting calls (the `intl ^0.19.0` dependency is never imported), no `locale`/`supportedLocales` on `MaterialApp`. All strings are inline literals across ~16 screen files. Dates: `DateTime.toString().split(' ')[0]` (ISO) for interactions, `lastSyncAt.split('T')[0]` for accounts, `d/m/yyyy` in `_formatTimeAgo`, relative strings in English; number formats: hard-coded "1,000" and "%". Currency: none. Phone placeholder is US-style `+1 234 567 8900`. Birthday input hint accepts "MM/DD" but `todayEventsProvider` parses with `DateTime.parse`, so MM/DD input is silently dropped from "Today's Events". Right-to-left, pluralisation and text expansion are unhandled. Internationalisation mechanism to build: ARB + `intl` with a typed string accessor, plus locale-aware date/number/phone formatters.
+None. English only, Latin script, left-to-right. No `flutter_localizations`, no `l10n.yaml`/ARB files, no `Intl` formatting calls (the `intl ^0.19.0` dependency is never imported), no `locale`/`supportedLocales` on `MaterialApp`. All strings are inline literals across the 15 screen files. Dates: `DateTime.toString().split(' ')[0]` (ISO) for interactions, `lastSyncAt.split('T')[0]` for accounts, `d/m/yyyy` in `_formatTimeAgo`, relative strings in English; number formats: hard-coded "1,000" and "%". Currency: none. Phone placeholder is US-style `+1 234 567 8900`. Birthday input hint accepts "MM/DD" but `todayEventsProvider` parses with `DateTime.parse`, so MM/DD input is silently dropped from "Today's Events". Right-to-left, pluralisation and text expansion are unhandled. Internationalisation mechanism to build: ARB + `intl` with a typed string accessor, plus locale-aware date/number/phone formatters.
 
 ## Inconsistencies
 
@@ -398,7 +398,7 @@ Complete, consistently used token set: 4-step navy surface ladder, 1 violet acce
 
 - Interface: AppColors.* (const Color), AppColors.healthColor(int)/tierColor(int)/tierLabel(int); AppTypography.* (static TextStyle), AppTypography.textTheme; AppDimensions.s2..s80, radius*, avatar*, icon*, buttonHeight, blurSigma
 - External: google_fonts ^6.2.1 (runtime font fetch), Flutter Material
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.
 - To generalise: Move to one JSON token file and generate Dart/CSS/Tailwind; split domain tokens (health, tier, social) out of the core palette; drop baked text colours from body/label styles; add light-mode values as first-class pairs; bundle Inter and Space Grotesk instead of google_fonts runtime fetch; add tabular-numeral variant for stats; add motion and elevation tokens.
 
 ### `material3-theme-factory` - Material 3 ThemeData factory with injected accent
@@ -407,7 +407,7 @@ AppTheme.dark(accent) / AppTheme.light(accent) build a full ColorScheme plus Car
 
 - Interface: AppTheme.dark(Color primary), AppTheme.light(Color primary) -> ThemeData; consumed by MaterialApp.router(theme, darkTheme, themeMode) in lib/main.dart
 - External: Flutter Material 3
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 - To generalise: Replace inline light literals with token pairs; add TabBarTheme, NavigationBarTheme, ListTileTheme, TooltipTheme, page transitions, FilledButton; remove the infinite-width minimumSize default on Elevated/OutlinedButton; surface semantic colours (success/warning/info, brand) through a ThemeExtension so widgets stop reading AppColors directly.
 
 ### `theme-mode-accent-switcher` - Theme mode and accent colour switcher
@@ -416,7 +416,7 @@ Riverpod StateProviders for ThemeMode (default dark) and a 6-colour accent palet
 
 - Interface: themeModeProvider (StateProvider<ThemeMode>), accentColorIndexProvider (int), accentColorProvider (Provider<Color>); UI: _ColorDot, _ToggleRow
 - External: flutter_riverpod ^2.6.1
-- Evidence: Works on device per findings.md ('Theming [Fixed]'). No automated tests exist for this unit (repo has no test/ dir). Resets on every cold start.
+- Evidence: Works on device per findings.md ('Theming [Fixed]'). No tests (repo has no test/ dir). Resets on every cold start.
 - To generalise: Persist to storage; add ThemeMode.system as a 3-way control; define the accent palette as data (list of named colours) shared by provider and picker; extract the picker as a reusable settings tile; verify every accent keeps 4.5:1 for text.
 
 ### `glass-card` - GlassCard
@@ -425,7 +425,7 @@ The single card primitive: rounded 16, 1px hairline border, 90% surface fill in 
 
 - Interface: GlassCard({child, padding, margin, borderRadius, onTap, backgroundColor, borderColor, enableBlur=true, blurSigma, width, height})
 - External: dart:ui
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Used in 10 files (26 call sites). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Used in 10 files (26 call sites). No tests (repo has no test/ dir).
 - To generalise: Default enableBlur to false (list rows pay a BackdropFilter each); add InkWell ripple, focus and Semantics(button) when onTap is set; read colours from a ThemeExtension; add variants (flat, elevated, tinted/accent, outlined).
 
 ### `gradient-background` - GradientBackground
@@ -434,7 +434,7 @@ Full-screen vertical gradient wrapper (dark: surface to #0D1120; light: white to
 
 - Interface: GradientBackground({child})
 - External: none
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 - To generalise: Pull gradient stops from tokens; make it optional/page-level via the theme rather than wrapper-per-screen; support accent-tinted halo variant.
 
 ### `floating-glass-bottom-nav-shell` - Floating frosted bottom navigation + shell route
@@ -443,7 +443,7 @@ Full-screen vertical gradient wrapper (dark: surface to #0D1120; light: white to
 
 - Interface: AppBottomNav({currentIndex, onTap}), AppShell({child}), appRouter ShellRoute
 - External: go_router ^14.8.1, phosphor_flutter ^2.1.0
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Tabs consistent on all main screens (a stated invariant). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Tabs consistent on all main screens (a stated invariant). No tests (repo has no test/ dir).
 - To generalise: Drive items from a config list (icon, label, route, optional centre action) instead of 5 hard-coded entries; use InkWell/NavigationBar semantics and tooltips; theme colours for light mode; add responsive rail/sidebar variant for tablet/desktop; centre-action icon/label should match its meaning.
 
 ### `score-ring-avatar` - Score ring around avatar
@@ -452,7 +452,7 @@ CustomPainter arc (12 o'clock start, round caps, 2.5 px) coloured by 5 score ban
 
 - Interface: HealthRing({score, child, size=46, strokeWidth=2.5, showBackground=true}); AppColors.healthColor(int)
 - External: none
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Repaint guarded by score/stroke. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Repaint guarded by score/stroke. No tests (repo has no test/ dir).
 - To generalise: Rename to ProgressRing; pass a colour/band resolver instead of hard-wired health bands; add an implicit animation to the sweep and a Semantics label ('Health 72 of 100').
 
 ### `status-badge-pill` - Tinted status badge / pill
@@ -461,7 +461,7 @@ The tint recipe repeated across TierBadge, _StatusChip and _ChannelChip: pill ra
 
 - Interface: TierBadge({tier, compact}); _StatusChip({label, color}); _ChannelChip({icon, label, color, disabled, onTap})
 - External: none
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Three divergent implementations. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). Three divergent implementations. No tests (repo has no test/ dir).
 - To generalise: Unify into Badge(label, tone: neutral|accent|success|warning|danger|info, size, icon) with contrast-checked foreground per tone (gold/green fail 4.5:1 on light surfaces).
 
 ### `stat-card` - Stat / KPI card
@@ -470,7 +470,7 @@ Three private variants of the same KPI tile: uppercase label + icon + Space Grot
 
 - Interface: _StatCard({label, value, icon, subtitle, change, changePositive, onPressed}); _StatGridCard({title, value, trend, icon, color}); _SummaryStat({label, value})
 - External: phosphor_flutter
-- Evidence: Used on dashboard, analytics, list detail; deltas are placeholders. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used on dashboard, analytics, list detail; deltas are placeholders. No tests (repo has no test/ dir).
 - To generalise: Merge into one StatCard with layout variants (compact, tile, strip), loading skeleton, delta with direction icon (not colour only), tabular numerals, tap target; drive from a data model.
 
 ### `health-donut-chart-legend` - Donut chart with centre label and legend
@@ -479,7 +479,7 @@ fl_chart PieChart donut (radius 16, centre 50, gap 2) with centre score + 'AVG S
 
 - Interface: _NetworkDonutChart({avgScore, stats: Map<String,int>}), _LegendItem({color, label, value})
 - External: fl_chart ^0.70.2
-- Evidence: Used on dashboard. No automated tests exist for this unit (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.
+- Evidence: Used on dashboard. No tests (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.
 - To generalise: Take generic series [{label, value, colour}]; remove clamp; add loading/empty states and Semantics summary; make colours come from a chart-series token list.
 
 ### `line-area-trend-chart` - Line + area trend chart
@@ -488,7 +488,7 @@ fl_chart LineChart: curved 3 px gradient stroke (primary to secondary), area fil
 
 - Interface: _HealthTrendChart() (no props)
 - External: fl_chart ^0.70.2
-- Evidence: Renders sample data only. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Renders sample data only. No tests (repo has no test/ dir).
 - To generalise: Accept series, x labels, formatter; add tooltips/touch, multi-series with series tokens, empty/loading, reduced-motion, Semantics summary.
 
 ### `funnel-progress-bars` - Pipeline funnel bars
@@ -497,7 +497,7 @@ Rows of label + 12 px track + gradient fill (share of total clamped 0.05-1) + co
 
 - Interface: _PipelineVisualization({stats: Map<String,int>}) with stages list [{label,key,color}]
 - External: flutter_animate ^4.5.2
-- Evidence: Used on analytics. No automated tests exist for this unit (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.
+- Evidence: Used on analytics. No tests (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.
 - To generalise: Pass stages as data; unique colour per stage from series tokens; shimmer only on load; label + percent for accessibility.
 
 ### `section-header-label` - Uppercase section eyebrow header
@@ -506,7 +506,7 @@ The eyebrow label pattern (Inter 11, w600, letter-spacing 1.2, ALL CAPS, textTer
 
 - Interface: SectionHeader({title}); AppTypography.sectionHeader
 - External: none
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 - To generalise: One SectionHeader widget with optional trailing action and Semantics(header: true); fix tertiary-text contrast; sentence-case alternative for localisation.
 
 ### `settings-row-kit` - Settings / list row family
@@ -515,7 +515,7 @@ Row primitives for grouped settings and detail lists inside a GlassCard: icon ti
 
 - Interface: _DataActionRow({icon,title,subtitle,onTap}); _ToggleRow({title,subtitle,value,onChanged}); _AccountRow({icon,name,status,isConnected,onConnect}); _InfoRow({icon,label,value,onTap}); _ColorDot({color,isActive,onTap})
 - External: phosphor_flutter
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 - To generalise: Promote to public SettingsGroup + SettingsTile (leading, title, subtitle, trailing: caret|switch|status|button, destructive tone); 48 dp targets; semantics; dividers from theme.
 
 ### `filter-chip-row` - Filter / choice chip row
@@ -524,7 +524,7 @@ Horizontally scrolling pill chips (active = primaryContainer fill + accent text/
 
 - Interface: _FilterChip({label, isActive, onTap}); _FilterChip({label, icon}); _TypeChip({label, icon, isSelected, onSelected})
 - External: none
-- Evidence: Used on contacts, search, interaction log. No automated tests exist for this unit (repo has no test/ dir). Active-state comparison uses different strings than the setter.
+- Evidence: Used on contacts, search, interaction log. No tests (repo has no test/ dir). Active-state comparison uses different strings than the setter.
 - To generalise: Single FilterChipRow(options[{id,label,icon}], selected, onChanged, multi); compare by id not label; 44 dp min height; Semantics(selected).
 
 ### `segmented-pill-toggle` - Segmented pill toggle
@@ -533,7 +533,7 @@ Two implementations of a pill segmented control: a full-width 44 px two-tab togg
 
 - Interface: _TabButton({label, isActive, onTap}); _LogicToggle({value, onChanged})
 - External: none
-- Evidence: Used on lists and rule editor. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used on lists and rule editor. No tests (repo has no test/ dir).
 - To generalise: One SegmentedPill<T>(options, value, onChanged, size); animated thumb; Semantics(selected, role tab/radio); theme-aware colours.
 
 ### `glass-bottom-sheet-kit` - Bottom-sheet scaffold (handle, rounded top, frosted/solid, draggable)
@@ -542,7 +542,7 @@ Seven hand-built modal sheets share one look (top radius 16-24, drag handle 40x4
 
 - Interface: showModalBottomSheet wrappers: ChannelPickerSheet.show, RuleEditorSheet.show, ListMemberPickerSheet.show, InteractionLogDialog, _showMoreActions, _NotificationsSheet, _AddAccountSheet
 - External: none
-- Evidence: Used in 7 flows. No automated tests exist for this unit (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).
+- Evidence: Used in 7 flows. No tests (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).
 - To generalise: AppSheet.show(context, title, trailing, child, size: auto|half|full, frosted) handling handle, safe area, keyboard inset, scroll controller, dismiss rules; use theme bottomSheetTheme for radius and colour.
 
 ### `action-channel-picker` - Action/channel chooser sheet
@@ -551,7 +551,7 @@ Frosted sheet listing available actions as brand-coloured pill chips (icon + lab
 
 - Interface: ChannelPickerSheet({contact, commService}).show(); CommunicationService.allChannels / getAvailableChannels(contact)
 - External: phosphor_flutter
-- Evidence: Used from contact detail. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used from contact detail. No tests (repo has no test/ dir).
 - To generalise: Make it a generic ActionPicker(items[{id,label,icon,color,enabled,reason}]); show why an item is unavailable; Semantics and larger targets.
 
 ### `entity-list-row-card` - Entity list row (avatar ring + title/subtitle + meta + badge)
@@ -560,7 +560,7 @@ Four near-identical glass rows: ringed initials avatar, name, role, optional pla
 
 - Interface: _ContactRow({id,name,role,healthScore,tier,platforms}); _MemberRow({name,role,health,tier,id}); _SuggestionRow({id,name,reason,healthScore}); search result card
 - External: phosphor_flutter, flutter_animate
-- Evidence: Used on 4 screens. No automated tests exist for this unit (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.
+- Evidence: Used on 4 screens. No tests (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.
 - To generalise: Generic EntityRow(leading, title, subtitle, trailing[], onTap) with slots; non-blurred default; Dismissible/swipe actions; image avatar via cached_network_image fallback to initials.
 
 ### `initials-avatar` - Initials avatar helper
@@ -569,7 +569,7 @@ Initials-in-circle avatar re-implemented six times (CircleAvatar + name.split(' 
 
 - Interface: (none; inline)
 - External: cached_network_image (declared, unused)
-- Evidence: Pattern appears in 6 files. No automated tests exist for this unit (repo has no test/ dir). Crash-prone.
+- Evidence: Pattern appears in 6 files. No tests (repo has no test/ dir). Crash-prone.
 - To generalise: Create Avatar(name, imageUrl, size, ringScore?, tone) with safe initials (Unicode-aware, max 2), deterministic background tint from name hash, image fallback, Semantics label.
 
 ### `collapsing-profile-header-tabs` - Profile detail page: collapsing hero + quick actions + pinned tabs
@@ -578,7 +578,7 @@ CustomScrollView with SliverAppBar (expanded 240, transparent, accent-tinted gra
 
 - Interface: ContactDetailScreen({contactId}); _QuickActionButton; _SliverTabHeaderDelegate; _OverviewTabContent; _InteractionsTabContent; _InsightsTabContent
 - External: flutter_markdown ^0.7.7+1, url_launcher ^6.3.1, flutter_animate
-- Evidence: Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No tests (repo has no test/ dir).
 - To generalise: Extract ProfileScaffold(header, actions, tabs[]) taking slots; fix nested scrolling (NestedScrollView) and light-mode colours; 'title at company' guard when either part is empty (currently renders ' at ').
 
 ### `dashboard-home-template` - Dashboard / home template
@@ -587,7 +587,7 @@ Sliver home screen: greeting header with initials avatar and 4 icon actions, 2-u
 
 - Interface: DashboardScreen (ConsumerWidget) with private cards
 - External: fl_chart, go_router, flutter_riverpod
-- Evidence: Main tab; hard-coded owner name/initials and placeholder deltas. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Main tab; hard-coded owner name/initials and placeholder deltas. No tests (repo has no test/ dir).
 - To generalise: Make a DashboardTemplate(header, kpis[], sections[]) of card slots; remove personal literals; real greeting by locale; empty/loading skeletons.
 
 ### `settings-page-template` - Settings page template
@@ -596,7 +596,7 @@ Long scrolling settings: profile card (avatar picker + edit name dialog), 'Visua
 
 - Interface: SettingsScreen; _showEditProfileDialog; _showBackendUrlDialog
 - External: file_picker ^10.3.10, image_picker ^1.1.2, share_plus ^12.0.1
-- Evidence: Used; 916-line file mixing UI and side-effects. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used; 916-line file mixing UI and side-effects. No tests (repo has no test/ dir).
 - To generalise: Split into declarative sections of SettingsTile; move actions to controllers; confirm destructive actions; persist theme; account/profile/billing slots for other apps.
 
 ### `splash-onboarding-intro` - Splash and welcome/onboarding
@@ -605,7 +605,7 @@ Animated splash (logo scale + shimmer, wordmark fade/slide, spinner, fixed 2.5 s
 
 - Interface: SplashScreen, OnboardingScreen, _ValuePropCard({icon,title,description})
 - External: flutter_animate ^4.5.2, phosphor_flutter
-- Evidence: Splash is live; onboarding is orphaned. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Splash is live; onboarding is orphaned. No tests (repo has no test/ dir).
 - To generalise: Take brand (logo widget, name, tagline), value props list and CTA callbacks as parameters; skip artificial 2.5 s delay (wait for init); respect reduced motion; real first-run flag and auth gate.
 
 ### `icon-grid-list-page` - Icon-card grid page + list detail
@@ -614,7 +614,7 @@ Segmented 'My / Smart' toggle over a 2-column grid of emoji cards (name, count, 
 
 - Interface: ListsScreen; ListDetailScreen({listId, listName}); _ListCard({id, emoji, name, color, isSmart})
 - External: emoji_picker_flutter (declared, unused)
-- Evidence: Used. No automated tests exist for this unit (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.
+- Evidence: Used. No tests (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.
 - To generalise: Generic CollectionGrid(items, onCreate) and DetailHeaderStats(stats[]); real emoji picker; confirm-delete and rename.
 
 ### `fullscreen-search-screen` - Full-screen search with suggestions
@@ -623,7 +623,7 @@ Autofocus search with back and clear, an empty state with AI suggestions, recent
 
 - Interface: SearchScreen; searchControllerProvider (StateProvider<String>); filteredContactsProvider
 - External: flutter_riverpod, flutter_animate
-- Evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used. No tests (repo has no test/ dir).
 - To generalise: Persist recents; debounce; highlight matches; keyboard action 'search'; separate filter state from query; result sections; semantics for live result count.
 
 ### `empty-state` - Empty state block
@@ -632,7 +632,7 @@ Centred 48 px tertiary icon + titleMedium + bodySmall hint, repeated four times 
 
 - Interface: (none; inline)
 - External: phosphor_flutter
-- Evidence: 4 copies. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: 4 copies. No tests (repo has no test/ dir).
 - To generalise: EmptyState(icon, title, message, action) with optional illustration; also LoadingState (skeleton) and ErrorState(retry) siblings.
 
 ### `rule-builder-sheet` - Rule / query builder sheet (AND/OR + field/operator/value)
@@ -641,7 +641,7 @@ Draggable sheet to edit a SmartRuleGroup: AND/OR toggle, rows of field dropdown 
 
 - Interface: RuleEditorSheet.show(context, initialRules) -> SmartRuleGroup?; SmartRuleGroup{logic, rules[]}, SmartRule{field, operator, value}, RuleField/RuleOperator enums
 - External: none
-- Evidence: Smart-list feature works end to end (engine + UI). No automated tests exist for this unit (repo has no test/ dir). Engine is pure Dart and testable.
+- Evidence: Smart-list feature works end to end (engine + UI). No tests (repo has no test/ dir). Engine is pure Dart and testable.
 - To generalise: Make field list and per-field operator/value editors schema-driven (type-aware: text, number, enum, date); nested groups; accessible dropdown labels; unit tests for the engine.
 
 ### `form-screen-pattern` - Create/edit form screen pattern
@@ -650,7 +650,7 @@ Form with GlobalKey, uppercase label above each filled TextFormField, per-field 
 
 - Interface: ContactFormScreen({contactId}); _buildTextField({label, controller, hint, validator, keyboardType})
 - External: flutter_riverpod, drift (Value)
-- Evidence: Used for new/edit. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used for new/edit. No tests (repo has no test/ dir).
 - To generalise: Extract AppTextField(label, ...) + FormScaffold(saving, onSave, onDelete) with validators library (required, email, phone, url, date), field focus chain, dirty-state guard, snackbar on error.
 
 ### `extracted-field-review-form` - Extracted-field review form with confidence
@@ -659,7 +659,7 @@ Review screen for machine-extracted data: card thumbnail(s), 'Add Back of Card' 
 
 - Interface: ScanReviewScreen({imagePath, scannedContact}); _buildFieldRow({label, controller, icon, confidence})
 - External: image_picker ^1.1.2
-- Evidence: Used in scan flow. No automated tests exist for this unit (repo has no test/ dir). Confidence is fake.
+- Evidence: Used in scan flow. No tests (repo has no test/ dir). Confidence is fake.
 - To generalise: Accept fields[{key,label,icon,value,confidence}] from the extractor; show 'low confidence, please check' text; side-by-side source image; diff vs existing record.
 
 ### `scan-frame-overlay` - Camera scan frame, controls and QR overlay
@@ -668,7 +668,7 @@ Camera screen UI: 1.6:1 card guide frame with four 30 px accent corner brackets 
 
 - Interface: ScannerScreen, QrScannerScreen, _ScanOverlayPainter
 - External: camera ^0.11.0+2, mobile_scanner ^7.2.0, image_picker
-- Evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used. No tests (repo has no test/ dir).
 - To generalise: Separate pure UI overlay from camera plumbing; aspect ratio and copy as parameters; haptic on detect; permission-denied state.
 
 ### `snackbar-feedback-system` - Global toast and connectivity feedback
@@ -677,7 +677,7 @@ Root ScaffoldMessengerKey plus a Riverpod listener that shows floating snackbars
 
 - Interface: rootScaffoldMessengerKey; ref.listen<bool>(isOnlineProvider)
 - External: flutter_riverpod, connectivity_plus ^7.0.0
-- Evidence: Works on device. No automated tests exist for this unit (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).
+- Evidence: Works on device. No tests (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).
 - To generalise: Toast service with typed levels (success/info/warning/error), dedupe/replace, optional action, contrast-safe tokens, icon not emoji, Semantics live region; message catalogue for localisation.
 
 ### `destructive-confirm-dialog` - Destructive confirmation dialog
@@ -686,7 +686,7 @@ AlertDialog with Cancel and a red confirm text button for delete contact (twice,
 
 - Interface: (none; inline showDialog<bool>)
 - External: none
-- Evidence: 3 copies. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: 3 copies. No tests (repo has no test/ dir).
 - To generalise: confirmDestructive(context, title, message, confirmLabel) returning bool, optionally with undo snackbar; consistent copy; focus on Cancel.
 
 ### `offline-sync-status-ui` - Offline/sync status UI
@@ -695,7 +695,7 @@ Status card pattern: coloured dot + ONLINE/OFFLINE label, relative 'Last synced:
 
 - Interface: isOnlineProvider, pendingSyncCountProvider, lastSyncTimeProvider; _formatTimeAgo(DateTime)
 - External: connectivity_plus, flutter_riverpod
-- Evidence: Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No tests (repo has no test/ dir).
 - To generalise: SyncStatusBadge(state, pending, lastSyncedAt) + global banner variant; locale-aware relative time via intl; tap to retry.
 
 ### `ai-snapshot-card` - AI-generated content card (labelled, markdown)
@@ -704,7 +704,7 @@ Accent-tinted container (primary 5% fill, 15% border, radius 16) under an 'AI SN
 
 - Interface: inline in _InsightsTabContent
 - External: flutter_markdown ^0.7.7+1 (check upstream maintenance status before reuse)
-- Evidence: Used in Insights tab. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in Insights tab. No tests (repo has no test/ dir).
 - To generalise: AiContentCard(markdown, generatedAt, onRegenerate, model label, feedback buttons); stale-badge; copy action; semantic label 'AI generated'.
 
 ### `interaction-timeline-tile` - Activity/timeline tile
@@ -713,7 +713,7 @@ Row with an 18 px icon in a surface tile, channel name, ISO date right-aligned a
 
 - Interface: _InteractionTile({type, date, summary, icon})
 - External: phosphor_flutter, flutter_animate
-- Evidence: Used in Interactions tab. No automated tests exist for this unit (repo has no test/ dir). Dates are raw ISO strings.
+- Evidence: Used in Interactions tab. No tests (repo has no test/ dir). Dates are raw ISO strings.
 - To generalise: TimelineTile with connector line, grouped by day, locale date formatting, expandable body.
 
 ### `brand-channel-palette` - Social/channel brand palette
@@ -722,7 +722,7 @@ Brand colours for LinkedIn, X, Instagram, WhatsApp, Facebook, Telegram, SMS, pho
 
 - Interface: AppColors.linkedin/twitter/instagram/whatsapp/facebook/email; CommunicationService.allChannels[].color
 - External: phosphor_flutter (brand glyphs)
-- Evidence: No automated tests exist for this unit (repo has no test/ dir). Duplicated and inconsistent.
+- Evidence: No tests (repo has no test/ dir). Duplicated and inconsistent.
 - To generalise: One BrandPalette keyed by provider id with light/dark foreground variants (X must invert); include icon and display name; used by badges, dots and pickers.
 
 ### `score-band-scale` - Score band scale (health/tier/stage)
@@ -731,7 +731,7 @@ Five-band green-to-red score scale (80/60/40/20 cut-points), four-step tier meda
 
 - Interface: AppColors.healthColor(int), tierColor(int), tierLabel(int); HealthScoreCalculator.getHealthLabel(int)
 - External: none
-- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03). No tests (repo has no test/ dir).
 - To generalise: Generic ScoreScale(bands[{min,color,label}]) token; colour-blind-safe variant with icons/patterns; contrast-checked on both themes.
 
 ### `icon-conventions-phosphor` - Icon system conventions (Phosphor Bold)
@@ -740,7 +740,7 @@ One icon family everywhere (phosphor_flutter, Bold weight: 147 uses; 1 Fill) on 
 
 - Interface: PhosphorIconsBold.*; AppDimensions.iconSm/iconMd/iconLg/iconXl
 - External: phosphor_flutter ^2.1.0
-- Evidence: Consistent across all screens. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Consistent across all screens. No tests (repo has no test/ dir).
 - To generalise: Publish an icon map (semantic name to glyph) and weight rules (Bold for nav, Regular for inline, Fill for active); web equivalent via @phosphor-icons.
 
 ### `motion-presets` - Motion presets (entrance, stagger, shimmer)
@@ -749,7 +749,7 @@ Implicit motion language scattered inline: fade + slide (Y 0.2/0.5, X 0.02-0.1),
 
 - Interface: (none; inline .animate().fade().slideY(...) chains)
 - External: flutter_animate ^4.5.2
-- Evidence: Used in 6 files. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used in 6 files. No tests (repo has no test/ dir).
 - To generalise: Define duration tokens (fast 150-200, base 300, slow 600-800), easing tokens, and extension methods (fadeInUp, staggered(index)); honour MediaQuery.disableAnimations.
 
 ### `notification-center-sheet` - Notification list sheet
@@ -758,7 +758,7 @@ Bottom sheet with title/close and tinted-icon notification tiles (icon circle, t
 
 - Interface: _NotificationsSheet, _NotificationTile({icon, color, title, subtitle, time})
 - External: phosphor_flutter
-- Evidence: Static content only. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Static content only. No tests (repo has no test/ dir).
 - To generalise: NotificationList(items[], onTap, onMarkRead) with unread dot, grouping by day, empty state.
 
 ### `connected-accounts-screen` - Connected accounts / integrations list
@@ -767,7 +767,7 @@ Account cards (provider avatar, email, status + last sync, sync and delete butto
 
 - Interface: ConnectedAccountsScreen; _AccountCard({email, provider, status, lastSync}); _AddAccountSheet({onGoogle, onSocial})
 - External: google_sign_in ^7.2.0, url_launcher
-- Evidence: Used for multi-account sync. No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Used for multi-account sync. No tests (repo has no test/ dir).
 - To generalise: Provider registry (id, name, icon, brand colour, scopes, connect handler) driving both screens; state chips (active, syncing, error, expired) with re-auth CTA; confirm disconnect.
 
 ### `design-rules-brief` - Written design rules brief
@@ -776,7 +776,7 @@ The 'Color System', 'Glassmorphism Rules' and 'Consistency Rules' sections of ge
 
 - Interface: Markdown sections: Color System, Glassmorphism Rules, Consistency Rules
 - External: none
-- Evidence: Authoritative in project memory; drifted from code (see Inconsistencies 4). No automated tests exist for this unit (repo has no test/ dir).
+- Evidence: Authoritative in project memory; drifted from code (see Inconsistencies 4). No tests (repo has no test/ dir).
 - To generalise: Convert into a DESIGN.md template with token tables generated from the JSON token source and lint rules that enforce each rule.
 
 ### `interaction-log-sheet` - Quick-capture bottom sheet
@@ -785,7 +785,7 @@ Compact capture form in a sheet: channel choice chips (Meeting, Call, Email, Lin
 
 - Interface: InteractionLogDialog({contactId})
 - External: flutter_riverpod
-- Evidence: Used. No automated tests exist for this unit (repo has no test/ dir). No validation or success feedback; saves empty notes.
+- Evidence: Used. No tests (repo has no test/ dir). No validation or success feedback; saves empty notes.
 - To generalise: QuickCaptureSheet(options, notePlaceholder, onSave) with validation, date/time picker, optimistic insert + toast.
 
 ## Coverage
