@@ -1,4 +1,4 @@
-# payments-billing  (36 modules in 11 repos)
+# payments-billing  (37 modules in 12 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -226,6 +226,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Prisma, Razorpay (reference ids only, no RazorpayX)
 - parameterise: Model names, release rule (TODO T-01: release 24 h after event end with promoter commissions netted), tax treatment (informational only today) (more: platform.md)
 - evidence: Suite test-finance (241 checks), test-organizer-money, test-payout-evidence, test-admin-commissions (more: platform.md)
+
+## web-dashboard / gst-invoicing-engine  [platform]  reuse=3 maturity=4 coupling=high effort=L
+- name: GST invoicing engine with series high-water mark
+- paths: src/billing.js, src/invoiceHtml.js, src/store.js
+- summary: Integer-paise money with BigInt half-up rounding, CGST/SGST versus IGST by state code, GSTIN check, export under LUT, financial-year numbering PREFIX/2026-27/0001 given only at issue, an invoice-series.json high-water mark written before invoices.json and never lowered, payments plus TDS tracked separately, derived balance and overdue, UPI QR, retainer-draft generation, amount in words (lakh and crore), and a billing-stopped 503 if the file is damaged.
+- interface: billing.js validators and calculators (parseGstin, gstinCheck, parseRupees, parseSac, validTaxRate, payBy, agencyWarnings, issueWarnings, constants); store.js createInvoice, issueInvoice, recordInvoicePayment, voidInvoice, ensureInvoiceShareToken, addRetainerDrafts, getInvoiceIntegrity
+- external: qrcode, DATA_DIR (invoices.json, invoices.json.bak, invoice-series.json)
+- parameterise: Replace the GST layer with a tax-regime plug-in; keep paise integers, never-reused numbers, void instead of delete, restore-never-merges rule and agency-clock dates. SAC is never defaulted on purpose.
+- evidence: About 38 smoke titles mention invoices. Numerous incident-driven rules in MONITORING.md.
 
 ## cohost / guest-checkout-webhook-hardening-kit  [platform]  reuse=3 maturity=3 coupling=high effort=L
 - name: Guest checkout and webhook hardening kit (Stripe Checkout for end customers)

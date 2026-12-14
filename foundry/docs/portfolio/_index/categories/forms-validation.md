@@ -1,4 +1,4 @@
-# forms-validation  (63 modules in 19 repos)
+# forms-validation  (67 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -434,6 +434,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Wire to the new auth module; replace copy.ts and the hand-wired AuthField with the Field primitive.
 - evidence: tests/surfaces/account; backend not examined in this lens.
 
+## web-dashboard / form-controls-and-validation-ux  [experience]  reuse=4 maturity=3 coupling=low effort=M
+- name: Form controls, password field and inline validation patterns
+- paths: dashboard/styles.css, dashboard/login.html, dashboard/login.js, dashboard/index.html
+- summary: .field/.input/.hint/.field-row, select with data-URI caret, mono textarea, aria-invalid red border, 3px accent-soft focus ring, .form-errors summary, password show/hide toggle with aria-pressed, Caps Lock hint, optional-username pattern, one-time secret reveal, rupee-to-paise inputs. Validation is hand-written with novalidate.
+- interface: CSS classes plus aria-invalid and [hidden] error regions; promptDialog for single-field input
+- external: 
+- parameterise: Add a declarative field-schema validator, shared error-message copy rules and a switch control.
+- evidence: Login and user-management flows exercised by scripts/ui-test.js; no schema-driven validation layer exists.
+
 ## web-design / multi-step-quiz-matchmaker  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Multi-step quiz and matchmaker
 - paths: websites/mysore-yoga/shala-matchmaker.html, websites/mysore-yoga/app.js, websites/mysore-yoga/styles.css
@@ -506,6 +515,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Storage adapter (DB table); allowed-origin list; rate limit plus Turnstile/hCaptcha; consent flags; pluggable sinks (CRM, Slack, email); kind-to-schema map; drop the INR-named field.
 - evidence: Wired into all six sites (/advertise, /submit, home, network modal); leads.json and subscribers.json are empty arrays in the repo so no production traffic is evidenced. Tests: none
 
+## rolo / form-screen-pattern  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Create/edit form screen pattern
+- paths: lib/features/contacts/presentation/contact_form_screen.dart
+- summary: Form with GlobalKey, uppercase label above each filled TextFormField, per-field keyboardType, one required validator, AppBar close + Save that becomes a spinner, load-then-populate for edit, destructive outlined Delete with confirm. Gaps: no textInputAction/autofill, no email/URL validation, no date picker, avatar tile is inert.
+- interface: ContactFormScreen({contactId}); _buildTextField({label, controller, hint, validator, keyboardType})
+- external: flutter_riverpod, drift (Value)
+- parameterise: Extract AppTextField(label, ...) + FormScaffold(saving, onSave, onDelete) with validators library (required, email, phone, url, date), field focus chain, dirty-state guard, snackbar on error.
+- evidence: Used for new/edit. No automated tests exist for this unit (repo has no test/ dir).
+
 ## clinicos / phone-normalization-validators  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Phone normalisation and validation
 - paths: backend/src/services/patients.js
@@ -533,6 +551,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Field components with labels and validation; real Markdown preview (same renderer as site); unsaved-changes guard.
 - evidence: Preview does not render tables or lists although guides rely on them; inputs use placeholders not labels.
 
+## rolo / interaction-log-sheet  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Quick-capture bottom sheet
+- paths: lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Compact capture form in a sheet: channel choice chips (Meeting, Call, Email, LinkedIn), 4-line notes field with prompt copy 'What did you talk about?', full-width Save, keyboard-inset spacer.
+- interface: InteractionLogDialog({contactId})
+- external: flutter_riverpod
+- parameterise: QuickCaptureSheet(options, notePlaceholder, onSave) with validation, date/time picker, optimistic insert + toast.
+- evidence: Used. No automated tests exist for this unit (repo has no test/ dir). No validation or success feedback; saves empty notes.
+
 ## web-design / dual-mode-lead-capture-crm  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Dual-mode lead capture and static admin CRM
 - paths: websites/mysore-yoga/shala-matchmaker.html, websites/mysore-yoga/admin/admin.js, websites/mysore-yoga/admin/index.html, websites/mysore-yoga/contact.html
@@ -559,6 +586,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Typed value columns or jsonb, validation layer, tie visibility to RBAC.
 - evidence: Schema only. Values are untyped text, no filter index, role visibility is separate from RBAC field classes.
+
+## rolo / extracted-field-review-form  [experience]  reuse=4 maturity=1 coupling=medium effort=S
+- name: Extracted-field review form with confidence
+- paths: lib/features/scanner/presentation/scan_review_screen.dart
+- summary: Review screen for machine-extracted data: card thumbnail(s), 'Add Back of Card' merge, editable fields each with a confidence indicator (green check vs amber warning under 0.6, amber focus ring), an 'AI Enrichment' switch and Save. Confidence values are hard-coded 0.4-0.95, not from OCR.
+- interface: ScanReviewScreen({imagePath, scannedContact}); _buildFieldRow({label, controller, icon, confidence})
+- external: image_picker ^1.1.2
+- parameterise: Accept fields[{key,label,icon,value,confidence}] from the extractor; show 'low confidence, please check' text; side-by-side source image; diff vs existing record.
+- evidence: Used in scan flow. No automated tests exist for this unit (repo has no test/ dir). Confidence is fake.
 
 ## edubuddy / config-driven-compliance-schema  [platform]  reuse=3 maturity=1 coupling=medium effort=L
 - name: Versioned compliance rule schemas with fix-naming export errors

@@ -1,4 +1,4 @@
-# design-tokens-theme  (93 modules in 18 repos)
+# design-tokens-theme  (105 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -290,6 +290,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Hoist durations and easing into --ease-out / --dur-* variables; add animate-bounce/animate-spin and scroll-behavior to the reduced-motion block (gaps found).
 - evidence: Rules documented in globals.css and motion.tsx; transform/opacity only; reduced-motion block present (gaps: Pilot typing dots use Tailwind animate-bounce, spinner uses animate-spin).
 
+## web-dashboard / tokens-dark-ramp-and-status  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Dark-first design token set with measured contrast and colour-blind-safe status colours
+- paths: dashboard/styles.css
+- summary: CSS custom properties on :root (lines 44-244): five-step dark surface ramp (#0b0b10 to #2a2a36), translucent white hairlines, four ink steps with recorded contrast ratios (14.2/8.4/6.4/4.9), four status fill/ink pairs (good #2a9e88/#45d6be, warning #c99a1e/#f0c44f, serious #c96a35/#f79b64, critical #cf4a4a/#ff8b84) kept separate from chart series (#5b8def, #e0743c), accent #4a86f7, blue-violet brand gradient, eight-step type scale tokens, four radii, two shadows, motion tokens and a self-hosted font pair.
+- interface: CSS variables: --canvas, --surface-1/2/3, --surface-raised, --line, --line-strong, --ink*, --good/--warning/--serious/--critical (+ -ink), --series-1/2, --accent*, --grad, --fs-*, --radius*, --shadow*, --transition*, --font, --font-mono
+- external: Manrope 5.3.0 woff2, Geist Mono 5.3.0 woff2
+- parameterise: Rename to the Foundry token namespace, expose accent and gradient as the brand inputs, add spacing, z-index and breakpoint tokens, replace the rgba(16,22,34,...) and rgba(255,255,255,.5) literals with scrim and highlight tokens, enforce the type scale.
+- evidence: In production use across a 9k-line stylesheet; rationale comments carry contrast numbers and a deuteranopia deltaE; rendered in dark and light with zero console errors in the survey run. Weakness: scale tokens are bypassed by hundreds of literals and there are no spacing or z-index tokens.
+
+## web-dashboard / theme-switch-light-dark  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Light/dark theme switch with CSP-safe pre-paint script
+- paths: dashboard/theme.js, dashboard/styles.css, dashboard/app.js, dashboard/preferences.js
+- summary: A :root[data-theme='light'] override block (styles.css 7006-7033) moves colour tokens only; a 21-line external theme.js sets the attribute before first paint; applyTheme/currentTheme in app.js (25566-25622) flip the attribute, swap sun/moon glyphs, update the label and aria-pressed, and persist only on explicit user choice.
+- interface: localStorage key 'theme' ('light' or absent); <html data-theme>; #themeToggle with .theme-icon-sun/.theme-icon-moon and #themeToggleLabel
+- external: 
+- parameterise: Add prefers-color-scheme as the unsaved default and a system/light/dark tri-state, add a theme-color meta, make the light block override gradient and --accent-deep, switch color-scheme per theme.
+- evidence: The file headers record two real bugs fixed: an inline pre-paint script blocked by script-src 'self', and a boot-time call that overwrote the saved choice. Light theme rendered and screenshotted in the survey.
+
 ## web-design / design-language-anti-ai-ruleset  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Anti-AI-Aesthetic design language ruleset
 - paths: KNOWLEDGE_BASE.md, gemini.md, architecture/tech_stack_and_design_standards.md, architecture/award_winning_site_analysis.md, architecture/core_web_vitals_mobile_spec.md
@@ -470,6 +488,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Derive the shadow rgb from the ink token (color-mix) instead of the literal 26 23 21; expose radius and shadow step as tokens.
 - evidence: Used by about 35 card surfaces; rationale documented in comments; reduced-motion removes the lift.
 
+## web-dashboard / theme-preference-bootstrap  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Theme and preference bootstrap
+- paths: dashboard/theme.js, dashboard/preferences.js, dashboard/fonts
+- summary: A 21-line script that sets data-theme before paint for light or dark, a 77-line preferences store, and self-hosted Manrope and Geist Mono variable fonts with a NOTICE file.
+- interface: data-theme attribute on the root element; preferences helpers in preferences.js
+- external: 
+- parameterise: Storage key names and token values.
+- evidence: Read in full.
+
+## web-dashboard / motion-kit-and-grain  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Motion kit: reveal, view-enter, count-up, shimmer, pulse and reduced-motion policy
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: revealLists() IntersectionObserver reveal (300ms, 24ms stagger, cap 8), enterView() keyframe, countTo() 480ms ease-out cubic count-up, skeleton shimmer, tile-pulse ring on changed values, an optional fixed SVG film-grain overlay, and a reduced-motion rule that zeroes animation but keeps spinners alive at 1.4s.
+- interface: [data-reveal-list], [data-reveal], .view-enter, .tile[data-changed], .skeleton, setHtml(el, tpl) arming reveals; --transition, --ease-out, --transition-slow, --z-grain
+- external: 
+- parameterise: Move durations and stagger into tokens, make the grain opt-in, unify the three easing curves (140ms standard, 220ms ease-out, cubic-bezier(0.32,0.72,0,1) for panels).
+- evidence: Used across every view; reduced-motion branch is explicit and commented.
+
 ## web-design / token-preset-luxury-light-alabaster-gold  [experience]  reuse=4 maturity=4 coupling=low effort=S
 - name: Luxury light alabaster and gold token preset (Prettyu)
 - paths: websites/prettyumakeovers/assets/css/style.css, websites/prettyumakeovers/wordpress-theme/style.css, websites/prettyumakeovers/index.html
@@ -532,6 +568,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Google Fonts (Bricolage Grotesque, Figtree)
 - parameterise: Promote to a semantic layer (--bg --fg --muted --border --primary --accent --success --warning --danger --info), add -ink for yellow, a spacing scale, a type scale, motion tokens (--dur-*, --ease-*), z-index scale, breakpoints; ship a dark theme and a per-brand accent override; self-host fonts.
 - evidence: Used by every one of 6 portals plus the admin dashboard; no tests; two copies drifted (--muted vs --ink-muted, --cream-2 #f2eee4 vs #f6f4ee, --line missing in dashboard).
+
+## rolo / design-tokens-dart  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Dark-first design tokens (colour, type, spacing, radius, sizes)
+- paths: lib/app/theme/app_colors.dart, lib/app/theme/app_typography.dart, lib/app/theme/app_dimensions.dart, lib/app/theme/theme.dart
+- summary: Complete, consistently used token set: 4-step navy surface ladder, 1 violet accent + teal/pink secondaries, semantic success/warning/error, 3-step text ramp, 19-style type scale (Space Grotesk headings/stats, Inter UI), 15-step spacing scale, 7 radii, avatar/icon/control sizes. Tokens are Dart constants only; the values are directly portable to a W3C-style JSON token source that can emit Flutter, CSS variables and Tailwind.
+- interface: AppColors.* (const Color), AppColors.healthColor(int)/tierColor(int)/tierLabel(int); AppTypography.* (static TextStyle), AppTypography.textTheme; AppDimensions.s2..s80, radius*, avatar*, icon*, buttonHeight, blurSigma
+- external: google_fonts ^6.2.1 (runtime font fetch), Flutter Material
+- parameterise: Move to one JSON token file and generate Dart/CSS/Tailwind; split domain tokens (health, tier, social) out of the core palette; drop baked text colours from body/label styles; add light-mode values as first-class pairs; bundle Inter and Space Grotesk instead of google_fonts runtime fetch; add tabular-numeral variant for stats; add motion and elevation tokens.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.
+
+## rolo / material3-theme-factory  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Material 3 ThemeData factory with injected accent
+- paths: lib/app/theme/app_theme.dart
+- summary: AppTheme.dark(accent) / AppTheme.light(accent) build a full ColorScheme plus Card, AppBar, Elevated/Text/Outlined button, InputDecoration, BottomSheet, Dialog, Chip, Divider, Switch, SnackBar and Scrollbar themes from the tokens and one accent colour. Light mode is derived from inline literals and is visibly weaker than dark.
+- interface: AppTheme.dark(Color primary), AppTheme.light(Color primary) -> ThemeData; consumed by MaterialApp.router(theme, darkTheme, themeMode) in lib/main.dart
+- external: Flutter Material 3
+- parameterise: Replace inline light literals with token pairs; add TabBarTheme, NavigationBarTheme, ListTileTheme, TooltipTheme, page transitions, FilledButton; remove the infinite-width minimumSize default on Elevated/OutlinedButton; surface semantic colours (success/warning/info, brand) through a ThemeExtension so widgets stop reading AppColors directly.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
 
 ## clinicos / typography-surface-recipes  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Typography and surface recipes (Inter + Outfit, uppercase micro-labels, dotted canvas, radius/shadow ladder)
@@ -623,6 +677,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Swap font families; add a Devanagari-capable UI face if Hindi UI is needed; consider a density control since 11px is the dominant body size (x1087).
 - evidence: Documented in ARCHITECTURE.md; rendered in all screenshots; no font tests.
 
+## rolo / icon-conventions-phosphor  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Icon system conventions (Phosphor Bold)
+- paths: pubspec.yaml, lib/app/theme/app_dimensions.dart
+- summary: One icon family everywhere (phosphor_flutter, Bold weight: 147 uses; 1 Fill) on a 16/20/24/32 size ladder; semantic icon choices (sparkle = AI, arrowsClockwise = sync, usersThree = contacts, crown = tier 1, heartbeat = health).
+- interface: PhosphorIconsBold.*; AppDimensions.iconSm/iconMd/iconLg/iconXl
+- external: phosphor_flutter ^2.1.0
+- parameterise: Publish an icon map (semantic name to glyph) and weight rules (Bold for nav, Regular for inline, Fill for active); web equivalent via @phosphor-icons.
+- evidence: Consistent across all screens. No automated tests exist for this unit (repo has no test/ dir).
+
 ## tcktng / light-theme-generator-layer  [experience]  reuse=3 maturity=4 coupling=medium effort=M
 - name: Generated light-theme layer (colour-literal scanner and CSS generator)
 - paths: scripts/gen-theme-css.ts, scripts/lib/theme-css.ts, scripts/test-theme.ts, scripts/theme-allowlist.ts, src/app/theme.css, src/app/theme.generated.css
@@ -694,6 +757,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: tailwindcss ^3.4.19
 - parameterise: Make the variable set the only color source, add a .dark block and brand-hue variables (primary, success, warning, danger, info), add semantic status tones, then lint against raw palette classes.
 - evidence: Values read from index.css and tailwind.config.js; grep shows 0 uses of bg-primary/text-foreground/bg-card across frontend/src while slate classes appear 7537 times.
+
+## rolo / theme-mode-accent-switcher  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Theme mode and accent colour switcher
+- paths: lib/core/providers/providers.dart, lib/features/settings/presentation/settings_screen.dart, lib/main.dart
+- summary: Riverpod StateProviders for ThemeMode (default dark) and a 6-colour accent palette feed MaterialApp; Settings exposes a dark switch and six 32 px colour dots with an active ring. Not persisted and has no system-theme option; dot order maps to non-sequential indices.
+- interface: themeModeProvider (StateProvider<ThemeMode>), accentColorIndexProvider (int), accentColorProvider (Provider<Color>); UI: _ColorDot, _ToggleRow
+- external: flutter_riverpod ^2.6.1
+- parameterise: Persist to storage; add ThemeMode.system as a 3-way control; define the accent palette as data (list of named colours) shared by provider and picker; extract the picker as a reusable settings tile; verify every accent keeps 4.5:1 for text.
+- evidence: Works on device per findings.md ('Theming [Fixed]'). No automated tests exist for this unit (repo has no test/ dir). Resets on every cold start.
 
 ## dd / fluid-root-font-scaling  [experience]  reuse=3 maturity=3 coupling=low effort=S
 - name: Fluid root font-size via --fluid-font-size (rem scales with viewport)
@@ -785,6 +857,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generate @font-face + fallback metrics from a font manifest, add rel=preload for the display face, drop the duplicate declarations.
 - evidence: CDP platform-font probe: h1 renders in 'Uncut Sans Variable' (UncutSans-Variable). Defects: of 46 Roboto @font-face rules (51 @font-face rules in total), 40 (every Cyrillic, Greek, Vietnamese and Latin-ext range) point at the Uncut Sans file and only 6 at Roboto_Fallback.woff2; a second 'Uncut Sans…
 
+## rolo / design-rules-brief  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Written design rules brief
+- paths: gemini.md
+- summary: The 'Color System', 'Glassmorphism Rules' and 'Consistency Rules' sections of gemini.md: palette table, glass recipe (blur 12, 85-90% fill, 8-10% border), single nav/card/type-scale/spacing/radius rules and when glow/gradients/primary may be used. Useful as the human-readable seed of a design-system doc, but several rules are unmet in code.
+- interface: Markdown sections: Color System, Glassmorphism Rules, Consistency Rules
+- external: 
+- parameterise: Convert into a DESIGN.md template with token tables generated from the JSON token source and lint rules that enforce each rule.
+- evidence: Authoritative in project memory; drifted from code (see Inconsistencies 4). No automated tests exist for this unit (repo has no test/ dir).
+
 ## dd / dd-brand-colour-tokens  [experience]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Brand colour token set (rust / charcoal / gold / grey + category kickers)
 - paths: styles.css:22-27, exhibitors.html:12-30, index.html (arbitrary Tailwind hex classes), assets/images/sticky-logo.svg
@@ -812,6 +893,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Brand-specific. Keep the mechanism (a tri-segment rule, one pattern per surface tone) and regenerate the artwork and logo URL per project.
 - evidence: Used on every surface; halftone selectors section[class*='bg-navy']::before are fragile string matches.
 
+## rolo / score-band-scale  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Score band scale (health/tier/stage)
+- paths: lib/app/theme/app_colors.dart, lib/features/contacts/domain/health_score_calculator.dart
+- summary: Five-band green-to-red score scale (80/60/40/20 cut-points), four-step tier medals (gold, silver, bronze, grey) with T1-T4 labels, and text labels (Thriving, Healthy, Needs Attention, At Risk, Cold) that are defined but never displayed. Doubles as the donut series palette.
+- interface: AppColors.healthColor(int), tierColor(int), tierLabel(int); HealthScoreCalculator.getHealthLabel(int)
+- external: 
+- parameterise: Generic ScoreScale(bands[{min,color,label}]) token; colour-blind-safe variant with icons/patterns; contrast-checked on both themes.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+
 ## expenseflow / brand-assets-red-network-pattern  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: ExpenseFlow logo and red-on-charcoal network login pattern
 - paths: dashboard/Logo.png, dashboard/login_pattern.png
@@ -829,6 +919,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Tailwind CSS, shadcn/ui token convention
 - parameterise: Reuse only as the structural convention (HSL triplets consumed as hsl(var(--x))); wire a data-theme or class switch plus prefers-color-scheme.
 - evidence: Leftover from the scraped Next.js/shadcn build. No script or markup adds class dark; no prefers-color-scheme query exists.
+
+## rolo / brand-channel-palette  [experience]  reuse=3 maturity=1 coupling=medium effort=S
+- name: Social/channel brand palette
+- paths: lib/app/theme/app_colors.dart, lib/features/communication/domain/communication_service.dart, lib/features/contacts/presentation/contacts_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Brand colours for LinkedIn, X, Instagram, WhatsApp, Facebook, Telegram, SMS, phone, email, defined three times with conflicting values (LinkedIn #0A66C2 vs #0077B5; Instagram #E4405F vs #E1306C) and X rendered in Colors.black.
+- interface: AppColors.linkedin/twitter/instagram/whatsapp/facebook/email; CommunicationService.allChannels[].color
+- external: phosphor_flutter (brand glyphs)
+- parameterise: One BrandPalette keyed by provider id with light/dark foreground variants (X must invert); include icon and display name; used by badges, dots and pickers.
+- evidence: No automated tests exist for this unit (repo has no test/ dir). Duplicated and inconsistent.
+
+## rolo / motion-presets  [experience]  reuse=3 maturity=1 coupling=low effort=S
+- name: Motion presets (entrance, stagger, shimmer)
+- paths: lib/features/onboarding/presentation/onboarding_screen.dart, lib/features/onboarding/presentation/splash_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/lists/presentation/list_detail_screen.dart, lib/features/search/presentation/search_screen.dart, lib/features/analytics/presentation/analytics_screen.dart, lib/core/widgets/app_bottom_nav.dart
+- summary: Implicit motion language scattered inline: fade + slide (Y 0.2/0.5, X 0.02-0.1), scale 400-800 ms easeOutBack, 200 ms stagger step, 200 ms nav dot and opacity, looping shimmer. Never centralised and never gated by reduced-motion.
+- interface: (none; inline .animate().fade().slideY(...) chains)
+- external: flutter_animate ^4.5.2
+- parameterise: Define duration tokens (fast 150-200, base 300, slow 600-800), easing tokens, and extension methods (fadeInUp, staggered(index)); honour MediaQuery.disableAnimations.
+- evidence: Used in 6 files. No automated tests exist for this unit (repo has no test/ dir).
 
 ## edubuddy / tokens-message-tier-classes  [experience]  reuse=2 maturity=1 coupling=medium effort=S
 - name: Message priority tier classes (emergency/transactional/actionable/informational)

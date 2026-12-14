@@ -1,4 +1,4 @@
-# third-party-integrations  (40 modules in 16 repos)
+# third-party-integrations  (49 modules in 18 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -100,6 +100,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: WEBHOOK_ALLOW_PRIVATE_URLS, Node dns and net
 - parameterise: Event type registry as config; secret storage hashed or encrypted; make the retry schedule configurable.
 - evidence: webhook-delivery.spec.ts, webhook-signatures.spec.ts, webhook-created-events.spec.ts and the playwright.webhooks.config.ts project; documented in docs/runbook.md. Health engine has a webhook check.
+
+## web-dashboard / webhook-ingress-guard  [platform]  reuse=4 maturity=4 coupling=medium effort=S
+- name: Provider webhook ingress guard
+- paths: server.js, src/inbound.js
+- summary: The /api/webhooks router is mounted before the JSON parser: shared secret in path or header per provider (AiSensy, Brevo), per-IP rate limit, failure lockout, global verified ceiling, express.raw only after the secret check, 404 for every failure with no echo; inbound.js parses delivery and reply events and applies opt-outs.
+- interface: Routes under /api/webhooks (see server.js around lines 7540-7710); inbound: PROVIDERS, read, apply, matchLead, appendNote
+- external: AISENSY_WEBHOOK_SECRET, BREVO_WEBHOOK_SECRET, WEBHOOK_MAX_PER_MINUTE, WEBHOOK_GLOBAL_MAX_PER_MINUTE
+- parameterise: Provider table; the guard sequence is generic but currently lives inline in server.js and must be lifted into a router factory.
+- evidence: About 4 smoke titles on webhooks; log redaction of the secret path is in logPath.js.
+
+## web-dashboard / google-service-account-client  [platform]  reuse=4 maturity=4 coupling=low effort=M
+- name: Google service-account client with GA4 and Search Console
+- paths: src/collectors/google.js, src/collectors/provision.js, src/googleLink.js
+- summary: Dependency-free service-account JWT signing with node:crypto, domain-wide delegation impersonation, separate read and provision scopes, Retry-After aware retries, GA4 Data API reports, Search Console queries, GA4 and Search Console provisioning, and name-match suggestions that require confirmation before linking a property.
+- interface: getAccessToken, parseServiceAccount, searchAnalytics, registrableHost; provision and link helpers
+- external: GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_IMPERSONATE_SUBJECT, GOOGLE_TOKEN_URL, GOOGLE_ANALYTICS_API, GOOGLE_SEARCH_API, GOOGLE_ADMIN_API, GOOGLE_VERIFY_API
+- parameterise: Scopes and report definitions; base URLs are guarded by util.googleApiBase (loopback or googleapis.com only).
+- evidence: About 33 smoke titles mention Google or GA4; stand-in servers exist for the suite.
 
 ## getfit / whatsapp-sms-gateway-transport  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: WhatsApp/SMS gateway transport with transactional-only guard
@@ -245,6 +263,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: One typed client with caching and backoff; configurable language/project; an attribution helper.
 - evidence: Manifests record real Commons hits for six tenants. Tests: none
 
+## web-dashboard / domain-expiry-rdap-registrars  [platform]  reuse=3 maturity=4 coupling=low effort=M
+- name: Domain expiry via RDAP with registrar APIs
+- paths: src/collectors/domains.js
+- summary: Keyless RDAP expiry lookup via rdap.org, plus GoDaddy and Namecheap API adapters, registrableDomain helper, and a daily schedule.
+- interface: Collector functions and registrableDomain
+- external: GODADDY_KEY, GODADDY_SECRET, NAMECHEAP_USER, NAMECHEAP_KEY, DOMAIN_INTERVAL_HOURS, rdap.org
+- parameterise: Registrar credential groups.
+- evidence: Covered through the domain issue tests; only header and exports read.
+
+## web-dashboard / dns-txt-only-writer  [platform]  reuse=3 maturity=4 coupling=medium effort=M
+- name: DNS TXT-only registrar writer
+- paths: src/dnsWrite.js, src/collectors/whmDns.js
+- summary: Writes only TXT records through GoDaddy PATCH or Hostinger PUT (overwrite:false), a one-entry allowlist re-checked before every send and again on the wire payload, Namecheap refused because its API replaces the whole zone.
+- interface: writeTxtRecord, adapterFor, chooseRegistrar, writableRegistrars, assertWritableType, assertPayloadIsTxtOnly, assertWireIsTxtOnly, DnsWriteRefused
+- external: GODADDY_KEY, GODADDY_SECRET, HOSTINGER_TOKEN
+- parameterise: Allowed record type and adapters.
+- evidence: About 21 smoke titles mention dns or TXT.
+
 ## evntx / esign-providers  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: E-signature providers (Zoho Sign, DocuSign) with sandbox and callback handling
 - paths: packages/integrations/src/esign, packages/core/src/portal/esign.ts, apps/worker/src/portal-jobs.ts, packages/integrations/src/shared/zoho-oauth.ts
@@ -290,6 +326,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Provider registry with is_configured() and mode (live, mock, disabled); startup log or /api/health field listing live integrations; tag mock data in the database (is_mock or source column); refuse mock mode when ENV=production; keep security checks fail-closed.
 - evidence: Pattern is documented in the SOP and visible in four scripts; no automated tests and no evidence the live (non-mock) branches ever ran.
 
+## rolo / connected-accounts-screen  [experience]  reuse=4 maturity=2 coupling=high effort=M
+- name: Connected accounts / integrations list
+- paths: lib/features/settings/presentation/connected_accounts_screen.dart, lib/features/settings/presentation/settings_screen.dart
+- summary: Account cards (provider avatar, email, status + last sync, sync and delete buttons), an 'Add account' provider chooser sheet (Google, LinkedIn, X, Instagram, WhatsApp) and Settings provider rows. Dark-locked and tied to ApiClient and google_sign_in; contains a mis-escaped error string.
+- interface: ConnectedAccountsScreen; _AccountCard({email, provider, status, lastSync}); _AddAccountSheet({onGoogle, onSocial})
+- external: google_sign_in ^7.2.0, url_launcher
+- parameterise: Provider registry (id, name, icon, brand colour, scopes, connect handler) driving both screens; state chips (active, syncing, error, expired) with re-auth CTA; confirm disconnect.
+- evidence: Used for multi-account sync. No automated tests exist for this unit (repo has no test/ dir).
+
 ## assetbot / freepik-magnific-api-downloader  [platform]  reuse=2 maturity=3 coupling=medium effort=S
 - name: Freepik / Magnific official-API downloader
 - paths: assetbot.py
@@ -334,6 +379,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: GOOGLE_SHEET_ID, GOOGLE_CREDENTIALS (service-account JSON string), gspread, oauth2client
 - parameterise: Column map from schema; batch/queue writes; support multiple entity tabs and soft-deletes; native gspread auth.
 - evidence: Has a __main__ smoke test stub; credentials never supplied per task_plan.md; no automated tests.
+
+## rolo / google-people-contacts-sync  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Google People contacts sync (server route and direct client path)
+- paths: backend/src/app/api/sync/google/route.ts, lib/features/contacts/domain/contact_repository.dart (syncGoogleContactsDirectly)
+- summary: Server: POST /api/sync/google {direction, accountEmail?} picks the user's Google Account row, upserts a per-account SyncConfig, pages through people/me/connections (pageSize 1000, personFields names,emailAddresses,phoneNumbers,organizations,photos,biographies,birthdays), then for each person looks up by googleResourceName OR primaryEmail and updates or creates; stores nextSyncToken. Client path: googleapis PeopleServiceApi straight into Drift, bypassing the backend.
+- interface: POST /api/sync/google; Dart: ContactRepository.syncGoogleContactsDirectly(authHeaders)->int (-1 on error).
+- external: Google People API v1 scopes contacts + contacts.readonly, googleapis 16.0.0 (Dart), env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+- parameterise: Account token refresh service; mapper from People person to canonical contact; queue the writes. GOTCHAS: requestSyncToken=true is never sent so nextSyncToken is likely never returned (full sync every time); deleted contacts (metadata.deleted) ignored; stored access_token (about 1 h life) is never refreshed so server sync fails later; syncSources/connectedPlatforms use {push:'google'} which appen…
+- evidence: Both paths implemented; end-to-end result with real data not recorded in docs. Settings UI offers the client path per account. No tests. Tests: None.
+
+## rolo / notion-database-mirror  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Notion database mirror (setup + incremental push)
+- paths: backend/src/app/api/notion/route.ts, tools/setup_notion_db.py, tools/list_notion_pages.py, architecture/notion_verification_sop.md
+- summary: POST /api/notion {action:'setup'/'sync'}. setup creates a Notion database under parentPageId with typed properties (title, email, phone, rich text, colored Select options for Tier and Fan Stage, number, multi-select, URL, date). sync pushes contacts with updatedAt > SyncConfig(notion).lastSyncAt (100 per call, 350 ms sleep between writes for Notion's 3 req/s limit), creating pages with emoji icon and callout/heading/paragraph blocks or updating properties, and stores notionPageId on the contact.
+- interface: POST /api/notion {action, parentPageId?}; response {synced, errors, errorDetails[], remaining}.
+- external: @notionhq/client 5.11.0, env: NOTION_INTEGRATION_TOKEN (fallback), per-user User.notionToken (plaintext column)
+- parameterise: Property map and block template driven by the entity spec; BullMQ-style worker with checkpointing; deletion mirroring. GOTCHAS: after processing only the 100 oldest-changed rows it sets lastSyncAt=now, so changes beyond the first 100 and any failed rows are skipped permanently; token column is plaintext although gemini.md says encrypted; rich_text over Notion's 2000-char limit (AI talking points)…
+- evidence: Session 7-8: Notion token verified (bot name logged), database creation verified. Sync never scheduled. backend/lint_output.txt records 1 eslint error (explicit any) and 1 unused-disable warning in this file. No tests. Tests: None.
+
+## rolo / device-address-book-import  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Device address-book import (flutter_contacts)
+- paths: lib/core/services/device_contacts_service.dart, android/app/src/main/AndroidManifest.xml, ios/Runner/Info.plist
+- summary: Requests contacts permission (retries once readonly), fetches with properties and falls back to a bare fetch plus per-contact getContact, extracts first email/phone/organization, truncates names to 100 chars (Drift constraint), skips exact-name duplicates, inserts into Drift with id '<ms>_<n>' and enqueues a cloud create, returns a human-readable result string with imported/skipped/error counts.
+- interface: DeviceContactsService(db, apiClient, queue).importDeviceContacts() -> Future<String>.
+- external: flutter_contacts 1.1.9+2, READ_CONTACTS / WRITE_CONTACTS (WRITE unused), NSContactsUsageDescription
+- parameterise: Dedupe by normalised phone/email, batch inserts in one transaction, progress stream, incremental import by lastModified. GOTCHAS: one DB query and one insert per contact (slow at 10k); only the first email/phone kept; dedupe by name only.
+- evidence: Primary 'Import Contacts & Connect' button in settings; bypasses Google Sign-In. R8 keep rules for co.quis.flutter_contacts were added (inference: stripping broke it in release). No tests. Tests: None.
+
+## web-dashboard / hosting-ssh-wordpress-integrations  [platform]  reuse=2 maturity=3 coupling=medium effort=M
+- name: Hosting SSH, Hostinger, WHM and WordPress REST integrations
+- paths: src/collectors/server.js, src/collectors/deploy.js, src/collectors/hostinger.js, src/collectors/whm.js, src/collectors/wordpress.js
+- summary: SSH /proc server probe and GA4 MU-plugin installer via execFile with assertSshTarget blocking option injection, Hostinger API plus SSH, WHM reseller token, and a WordPress REST client that uses application passwords because admin passwords cannot authenticate REST.
+- interface: Collector functions per file; assertSshTarget
+- external: HOSTINGER_TOKEN, HOSTINGER_SSH_HOST, HOSTINGER_SSH_PORT, HOSTINGER_SSH_PASSWORD, HOSTINGER_ACCOUNTS, whm_token (stored credential), SERVER_*, ssh and sshpass binaries
+- parameterise: Provider-specific; reuse the argument guard and execFile discipline only.
+- evidence: The unauthenticated exec() RCE that preceded these is documented. Only headers read.
 
 ## web-design / domain-expiry-registrar-sync  [platform]  reuse=3 maturity=2 coupling=low effort=S
 - name: Domain expiry registrar sync

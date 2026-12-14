@@ -1,4 +1,4 @@
-# rbac-tenancy  (29 modules in 15 repos)
+# rbac-tenancy  (32 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -46,6 +46,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: drizzle-orm ^0.39.3, drizzle-kit ^0.30.4, postgres ^3.4.5, DATABASE_URL, DB_POOL_MAX (default 12)
 - parameterise: Rename the role and the app.* GUC prefix; generalise brand to a configurable sub-scope (workspace/project/site) ...
 - evidence: tests/unit/security/{isolation,rls-craft}.test.ts, DB-backed *.db.test.ts, tests/e2e/isolation.spec.ts ...
+
+## web-dashboard / default-deny-role-access-gate  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Default-deny role access gate with route-walk test
+- paths: src/access.js, scripts/list-routes.js
+- summary: Per-role allowlist of method plus path patterns compiled to regexes that match Express routing, requireAccess (default deny), requireAdmin, scopeForRole which strips out-of-scope keys and plainDiagnostic which hides provider error text, and a test that walks the real route table as the restricted role and fails if any unlisted route answers anything but 403.
+- interface: ROLES, FORBIDDEN, mayCall, seoAllowlist, compilePattern, roleOf, scopeForRole, plainDiagnostic, requireAccess, requireAdmin; list-routes.js prints the router stack as JSON
+- external: express, api.param('siteId') scoping in server.js
+- parameterise: Replace SEO_ALLOWED (13 routes) and OUT_OF_SCOPE_KEY with the new app's role table; keep compilePattern and the route-walk test unchanged.
+- evidence: About 13 smoke titles on allowlist and SEO-user access; the route walk makes a new unlisted route fail the suite.
 
 ## getfit / server-action-wrapper  [platform]  reuse=5 maturity=4 coupling=medium effort=S
 - name: action() wrapper: session, permission, scoped db, revalidate
@@ -100,6 +109,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Role and action vocabulary; add an optional ownership predicate per action so row-level checks are declared in the matrix; add tenant scoping (the repo has none).
 - evidence: authz.test.ts; matrix is the single source for UI and tests
+
+## web-dashboard / public-token-links-and-log-redaction  [platform]  reuse=4 maturity=5 coupling=medium effort=M
+- name: Bearer-token public pages and log path redaction
+- paths: src/logPath.js, server.js, src/store.js
+- summary: A pattern for client-facing pages opened by an unguessable token in the path (/p/, /s/, /i/, /c/ with report, invoice and PDF children), each with its own CSP, revocable tokens stored on the record, constant-time token match, and redactTokenPath so an error line never writes a live link or webhook secret into logs (case-insensitive).
+- interface: redactTokenPath; store: ensure/revoke/find ShareToken functions for portfolio, invoice and portal; server.js public route blocks
+- external: DASHBOARD_PUBLIC_URL
+- parameterise: Token prefixes and route families; extract the token mint, revoke and lookup helpers from store.js.
+- evidence: Backup tests assert links never travel; the /c/ gap in redaction was found by review and fixed.
 
 ## cohost / tenant-ownership-guards  [platform]  reuse=4 maturity=4 coupling=medium effort=S
 - name: Single-level tenancy by host_id and ownership guards
@@ -190,6 +208,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: fastapi, sqlite3, env: DATABASE_PATH
 - parameterise: Make it a FastAPI Depends(require_roles(...)) so a route cannot forget it; load role from users per request or revoke sessions on role change; Postgres or Redis session store; move expiry compare into SQL; HttpOnly cookie option.
 - evidence: Applied to all data routes except receipts; no tests; role is a snapshot at login so changes lag up to 24 h; open-sheet skips expiry.
+
+## rolo / owner-scoped-crud-route-pattern  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Owner-scoped REST CRUD routes (Next.js route handlers + Prisma)
+- paths: backend/src/app/api/contacts/route.ts, backend/src/app/api/contacts/[id]/route.ts, backend/src/app/api/contacts/batch/route.ts, backend/src/app/api/lists/route.ts
+- summary: Per-user isolation by construction: every query carries userId from getAuthUser; mutations first findFirst({id,userId}) and 404 otherwise. GET list with page/limit/search (OR over fields, case-insensitive contains)/tier/fanStage/tag/sortBy/sortDir and a {contacts,pagination{page,limit,total,totalPages}} envelope. POST validates required fields and trims. PUT does partial updates with spread-if-defined. batch uses createMany skipDuplicates.
+- interface: GET/POST /api/contacts, GET/PUT/DELETE /api/contacts/[id], POST /api/contacts/batch, GET/POST /api/lists.
+- external: @prisma/client 7.4.2, Next.js 16 route handlers (params is a Promise)
+- parameterise: Generate handlers from a resource definition (fields, searchable, filterable, sortable) with zod validation and role checks. GOTCHAS: sortBy is used as an object key and limit is unbounded (no allowlist/cap); field mapping is copy-pasted in POST, PUT and batch; no input validation library; no soft delete or audit log; skipDuplicates is a no-op without a unique constraint.
+- evidence: Consistent across all routes, exercised by the Flutter ApiClient. No tests, never deployed. Tests: None.
 
 ## nitksaa / rbac-matrix-and-users-panel  [experience]  reuse=4 maturity=3 coupling=medium effort=S
 - name: Role matrix derived from can()

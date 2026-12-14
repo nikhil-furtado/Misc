@@ -1,4 +1,4 @@
-# testing-qa  (63 modules in 18 repos)
+# testing-qa  (67 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -91,6 +91,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @playwright/test ^1.50, @axe-core/playwright ^4.13, env: E2E_BASE_URL, E2E_VISUAL, PLAYWRIGHT_CHROMIUM_PATH, A11Y_SESSION
 - parameterise: Make route discovery config; keep the animation-settled axe wait and the channel: 'chromium' setting.
 - evidence: 7 specs plus helpers, run in the CI e2e job after build and seed.
+
+## web-dashboard / offline-smoke-test-harness  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Offline smoke-test harness with stand-in servers and test clock
+- paths: scripts/smoke-test.js, scripts/test-clock.js, scripts/list-routes.js
+- summary: One 53,213-line script with 1,217 sequentially registered test(name, fn) cases, a TEST_ONLY regex filter, a guard that fails if the process exits before every test ran, a temp DATA_DIR, in-process stand-in HTTP servers for Telegram, Google and Places via overridable base URLs, a Date shifter loaded with node --require for timezone-boundary bugs, and a route-table walk as the restricted role.
+- interface: npm run check; TEST_ONLY=<regex>; TEST_CLOCK_AT=<iso> with node --require scripts/test-clock.js; node scripts/list-routes.js
+- external: TEST_ONLY, TEST_CLOCK_AT, TELEGRAM_API_BASE, GOOGLE_*_API bases, PLACES_API_URL
+- parameterise: Split the single file by domain; keep the registration pattern, exit guard, stand-in servers and test clock.
+- evidence: 1,217 top-level test( calls counted. Slow to navigate at this size.
 
 ## cohost / node-test-runner-methodology  [platform]  reuse=5 maturity=4 coupling=low effort=M
 - name: Zero-dependency test methodology: pure cores, tripwires, drift guards, fake DB
@@ -389,6 +398,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: The claim list, cookie list and gated paths.
 - evidence: Introduced after copy drift and client-bundle incidents; run in CI.
 
+## web-dashboard / ui-e2e-and-demo-seed  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Browser e2e with zero-console-error rule and deterministic demo seed
+- paths: scripts/ui-test.js, scripts/seed-demo.js, scripts/test-clock.js, .github/workflows/ci.yml
+- summary: Playwright 1.64.1 suite run at 1440x900 and 390x844 that fails on any console or page error, a 24-site deterministic (seeded PRNG) demo data generator that makes the full UI renderable offline, a test clock, and CI jobs for tests, lint, UI and gitleaks.
+- interface: npm run test:ui, npm run seed, node scripts/seed-demo.js with DATA_DIR
+- external: playwright 1.64.1, gitleaks-action v2
+- parameterise: Split the step harness from the monitoring scenarios; add visual regression and axe checks.
+- evidence: ui-test.js 10,997 lines; seed-demo.js 1,833 lines; the seed worked unmodified in the survey (24 sites, 8 critical, 39 warnings, 2 pending).
+
 ## clinicos / frontend-backend-contract-audit  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Frontend to backend route contract audit
 - paths: scratch/audit-api-routes.js, scratch/api-audit-report.json
@@ -515,6 +533,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: JSON Schema or zod per collection loaded from config; referential-integrity checks; machine-readable report.
 - evidence: Runs in every build and CI. Tests: none for the validator
 
+## rolo / link-handshake-verifier-scripts  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Link-phase connectivity verifiers (Python)
+- paths: tools/verify_db.py, tools/verify_gemini.py, tools/verify_notion.py, tools/list_notion_pages.py, tools/setup_notion_db.py
+- summary: One script per external dependency: load backend/.env with python-dotenv, reject placeholders ('replace-me', 'user:password'), make one cheap call (SELECT version() on Neon via psycopg2; Gemini 'Respond with exactly the word CONNECTED'; Notion GET /v1/users/me; Notion /v1/search to list shared pages), print pass/fail. Phase-L gate before building logic.
+- interface: python tools/verify_<x>.py reads backend/.env and prints status. list_notion_pages.py appends 'TITLE / ID' lines to notion_pages.txt.
+- external: python-dotenv, psycopg2, google-generativeai (deprecated package), requests, env: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN
+- parameterise: Replace with one 'foundry doctor' that reads a declared env manifest, returns non-zero exit codes, masks values and supports --json. GOTCHAS: setup_notion_db.py has a hard-coded Notion parent page id and stream-of-consciousness comments; list_notion_pages.py wrote personal page titles into a committed file.
+- evidence: progress.md Session 7 ticks Neon, Notion (bot name recorded), Gemini and Google OAuth as verified using these. No requirements.txt, no exit codes (functions return True/False/None only), no tests. Tests: These scripts are the only integration checks in the repo.
+
 ## vep / web-quality-gates  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Bundle-budget and axe accessibility CI gates
 - paths: apps/web/scripts/check-bundle-budget.mjs, apps/web/scripts/check-a11y.mjs
@@ -532,6 +559,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: node:zlib
 - parameterise: Budget per route class; Next 15 manifest path may change; add LCP via Lighthouse CI (referenced but not wired).
 - evidence: Runs in CI after next build.
+
+## web-dashboard / browser-ui-test-and-demo-seed  [platform]  reuse=3 maturity=4 coupling=high effort=M
+- name: Playwright UI test and deterministic demo seed
+- paths: scripts/ui-test.js, scripts/seed-demo.js, scripts/proposal-fixtures.js
+- summary: A real-browser walk of the seeded dashboard where any page error or console error fails the run, plus a seed script with a fixed PRNG seed (20260814) that builds a realistic fleet and refuses to run in a directory that already holds config.
+- interface: npm run test:ui; node scripts/seed-demo.js
+- external: playwright, UI_TEST_* env vars, DATA_DIR
+- parameterise: Seed content is the monitor's domain model; the seeded-fixture-plus-console-error-fails pattern is the reusable piece.
+- evidence: ui-test.js is 10,997 lines; run by the CI ui job.
 
 ## clinicos / jsx-missing-import-audit  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: JSX missing-import audit

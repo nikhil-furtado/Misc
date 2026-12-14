@@ -1,0 +1,763 @@
+{
+  "repo": "rolo",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/rolo/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/rolo/platform.json",
+  "one_liner": "Rolodex AI ('rolo'): offline-first Flutter contacts CRM (Drift SQLite) with a Next.js 16 + Prisma 7 + Neon backend for Google People sync, Gemini enrichment and a Notion mirror; a never-deployed, untested prototype whose reusable value is its patterns and its recorded mistakes.",
+  "stack": [
+    "Flutter app (Dart ^3.6.2 in pubspec; lockfile resolves Dart >=3.10.3, Flutter >=3.38.4), version 0.1.0+1, applicationId com.rolodexai.rolo",
+    "flutter_riverpod 2.6.1, go_router 14.8.1, drift 2.28.2 (+ drift_dev 2.28.0, build_runner 2.5.4), dio 5.9.1, shared_preferences 2.5.4, flutter_secure_storage 10.0.0, connectivity_plus 7.0.0",
+    "google_sign_in 7.2.0, googleapis 16.0.0, googleapis_auth 2.0.0, google_generative_ai 0.4.7, google_mlkit_text_recognition 0.13.1, mobile_scanner 7.2.0, camera 0.11.4, flutter_contacts 1.1.9+2, csv 7.1.0, share_plus 12.0.1, file_picker 10.3.10, url_launcher 6.3.2, fl_chart 0.70.2, flutter_animate 4.5.2, google_fonts 6.3.3, phosphor_flutter 2.1.0",
+    "Backend: Next.js 16.1.6 App Router + React 19.2.3 + TypeScript 5.9.3 (route handlers under backend/src/app/api), ESLint 9.39.3",
+    "Prisma 7.4.2 with @prisma/adapter-pg 7.4.2 and pg 8.19.0 on Neon Postgres (schema pushed, no migrations folder)",
+    "next-auth 4.24.13 + @auth/prisma-adapter 2.11.1 (Google provider, database sessions)",
+    "AI: Gemini via @google/generative-ai 0.24.1 (server, model gemini-2.0-flash) and google_generative_ai 0.4.7 (client, gemini-2.0-flash); on-device ML Kit text recognition",
+    "Integrations: Google People API v1, Notion API via @notionhq/client 5.11.0",
+    "Android: AGP 8.9.1, Gradle 8.11.1, Kotlin plugin 2.1.0, Java 17, compileSdk/targetSdk 36, minSdk 24; developed on Windows (Flutter SDK at D:\\flutter; no log records a finished APK)",
+    "Python 3 tool scripts (python-dotenv, psycopg2, google-generativeai, requests; no requirements.txt)",
+    "Not present: tests, CI, Docker, vercel.json, queue/worker, cron, error tracking, payments"
+  ],
+  "modules": [
+    {
+      "id": "blast-ant-project-constitution",
+      "name": "B.L.A.S.T. + A.N.T. project constitution and planning memory",
+      "category": "dev-process-agents",
+      "paths": [
+        "gemini.md",
+        "task_plan.md",
+        "findings.md",
+        "progress.md"
+      ],
+      "summary": "Agent operating protocol. Protocol 0 creates task_plan.md, findings.md, progress.md and a gemini.md 'constitution' before any code. Phases Blueprint, Link, Architect, Stylize, Trigger. A.N.T. 3-layer rule: architecture/ SOPs, navigation (reasoning), tools/ deterministic scripts. Data-first rule (JSON schema in the constitution before code), self-annealing repair loop (analyze, patch, test, update SOP), .tmp/ for intermediates, project is complete only when payload is in its cloud destination.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Followed across logged sessions 5-8 (2026-03-03) with ticked phase checklists in task_plan.md. No automated enforcement. progress.md is truncated by a literal '... [rest of log] ...' line. gemini.md line 5 grants blanket command autonomy ('Always gohead with all command line execution without asking me'). Tests: None. Compliance is manual.",
+      "external": [],
+      "interface": "File conventions: gemini.md (law: schemas, behavioural rules, invariants, stack tables), task_plan.md (phases + checkboxes), findings.md (research and constraints), progress.md (dated sessions, errors, tests), architecture/*.md, tools/*.py, .tmp/, .env.",
+      "parameterize": "Split the generic protocol (Protocol 0, B-L-A-S-T phases, Operating Principles, File Structure) from the Rolo-specific schemas/rules/colour tables. Rename gemini.md to an agent-neutral name (CLAUDE.md/AGENTS.md). Make progress.md append-only and forbid truncation. Forbid committing analyzer/build dumps."
+    },
+    {
+      "id": "sop-markdown-template-set",
+      "name": "Architecture SOP set (goal/inputs/logic/edge-cases)",
+      "category": "dev-process-agents",
+      "paths": [
+        "architecture/db_verification_sop.md",
+        "architecture/gemini_verification_sop.md",
+        "architecture/google_oauth_verification_sop.md",
+        "architecture/notion_verification_sop.md",
+        "architecture/sync_engine_logic.md",
+        "architecture/ai_enrichment_pipeline.md"
+      ],
+      "summary": "Six short SOPs. Four connectivity SOPs use Goal / Inputs / Logic / Edge Cases. Two design SOPs: a multi-source sync engine (Last-Write-Wins with history, 4 sources, field mapping table Rolo/Google People/Notion, partial sync by lastSyncToken, dedupe by email + googleResourceName, offline sync_queue) and an AI enrichment pipeline (trigger, data assembly, prompt, storage in EnrichmentJob, Notion mirror) with three guardrails (No Overwrite, Cost Efficiency, Privacy).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "22-36 lines each, written in Session 7 (Link phase). Not revisited after implementation: pipeline doc says 'Gemini 1.5 Pro', code uses gemini-2.0-flash, verify_gemini.py uses gemini-1.5-flash. The doc'd BullMQ worker and FCM notify are not implemented. Tests: None.",
+      "external": [
+        "env names referenced: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+      ],
+      "interface": "Markdown only. Template: '# SOP: <title>' / '## Goal' / '## Inputs' / '## Logic' (numbered) / '## Edge Cases' (bold cause: fix).",
+      "parameterize": "Ship as a Foundry SOP template plus a checklist that every integration module must have a verification SOP and a matching doctor check. Add a 'Learned' section so self-annealing has a home."
+    },
+    {
+      "id": "link-handshake-verifier-scripts",
+      "name": "Link-phase connectivity verifiers (Python)",
+      "category": "testing-qa",
+      "paths": [
+        "tools/verify_db.py",
+        "tools/verify_gemini.py",
+        "tools/verify_notion.py",
+        "tools/list_notion_pages.py",
+        "tools/setup_notion_db.py"
+      ],
+      "summary": "One script per external dependency: load backend/.env with python-dotenv, reject placeholders ('replace-me', 'user:password'), make one cheap call (SELECT version() on Neon via psycopg2; Gemini 'Respond with exactly the word CONNECTED'; Notion GET /v1/users/me; Notion /v1/search to list shared pages), print pass/fail. Phase-L gate before building logic.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "progress.md Session 7 ticks Neon, Notion (bot name recorded), Gemini and Google OAuth as verified using these. No requirements.txt, no exit codes (functions return True/False/None only), no tests. Tests: These scripts are the only integration checks in the repo.",
+      "external": [
+        "python-dotenv",
+        "psycopg2",
+        "google-generativeai (deprecated package)",
+        "requests",
+        "env: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN"
+      ],
+      "interface": "python tools/verify_<x>.py reads backend/.env and prints status. list_notion_pages.py appends 'TITLE | ID' lines to notion_pages.txt.",
+      "parameterize": "Replace with one 'foundry doctor' that reads a declared env manifest, returns non-zero exit codes, masks values and supports --json. GOTCHAS: setup_notion_db.py has a hard-coded Notion parent page id and stream-of-consciousness comments; list_notion_pages.py wrote personal page titles into a committed file."
+    },
+    {
+      "id": "prd-structure-template",
+      "name": "PRD structure used for Rolodex AI",
+      "category": "dev-process-agents",
+      "paths": [
+        "PRD-RolodexAI.md"
+      ],
+      "summary": "603-line PRD: Context (user, platform, source of truth, AI agent access, access model), architecture diagram, features each as Problem/Solution, data model tables, REST endpoint list with rate limits, tech stack with rationale, 6-phase roadmap, verification strategy, success metrics table, open questions (Airtable limits, LinkedIn ToS, WhatsApp, Signal, GDPR, offline sync, cost modelling).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Dated 2026-02-25, status Draft, authored with Claude. The implementation diverged: PRD says PWA + Next.js + Airtable + Clay + BullMQ + Twilio; code is Flutter + Drift + Neon/Prisma + Notion mirror + Gemini. Tests: N/A.",
+      "external": [],
+      "interface": "Markdown headings: 1 Architecture, 2 Core Features, 3 Differentiators, 4 Data Model, 5 REST API, 6 Tech Stack, 7 Roadmap, 8 Verification, 9 Metrics, 10 Open Questions.",
+      "parameterize": "Strip product content and keep the skeleton. Add a decision-log section so divergence from the PRD is recorded when the stack changes."
+    },
+    {
+      "id": "nextauth-v4-google-prisma-adapter",
+      "name": "NextAuth v4 + Google OAuth + Prisma adapter",
+      "category": "auth-identity",
+      "paths": [
+        "backend/src/lib/auth.ts",
+        "backend/src/app/api/auth/[...nextauth]/route.ts",
+        "backend/src/types/next-auth.d.ts",
+        "backend/prisma/schema.prisma (Account, Session, VerificationToken, User)"
+      ],
+      "summary": "NextAuth route handler with PrismaAdapter, GoogleProvider requesting openid/email/profile plus Contacts scopes, access_type=offline and prompt=consent (to receive a refresh token), database session strategy, session callback copying user.id onto session.user, module augmentation for Session.user.id.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Credentials recorded and NEXTAUTH_SECRET generated (progress.md Session 7). Browser sign-in was a 'Manual Step' in the SOP and is not recorded as completed. No tests. Tests: None.",
+      "external": [
+        "next-auth 4.24.13",
+        "@auth/prisma-adapter 2.11.1",
+        "env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, NEXTAUTH_SECRET (NEXTAUTH_URL is not referenced anywhere)"
+      ],
+      "interface": "Exports authOptions (NextAuthOptions) and GET/POST handlers for /api/auth/[...nextauth]. Session shape {user:{id,name,email,image}}.",
+      "parameterize": "Provider list and scopes from config; sign-in page; session strategy. GOTCHAS: pages.signIn='/auth/signin' has no page in the repo; the jwt callback is unreachable with strategy 'database'; LinkedIn/Twitter providers are only a comment ('Sprint 4'); refresh-token rotation is not implemented."
+    },
+    {
+      "id": "dual-mode-session-or-bearer-guard",
+      "name": "API guard: NextAuth session or Google Bearer token, plus response envelope",
+      "category": "auth-identity",
+      "paths": [
+        "backend/src/lib/api-utils.ts"
+      ],
+      "summary": "getAuthUser(req?) returns {user,error}. Tries getServerSession first (web), else reads 'Authorization: Bearer <Google access token>', verifies it by calling googleapis oauth2/v3/userinfo, finds or creates the User by email (mobile path). apiSuccess(data,status) and apiError(message,status) produce {success,data} / {success:false,error}.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by all 9 route handlers. Written in Session 8 so the Flutter client can call the API with its Google access token. No tests. Tests: None.",
+      "external": [
+        "next-auth getServerSession",
+        "fetch to googleapis.com"
+      ],
+      "interface": "getAuthUser(req?: NextRequest): Promise<{user:{id,email}|null,error:NextResponse|null}>; apiSuccess; apiError.",
+      "parameterize": "Make the verifier pluggable (JWT/JWKS, API keys for agents as in PRD 5.1). GOTCHAS: token travels in the URL query string; no audience (aud) check so any valid Google token auto-provisions a user; no cache so one extra Google round trip per request; no rate limit; /api/lists calls getAuthUser() without req so Bearer callers always get 401; 409 responses use a different envelope."
+    },
+    {
+      "id": "owner-scoped-crud-route-pattern",
+      "name": "Owner-scoped REST CRUD routes (Next.js route handlers + Prisma)",
+      "category": "rbac-tenancy",
+      "paths": [
+        "backend/src/app/api/contacts/route.ts",
+        "backend/src/app/api/contacts/[id]/route.ts",
+        "backend/src/app/api/contacts/batch/route.ts",
+        "backend/src/app/api/lists/route.ts"
+      ],
+      "summary": "Per-user isolation by construction: every query carries userId from getAuthUser; mutations first findFirst({id,userId}) and 404 otherwise. GET list with page/limit/search (OR over fields, case-insensitive contains)/tier/fanStage/tag/sortBy/sortDir and a {contacts,pagination{page,limit,total,totalPages}} envelope. POST validates required fields and trims. PUT does partial updates with spread-if-defined. batch uses createMany skipDuplicates.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Consistent across all routes, exercised by the Flutter ApiClient. No tests, never deployed. Tests: None.",
+      "external": [
+        "@prisma/client 7.4.2",
+        "Next.js 16 route handlers (params is a Promise)"
+      ],
+      "interface": "GET/POST /api/contacts, GET/PUT/DELETE /api/contacts/[id], POST /api/contacts/batch, GET/POST /api/lists.",
+      "parameterize": "Generate handlers from a resource definition (fields, searchable, filterable, sortable) with zod validation and role checks. GOTCHAS: sortBy is used as an object key and limit is unbounded (no allowlist/cap); field mapping is copy-pasted in POST, PUT and batch; no input validation library; no soft delete or audit log; skipDuplicates is a no-op without a unique constraint."
+    },
+    {
+      "id": "optimistic-concurrency-409-protocol",
+      "name": "Optimistic concurrency via lastUpdatedAt and HTTP 409",
+      "category": "realtime-sync",
+      "paths": [
+        "backend/src/app/api/contacts/[id]/route.ts",
+        "lib/features/contacts/domain/contact_repository.dart",
+        "lib/core/api/sync_queue.dart"
+      ],
+      "summary": "Client sends lastUpdatedAt in the PUT body. Server rejects with 409 {success:false,error:'Sync Conflict',conflict:true,serverUpdatedAt,serverContact} when row.updatedAt > clientTime + 2000 ms (clock-skew margin). Client queue treats 409 as a conflict to resolve manually.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Session 8 'Conflict Resolution (409 logic)'. Not exercised: no UI resolves a conflict. No tests. Tests: None.",
+      "external": [],
+      "interface": "PUT body field lastUpdatedAt (ISO string); 409 response with serverContact.",
+      "parameterize": "Use an integer version column plus If-Match instead of wall-clock. GOTCHAS: the client sends its own pre-edit local updatedAt (not a server-issued timestamp) so any server write more than 2 s after the local edit causes false conflicts; SyncQueue keeps 409 ops forever (counted failed, never removed, never surfaced)."
+    },
+    {
+      "id": "flutter-offline-sync-queue",
+      "name": "Flutter offline mutation queue + connectivity auto-flush",
+      "category": "realtime-sync",
+      "paths": [
+        "lib/core/api/sync_queue.dart",
+        "lib/core/api/connectivity_monitor.dart",
+        "lib/main.dart",
+        "lib/core/providers/providers.dart"
+      ],
+      "summary": "SharedPreferences-persisted FIFO of SyncOperation{type create|update|delete, resource, resourceId, data, timestamp}. flush() replays in order: success removes; 409 keeps and counts failed; >=500 or network error aborts the pass; other 4xx drops the op. connectivity_plus listener flushes on offline-to-online. Riverpod StateProviders for isOnline, pendingSyncCount, lastSyncTime, plus floating snackbars via a root ScaffoldMessengerKey.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Wired in main.dart _initServices and ContactRepository (create/update/delete enqueue). Verified by reading: flush() is only called from ConnectivityMonitor on an offline-to-online edge, so ops enqueued while online are not sent until connectivity flips; isOnlineProvider/pendingSyncCountProvider/lastSyncTimeProvider are written once at startup so the offline/online snackbar listener never fires later. No tests. Tests: None.",
+      "external": [
+        "connectivity_plus 7.0.0",
+        "shared_preferences 2.5.4",
+        "flutter_riverpod 2.6.1"
+      ],
+      "interface": "SyncQueue(apiClient): init(), enqueue(op), flush()->SyncResult, getLastSync(), clear(); ConnectivityMonitor(queue): start(), stop(), isOnline.",
+      "parameterize": "Resource handlers registered by name instead of a hard-coded switch; flush on enqueue, on app start and on resume; attempt counter plus backoff; id-remap table for offline creates; coalesce repeated edits; encrypt or move payloads to Drift; push state changes into providers. GOTCHAS: see Hard-won lessons (id mismatch, 404 drops)."
+    },
+    {
+      "id": "flutter-dio-api-client",
+      "name": "Flutter Dio API client with persisted base URL and secure token",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "lib/core/api/api_client.dart",
+        "lib/core/api/api.dart"
+      ],
+      "summary": "Dio wrapper: 15 s connect / 30 s receive timeouts, Bearer interceptor, base URL persisted in SharedPreferences with an HTTPS-only guard (allows localhost and 10.0.2.2), token in flutter_secure_storage, typed endpoint methods (contacts, lists, sync, accounts, enrich, notion) and ApiResponse{success,data,error,statusCode} with getData<T>() that unwraps {success,data}.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by repository, sync queue and settings. Contains a large mock-backend fallback in onError (see Not reusable). No tests. Tests: None.",
+      "external": [
+        "dio 5.9.1",
+        "shared_preferences 2.5.4",
+        "flutter_secure_storage 10.0.0"
+      ],
+      "interface": "ApiClient.init(), setBaseUrl(url), setAuthToken(token), get/post/put/delete wrappers, ApiResponse.",
+      "parameterize": "Base URL and defaults from --dart-define; endpoint table generated from an OpenAPI/route manifest; refresh-token interceptor with 401 retry. GOTCHAS: onError resolves fake 200 responses for /auth/accounts, /enrich, /sync/google, /auth/link, /notion (delete this); _get/_post treat a DioException with status 200 as success; default base URL 'https://api.rolo.app' has no /api prefix while routes live under /api/* and the settings dialog tells users to add '/api'; dart:io import is unused."
+    },
+    {
+      "id": "flutter-google-signin-v7-service",
+      "name": "Flutter Google Sign-In v7 service",
+      "category": "auth-identity",
+      "paths": [
+        "lib/core/api/auth_service.dart",
+        "lib/core/api/google_auth_client.dart"
+      ],
+      "summary": "Wraps google_sign_in 7.x singleton: GoogleSignIn.instance.initialize(clientId), attemptLightweightAuthentication (silent), authenticate(scopeHint), authorizationClient.authorizationForScopes/authorizeScopes to obtain an access token, which is handed to ApiClient. GoogleAuthClient is an http.BaseClient that injects auth headers for googleapis calls.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Code comments imply Android sign-in was attempted on a device without a registered SHA-1. No tests. Every failure path ends in a mock token. Tests: None.",
+      "external": [
+        "google_sign_in 7.2.0",
+        "googleapis_auth 2.0.0 (unused import)",
+        "http ^1.6.0",
+        "Google OAuth client id (hard-coded)"
+      ],
+      "interface": "AuthService(apiClient): init(), signIn()->bool, signOut(), getFreshToken(), getAuthHeaders(), currentUser, isSignedIn, userEmail.",
+      "parameterize": "Client id and scopes via --dart-define; serverClientId so the backend can exchange an auth code for a refresh token; remove mock tokens. GOTCHAS: signIn() returns true and stores 'mock_android_token' on any exception, desktop stores 'mock_desktop_token', and isSignedIn is just 'token != null' (auth bypass); scopes are contacts.readonly while the backend asks for contacts write; iOS Info.plist has no Google URL scheme; Platform.* from dart:io breaks web."
+    },
+    {
+      "id": "drift-sqlite-local-store",
+      "name": "Drift SQLite local store with reactive queries",
+      "category": "database-data",
+      "paths": [
+        "lib/core/database/tables.dart",
+        "lib/core/database/app_database.dart",
+        "lib/core/database/app_database.g.dart"
+      ],
+      "summary": "Drift 2.28 database 'rolo_db.sqlite' in the app documents dir via NativeDatabase.createInBackground. Four tables (Contacts, ContactLists, Interactions, ContactListMembers). schemaVersion 5 with an ALTER TABLE migration for contact_lists.rules. Stream queries (watchAllContacts, watchContactsInList join, watchListMemberCount aggregate). Arrays stored as JSON TEXT (tags, allEmails, allPhones, socials, specialDays).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Core of the running app: every screen reads through StreamProviders. Generated .g.dart (3,905 lines) is committed. onUpgrade only handles from<5; no migration tests. Tests: None.",
+      "external": [
+        "drift 2.28.2",
+        "drift_dev 2.28.0",
+        "sqlite3_flutter_libs 0.5.41",
+        "path_provider",
+        "build_runner 2.5.4"
+      ],
+      "interface": "AppDatabase: getAll*/watchAll*, insert/update/delete, member queries; tables.dart table classes with @DataClassName.",
+      "parameterize": "Table definitions generated from the Foundry entity spec; real migration steps per version; FTS5 virtual table for search. GOTCHAS: columns added in earlier schema versions (socials, tags, specialDays, ...) have no from<N upgrade branch; text primary keys from timestamps; no indexes; withLength(max:100) on fullName forces callers to truncate; no foreign-key cascade; search is a linear in-memory contains()."
+    },
+    {
+      "id": "prisma7-pg-adapter-neon-setup",
+      "name": "Prisma 7 + pg driver adapter + Neon Postgres wiring",
+      "category": "database-data",
+      "paths": [
+        "backend/src/lib/prisma.ts",
+        "backend/prisma.config.ts",
+        "backend/prisma/prisma.config.ts",
+        "backend/package.json",
+        "backend/.gitignore",
+        "backend/prisma/schema.prisma (generator and datasource blocks)"
+      ],
+      "summary": "Prisma 7 layout: generator 'prisma-client' with output ../src/generated/prisma (gitignored, regenerated by postinstall 'prisma generate'), datasource URL supplied through prisma.config.ts (defineConfig, dotenv/config), runtime client built from PrismaPg(new pg.Pool({connectionString})) and cached on globalThis outside production. Postgres on Neon via DATABASE_URL.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Schema pushed to Neon and connectivity verified (progress.md Session 7). No prisma/migrations directory (db push workflow). Import path '@/generated/prisma/client' compiles in the logged lint run. Tests: None.",
+      "external": [
+        "prisma 7.4.2",
+        "@prisma/client 7.4.2",
+        "@prisma/adapter-pg 7.4.2",
+        "pg 8.19.0",
+        "dotenv 16.6.1 (transitive, undeclared)",
+        "env: DATABASE_URL"
+      ],
+      "interface": "export const prisma (PrismaClient singleton); prisma.config.ts datasource.url from env.",
+      "parameterize": "One prisma.config.ts only (root one has schema+migrations path, nested one is a stub); use Neon pooled URL or @neondatabase/serverless adapter on Vercel; add pool max/idle settings; adopt prisma migrate. GOTCHAS: Neon needs sslmode=require; @neondatabase/serverless is installed but unused."
+    },
+    {
+      "id": "sync-config-and-job-audit-tables",
+      "name": "SyncConfig and EnrichmentJob generic tables",
+      "category": "database-data",
+      "paths": [
+        "backend/prisma/schema.prisma (SyncConfig, EnrichmentJob)"
+      ],
+      "summary": "SyncConfig(userId, platform, accountEmail, direction pull|push|bidirectional, frequency manual|hourly|daily|twiceDaily, lastSyncAt, lastSyncToken Text, status active|paused|error, errorMessage) unique on (userId, platform, accountEmail): per-integration, per-account connection state and incremental-sync cursor. EnrichmentJob(userId, contactId, status queued|processing|completed|failed, source, result Json, createdAt, completedAt): audit row per AI/background job.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Both tables are written by routes (google sync, notion sync, link, enrich). frequency and direction are stored but no scheduler or code branch reads them. No tests. Tests: None.",
+      "external": [
+        "Prisma schema"
+      ],
+      "interface": "Prisma models SyncConfig, EnrichmentJob; upsert key userId_platform_accountEmail.",
+      "parameterize": "Use enums for status/direction/frequency; replace EnrichmentJob.contactId with subjectType+subjectId; add attempts, nextRunAt, lockedAt for a real worker; add cost/token columns for AI jobs. GOTCHAS: statuses are free strings; frequency is decorative."
+    },
+    {
+      "id": "crm-contact-prisma-schema",
+      "name": "CRM data model (Contact, ContactList, ListMember, Interaction)",
+      "category": "domain-vertical",
+      "paths": [
+        "backend/prisma/schema.prisma (Contact, ContactList, ListMember, Interaction)",
+        "gemini.md (Data Schemas)",
+        "PRD-RolodexAI.md section 4"
+      ],
+      "summary": "Contact with about 45 fields (identity, emails/phones arrays, professional, location, social URLs, tags, tier 1-4, fanStage ladder stranger..advocate, healthScore, leadScore, enrichment status, AI text fields, specialDays Json, platform ids googleResourceName/linkedinId/twitterId/notionPageId, customFields Json). ContactList (static|smart|hybrid, rules Json). ListMember join with unique(listId, contactId). Interaction(channel, direction, type, sentiment, rawContent). Indexes on (userId), (userId, fullName), (userId, primaryEmail), (userId, healthScore), (userId, fanStage), googleResourceName.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Schema pushed to Neon. Three slightly different definitions exist (Prisma, Drift tables, gemini.md JSON). No tests. Tests: None.",
+      "external": [
+        "Postgres text[] columns"
+      ],
+      "interface": "Prisma models; JSON shapes in gemini.md.",
+      "parameterize": "Reuse only the pattern (owner userId + cascade + composite indexes + external-id columns + enrichment fields). GOTCHAS: no unique(userId, primaryEmail) so no DB dedupe; googleResourceName not unique; Drift stores socials as one JSON blob while Prisma has separate URL columns; Prisma comment documents a smart-list JSON shape different from the Dart engine."
+    },
+    {
+      "id": "gemini-enrichment-job-endpoint",
+      "name": "Gemini contact enrichment endpoint with job audit",
+      "category": "ai-llm",
+      "paths": [
+        "backend/src/app/api/enrich/route.ts",
+        "architecture/ai_enrichment_pipeline.md"
+      ],
+      "summary": "POST /api/enrich {contactId | contactIds (max 50)}. Per contact: create EnrichmentJob(processing), call Gemini 'gemini-2.0-flash' with a prompt asking for JSON {talkingPoints, summary, industry, conversationStarters}, extract JSON with a greedy regex, update contact (aiTalkingPoints, aiSummary, industry only if empty, enrichmentStatus='enriched', lastEnriched), mark job completed with the result or failed with the error; fallback text when no JSON found.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Gemini key verified by tools/verify_gemini.py (Session 7). Endpoint called from Flutter (single and batch). No evals, no tests, never deployed. Tests: None. No eval set.",
+      "external": [
+        "@google/generative-ai 0.24.1",
+        "env: GEMINI_API_KEY (defaults to empty string, fails late)"
+      ],
+      "interface": "Request {contactId?|contactIds?}; response {success,data:{results:[{contactId,status,talkingPoints?,summary?,error?}]}}.",
+      "parameterize": "Provider adapter and model id from env; prompt registry with versions; zod-validated model output; queue + worker instead of an inline loop; per-user budget; store prompt version and token usage on the job. GOTCHAS: sequential awaits for up to 50 contacts in one request (serverless timeout); no per-call timeout/retry; prompt interpolates raw user bio (prompt injection); documented 'userEdited' guard does not exist in the schema; 'batch to cut cost' not done; no human-approval step before overwrite."
+    },
+    {
+      "id": "business-card-ocr-gemini-pipeline",
+      "name": "Business-card scanner: ML Kit OCR + Gemini vision + regex fallback",
+      "category": "ai-llm",
+      "paths": [
+        "lib/features/scanner/presentation/ocr_service.dart",
+        "lib/features/scanner/presentation/scanner_screen.dart",
+        "lib/features/scanner/presentation/scan_review_screen.dart"
+      ],
+      "summary": "Capture (camera or gallery) then three-tier extraction. Tier 1: Gemini vision with the image bytes and a JSON-only prompt with explicit field rules (name is the person, title is the designation, organization is the company, prefer mobile number). Tier 2: Gemini text-only over ML Kit OCR text. Tier 3: regex/geometry heuristics (email, phone, URL regexes; line order org/name/title). Strips markdown fences from model JSON. ScannedContact.mergeWith fills gaps from the back of the card. User reviews and edits before save; optional enrich-on-save.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "ProGuard keep rules for ML Kit/CameraX were added (suggesting release-build attempts); on-device accuracy is not recorded. Human review step exists. No fixtures; PRD's >90% extraction target and 50-card test are not implemented. Tests: None.",
+      "external": [
+        "google_mlkit_text_recognition 0.13.1",
+        "google_generative_ai 0.4.7",
+        "camera 0.11.4",
+        "image_picker",
+        "Gemini API key currently a hard-coded constant (secret, rotate)"
+      ],
+      "interface": "OcrService.processImage(path)->ScannedContact{name,email,phone,organization,title,website,address}; dispose().",
+      "parameterize": "Move the Gemini call behind an authenticated, rate-limited backend endpoint (removes the client key); pluggable extraction schema (card, receipt, ID); timeouts. GOTCHAS: image/jpeg MIME assumed; image leaves the device although gemini.md says privacy-first; regex fallback relies on line order and is fragile; every call logs raw OCR text via debugPrint."
+    },
+    {
+      "id": "qr-vcard-mecard-parser",
+      "name": "QR scanner with vCard / MeCard / URL / text classification",
+      "category": "scraping-ingestion",
+      "paths": [
+        "lib/features/scanner/presentation/qr_scanner_screen.dart"
+      ],
+      "summary": "mobile_scanner controller (DetectionSpeed.noDuplicates, back camera, one-shot guard). Classifies payload: vCard (FN, EMAIL*, TEL*, ORG, TITLE, URL* line prefixes), MeCard (N, TEL, EMAIL, ORG split on ';'), http(s) URL, plain text; returns a map to the caller via Navigator.pop.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Screen is reachable from the scanner. Parsing lives inside widget state. No tests. Tests: None.",
+      "external": [
+        "mobile_scanner 7.2.0",
+        "ProGuard keep for com.google.zxing"
+      ],
+      "interface": "Navigator result Map {type: vcard|mecard|url|text, name?, email?, phone?, company?, title?, website?, url?, text?}.",
+      "parameterize": "Extract parsers into pure functions with unit tests (vCard line unfolding, escapes, N: structured name, multiple TEL/EMAIL; MeCard 'Last,First' names). GOTCHAS: only the first matching line wins for each field; CRLF handled only by trim()."
+    },
+    {
+      "id": "google-people-contacts-sync",
+      "name": "Google People contacts sync (server route and direct client path)",
+      "category": "third-party-integrations",
+      "paths": [
+        "backend/src/app/api/sync/google/route.ts",
+        "lib/features/contacts/domain/contact_repository.dart (syncGoogleContactsDirectly)"
+      ],
+      "summary": "Server: POST /api/sync/google {direction, accountEmail?} picks the user's Google Account row, upserts a per-account SyncConfig, pages through people/me/connections (pageSize 1000, personFields names,emailAddresses,phoneNumbers,organizations,photos,biographies,birthdays), then for each person looks up by googleResourceName OR primaryEmail and updates or creates; stores nextSyncToken. Client path: googleapis PeopleServiceApi straight into Drift, bypassing the backend.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Both paths implemented; end-to-end result with real data not recorded in docs. Settings UI offers the client path per account. No tests. Tests: None.",
+      "external": [
+        "Google People API v1 scopes contacts + contacts.readonly",
+        "googleapis 16.0.0 (Dart)",
+        "env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+      ],
+      "interface": "POST /api/sync/google; Dart: ContactRepository.syncGoogleContactsDirectly(authHeaders)->int (-1 on error).",
+      "parameterize": "Account token refresh service; mapper from People person to canonical contact; queue the writes. GOTCHAS: requestSyncToken=true is never sent so nextSyncToken is likely never returned (full sync every time); deleted contacts (metadata.deleted) ignored; stored access_token (about 1 h life) is never refreshed so server sync fails later; syncSources/connectedPlatforms use {push:'google'} which appends a duplicate on every run; direction 'push' unimplemented; birthdays requested but unused; 2 DB queries per person (N+1); client path inserts via addNewContact with no dedupe and one cloud-create enqueue per person."
+    },
+    {
+      "id": "multi-account-oauth-linking",
+      "name": "Multi-account linking (secondary Google accounts)",
+      "category": "auth-identity",
+      "paths": [
+        "backend/src/app/api/auth/link/route.ts",
+        "backend/src/app/api/auth/accounts/route.ts",
+        "lib/features/settings/presentation/connected_accounts_screen.dart"
+      ],
+      "summary": "POST /api/auth/link verifies a secondary account's access token via userinfo, refuses if that Google account is already linked to another user (403), upserts Account(provider, providerAccountId=email) and a SyncConfig (direction pull). GET /api/auth/accounts merges Account rows with SyncConfig status. Client signs out, authenticates a new Google account, posts tokens.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Session 8 deliverable ('Multi-Google-Account support'). Client comment admits the refresh token is faked. No tests. Tests: None.",
+      "external": [
+        "Google userinfo endpoint",
+        "Prisma Account model"
+      ],
+      "interface": "POST /api/auth/link {provider, access_token, refresh_token?, expires_at?}; GET /api/auth/accounts -> [{id,provider,providerAccountId,scope,syncStatus,lastSyncAt,direction}].",
+      "parameterize": "Use server-side auth-code exchange to obtain real refresh tokens; key accounts by provider subject id not email; encrypt tokens at rest. GOTCHAS: client sends the access token as refresh_token; DELETE /api/auth/accounts/[id] is called by the client but not implemented (a comment only); linking signs out the primary Google session; tokens stored in plaintext columns."
+    },
+    {
+      "id": "notion-database-mirror",
+      "name": "Notion database mirror (setup + incremental push)",
+      "category": "third-party-integrations",
+      "paths": [
+        "backend/src/app/api/notion/route.ts",
+        "tools/setup_notion_db.py",
+        "tools/list_notion_pages.py",
+        "architecture/notion_verification_sop.md"
+      ],
+      "summary": "POST /api/notion {action:'setup'|'sync'}. setup creates a Notion database under parentPageId with typed properties (title, email, phone, rich text, colored Select options for Tier and Fan Stage, number, multi-select, URL, date). sync pushes contacts with updatedAt > SyncConfig(notion).lastSyncAt (100 per call, 350 ms sleep between writes for Notion's 3 req/s limit), creating pages with emoji icon and callout/heading/paragraph blocks or updating properties, and stores notionPageId on the contact.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Session 7-8: Notion token verified (bot name logged), database creation verified. Sync never scheduled. backend/lint_output.txt records 1 eslint error (explicit any) and 1 unused-disable warning in this file. No tests. Tests: None.",
+      "external": [
+        "@notionhq/client 5.11.0",
+        "env: NOTION_INTEGRATION_TOKEN (fallback), per-user User.notionToken (plaintext column)"
+      ],
+      "interface": "POST /api/notion {action, parentPageId?}; response {synced, errors, errorDetails[], remaining}.",
+      "parameterize": "Property map and block template driven by the entity spec; BullMQ-style worker with checkpointing; deletion mirroring. GOTCHAS: after processing only the 100 oldest-changed rows it sets lastSyncAt=now, so changes beyond the first 100 and any failed rows are skipped permanently; token column is plaintext although gemini.md says encrypted; rich_text over Notion's 2000-char limit (AI talking points) is not chunked; docstring says /api/notion/setup but there is one route; one-way only."
+    },
+    {
+      "id": "device-address-book-import",
+      "name": "Device address-book import (flutter_contacts)",
+      "category": "third-party-integrations",
+      "paths": [
+        "lib/core/services/device_contacts_service.dart",
+        "android/app/src/main/AndroidManifest.xml",
+        "ios/Runner/Info.plist"
+      ],
+      "summary": "Requests contacts permission (retries once readonly), fetches with properties and falls back to a bare fetch plus per-contact getContact, extracts first email/phone/organization, truncates names to 100 chars (Drift constraint), skips exact-name duplicates, inserts into Drift with id '<ms>_<n>' and enqueues a cloud create, returns a human-readable result string with imported/skipped/error counts.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Primary 'Import Contacts & Connect' button in settings; bypasses Google Sign-In. R8 keep rules for co.quis.flutter_contacts were added (inference: stripping broke it in release). No tests. Tests: None.",
+      "external": [
+        "flutter_contacts 1.1.9+2",
+        "READ_CONTACTS / WRITE_CONTACTS (WRITE unused)",
+        "NSContactsUsageDescription"
+      ],
+      "interface": "DeviceContactsService(db, apiClient, queue).importDeviceContacts() -> Future<String>.",
+      "parameterize": "Dedupe by normalised phone/email, batch inserts in one transaction, progress stream, incremental import by lastModified. GOTCHAS: one DB query and one insert per contact (slow at 10k); only the first email/phone kept; dedupe by name only."
+    },
+    {
+      "id": "csv-vcard-import-export",
+      "name": "CSV/vCard export and CSV import with header synonyms",
+      "category": "database-data",
+      "paths": [
+        "lib/features/contacts/domain/contact_repository.dart (exportContactsToCsv, exportContactsToVCard, importContactsFromCsv, _findCol)",
+        "lib/features/settings/presentation/settings_screen.dart",
+        "lib/features/contacts/presentation/contacts_screen.dart"
+      ],
+      "summary": "CSV export with 14 columns (name, email, company, title, phone, location, industry, tier, health, fan stage, LinkedIn, tags, notes, last interaction). vCard 3.0 export (FN, N, EMAIL, TEL, ORG, TITLE, ADR, URL;TYPE=LinkedIn, NOTE). CSV import maps headers by synonym lists (name/full name/display name, first/given, last/family/surname, email/e-mail, phone/mobile/cell, company/organization, title/job title/role) and skips rows without a name. Delivered through share_plus and file_picker.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Build errors for the csv package API change were fixed (build_error_final*.txt) and the feature ships in settings. No tests or sample files. Tests: None.",
+      "external": [
+        "csv 7.1.0 (CsvEncoder/CsvDecoder)",
+        "share_plus 12.0.1 (SharePlus.instance.share)",
+        "file_picker 10.3.10"
+      ],
+      "interface": "ContactRepository: exportContactsToCsv()->String, exportContactsToVCard()->String, importContactsFromCsv(String)->int.",
+      "parameterize": "Column map per entity; vCard import; streaming export to a file; dedupe strategy option. GOTCHAS: vCard values are not escaped or folded; import does not dedupe or read tags/notes; export shares as text rather than a file (size limits); repeated import duplicates."
+    },
+    {
+      "id": "smart-list-rules-engine",
+      "name": "Smart-list rules engine (typed rules, AND/OR groups, templates)",
+      "category": "search-filtering",
+      "paths": [
+        "lib/features/lists/domain/smart_list_engine.dart",
+        "lib/features/lists/presentation/rule_editor_sheet.dart",
+        "lib/core/providers/providers.dart (resolvedListMembersProvider)"
+      ],
+      "summary": "RuleField (12 fields), RuleOperator (equals, notEquals, contains, notContains, greaterThan, lessThan, greaterOrEqual, lessOrEqual, isNull, isNotNull, inList), SmartRule and SmartRuleGroup {logic AND|OR, rules[]} with JSON encode/decode, SmartListEngine.evaluate(contacts, group) in memory, six SmartListTemplates (VIPs, True Fans, At Risk, Not Contacted 30+, Tech Industry, Needs Enrichment), Riverpod family provider that resolves static, smart and built-in lists reactively.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by the Lists tab and rule editor in the running app. Typed, small, no tests. 'hybrid' list type is declared but not implemented (non-smart is treated as static). Tests: None.",
+      "external": [],
+      "interface": "SmartRuleGroup.fromJson/encode/decode; SmartListEngine().evaluate(List<Contact>, SmartRuleGroup)->List<Contact>; SmartListTemplates.all.",
+      "parameterize": "Field registry (name, type, accessor) and per-type operators; nested groups and NOT; evaluate server-side in TypeScript with the same JSON for notifications. GOTCHAS: all values are strings; tags are compared as raw JSON text; daysSinceLastInteraction yields '9999' when lastInteraction is null and lastInteraction is never written by the app, so 'Not Contacted' matches everyone; the Prisma comment documents a different JSON shape ({operator, rules[{field,op,value}]})."
+    },
+    {
+      "id": "relationship-health-scoring",
+      "name": "Relationship health score, fan stage and outreach cadence",
+      "category": "analytics-reporting",
+      "paths": [
+        "lib/features/contacts/domain/health_score_calculator.dart"
+      ],
+      "summary": "Weighted 0-100 score: recency 40% (step table then exponential decay after 90 days), frequency 30% (interactions per month over 90 days), channel diversity 15%, depth 15% (meeting 4, call 3, message 1, other 0.5; 20 weighted points = 100). Fan stage ladder from score + interaction count, tier from score, labels (Thriving..Cold), getNurtureList, getDailyOutreach with tier cadences 7/14/30/60 days.",
+      "coupling": "high",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Verified by grep: calculateHealthScore, calculateFanStage and calculateTier are never called; contact.lastInteraction and interactionCount are never written anywhere, so getDailyOutreach (which needs lastInteraction) always returns an empty list. Weights differ from the PRD (25/20/15/15/10/15) and a second unused calculateFanStage exists in ContactRepository with different thresholds. Tests: None.",
+      "external": [],
+      "interface": "HealthScoreCalculator().calculateHealthScore(contact, interactions)->int and helpers.",
+      "parameterize": "Generalise into a 'decay-weighted engagement score' with configurable signals/weights; wire it to interaction writes (recompute on insert) and persist lastInteraction/interactionCount."
+    },
+    {
+      "id": "contact-channel-deeplink-launcher",
+      "name": "Contact channel availability and deep-link launcher",
+      "category": "messaging-notifications",
+      "paths": [
+        "lib/features/communication/domain/communication_service.dart",
+        "lib/features/communication/presentation/channel_picker_sheet.dart"
+      ],
+      "summary": "CommChannel enum (phone, sms, email, whatsapp, linkedin, twitter, instagram, telegram) with ChannelInfo metadata; getAvailableChannels(contact) derives options from which contact fields exist; communicate(contact, channel, message?) builds tel:, sms:?body=, mailto:?body=, https://wa.me/<digits>?text=, t.me, x.com and instagram URLs, calls launchUrl(externalApplication) and logs an Interaction row on success.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used from contact detail and the channel picker sheet. Logs only 'initiated' (cannot confirm delivery). No tests. Tests: None.",
+      "external": [
+        "url_launcher 6.3.2"
+      ],
+      "interface": "CommunicationService(repo).getAvailableChannels(Contact), communicate(Contact, CommChannel, {message}).",
+      "parameterize": "Channel registry (id, label, icon, builder, requires) and templated message variables ({first_name}); optional real provider adapters (Twilio, WhatsApp Business) behind the same interface. GOTCHAS: AndroidManifest has no <queries> entries for tel/sms/mailto/https (needed for canLaunchUrl on Android 11+); Telegram fallback t.me/<phone> is unreliable; socials JSON is read from a column the update payload never syncs."
+    },
+    {
+      "id": "flutter-shell-router-riverpod-wiring",
+      "name": "Flutter app shell: Riverpod providers, GoRouter ShellRoute, bottom-nav shell",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "lib/main.dart",
+        "lib/app/router.dart",
+        "lib/app/app_shell.dart",
+        "lib/app/providers.dart",
+        "lib/core/providers/providers.dart"
+      ],
+      "summary": "main(): ensureInitialized, build and init ApiClient, ProviderScope override. Root ConsumerStatefulWidget initialises auth, queue, connectivity and last-sync. MaterialApp.router with light/dark themes, ThemeMode and accent providers, root ScaffoldMessenger key. GoRouter: /splash, /onboarding, ShellRoute (5 tabs: /home, /contacts, /scan, /lists, /settings) with nested /contacts/new, /contacts/:id, /contacts/:id/edit, /lists/:id; root-navigator overlays /search and /analytics. StreamProvider over Drift plus derived Provider/Provider.family.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "This is the running app skeleton; analyzer dumps show recurring infos and warnings plus transient compile errors that were later fixed. No widget tests. Tests: None.",
+      "external": [
+        "flutter_riverpod 2.6.1",
+        "go_router 14.8.1"
+      ],
+      "interface": "appRouter (GoRouter), AppShell(child), providers (apiClientProvider, authServiceProvider, syncQueueProvider, databaseProvider, contactsStreamProvider, ...).",
+      "parameterize": "Route table and tab list from config; auth/onboarding redirect; persisted theme/accent via SharedPreferences. GOTCHAS: databaseProvider and contactsStreamProvider are defined twice (lib/app/providers.dart and lib/core/providers/providers.dart); splash always goes to /home and onboarding is never reached; no route guards; theme/accent/profile StateProviders are not persisted; Navigator.push MaterialPageRoute is mixed with GoRouter; setState used widely despite the 'no setState' invariant."
+    },
+    {
+      "id": "flutter-android-ios-build-baseline",
+      "name": "Flutter Android/iOS build baseline (toolchain pins, R8 rules, permissions)",
+      "category": "devops-deploy",
+      "paths": [
+        "android/app/build.gradle",
+        "android/build.gradle",
+        "android/settings.gradle",
+        "android/gradle.properties",
+        "android/gradle/wrapper/gradle-wrapper.properties",
+        "android/app/proguard-rules.pro",
+        "android/app/src/main/AndroidManifest.xml",
+        "ios/Runner/Info.plist",
+        "pubspec.yaml",
+        "analysis_options.yaml",
+        "findings.md"
+      ],
+      "summary": "Known-good pins: AGP 8.9.1, Gradle 8.11.1, Kotlin plugin 2.1.0, Java 17, compileSdk/targetSdk 36, minSdk 24, Flutter >=3.38.4 / Dart >=3.10.3 (lockfile). Release has minifyEnabled true with a long ProGuard keep list (Flutter, ML Kit, CameraX, zxing, flutter_contacts, Kotlin, ContentProvider subclasses, Google auth, Play Core dontwarn). Permissions CAMERA, READ/WRITE_EXTERNAL_STORAGE, READ/WRITE_CONTACTS, INTERNET. iOS usage strings for camera, photo library, contacts.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "build_log.txt (flutter build apk --release --verbose, Windows, Android Studio JBR) ends with exit code 1 from a Dart 'Not a constant expression' error (Theme.of(context) inside a const decoration at dashboard_screen.dart:783, since fixed); earlier debug attempts failed on the csv API change. The committed android/app/.cxx/release tree shows the native configure step ran, but no log records a finished APK. findings.md records the AGP/JDK/SDK requirement. No CI. Tests: None (ios/RunnerTests has an empty testExample).",
+      "external": [
+        "Android Gradle Plugin 8.9.1",
+        "JDK 17",
+        "flutter_lints ^5.0.0"
+      ],
+      "interface": "Gradle files, proguard-rules.pro, manifests.",
+      "parameterize": "applicationId, app label, permissions list from the module manifest; signing config from env; --dart-define for secrets. GOTCHAS: release is signed with the debug key (TODO in file); android.newDsl=false and enableJetifier=true are legacy flags; READ/WRITE_EXTERNAL_STORAGE are obsolete on API 33+; android/app/.cxx is committed (282 files) because .gitignore only covers android/.cxx; docs say Gradle 8.10, wrapper says 8.11.1."
+    },
+    {
+      "id": "nextjs16-backend-scaffold",
+      "name": "Next.js 16 App Router backend-for-mobile scaffold",
+      "category": "devops-deploy",
+      "paths": [
+        "backend/package.json",
+        "backend/tsconfig.json",
+        "backend/eslint.config.mjs",
+        "backend/next.config.ts",
+        "backend/.gitignore",
+        "backend/src/app/layout.tsx",
+        "backend/src/app/page.tsx"
+      ],
+      "summary": "create-next-app 16.1.6 with React 19.2.3 and TypeScript 5, '@/*' path alias, ESLint 9 flat config (next core-web-vitals + typescript), .env* ignored, generated Prisma client ignored, postinstall 'prisma generate'. API lives under src/app/api/**/route.ts.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Boilerplate home page and 'Create Next App' metadata untouched. No vercel.json, no health route, no middleware/CORS, no cron config, no tests. Declared but unused deps: bcryptjs, jsonwebtoken, uuid, @neondatabase/serverless, @google-cloud/local-auth, googleapis. Tests: None.",
+      "external": [
+        "next 16.1.6",
+        "react 19.2.3",
+        "typescript 5.9.3",
+        "eslint 9.39.3"
+      ],
+      "interface": "npm scripts dev/build/start/lint.",
+      "parameterize": "Replace with the Foundry backend template (health route, structured logger, env validation, middleware with auth and rate limit, vercel.json crons)."
+    },
+    {
+      "id": "derived-stats-riverpod-providers",
+      "name": "Derived dashboard statistics providers",
+      "category": "analytics-reporting",
+      "paths": [
+        "lib/core/providers/providers.dart (pipelineStatsProvider, averageHealthProvider, trueFansCountProvider, todayEventsProvider, aiSuggestionsProvider, smartListMemberCountProvider)",
+        "lib/features/analytics/presentation/analytics_screen.dart",
+        "lib/features/dashboard/presentation/dashboard_screen.dart"
+      ],
+      "summary": "Derived AsyncValue providers over the single contacts stream: counts per fan stage, average health, tier-1 count, built-in smart-list counts, today's special days (month/day match over JSON specialDays) and outreach suggestions; fl_chart screens render them.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Drives the dashboard and analytics tabs. Computed in Dart over the full list on each stream emission. No tests. Tests: None.",
+      "external": [
+        "fl_chart 0.70.2",
+        "flutter_riverpod 2.6.1"
+      ],
+      "interface": "Providers returning AsyncValue<int|Map<String,int>|List<Contact>|List<Map>>.",
+      "parameterize": "Server-side aggregate endpoints for larger data; configurable stage list. GOTCHAS: today's events ignore time zones and Feb 29; JSON parse errors are swallowed; suggestions depend on lastInteraction that is never set."
+    }
+  ],
+  "lessons": [
+    "ANDROID TOOLCHAIN (findings.md): modern Flutter plugins (camera, google_mlkit_text_recognition) require AGP >= 8.6.0 and Android SDK 35/36; Java 17 is mandatory for AGP 8.x. Final pins: AGP 8.9.1, Kotlin 2.1.0, compileSdk/targetSdk 36, minSdk 24. Docs say Gradle 8.10 but gradle-wrapper.properties says 8.11.1.",
+    "WINDOWS LOG ENCODING (findings.md): PowerShell '>' redirection writes UTF-16LE; read logs with Get-Content -Encoding unicode. Evidence: about 20 UTF-16 analyzer/build dumps (build_log.txt is 2.67 MB) were committed and are unreadable on Linux. Redirect with Out-File -Encoding utf8 or never commit logs.",
+    "CSV PACKAGE API BREAK (build_error_final*.txt): with csv ^7, ListToCsvConverter no longer exists ('Not a constant expression', then 'method not defined'); use const CsvEncoder().convert(rows) and const CsvDecoder().convert(text).",
+    "SHARE_PLUS 12 (analyzer dumps): Share.share is deprecated; use SharePlus.instance.share(ShareParams(text:, title:)).",
+    "R8/PROGUARD (proguard-rules.pro): with minifyEnabled true the release build needs explicit keep rules for ML Kit, CameraX, zxing (mobile_scanner), flutter_contacts native code (co.quis.flutter_contacts), Kotlin stdlib, ContentProvider subclasses and Google auth classes, plus dontwarn entries for Play Core deferred-component classes.",
+    "GOOGLE SIGN-IN v7 (auth_service.dart): API is GoogleSignIn.instance.initialize(clientId) then authenticate(scopeHint) and authorizationClient.authorizeScopes for the access token; sign-in throws when the Android SHA-1 is not registered ('Fallback for missing SHA1 or local builds'). The author masked this with a mock token instead of registering the SHA-1.",
+    "GOOGLE OAUTH SETUP (google_oauth_verification_sop.md + auth.ts): register redirect http://localhost:3000/api/auth/callback/google; enable People API with contacts and contacts.readonly; request access_type=offline and prompt=consent or no refresh token is returned.",
+    "CONST AND THEME (build_log.txt): replacing a hard-coded colour with Theme.of(context).colorScheme.primary inside a const widget or const BoxDecoration breaks the release build with 'Not a constant expression' (dashboard_screen.dart:783, since fixed); drop const from every enclosing constructor when making colours theme-aware.",
+    "NEON (db_verification_sop.md): connection string needs sslmode=require.",
+    "NOTION LIMITS (sync_engine_logic.md + notion route): Notion allows about 3 requests/second, so writes sleep 350 ms and batches are capped at 100; the SOP says use a BullMQ-style worker. An integration sees nothing until pages are explicitly shared with it (list_notion_pages.py message).",
+    "PRISMA 7 (code evidence): requires a driver adapter (@prisma/adapter-pg), a prisma.config.ts supplying datasource.url, generator 'prisma-client' with an explicit output (here src/generated/prisma, gitignored) and a postinstall 'prisma generate' so Vercel/CI builds work.",
+    "NEXT 16 (code evidence): route handler params is a Promise (params: Promise<{id:string}>; await params).",
+    "ANDROID EMULATOR (api_client.dart): the host machine is reachable at 10.0.2.2, so the HTTPS-only base-URL guard whitelists localhost and 10.0.2.2.",
+    "DEVICE CONTACTS (device_contacts_service.dart comments): some Android devices need the contacts permission requested twice; fetching with properties can throw, so fall back to a bare fetch then per-contact getContact; truncate names to the Drift 100-char limit.",
+    "GEMINI OUTPUT (ocr_service.dart, enrich route): the model wraps JSON in markdown fences even when told not to; strip ```json fences or regex-extract the first {...} before parsing, and always have a non-AI fallback.",
+    "UX FEEDBACK 2026-03-03 (findings.md): accent colour must come from Theme.of(context).colorScheme.primary not a hard-coded constant; glass cards must be theme-aware for light mode contrast; Google account status must reflect real auth state; remove redundant FAB and put Add Contact in the AppBar; explain 'Cloud Sync' in an info dialog.",
+    "PROCESS: the self-annealing rule (write learnings back into architecture/*.md) was not followed after implementation; the SOPs still describe Gemini 1.5 Pro and a BullMQ/FCM design that the code does not have, and progress.md was truncated with a literal '[rest of log]'.",
+    "DEFECT (fake success): ApiClient.onError resolves synthetic 200 responses for /auth/accounts, /enrich, /sync/google, /auth/link and /notion on ANY error, so the UI shows 'Synced 105 contacts' or fake talking points with no backend; never build fallbacks that fabricate success.",
+    "DEFECT (auth bypass): AuthService.signIn() returns true after storing 'mock_android_token' on any exception, desktop stores 'mock_desktop_token', and isSignedIn is 'token != null'; the settings import button also sets isAuthenticated=true unconditionally.",
+    "DEFECT (id mismatch): local ids are DateTime.now().millisecondsSinceEpoch strings (uuid dependency unused) and POST /api/contacts ignores client ids, so queued update/delete for a local id gets 404 and SyncQueue drops it as a client error; batch AI enrichment sends local ids that the server reports not_found while the UI says 'Enriched N contacts'. Generate UUIDs client-side and accept them server-side or keep an id map.",
+    "DEFECT (queue never flushes while online): SyncQueue.flush() is only called from ConnectivityMonitor on an offline-to-online edge; enqueue() does not trigger it and startup does not flush. isOnlineProvider, pendingSyncCountProvider and lastSyncTimeProvider are written once at startup, so the 'back online/offline' snackbars never fire later.",
+    "DEFECT (409 never resolves): the client sends its own pre-edit local updatedAt as lastUpdatedAt, producing false conflicts after any server write; SyncQueue keeps 409 operations forever and no UI resolves them.",
+    "DEFECT (lists route): /api/lists handlers call getAuthUser() without the request, so Bearer-token mobile callers always receive 401; lists, list members and interactions are never enqueued for sync.",
+    "DEFECT (Google sync): requestSyncToken=true is never sent so nextSyncToken is likely never returned; deletions ignored; the stored access token (about 1 hour) is never refreshed server-side; syncSources/connectedPlatforms use {push:'google'} which appends a duplicate on every run; direction 'push' is unimplemented; the link flow posts the access token as refresh_token; DELETE /api/auth/accounts/[id] does not exist.",
+    "DEFECT (Notion cursor): sync takes the 100 oldest-updated contacts then sets lastSyncAt=now, permanently skipping any other changed rows and any failed rows; notionToken is stored in a plaintext column although gemini.md says encrypted; no scheduler exists despite the 15-minute rule.",
+    "DEFECT (bearer verification): the Google access token is sent in the URL query string to userinfo on every request with no cache and no audience check, auto-creating a user for any valid Google token; no rate limiting anywhere.",
+    "DEFECT (dedupe): no unique(userId, primaryEmail) so createMany skipDuplicates is a no-op; 'Push Local Contacts to Cloud' duplicates everything on repeat; CSV import and the Google direct sync never dedupe; device import dedupes by exact name only.",
+    "DEFECT (dead scoring): HealthScoreCalculator methods are never called and lastInteraction/interactionCount are never written, so health scores stay at the default 50, 'Not Contacted' smart lists match everyone and the daily outreach suggestions are always empty.",
+    "DEFECT (fake AI content): ContactRepository.enrichContact stores failure strings ('Enrichment failed: ...') as aiTalkingPoints and sets enrichmentStatus='enriched', violating the AI Transparency rule.",
+    "DEFECT (config): default base URL https://api.rolo.app has no /api prefix while routes live under /api/*; Drift upgrades from schema <5 only add contact_lists.rules; duplicate databaseProvider/contactsStreamProvider definitions in lib/app/providers.dart and lib/core/providers/providers.dart; iOS Info.plist has no Google Sign-In URL scheme; release signed with debug key.",
+    "HYGIENE: 282 android/app/.cxx files committed (gitignore only covers android/.cxx); analyzer/build dumps and diff.txt committed; diff.txt contains the same hard-coded Google API key; notion_pages.txt contains personal page titles; seeded personal strings ('Nikhil Furtado', 'Nikhil', fake recent searches) live in UI code."
+  ],
+  "secrets_found": [
+    {
+      "path": "lib/features/scanner/presentation/ocr_service.dart",
+      "kind": "Google (Gemini) API key hard-coded in static const _geminiApiKey (AIza-prefixed); ships inside the app binary; rotate and move behind a backend proxy"
+    },
+    {
+      "path": "diff.txt",
+      "kind": "Committed git diff dump containing the same Google API key and the Google OAuth client id"
+    },
+    {
+      "path": "lib/core/api/auth_service.dart",
+      "kind": "Google OAuth client id hard-coded in GoogleSignIn.initialize (public identifier, not a secret, but should be a build-time define)"
+    },
+    {
+      "path": "tools/setup_notion_db.py",
+      "kind": "Hard-coded Notion parent page id (workspace identifier, not a credential)"
+    },
+    {
+      "path": "notion_pages.txt",
+      "kind": "PII: titles and ids of the owner's Notion pages, including personal contact names"
+    },
+    {
+      "path": "lib/features/settings/presentation/settings_screen.dart",
+      "kind": "Owner's full name hard-coded as default profile value (PII/brand)"
+    },
+    {
+      "path": "lib/features/dashboard/presentation/dashboard_screen.dart",
+      "kind": "Owner's first name hard-coded in the greeting (PII/brand)"
+    }
+  ],
+  "coverage": "Read fully: gemini.md, findings.md, progress.md, task_plan.md, README.md, PRD-RolodexAI.md, all 6 architecture SOPs, all 5 tools/*.py, every file under backend/src (16 TS/TSX files), backend/prisma schema and both prisma.config.ts, backend package/tsconfig/eslint/next config, lib/main.dart, lib/app/*.dart, lib/core/api/*, lib/core/database/tables.dart and app_database.dart, lib/core/providers/providers.dart, lib/core/services/device_contacts_service.dart, lib/features/contacts/domain/*, lib/features/lists/domain/smart_list_engine.dart, lib/features/communication/domain/communication_service.dart, lib/features/scanner/presentation/ocr_service.dart, android/ and ios/ build and permission configs, pubspec.yaml, pubspec.lock and backend/package-lock.json (versions only). Read in part: settings_screen.dart (account, cloud sync, data actions, backend URL dialog), connected_accounts_screen.dart, qr_scanner_screen.dart, scan_review_screen.dart, scanner_screen.dart, contact_form_screen.dart (save path), contact_detail_screen.dart (enrich and interaction sheets, AI snapshot), dashboard_screen.dart (sync buttons), search_screen.dart (head), splash_screen.dart. Skipped as visual design (covered by the experience lens): lib/app/theme/*, lib/core/widgets/*, presentation layout code in contact_detail, dashboard, contacts, lists, analytics, onboarding, channel_picker_sheet, list_member_picker_sheet, rule_editor_sheet. Skipped as generated or noise: lib/core/database/app_database.g.dart (3,905 generated lines; only table class names checked), android/app/.cxx (282 build artefacts), ios/Runner/Assets.xcassets (21 icons), ios boilerplate (AppDelegate, storyboards, xcodeproj), android mipmap PNGs, web/ (default Flutter manifest and icons), backend/public svgs and default CSS, root analyzer/build dumps (analyze*.txt, analyzer_output*.txt, build*.txt, build_log.txt 2.67 MB, check_aar_err.txt, current_analysis.txt, final_analysis.txt, lib_analyzer.txt, status.txt, diff.txt 129 KB; only sampled for error messages and scanned for secrets, several are UTF-16). Not present in this repo: CLAUDE.md, AGENTS.md, WORK_LOG.md, TODO.md, PRODUCT.md, DESIGN.md, docs/, test/, .github/, Dockerfile, vercel.json, .env.example. Git history is a shallow clone and was not used."
+}

@@ -1,4 +1,4 @@
-# devops-deploy  (52 modules in 21 repos)
+# devops-deploy  (57 modules in 23 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -146,6 +146,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Service names and ports; add watchPatterns to the committed config; pin base image digests; non-root user; .dockerignore.
 - evidence: Live Railway deployment verified per docs/prd-traceability.md; deploy doc lessons
 
+## web-dashboard / health-shutdown-ops-telemetry  [platform]  reuse=5 maturity=4 coupling=medium effort=S
+- name: Health check, graceful shutdown and operations counters
+- paths: server.js
+- summary: /health verifies store writability and scheduler armed and returns 503 when degraded (detail only for signed-in sessions), GET /api/operations exposes admin-only counters, boot order is store, auth, token, session reaper, listen, scheduler, bot, and SIGTERM/SIGINT flush the store with a forced exit after SHUTDOWN_GRACE_MS.
+- interface: GET /health, GET /api/operations, main(), shutdown handler
+- external: SHUTDOWN_GRACE_MS, PORT
+- parameterise: Add checks for the new app's dependencies.
+- evidence: Docker HEALTHCHECK and railway.json healthcheck use /health.
+
+## web-dashboard / ci-lint-gitleaks-workflow  [platform]  reuse=5 maturity=4 coupling=low effort=S
+- name: CI: check, lint, UI test and gitleaks
+- paths: .github/workflows/ci.yml, eslint.config.js
+- summary: GitHub Actions jobs check (Node 22.12.x and 22.x matrix, npm run check plus node --check dashboard/*.js), lint (eslint --max-warnings 0), ui (Playwright chromium) and secrets (gitleaks-action v2 with full history); flat ESLint config with require-atomic-updates, no-return-await and no-async-promise-executor.
+- interface: Workflow file and eslint.config.js
+- external: gitleaks/gitleaks-action@v2, playwright 1.64.1, eslint 9.39.5
+- parameterise: Script names and globals.
+- evidence: Present in repo; no run history visible in the shallow clone.
+
 ## web-design / vercel-static-deploy-config  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: Vercel static deploy config pattern
 - paths: websites/mysore-yoga/vercel.json, vercel.json, websites/HOR/vercel.json
@@ -235,6 +253,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: GitHub Actions, pnpm, turbo, cdxgen
 - parameterise: Job list and Node and Python versions; add real lint and format; web lint and test are echo stubs today.
 - evidence: runs on every push
+
+## web-dashboard / container-deploy-docker-railway  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Docker, Railway and compose deployment recipe
+- paths: Dockerfile, docker-entrypoint.sh, railway.json, docker-compose.monitor.yml, .dockerignore, .env.example
+- summary: node:22-alpine image with chromium, ssh client and su-exec, npm ci --omit=dev, an entrypoint that chowns the mounted volume then drops to the node user (honours RAILWAY_VOLUME_MOUNT_PATH), HEALTHCHECK on /health, railway.json with restart ON_FAILURE x5, compose with a named volume and required secrets, and an env example with placeholders only.
+- interface: Dockerfile, docker-entrypoint.sh, railway.json, docker-compose.monitor.yml
+- external: PORT, DATA_DIR, RAILWAY_VOLUME_MOUNT_PATH, PUPPETEER_EXECUTABLE_PATH, DASHBOARD_SECRET, DASHBOARD_PASSWORD_HASH, TRUST_PROXY
+- parameterise: Drop apk packages the app does not need (chromium, sshpass); the volume at /app/data is mandatory.
+- evidence: MONITORING.md states the Dockerfile and entrypoint were never build-tested by the author, so treat as unverified.
 
 ## assetbot / systemd-service-and-timer-units  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: systemd service, oneshot job and timer unit set with restart script
@@ -334,6 +361,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Railway, env:PORT, env:DASHBOARD_PASSWORD, env:SESSION_SECRET, env:CITY_OS_ROOT (set by start-server)
 - parameterise: Separate DATA_DIR (volume) from code; boot preflight; cheap health that does not scan data; add a Dockerfile.
 - evidence: Production Railway URLs recorded in cities/_network/network.json (dashboardUrl, siteUrl); step-by-step in DEPLOYMENT.md section 4. Tests: none
+
+## rolo / flutter-android-ios-build-baseline  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Flutter Android/iOS build baseline (toolchain pins, R8 rules, permissions)
+- paths: android/app/build.gradle, android/build.gradle, android/settings.gradle, android/gradle.properties, android/gradle/wrapper/gradle-wrapper.properties, android/app/proguard-rules.pro, android/app/src/main/AndroidManifest.xml, ios/Runner/Info.plist, pubspec.yaml, analysis_options.yaml, findings.md
+- summary: Known-good pins: AGP 8.9.1, Gradle 8.11.1, Kotlin plugin 2.1.0, Java 17, compileSdk/targetSdk 36, minSdk 24, Flutter >=3.38.4 / Dart >=3.10.3 (lockfile). Release has minifyEnabled true with a long ProGuard keep list (Flutter, ML Kit, CameraX, zxing, flutter_contacts, Kotlin, ContentProvider subclasses, Google auth, Play Core dontwarn). Permissions CAMERA, READ/WRITE_EXTERNAL_STORAGE, READ/WRITE_CONTACTS, INTERNET. iOS usage strings for camera, photo library, contacts.
+- interface: Gradle files, proguard-rules.pro, manifests.
+- external: Android Gradle Plugin 8.9.1, JDK 17, flutter_lints ^5.0.0
+- parameterise: applicationId, app label, permissions list from the module manifest; signing config from env; --dart-define for secrets. GOTCHAS: release is signed with the debug key (TODO in file); android.newDsl=false and enableJetifier=true are legacy flags; READ/WRITE_EXTERNAL_STORAGE are obsolete on API 33+; android/app/.cxx is committed (282 files) because .gitignore only covers android/.cxx; docs say Grad…
+- evidence: build_log.txt (flutter build apk --release --verbose, Windows, Android Studio JBR) ends with exit code 1 from a Dart 'Not a constant expression' error (Theme.of(context) inside a const decoration at dashboard_screen.dart:783, since fixed); earlier debug attempts failed on the csv API change. The co…
 
 ## web-design / railway-docker-node-python-deploy  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Railway Docker image for Node plus Python tools
@@ -469,3 +505,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Railway GraphQL API, env (should be): RAILWAY_TOKEN, RAILWAY_PROJECT_ID
 - parameterise: Token/project/repo from env or CLI; dry-run; variable allow-list; main guard.
 - evidence: No evidence of a successful run; no tests.
+
+## rolo / nextjs16-backend-scaffold  [platform]  reuse=2 maturity=1 coupling=low effort=S
+- name: Next.js 16 App Router backend-for-mobile scaffold
+- paths: backend/package.json, backend/tsconfig.json, backend/eslint.config.mjs, backend/next.config.ts, backend/.gitignore, backend/src/app/layout.tsx, backend/src/app/page.tsx
+- summary: create-next-app 16.1.6 with React 19.2.3 and TypeScript 5, '@/*' path alias, ESLint 9 flat config (next core-web-vitals + typescript), .env* ignored, generated Prisma client ignored, postinstall 'prisma generate'. API lives under src/app/api/**/route.ts.
+- interface: npm scripts dev/build/start/lint.
+- external: next 16.1.6, react 19.2.3, typescript 5.9.3, eslint 9.39.3
+- parameterise: Replace with the Foundry backend template (health route, structured logger, env validation, middleware with auth and rate limit, vercel.json crons).
+- evidence: Boilerplate home page and 'Create Next App' metadata untouched. No vercel.json, no health route, no middleware/CORS, no cron config, no tests. Declared but unused deps: bcryptjs, jsonwebtoken, uuid, @neondatabase/serverless, @google-cloud/local-auth, googleapis. Tests: None.

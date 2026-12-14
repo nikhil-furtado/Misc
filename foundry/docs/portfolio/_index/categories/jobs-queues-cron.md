@@ -1,4 +1,4 @@
-# jobs-queues-cron  (39 modules in 19 repos)
+# jobs-queues-cron  (40 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -19,6 +19,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: bullmq ^5.81.5, ioredis 5.11.1, Redis 7, tsx
 - parameterise: Job names, queue concurrency map, schedule table and timezone, backoff constants, prefix env name.
 - evidence: apps/worker/test/worker.test.ts and payouts-jobs.test.ts run against a real Redis with an isolated queue prefix; docs/modules/worker.md
+
+## web-dashboard / scheduler-catchup-and-job-runner  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Scheduler with boot catch-up, time-of-day jobs and overlap guard
+- paths: src/scheduler.js, src/util.js, src/runner.js
+- summary: Interval jobs recorded in state.last_run so overdue jobs run on boot (staggered 5s + index*20s, jitter 0.85-1.15), zone-aware time-of-day jobs with exactly-once catch-up (digest Monday 09:00 agency time), reconfigure on settings save guarded by a generation counter, runner.once overlap prevention, bounded mapWithConcurrency that never rejects, withTimeout and zoned date math.
+- interface: scheduler: start, stop, reconfigure, describe, buildJobs, planAtJob, DEFAULTS; util: withTimeout, mapWithConcurrency, zonedInstant, previousOccurrence, nextOccurrence, wallClock, httpGet; runner: once and runTask (extract only these)
+- external: UPTIME_*, AUDIT_*, DOMAIN_INTERVAL_HOURS, VITALS_*, SERVER_*, SEO_*, SITE_CRAWL_*, UPTIME_CONCURRENCY, AUDIT_CONCURRENCY, VITALS_CONCURRENCY, SEO_RANK_CONCURRENCY
+- parameterise: buildJobs table and job names are domain; lift the arming, catch-up and generation logic. runner.js is 2,668 lines of domain tasks, only once/runTask belong here.
+- evidence: About 12 smoke titles on scheduler, catch-up and overdue. Weekly jobs that never ran under daily restarts is the documented origin.
 
 ## cohost / cron-endpoint-guard  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: Shared-secret guard for cron-triggered HTTP jobs

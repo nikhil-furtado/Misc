@@ -1,4 +1,4 @@
-# ui-component  (273 modules in 19 repos)
+# ui-component  (302 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -677,6 +677,60 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Palette from tokens; honorific list by locale; grapheme-aware initials (current \p{L} strip removes Indic vowel signs); optional image prop.
 - evidence: Imported in 6 files; product rule documented (no fake faces for minors).
 
+## web-dashboard / button-system  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Button system with distinct busy state
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: .btn, .btn-primary (gradient), .btn-ghost, .btn-sm, .btn-danger, :active translateY(1px), disabled primary loses its fill, and busy(button, label) sets data-busy with a spinner that is styled separately from :disabled.
+- interface: class .btn[.btn-primary/.btn-ghost/.btn-sm/.btn-danger], [data-busy=true], busy(button, label)
+- external: 
+- parameterise: Replace the white inset highlight (rgba(255,255,255,.5)) with a token, add icon-only and loading-label variants.
+- evidence: Used in every view; coarse-pointer 44px targets applied via padding plus negative margin.
+
+## web-dashboard / status-chip-and-quiet-ok  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Status chips with icon + label and a quiet healthy state
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: .chip with data-tone good/warning/serious/critical/neutral, always an icon plus a word; chip(tone, label, title) helper; .state-ok (5px dot plus word) so healthy rows stay quiet; scoreTone thresholds (>=85 good, >=60 warning, else critical); .tag, .pill-muted, .host-chip, .platform-chip.
+- interface: chip(tone, label, title), <span class='chip' data-tone='...'>, .state-ok
+- external: 
+- parameterise: Add the missing pending tone, make tone names configurable, document the never-colour-alone rule.
+- evidence: Design decision recorded in CSS comments (green pills on every row drowned real faults). Known defect: .chip[data-tone='pending'] has no rule although chip('pending', ...) is called at app.js 2100 and 3013.
+
+## web-dashboard / segmented-filter-and-subtabs  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Segmented controls, labelled filter bars and underline sub-tabs
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: .seg segmented control with aria-pressed, .filter-bar/.filter-group/.filter-legend, .subtabs/.subtab with role=tablist and arrow/Home/End keyboard handling (app.js ~16437), .drawer-nav tab strip.
+- interface: [aria-pressed], [role=tablist]/[role=tab], keyboard handler on tablists
+- external: 
+- parameterise: Add overflow-scroll for long tab lists (the drawer's twelve-plus tabs wrap today).
+- evidence: Used in Settings, Analytics, Action Center filtering and the drawer.
+
+## web-dashboard / modal-dialog-focus-trap  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Promise-based modal system with stacking focus traps and destructive confirm
+- paths: dashboard/app.js, dashboard/styles.css
+- summary: trapFocus(container, {initial, returnTo}) keeps a stack so only the top trap handles Tab and restores focus on release; setModalOpen(id, open) wraps static modals; dialog({title, body, confirmLabel, tone, choices, initial}), promptDialog and confirmDestructive({title, lead, items, confirmLabel, note}) return Promises, list affected items (first 12 then '...and N more'), and cooperate with a layer list so Escape closes one layer at a time.
+- interface: dialog(opts) -> Promise, promptDialog(opts) -> Promise<string/null>, confirmDestructive(opts) -> Promise<boolean>, setModalOpen(id, open, opts), trapFocus(container, opts) -> release()
+- external: 
+- parameterise: Isolate focusTraps, modalReleases and openDialogs from app.js globals into one module, add a native <dialog> option, add size variants.
+- evidence: app.js lines 700-1050; replaces window.confirm/prompt everywhere; the code comments record bugs fixed (focus returning to a hidden node, dialogs invisible to the global Escape handler).
+
+## web-dashboard / toast-and-undo  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Toast notifications with undo action
+- paths: dashboard/app.js, dashboard/styles.css
+- summary: toast(message, tone, {ms}) with 4s default and 7s for errors, actionToast(message, label, onAction, {tone, ms=12000}) for undo, bottom-right stack (max 400px) in a role=status aria-live=polite container, 200ms slide-in.
+- interface: toast(message, tone, {ms}), actionToast(message, actionLabel, onAction, opts)
+- external: 
+- parameterise: Add dismiss-all, queue limit and pause-on-hover.
+- evidence: app.js 570-640; used for every mutation result.
+
+## web-dashboard / empty-skeleton-banner-states  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: Honest empty, loading, error, offline and signed-out states
+- paths: dashboard/styles.css, dashboard/index.html, dashboard/app.js
+- summary: .empty (icon, h3, p), .note (dashed inline empty), .skeleton shimmer, .banner (connection/freshness via #connectionBanner), unconfirmed tags, partial-period chart tails, and a signed-out veil triggered by a 401 in api() which calls leaveForSignIn() with ?reason=ended and a plain sentence.
+- interface: .empty, .note, .skeleton, .banner, api(path, options)
+- external: 
+- parameterise: Template the copy (what is missing, why, next step) and give each state an ARIA live-region policy.
+- evidence: api() ~537, leaveForSignIn ~524; copy examples such as 'Could not load the fleet' plus reason and 'Try again', 'Not enough history yet. This chart fills in as checks accumulate.'
+
 ## web-design / button-badge-pill-set  [experience]  reuse=5 maturity=4 coupling=low effort=S
 - name: Button, badge and filter pill set
 - paths: websites/prettyumakeovers/assets/css/style.css, websites/mysore-yoga/styles.css, websites/brev-theme/src/input.css, websites/HOR/assets/theme.css, index.html
@@ -992,6 +1046,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Take endpoint and icon as props.
 - evidence: Heart on every card.
 
+## web-dashboard / icon-system-phosphor  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Inline Phosphor icon registry with size-dependent weight
+- paths: dashboard/app.js, dashboard/index.html, dashboard/login.html, dashboard/fonts/NOTICE.txt, src/portfolioPage.js
+- summary: PH_BOLD and PH_REGULAR path-data maps and icon(name, size, attrs, weight) that throws on an unknown name and uses bold at 16px and below; an ICON map of preset status glyphs. No icon font, no request, CSP-friendly.
+- interface: icon(name, size = 14, attrs = '', weight), ICON.<tone>
+- external: Phosphor Icons (MIT)
+- parameterise: Generate a single sprite or ESM map from the Phosphor package, drop the four copies, add an icon-only button helper that requires an accessible name.
+- evidence: Used by every view; Phosphor MIT notice kept in dashboard/fonts/NOTICE.txt. Path data is duplicated in four files.
+
+## web-dashboard / stat-tile-countup  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Stat tiles with filter behaviour and count-up
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: .tile grid (auto-fit minmax(170px,1fr)) with a 30px tone-coloured value, [data-filter] clickable tiles with aria-pressed, a changed-value pulse ring and a 480ms countTo animation; the headline tile states the exception (Site offline) or All sites up rather than a ratio.
+- interface: .tile[data-tone][data-filter][aria-pressed], .tile-value, countTo(el, from, to)
+- external: 
+- parameterise: Pull the tone-to-copy mapping out of the monitoring domain; accept a value, label, tone and optional filter key.
+- evidence: styles.css ~731, app.js renderIssueTiles ~1817 and countTo ~164.
+
+## web-dashboard / command-palette  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Command palette with fuzzy scoring
+- paths: dashboard/styles.css, dashboard/app.js, dashboard/index.html
+- summary: Ctrl/Cmd+K palette (min(560px,100%), 12vh from top) with paletteScore fuzzy matcher, severity-ranked site results, arrow/Home/End/Enter navigation that wraps, data-active row, footer key hints, role-gated entries.
+- interface: openPalette(), paletteScore(query, item); items assembled from app state
+- external: 
+- parameterise: Replace direct state access with a provider interface (sections, items, actions) and a result renderer.
+- evidence: app.js paletteScore ~12456, openPalette ~12705; exercised by scripts/ui-test.js.
+
 ## clinicos / stat-kpi-card-and-sparkline  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: KPI stat card with tone map and sparkline
 - paths: frontend/src/pages/Home.jsx, frontend/src/pages/superadmin/SuperAdminDashboard.jsx, frontend/src/pages/IPD.jsx
@@ -1171,6 +1252,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Merge with site primitives into one package; React components with variants; table dense mode; label/aria-support.
 - evidence: Screenshot 05; 205 inline style objects supplement it.
+
+## rolo / section-header-label  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Uppercase section eyebrow header
+- paths: lib/app/theme/app_typography.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/search/presentation/search_screen.dart
+- summary: The eyebrow label pattern (Inter 11, w600, letter-spacing 1.2, ALL CAPS, textTertiary) used 17 times; implemented as a public SectionHeader, a private duplicate and raw Text styles.
+- interface: SectionHeader({title}); AppTypography.sectionHeader
+- external: 
+- parameterise: One SectionHeader widget with optional trailing action and Semantics(header: true); fix tertiary-text contrast; sentence-case alternative for localisation.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / settings-row-kit  [experience]  reuse=5 maturity=3 coupling=low effort=S
+- name: Settings / list row family
+- paths: lib/features/settings/presentation/settings_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Row primitives for grouped settings and detail lists inside a GlassCard: icon tile + title + subtitle + caret (_DataActionRow), title/subtitle + Switch (_ToggleRow), provider row with status dot + Connect button/Active text (_AccountRow), icon + label + value ListTile (_InfoRow), accent dot picker (_ColorDot).
+- interface: _DataActionRow({icon,title,subtitle,onTap}); _ToggleRow({title,subtitle,value,onChanged}); _AccountRow({icon,name,status,isConnected,onConnect}); _InfoRow({icon,label,value,onTap}); _ColorDot({color,isActive,onTap})
+- external: phosphor_flutter
+- parameterise: Promote to public SettingsGroup + SettingsTile (leading, title, subtitle, trailing: caret/switch/status/button, destructive tone); 48 dp targets; semantics; dividers from theme.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
 
 ## tcktng / dialog-sheet-pattern  [experience]  reuse=5 maturity=3 coupling=low effort=M
 - name: Bottom-sheet / modal dialog pattern
@@ -1739,6 +1838,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: ANSI colour, copy button, streaming via SSE, aria-live=polite.
 - evidence: Used in 3 screens.
 
+## rolo / glass-card  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: GlassCard
+- paths: lib/core/widgets/glass_card.dart
+- summary: The single card primitive: rounded 16, 1px hairline border, 90% surface fill in dark (surface + outline in light), optional backdrop blur sigma 12, optional onTap. Default padding 16.
+- interface: GlassCard({child, padding, margin, borderRadius, onTap, backgroundColor, borderColor, enableBlur=true, blurSigma, width, height})
+- external: dart:ui
+- parameterise: Default enableBlur to false (list rows pay a BackdropFilter each); add InkWell ripple, focus and Semantics(button) when onTap is set; read colours from a ThemeExtension; add variants (flat, elevated, tinted/accent, outlined).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Used in 10 files (26 call sites). No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / status-badge-pill  [experience]  reuse=4 maturity=3 coupling=low effort=S
+- name: Tinted status badge / pill
+- paths: lib/core/widgets/tier_badge.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/communication/presentation/channel_picker_sheet.dart
+- summary: The tint recipe repeated across TierBadge, _StatusChip and _ChannelChip: pill radius, background colour at 10-15% alpha, border at 30%, label in the full colour, optional compact size.
+- interface: TierBadge({tier, compact}); _StatusChip({label, color}); _ChannelChip({icon, label, color, disabled, onTap})
+- external: 
+- parameterise: Unify into Badge(label, tone: neutral/accent/success/warning/danger/info, size, icon) with contrast-checked foreground per tone (gold/green fail 4.5:1 on light surfaces).
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Three divergent implementations. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / offline-sync-status-ui  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Offline/sync status UI
+- paths: lib/features/settings/presentation/settings_screen.dart, lib/main.dart, lib/core/providers/providers.dart
+- summary: Status card pattern: coloured dot + ONLINE/OFFLINE label, relative 'Last synced: 5m ago' (just now / m / h / d, then d/m/yyyy), amber 'N changes waiting to sync' chip, spinner pill for in-progress sync; backed by isOnline/pendingSyncCount/lastSyncTime providers.
+- interface: isOnlineProvider, pendingSyncCountProvider, lastSyncTimeProvider; _formatTimeAgo(DateTime)
+- external: connectivity_plus, flutter_riverpod
+- parameterise: SyncStatusBadge(state, pending, lastSyncedAt) + global banner variant; locale-aware relative time via intl; tap to retry.
+- evidence: Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No automated tests exist for this unit (repo has no test/ dir).
+
 ## stridez / ui-table-primitive  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Accessible table primitive
 - paths: src/components/ui/table.tsx
@@ -1828,6 +1954,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: react
 - parameterise: Add tables, headings, links with rel=noopener, KaTeX hook; fix paragraph join (lines are joined with an empty string so soft-wrapped lines fuse words).
 - evidence: No unit tests in repo; paragraph.join('') defect read from code.
+
+## web-dashboard / responsive-data-table  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Dense data table with pinned columns, density, column chooser, bulk bar and card collapse
+- paths: dashboard/styles.css, dashboard/app.js
+- summary: Sticky pinned columns (checkbox, domain, actions) with edge scrims, sortable headers with aria-sort, compact/comfortable density via table[data-density], column chooser, grouping, a bulk action bar that becomes sticky-bottom under 900px, and td::before{content:attr(data-label)} collapsing the table to stacked cards under 1024px.
+- interface: table[data-density], th[aria-sort], td[data-label], .bulk-bar, .table-scroll
+- external: 
+- parameterise: Drive columns from a config array, remove id-selector overrides, fix pinned-column width accounting, add keyboard cell navigation.
+- evidence: Used for sites, domains, leads and Google-link tables. Open defect: at 1440px the SEO header and right-most SSL chips are clipped behind the sticky actions column (reproduced in the survey run); table-specific rules are hard-coded by id selector (#sitesTable).
+
+## web-dashboard / issue-triage-card-list  [experience]  reuse=3 maturity=4 coupling=medium effort=M
+- name: Consequence-ranked issue cards with ack/snooze/mute lifecycle
+- paths: dashboard/app.js, dashboard/styles.css
+- summary: issueCard() with a 3px severity rail, grouped collapsible sets (by severity, site or problem), CONSEQUENCE tiers that order by what is at stake, SEVERITY_META copy, per-card and bulk actions (Acknowledge, Snooze 7d, Mute, Reopen, Acknowledge all, Snooze all 7d, Mute all).
+- interface: issueCard(issue, {compact}), state.groupBy, state.collapsed/expanded
+- external: 
+- parameterise: Abstract issue schema (id, severity, title, evidence, fix, actions) and make the consequence ranking a pluggable comparator.
+- evidence: app.js issueCard ~2130, renderIssueTiles ~1817; the Action Center is the default view and was rendered with 24 seeded sites.
 
 ## web-design / lightbox-gallery-with-filter-pills  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Lightbox gallery with filter pills and compare tabs
@@ -1927,6 +2071,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Rebuild on <dialog> or Radix Dialog: focus trap, aria-labelledby, Esc, scroll lock, return focus, size variants, drawer variant for mobile.
 - evidence: Only the search modal handles Escape; the network and shortlist modals show an 'Esc' button but ignore the key; none trap focus or restore it; dashboard modal has no role=dialog.
+
+## rolo / glass-bottom-sheet-kit  [experience]  reuse=5 maturity=2 coupling=low effort=M
+- name: Bottom-sheet scaffold (handle, rounded top, frosted/solid, draggable)
+- paths: lib/features/communication/presentation/channel_picker_sheet.dart, lib/features/lists/presentation/rule_editor_sheet.dart, lib/features/lists/presentation/list_member_picker_sheet.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/dashboard/presentation/dashboard_screen.dart, lib/features/settings/presentation/connected_accounts_screen.dart
+- summary: Seven hand-built modal sheets share one look (top radius 16-24, drag handle 40x4 at 30% tertiary, 20-24 padding, title + action row, optional frosted blur or DraggableScrollableSheet 0.4-0.9) but each re-draws the container. Unifying them is the highest-leverage cleanup.
+- interface: showModalBottomSheet wrappers: ChannelPickerSheet.show, RuleEditorSheet.show, ListMemberPickerSheet.show, InteractionLogDialog, _showMoreActions, _NotificationsSheet, _AddAccountSheet
+- external: 
+- parameterise: AppSheet.show(context, title, trailing, child, size: auto/half/full, frosted) handling handle, safe area, keyboard inset, scroll controller, dismiss rules; use theme bottomSheetTheme for radius and colour.
+- evidence: Used in 7 flows. No automated tests exist for this unit (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).
+
+## rolo / empty-state  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Empty state block
+- paths: lib/features/contacts/presentation/contacts_screen.dart, lib/features/lists/presentation/lists_screen.dart, lib/features/search/presentation/search_screen.dart, lib/features/lists/presentation/list_detail_screen.dart
+- summary: Centred 48 px tertiary icon + titleMedium + bodySmall hint, repeated four times (one omits the icon). Copy pattern: 'No X found' + a next-action hint.
+- interface: (none; inline)
+- external: phosphor_flutter
+- parameterise: EmptyState(icon, title, message, action) with optional illustration; also LoadingState (skeleton) and ErrorState(retry) siblings.
+- evidence: 4 copies. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / snackbar-feedback-system  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Global toast and connectivity feedback
+- paths: lib/main.dart, lib/app/theme/app_theme.dart
+- summary: Root ScaffoldMessengerKey plus a Riverpod listener that shows floating snackbars when connectivity flips (offline amber 'You are offline. Changes saved locally.'; online green 'Back online! Syncing N changes...'). Theme sets floating, radius 12, surfaceVariant background. 97 call sites elsewhere build ad-hoc snackbars with emoji prefixes.
+- interface: rootScaffoldMessengerKey; ref.listen<bool>(isOnlineProvider)
+- external: flutter_riverpod, connectivity_plus ^7.0.0
+- parameterise: Toast service with typed levels (success/info/warning/error), dedupe/replace, optional action, contrast-safe tokens, icon not emoji, Semantics live region; message catalogue for localisation.
+- evidence: Works on device. No automated tests exist for this unit (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).
+
+## rolo / destructive-confirm-dialog  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Destructive confirmation dialog
+- paths: lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/contacts/presentation/contact_form_screen.dart, lib/features/settings/presentation/connected_accounts_screen.dart
+- summary: AlertDialog with Cancel and a red confirm text button for delete contact (twice, with different wording) and disconnect account. No undo, no type-to-confirm for bulk actions.
+- interface: (none; inline showDialog<bool>)
+- external: 
+- parameterise: confirmDestructive(context, title, message, confirmLabel) returning bool, optionally with undo snackbar; consistent copy; focus on Cancel.
+- evidence: 3 copies. No automated tests exist for this unit (repo has no test/ dir).
 
 ## vep / button-kit  [experience]  reuse=5 maturity=2 coupling=low effort=S
 - name: Buttons: LinkButton (gradient, accent) and Button (ink/ghost/danger, busy)
@@ -2117,6 +2297,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Timezone from config, interval tick, cache, locale formatting.
 - evidence: Screenshot 01.
 
+## rolo / score-ring-avatar  [experience]  reuse=3 maturity=3 coupling=low effort=S
+- name: Score ring around avatar
+- paths: lib/core/widgets/health_ring.dart, lib/app/theme/app_colors.dart
+- summary: CustomPainter arc (12 o'clock start, round caps, 2.5 px) coloured by 5 score bands around any child, with optional track. Generalises to progress/health/completion ring.
+- interface: HealthRing({score, child, size=46, strokeWidth=2.5, showBackground=true}); AppColors.healthColor(int)
+- external: 
+- parameterise: Rename to ProgressRing; pass a colour/band resolver instead of hard-wired health bands; add an implicit animation to the sweep and a Semantics label ('Health 72 of 100').
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Repaint guarded by score/stroke. No automated tests exist for this unit (repo has no test/ dir).
+
 ## tcktng / location-scope-picker  [experience]  reuse=3 maturity=3 coupling=medium effort=S
 - name: City / location scope picker
 - paths: src/components/CityPicker.tsx
@@ -2242,6 +2431,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Generic Dialog and Lightbox components with a11y behaviour, image error and loading states, token-based scrim.
 - evidence: Used for receipts. Entirely inline-styled; no Esc, focus trap, role=dialog or focus return; no image error state (server returns an SVG fallback with HTTP 200).
+
+## rolo / segmented-pill-toggle  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Segmented pill toggle
+- paths: lib/features/lists/presentation/lists_screen.dart, lib/features/lists/presentation/rule_editor_sheet.dart
+- summary: Two implementations of a pill segmented control: a full-width 44 px two-tab toggle (My Lists / Smart Lists) and a compact AND/OR toggle.
+- interface: _TabButton({label, isActive, onTap}); _LogicToggle({value, onChanged})
+- external: 
+- parameterise: One SegmentedPill<T>(options, value, onChanged, size); animated thumb; Semantics(selected, role tab/radio); theme-aware colours.
+- evidence: Used on lists and rule editor. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / entity-list-row-card  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Entity list row (avatar ring + title/subtitle + meta + badge)
+- paths: lib/features/contacts/presentation/contacts_screen.dart, lib/features/lists/presentation/list_detail_screen.dart, lib/features/dashboard/presentation/dashboard_screen.dart, lib/features/search/presentation/search_screen.dart
+- summary: Four near-identical glass rows: ringed initials avatar, name, role, optional platform dots, tier badge/caret or 'Reach Out' pill. Lazy lists of these power Contacts, List detail, Search and Dashboard.
+- interface: _ContactRow({id,name,role,healthScore,tier,platforms}); _MemberRow({name,role,health,tier,id}); _SuggestionRow({id,name,reason,healthScore}); search result card
+- external: phosphor_flutter, flutter_animate
+- parameterise: Generic EntityRow(leading, title, subtitle, trailing[], onTap) with slots; non-blurred default; Dismissible/swipe actions; image avatar via cached_network_image fallback to initials.
+- evidence: Used on 4 screens. No automated tests exist for this unit (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.
+
+## rolo / ai-snapshot-card  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: AI-generated content card (labelled, markdown)
+- paths: lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Accent-tinted container (primary 5% fill, 15% border, radius 16) under an 'AI SNAPSHOT' eyebrow with sparkle, rendering Markdown with token-styled paragraph/strong/bullet styles, or an instructive empty prompt. Implements the 'AI Transparency' rule.
+- interface: inline in _InsightsTabContent
+- external: flutter_markdown ^0.7.7+1 (check upstream maintenance status before reuse)
+- parameterise: AiContentCard(markdown, generatedAt, onRegenerate, model label, feedback buttons); stale-badge; copy action; semantic label 'AI generated'.
+- evidence: Used in Insights tab. No automated tests exist for this unit (repo has no test/ dir).
 
 ## tcktng / notification-bell-dropdown  [experience]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Notification bell dropdown
@@ -2378,6 +2594,42 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Rebuild on a disclosure/popover pattern with correct aria and focus handling; data-driven.
 - evidence: aria-expanded is hard-coded false and never updated, role=menu without arrow-key handling, no Escape.
 
+## rolo / gradient-background  [experience]  reuse=3 maturity=2 coupling=low effort=S
+- name: GradientBackground
+- paths: lib/core/widgets/gradient_background.dart
+- summary: Full-screen vertical gradient wrapper (dark: surface to #0D1120; light: white to #F2F4F9) used under every screen, making the scaffold token background mostly invisible.
+- interface: GradientBackground({child})
+- external: 
+- parameterise: Pull gradient stops from tokens; make it optional/page-level via the theme rather than wrapper-per-screen; support accent-tinted halo variant.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / action-channel-picker  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Action/channel chooser sheet
+- paths: lib/features/communication/presentation/channel_picker_sheet.dart, lib/features/communication/domain/communication_service.dart
+- summary: Frosted sheet listing available actions as brand-coloured pill chips (icon + label), with unavailable ones greyed at 35% in a 'Not available' group and an empty-state warning. Channel metadata (label, icon, colour, availability rule) lives in CommunicationService.allChannels.
+- interface: ChannelPickerSheet({contact, commService}).show(); CommunicationService.allChannels / getAvailableChannels(contact)
+- external: phosphor_flutter
+- parameterise: Make it a generic ActionPicker(items[{id,label,icon,color,enabled,reason}]); show why an item is unavailable; Semantics and larger targets.
+- evidence: Used from contact detail. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / scan-frame-overlay  [experience]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Camera scan frame, controls and QR overlay
+- paths: lib/features/scanner/presentation/scanner_screen.dart, lib/features/scanner/presentation/qr_scanner_screen.dart
+- summary: Camera screen UI: 1.6:1 card guide frame with four 30 px accent corner brackets over the preview, gallery / 80 px white shutter / QR controls, processing scrim; QR screen with rounded-corner CustomPainter overlay, torch toggle (warning colour when on) and a result dialog (Scan Again / primary action).
+- interface: ScannerScreen, QrScannerScreen, _ScanOverlayPainter
+- external: camera ^0.11.0+2, mobile_scanner ^7.2.0, image_picker
+- parameterise: Separate pure UI overlay from camera plumbing; aspect ratio and copy as parameters; haptic on detect; permission-denied state.
+- evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / interaction-timeline-tile  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Activity/timeline tile
+- paths: lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Row with an 18 px icon in a surface tile, channel name, ISO date right-aligned and summary, fade+slide entrance; channel to icon mapping (phone, envelope, linkedin, coffee, chat).
+- interface: _InteractionTile({type, date, summary, icon})
+- external: phosphor_flutter, flutter_animate
+- parameterise: TimelineTile with connector line, grouped by day, locale date formatting, expandable body.
+- evidence: Used in Interactions tab. No automated tests exist for this unit (repo has no test/ dir). Dates are raw ISO strings.
+
 ## vep / campus-scene-illustration  [experience]  reuse=2 maturity=3 coupling=high effort=S
 - name: Token-driven inline SVG illustration (campus scene, ruled paper)
 - paths: apps/web/src/components/art.tsx
@@ -2422,6 +2674,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: framer-motion
 - parameterise: Global ToastProvider + useToast() with success/error/info tones, aria-live region, and useConfirm() promise dialog replacing window.confirm.
 - evidence: Grep counts: 146 alert/confirm/prompt, no toast library in package.json.
+
+## rolo / initials-avatar  [experience]  reuse=5 maturity=1 coupling=low effort=S
+- name: Initials avatar helper
+- paths: lib/features/contacts/presentation/contacts_screen.dart, lib/features/dashboard/presentation/dashboard_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart, lib/features/lists/presentation/list_detail_screen.dart, lib/features/search/presentation/search_screen.dart, lib/features/lists/presentation/list_member_picker_sheet.dart
+- summary: Initials-in-circle avatar re-implemented six times (CircleAvatar + name.split(' ').map(w => w[0])), with crash risk on empty names/double spaces and no image support.
+- interface: (none; inline)
+- external: cached_network_image (declared, unused)
+- parameterise: Create Avatar(name, imageUrl, size, ringScore?, tone) with safe initials (Unicode-aware, max 2), deterministic background tint from name hash, image fallback, Semantics label.
+- evidence: Pattern appears in 6 files. No automated tests exist for this unit (repo has no test/ dir). Crash-prone.
 
 ## dd / step-carousel-counter  [experience]  reuse=4 maturity=1 coupling=low effort=M
 - name: Step carousel with n/N counter and arrow buttons (desktop translate, mobile swipe)

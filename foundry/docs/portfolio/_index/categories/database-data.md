@@ -1,4 +1,4 @@
-# database-data  (50 modules in 20 repos)
+# database-data  (57 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -46,6 +46,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: drizzle-orm ^0.45.2, drizzle-kit ^0.31.10, postgres ^3.4.5, @electric-sql/pglite ^0.5.5, env: DATABASE_URL, DATABASE_POOL_MAX, PGLITE_DATA_DIR, PGLITE_IN_MEMORY
 - parameterise: Rename the ledger table __stridez_migrations and the globalThis cache key __stridezDb. Make the migrations folder and journal path an argument. Publish as a package exposing getDb, runMigrations and a test-DB factory. Keep the custom hand-written migration slot (drizzle-kit cannot emit triggers).
 - evidence: tests/db/postgres-driver.test.ts (2 cases) runs the runner against a real server and is skipped unless TEST_POSTGRES_URL is set; CI provides postgres:16. Every other test file migrates a fresh PGlite through tests/helpers/db.ts, so the PGlite path runs constantly. Born from decisions D8, D23 and D2…
+
+## web-dashboard / atomic-json-store-write-queue  [platform]  reuse=5 maturity=5 coupling=high effort=M
+- name: Atomic JSON file store with serialised write queue
+- paths: src/store.js
+- summary: The persistence core inside the 5,476-line store: a single serialised enqueueWrite chain, atomicRewrite (temp file, fsync, rename, fsync parent dir), orphan temp sweep, readJson that quarantines a corrupt file as .corrupt-timestamp with a critical flag that refuses to boot on an empty fleet, debounced state writes, flush() on shutdown, config transactions with versions, read-inside-queue mutators and a __proto__ key guard.
+- interface: enqueueWrite, atomicWrite, atomicRewrite, init, flush, getConfig, saveConfig, replaceConfig, withConfigTransaction, mutateIssues, mutateAlertActions, getCredentials, DATA_DIR
+- external: DATA_DIR, RAILWAY_VOLUME_MOUNT_PATH, STATE_WRITE_DEBOUNCE_MS, STATE_WRITE_MAX_DELAY_MS
+- parameterise: Extract the queue, atomic writer, quarantine reader and flush from the domain record functions; make the file list and critical-file set configurable. Single-process only, no cross-process locking.
+- evidence: About 53 smoke titles mention store, atomic, quarantine or corrupt. Data-loss incidents recorded in MONITORING.md.
 
 ## content-machine / sqlite-data-layer  [platform]  reuse=5 maturity=4 coupling=medium effort=M
 - name: SQLite data layer: additive migrations, per-module tables, settings KV
@@ -218,6 +227,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Generic lock-level table per app; extract withTxRetry and lockRowsSorted helpers from the seating files.
 - evidence: test-checkout-races, test-fulfil-claim-race, test-promo-cap, test-seat-* suites (more: platform.md)
 
+## web-dashboard / backup-restore-with-preview  [platform]  reuse=4 maturity=4 coupling=high effort=L
+- name: Backup and restore with merge/replace preview
+- paths: src/backup.js
+- summary: Format 2 export of config and record files with credentials as ciphertext plus a key fingerprint, planImport that previews merge or replace before applying, size ceilings, no bearer links or tokens in the file, users.json excluded, invoices planned separately and never merged.
+- interface: buildExport, parseBackup, planImport, applyImport, prepareRestore, planInvoices, restoredInvoicesFile, invoicesRestoreStep, mergeRecords, mergeProblem, FORMAT, VERSION, RECORD_FILE_NAMES
+- external: DATA_DIR, DASHBOARD_SECRET (fingerprint compare), POST /api/config/import with a 32mb JSON parser
+- parameterise: RECORD_FILE_NAMES and per-record merge rules; keep the preview-then-apply flow and the never-export-links rule.
+- evidence: About 41 smoke titles mention backup or restore. Body of the file only skimmed by this survey.
+
 ## cc / prisma-postgres-data-layer  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Prisma + Postgres data layer (client singleton, Auth.js tables, seed, SQL export)
 - paths: agencyos/src/lib/db.ts, agencyos/prisma/schema.prisma, agencyos/prisma/seed.ts, agencyos/prisma/setup.sql, agencyos/package.json
@@ -271,6 +289,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env: DATABASE_URL, sqlalchemy, psycopg2-binary
 - parameterise: Settings-driven URL with scheme normalisation; Alembic wiring instead of create_all; pool options; async variant.
 - evidence: Runs locally on SQLite (progress.md); imported by main.py and four tools/ scripts; no tests.
+
+## rolo / prisma7-pg-adapter-neon-setup  [platform]  reuse=5 maturity=3 coupling=low effort=S
+- name: Prisma 7 + pg driver adapter + Neon Postgres wiring
+- paths: backend/src/lib/prisma.ts, backend/prisma.config.ts, backend/prisma/prisma.config.ts, backend/package.json, backend/.gitignore, backend/prisma/schema.prisma (generator and datasource blocks)
+- summary: Prisma 7 layout: generator 'prisma-client' with output ../src/generated/prisma (gitignored, regenerated by postinstall 'prisma generate'), datasource URL supplied through prisma.config.ts (defineConfig, dotenv/config), runtime client built from PrismaPg(new pg.Pool({connectionString})) and cached on globalThis outside production. Postgres on Neon via DATABASE_URL.
+- interface: export const prisma (PrismaClient singleton); prisma.config.ts datasource.url from env.
+- external: prisma 7.4.2, @prisma/client 7.4.2, @prisma/adapter-pg 7.4.2, pg 8.19.0, dotenv 16.6.1 (transitive, undeclared), env: DATABASE_URL
+- parameterise: One prisma.config.ts only (root one has schema+migrations path, nested one is a stub); use Neon pooled URL or @neondatabase/serverless adapter on Vercel; add pool max/idle settings; adopt prisma migrate. GOTCHAS: Neon needs sslmode=require; @neondatabase/serverless is installed but unused.
+- evidence: Schema pushed to Neon and connectivity verified (progress.md Session 7). No prisma/migrations directory (db push workflow). Import path '@/generated/prisma/client' compiles in the logged lint run. Tests: None.
 
 ## clinicos / pg-pool-database-layer  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: pg pool database layer
@@ -326,6 +353,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace the horse-specific field set with a configurable 'identity fields' list, keep the cite-every-write, fill-only, conflict-never-overwrites and private-identifier rules, add a correction/merge workflow.
 - evidence: 17 identity tests including concurrent writes on PostgreSQL; runbook with a review procedure; real import of 328 horses; no correction endpoint yet.
 
+## rolo / drift-sqlite-local-store  [platform]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Drift SQLite local store with reactive queries
+- paths: lib/core/database/tables.dart, lib/core/database/app_database.dart, lib/core/database/app_database.g.dart
+- summary: Drift 2.28 database 'rolo_db.sqlite' in the app documents dir via NativeDatabase.createInBackground. Four tables (Contacts, ContactLists, Interactions, ContactListMembers). schemaVersion 5 with an ALTER TABLE migration for contact_lists.rules. Stream queries (watchAllContacts, watchContactsInList join, watchListMemberCount aggregate). Arrays stored as JSON TEXT (tags, allEmails, allPhones, socials, specialDays).
+- interface: AppDatabase: getAll*/watchAll*, insert/update/delete, member queries; tables.dart table classes with @DataClassName.
+- external: drift 2.28.2, drift_dev 2.28.0, sqlite3_flutter_libs 0.5.41, path_provider, build_runner 2.5.4
+- parameterise: Table definitions generated from the Foundry entity spec; real migration steps per version; FTS5 virtual table for search. GOTCHAS: columns added in earlier schema versions (socials, tags, specialDays, ...) have no from<N upgrade branch; text primary keys from timestamps; no indexes; withLength(max:100) on fullName forces callers to truncate; no foreign-key cascade; search is a linear in-memory c…
+- evidence: Core of the running app: every screen reads through StreamProviders. Generated .g.dart (3,905 lines) is committed. onUpgrade only handles from<5; no migration tests. Tests: None.
+
+## rolo / csv-vcard-import-export  [platform]  reuse=4 maturity=3 coupling=medium effort=S
+- name: CSV/vCard export and CSV import with header synonyms
+- paths: lib/features/contacts/domain/contact_repository.dart (exportContactsToCsv, exportContactsToVCard, importContactsFromCsv, _findCol), lib/features/settings/presentation/settings_screen.dart, lib/features/contacts/presentation/contacts_screen.dart
+- summary: CSV export with 14 columns (name, email, company, title, phone, location, industry, tier, health, fan stage, LinkedIn, tags, notes, last interaction). vCard 3.0 export (FN, N, EMAIL, TEL, ORG, TITLE, ADR, URL;TYPE=LinkedIn, NOTE). CSV import maps headers by synonym lists (name/full name/display name, first/given, last/family/surname, email/e-mail, phone/mobile/cell, company/organization, title/job title/role) and skips rows without a name. Delivered through share_plus and file_picker.
+- interface: ContactRepository: exportContactsToCsv()->String, exportContactsToVCard()->String, importContactsFromCsv(String)->int.
+- external: csv 7.1.0 (CsvEncoder/CsvDecoder), share_plus 12.0.1 (SharePlus.instance.share), file_picker 10.3.10
+- parameterise: Column map per entity; vCard import; streaming export to a file; dedupe strategy option. GOTCHAS: vCard values are not escaped or folded; import does not dedupe or read tags/notes; export shares as text rather than a file (size limits); repeated import duplicates.
+- evidence: Build errors for the csv package API change were fixed (build_error_final*.txt) and the feature ships in settings. No tests or sample files. Tests: None.
+
 ## stridez / cache-memory-ttl  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Read-through cache with TTL registry (memory LRU; Redis seam unimplemented)
 - paths: src/lib/cache.ts
@@ -343,6 +388,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Extract a withRowLock helper; run the concurrency tests against real Postgres in CI.
 - evidence: capacity.test.ts; one exact-count assertion on the partial unique index
+
+## web-dashboard / history-jsonl-day-index  [platform]  reuse=3 maturity=4 coupling=medium effort=M
+- name: Append-only JSONL history with in-memory day index
+- paths: src/history.js
+- summary: A check log in history.jsonl with 90-day retention and a size ceiling, indexed in memory per site per local day so uptime, latency baselines, daily series, incidents and window uptime never re-parse the 32 MB file; prune in place; sampling-confidence rules for thin data.
+- interface: init, sync, note, rebuild, uptimeStats, uptimeStatsBulk, latencyBaseline, dailySeries, localDailyStats, setZone, incidents, windowUptime, coverage, readRaw, pruneInPlace, samplingConfidence
+- external: HISTORY_RETENTION_DAYS (default 90), MAX_HISTORY_BYTES, DATA_DIR
+- parameterise: Record shape (site id, ok, latency, status) and the time-zone setter are monitor-specific; the index-by-day pattern generalises to any time-series log.
+- evidence: About 13 smoke titles mention history.
 
 ## legalflow / soft-delete-audit-model-pattern  [platform]  reuse=5 maturity=2 coupling=low effort=S
 - name: Soft-delete + audit-column model conventions
@@ -397,6 +451,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Central softDelete/restore/purge service and a query helper that always filters.
 - evidence: No code performs soft delete, restore or purge. Some read queries filter deleted enrolments; apaarCoverage does not, and no query filters deleted persons.
+
+## rolo / sync-config-and-job-audit-tables  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: SyncConfig and EnrichmentJob generic tables
+- paths: backend/prisma/schema.prisma (SyncConfig, EnrichmentJob)
+- summary: SyncConfig(userId, platform, accountEmail, direction pull/push/bidirectional, frequency manual/hourly/daily/twiceDaily, lastSyncAt, lastSyncToken Text, status active/paused/error, errorMessage) unique on (userId, platform, accountEmail): per-integration, per-account connection state and incremental-sync cursor. EnrichmentJob(userId, contactId, status queued/processing/completed/failed, source, result Json, createdAt, completedAt): audit row per AI/background job.
+- interface: Prisma models SyncConfig, EnrichmentJob; upsert key userId_platform_accountEmail.
+- external: Prisma schema
+- parameterise: Use enums for status/direction/frequency; replace EnrichmentJob.contactId with subjectType+subjectId; add attempts, nextRunAt, lockedAt for a real worker; add cost/token columns for AI jobs. GOTCHAS: statuses are free strings; frequency is decorative.
+- evidence: Both tables are written by routes (google sync, notion sync, link, enrich). frequency and direction are stored but no scheduler or code branch reads them. No tests. Tests: None.
 
 ## cc / next-route-handler-crud-pattern  [platform]  reuse=3 maturity=2 coupling=medium effort=M
 - name: Next.js route-handler CRUD pattern over Prisma

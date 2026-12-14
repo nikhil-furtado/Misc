@@ -1,6 +1,15 @@
-# documents-pdf-export  (27 modules in 12 repos)
+# documents-pdf-export  (32 modules in 13 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
+
+## web-dashboard / pdf-render-service  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: Chromium PDF render service with gate, cache and dedupe
+- paths: src/pdf.js
+- summary: Lazy-loaded puppeteer-core against system Chromium launched per call, a counting-semaphore gate (overall 2, public lane 1, queue 6) that throws PdfBusyError mapped to 503 with Retry-After, a 60 s sha256-keyed result cache with in-flight dedupe, and Buffer.from wrapping of the Uint8Array that page.pdf() returns.
+- interface: renderPdf, renderPdfShared, createPdfService, PdfBusyError, ChromiumNotFoundError, resolveExecutablePath
+- external: puppeteer-core, PUPPETEER_EXECUTABLE_PATH, CHROMIUM_PATH, PDF_RENDER_TIMEOUT_MS, PDF_MAX_CONCURRENT, PDF_MAX_PUBLIC_CONCURRENT, PDF_MAX_QUEUE, PDF_CACHE_TTL_MS, Chromium in the image
+- parameterise: None; launches with --no-sandbox so run it only in a container.
+- evidence: About 5 smoke titles on PDF. A flood of 12 parallel requests produced 135 Chromium processes and 9 GB, which is why the gate exists.
 
 ## getfit / csv-rfc4180-formula-safe  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: RFC 4180 CSV writer with spreadsheet-formula neutralisation
@@ -101,6 +110,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: None; add BOM option for Excel and locale delimiter.
 - evidence: erp-record.test.ts asserts quoting and formula defusing.
 
+## web-dashboard / pdf-render-service  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: puppeteer-core PDF service with concurrency gate, queue and cache
+- paths: src/pdf.js
+- summary: createPdfService over puppeteer-core with PDF_MAX_CONCURRENT gate, PDF_MAX_QUEUE bounded queue and a TTL cache, rendering the HTML documents above to PDF with Chromium header/footer templates.
+- interface: createPdfService(options) -> render(html, pdfOptions)
+- external: puppeteer-core ^25.16.0, env PDF_MAX_CONCURRENT, env PDF_MAX_QUEUE, Chromium
+- parameterise: Make the browser launcher injectable and the cache key explicit.
+- evidence: 270 lines; backs invoice, proposal and report downloads; likely also covered by the platform lens.
+
 ## vep / pdf-document-renderers  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: pdf-lib A4 document renderers with QR
 - paths: apps/api/src/modules/erp/documents.ts, apps/api/src/modules/compass/pdf.ts
@@ -181,6 +199,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: pdf-lib ^1.17, qrcode ^1.5, env INSTITUTION_NAME
 - parameterise: Take brand colours, logo, fonts (embed a Unicode font for the rupee sign and Kannada) and layout rows as data.
 - evidence: Tests in apps/api/test/erp-record.test.ts and features.test.ts.
+
+## web-dashboard / a4-invoice-document-gst-upi  [experience]  reuse=3 maturity=4 coupling=high effort=M
+- name: A4 tax-invoice HTML with UPI QR and Chromium footer
+- paths: src/invoiceHtml.js, scripts/smoke-test.js
+- summary: renderInvoiceHtml(view, agency, {upi, qrSvg, pdfHref, backHref, forPdf}) with draft/void/paid status banners, titles by type (Tax invoice, Bill of supply, Invoice), CGST/SGST/IGST lines, UPI QR block, 'computer-generated invoice' notice, @page A4 portrait, a 640px mobile table collapse and a pdfFooterTemplate ('Page x of y') plus pdfOptions.
+- interface: renderInvoiceHtml(view, agency, opts), pdfOptions(view), pdfFooterTemplate(view)
+- external: qrcode, puppeteer-core (via src/pdf.js)
+- parameterise: Split jurisdiction fields (GST) from layout, share the A4 sheet kit with the report and proposal, embed Inter.
+- evidence: 523 lines; exports renderInvoiceHtml, DOCUMENT_TITLES, COMPUTER_GENERATED, PDF_STYLES, pdfFooterTemplate, pdfOptions; shares an identical :root with the SEO report.
+
+## web-dashboard / a4-proposal-deck-packer-and-typesetter  [experience]  reuse=3 maturity=4 coupling=high effort=L
+- name: A4 proposal layout with mm-measured pagination and curly-quote typesetter
+- paths: src/proposalHtml.js, scripts/proposal-fixtures.js
+- summary: A4 portrait sheets with mm tokens (--s1..--s6 = 2/4/6/9/13/18mm, --slide-w 210mm, --pad-x 17mm, --measure 74ch), h1 34pt/800, eyebrow 8pt uppercase, gradient footer band, packSheets pagination against SHEET_CAPACITY_MM=253 and SECTION_GAP_MM=27, prose() curly-quote typesetter, escape(), safeHttpUrl and safeHttpLink.
+- interface: exports escape, prose, safeHttpUrl, safeHttpLink, plus the proposal renderer
+- external: puppeteer-core (via src/pdf.js)
+- parameterise: Lift the packer, typesetter and mm tokens into a print-layout kit; keep agency-specific section content separate.
+- evidence: 2,125 lines with fixtures. A stale header comment says '16:9 landscape deck' while the code is A4 portrait.
+
+## web-dashboard / seo-monthly-report-html  [experience]  reuse=3 maturity=4 coupling=high effort=M
+- name: A4 monthly SEO client report with static SVG position chart
+- paths: src/seoReportHtml.js
+- summary: renderSeoReportHtml with 24pt accent-deep title, 4-up headline figures, static SVG positionChart (dashed running month), keywordTable, authoritySection, workSection and commentary; summarise, headlineFigures and shortPath helpers; an overflow-wrap fix for pasted URLs in the work list.
+- interface: renderSeoReportHtml, summarise, headlineFigures, shortPath
+- external: puppeteer-core (via src/pdf.js)
+- parameterise: Share the sheet, table and figure CSS with the invoice, make the chart a generic static-SVG line renderer.
+- evidence: 1,339 lines; near-verbatim duplicated CSS with invoiceHtml.js.
 
 ## evntx / zip-writer-dependency-free  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: Minimal dependency-free ZIP writer

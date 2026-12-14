@@ -1,4 +1,4 @@
-# other  (49 modules in 19 repos)
+# other  (52 modules in 20 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -163,6 +163,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env INSTITUTION_TIMEZONE
 - parameterise: Per-tenant timezone instead of a process env; default value (Asia/Kolkata).
 - evidence: calendar.test.ts documents the IST vs UTC failure
+
+## web-dashboard / ttl-version-cache  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: TTL plus data-version cache
+- paths: src/ttlCache.js
+- summary: A 48-line bounded Map cache whose entries die by clock or by a version number; every API write bumps dataEpoch so a cached page that states a balance is never served after the write that changed it.
+- interface: createTtlCache({ttlMs, max, now}) returns get(key, version), set(key, version, value), clear(), size
+- external: 
+- parameterise: None. Pair it with a global write counter in the HTTP layer.
+- evidence: Created after twenty clients looping on the portal link pinned a core; used by the client portal.
+
+## web-dashboard / preferences-store  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Guarded localStorage preferences with typed, self-healing readers
+- paths: dashboard/preferences.js
+- summary: createPreferences(storageProvider) with enum, array, boolean, string, set, setArray, remove. Every access is try/catch guarded; typed readers delete values they cannot use so a malformed saved value falls back to the default. UMD-style, usable in Node and the browser.
+- interface: createPreferences(() => localStorage) returning enum/array/boolean/string/set/setArray/remove; exposed as globalThis.DashboardPreferences
+- external: 
+- parameterise: Namespace keys, add JSON object and number readers, add a storage-event subscription.
+- evidence: 77 lines, referenced by scripts/smoke-test.js, used by the theme, density, columns, grouping and collapsed-set persistence.
 
 ## edubuddy / ui-cn-and-text-helpers  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: cn() class merge and UI text helpers
@@ -334,6 +352,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env DEMO_MODE
 - parameterise: Seed data and personas; keep the gate and the readiness check as the reusable part.
 - evidence: demo.test.ts
+
+## web-dashboard / format-helpers-en-gb-inr  [experience]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Date, duration, number and rupee formatters
+- paths: dashboard/app.js
+- summary: timeAgo (just now / Nm / Nh / Nd then absolute after 30 days), formatDate ('22 Aug 2026', en-GB), shortDate, dueCopy, formatMs (ms or 2-decimal s), formatNumber (browser locale), formatPct, scoreTone, inr/inrWhole/paiseInput/rupees, formatPhone.
+- interface: timeAgo(iso, absolute), formatDate(iso), dueCopy(iso), formatMs(ms), inr(paise), formatPhone(value)
+- external: 
+- parameterise: Single locale and currency config, one Intl-based implementation, store money as integer minor units (already the pattern).
+- evidence: app.js 1052-1150 and 21927 onward; chart day formatters and formatNumber use the browser locale while others pin en-GB (inconsistent).
 
 ## cc / multi-stage-content-approval-workflow  [platform]  reuse=4 maturity=2 coupling=medium effort=M
 - name: Two-stage (internal then client) approval workflow

@@ -1,4 +1,4 @@
-# dev-process-agents  (59 modules in 20 repos)
+# dev-process-agents  (64 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -281,6 +281,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace seating content.
 - evidence: Spec was implemented as written.
 
+## web-dashboard / constitution-sop-process-docs  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Project constitution, SOPs and planning-file protocol
+- paths: gemini.md, task_plan.md, progress.md, findings.md, architecture/monitoring_sop.md, architecture/analytics_seo_sop.md, architecture/wordpress_integration_sop.md, architecture/wordpress_audit_and_cleanup_sop.md, architecture/setup_design_systems_sop.md, architecture/agent_optimized_interface_architecture.md, architecture/wp_audit_remediation_schema.json, architecture/schema
+- summary: A gemini.md constitution with data schemas, behavioural rules, security invariants and a maintenance log, a task_plan/progress/findings trio used as working memory for agents, and SOPs plus JSON schemas under architecture/.
+- interface: Markdown conventions
+- external: 
+- parameterise: Strip WordPress and agency content; keep the document roles. The credentials section of gemini.md must stay redacted.
+- evidence: Read in full or in large part; there is no CLAUDE.md or AGENTS.md.
+
 ## cc / worklog-save-first-protocol  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: WORK_LOG save-first session protocol
 - paths: WORK_LOG.md, docs/WORK_LOG.md
@@ -407,6 +416,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Terms and claims.
 - evidence: RETIRED_TERMS is enforced from tests/unit/architecture.test.ts; tests/unit/marketing/landing-claims.test.ts checks landing claims ...
 
+## rolo / blast-ant-project-constitution  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: B.L.A.S.T. + A.N.T. project constitution and planning memory
+- paths: gemini.md, task_plan.md, findings.md, progress.md
+- summary: Agent operating protocol. Protocol 0 creates task_plan.md, findings.md, progress.md and a gemini.md 'constitution' before any code. Phases Blueprint, Link, Architect, Stylize, Trigger. A.N.T. 3-layer rule: architecture/ SOPs, navigation (reasoning), tools/ deterministic scripts. Data-first rule (JSON schema in the constitution before code), self-annealing repair loop (analyze, patch, test, update SOP), .tmp/ for intermediates, project is complete only when payload is in its cloud destination.
+- interface: File conventions: gemini.md (law: schemas, behavioural rules, invariants, stack tables), task_plan.md (phases + checkboxes), findings.md (research and constraints), progress.md (dated sessions, errors, tests), architecture/*.md, tools/*.py, .tmp/, .env.
+- external: 
+- parameterise: Split the generic protocol (Protocol 0, B-L-A-S-T phases, Operating Principles, File Structure) from the Rolo-specific schemas/rules/colour tables. Rename gemini.md to an agent-neutral name (CLAUDE.md/AGENTS.md). Make progress.md append-only and forbid truncation. Forbid committing analyzer/build dumps.
+- evidence: Followed across logged sessions 5-8 (2026-03-03) with ticked phase checklists in task_plan.md. No automated enforcement. progress.md is truncated by a literal '... [rest of log] ...' line. gemini.md line 5 grants blanket command autonomy ('Always gohead with all command line execution without askin…
+
 ## tcktng / ui-ux-pro-max-skill  [experience]  reuse=4 maturity=3 coupling=low effort=S
 - name: Vendored ui-ux-pro-max design skill
 - paths: .claude/skills/ui-ux-pro-max/SKILL.md
@@ -515,6 +533,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: SOP template (trigger, inputs, steps, failure mode, owner); script naming; shared library package instead of sys.path hacks.
 - evidence: Three SOPs written; partially reflected in tools/.
 
+## rolo / sop-markdown-template-set  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Architecture SOP set (goal/inputs/logic/edge-cases)
+- paths: architecture/db_verification_sop.md, architecture/gemini_verification_sop.md, architecture/google_oauth_verification_sop.md, architecture/notion_verification_sop.md, architecture/sync_engine_logic.md, architecture/ai_enrichment_pipeline.md
+- summary: Six short SOPs. Four connectivity SOPs use Goal / Inputs / Logic / Edge Cases. Two design SOPs: a multi-source sync engine (Last-Write-Wins with history, 4 sources, field mapping table Rolo/Google People/Notion, partial sync by lastSyncToken, dedupe by email + googleResourceName, offline sync_queue) and an AI enrichment pipeline (trigger, data assembly, prompt, storage in EnrichmentJob, Notion mirror) with three guardrails (No Overwrite, Cost Efficiency, Privacy).
+- interface: Markdown only. Template: '# SOP: <title>' / '## Goal' / '## Inputs' / '## Logic' (numbered) / '## Edge Cases' (bold cause: fix).
+- external: env names referenced: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+- parameterise: Ship as a Foundry SOP template plus a checklist that every integration module must have a verification SOP and a matching doctor check. Add a 'Learned' section so self-annealing has a home.
+- evidence: 22-36 lines each, written in Session 7 (Link phase). Not revisited after implementation: pipeline doc says 'Gemini 1.5 Pro', code uses gemini-2.0-flash, verify_gemini.py uses gemini-1.5-flash. The doc'd BullMQ worker and FCM notify are not implemented. Tests: None.
+
+## rolo / prd-structure-template  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: PRD structure used for Rolodex AI
+- paths: PRD-RolodexAI.md
+- summary: 603-line PRD: Context (user, platform, source of truth, AI agent access, access model), architecture diagram, features each as Problem/Solution, data model tables, REST endpoint list with rate limits, tech stack with rationale, 6-phase roadmap, verification strategy, success metrics table, open questions (Airtable limits, LinkedIn ToS, WhatsApp, Signal, GDPR, offline sync, cost modelling).
+- interface: Markdown headings: 1 Architecture, 2 Core Features, 3 Differentiators, 4 Data Model, 5 REST API, 6 Tech Stack, 7 Roadmap, 8 Verification, 9 Metrics, 10 Open Questions.
+- external: 
+- parameterise: Strip product content and keep the skeleton. Add a decision-log section so divergence from the PRD is recorded when the stack changes.
+- evidence: Dated 2026-02-25, status Draft, authored with Claude. The implementation diverged: PRD says PWA + Next.js + Airtable + Clay + BullMQ + Twilio; code is Flutter + Drift + Neon/Prisma + Notion mirror + Gemini. Tests: N/A.
+
 ## web-design / design-systems-registry-cloner  [platform]  reuse=2 maturity=3 coupling=low effort=S
 - name: OSS design-systems registry cloner
 - paths: tools/setup_design_systems.py, design-systems/registry.json, architecture/setup_design_systems_sop.md
@@ -532,3 +568,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Python
 - parameterise: Generic doc-plus-checker pattern without Windows paths.
 - evidence: Environment-specific; Windows paths.
+
+## web-dashboard / design-plugins-and-reference-blueprints  [experience]  reuse=2 maturity=2 coupling=low effort=S
+- name: Design-agent plugin config and reference snippet library
+- paths: .claude/settings.json, architecture/reusable_design_blueprints.md, architecture/tech_stack_and_design_standards.md, architecture/setup_design_systems_sop.md
+- summary: .claude/settings.json enables plugins impeccable@impeccable, taste-skill@taste-skill and frontend-design@claude-code-plugins; the architecture docs hold copy-paste snippets (canvas cursor, magnetic CTA, spotlight cards, film grain, ScrollSmoother) and standards (4/8px grid, CWV thresholds LCP<=2.5s INP<=200ms CLS<0.1) for a different product, none implemented in the dashboard.
+- interface: settings.json enabledPlugins; markdown references
+- external: Claude Code plugins impeccable, taste-skill, frontend-design
+- parameterise: Distil the standards into design-system rules; treat the snippets as reference only.
+- evidence: Docs only; setup_design_systems_sop.md clones Radix, Shadcn, daisyUI, Flowbite, Mantine, Motion, R3F and Magic UI via tools/setup_design_systems.py.

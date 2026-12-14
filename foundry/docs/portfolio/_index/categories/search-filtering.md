@@ -1,4 +1,4 @@
-# search-filtering  (24 modules in 16 repos)
+# search-filtering  (28 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -137,6 +137,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract into a component plus script; MiniSearch or Pagefind for ranking; configurable sources.
 - evidence: search-index.json is an audit-required endpoint (11/11 on all tenants). Tests: audit.mjs endpoint presence only
 
+## rolo / smart-list-rules-engine  [platform]  reuse=4 maturity=3 coupling=low effort=S
+- name: Smart-list rules engine (typed rules, AND/OR groups, templates)
+- paths: lib/features/lists/domain/smart_list_engine.dart, lib/features/lists/presentation/rule_editor_sheet.dart, lib/core/providers/providers.dart (resolvedListMembersProvider)
+- summary: RuleField (12 fields), RuleOperator (equals, notEquals, contains, notContains, greaterThan, lessThan, greaterOrEqual, lessOrEqual, isNull, isNotNull, inList), SmartRule and SmartRuleGroup {logic AND/OR, rules[]} with JSON encode/decode, SmartListEngine.evaluate(contacts, group) in memory, six SmartListTemplates (VIPs, True Fans, At Risk, Not Contacted 30+, Tech Industry, Needs Enrichment), Riverpod family provider that resolves static, smart and built-in lists reactively.
+- interface: SmartRuleGroup.fromJson/encode/decode; SmartListEngine().evaluate(List<Contact>, SmartRuleGroup)->List<Contact>; SmartListTemplates.all.
+- external: 
+- parameterise: Field registry (name, type, accessor) and per-type operators; nested groups and NOT; evaluate server-side in TypeScript with the same JSON for notifications. GOTCHAS: all values are strings; tags are compared as raw JSON text; daysSinceLastInteraction yields '9999' when lastInteraction is null and lastInteraction is never written by the app, so 'Not Contacted' matches everyone; the Prisma comment…
+- evidence: Used by the Lists tab and rule editor in the running app. Typed, small, no tests. 'hybrid' list type is declared but not implemented (non-smart is treated as static). Tests: None.
+
+## rolo / rule-builder-sheet  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Rule / query builder sheet (AND/OR + field/operator/value)
+- paths: lib/features/lists/presentation/rule_editor_sheet.dart, lib/features/lists/domain/smart_list_engine.dart
+- summary: Draggable sheet to edit a SmartRuleGroup: AND/OR toggle, rows of field dropdown + operator dropdown (is, is not, contains, >, <, >=, <=, is empty, is not empty, is one of) + value, add/remove, value hidden for null operators. Pairs with a pure-Dart evaluate() engine and JSON-serialisable rules.
+- interface: RuleEditorSheet.show(context, initialRules) -> SmartRuleGroup?; SmartRuleGroup{logic, rules[]}, SmartRule{field, operator, value}, RuleField/RuleOperator enums
+- external: 
+- parameterise: Make field list and per-field operator/value editors schema-driven (type-aware: text, number, enum, date); nested groups; accessible dropdown labels; unit tests for the engine.
+- evidence: Smart-list feature works end to end (engine + UI). No automated tests exist for this unit (repo has no test/ dir). Engine is pure Dart and testable.
+
 ## stridez / search-ui-surface  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Search surface: form, grouped results, highlight, non-list states
 - paths: src/components/search/search-form.tsx, src/components/search/search-results.tsx, src/components/search/result-group.tsx, src/components/search/result-row.tsx, src/components/search/highlight.tsx, src/components/search/search-states.tsx, src/components/search/search-filters.tsx, src/components/search/search-skeleton.tsx, src/components/search/copy.ts, src/components/shell/search-entry.tsx
@@ -181,6 +199,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: PostgreSQL pg_trgm
 - parameterise: City scope to a tenant/visibility scope.
 - evidence: Suites test-public-selects, test-events-price-filter, test-public-api-bounds, test-live-cities.
+
+## rolo / filter-chip-row  [experience]  reuse=4 maturity=2 coupling=low effort=S
+- name: Filter / choice chip row
+- paths: lib/features/contacts/presentation/contacts_screen.dart, lib/features/search/presentation/search_screen.dart, lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: Horizontally scrolling pill chips (active = primaryContainer fill + accent text/border) for list filtering, plus an icon-chip variant for quick filters and a Material FilterChip variant (_TypeChip) for channel selection. Contains a state bug where 2 of 4 chips never appear active.
+- interface: _FilterChip({label, isActive, onTap}); _FilterChip({label, icon}); _TypeChip({label, icon, isSelected, onSelected})
+- external: 
+- parameterise: Single FilterChipRow(options[{id,label,icon}], selected, onChanged, multi); compare by id not label; 44 dp min height; Semantics(selected).
+- evidence: Used on contacts, search, interaction log. No automated tests exist for this unit (repo has no test/ dir). Active-state comparison uses different strings than the setter.
+
+## rolo / fullscreen-search-screen  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Full-screen search with suggestions
+- paths: lib/features/search/presentation/search_screen.dart, lib/core/providers/providers.dart
+- summary: Autofocus search with back and clear, an empty state with AI suggestions, recent searches and quick-filter chips, and a live results list over an in-memory filter. Recent searches and suggestions are hard-coded; suggestion chips do nothing.
+- interface: SearchScreen; searchControllerProvider (StateProvider<String>); filteredContactsProvider
+- external: flutter_riverpod, flutter_animate
+- parameterise: Persist recents; debounce; highlight matches; keyboard action 'search'; separate filter state from query; result sections; semantics for live result count.
+- evidence: Used. No automated tests exist for this unit (repo has no test/ dir).
 
 ## clinicos / global-spotlight-search  [platform]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Cross-tenant spotlight search (Cmd+K)

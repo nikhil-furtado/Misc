@@ -1,4 +1,4 @@
-# analytics-reporting  (71 modules in 19 repos)
+# analytics-reporting  (80 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -64,6 +64,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Series colours to tokens; add legend and more axis ticks.
 - evidence: All organiser analytics.
+
+## web-dashboard / svg-line-chart-a11y  [experience]  reuse=5 maturity=4 coupling=low effort=M
+- name: Dependency-free accessible SVG line chart
+- paths: dashboard/app.js, dashboard/styles.css
+- summary: lineChart() with niceScale snapping steps to 1/2/2.5/5 x 10^n, HTML axis labels so type does not scale with the viewBox, named formats (ms, position, count, plain) and granularities (day, month), options invert, gaps, partialLast (dashed tail to hollow dot), references, point note and mark, unique gradient ids via chartSeq, tooltip and crosshair, arrow/Home/End/Esc keyboard stepping on a tabindex=0 role=img SVG, and an sr-only data table per chart.
+- interface: lineChart({series, format, granularity, invert, gaps, partialLast, references, ...}), bindCharts(scope), niceScale(min, max, {target, zeroBased})
+- external: 
+- parameterise: Extract from app.js globals, inject locale, add bar and area types, add formats beyond ms/position/count.
+- evidence: app.js niceScale ~1250, lineChart ~1376, bindCharts ~1637; static twin of the chart in src/seoReportHtml.js; day labels use browser locale while month labels pin en-GB (inconsistency).
 
 ## content-machine / cm-analytics-charts  [experience]  reuse=4 maturity=4 coupling=low effort=M
 - name: Analytics charts, KPI tiles and heatmap
@@ -154,6 +163,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Cookie names, friendly source table, order fields (utmSource, referrerHost, promoterLinkId).
 - evidence: Suites test-consent, test-attribution, test-legal-pages (cookie inventory).
+
+## web-dashboard / micro-charts-sparkline-strip-rail  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Sparkline, uptime strip, band rail, histogram and mini-bar
+- paths: dashboard/app.js, dashboard/styles.css
+- summary: sparkline(series, {width,height}) SVG, uptimeStrip(series, days=30) with data-state up/partial/down/none cells (22px, 2px gaps), bandRail position bands with legend, .histo, .mini-bar and .cannibal-rail CSS bars.
+- interface: sparkline(series, opts), uptimeStrip(series, days), bandRail(bands, total, unread)
+- external: 
+- parameterise: Accept generic state maps and labels instead of monitoring vocabulary.
+- evidence: app.js sparkline ~3135, uptimeStrip ~1756, bandRail ~3230; a static variant exists in src/clientPortal.js.
 
 ## web-design / ga4-single-tag-and-live-verifier  [platform]  reuse=4 maturity=4 coupling=medium effort=S
 - name: GA4 single-tag enforcer and live propagation verifier
@@ -371,6 +389,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Separate racing-specific form.ts, ledger.ts and splits.ts from the generic scale, tick and path code.
 - evidence: tests/dataviz (16 files).
 
+## web-dashboard / gsc-keyword-rank-history  [platform]  reuse=3 maturity=4 coupling=medium effort=M
+- name: Search Console keyword ranking history
+- paths: src/collectors/seoRank.js, src/collectors/openPageRank.js
+- summary: Month-by-month tracked keyword position from the property's own Search Console data with a 16-month backfill, explicit null for not ranking, and a rule that a property returning nothing means not measured rather than not ranking; Open PageRank score as a keyless-ish extra.
+- interface: Monthly ranking collector and history writer into seo-history.json
+- external: GOOGLE_SERVICE_ACCOUNT_JSON, OPENPAGERANK_KEY, SEO_RANK_CONCURRENCY, MAX_SEO_KEYWORDS
+- parameterise: Keyword model.
+- evidence: Header read in full; body not read.
+
+## rolo / stat-card  [experience]  reuse=5 maturity=2 coupling=low effort=S
+- name: Stat / KPI card
+- paths: lib/features/dashboard/presentation/dashboard_screen.dart, lib/features/analytics/presentation/analytics_screen.dart, lib/features/lists/presentation/list_detail_screen.dart
+- summary: Three private variants of the same KPI tile: uppercase label + icon + Space Grotesk value + optional subtitle ('/ 1,000') + delta chip (green/red); a 2x2 grid card with icon, trend and caption; and a centred value/label strip. Deltas are hard-coded '+0'.
+- interface: _StatCard({label, value, icon, subtitle, change, changePositive, onPressed}); _StatGridCard({title, value, trend, icon, color}); _SummaryStat({label, value})
+- external: phosphor_flutter
+- parameterise: Merge into one StatCard with layout variants (compact, tile, strip), loading skeleton, delta with direction icon (not colour only), tabular numerals, tap target; drive from a data model.
+- evidence: Used on dashboard, analytics, list detail; deltas are placeholders. No automated tests exist for this unit (repo has no test/ dir).
+
 ## getfit / churn-risk-decision-stumps  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Additive decision-stump churn risk with single-pass index
 - paths: src/modules/retention/risk.ts, src/modules/retention/risk.test.ts, src/modules/retention/view.test.ts
@@ -587,6 +623,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Domain-specific; reuse the idea of materialise-then-aggregate with an enum that makes the wrong metric unrepresentable.
 - evidence: tests/unit/coverage and coverage-ui (7 files); only file headers and the grid query were read, not the full implementation.
 
+## rolo / health-donut-chart-legend  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Donut chart with centre label and legend
+- paths: lib/features/dashboard/presentation/dashboard_screen.dart
+- summary: fl_chart PieChart donut (radius 16, centre 50, gap 2) with centre score + 'AVG SCORE' caption and a coloured-dot legend with counts. Zero-valued segments are clamped to 1, so empty stages still draw.
+- interface: _NetworkDonutChart({avgScore, stats: Map<String,int>}), _LegendItem({color, label, value})
+- external: fl_chart ^0.70.2
+- parameterise: Take generic series [{label, value, colour}]; remove clamp; add loading/empty states and Semantics summary; make colours come from a chart-series token list.
+- evidence: Used on dashboard. No automated tests exist for this unit (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.
+
+## rolo / funnel-progress-bars  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Pipeline funnel bars
+- paths: lib/features/analytics/presentation/analytics_screen.dart
+- summary: Rows of label + 12 px track + gradient fill (share of total clamped 0.05-1) + count, with a looping shimmer on every bar. Good compact funnel/stage distribution view.
+- interface: _PipelineVisualization({stats: Map<String,int>}) with stages list [{label,key,color}]
+- external: flutter_animate ^4.5.2
+- parameterise: Pass stages as data; unique colour per stage from series tokens; shimmer only on load; label + percent for accessibility.
+- evidence: Used on analytics. No automated tests exist for this unit (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.
+
 ## isw / cohort-bar-chart  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: Cohort bar chart (recharts)
 - paths: apps/web/components/club/cohort-chart.tsx, apps/web/components/club/cohort-chart-loader.tsx
@@ -595,6 +649,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: recharts ^2.15.0
 - parameterise: Needs a chart theme (series palette, axis, tooltip) before it is reusable.
 - evidence: No shared chart theme, palette or axis components exist.
+
+## rolo / derived-stats-riverpod-providers  [platform]  reuse=2 maturity=2 coupling=high effort=S
+- name: Derived dashboard statistics providers
+- paths: lib/core/providers/providers.dart (pipelineStatsProvider, averageHealthProvider, trueFansCountProvider, todayEventsProvider, aiSuggestionsProvider, smartListMemberCountProvider), lib/features/analytics/presentation/analytics_screen.dart, lib/features/dashboard/presentation/dashboard_screen.dart
+- summary: Derived AsyncValue providers over the single contacts stream: counts per fan stage, average health, tier-1 count, built-in smart-list counts, today's special days (month/day match over JSON specialDays) and outreach suggestions; fl_chart screens render them.
+- interface: Providers returning AsyncValue<int/Map<String,int>/List<Contact>/List<Map>>.
+- external: fl_chart 0.70.2, flutter_riverpod 2.6.1
+- parameterise: Server-side aggregate endpoints for larger data; configurable stage list. GOTCHAS: today's events ignore time zones and Feb 29; JSON parse errors are swallowed; suggestions depend on lastInteraction that is never set.
+- evidence: Drives the dashboard and analytics tabs. Computed in Dart over the full list on each stream emission. No tests. Tests: None.
+
+## rolo / line-area-trend-chart  [experience]  reuse=4 maturity=1 coupling=low effort=S
+- name: Line + area trend chart
+- paths: lib/features/analytics/presentation/analytics_screen.dart
+- summary: fl_chart LineChart: curved 3 px gradient stroke (primary to secondary), area fill gradient 20% to 1%, horizontal 8%-white grid, percent y labels, string x labels, no dots. Data and dates are hard-coded sample values.
+- interface: _HealthTrendChart() (no props)
+- external: fl_chart ^0.70.2
+- parameterise: Accept series, x labels, formatter; add tooltips/touch, multi-series with series tokens, empty/loading, reduced-motion, Semantics summary.
+- evidence: Renders sample data only. No automated tests exist for this unit (repo has no test/ dir).
 
 ## vep / answer-routing-ladder-chart  [experience]  reuse=2 maturity=2 coupling=high effort=S
 - name: Horizontal ladder bar chart of routing tiers (L0-L5)
@@ -631,6 +703,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Keep only the scorecard idea; do not copy the auto-fix.
 - evidence: Defects verified by reading, not executed.
+
+## rolo / relationship-health-scoring  [platform]  reuse=2 maturity=1 coupling=high effort=S
+- name: Relationship health score, fan stage and outreach cadence
+- paths: lib/features/contacts/domain/health_score_calculator.dart
+- summary: Weighted 0-100 score: recency 40% (step table then exponential decay after 90 days), frequency 30% (interactions per month over 90 days), channel diversity 15%, depth 15% (meeting 4, call 3, message 1, other 0.5; 20 weighted points = 100). Fan stage ladder from score + interaction count, tier from score, labels (Thriving..Cold), getNurtureList, getDailyOutreach with tier cadences 7/14/30/60 days.
+- interface: HealthScoreCalculator().calculateHealthScore(contact, interactions)->int and helpers.
+- external: 
+- parameterise: Generalise into a 'decay-weighted engagement score' with configurable signals/weights; wire it to interaction writes (recompute on insert) and persist lastInteraction/interactionCount.
+- evidence: Verified by grep: calculateHealthScore, calculateFanStage and calculateTier are never called; contact.lastInteraction and interactionCount are never written anywhere, so getDailyOutreach (which needs lastInteraction) always returns an empty list. Weights differ from the PRD (25/20/15/15/10/15) and …
 
 ## web-design / analytics-metrics-adapter-stub  [platform]  reuse=2 maturity=1 coupling=low effort=M
 - name: Analytics metrics adapter (mock only)

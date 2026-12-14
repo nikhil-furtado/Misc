@@ -131,6 +131,19 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 - `README.md`: default admin password documented in plaintext
 - `.env.example`: example values populated for DASHBOARD_PASSWORD and SESSION_SECRET (placeholders, other keys empty)
 
+## rolo (platform)
+- `lib/features/scanner/presentation/ocr_service.dart`: Google (Gemini) API key hard-coded in static const _geminiApiKey (AIza-prefixed); ships inside the app binary; rotate and move behind a backend proxy
+- `diff.txt`: Committed git diff dump containing the same Google API key and the Google OAuth client id
+- `lib/core/api/auth_service.dart`: Google OAuth client id hard-coded in GoogleSignIn.initialize (public identifier, not a secret, but should be a build-time define)
+- `tools/setup_notion_db.py`: Hard-coded Notion parent page id (workspace identifier, not a credential)
+- `notion_pages.txt`: PII: titles and ids of the owner's Notion pages, including personal contact names
+- `lib/features/settings/presentation/settings_screen.dart`: Owner's full name hard-coded as default profile value (PII/brand)
+- `lib/features/dashboard/presentation/dashboard_screen.dart`: Owner's first name hard-coded in the greeting (PII/brand)
+
+## rolo (experience)
+- `lib/features/scanner/presentation/ocr_service.dart`: Google/Gemini API key (AIza-prefixed) hard-coded as a Dart string constant
+- `diff.txt`: Google/Gemini API key (AIza-prefixed) inside a committed diff output file
+
 ## stridez (platform)
 - `src/lib/seed/demo-users.ts`: committed plaintext demo-account passwords (four demo accounts including an ops-role and an editor-role user; documented as demonstration only)
 - `src/lib/env.ts`: hard-coded development-only fallback auth secret string, rejected in production by authSecret()
@@ -144,6 +157,15 @@ Paths and kinds only. No values are recorded anywhere in this knowledge base.
 ## vep (platform)
 - `.env.example`: local-dev placeholder DB connection string with embedded credentials (not a live secret)
 - `apps/api/test/`: throwaway admin-key literals used as test fixtures (not live secrets); a repo-wide scan for private keys, AWS keys and sk-ant keys found nothing
+
+## web-dashboard (platform)
+- `gemini.md`: infrastructure identifiers (SSH host, port, usernames) and a note that plaintext admin, application and SSH passwords were previously committed; values redacted in HEAD but recoverable from git history, rotation recorded as outstanding
+- `MONITORING.md`: hosting account username reference and a credential-rotation to-do list (no password values)
+- `inventory.json`: historical plaintext SSH password (file no longer tracked, gitignored and blocked from serving; store.init still migrates it if present)
+
+## web-dashboard (experience)
+- `gemini.md`: plaintext WordPress admin password, application password and Hostinger SSH password committed in earlier git revisions per gemini.md and progress.md; redacted in the current file, rotation still outstanding per task_plan.md
+- `inventory.json`: plaintext Hostinger SSH password in earlier git history per progress.md (served unauthenticated by the old dashboard); file no longer tracked
 
 ## web-design (platform)
 - `inventory.json`: SSH password plus SSH host, port and user for Hostinger hosting committed in plaintext (3 sites); also served over HTTP by server.js express.static and returned by GET /api/inventory

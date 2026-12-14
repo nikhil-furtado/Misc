@@ -1,4 +1,4 @@
-# observability-security  (82 modules in 18 repos)
+# observability-security  (91 modules in 19 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -100,6 +100,33 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: none (pure TypeScript)
 - parameterise: Add provider-specific prefixes; tune the entropy threshold; keep label-based detectors.
 - evidence: tests/unit/security/redaction.test.ts, tests/unit/platform/observability.test.ts (fixtures are fake credential-shaped strings).
+
+## web-dashboard / secrets-at-rest-and-password-hash  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: Secrets at rest and password hashing
+- paths: src/secrets.js
+- summary: AES-256-GCM encryption of stored credentials (enc:v1:iv:tag:ct) keyed from one env secret, scrypt password hashing with a strict well-formedness check (64-byte digest, canonical base64url), a redact() helper that reports configured and a hint but never the value, and a key fingerprint used by backups.
+- interface: encrypt, decrypt, isEncrypted, isEphemeral, keyFingerprint, hashPassword and hashPasswordAsync, verifyPassword and verifyPasswordAsync, isWellFormedHash, redact
+- external: DASHBOARD_SECRET (min 16 chars, otherwise an ephemeral key with a loud warning), DASHBOARD_PASSWORD_HASH, node:crypto
+- parameterise: Rename the env var; key is sha256 of the secret with no salt and no rotation path, so add a key id and a re-encrypt migration before reuse (the enc:v1 tag leaves room for v2).
+- evidence: Used by store, auth, users and backup. The empty-digest-matches-everything bug was fixed here. No smoke-test title names scrypt; it is exercised through the roughly 28 login/throttle/session and the backup tests.
+
+## web-dashboard / ssrf-safe-fetch  [platform]  reuse=5 maturity=5 coupling=low effort=S
+- name: SSRF-safe outbound fetch
+- paths: src/net.js
+- summary: safeFetch resolves and validates every hop against reserved and private ranges, follows redirects by hand (max 5), caps body size, strips sensitive headers on cross-origin redirects; pinnedRequest pins the resolved address against DNS rebinding; detectRefusal tells a WAF or challenge page from a real outage.
+- interface: safeFetch, pinnedRequest, readCapped, assertPublicHost, isBlockedAddress, isMonitorableHostname, detectRefusal, detectChallenge, BlockedTargetError (with reason), BLOCKED_CODES, CHALLENGE_CODES, DEFAULT_MAX_BYTES
+- external: ALLOW_PRIVATE_TARGETS (tests only), MAX_RESPONSE_BYTES, node:dns, node:http(s)
+- parameterise: None needed; the challenge-body heuristics are the only tunable part.
+- evidence: Every collector uses it. About 2 smoke titles name SSRF directly; the cloud-metadata redirect reasoning is documented in placement.js and MONITORING.md.
+
+## web-dashboard / http-hardening-and-error-reference  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: HTTP hardening middleware and error references
+- paths: server.js, src/compress.js
+- summary: Ordered middleware: own gzip/brotli compression, X-Request-ID and counters, dataEpoch write counter, webhooks before the JSON parser, 256kb JSON limit with its own error handler, BLOCKED_PATHS regexes for source and data files, nosniff, Referrer-Policy, X-Frame-Options SAMEORIGIN, HSTS when secure, TRUST_PROXY as a hop count, and an error handler that returns a generic message with a hex reference while logging the detail.
+- interface: Exports {app, api, errorHandler} from server.js; compression, COMPRESSIBLE from src/compress.js
+- external: TRUST_PROXY, DASHBOARD_PUBLIC_URL, express
+- parameterise: BLOCKED_PATHS and CSP per page family; server.js is 9,729 lines so the middleware must be lifted out into a bootstrap module.
+- evidence: Fixes for the inventory.json exposure and trust-proxy bypass documented; smoke tests start the app in-process.
 
 ## content-machine / sliding-window-rate-limiter  [platform]  reuse=5 maturity=4 coupling=low effort=S
 - name: In-process sliding-window rate limiter with trusted-proxy client IP
@@ -308,6 +335,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Check list per app; optionally fail startup when blockers exist and NODE_ENV=production.
 - evidence: readiness.test.ts
 
+## web-dashboard / site-health-collectors  [platform]  reuse=5 maturity=4 coupling=low effort=M
+- name: Uptime, SSL, DNS and Core Web Vitals collectors
+- paths: src/collectors/uptime.js, src/collectors/ssl.js, src/collectors/dns.js, src/collectors/vitals.js, src/collectors/hostingLocation.js
+- summary: Uptime probe that confirms a failure with 3 probes and treats WAF challenge pages as refusals, TLS certificate expiry with a 14-day warning on auto-renewing hosts, DNS records, PageSpeed field-data-first Core Web Vitals, and hosting location.
+- interface: Collector functions per file, called from runner.js tasks
+- external: PAGESPEED_API_KEY, UPTIME_*, VITALS_*, safeFetch from src/net.js
+- parameterise: Thresholds and the confirm-probe count.
+- evidence: Covered by the issue and uptime tests; bodies of ssl, dns and vitals read at header level only.
+
+## web-dashboard / safe-html-templating  [experience]  reuse=5 maturity=4 coupling=low effort=S
+- name: XSS-safe tagged-template HTML builder
+- paths: dashboard/app.js
+- summary: html`` tagged template auto-escapes every interpolation; raw() marks trusted markup; setHtml(el, tpl) renders and arms reveals; escapeHtml and safeLink (http/https only) cover attributes and hrefs. Zero dependencies and compatible with script-src 'self'.
+- interface: html`...`, raw(value), escapeHtml(value), setHtml(el, template), safeLink(value)
+- external: 
+- parameterise: Split reveal arming out of setHtml, add array flattening tests and a nonce-free CSP recipe.
+- evidence: Lines 20-80 and 677; progress.md records the move to XSS-safe rendering as part of the rebuild; the whole 25k-line UI is built on it.
+
 ## cohost / ssrf-safe-fetch  [platform]  reuse=4 maturity=4 coupling=low effort=S
 - name: SSRF-safe outbound fetch for user-supplied URLs
 - paths: lib/net/safe-fetch.ts, tests/unit/safe-fetch.test.ts, tests/unit/safe-fetch-predicate.test.ts, tests/unit/misc-import-safe-fetch.test.ts
@@ -433,6 +478,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: The table list is the app's PII map; a generic module should provide a registry where each feature registers its own anonymise and export hooks.
 - evidence: Suite test-account-deletion. Legal pages describe this behaviour (test-legal-pages).
+
+## web-dashboard / issue-reconcile-engine  [platform]  reuse=4 maturity=4 coupling=high effort=L
+- name: Issue engine: derive, reconcile, age, escalate
+- paths: src/issues.js
+- summary: Turns raw check results into a stable list of issues keyed siteId:rule that ages, escalates (tiers share a key and reopen even if acknowledged or snoozed), auto-resolves only when the input was actually evaluated, drops retired rules and removed sites, holds account-scope issues open when the provider is unreadable, and scopes growth rules out for monitoring-only clients.
+- interface: reconcile, summarise, deriveSiteIssues, deriveAccountIssues, deriveMonitorIssues, deriveServerIssues, availableInputs, inputForRule, RULE_INPUTS, CONSEQUENCE, SERVICES, SEVERITY
+- external: 
+- parameterise: Rules and thresholds are monitoring-specific; the reconcile core (stable key, ageing, input-evaluated gate, escalation reopen) is the reusable part and needs extracting from the 2,270-line file.
+- evidence: About 5 smoke titles on reconcile and escalation plus more in the broader suite. Silence-is-not-recovery rule documented in MONITORING.md.
 
 ## clinicos / express-api-bootstrap  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: Express API bootstrap
@@ -650,6 +704,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Rule table (pattern, allowed path, message) so any 'only X may touch Y' invariant is one entry.
 - evidence: CI boundary job
 
+## web-dashboard / monitor-self-check-and-maintenance-windows  [platform]  reuse=3 maturity=4 coupling=low effort=S
+- name: Monitor self-check and planned maintenance windows
+- paths: src/selfcheck.js, src/maintenance.js
+- summary: If every site fails in one sweep, probe DNS of reference hosts; if the monitor itself is blind the sweep is discarded, a monitor_blind issue is raised and nothing is written to history. Maintenance windows (scope site, server or fleet, max 72h) let checks run but mark results planned and defer alerts.
+- interface: selfcheck: assessSweep, probeEgress, REFERENCE_HOSTS, MIN_FLEET_FOR_INFERENCE; maintenance: parseWindow, isOpen, coveringWindow, expired, sortWindows, MAX_WINDOW_HOURS, SCOPES
+- external: node:dns
+- parameterise: Reference host list and minimum fleet size.
+- evidence: About 3 smoke titles each on selfcheck/blind and maintenance.
+
+## web-dashboard / hack-integrity-cloaking-detector  [platform]  reuse=3 maturity=4 coupling=medium effort=L
+- name: Site hack and cloaking integrity check
+- paths: src/collectors/integrity.js
+- summary: 2,278-line check that fetches a site as a browser, as Googlebot and as mobile-from-Google to detect cloaking and conditional redirects (two confirmations required), finds hidden spam links, and compares against a per-site baseline that is never auto-refreshed.
+- interface: Integrity check function and baseline accessors, surfaced by issues.integrityIssues
+- external: safeFetch from src/net.js
+- parameterise: Spam-pattern lists and baseline storage.
+- evidence: About 36 smoke titles mention integrity or cloak. Body not read by this survey.
+
 ## web-design / uptime-ssl-monitor  [platform]  reuse=4 maturity=3 coupling=low effort=S
 - name: Uptime and SSL expiry monitor
 - paths: tools/check_uptime.py, architecture/monitoring_sop.md
@@ -703,6 +775,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: node:crypto
 - parameterise: Subject key and payload fields; wrap append in a transaction with an advisory lock or retry on unique violation; define the erasure policy up front.
 - evidence: integrity-log.test.ts; DPIA draft discusses the erasure conflict
+
+## web-dashboard / credential-resolver-openbao  [platform]  reuse=3 maturity=3 coupling=low effort=S
+- name: Credential resolver with OpenBao
+- paths: src/openbao.js, src/store.js
+- summary: AppRole login to an HTTPS-only OpenBao KV v2 mount with a per-group field allowlist and 5-minute cache; store.getCredentials applies the precedence env var, then OpenBao, then decrypted stored value, and the API only ever returns redacted shapes.
+- interface: configuration, loadCredentials, createCredentialProvider, getCredentials, GROUPS, DEFAULT_PREFIX
+- external: OPENBAO_ADDR, OPENBAO_ROLE_ID, OPENBAO_SECRET_ID, OPENBAO_SECRET_PATH_PREFIX
+- parameterise: GROUPS maps credential groups to allowed fields; replace with the new app's groups.
+- evidence: About 4 smoke titles mention OpenBao; no production use stated.
 
 ## web-design / wp-audit-remediation-sop  [platform]  reuse=3 maturity=3 coupling=low effort=S
 - name: WordPress audit and cleanup SOP with report schema

@@ -79,6 +79,16 @@
 | 25 | testing-qa | stridez | e2e-playwright-quality-gates | Mobile (412x915) and desktop projects on chromium, reduced motion, running against next start; specs for smoke, today, race-card,… |
 | 25 | devops-deploy | stridez | ci-github-actions-pipeline | Jobs: content-guard (runs first and alone), typecheck, lint, test (migrate plus coverage), postgres (a postgres:16 service runnin… |
 | 25 | design-tokens-theme | tcktng | theme-switcher-ssr-cookie | Cookie eb_theme (1 year, SameSite=Lax) drives html[data-theme] and data-theme-pref on the server; an inline ES5 head script resol… |
+| 25 | observability-security | web-dashboard | secrets-at-rest-and-password-hash | AES-256-GCM encryption of stored credentials (enc:v1:iv:tag:ct) keyed from one env secret, scrypt password hashing with a strict … |
+| 25 | auth-identity | web-dashboard | session-auth-login-throttle | Owner login from a scrypt hash or plaintext env, opaque 32-byte in-memory sessions in an HttpOnly SameSite=Strict cookie, optiona… |
+| 25 | rbac-tenancy | web-dashboard | default-deny-role-access-gate | Per-role allowlist of method plus path patterns compiled to regexes that match Express routing, requireAccess (default deny), req… |
+| 25 | database-data | web-dashboard | atomic-json-store-write-queue | The persistence core inside the 5,476-line store: a single serialised enqueueWrite chain, atomicRewrite (temp file, fsync, rename… |
+| 25 | observability-security | web-dashboard | ssrf-safe-fetch | safeFetch resolves and validates every hop against reserved and private ranges, follows redirects by hand (max 5), caps body size… |
+| 25 | jobs-queues-cron | web-dashboard | scheduler-catchup-and-job-runner | Interval jobs recorded in state.last_run so overdue jobs run on boot (staggered 5s + index*20s, jitter 0.85-1.15), zone-aware tim… |
+| 25 | messaging-notifications | web-dashboard | alert-gating-quiet-hours-deferral | Category and severity gates with defaults (critical availability, security and domain always notify), burst summary above 5, 6 pe… |
+| 25 | documents-pdf-export | web-dashboard | pdf-render-service | Lazy-loaded puppeteer-core against system Chromium launched per call, a counting-semaphore gate (overall 2, public lane 1, queue … |
+| 25 | observability-security | web-dashboard | http-hardening-and-error-reference | Ordered middleware: own gzip/brotli compression, X-Request-ID and counters, dataEpoch write counter, webhooks before the JSON par… |
+| 25 | testing-qa | web-dashboard | offline-smoke-test-harness | One 53,213-line script with 1,217 sequentially registered test(name, fn) cases, a TEST_ONLY regex filter, a guard that fails if t… |
 | 20 | app-shell-desktop-mobile | clinicos | react-query-hook-conventions | 25 use<Resource>.js files exposing query and mutation hooks over one axios client with key invalidation; statically verified agai… |
 | 20 | dev-process-agents | clinicos | project-memory-protocol | Constitution with build rules and schemas, phased plan, numbered findings and lessons, dated progress log used to drive AI agents… |
 | 20 | auth-identity | cohost | auth-session-revocation-core | Credentials login with a dummy-hash timing equaliser and case-insensitive lookup; JWT sessions whose jwt/session callbacks never … |
@@ -384,6 +394,21 @@
 | 20 | design-tokens-theme | vep | motion-css-tokens | One easing cubic-bezier(0.22,1,0.36,1), durations 0.14-0.18s feedback, 0.32-0.42s entrance, 0.62s grow, 0.9s flash, 1.4s shimmer.… |
 | 20 | ui-component | vep | motion-react-primitives | Client primitives: useReducedMotion (matchMedia), Reveal (IntersectionObserver once, data-shown), Stagger (index-based delay), Co… |
 | 20 | ui-component | vep | initials-avatar-system | No photographs: initials on one of eight AA-checked bg/fg/ring pairs chosen by djb2 hash of the name (stable across consoles). in… |
+| 20 | rbac-tenancy | web-dashboard | public-token-links-and-log-redaction | A pattern for client-facing pages opened by an unguessable token in the path (/p/, /s/, /i/, /c/ with report, invoice and PDF chi… |
+| 20 | devops-deploy | web-dashboard | health-shutdown-ops-telemetry | /health verifies store writability and scheduler armed and returns 503 when degraded (detail only for signed-in sessions), GET /a… |
+| 20 | devops-deploy | web-dashboard | ci-lint-gitleaks-workflow | GitHub Actions jobs check (Node 22.12.x and 22.x matrix, npm run check plus node --check dashboard/*.js), lint (eslint --max-warn… |
+| 20 | observability-security | web-dashboard | site-health-collectors | Uptime probe that confirms a failure with 3 probes and treats WAF challenge pages as refusals, TLS certificate expiry with a 14-d… |
+| 20 | design-tokens-theme | web-dashboard | tokens-dark-ramp-and-status | CSS custom properties on :root (lines 44-244): five-step dark surface ramp (#0b0b10 to #2a2a36), translucent white hairlines, fou… |
+| 20 | design-tokens-theme | web-dashboard | theme-switch-light-dark | A :root[data-theme='light'] override block (styles.css 7006-7033) moves colour tokens only; a 21-line external theme.js sets the … |
+| 20 | observability-security | web-dashboard | safe-html-templating | html`` tagged template auto-escapes every interpolation; raw() marks trusted markup; setHtml(el, tpl) renders and arms reveals; e… |
+| 20 | ui-component | web-dashboard | button-system | .btn, .btn-primary (gradient), .btn-ghost, .btn-sm, .btn-danger, :active translateY(1px), disabled primary loses its fill, and bu… |
+| 20 | ui-component | web-dashboard | status-chip-and-quiet-ok | .chip with data-tone good/warning/serious/critical/neutral, always an icon plus a word; chip(tone, label, title) helper; .state-o… |
+| 20 | ui-component | web-dashboard | segmented-filter-and-subtabs | .seg segmented control with aria-pressed, .filter-bar/.filter-group/.filter-legend, .subtabs/.subtab with role=tablist and arrow/… |
+| 20 | ui-component | web-dashboard | modal-dialog-focus-trap | trapFocus(container, {initial, returnTo}) keeps a stack so only the top trap handles Tab and restores focus on release; setModalO… |
+| 20 | ui-component | web-dashboard | toast-and-undo | toast(message, tone, {ms}) with 4s default and 7s for errors, actionToast(message, label, onAction, {tone, ms=12000}) for undo, b… |
+| 20 | app-shell-desktop-mobile | web-dashboard | app-shell-sidebar-topbar | .app grid 232px 1fr, sticky 100vh sidebar with brand mark (white-label via paintBrand), ten icon nav items with aria-current and … |
+| 20 | analytics-reporting | web-dashboard | svg-line-chart-a11y | lineChart() with niceScale snapping steps to 1/2/2.5/5 x 10^n, HTML axis labels so type does not scale with the viewBox, named fo… |
+| 20 | ui-component | web-dashboard | empty-skeleton-banner-states | .empty (icon, h3, p), .note (dashed inline empty), .skeleton shimmer, .banner (connection/freshness via #connectionBanner), uncon… |
 | 20 | content-seo-marketing | web-design | seo-static-article-generator | Generates static HTML articles from Python data with title (30-65) and description (70-165) validation and a JSON-LD @graph (WebS… |
 | 20 | testing-qa | web-design | seo-geo-sxo-audit-gate | Static audit plus Playwright checks at 390x844 and 1280x800 for overflow and console errors; optimiser fixes titles/meta, main an… |
 | 20 | testing-qa | web-design | playwright-mobile-overflow-audit | Sweeps all pages at 390x844 and 1280x800 for horizontal overflow and console errors, plus an HTTP status sweep. |
@@ -689,6 +714,27 @@
 | 16 | app-shell-desktop-mobile | vep | next-api-runtime-proxy | Route handler proxying /api/* to the API with API_URL read per request (not baked at build), forwarding content-type, accept, aut… |
 | 16 | design-tokens-theme | vep | elevation-ink-shadows-glow | Shadows tinted with the ink colour (rgb(26 23 21 / a)) in four steps (xs-lg), a .card utility (20px radius, 1px --line border, sh… |
 | 16 | documents-pdf-export | vep | csv-export-formula-safe | toCsv quotes cells and prefixes a quote to values starting with = + - @ tab CR so imported names cannot execute in the office spr… |
+| 16 | auth-identity | web-dashboard | managed-users-fail-closed-store | A users.json (mode 0600) of limited-role accounts with a username and password policy, generated passwords, per-user session cap … |
+| 16 | other | web-dashboard | ttl-version-cache | A 48-line bounded Map cache whose entries die by clock or by a version number; every API write bumps dataEpoch so a cached page t… |
+| 16 | observability-security | web-dashboard | issue-reconcile-engine | Turns raw check results into a stable list of issues keyed siteId:rule that ages, escalates (tiers share a key and reopen even if… |
+| 16 | messaging-notifications | web-dashboard | telegram-two-way-bot | getUpdates long poll (50s) with backoff, obeys only the configured chat id, commands /status /down /site /recheck /help, inline b… |
+| 16 | messaging-notifications | web-dashboard | weekly-digest-builder | Pure functions that summarise the last complete week (sections only when there is data), render under the 4096-character Telegram… |
+| 16 | third-party-integrations | web-dashboard | webhook-ingress-guard | The /api/webhooks router is mounted before the JSON parser: shared secret in path or header per provider (AiSensy, Brevo), per-IP… |
+| 16 | database-data | web-dashboard | backup-restore-with-preview | Format 2 export of config and record files with credentials as ciphertext plus a key fingerprint, planImport that previews merge … |
+| 16 | content-seo-marketing | web-dashboard | html-robots-sitemap-extractors | Regex-light HTML tag extraction that never throws, a linear-time robots.txt parser with correct group boundaries and a 512 KB cap… |
+| 16 | third-party-integrations | web-dashboard | google-service-account-client | Dependency-free service-account JWT signing with node:crypto, domain-wide delegation impersonation, separate read and provision s… |
+| 16 | design-tokens-theme | web-dashboard | theme-preference-bootstrap | A 21-line script that sets data-theme before paint for light or dark, a 77-line preferences store, and self-hosted Manrope and Ge… |
+| 16 | dev-process-agents | web-dashboard | constitution-sop-process-docs | A gemini.md constitution with data schemas, behavioural rules, security invariants and a maintenance log, a task_plan/progress/fi… |
+| 16 | design-tokens-theme | web-dashboard | motion-kit-and-grain | revealLists() IntersectionObserver reveal (300ms, 24ms stagger, cap 8), enterView() keyframe, countTo() 480ms ease-out cubic coun… |
+| 16 | other | web-dashboard | preferences-store | createPreferences(storageProvider) with enum, array, boolean, string, set, setArray, remove. Every access is try/catch guarded; t… |
+| 16 | ui-component | web-dashboard | icon-system-phosphor | PH_BOLD and PH_REGULAR path-data maps and icon(name, size, attrs, weight) that throws on an unknown name and uses bold at 16px an… |
+| 16 | ui-component | web-dashboard | stat-tile-countup | .tile grid (auto-fit minmax(170px,1fr)) with a 30px tone-coloured value, [data-filter] clickable tiles with aria-pressed, a chang… |
+| 16 | ui-component | web-dashboard | command-palette | Ctrl/Cmd+K palette (min(560px,100%), 12vh from top) with paletteScore fuzzy matcher, severity-ranked site results, arrow/Home/End… |
+| 16 | app-shell-desktop-mobile | web-dashboard | keyboard-shortcuts-and-hash-routing | wireEvents global handler: Ctrl/Cmd+K, g-then-a/s/d/, chords with a 1.2s window, / search, r refresh, n add, ? shortcut sheet, 1/… |
+| 16 | layout-page-template | web-dashboard | login-screen | Two-column intro plus frosted card at about 1040px (stacked under 900px), ambient drifting glows, graph-paper grid, SVG heartbeat… |
+| 16 | analytics-reporting | web-dashboard | micro-charts-sparkline-strip-rail | sparkline(series, {width,height}) SVG, uptimeStrip(series, days=30) with data-state up/partial/down/none cells (22px, 2px gaps), … |
+| 16 | documents-pdf-export | web-dashboard | pdf-render-service | createPdfService over puppeteer-core with PDF_MAX_CONCURRENT gate, PDF_MAX_QUEUE bounded queue and a TTL cache, rendering the HTM… |
+| 16 | testing-qa | web-dashboard | ui-e2e-and-demo-seed | Playwright 1.64.1 suite run at 1440x900 and 390x844 that fails on any console or page error, a 24-site deterministic (seeded PRNG… |
 | 16 | devops-deploy | web-design | clean-urls-migrator-verifier | Rewrites canonicals, og:url, JSON-LD, sitemap, search-index, llms and internal links to extensionless URLs and verifies with a lo… |
 | 16 | analytics-reporting | web-design | ga4-single-tag-and-live-verifier | Ensures exactly one gtag/js and one gtag config per page (raises on unexpected IDs) and polls live URLs with a cache-buster until… |
 | 16 | design-tokens-theme | web-design | token-preset-luxury-light-alabaster-gold | Alabaster #FAF8F5, sand #F4EFEA, noir #181514, gold #C5A880 / #B29367, silk borders #EAE2D8; Cormorant Garamond plus Plus Jakarta… |
@@ -792,6 +838,13 @@
 | 15 | forms-validation | planet-group | lead-capture-form-suite | One card component with three variants: newsletter (name, email, button), sponsor (name, email, company, phone, tier select, URL,… |
 | 15 | ui-component | planet-group | admin-ui-primitives | Dashboard CSS kit: .btn variants + .sm, status chips (live/preview/draft/rejected), .input/.select (12px radius, 2px ink), yellow… |
 | 15 | layout-page-template | planet-group | admin-login-screen | Centred 460px panel with emblem, H1, helper text, password input, error chip and busy-state submit button. Posts to /api/auth. |
+| 15 | rbac-tenancy | rolo | owner-scoped-crud-route-pattern | Per-user isolation by construction: every query carries userId from getAuthUser; mutations first findFirst({id,userId}) and 404 o… |
+| 15 | database-data | rolo | prisma7-pg-adapter-neon-setup | Prisma 7 layout: generator 'prisma-client' with output ../src/generated/prisma (gitignored, regenerated by postinstall 'prisma ge… |
+| 15 | app-shell-desktop-mobile | rolo | flutter-shell-router-riverpod-wiring | main(): ensureInitialized, build and init ApiClient, ProviderScope override. Root ConsumerStatefulWidget initialises auth, queue,… |
+| 15 | design-tokens-theme | rolo | design-tokens-dart | Complete, consistently used token set: 4-step navy surface ladder, 1 violet accent + teal/pink secondaries, semantic success/warn… |
+| 15 | design-tokens-theme | rolo | material3-theme-factory | AppTheme.dark(accent) / AppTheme.light(accent) build a full ColorScheme plus Card, AppBar, Elevated/Text/Outlined button, InputDe… |
+| 15 | ui-component | rolo | section-header-label | The eyebrow label pattern (Inter 11, w600, letter-spacing 1.2, ALL CAPS, textTertiary) used 17 times; implemented as a public Sec… |
+| 15 | ui-component | rolo | settings-row-kit | Row primitives for grouped settings and detail lists inside a GlassCard: icon tile + title + subtitle + caret (_DataActionRow), t… |
 | 15 | observability-security | stridez | observability-otel-sentry-events | span(name, attrs, fn) wraps OpenTelemetry API spans, Sentry is loaded lazily only when SENTRY_DSN is set (sendDefaultPii false, t… |
 | 15 | content-seo-marketing | stridez | brand-config-legal-pages | A BRAND object (name, wordmark, tagline, legalEntity, support, privacy and grievance emails, domain) consumed by the footer, term… |
 | 15 | observability-security | stridez | content-guard-denylist-ci | A tsx script that scans source, copy, comments and fixtures for banned operator domains, wagering phrases and forbidden identifie… |
@@ -817,6 +870,7 @@
 | 15 | analytics-reporting | vep | stat-tile-sparkline-meter | StatTile (label, display-face value, optional CountUp, delta good/bad, hint, icon, 12-point sparkline with history in grey and cu… |
 | 15 | app-shell-desktop-mobile | vep | floating-glass-app-shell | Root layout: sticky z-20 floating rounded-2xl glass nav (h-14 sm:h-16, logo tile + wordmark that hides under sm, scrollable link … |
 | 15 | testing-qa | vep | axe-wcag-gate | Loads each route in headless Chromium (1280x900), injects axe-core, runs tags wcag2a/aa, 21a/aa, 22aa, fails the build on any vio… |
+| 15 | devops-deploy | web-dashboard | container-deploy-docker-railway | node:22-alpine image with chromium, ssh client and su-exec, npm ci --omit=dev, an entrypoint that chowns the mounted volume then … |
 | 15 | messaging-notifications | web-design | telegram-alert-dispatcher | Telegram Bot API sendMessage helper (Markdown) with state-change de-dup and a test endpoint; duplicated in three scripts. |
 | 15 | ui-component | web-design | accordion-faq-component | Single-open FAQ accordion with max-height from scrollHeight and an .open class; Mysore 'FAQ vault' variant with sticky two-column… |
 | 15 | ui-component | web-design | modal-dialog-overlay | Overlay modal with .active state, ESC and backdrop close, form-group styling, and the Mysore search dialog (role=dialog aria-moda… |
@@ -1117,6 +1171,20 @@
 | 12 | storage-media | planet-group | media-library-manager | Upload with folder select, Wikimedia Commons search with author/licence and Import, thumbnail grid with path, size, credit, Copy … |
 | 12 | admin-console | planet-group | crm-leads-subscribers-console | Pipeline KPIs (total, sponsor count, pipeline INR, won INR, subscribers, waitlist votes), tab set with city/kind filters, lead ta… |
 | 12 | ui-component | planet-group | terminal-log-panel | Dark mono pre block (max 260px, scroll) used for operation output; timestamp + action header; Clear button. |
+| 12 | dev-process-agents | rolo | blast-ant-project-constitution | Agent operating protocol. Protocol 0 creates task_plan.md, findings.md, progress.md and a gemini.md 'constitution' before any cod… |
+| 12 | testing-qa | rolo | link-handshake-verifier-scripts | One script per external dependency: load backend/.env with python-dotenv, reject placeholders ('replace-me', 'user:password'), ma… |
+| 12 | database-data | rolo | drift-sqlite-local-store | Drift 2.28 database 'rolo_db.sqlite' in the app documents dir via NativeDatabase.createInBackground. Four tables (Contacts, Conta… |
+| 12 | ai-llm | rolo | business-card-ocr-gemini-pipeline | Capture (camera or gallery) then three-tier extraction. Tier 1: Gemini vision with the image bytes and a JSON-only prompt with ex… |
+| 12 | database-data | rolo | csv-vcard-import-export | CSV export with 14 columns (name, email, company, title, phone, location, industry, tier, health, fan stage, LinkedIn, tags, note… |
+| 12 | search-filtering | rolo | smart-list-rules-engine | RuleField (12 fields), RuleOperator (equals, notEquals, contains, notContains, greaterThan, lessThan, greaterOrEqual, lessOrEqual… |
+| 12 | devops-deploy | rolo | flutter-android-ios-build-baseline | Known-good pins: AGP 8.9.1, Gradle 8.11.1, Kotlin plugin 2.1.0, Java 17, compileSdk/targetSdk 36, minSdk 24, Flutter >=3.38.4 / D… |
+| 12 | ui-component | rolo | glass-card | The single card primitive: rounded 16, 1px hairline border, 90% surface fill in dark (surface + outline in light), optional backd… |
+| 12 | app-shell-desktop-mobile | rolo | floating-glass-bottom-nav-shell | 5-tab floating pill nav (64 high, blur 12, 90% surface, active accent icon + label + animated dot, raised centre action) on a go_… |
+| 12 | ui-component | rolo | status-badge-pill | The tint recipe repeated across TierBadge, _StatusChip and _ChannelChip: pill radius, background colour at 10-15% alpha, border a… |
+| 12 | layout-page-template | rolo | collapsing-profile-header-tabs | CustomScrollView with SliverAppBar (expanded 240, transparent, accent-tinted gradient banner, ringed avatar scale-in, name and 't… |
+| 12 | search-filtering | rolo | rule-builder-sheet | Draggable sheet to edit a SmartRuleGroup: AND/OR toggle, rows of field dropdown + operator dropdown (is, is not, contains, >, <, … |
+| 12 | ui-component | rolo | offline-sync-status-ui | Status card pattern: coloured dot + ONLINE/OFFLINE label, relative 'Last synced: 5m ago' (just now / m / h / d, then d/m/yyyy), a… |
+| 12 | design-tokens-theme | rolo | icon-conventions-phosphor | One icon family everywhere (phosphor_flutter, Bold weight: 147 uses; 1 Fill) on a 16/20/24/32 size ladder; semantic icon choices … |
 | 12 | database-data | stridez | cache-memory-ttl | A CacheDriver interface with an in-process LRU (2000 entries) and a named TTL registry (card 20s, today 30s, profile 120s, search… |
 | 12 | payments-billing | stridez | gst-gapless-invoicing | Integer-paise GST at 18% (SAC 998439) backed out of tax-inclusive prices, CGST plus SGST versus IGST by place of supply with a st… |
 | 12 | scraping-ingestion | stridez | entity-resolution-queue | Scores candidates for horses, people and courses, auto-resolves only at AUTO_RESOLVE_CONFIDENCE 0.86 with an AMBIGUITY_MARGIN of … |
@@ -1184,6 +1252,26 @@
 | 12 | app-shell-desktop-mobile | vep | next-runtime-api-proxy | Route handler forwards content-type, accept, authorization, cookie, x-sso-subject, x-admin-key to API_URL read per request, passe… |
 | 12 | content-seo-marketing | vep | microcopy-honesty-patterns | Reusable message rules: say what happened and what still works ('your question wasn't lost'), say what is not wrong ('your key is… |
 | 12 | layout-page-template | vep | card-grid-dashboard-template | Self-service/summary page recipe: space-y-8 stack, PageHeader, 'stagger grid gap-5 lg:grid-cols-2' of Cards each with its own loa… |
+| 12 | database-data | web-dashboard | history-jsonl-day-index | A check log in history.jsonl with 90-day retention and a size ceiling, indexed in memory per site per local day so uptime, latenc… |
+| 12 | observability-security | web-dashboard | monitor-self-check-and-maintenance-windows | If every site fails in one sweep, probe DNS of reference hosts; if the monitor itself is blind the sweep is discarded, a monitor_… |
+| 12 | payments-billing | web-dashboard | gst-invoicing-engine | Integer-paise money with BigInt half-up rounding, CGST/SGST versus IGST by state code, GSTIN check, export under LUT, financial-y… |
+| 12 | testing-qa | web-dashboard | browser-ui-test-and-demo-seed | A real-browser walk of the seeded dashboard where any page error or console error fails the run, plus a seed script with a fixed … |
+| 12 | third-party-integrations | web-dashboard | domain-expiry-rdap-registrars | Keyless RDAP expiry lookup via rdap.org, plus GoDaddy and Namecheap API adapters, registrableDomain helper, and a daily schedule. |
+| 12 | scraping-ingestion | web-dashboard | bounded-site-crawl | A 30-page, depth-3, 4-concurrent crawl honouring robots.txt as Googlebot, producing findings only visible across pages (broken li… |
+| 12 | content-seo-marketing | web-dashboard | seo-aeo-accessibility-audits | On-page SEO checks, answer-engine readiness (AI-crawler access in robots.txt weighs 6 of 12 points, llms.txt and FAQ schema repor… |
+| 12 | observability-security | web-dashboard | hack-integrity-cloaking-detector | 2,278-line check that fetches a site as a browser, as Googlebot and as mobile-from-Google to detect cloaking and conditional redi… |
+| 12 | analytics-reporting | web-dashboard | gsc-keyword-rank-history | Month-by-month tracked keyword position from the property's own Search Console data with a 16-month backfill, explicit null for n… |
+| 12 | third-party-integrations | web-dashboard | dns-txt-only-writer | Writes only TXT records through GoDaddy PATCH or Hostinger PUT (overwrite:false), a one-entry allowlist re-checked before every s… |
+| 12 | messaging-notifications | web-dashboard | outreach-send-gate-and-cadence | A single send() gate with about 15 refusals (do-not-contact keyed by contact detail, 20 h gap, in-flight claim before the first a… |
+| 12 | app-shell-desktop-mobile | web-dashboard | vanilla-spa-shell-strict-csp | A 25,622-line hash-routed single-page app with no framework or bundler, served with script-src self, honest empty states and role… |
+| 12 | forms-validation | web-dashboard | form-controls-and-validation-ux | .field/.input/.hint/.field-row, select with data-URI caret, mono textarea, aria-invalid red border, 3px accent-soft focus ring, .… |
+| 12 | ui-component | web-dashboard | responsive-data-table | Sticky pinned columns (checkbox, domain, actions) with edge scrims, sortable headers with aria-sort, compact/comfortable density … |
+| 12 | layout-page-template | web-dashboard | slide-over-drawer-tabs | min(720px,100%) right drawer with scrim, role=dialog aria-modal, a visibility transition so closed drawers leave the tab order, f… |
+| 12 | ui-component | web-dashboard | issue-triage-card-list | issueCard() with a 3px severity rail, grouped collapsible sets (by severity, site or problem), CONSEQUENCE tiers that order by wh… |
+| 12 | documents-pdf-export | web-dashboard | a4-invoice-document-gst-upi | renderInvoiceHtml(view, agency, {upi, qrSvg, pdfHref, backHref, forPdf}) with draft/void/paid status banners, titles by type (Tax… |
+| 12 | documents-pdf-export | web-dashboard | a4-proposal-deck-packer-and-typesetter | A4 portrait sheets with mm tokens (--s1..--s6 = 2/4/6/9/13/18mm, --slide-w 210mm, --pad-x 17mm, --measure 74ch), h1 34pt/800, eye… |
+| 12 | documents-pdf-export | web-dashboard | seo-monthly-report-html | renderSeoReportHtml with 24pt accent-deep title, 4-up headline figures, static SVG positionChart (dashed running month), keywordT… |
+| 12 | layout-page-template | web-dashboard | client-status-portal-page | 1,566-line single-column (max 760px) private page with a coloured-edge 'Right now' card, uptime strip, speed hero and chart, vita… |
 | 12 | observability-security | web-design | uptime-ssl-monitor | Threaded HTTP uptime check (8s timeout, 200-399 is up) plus SSL expiry via TLS handshake and GA4 ID auto-detect, with Telegram al… |
 | 12 | search-filtering | web-design | client-search-palette | Client-side palette (YoganagariSearch) that fetches a pre-compiled search-index.json and ranks by substring match; docs claim fuz… |
 | 12 | devops-deploy | web-design | railway-docker-node-python-deploy | node:20-alpine image with python3 venv, /health healthcheck and ON_FAILURE restart (max 5) on Railway. |

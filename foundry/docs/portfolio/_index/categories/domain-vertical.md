@@ -1,4 +1,4 @@
-# domain-vertical  (116 modules in 20 repos)
+# domain-vertical  (119 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -524,6 +524,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Heavy; reuse the offline-queue and verdict ideas.
 - evidence: Logic modules lib/door-queue.ts, door-roster.ts, door-result.ts are pure and covered by scripts/test-door-logic.ts; scripts/test-checkin-flow.ts, test-door-phone.ts and test-door-shift.ts exist.
 
+## web-dashboard / client-portal-live-page  [platform]  reuse=2 maturity=4 coupling=high effort=L
+- name: Server-rendered client portal built from live records
+- paths: src/clientPortal.js, src/portfolioPage.js, src/sitePreview.js
+- summary: A no-script, strict-CSP page per client rendered on request from uptime, work log, issues and invoices so it can never disagree with the dashboard, cached by ttl-version-cache; also the public portfolio and website preview pages.
+- interface: buildClientPortal, renderClientPortal, shareMessage, isClientView, hasContact, PORTAL_WINDOW_DAYS
+- external: PORTAL_PAGE_TTL_MS, DASHBOARD_PUBLIC_URL
+- parameterise: The concept (render a customer status page from live data with honest empty states) is reusable, the content is agency-specific.
+- evidence: About 25 smoke titles mention portal.
+
 ## cc / content-calendar-planner  [platform]  reuse=3 maturity=2 coupling=high effort=L
 - name: Social content calendar planner
 - paths: agencyos/src/app/(dashboard)/calendar/page.tsx, agencyos/src/components/calendar/post-editor.tsx, agencyos/src/app/api/calendars/route.ts, agencyos/src/lib/store.ts, agencyos/prisma/schema.prisma
@@ -839,6 +848,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Currency and price book in config; real analytics for reach; link to Stripe/Razorpay invoices.
 - evidence: Seed data in six tenants; no payments evidence. Tests: none
 
+## rolo / crm-contact-prisma-schema  [platform]  reuse=2 maturity=3 coupling=high effort=M
+- name: CRM data model (Contact, ContactList, ListMember, Interaction)
+- paths: backend/prisma/schema.prisma (Contact, ContactList, ListMember, Interaction), gemini.md (Data Schemas), PRD-RolodexAI.md section 4
+- summary: Contact with about 45 fields (identity, emails/phones arrays, professional, location, social URLs, tags, tier 1-4, fanStage ladder stranger..advocate, healthScore, leadScore, enrichment status, AI text fields, specialDays Json, platform ids googleResourceName/linkedinId/twitterId/notionPageId, customFields Json). ContactList (static/smart/hybrid, rules Json). ListMember join with unique(listId, contactId). Interaction(channel, direction, type, sentiment, rawContent). Indexes on (userId), (userId, fullName), (userId, primaryEmail), (userId, healthScore), (userId, fanStage), googleResourceName.
+- interface: Prisma models; JSON shapes in gemini.md.
+- external: Postgres text[] columns
+- parameterise: Reuse only the pattern (owner userId + cascade + composite indexes + external-id columns + enrichment fields). GOTCHAS: no unique(userId, primaryEmail) so no DB dedupe; googleResourceName not unique; Drift stores socials as one JSON blob while Prisma has separate URL columns; Prisma comment documents a smart-list JSON shape different from the Dart engine.
+- evidence: Schema pushed to Neon. Three slightly different definitions exist (Prisma, Drift tables, gemini.md JSON). No tests. Tests: None.
+
 ## stridez / ledger-honest-record-ui  [experience]  reuse=2 maturity=3 coupling=high effort=M
 - name: Honest track-record UI: neutral outcome chips and record boards
 - paths: src/components/ledger/chips.tsx, src/components/ledger/record-strip.tsx, src/components/ledger/method-note.tsx, src/components/ledger/ledger-skeleton.tsx, src/components/content/selection-ledger.tsx, src/components/content/author-record-board.tsx, src/components/content/ledger-control-bar.tsx, src/components/content/ledger-record.tsx, src/app/(main)/ledger
@@ -874,6 +892,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: lucide-react
 - parameterise: Generalise as a <VerificationResult> for receipts, certificates, licences.
 - evidence: Signed credential flow covered by API tests (platform lens).
+
+## web-dashboard / agency-crm-and-delivery-records  [platform]  reuse=2 maturity=3 coupling=high effort=L
+- name: Agency CRM, proposals, work log and placements
+- paths: src/leads.js, src/leadView.js, src/pipeline.js, src/pitch.js, src/proposal.js, src/proposalHtml.js, src/scenario.js, src/profitability.js, src/worklog.js, src/offpage.js, src/collectors/placement.js, src/agency.js, src/websiteKind.js, src/devbrief.js, src/analytics.js, src/screenshots.js
+- summary: Lead pipeline, pitch and proposal generation with PDF, scenario and profitability maths, per-client work log, off-page link placements with a seven-way link-check outcome, agency settings and time zone, website-kind classifier. Agency-specific domain code kept as an inventory entry so nothing is lost.
+- interface: Domain functions called from server.js routes
+- external: DASHBOARD_PUBLIC_URL, puppeteer-core via pdf.js for proposals
+- parameterise: Everything; use only as reference for a CRM or services-business vertical.
+- evidence: Mostly not read in detail by this survey.
 
 ## cc / shoot-production-workflow  [platform]  reuse=2 maturity=2 coupling=high effort=M
 - name: Photo/video shoot production workflow

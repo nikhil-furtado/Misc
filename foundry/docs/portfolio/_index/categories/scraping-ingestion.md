@@ -1,4 +1,4 @@
-# scraping-ingestion  (24 modules in 10 repos)
+# scraping-ingestion  (27 modules in 12 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -119,6 +119,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: ImportedEvent to a generic ImportedRecord, the city gate, quality score, claim flow wording. The first sweep after deploy purges a backlog, so preview it.
 - evidence: Suites test-discovery-pipeline, test-admin-import, test-admin-import-limits, test-admin-import-publish (more: platform.md)
 
+## web-dashboard / bounded-site-crawl  [platform]  reuse=3 maturity=4 coupling=medium effort=M
+- name: Bounded same-site crawler with cross-page findings
+- paths: src/collectors/crawl.js
+- summary: A 30-page, depth-3, 4-concurrent crawl honouring robots.txt as Googlebot, producing findings only visible across pages (broken links, duplicate titles, orphan pages, redirect chains), reading server HTML only.
+- interface: Crawl function and finding derivation called weekly from runner.js
+- external: CRAWL_MAX_PAGES, CRAWL_MAX_DEPTH, CRAWL_CONCURRENCY, CRAWL_PAGE_TIMEOUT_MS, CRAWL_MAX_PAGE_BYTES, SITE_CRAWL_*
+- parameterise: User-agent string and limits.
+- evidence: About 20 smoke titles on crawl and robots.
+
 ## assetbot / playwright-cookie-session-downloader  [platform]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Playwright logged-in-session downloader (cookie injection, download capture, signed-URL fallback)
 - paths: assetbot.py
@@ -191,6 +200,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Query templates and registry mapping per tenant; swap the source (news, RSS, Search Console queries); add scoring.
 - evidence: inbox.json populated 2026-12-11 for goa (21 leads) and kochi (20). Tests: none
 
+## web-dashboard / places-budgeted-sweep  [platform]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Google Places prospecting sweep with budget, cursor and debt list
+- paths: src/collectors/places.js, src/prospect.js, src/discovery.js, src/collectors/contacts.js
+- summary: Weekly (off by default, never on boot) sweep that counts request attempts against a budget, persists a resumable cursor before auditing, keeps a debt list, stops on the first request if the key is bad or the API is not enabled, and skips or silences closed businesses.
+- interface: Sweep entry points called from the prospect job
+- external: PLACES_API_KEY, PLACES_API_URL
+- parameterise: Query model and the lead record shape.
+- evidence: About 7 smoke titles on Places.
+
 ## assetbot / downloader-registry-url-router  [platform]  reuse=4 maturity=2 coupling=medium effort=S
 - name: Downloader contract and URL-to-platform router
 - paths: assetbot.py
@@ -199,6 +217,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Define a Downloader protocol (name, url_patterns, requires_credentials, download() -> DownloadResult(path, title, size, mime), status() for /status); register instances in a list; per-downloader timeout and concurrency limit (semaphore); a progress callback for status-message updates; generate the 'Supported URLs' help text from the registry.
 - evidence: Two working implementations share the signature in production; the routing is plain if/else, not a registry; no tests.
+
+## rolo / qr-vcard-mecard-parser  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: QR scanner with vCard / MeCard / URL / text classification
+- paths: lib/features/scanner/presentation/qr_scanner_screen.dart
+- summary: mobile_scanner controller (DetectionSpeed.noDuplicates, back camera, one-shot guard). Classifies payload: vCard (FN, EMAIL*, TEL*, ORG, TITLE, URL* line prefixes), MeCard (N, TEL, EMAIL, ORG split on ';'), http(s) URL, plain text; returns a map to the caller via Navigator.pop.
+- interface: Navigator result Map {type: vcard/mecard/url/text, name?, email?, phone?, company?, title?, website?, url?, text?}.
+- external: mobile_scanner 7.2.0, ProGuard keep for com.google.zxing
+- parameterise: Extract parsers into pure functions with unit tests (vCard line unfolding, escapes, N: structured name, multiple TEL/EMAIL; MeCard 'Last,First' names). GOTCHAS: only the first matching line wins for each field; CRLF handled only by trim().
+- evidence: Screen is reachable from the scanner. Parsing lives inside widget state. No tests. Tests: None.
 
 ## web-design / event-scraping-engine-blueprint  [platform]  reuse=5 maturity=1 coupling=low effort=L
 - name: Event scraping engine blueprint (documented only)

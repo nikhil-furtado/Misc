@@ -1,4 +1,4 @@
-# realtime-sync  (14 modules in 10 repos)
+# realtime-sync  (16 modules in 11 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -110,6 +110,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract with an interval and an isActive prop.
 - evidence: 
 
+## rolo / flutter-offline-sync-queue  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Flutter offline mutation queue + connectivity auto-flush
+- paths: lib/core/api/sync_queue.dart, lib/core/api/connectivity_monitor.dart, lib/main.dart, lib/core/providers/providers.dart
+- summary: SharedPreferences-persisted FIFO of SyncOperation{type create/update/delete, resource, resourceId, data, timestamp}. flush() replays in order: success removes; 409 keeps and counts failed; >=500 or network error aborts the pass; other 4xx drops the op. connectivity_plus listener flushes on offline-to-online. Riverpod StateProviders for isOnline, pendingSyncCount, lastSyncTime, plus floating snackbars via a root ScaffoldMessengerKey.
+- interface: SyncQueue(apiClient): init(), enqueue(op), flush()->SyncResult, getLastSync(), clear(); ConnectivityMonitor(queue): start(), stop(), isOnline.
+- external: connectivity_plus 7.0.0, shared_preferences 2.5.4, flutter_riverpod 2.6.1
+- parameterise: Resource handlers registered by name instead of a hard-coded switch; flush on enqueue, on app start and on resume; attempt counter plus backoff; id-remap table for offline creates; coalesce repeated edits; encrypt or move payloads to Drift; push state changes into providers. GOTCHAS: see Hard-won lessons (id mismatch, 404 drops).
+- evidence: Wired in main.dart _initServices and ContactRepository (create/update/delete enqueue). Verified by reading: flush() is only called from ConnectivityMonitor on an offline-to-online edge, so ops enqueued while online are not sent until connectivity flips; isOnlineProvider/pendingSyncCountProvider/las…
+
 ## cc / team-chat-channels  [platform]  reuse=3 maturity=2 coupling=medium effort=L
 - name: Slack-style team and client chat
 - paths: agencyos/src/app/(dashboard)/chat/page.tsx, agencyos/src/app/api/chat/channels/route.ts, agencyos/src/app/api/chat/messages/route.ts, agencyos/prisma/schema.prisma
@@ -118,6 +127,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: @prisma/client, lucide-react
 - parameterise: Realtime transport (SSE/WebSocket/Pusher or polling), membership model + authorization per channel, sender from session, attachment storage, unread counts, search
 - evidence: Channels and channel messages persist; everything else is client state
+
+## rolo / optimistic-concurrency-409-protocol  [platform]  reuse=3 maturity=2 coupling=low effort=S
+- name: Optimistic concurrency via lastUpdatedAt and HTTP 409
+- paths: backend/src/app/api/contacts/[id]/route.ts, lib/features/contacts/domain/contact_repository.dart, lib/core/api/sync_queue.dart
+- summary: Client sends lastUpdatedAt in the PUT body. Server rejects with 409 {success:false,error:'Sync Conflict',conflict:true,serverUpdatedAt,serverContact} when row.updatedAt > clientTime + 2000 ms (clock-skew margin). Client queue treats 409 as a conflict to resolve manually.
+- interface: PUT body field lastUpdatedAt (ISO string); 409 response with serverContact.
+- external: 
+- parameterise: Use an integer version column plus If-Match instead of wall-clock. GOTCHAS: the client sends its own pre-edit local updatedAt (not a server-issued timestamp) so any server write more than 2 s after the local edit causes false conflicts; SyncQueue keeps 409 ops forever (counted failed, never removed, never surfaced).
+- evidence: Session 8 'Conflict Resolution (409 logic)'. Not exercised: no UI resolves a conflict. No tests. Tests: None.
 
 ## edubuddy / offline-lamport-attendance-columns  [platform]  reuse=3 maturity=1 coupling=medium effort=L
 - name: Offline-mergeable attendance columns (device id and Lamport clock)

@@ -9,25 +9,26 @@
 | typescript | 10 | cohost, edubuddy, evntx, gmblr, harness, isw, nitksaa, picasso, stridez, tcktng |
 | vitest | 8 | edubuddy, evntx, getfit, gmblr, nitksaa, picasso, stridez, vep |
 | zod | 7 | edubuddy, getfit, harness, isw, nitksaa, picasso, stridez |
-| eslint | 5 | cc, clinicos, cohost, picasso, stridez |
-| python | 5 | content-machine, expenseflow, legalflow, picasso, web-design |
+| eslint | 6 | cc, clinicos, cohost, picasso, stridez, web-dashboard |
+| python | 6 | content-machine, expenseflow, legalflow, picasso, rolo, web-design |
+| next-auth | 4 | cc, cohost, isw, rolo |
+| prisma | 4 | cc, cohost, rolo, tcktng |
 | vite | 4 | clinicos, content-machine, gmblr, harness |
 | framer-motion | 4 | clinicos, cohost, isw, picasso |
 | recharts | 4 | clinicos, content-machine, evntx, isw |
 | tailwind | 4 | cohost, evntx, isw, web-design |
 | pnpm | 4 | edubuddy, evntx, isw, vep |
 | postgresql | 4 | evntx, isw, nitksaa, picasso |
-| next-auth | 3 | cc, cohost, isw |
-| prisma | 3 | cc, cohost, tcktng |
+| docker (node | 4 | evntx, nitksaa, vep, web-dashboard |
+| node >= | 4 | harness, picasso, planet-group, web-dashboard |
+| playwright | 4 | harness, isw, picasso, web-dashboard |
 | @tanstack/react-query | 3 | clinicos, content-machine, stridez |
 | playwright-core | 3 | cohost, edubuddy, evntx |
 | drizzle-orm | 3 | edubuddy, getfit, vep |
 | drizzle orm | 3 | edubuddy, picasso, stridez |
-| docker (node | 3 | evntx, nitksaa, vep |
 | zustand | 3 | evntx, picasso, stridez |
 | @sentry/nextjs | 3 | getfit, isw, nitksaa |
-| node >= | 3 | harness, picasso, planet-group |
-| playwright | 3 | harness, isw, picasso |
+| express | 3 | harness, web-dashboard, web-design |
 | react-router-dom | 2 | clinicos, content-machine |
 | date-fns | 2 | clinicos, content-machine |
 | cmdk | 2 | content-machine, picasso |
@@ -43,11 +44,11 @@
 | pdf-lib | 2 | getfit, vep |
 | motion | 2 | getfit, tcktng |
 | @playwright/test | 2 | gmblr, stridez |
-| express | 2 | harness, web-design |
 | marked | 2 | harness, planet-group |
 | pg-boss | 2 | nitksaa, picasso |
 | class-variance-authority | 2 | picasso, stridez |
 | astro | 2 | planet-group, web-design |
+| qrcode | 2 | tcktng, web-dashboard |
 | node | 2 | tcktng, web-design |
 | language: python | 1 | assetbot |
 | telegram: python-telegram-bot== | 1 | assetbot |
@@ -151,4 +152,3 @@
 | sqlite via stdlib sqlite | 1 | expenseflow |
 | apscheduler | 1 | expenseflow |
 | gspread | 1 | expenseflow |
-| python-dotenv | 1 | expenseflow |

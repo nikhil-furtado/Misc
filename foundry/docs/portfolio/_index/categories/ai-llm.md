@@ -1,4 +1,4 @@
-# ai-llm  (53 modules in 14 repos)
+# ai-llm  (55 modules in 15 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -263,6 +263,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Plan, diagnosis and ranking shapes are creative-production specific; the pattern (deterministic default ...
 - evidence: tests/unit/planner/orchestrator.test.ts plus 14 other planner test files.
 
+## rolo / business-card-ocr-gemini-pipeline  [platform]  reuse=4 maturity=3 coupling=low effort=M
+- name: Business-card scanner: ML Kit OCR + Gemini vision + regex fallback
+- paths: lib/features/scanner/presentation/ocr_service.dart, lib/features/scanner/presentation/scanner_screen.dart, lib/features/scanner/presentation/scan_review_screen.dart
+- summary: Capture (camera or gallery) then three-tier extraction. Tier 1: Gemini vision with the image bytes and a JSON-only prompt with explicit field rules (name is the person, title is the designation, organization is the company, prefer mobile number). Tier 2: Gemini text-only over ML Kit OCR text. Tier 3: regex/geometry heuristics (email, phone, URL regexes; line order org/name/title). Strips markdown fences from model JSON. ScannedContact.mergeWith fills gaps from the back of the card. User reviews and edits before save; optional enrich-on-save.
+- interface: OcrService.processImage(path)->ScannedContact{name,email,phone,organization,title,website,address}; dispose().
+- external: google_mlkit_text_recognition 0.13.1, google_generative_ai 0.4.7, camera 0.11.4, image_picker, Gemini API key currently a hard-coded constant (secret, rotate)
+- parameterise: Move the Gemini call behind an authenticated, rate-limited backend endpoint (removes the client key); pluggable extraction schema (card, receipt, ID); timeouts. GOTCHAS: image/jpeg MIME assumed; image leaves the device although gemini.md says privacy-first; regex fallback relies on line order and is fragile; every call logs raw OCR text via debugPrint.
+- evidence: ProGuard keep rules for ML Kit/CameraX were added (suggesting release-build attempts); on-device accuracy is not recorded. Human review step exists. No fixtures; PRD's >90% extraction target and 50-card test are not implemented. Tests: None.
+
 ## stridez / ai-guardrails-input-output  [platform]  reuse=4 maturity=3 coupling=high effort=M
 - name: Input injection neutraliser and output guard chain
 - paths: src/lib/ai/guards/index.ts, src/lib/ai/guards/input-guard.ts, src/lib/ai/guards/output-guards.ts, src/lib/ai/guards/patterns.ts
@@ -415,6 +424,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env:OPENAI_API_KEY, env:ANTHROPIC_API_KEY, env:GEMINI_API_KEY, Wikipedia REST and Action APIs, no SDKs
 - parameterise: Provider interface plus model config; prompts as versioned files; zod-validated structured output; token and cost logging; timeouts and retries; grounding adapters beyond Wikipedia; a small eval set.
 - evidence: Documented in README and LAUNCH-PLAYBOOK phase 3; 13 registry drafts exist across goa, coorg and chikmagalur (a mix of 'Draft Review' and 'Draft Template' badges). Tests: none
+
+## rolo / gemini-enrichment-job-endpoint  [platform]  reuse=4 maturity=2 coupling=medium effort=M
+- name: Gemini contact enrichment endpoint with job audit
+- paths: backend/src/app/api/enrich/route.ts, architecture/ai_enrichment_pipeline.md
+- summary: POST /api/enrich {contactId / contactIds (max 50)}. Per contact: create EnrichmentJob(processing), call Gemini 'gemini-2.0-flash' with a prompt asking for JSON {talkingPoints, summary, industry, conversationStarters}, extract JSON with a greedy regex, update contact (aiTalkingPoints, aiSummary, industry only if empty, enrichmentStatus='enriched', lastEnriched), mark job completed with the result or failed with the error; fallback text when no JSON found.
+- interface: Request {contactId?/contactIds?}; response {success,data:{results:[{contactId,status,talkingPoints?,summary?,error?}]}}.
+- external: @google/generative-ai 0.24.1, env: GEMINI_API_KEY (defaults to empty string, fails late)
+- parameterise: Provider adapter and model id from env; prompt registry with versions; zod-validated model output; queue + worker instead of an inline loop; per-user budget; store prompt version and token usage on the job. GOTCHAS: sequential awaits for up to 50 contacts in one request (serverless timeout); no per-call timeout/retry; prompt interpolates raw user bio (prompt injection); documented 'userEdited' gu…
+- evidence: Gemini key verified by tools/verify_gemini.py (Session 7). Endpoint called from Flutter (single and batch). No evals, no tests, never deployed. Tests: None. No eval set.
 
 ## stridez / ai-provider-router-killswitch  [platform]  reuse=4 maturity=2 coupling=medium effort=M
 - name: LLM provider interface with flag-first routing and a deterministic fallback

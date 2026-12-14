@@ -683,6 +683,57 @@
 - Images are the weight (74MB repo, 182 avif/161 jpg/4 png, 1.9MB PNG) with no srcset or Astro Image and 0 of 15 img tags carrying width/height; media modules should include a responsive image component and an optimiser step.
 - String-built HTML (shortlist modal innerHTML from localStorage, Leaflet popups) is an XSS risk; shared client modules should render with textContent or a tiny escaping helper.
 
+## rolo (platform)
+- ANDROID TOOLCHAIN (findings.md): modern Flutter plugins (camera, google_mlkit_text_recognition) require AGP >= 8.6.0 and Android SDK 35/36; Java 17 is mandatory for AGP 8.x. Final pins: AGP 8.9.1, Kotlin 2.1.0, compileSdk/targetSdk 36, minSdk 24. Docs say Gradle 8.10 but gradle-wrapper.properties says 8.11.1.
+- WINDOWS LOG ENCODING (findings.md): PowerShell '>' redirection writes UTF-16LE; read logs with Get-Content -Encoding unicode. Evidence: about 20 UTF-16 analyzer/build dumps (build_log.txt is 2.67 MB) were committed and are unreadable on Linux. Redirect with Out-File -Encoding utf8 or never commit logs.
+- CSV PACKAGE API BREAK (build_error_final*.txt): with csv ^7, ListToCsvConverter no longer exists ('Not a constant expression', then 'method not defined'); use const CsvEncoder().convert(rows) and const CsvDecoder().convert(text).
+- SHARE_PLUS 12 (analyzer dumps): Share.share is deprecated; use SharePlus.instance.share(ShareParams(text:, title:)).
+- R8/PROGUARD (proguard-rules.pro): with minifyEnabled true the release build needs explicit keep rules for ML Kit, CameraX, zxing (mobile_scanner), flutter_contacts native code (co.quis.flutter_contacts), Kotlin stdlib, ContentProvider subclasses and Google auth classes, plus dontwarn entries for Play Core deferred-component classes.
+- GOOGLE SIGN-IN v7 (auth_service.dart): API is GoogleSignIn.instance.initialize(clientId) then authenticate(scopeHint) and authorizationClient.authorizeScopes for the access token; sign-in throws when the Android SHA-1 is not registered ('Fallback for missing SHA1 or local builds'). The author masked this with a mock token instead of registering the SHA-1.
+- GOOGLE OAUTH SETUP (google_oauth_verification_sop.md + auth.ts): register redirect http://localhost:3000/api/auth/callback/google; enable People API with contacts and contacts.readonly; request access_type=offline and prompt=consent or no refresh token is returned.
+- CONST AND THEME (build_log.txt): replacing a hard-coded colour with Theme.of(context).colorScheme.primary inside a const widget or const BoxDecoration breaks the release build with 'Not a constant expression' (dashboard_screen.dart:783, since fixed); drop const from every enclosing constructor when making colours theme-aware.
+- NEON (db_verification_sop.md): connection string needs sslmode=require.
+- NOTION LIMITS (sync_engine_logic.md + notion route): Notion allows about 3 requests/second, so writes sleep 350 ms and batches are capped at 100; the SOP says use a BullMQ-style worker. An integration sees nothing until pages are explicitly shared with it (list_notion_pages.py message).
+- PRISMA 7 (code evidence): requires a driver adapter (@prisma/adapter-pg), a prisma.config.ts supplying datasource.url, generator 'prisma-client' with an explicit output (here src/generated/prisma, gitignored) and a postinstall 'prisma generate' so Vercel/CI builds work.
+- NEXT 16 (code evidence): route handler params is a Promise (params: Promise<{id:string}>; await params).
+- ANDROID EMULATOR (api_client.dart): the host machine is reachable at 10.0.2.2, so the HTTPS-only base-URL guard whitelists localhost and 10.0.2.2.
+- DEVICE CONTACTS (device_contacts_service.dart comments): some Android devices need the contacts permission requested twice; fetching with properties can throw, so fall back to a bare fetch then per-contact getContact; truncate names to the Drift 100-char limit.
+- GEMINI OUTPUT (ocr_service.dart, enrich route): the model wraps JSON in markdown fences even when told not to; strip ```json fences or regex-extract the first {...} before parsing, and always have a non-AI fallback.
+- UX FEEDBACK 2026-03-03 (findings.md): accent colour must come from Theme.of(context).colorScheme.primary not a hard-coded constant; glass cards must be theme-aware for light mode contrast; Google account status must reflect real auth state; remove redundant FAB and put Add Contact in the AppBar; explain 'Cloud Sync' in an info dialog.
+- PROCESS: the self-annealing rule (write learnings back into architecture/*.md) was not followed after implementation; the SOPs still describe Gemini 1.5 Pro and a BullMQ/FCM design that the code does not have, and progress.md was truncated with a literal '[rest of log]'.
+- DEFECT (fake success): ApiClient.onError resolves synthetic 200 responses for /auth/accounts, /enrich, /sync/google, /auth/link and /notion on ANY error, so the UI shows 'Synced 105 contacts' or fake talking points with no backend; never build fallbacks that fabricate success.
+- DEFECT (auth bypass): AuthService.signIn() returns true after storing 'mock_android_token' on any exception, desktop stores 'mock_desktop_token', and isSignedIn is 'token != null'; the settings import button also sets isAuthenticated=true unconditionally.
+- DEFECT (id mismatch): local ids are DateTime.now().millisecondsSinceEpoch strings (uuid dependency unused) and POST /api/contacts ignores client ids, so queued update/delete for a local id gets 404 and SyncQueue drops it as a client error; batch AI enrichment sends local ids that the server reports not_found while the UI says 'Enriched N contacts'. Generate UUIDs client-side and accept them server-side or keep an id map.
+- DEFECT (queue never flushes while online): SyncQueue.flush() is only called from ConnectivityMonitor on an offline-to-online edge; enqueue() does not trigger it and startup does not flush. isOnlineProvider, pendingSyncCountProvider and lastSyncTimeProvider are written once at startup, so the 'back online/offline' snackbars never fire later.
+- DEFECT (409 never resolves): the client sends its own pre-edit local updatedAt as lastUpdatedAt, producing false conflicts after any server write; SyncQueue keeps 409 operations forever and no UI resolves them.
+- DEFECT (lists route): /api/lists handlers call getAuthUser() without the request, so Bearer-token mobile callers always receive 401; lists, list members and interactions are never enqueued for sync.
+- DEFECT (Google sync): requestSyncToken=true is never sent so nextSyncToken is likely never returned; deletions ignored; the stored access token (about 1 hour) is never refreshed server-side; syncSources/connectedPlatforms use {push:'google'} which appends a duplicate on every run; direction 'push' is unimplemented; the link flow posts the access token as refresh_token; DELETE /api/auth/accounts/[id] does not exist.
+- DEFECT (Notion cursor): sync takes the 100 oldest-updated contacts then sets lastSyncAt=now, permanently skipping any other changed rows and any failed rows; notionToken is stored in a plaintext column although gemini.md says encrypted; no scheduler exists despite the 15-minute rule.
+- DEFECT (bearer verification): the Google access token is sent in the URL query string to userinfo on every request with no cache and no audience check, auto-creating a user for any valid Google token; no rate limiting anywhere.
+- DEFECT (dedupe): no unique(userId, primaryEmail) so createMany skipDuplicates is a no-op; 'Push Local Contacts to Cloud' duplicates everything on repeat; CSV import and the Google direct sync never dedupe; device import dedupes by exact name only.
+- DEFECT (dead scoring): HealthScoreCalculator methods are never called and lastInteraction/interactionCount are never written, so health scores stay at the default 50, 'Not Contacted' smart lists match everyone and the daily outreach suggestions are always empty.
+- DEFECT (fake AI content): ContactRepository.enrichContact stores failure strings ('Enrichment failed: ...') as aiTalkingPoints and sets enrichmentStatus='enriched', violating the AI Transparency rule.
+- DEFECT (config): default base URL https://api.rolo.app has no /api prefix while routes live under /api/*; Drift upgrades from schema <5 only add contact_lists.rules; duplicate databaseProvider/contactsStreamProvider definitions in lib/app/providers.dart and lib/core/providers/providers.dart; iOS Info.plist has no Google Sign-In URL scheme; release signed with debug key.
+- HYGIENE: 282 android/app/.cxx files committed (gitignore only covers android/.cxx); analyzer/build dumps and diff.txt committed; diff.txt contains the same hard-coded Google API key; notion_pages.txt contains personal page titles; seeded personal strings ('Nikhil Furtado', 'Nikhil', fake recent searches) live in UI code.
+
+## rolo (experience)
+- Written design rules drift from code unless enforced: gemini.md promises WCAG AA, glow only on nav/CTA, gradients only on CTA/rings, one card widget and no ad-hoc font sizes, and the code violates each (textTertiary 3.45:1, white-on-primary 3.62:1, white-on-green/amber snackbars 1.74/1.67:1). Foundry should lint tokens and contrast, not just document them.
+- Make tokens semantic and brightness-aware (ThemeExtension / CSS variables). Reading AppColors.surface/text* directly 149 times and baking dark text colours into AppTypography made light mode half-working; 42 hard-wired AppColors.primary reads defeat the user accent picker.
+- Persist theme mode and accent and offer a system option; in-memory StateProviders reset on every cold start.
+- A backdrop blur per list row is the expensive default (GlassCard.enableBlur = true on 10k-row lists); default blur off for repeated items and reserve it for chrome (nav, sheets).
+- If you promise offline-first, bundle fonts: google_fonts fetches Inter and Space Grotesk at runtime and the pubspec declares no font assets.
+- Shared components stay at 5 while private copies multiply (stat card x3, contact row x4, empty state x4, initials avatar x6, confirm dialog x3, bottom-sheet scaffold x7). Extract after the second copy.
+- Do not ship fabricated data in views (analytics trend points and dates, 'Reachout Rec. 18', notifications, recent searches, OCR confidence 0.4-0.95, 'Investors' default list title); build skeleton and empty states instead.
+- Keep a copy catalogue and terminology list: contacts/connects/people/nodes, Reach Out/Get in touch/Reachout Rec./Daily Outreach, Sync All/Cloud Sync/Mirror/Push all name overlapping ideas; raw exception text reaches users; one mis-escaped interpolation shows '${response.error}' literally.
+- Accessibility has to be designed in: zero Semantics widgets, one tooltip, 18 GestureDetector taps vs 2 InkWell (no ripple, no focus, no screen-reader role), colour-only status (health ring, dots), fixed-height rows that clip at large text.
+- Define on-colour tokens for bright semantic colours; white text on #4ADE80 or #FBBF24 fails, and light-mode gold/green badge text fails too (about 1.5:1).
+- Keep the offline UX trio from this app: global connectivity snackbar, 'N changes waiting to sync' chip, 'Last synced: Xm ago'. It maps directly to the offline-first and graceful-degradation rules.
+- Label AI output (AI SNAPSHOT eyebrow, sparkle icon) and keep AI actions behind explicit user action; satisfies the 'AI Transparency' rule and is reusable.
+- findings.md user-feedback fixes (2026-03-03) worth keeping as defaults: theme-aware GlassCard/GradientBackground, global accent via colorScheme.primary, Add Contact in the AppBar instead of a FAB, an info dialog explaining 'Cloud Sync', connection status derived from real auth state, richer contact overview.
+- Never hard-code API keys: a Google API key literal sits in lib/features/scanner/presentation/ocr_service.dart (comment says 'move to .env for production') and in a committed diff.txt.
+- Android build lessons from findings.md: modern camera/ML Kit plugins need AGP 8.6+ (project uses 8.9.1), Gradle 8.10, compile/target SDK 36 and JDK 17.
+- Brand shell is part of the experience: stock Flutter launcher icons, white launch screens, #0175C2 PWA colours and 'A new Flutter project.' descriptions undercut a 'hyper-premium' dark product; ship brand assets and dark launch screens with the first build.
+
 ## stridez (platform)
 - D1: PGlite is real Postgres, so trigger-enforced integrity walls (append-only, immutable-after-publish, gapless sequences) can be tested in-process with no database service; accept the single-writer limit (one test worker, never run the seeder beside a dev server).
 - D8, D23, D24: run CI on the production database driver as well as the fast embedded one. The first managed-Postgres deploy died with UNSAFE_TRANSACTION because the postgres-js path had never executed; a postgres:16 CI job now runs the migration runner and bootstrap. A diagnostic replay must run in an always-rolled-back transaction or it leaves a half-built schema.
@@ -816,6 +867,54 @@
 - Gradient text is reserved for the one largest phrase per page; it cannot be measured by contrast checkers so every stop must individually clear 4.5:1.
 - Safety content (helplines Tele-MANAS 14416 / KIRAN 1800-599-0019) is part of the shell footer and the counsellor page, not a modal: critical information should be ambient.
 - Duplication is the main design-system debt: two button systems, two badge systems, three heading styles and four loading patterns appeared once consoles were built in parallel; Foundry must own these primitives centrally.
+
+## web-dashboard (platform)
+- Never show estimated numbers: an early analytics tool seeded random by domain to invent visitors and rankings. Rule is show Not connected instead of a plausible figure.
+- An unauthenticated route that interpolated request bodies into exec() was remote code execution. Fix was session auth, execFile only, and assertSshTarget so a user starting with a dash cannot become a ProxyCommand option.
+- A credentials file was served as a static file. Fix was BLOCKED_PATHS, AES-256-GCM at rest, redacted APIs and a strict CSP.
+- trust proxy: true made the login throttle decorative because X-Forwarded-For varies per request. TRUST_PROXY is now a hop count defaulting to false.
+- Check-then-await-then-record login throttling let 300 concurrent attempts through. Charge the attempt before awaiting scrypt and refund on success; use async scrypt behind a small gate.
+- A scrypt hash with an empty digest made every password match. Require a 64-byte digest in canonical form.
+- Files that gate access (users.json, config.json) must fail closed. Quarantine-and-default would have signed everyone out or booted an empty fleet and overwritten the real one.
+- Concurrent read-modify-write on a JSON file loses updates; do the read inside the write queue (mutateIssues, mintTokens).
+- Telegram: editMessageText without reply_markup removes the keyboard; an unescaped dash in MarkdownV2 (a negative days value) caused a 400 and a silent command. Test against a stand-in that rejects malformed MarkdownV2.
+- Quiet hours measured against the container clock (UTC) were backwards for an IST user. Use an explicit zone, and defer held alerts to disk instead of dropping them.
+- Escalation (cert 20 days to 5 days) read as resolve plus new issue. Tiers share a key and escalation reopens even if acknowledged or snoozed.
+- Silence is not recovery: only auto-resolve an issue when its input was actually evaluated; hold open when the provider API was unreadable.
+- If every site fails in one sweep suspect the monitor: probe reference DNS, discard the sweep and write nothing to history.
+- Confirm failures with several probes, and treat WAF or challenge 403/503 as a refusal rather than an outage.
+- Cloaking detection needs two confirmations and a baseline that is never auto-refreshed; do not block by vendor name.
+- Container volumes mount as root: chown in the entrypoint then su-exec to the app user, and make an unwritable DATA_DIR fail at boot rather than after a healthy health check.
+- Alpine lacks ssh and sshpass, so SSH features failed with ENOENT that looked like a wrong password.
+- page.pdf() returns a Uint8Array; Express JSON-serialises it unless wrapped in Buffer.from. Unbounded PDF requests spawned 135 Chromium processes and 9 GB, hence a gate, public lane, queue, cache and in-flight dedupe.
+- Money: integer paise with BigInt rounding, tax on the whole taxable value, numbers never reused (series high-water mark written first), restore never merges invoices, dates on the agency clock, TDS is not collected, SAC never defaulted.
+- Backups must never carry bearer links or tokens; credentials travel as ciphertext with a key fingerprint.
+- A 32 MB log re-parsed per poll was replaced by an in-memory per-day index plus retention and a size ceiling.
+- A regex over robots.txt was quadratic and blocked the event loop for minutes on a hostile file; use a line-by-line parse and cap the size.
+- Outreach: one send gate with every refusal, do-not-contact keyed by contact detail not lead, claim in-flight before the first await, sequence gaps must fit inside audit freshness, approved WhatsApp templates cannot be reworded.
+- Weekly jobs never ran when the service restarted daily. Record last_run, run overdue jobs on boot with stagger and jitter, and make time-of-day jobs exactly-once with a recorded sent period.
+- A settings save mid-run lost a digest retry; a generation counter prevents duplicate timer chains.
+- Allowlist exactly the one DNS record type you need, re-check it before send and on the wire, and refuse registrars whose API replaces the whole zone.
+- WordPress admin passwords cannot authenticate the REST API; use application passwords, which survive 2FA and are revocable.
+- A wrong GA4 property link silently shows another client's traffic; name matches are suggestions that need confirmation. One failing report must not discard the other four.
+- Accessibility automation settles roughly 15 of 50 WCAG criteria, so show findings, not a score, and make no legal claims.
+- Every public bearer-token path must be redacted before it reaches an error log, including the newest route family and mixed-case paths.
+- Docs and tools can claim features that do not exist (working-hours rule, consent record, llms-full.txt); verify claims against code before publishing them.
+
+## web-dashboard (experience)
+- Measure and record contrast and colour-blind separation in the token file itself; comments such as '14.2:1' and 'deltaE 32.7 vs red' let later edits be checked.
+- Reserve status colours for status and keep chart series separate, and never rely on colour alone (icon plus word on every chip).
+- Make the healthy state quiet: a dot and a word, not a green pill on every row, so faults stand out.
+- Under a strict CSP with no nonce the theme pre-paint script must be an external file, and the saved preference must be written only on explicit user action, never on boot.
+- Replace window.confirm and prompt with Promise dialogs that list exactly what will be affected, and use an undo toast for reversible actions.
+- A stacking focus-trap with focus return plus a single layer list for Escape is the piece that makes dialogs, drawers and the palette coexist.
+- Honest empty states beat fabricated numbers: say what is not connected or not yet collected, mark stale values unconfirmed, draw partial periods dashed.
+- Define tokens for spacing, z-index and breakpoints on day one; this repo has type, radius and colour tokens but about 300 literal font sizes, nine ad-hoc breakpoints and fourteen magic z-indexes.
+- Keep one source of truth for brand colours across app, public pages and A4 documents; here six unrelated token sets and two fonts drifted apart.
+- Light-theme leftovers hide in hard-coded rgba literals (scrims, shadows, grid lines); route every overlay colour through a token so a theme switch cannot strand them.
+- Wrap persistent client state in a typed, self-healing preferences layer so a malformed localStorage value can never break boot.
+- Run the UI suite at desktop and phone viewports and treat any console or page error as failure, with a deterministic demo seed so the whole UI is renderable and testable offline.
+- Browser-print documents benefit from mm-based spacing tokens and a measured pagination function, but share one document kit rather than copying CSS between invoice, report and proposal.
 
 ## web-design (platform)
 - Vercel cleanUrls:true makes every .html URL a 308; canonicals, og:url, JSON-LD, sitemap, search-index, llms.txt and internal links must be extensionless (fix_clean_urls.py, 101 pages, 2026-12-03); emulate cleanUrls locally with an http.server subclass.

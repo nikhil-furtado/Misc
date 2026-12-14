@@ -1,4 +1,4 @@
-# messaging-notifications  (50 modules in 20 repos)
+# messaging-notifications  (56 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -19,6 +19,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: ssrf-safe-net-gate, node:crypto, env HARNESS_WEBHOOK_SECRET
 - parameterise: Rename header prefix and secret env var; reuse as the generic outbound-webhook module. GOTCHAS: sign over the exact bytes sent; coalesce bursts or the receiver gets flooded.
 - evidence: TESTS: tests/runtime/control-push.test.ts, control-webapps.test.ts, control-ssrf.test.ts.
+
+## web-dashboard / alert-gating-quiet-hours-deferral  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Alert gating, rate limiting, quiet hours and deferred delivery
+- paths: src/notifyRules.js, src/notify.js
+- summary: Category and severity gates with defaults (critical availability, security and domain always notify), burst summary above 5, 6 per hour cap, first-audit baseline suppression, zone-aware quiet hours that defer alerts to pending-alerts.json instead of dropping them, Telegram MarkdownV2 sender with escaping and plain explanation when api.telegram.org is unreachable, and a generic webhook sender.
+- interface: shouldNotify, selectNotifications, RateLimiter, DEFAULT_NOTIFICATION_SETTINGS, notifyTransitions, sendTelegram, sendPlainTelegram, sendWebhook, inQuietHours, escapeMarkdown, sendTestMessage
+- external: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_API_BASE, ALERT_WEBHOOK_URL, QUIET_HOURS_TZ, TELEGRAM_MAX_SITE_MESSAGES
+- parameterise: Category names (availability, security, domain, audit) and the incident category list; make channels pluggable (email, Slack).
+- evidence: About 7 smoke titles on quiet hours, rate limit and burst, plus 9 on Telegram; the stand-in server rejects malformed MarkdownV2.
 
 ## cohost / resend-email-sender-and-abuse-budgets  [platform]  reuse=5 maturity=4 coupling=medium effort=M
 - name: Resend email sender with templates and abuse budgets
@@ -173,6 +182,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Replace the event union and templates; keep dedupe and consent gating; extract channel preference as data.
 - evidence: tests/notify/fanout.test.ts (18), inbox (7), templates (11).
 
+## web-dashboard / telegram-two-way-bot  [platform]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Telegram long-poll bot with persistent action tokens
+- paths: src/telegramBot.js
+- summary: getUpdates long poll (50s) with backoff, obeys only the configured chat id, commands /status /down /site /recheck /help, inline buttons Acknowledge, Snooze 7d and Re-check that carry opaque persistent tokens (30-day TTL, max 2000) minted atomically, and edits messages without losing the keyboard.
+- interface: start(runner), stop, handleUpdate, handleCommand, applyAction, siteKeyboard, mintToken, resolveToken, prune, fleetSummary, siteReport, HELP
+- external: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_BOT_DISABLED, TELEGRAM_API_BASE, alert-actions.json
+- parameterise: Commands and button actions are monitor-specific; the poll loop, chat-id guard and token store are generic.
+- evidence: About 9 smoke titles on Telegram. The concurrent mint-token lost-update bug is documented and fixed.
+
+## web-dashboard / weekly-digest-builder  [platform]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Idempotent weekly digest builder
+- paths: src/digest.js
+- summary: Pure functions that summarise the last complete week (sections only when there is data), render under the 4096-character Telegram limit, and send exactly once per week through a recorded sentWeek with retry; configured by agency clock.
+- interface: summariseWeek, renderDigest, digestDue, owedWeek, recordedWeek, lastCompleteWeek, weekWindow, mondayOf, parseDigestSettings, digestSwitch, SEND_AT, TELEGRAM_LIMIT
+- external: agency time zone setting
+- parameterise: Section content; send day and hour (SEND_AT).
+- evidence: About 20 smoke titles mention digest.
+
 ## tcktng / email-sms-whatsapp-senders  [platform]  reuse=5 maturity=3 coupling=low effort=M
 - name: Email (Resend), SMS (Twilio) and WhatsApp (Meta Cloud) senders with stub fallbacks
 - paths: src/lib/email.ts, src/lib/sms.ts, src/lib/whatsapp.ts, src/lib/booking-whatsapp.ts, src/lib/invite-mail.ts, src/app/api/unsubscribe/, prisma/schema.prisma (EmailSuppression), scripts/test-whatsapp.ts, scripts/test-announce-limits.ts
@@ -317,6 +344,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Uses a different palette (#14532D green, #C2410C) from the Brisk site: align tokens; add dark-mode meta, preheader, unsubscribe footer, MJML or react-email.
 - evidence: cities/goa/newsletters/2026-12-11.{html,txt,json} exist; dashboard previews it in an iframe.
 
+## web-dashboard / outreach-send-gate-and-cadence  [platform]  reuse=3 maturity=4 coupling=high effort=L
+- name: Outreach send gate, cadence and opt-out handling
+- paths: src/outreach.js, src/cadence.js, src/inbound.js
+- summary: A single send() gate with about 15 refusals (do-not-contact keyed by contact detail, 20 h gap, in-flight claim before the first await, hourly caps WhatsApp 20 / email 40 / call 15, stale audit over 30 d, repeated-failure channel skipping), a 5-touch sequence on days 0/3/8/15/25, WhatsApp via AiSensy templates, email via Brevo, calls via a vendor-agnostic webhook, and inbound reply handling that records opt-outs.
+- interface: outreach: send, gate, sendWhatsApp, sendEmail, dispatchCall, logTouch, DEFAULT_LIMITS; cadence: DEFAULT_SEQUENCE, nextTouch, schedule, dueNow, isOptOut, deadChannels; inbound: read, apply
+- external: AISENSY_API_KEY, AISENSY_WEBHOOK_SECRET, BREVO_API_KEY, BREVO_WEBHOOK_SECRET, OUTREACH_FROM_EMAIL, OUTREACH_FROM_NAME, OUTREACH_REPLY_TO, CALL_WEBHOOK_URL, CALL_WEBHOOK_TOKEN
+- parameterise: Channels, limits and sequence; the gate-as-single-choke-point design is the reusable idea. No working-hours rule and no consent record exist.
+- evidence: About 16 smoke titles mention outreach or gate. Only the first 300 lines of outreach.js read.
+
 ## clinicos / messaging-dispatcher-comm-logs  [platform]  reuse=5 maturity=2 coupling=medium effort=M
 - name: Messaging dispatcher with communication log
 - paths: backend/src/services/communication.js, backend/migrations/006_communication_audit.sql, backend/migrations/025_expand_communication_logs.sql, frontend/src/hooks/useComms.js
@@ -379,6 +415,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: INTERNAL_JOBS_SECRET
 - parameterise: Trigger entity generic; steps as data; channel plug-ins.
 - evidence: sequence-runner-rules, sequence-enrolment-hygiene and sequence-send-failure-escalation specs; ADR 0006 explains the no-queue boundary.
+
+## rolo / contact-channel-deeplink-launcher  [platform]  reuse=3 maturity=3 coupling=medium effort=S
+- name: Contact channel availability and deep-link launcher
+- paths: lib/features/communication/domain/communication_service.dart, lib/features/communication/presentation/channel_picker_sheet.dart
+- summary: CommChannel enum (phone, sms, email, whatsapp, linkedin, twitter, instagram, telegram) with ChannelInfo metadata; getAvailableChannels(contact) derives options from which contact fields exist; communicate(contact, channel, message?) builds tel:, sms:?body=, mailto:?body=, https://wa.me/<digits>?text=, t.me, x.com and instagram URLs, calls launchUrl(externalApplication) and logs an Interaction row on success.
+- interface: CommunicationService(repo).getAvailableChannels(Contact), communicate(Contact, CommChannel, {message}).
+- external: url_launcher 6.3.2
+- parameterise: Channel registry (id, label, icon, builder, requires) and templated message variables ({first_name}); optional real provider adapters (Twilio, WhatsApp Business) behind the same interface. GOTCHAS: AndroidManifest has no <queries> entries for tel/sms/mailto/https (needed for canLaunchUrl on Android 11+); Telegram fallback t.me/<phone> is unreliable; socials JSON is read from a column the update p…
+- evidence: Used from contact detail and the channel picker sheet. Logs only 'initiated' (cannot confirm delivery). No tests. Tests: None.
 
 ## ecom / resend-email-sender  [platform]  reuse=4 maturity=2 coupling=low effort=S
 - name: Resend transactional email sender
@@ -451,3 +496,12 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: WhatsApp BSP (not chosen), ASR/TTS (not chosen)
 - parameterise: Flow enum and refusal rules per product; refusal must not disclose that another child exists.
 - evidence: Schema only; no BSP, ASR or telephony integration chosen (PRD open question).
+
+## rolo / notification-center-sheet  [experience]  reuse=3 maturity=1 coupling=low effort=S
+- name: Notification list sheet
+- paths: lib/features/dashboard/presentation/dashboard_screen.dart
+- summary: Bottom sheet with title/close and tinted-icon notification tiles (icon circle, title, relative time, subtitle). Content is hard-coded; the layout puts Expanded in a min-size Column.
+- interface: _NotificationsSheet, _NotificationTile({icon, color, title, subtitle, time})
+- external: phosphor_flutter
+- parameterise: NotificationList(items[], onTap, onMarkRead) with unread dot, grouping by day, empty state.
+- evidence: Static content only. No automated tests exist for this unit (repo has no test/ dir).

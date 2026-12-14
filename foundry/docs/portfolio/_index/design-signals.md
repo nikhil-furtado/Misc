@@ -192,6 +192,14 @@
 - ui libs: none (hand-written CSS classes; no Tailwind, shadcn, Radix, cva, framer-motion, recharts), Leaflet 1.9.4 via unpkg CDN (no SRI), marked ^14 and gray-matter ^4 for markdown, Astro 5 components and Next.js 15 / React 19 client components
 - dark mode: none: no prefers-color-scheme, no data-theme, no toggle; #fff hard-coded about 81 times and white/ink literals in inline styles, so a token migration is required first
 
+## rolo
+- language: English only, Latin script, LTR; no localisation framework (no flutter_localizations/ARB, intl declared but never imported); every string is an inline literal; US-style phone placeholder; dates rendered as ISO or d/m/yyyy
+- palette: background #0B0F19 app ground (dark), surface #141B2D cards, panels, inputs, sheets, surfaceVariant #1C2538 elevated cards, dialogs, snackbar, surfaceElevated #212B42 highest surface (barely used), surfaceBorder rgba(255,255,255,0.08) hairline border / outline, divider rgba(255,255,255,0.05), primary #7C74FF accent: CTA, active nav, links, focus, primaryMuted rgba(124,116,255,0.15) tinted chip background, secondary #5EC6D4 muted teal, tertiary #E8789A rare pink, success #4ADE80 connected / positive / healthy, warning #FBBF24 amber / pending, error #F87171 error / destructive / disconnected, textPrimary #F0F0F8 headings and body (15.1:1 on surface), textSecondary #A0A3B5 subtitles (6.9:1 on surface), textTertiary #6B6F82 metadata, eyebrows (3.45:1 on surface, fails AA), light background #F8F9FD / surface #F0F2F8 / onSurface #101218 / outline #D0D2D8 (derived literals in app_theme.dart), health scale #4ADE80 #86EFAC #FBBF24 #FB923C #F87171 (80/60/40/20 cut points), tier #FBBF24 gold, #A0A3B5 silver, #CD7F32 bronze, #6B6F82 default, brand: LinkedIn #0A66C2, X #1DA1F2 (rendered black in one place), Instagram #E4405F, WhatsApp #25D366, Facebook #1877F2, Telegram #0088CC, accent choices: #7C74FF #4ADE80 #E8789A #FBBF24 #5EC6D4 #F87171
+- fonts: Space Grotesk (display, headline, stat numbers; 600-700; negative tracking), Inter (title, body, label, uppercase section eyebrow; 400-600), Both fetched at runtime through google_fonts ^6.2.1; nothing bundled in pubspec.yaml, Icons: phosphor_flutter Bold (147 uses), 16/20/24/32 size ladder
+- theming: Flutter ThemeData built by AppTheme.dark(accent)/AppTheme.light(accent) from const Dart token classes (AppColors, AppTypography, AppDimensions). Riverpod StateProviders themeModeProvider, accentColorIndexProvider (6 accents) and accentColorProvider feed MaterialApp.router. No ThemeExtension, no JSO…
+- ui libs: Flutter Material 3 (useMaterial3), flutter_riverpod ^2.6.1, go_router ^14.8.1, phosphor_flutter ^2.1.0, flutter_animate ^4.5.2, fl_chart ^0.70.2, google_fonts ^6.2.1, flutter_markdown ^0.7.7+1, camera ^0.11.0+2, mobile_scanner ^7.2.0, backend/: Next.js create-next-app template only (no product UI)
+- dark mode: Dark is the primary theme (default ThemeMode.dark). Light is derived from inline literals in AppTheme._buildTheme and is only half-applied because 149 feature-level reads use dark AppColors tokens di…
+
 ## stridez
 - language: TypeScript (strict) with React 19 Server Components
 - palette: 
@@ -231,6 +239,22 @@
 - theming: Single light scheme: :root CSS custom properties (--canvas, --surface, --ink, ...) bridged to Tailwind v4 utilities through @theme (--color-x: var(--x)); @utility blocks (card, glass, eyebrow, glow-*, pressable, row-hover, text-gradient, halo, rule-soft) and plain .motion-* classes in globals.css; …
 - ui libs: tailwindcss 4.3.2 (CSS-first @theme, no tailwind.config), @tailwindcss/postcss 4.3.2, lucide-react 1.25.0, next 15.5.20 (App Router), react / react-dom 19.2.7, next/font/google, pdf-lib 1.17 and qrcode 1.5 (documents), axe-core 4.13.0 + playwright-core 1.62.1 (a11y gate), expo ~53 / react-native 0.79.2 (mobile scaffold), no Radix, shadcn, cva, framer-motion, recharts, next-themes, zod on the web
 - dark mode: None. A dark scheme existed earlier and was deliberately removed (globals.css header: colours had to be chosen and checked twice and drifted). Leftovers: VIZ.seriesDark #3987e5 (unused), comments cla…
+
+## web-dashboard
+- language: English, India-centred (INR, GST, Asia/Kolkata default time zone)
+- palette: gemini.md documents an unrelated AI Wealth landing-page palette: Obsidian #080b11, Midnight Navy #0d131f, Electric Cyan #00f2fe, Azure Teal #4facfe, Emerald #00e676, Crimson #ff3b30 (the dashboard's own palette is left to the experience lens)
+- fonts: Manrope (self-hosted woff2), Geist Mono (self-hosted woff2), system font stack, gemini.md landing-page doc also names Outfit, Plus Jakarta Sans and Inter
+- theming: data-theme attribute on the root element set by theme.js; styles in a single 9,216-line dashboard/styles.css (token structure not inspected by the platform lens)
+- ui libs: 
+- dark mode: Yes: light and dark, chosen before paint by dashboard/theme.js and persisted by dashboard/preferences.js
+
+## web-dashboard
+- language: English only (lang=en), no i18n mechanism. Dates pinned to en-GB ('22 Aug 2026'), India GST invoices with INR helpers (inr, inrWhole, paiseInput), phone numbers via formatPhone, WhatsApp-first contact; number and some chart-date formatting follow the browser locale.
+- palette: #0b0b10 canvas, #14141c surface-1, #1b1b24 surface-2, #23232d surface-3, #2a2a36 surface-raised, #f3f4f6 ink, #bcbec8 ink-secondary, #a3a5b3 ink-muted, #8f919e ink-faint, #4a86f7 accent, #6d9ffa accent-hover, #2a9e88 good, #c99a1e warning, #c96a35 serious, #cf4a4a critical, #5b8def series-1, #e0743c series-2, linear-gradient(135deg,#2f80ed,#6a5cf2) brand gradient, light: #f0f2f8 canvas, #1c1c1e ink, #0099ff accent, #1a7f4b good-ink, #c1121f critical-ink, documents: #2681ff accent, #1a5fd0 accent-deep, #ab15ff violet, #333940 ink
+- fonts: Manrope 5.3.0 variable (wght 200-800, latin, self-hosted), Geist Mono 5.3.0 variable (wght 100-900, latin, self-hosted), Inter (A4 documents, not embedded), system sans fallback stack
+- theming: CSS custom properties on :root; theme switch is one data-theme attribute on <html>, toggled by applyTheme() which also updates the sun/moon glyph, label text and aria-pressed and persists through DashboardPreferences. Brand (agency logo and name) is data, applied by paintBrand(). Documents and port…
+- ui libs: Phosphor Icons (MIT, inlined path data), hand-written SVG charts, no component library or CSS framework
+- dark mode: Dark is the default and light is opt-in. Light is a :root[data-theme='light'] override block (styles.css 7006-7033) that moves colour tokens only. A 21-line external dashboard/theme.js sets the attri…
 
 ## web-design
 - language: Anti-AI-Aesthetic luxury and editorial: warm tinted neutrals, one sharp accent, serif display with geometric sans, generous negative space, layered soft shadows, tracked uppercase labels, hover isolation, no emojis or dashes in copy.

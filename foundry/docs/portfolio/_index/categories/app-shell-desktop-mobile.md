@@ -1,4 +1,4 @@
-# app-shell-desktop-mobile  (66 modules in 19 repos)
+# app-shell-desktop-mobile  (72 modules in 21 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -127,6 +127,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Service Worker API
 - parameterise: Cache names, offline page content, install copy; fix manifest theme_color mismatch.
 - evidence: Saved-ticket offline path is a core feature; update flow avoids reload loops.
+
+## web-dashboard / app-shell-sidebar-topbar  [experience]  reuse=5 maturity=4 coupling=medium effort=M
+- name: Sidebar + sticky topbar app shell with off-canvas mobile nav
+- paths: dashboard/styles.css, dashboard/index.html, dashboard/app.js
+- summary: .app grid 232px 1fr, sticky 100vh sidebar with brand mark (white-label via paintBrand), ten icon nav items with aria-current and a critical-count badge, a foot with stats, theme toggle and account menu, sticky blurred topbar, content max 1560px, off-canvas drawer under 900px, role-gated nav (data-owner-only, data-seo-only).
+- interface: .app, .sidebar, .nav-item[aria-current=page], .nav-count[data-tone], .topbar, .content; paintBrand()
+- external: 
+- parameterise: Nav as data, add a bottom-nav mode for phones, collapse topbar actions into an overflow menu.
+- evidence: Rendered on desktop and 390px in the survey. Weakness: no bottom nav; the topbar's five actions wrap onto two rows at 390px.
 
 ## web-design / responsive-nav-header-and-drawer  [experience]  reuse=5 maturity=4 coupling=medium effort=M
 - name: Responsive sticky header and mobile drawer
@@ -326,6 +335,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Header allow-list (x-sso-subject and x-admin-key should not be forwarded in a hardened build); upstream timeout; streaming pass-through.
 - evidence: Production proxy for the Railway deployment
 
+## web-dashboard / keyboard-shortcuts-and-hash-routing  [experience]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Global shortcuts with chords and URL-hash view routing
+- paths: dashboard/app.js
+- summary: wireEvents global handler: Ctrl/Cmd+K, g-then-a/s/d/, chords with a 1.2s window, / search, r refresh, n add, ? shortcut sheet, 1/2/3 severity filter, Esc; role-gated (seo role only r and ?). stateToHash/parseHash/syncUrl/goTo keep view and filters linkable and Back-friendly.
+- interface: keydown handler, location.hash grammar, #shortcuts modal
+- external: 
+- parameterise: Declarative shortcut registry with scopes and a generated help sheet; route table instead of a bespoke parser.
+- evidence: app.js 11624-11720 and 12736 onward; shortcut modal copy in index.html; UI tests cover navigation.
+
 ## clinicos / react-spa-shell  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: React SPA shell
 - paths: frontend/src/main.jsx, frontend/src/App.jsx, frontend/src/components/ErrorBoundary.jsx, frontend/vite.config.js, frontend/eslint.config.js, frontend/postcss.config.js
@@ -388,6 +406,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Config-driven items and badges, safe-area-inset-bottom, hide-on-scroll option, aria-current instead of class only, hit area >= 48px.
 - evidence: Verified in Playwright at 390px: dock display grid, 5 buttons each 72x44px, no horizontal overflow.
+
+## rolo / flutter-shell-router-riverpod-wiring  [platform]  reuse=5 maturity=3 coupling=medium effort=M
+- name: Flutter app shell: Riverpod providers, GoRouter ShellRoute, bottom-nav shell
+- paths: lib/main.dart, lib/app/router.dart, lib/app/app_shell.dart, lib/app/providers.dart, lib/core/providers/providers.dart
+- summary: main(): ensureInitialized, build and init ApiClient, ProviderScope override. Root ConsumerStatefulWidget initialises auth, queue, connectivity and last-sync. MaterialApp.router with light/dark themes, ThemeMode and accent providers, root ScaffoldMessenger key. GoRouter: /splash, /onboarding, ShellRoute (5 tabs: /home, /contacts, /scan, /lists, /settings) with nested /contacts/new, /contacts/:id, /contacts/:id/edit, /lists/:id; root-navigator overlays /search and /analytics. StreamProvider over Drift plus derived Provider/Provider.family.
+- interface: appRouter (GoRouter), AppShell(child), providers (apiClientProvider, authServiceProvider, syncQueueProvider, databaseProvider, contactsStreamProvider, ...).
+- external: flutter_riverpod 2.6.1, go_router 14.8.1
+- parameterise: Route table and tab list from config; auth/onboarding redirect; persisted theme/accent via SharedPreferences. GOTCHAS: databaseProvider and contactsStreamProvider are defined twice (lib/app/providers.dart and lib/core/providers/providers.dart); splash always goes to /home and onboarding is never reached; no route guards; theme/accent/profile StateProviders are not persisted; Navigator.push Materi…
+- evidence: This is the running app skeleton; analyzer dumps show recurring infos and warnings plus transient compile errors that were later fixed. No widget tests. Tests: None.
 
 ## vep / floating-glass-app-shell  [experience]  reuse=5 maturity=3 coupling=low effort=S
 - name: Floating glass top-nav shell with skip link, session slot and footer
@@ -470,6 +497,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Entity (ticket, member) and lock rules as hooks.
 - evidence: check-in.spec.ts, scanner-camera.spec.ts, booth-scanner.spec.ts; PRD AC3.x criteria.
 
+## rolo / floating-glass-bottom-nav-shell  [experience]  reuse=4 maturity=3 coupling=medium effort=S
+- name: Floating frosted bottom navigation + shell route
+- paths: lib/core/widgets/app_bottom_nav.dart, lib/app/app_shell.dart, lib/app/router.dart
+- summary: 5-tab floating pill nav (64 high, blur 12, 90% surface, active accent icon + label + animated dot, raised centre action) on a go_router ShellRoute with NoTransitionPage tab routes and extendBody; route-prefix-based active index. Dark-locked colours and no semantics.
+- interface: AppBottomNav({currentIndex, onTap}), AppShell({child}), appRouter ShellRoute
+- external: go_router ^14.8.1, phosphor_flutter ^2.1.0
+- parameterise: Drive items from a config list (icon, label, route, optional centre action) instead of 5 hard-coded entries; use InkWell/NavigationBar semantics and tooltips; theme colours for light mode; add responsive rail/sidebar variant for tablet/desktop; centre-action icon/label should match its meaning.
+- evidence: Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Tabs consistent on all main screens (a stated invariant). No automated tests exist for this unit (repo has no test/ dir).
+
 ## tcktng / site-header-nav  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Sticky site header with desktop nav and mobile menu
 - paths: src/components/Header.tsx
@@ -505,6 +541,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: env API_URL, next/server
 - parameterise: Header allow-list from config; stream request bodies; drop dev-only x-sso-subject forwarding in production.
 - evidence: Comment documents why build-time rewrites were abandoned.
+
+## web-dashboard / vanilla-spa-shell-strict-csp  [platform]  reuse=3 maturity=4 coupling=high effort=L
+- name: Vanilla JS SPA shell under strict CSP
+- paths: dashboard/app.js, dashboard/index.html, dashboard/styles.css, dashboard/login.html, dashboard/login.js, dashboard/favicon.svg
+- summary: A 25,622-line hash-routed single-page app with no framework or bundler, served with script-src self, honest empty states and role-scoped views, plus 9,216 lines of CSS. UI patterns belong to the experience lens; recorded here as the platform's front-end shell.
+- interface: Static assets served by express.static; calls the /api surface listed in API.md
+- external: fonts self-hosted under /fonts
+- parameterise: Split app.js into modules before reuse.
+- evidence: Covered by the Playwright UI test; contents not read by this survey.
 
 ## legalflow / pwa-shell-manifest-sw  [platform]  reuse=5 maturity=2 coupling=low effort=S
 - name: PWA shell (manifest + service worker + registration)
@@ -559,6 +604,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: browser fetch/localStorage
 - parameterise: Escape helper or a template library; hash router; token storage strategy; role-to-nav map from config; retire globals.
 - evidence: Used in local dev; no tests.
+
+## rolo / flutter-dio-api-client  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: Flutter Dio API client with persisted base URL and secure token
+- paths: lib/core/api/api_client.dart, lib/core/api/api.dart
+- summary: Dio wrapper: 15 s connect / 30 s receive timeouts, Bearer interceptor, base URL persisted in SharedPreferences with an HTTPS-only guard (allows localhost and 10.0.2.2), token in flutter_secure_storage, typed endpoint methods (contacts, lists, sync, accounts, enrich, notion) and ApiResponse{success,data,error,statusCode} with getData<T>() that unwraps {success,data}.
+- interface: ApiClient.init(), setBaseUrl(url), setAuthToken(token), get/post/put/delete wrappers, ApiResponse.
+- external: dio 5.9.1, shared_preferences 2.5.4, flutter_secure_storage 10.0.0
+- parameterise: Base URL and defaults from --dart-define; endpoint table generated from an OpenAPI/route manifest; refresh-token interceptor with 401 retry. GOTCHAS: onError resolves fake 200 responses for /auth/accounts, /enrich, /sync/google, /auth/link, /notion (delete this); _get/_post treat a DioException with status 200 as success; default base URL 'https://api.rolo.app' has no /api prefix while routes liv…
+- evidence: Used by repository, sync queue and settings. Contains a large mock-backend fallback in onError (see Not reusable). No tests. Tests: None.
 
 ## clinicos / patient-mobile-frame-shell  [experience]  reuse=3 maturity=2 coupling=high effort=M
 - name: Patient mobile portal shell (400px frame, care-circle switcher, 7-tab bottom nav)

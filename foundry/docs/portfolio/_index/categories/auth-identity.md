@@ -1,4 +1,4 @@
-# auth-identity  (50 modules in 20 repos)
+# auth-identity  (56 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -28,6 +28,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: node:crypto (no auth library), env: AUTH_SECRET (not used by sessions), NODE_ENV
 - parameterise: Rename the stridez_session cookie, move seedDemoUsers out of auth.ts, add email verification, password reset, OAuth and optional 2FA (none exist). Keep the opaque-token design.
 - evidence: tests/accounts/auth.test.ts (18), password.test.ts (11), api.test.ts (28), actions.test.ts (7).
+
+## web-dashboard / session-auth-login-throttle  [platform]  reuse=5 maturity=5 coupling=medium effort=M
+- name: Owner session auth with layered login throttle
+- paths: src/auth.js, scripts/hash-password.js, scripts/generate-api-token.js, dashboard/login.html, dashboard/login.js
+- summary: Owner login from a scrypt hash or plaintext env, opaque 32-byte in-memory sessions in an HttpOnly SameSite=Strict cookie, optional SHA-256 bearer API token, same-origin CSRF check (Origin vs Host plus Sec-Fetch-Site), per-IP / per-username / global attempt buckets charged before the await and refunded on success, an async scrypt gate (2 running, 16 queued, overflow 429) and per-request credential-stamp re-check for managed users.
+- interface: init, login, logout, requireAuth, requireAuthPage, sameOriginOnly, me, changePassword, destroySessionsForUser, unlockUser, userLockState, startSessionReaper, initApiToken, verifyApiToken, bearerToken, COOKIE_NAME
+- external: DASHBOARD_PASSWORD_HASH, DASHBOARD_PASSWORD, DASHBOARD_API_TOKEN_HASH, DASHBOARD_API_TOKEN, SESSION_TTL_HOURS, TRUST_PROXY, LOGIN_GLOBAL_MAX_ATTEMPTS, LOGIN_CONCURRENT_CHECKS, LOGIN_QUEUED_CHECKS
+- parameterise: Cookie name merako_session; sessions live in a Map so a restart signs everyone out and a second instance cannot share them (add a session store); single owner identity plus managed users from users.js.
+- evidence: About 28 smoke-test titles cover login, throttle and session. Incident-driven fixes documented (throttle race, event-loop blocking scryptSync, trust proxy).
 
 ## cohost / auth-session-revocation-core  [platform]  reuse=5 maturity=4 coupling=medium effort=M
 - name: Session core: NextAuth v5 credentials, Edge-safe callbacks, Node-side revocation
@@ -254,6 +263,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Purpose list, age of majority (18 hard-coded, DPDP), guardian verification methods, regulation-specific wording.
 - evidence: consent.test.ts and guardian-consent.test.ts; consent enforced inside notify() and the AI turn path
 
+## web-dashboard / managed-users-fail-closed-store  [platform]  reuse=4 maturity=4 coupling=medium effort=M
+- name: Managed users file that fails closed
+- paths: src/users.js
+- summary: A users.json (mode 0600) of limited-role accounts with a username and password policy, generated passwords, per-user session cap and disable/reset/delete that end sessions at once. A damaged file is treated as an error that blocks sign-in and writes instead of being quarantined and defaulted.
+- interface: POLICY, status, list, get, findActive, authenticate, create, setDisplayName, setDisabled, resetPassword, changeOwnPassword, remove, noteLogin, generatePassword, checkUsername, checkPassword
+- external: DATA_DIR, store.enqueueWrite and store.atomicRewrite (shared write queue), secrets.js
+- parameterise: Only one non-admin role (seo) exists; generalise to a roles column and add email. Policy numbers (username 3-32 chars [a-z0-9._-], password 10-256 with common-password check, 50 users, 20 sessions per user) are constants in POLICY.
+- evidence: One smoke title names fail-closed; the SEO route-walk and login tests exercise the rest.
+
 ## clinicos / jwt-local-auth-backend  [platform]  reuse=5 maturity=3 coupling=low effort=M
 - name: JWT local email/password auth (backend)
 - paths: backend/src/routes/auth.js, backend/src/middleware/auth.js
@@ -425,6 +443,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Cookie name, TTL and allow-list paths into config; refuse to boot in production unless both secrets are set and long; timing-safe password compare; login rate limit; keep verifySessionToken as the seam so a user table, OAuth or magic link can replace the password later.
 - evidence: Gates the deployed Railway dashboard (dashboardUrl in cities/_network/network.json); security checklist in docs/DEPLOYMENT.md section 5. Tests: none
 
+## rolo / nextauth-v4-google-prisma-adapter  [platform]  reuse=4 maturity=2 coupling=medium effort=S
+- name: NextAuth v4 + Google OAuth + Prisma adapter
+- paths: backend/src/lib/auth.ts, backend/src/app/api/auth/[...nextauth]/route.ts, backend/src/types/next-auth.d.ts, backend/prisma/schema.prisma (Account, Session, VerificationToken, User)
+- summary: NextAuth route handler with PrismaAdapter, GoogleProvider requesting openid/email/profile plus Contacts scopes, access_type=offline and prompt=consent (to receive a refresh token), database session strategy, session callback copying user.id onto session.user, module augmentation for Session.user.id.
+- interface: Exports authOptions (NextAuthOptions) and GET/POST handlers for /api/auth/[...nextauth]. Session shape {user:{id,name,email,image}}.
+- external: next-auth 4.24.13, @auth/prisma-adapter 2.11.1, env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, NEXTAUTH_SECRET (NEXTAUTH_URL is not referenced anywhere)
+- parameterise: Provider list and scopes from config; sign-in page; session strategy. GOTCHAS: pages.signIn='/auth/signin' has no page in the repo; the jwt callback is unreachable with strategy 'database'; LinkedIn/Twitter providers are only a comment ('Sprint 4'); refresh-token rotation is not implemented.
+- evidence: Credentials recorded and NEXTAUTH_SECRET generated (progress.md Session 7). Browser sign-in was a 'Manual Step' in the SOP and is not recorded as completed. No tests. Tests: None.
+
+## rolo / dual-mode-session-or-bearer-guard  [platform]  reuse=4 maturity=2 coupling=low effort=S
+- name: API guard: NextAuth session or Google Bearer token, plus response envelope
+- paths: backend/src/lib/api-utils.ts
+- summary: getAuthUser(req?) returns {user,error}. Tries getServerSession first (web), else reads 'Authorization: Bearer <Google access token>', verifies it by calling googleapis oauth2/v3/userinfo, finds or creates the User by email (mobile path). apiSuccess(data,status) and apiError(message,status) produce {success,data} / {success:false,error}.
+- interface: getAuthUser(req?: NextRequest): Promise<{user:{id,email}/null,error:NextResponse/null}>; apiSuccess; apiError.
+- external: next-auth getServerSession, fetch to googleapis.com
+- parameterise: Make the verifier pluggable (JWT/JWKS, API keys for agents as in PRD 5.1). GOTCHAS: token travels in the URL query string; no audience (aud) check so any valid Google token auto-provisions a user; no cache so one extra Google round trip per request; no rate limit; /api/lists calls getAuthUser() without req so Bearer callers always get 401; 409 responses use a different envelope.
+- evidence: Used by all 9 route handlers. Written in Session 8 so the Flutter client can call the API with its Google access token. No tests. Tests: None.
+
 ## clinicos / superadmin-impersonation  [platform]  reuse=3 maturity=2 coupling=medium effort=S
 - name: Superadmin impersonation
 - paths: backend/src/routes/superadmin.js, frontend/src/hooks/useSuperAdmin.js
@@ -442,6 +478,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: AUTH_DISABLED
 - parameterise: Copy only with the fixes: throw at boot if AUTH_DISABLED and NODE_ENV=production, ignore stale cookies consistently, sticky visible banner, exclude from assignee pickers, document in README.
 - evidence: tests/unit/auth/auth-disabled.test.ts; AUDIT-2 D1-D10.
+
+## rolo / multi-account-oauth-linking  [platform]  reuse=3 maturity=2 coupling=medium effort=M
+- name: Multi-account linking (secondary Google accounts)
+- paths: backend/src/app/api/auth/link/route.ts, backend/src/app/api/auth/accounts/route.ts, lib/features/settings/presentation/connected_accounts_screen.dart
+- summary: POST /api/auth/link verifies a secondary account's access token via userinfo, refuses if that Google account is already linked to another user (403), upserts Account(provider, providerAccountId=email) and a SyncConfig (direction pull). GET /api/auth/accounts merges Account rows with SyncConfig status. Client signs out, authenticates a new Google account, posts tokens.
+- interface: POST /api/auth/link {provider, access_token, refresh_token?, expires_at?}; GET /api/auth/accounts -> [{id,provider,providerAccountId,scope,syncStatus,lastSyncAt,direction}].
+- external: Google userinfo endpoint, Prisma Account model
+- parameterise: Use server-side auth-code exchange to obtain real refresh tokens; key accounts by provider subject id not email; encrypt tokens at rest. GOTCHAS: client sends the access token as refresh_token; DELETE /api/auth/accounts/[id] is called by the client but not implemented (a comment only); linking signs out the primary Google session; tokens stored in plaintext columns.
+- evidence: Session 8 deliverable ('Multi-Google-Account support'). Client comment admits the refresh token is faked. No tests. Tests: None.
+
+## rolo / flutter-google-signin-v7-service  [platform]  reuse=3 maturity=1 coupling=medium effort=M
+- name: Flutter Google Sign-In v7 service
+- paths: lib/core/api/auth_service.dart, lib/core/api/google_auth_client.dart
+- summary: Wraps google_sign_in 7.x singleton: GoogleSignIn.instance.initialize(clientId), attemptLightweightAuthentication (silent), authenticate(scopeHint), authorizationClient.authorizationForScopes/authorizeScopes to obtain an access token, which is handed to ApiClient. GoogleAuthClient is an http.BaseClient that injects auth headers for googleapis calls.
+- interface: AuthService(apiClient): init(), signIn()->bool, signOut(), getFreshToken(), getAuthHeaders(), currentUser, isSignedIn, userEmail.
+- external: google_sign_in 7.2.0, googleapis_auth 2.0.0 (unused import), http ^1.6.0, Google OAuth client id (hard-coded)
+- parameterise: Client id and scopes via --dart-define; serverClientId so the backend can exchange an auth code for a refresh token; remove mock tokens. GOTCHAS: signIn() returns true and stores 'mock_android_token' on any exception, desktop stores 'mock_desktop_token', and isSignedIn is just 'token != null' (auth bypass); scopes are contacts.readonly while the backend asks for contacts write; iOS Info.plist has…
+- evidence: Code comments imply Android sign-in was attempted on a device without a registered SHA-1. No tests. Every failure path ends in a mock token. Tests: None.
 
 ## edubuddy / demo-actor-session  [platform]  reuse=2 maturity=1 coupling=medium effort=S
 - name: Demo role-switcher session (cookie identity)

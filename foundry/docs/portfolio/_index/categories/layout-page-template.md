@@ -1,4 +1,4 @@
-# layout-page-template  (98 modules in 20 repos)
+# layout-page-template  (106 modules in 22 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -335,6 +335,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Swap provider, prefix, OTP length; the layout and copy mapping carry over.
 - evidence: Production login.
 
+## web-dashboard / login-screen  [experience]  reuse=4 maturity=4 coupling=low effort=S
+- name: Branded sign-in page with heartbeat trace motif
+- paths: dashboard/login.html, dashboard/login.js, dashboard/styles.css
+- summary: Two-column intro plus frosted card at about 1040px (stacked under 900px), ambient drifting glows, graph-paper grid, SVG heartbeat sweeping every 7s, shake on error, role-neutral static copy (served pre-auth), optional username with explanatory hint, autofocus password with show/hide and Caps Lock hint, session-ended note via ?reason=ended, novalidate.
+- interface: login.html, login.js, .login-* classes
+- external: 
+- parameterise: Replace the monitoring heartbeat motif with a slot, parameterise statement and support copy, fix token bypasses.
+- evidence: styles.css 2429-2795; login.js 255 lines; rendered in the survey. The login grid lines use a dark rgba(16,22,34,...) that is near-invisible on the dark canvas.
+
 ## web-design / landing-page-section-kit-workshop  [experience]  reuse=4 maturity=4 coupling=medium effort=M
 - name: Workshop and webinar landing page section kit
 - paths: index.html, websites/aiui-forex-landing/index.html
@@ -614,6 +623,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Extract ICS builder as a util with proper escaping and stable UID; month/week calendar view; timezone from config.
 - evidence: 61 Goa events render; ICS builder uses Date.now() UID and does not escape commas/newlines (RFC 5545 gap).
 
+## rolo / collapsing-profile-header-tabs  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Profile detail page: collapsing hero + quick actions + pinned tabs
+- paths: lib/features/contacts/presentation/contact_detail_screen.dart
+- summary: CustomScrollView with SliverAppBar (expanded 240, transparent, accent-tinted gradient banner, ringed avatar scale-in, name and 'title at company'), a row of 56 px quick-action tiles, a pinned 3-tab TabBar via SliverPersistentHeader and TabBarView inside SliverFillRemaining; tabs: Overview (grouped info cards), Interactions (timeline), Insights (AI snapshot + special events).
+- interface: ContactDetailScreen({contactId}); _QuickActionButton; _SliverTabHeaderDelegate; _OverviewTabContent; _InteractionsTabContent; _InsightsTabContent
+- external: flutter_markdown ^0.7.7+1, url_launcher ^6.3.1, flutter_animate
+- parameterise: Extract ProfileScaffold(header, actions, tabs[]) taking slots; fix nested scrolling (NestedScrollView) and light-mode colours; 'title at company' guard when either part is empty (currently renders ' at ').
+- evidence: Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No automated tests exist for this unit (repo has no test/ dir).
+
 ## vep / grouped-rail-console-shell  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: Grouped sidebar rail that collapses to a horizontal chip strip
 - paths: apps/web/src/app/erp/page.tsx
@@ -632,6 +650,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Wrap as <DashboardPage header cards[]> with suspense-style loading per card.
 - evidence: Rendered in screenshot 06.
 
+## web-dashboard / slide-over-drawer-tabs  [experience]  reuse=4 maturity=3 coupling=medium effort=M
+- name: Slide-over detail drawer with tabbed sections
+- paths: dashboard/styles.css, dashboard/app.js, dashboard/index.html
+- summary: min(720px,100%) right drawer with scrim, role=dialog aria-modal, a visibility transition so closed drawers leave the tab order, focus trap with return, and a tab strip built by buildDrawerNav (Availability, Homepage, Response, TLS, Security, Vitals, SEO, AEO, Accessibility, Traffic, Search, Issues, Work, Portal, Setup, WordPress).
+- interface: #drawer[role=dialog][aria-modal], .drawer-nav [role=tab], buildDrawerNav(body)
+- external: 
+- parameterise: Make sections a config list, add an overflow tab menu, fix the narrow-width header layout.
+- evidence: The CSS concedes twelve-plus tabs wrap and the real fix is fewer sections; the committed mobile-drawer.png shows the title clipped at 375px.
+
+## web-dashboard / client-status-portal-page  [experience]  reuse=3 maturity=4 coupling=high effort=L
+- name: Client-facing status portal page
+- paths: src/clientPortal.js
+- summary: 1,566-line single-column (max 760px) private page with a coloured-edge 'Right now' card, uptime strip, speed hero and chart, vitals, security, search, work list, 'Invoices due' with 'View and pay', contact footer (WhatsApp, call, email), noindex and no-referrer meta, print styles, and rules such as 'Every figure says when it was measured' and a sourced-from footer line built from what is present.
+- interface: buildClientPortal(), renderClientPortal(model, agency, {base}), shareMessage, isClientView, hasContact
+- external: /fonts route for Manrope
+- parameterise: Replace the monitoring model with a generic status-page schema, adopt shared tokens, share the A4/portal status colours.
+- evidence: Own STYLES at line 1262 with a fifth token set (good #0ca30c, warn #fab219, bad #d03b3b, radius 18px); the min-width:0 fix for pasted URLs is documented.
+
 ## web-design / wordpress-tailwind-theme-scaffold  [experience]  reuse=4 maturity=3 coupling=medium effort=M
 - name: WordPress and Tailwind theme scaffold
 - paths: websites/brev-theme/package.json, websites/brev-theme/tailwind.config.js, websites/brev-theme/src/input.css, websites/brev-theme/functions.php, websites/brev-theme/header.php, websites/brev-theme/footer.php, websites/brev-theme/front-page.php, websites/restaurant-theme/tailwind.config.js, websites/restaurant-theme/functions.php, websites/prettyumakeovers/wordpress-theme/functions.php
@@ -640,6 +676,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: tailwindcss ^3.4.1, WordPress, Astra parent theme (brev)
 - parameterise: Theme name, text domain and tokens from config; strip emoji content.
 - evidence: Three themes shipped as zips; brev is an Astra child theme.
+
+## rolo / settings-page-template  [experience]  reuse=5 maturity=2 coupling=medium effort=M
+- name: Settings page template
+- paths: lib/features/settings/presentation/settings_screen.dart, lib/features/settings/presentation/connected_accounts_screen.dart
+- summary: Long scrolling settings: profile card (avatar picker + edit name dialog), 'Visual Interface' (dark switch + accent dots), 'Connected Intelligence' (provider rows), 'Cloud Sync & Backup' (online dot, last synced, pending chip, import/enrich/mirror/push/backend URL/sign out), 'Data & Export' (CSV/vCard/import). Uppercase section eyebrows over GlassCard groups.
+- interface: SettingsScreen; _showEditProfileDialog; _showBackendUrlDialog
+- external: file_picker ^10.3.10, image_picker ^1.1.2, share_plus ^12.0.1
+- parameterise: Split into declarative sections of SettingsTile; move actions to controllers; confirm destructive actions; persist theme; account/profile/billing slots for other apps.
+- evidence: Used; 916-line file mixing UI and side-effects. No automated tests exist for this unit (repo has no test/ dir).
 
 ## clinicos / settings-vertical-tabs-template  [experience]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Settings page with vertical tab navigation
@@ -848,6 +893,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Make it the enforced h1 (lint rule); about 21 pages still use inline h1 classes and PageTitle is used 7 times.
 - evidence: Partial adoption documented under Inconsistencies; comment still says serif.
 
+## rolo / dashboard-home-template  [experience]  reuse=4 maturity=2 coupling=high effort=M
+- name: Dashboard / home template
+- paths: lib/features/dashboard/presentation/dashboard_screen.dart
+- summary: Sliver home screen: greeting header with initials avatar and 4 icon actions, 2-up stat cards, donut health card with legend, 'today's events' card, 'daily outreach' card with sync pill, 100 dp bottom padding for the nav. Time-aware greeting.
+- interface: DashboardScreen (ConsumerWidget) with private cards
+- external: fl_chart, go_router, flutter_riverpod
+- parameterise: Make a DashboardTemplate(header, kpis[], sections[]) of card slots; remove personal literals; real greeting by locale; empty/loading skeletons.
+- evidence: Main tab; hard-coded owner name/initials and placeholder deltas. No automated tests exist for this unit (repo has no test/ dir).
+
+## rolo / splash-onboarding-intro  [experience]  reuse=4 maturity=2 coupling=medium effort=S
+- name: Splash and welcome/onboarding
+- paths: lib/features/onboarding/presentation/splash_screen.dart, lib/features/onboarding/presentation/onboarding_screen.dart
+- summary: Animated splash (logo scale + shimmer, wordmark fade/slide, spinner, fixed 2.5 s timer) and a welcome screen (glass logo tile, wordmark with accent, tagline, 3 value-prop cards with staggered 200 ms fades, full-width CTA, sign-in link). The welcome route is never reached and the sign-in link is a no-op.
+- interface: SplashScreen, OnboardingScreen, _ValuePropCard({icon,title,description})
+- external: flutter_animate ^4.5.2, phosphor_flutter
+- parameterise: Take brand (logo widget, name, tagline), value props list and CTA callbacks as parameters; skip artificial 2.5 s delay (wait for init); respect reduced motion; real first-run flag and auth gate.
+- evidence: Splash is live; onboarding is orphaned. No automated tests exist for this unit (repo has no test/ dir).
+
 ## dd / festival-home-page-template  [experience]  reuse=3 maturity=2 coupling=high effort=L
 - name: Event landing page composition (ticker, hero, speakers, content rails, partners, press, social, gallery, footer)
 - paths: index.html, app.js, styles.css
@@ -856,6 +919,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: Tailwind CSS, lucide
 - parameterise: Assemble from MediaCard, SectionHeader, Carousel, Accordion, Footer modules driven by a content model.
 - evidence: Rendered end to end (13,671px tall at 1440). Contains 154 images (143 hotlinked from admin.designdemocracy.in), 33 unique internal links of which only /exhibitors resolves, 6 /_next/static/media image URLs that 404, and 3 dead skeleton sections (320px, 600px and 250px grey blocks).
+
+## rolo / icon-grid-list-page  [experience]  reuse=3 maturity=2 coupling=medium effort=S
+- name: Icon-card grid page + list detail
+- paths: lib/features/lists/presentation/lists_screen.dart, lib/features/lists/presentation/list_detail_screen.dart
+- summary: Segmented 'My / Smart' toggle over a 2-column grid of emoji cards (name, count, sparkle for rule-based); detail page with three summary stats and member rows; add-list dialog with emoji + name.
+- interface: ListsScreen; ListDetailScreen({listId, listName}); _ListCard({id, emoji, name, color, isSmart})
+- external: emoji_picker_flutter (declared, unused)
+- parameterise: Generic CollectionGrid(items, onCreate) and DetailHeaderStats(stats[]); real emoji picker; confirm-delete and rename.
+- evidence: Used. No automated tests exist for this unit (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.
 
 ## web-design / astro-dark-scroll-site-starter  [experience]  reuse=3 maturity=2 coupling=low effort=M
 - name: Astro dark scroll site starter

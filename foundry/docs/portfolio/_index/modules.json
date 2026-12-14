@@ -32830,6 +32830,1795 @@
   "score": 8
  },
  {
+  "id": "blast-ant-project-constitution",
+  "name": "B.L.A.S.T. + A.N.T. project constitution and planning memory",
+  "category": "dev-process-agents",
+  "paths": [
+   "gemini.md",
+   "task_plan.md",
+   "findings.md",
+   "progress.md"
+  ],
+  "summary": "Agent operating protocol. Protocol 0 creates task_plan.md, findings.md, progress.md and a gemini.md 'constitution' before any code. Phases Blueprint, Link, Architect, Stylize, Trigger. A.N.T. 3-layer rule: architecture/ SOPs, navigation (reasoning), tools/ deterministic scripts. Data-first rule (JSON schema in the constitution before code), self-annealing repair loop (analyze, patch, test, update SOP), .tmp/ for intermediates, project is complete only when payload is in its cloud destination.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Followed across logged sessions 5-8 (2026-03-03) with ticked phase checklists in task_plan.md. No automated enforcement. progress.md is truncated by a literal '... [rest of log] ...' line. gemini.md line 5 grants blanket command autonomy ('Always gohead with all command line execution without asking me'). Tests: None. Compliance is manual.",
+  "external": [],
+  "interface": "File conventions: gemini.md (law: schemas, behavioural rules, invariants, stack tables), task_plan.md (phases + checkboxes), findings.md (research and constraints), progress.md (dated sessions, errors, tests), architecture/*.md, tools/*.py, .tmp/, .env.",
+  "parameterize": "Split the generic protocol (Protocol 0, B-L-A-S-T phases, Operating Principles, File Structure) from the Rolo-specific schemas/rules/colour tables. Rename gemini.md to an agent-neutral name (CLAUDE.md/AGENTS.md). Make progress.md append-only and forbid truncation. Forbid committing analyzer/build dumps.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "sop-markdown-template-set",
+  "name": "Architecture SOP set (goal/inputs/logic/edge-cases)",
+  "category": "dev-process-agents",
+  "paths": [
+   "architecture/db_verification_sop.md",
+   "architecture/gemini_verification_sop.md",
+   "architecture/google_oauth_verification_sop.md",
+   "architecture/notion_verification_sop.md",
+   "architecture/sync_engine_logic.md",
+   "architecture/ai_enrichment_pipeline.md"
+  ],
+  "summary": "Six short SOPs. Four connectivity SOPs use Goal / Inputs / Logic / Edge Cases. Two design SOPs: a multi-source sync engine (Last-Write-Wins with history, 4 sources, field mapping table Rolo/Google People/Notion, partial sync by lastSyncToken, dedupe by email + googleResourceName, offline sync_queue) and an AI enrichment pipeline (trigger, data assembly, prompt, storage in EnrichmentJob, Notion mirror) with three guardrails (No Overwrite, Cost Efficiency, Privacy).",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "22-36 lines each, written in Session 7 (Link phase). Not revisited after implementation: pipeline doc says 'Gemini 1.5 Pro', code uses gemini-2.0-flash, verify_gemini.py uses gemini-1.5-flash. The doc'd BullMQ worker and FCM notify are not implemented. Tests: None.",
+  "external": [
+   "env names referenced: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+  ],
+  "interface": "Markdown only. Template: '# SOP: <title>' / '## Goal' / '## Inputs' / '## Logic' (numbered) / '## Edge Cases' (bold cause: fix).",
+  "parameterize": "Ship as a Foundry SOP template plus a checklist that every integration module must have a verification SOP and a matching doctor check. Add a 'Learned' section so self-annealing has a home.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "link-handshake-verifier-scripts",
+  "name": "Link-phase connectivity verifiers (Python)",
+  "category": "testing-qa",
+  "paths": [
+   "tools/verify_db.py",
+   "tools/verify_gemini.py",
+   "tools/verify_notion.py",
+   "tools/list_notion_pages.py",
+   "tools/setup_notion_db.py"
+  ],
+  "summary": "One script per external dependency: load backend/.env with python-dotenv, reject placeholders ('replace-me', 'user:password'), make one cheap call (SELECT version() on Neon via psycopg2; Gemini 'Respond with exactly the word CONNECTED'; Notion GET /v1/users/me; Notion /v1/search to list shared pages), print pass/fail. Phase-L gate before building logic.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "progress.md Session 7 ticks Neon, Notion (bot name recorded), Gemini and Google OAuth as verified using these. No requirements.txt, no exit codes (functions return True/False/None only), no tests. Tests: These scripts are the only integration checks in the repo.",
+  "external": [
+   "python-dotenv",
+   "psycopg2",
+   "google-generativeai (deprecated package)",
+   "requests",
+   "env: DATABASE_URL, GEMINI_API_KEY, NOTION_INTEGRATION_TOKEN"
+  ],
+  "interface": "python tools/verify_<x>.py reads backend/.env and prints status. list_notion_pages.py appends 'TITLE | ID' lines to notion_pages.txt.",
+  "parameterize": "Replace with one 'foundry doctor' that reads a declared env manifest, returns non-zero exit codes, masks values and supports --json. GOTCHAS: setup_notion_db.py has a hard-coded Notion parent page id and stream-of-consciousness comments; list_notion_pages.py wrote personal page titles into a committed file.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "prd-structure-template",
+  "name": "PRD structure used for Rolodex AI",
+  "category": "dev-process-agents",
+  "paths": [
+   "PRD-RolodexAI.md"
+  ],
+  "summary": "603-line PRD: Context (user, platform, source of truth, AI agent access, access model), architecture diagram, features each as Problem/Solution, data model tables, REST endpoint list with rate limits, tech stack with rationale, 6-phase roadmap, verification strategy, success metrics table, open questions (Airtable limits, LinkedIn ToS, WhatsApp, Signal, GDPR, offline sync, cost modelling).",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Dated 2026-02-25, status Draft, authored with Claude. The implementation diverged: PRD says PWA + Next.js + Airtable + Clay + BullMQ + Twilio; code is Flutter + Drift + Neon/Prisma + Notion mirror + Gemini. Tests: N/A.",
+  "external": [],
+  "interface": "Markdown headings: 1 Architecture, 2 Core Features, 3 Differentiators, 4 Data Model, 5 REST API, 6 Tech Stack, 7 Roadmap, 8 Verification, 9 Metrics, 10 Open Questions.",
+  "parameterize": "Strip product content and keep the skeleton. Add a decision-log section so divergence from the PRD is recorded when the stack changes.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "nextauth-v4-google-prisma-adapter",
+  "name": "NextAuth v4 + Google OAuth + Prisma adapter",
+  "category": "auth-identity",
+  "paths": [
+   "backend/src/lib/auth.ts",
+   "backend/src/app/api/auth/[...nextauth]/route.ts",
+   "backend/src/types/next-auth.d.ts",
+   "backend/prisma/schema.prisma (Account, Session, VerificationToken, User)"
+  ],
+  "summary": "NextAuth route handler with PrismaAdapter, GoogleProvider requesting openid/email/profile plus Contacts scopes, access_type=offline and prompt=consent (to receive a refresh token), database session strategy, session callback copying user.id onto session.user, module augmentation for Session.user.id.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Credentials recorded and NEXTAUTH_SECRET generated (progress.md Session 7). Browser sign-in was a 'Manual Step' in the SOP and is not recorded as completed. No tests. Tests: None.",
+  "external": [
+   "next-auth 4.24.13",
+   "@auth/prisma-adapter 2.11.1",
+   "env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, NEXTAUTH_SECRET (NEXTAUTH_URL is not referenced anywhere)"
+  ],
+  "interface": "Exports authOptions (NextAuthOptions) and GET/POST handlers for /api/auth/[...nextauth]. Session shape {user:{id,name,email,image}}.",
+  "parameterize": "Provider list and scopes from config; sign-in page; session strategy. GOTCHAS: pages.signIn='/auth/signin' has no page in the repo; the jwt callback is unreachable with strategy 'database'; LinkedIn/Twitter providers are only a comment ('Sprint 4'); refresh-token rotation is not implemented.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "dual-mode-session-or-bearer-guard",
+  "name": "API guard: NextAuth session or Google Bearer token, plus response envelope",
+  "category": "auth-identity",
+  "paths": [
+   "backend/src/lib/api-utils.ts"
+  ],
+  "summary": "getAuthUser(req?) returns {user,error}. Tries getServerSession first (web), else reads 'Authorization: Bearer <Google access token>', verifies it by calling googleapis oauth2/v3/userinfo, finds or creates the User by email (mobile path). apiSuccess(data,status) and apiError(message,status) produce {success,data} / {success:false,error}.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used by all 9 route handlers. Written in Session 8 so the Flutter client can call the API with its Google access token. No tests. Tests: None.",
+  "external": [
+   "next-auth getServerSession",
+   "fetch to googleapis.com"
+  ],
+  "interface": "getAuthUser(req?: NextRequest): Promise<{user:{id,email}|null,error:NextResponse|null}>; apiSuccess; apiError.",
+  "parameterize": "Make the verifier pluggable (JWT/JWKS, API keys for agents as in PRD 5.1). GOTCHAS: token travels in the URL query string; no audience (aud) check so any valid Google token auto-provisions a user; no cache so one extra Google round trip per request; no rate limit; /api/lists calls getAuthUser() without req so Bearer callers always get 401; 409 responses use a different envelope.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "owner-scoped-crud-route-pattern",
+  "name": "Owner-scoped REST CRUD routes (Next.js route handlers + Prisma)",
+  "category": "rbac-tenancy",
+  "paths": [
+   "backend/src/app/api/contacts/route.ts",
+   "backend/src/app/api/contacts/[id]/route.ts",
+   "backend/src/app/api/contacts/batch/route.ts",
+   "backend/src/app/api/lists/route.ts"
+  ],
+  "summary": "Per-user isolation by construction: every query carries userId from getAuthUser; mutations first findFirst({id,userId}) and 404 otherwise. GET list with page/limit/search (OR over fields, case-insensitive contains)/tier/fanStage/tag/sortBy/sortDir and a {contacts,pagination{page,limit,total,totalPages}} envelope. POST validates required fields and trims. PUT does partial updates with spread-if-defined. batch uses createMany skipDuplicates.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "Consistent across all routes, exercised by the Flutter ApiClient. No tests, never deployed. Tests: None.",
+  "external": [
+   "@prisma/client 7.4.2",
+   "Next.js 16 route handlers (params is a Promise)"
+  ],
+  "interface": "GET/POST /api/contacts, GET/PUT/DELETE /api/contacts/[id], POST /api/contacts/batch, GET/POST /api/lists.",
+  "parameterize": "Generate handlers from a resource definition (fields, searchable, filterable, sortable) with zod validation and role checks. GOTCHAS: sortBy is used as an object key and limit is unbounded (no allowlist/cap); field mapping is copy-pasted in POST, PUT and batch; no input validation library; no soft delete or audit log; skipDuplicates is a no-op without a unique constraint.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 15
+ },
+ {
+  "id": "optimistic-concurrency-409-protocol",
+  "name": "Optimistic concurrency via lastUpdatedAt and HTTP 409",
+  "category": "realtime-sync",
+  "paths": [
+   "backend/src/app/api/contacts/[id]/route.ts",
+   "lib/features/contacts/domain/contact_repository.dart",
+   "lib/core/api/sync_queue.dart"
+  ],
+  "summary": "Client sends lastUpdatedAt in the PUT body. Server rejects with 409 {success:false,error:'Sync Conflict',conflict:true,serverUpdatedAt,serverContact} when row.updatedAt > clientTime + 2000 ms (clock-skew margin). Client queue treats 409 as a conflict to resolve manually.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Session 8 'Conflict Resolution (409 logic)'. Not exercised: no UI resolves a conflict. No tests. Tests: None.",
+  "external": [],
+  "interface": "PUT body field lastUpdatedAt (ISO string); 409 response with serverContact.",
+  "parameterize": "Use an integer version column plus If-Match instead of wall-clock. GOTCHAS: the client sends its own pre-edit local updatedAt (not a server-issued timestamp) so any server write more than 2 s after the local edit causes false conflicts; SyncQueue keeps 409 ops forever (counted failed, never removed, never surfaced).",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "flutter-offline-sync-queue",
+  "name": "Flutter offline mutation queue + connectivity auto-flush",
+  "category": "realtime-sync",
+  "paths": [
+   "lib/core/api/sync_queue.dart",
+   "lib/core/api/connectivity_monitor.dart",
+   "lib/main.dart",
+   "lib/core/providers/providers.dart"
+  ],
+  "summary": "SharedPreferences-persisted FIFO of SyncOperation{type create|update|delete, resource, resourceId, data, timestamp}. flush() replays in order: success removes; 409 keeps and counts failed; >=500 or network error aborts the pass; other 4xx drops the op. connectivity_plus listener flushes on offline-to-online. Riverpod StateProviders for isOnline, pendingSyncCount, lastSyncTime, plus floating snackbars via a root ScaffoldMessengerKey.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Wired in main.dart _initServices and ContactRepository (create/update/delete enqueue). Verified by reading: flush() is only called from ConnectivityMonitor on an offline-to-online edge, so ops enqueued while online are not sent until connectivity flips; isOnlineProvider/pendingSyncCountProvider/lastSyncTimeProvider are written once at startup so the offline/online snackbar listener never fires later. No tests. Tests: None.",
+  "external": [
+   "connectivity_plus 7.0.0",
+   "shared_preferences 2.5.4",
+   "flutter_riverpod 2.6.1"
+  ],
+  "interface": "SyncQueue(apiClient): init(), enqueue(op), flush()->SyncResult, getLastSync(), clear(); ConnectivityMonitor(queue): start(), stop(), isOnline.",
+  "parameterize": "Resource handlers registered by name instead of a hard-coded switch; flush on enqueue, on app start and on resume; attempt counter plus backoff; id-remap table for offline creates; coalesce repeated edits; encrypt or move payloads to Drift; push state changes into providers. GOTCHAS: see Hard-won lessons (id mismatch, 404 drops).",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "flutter-dio-api-client",
+  "name": "Flutter Dio API client with persisted base URL and secure token",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "lib/core/api/api_client.dart",
+   "lib/core/api/api.dart"
+  ],
+  "summary": "Dio wrapper: 15 s connect / 30 s receive timeouts, Bearer interceptor, base URL persisted in SharedPreferences with an HTTPS-only guard (allows localhost and 10.0.2.2), token in flutter_secure_storage, typed endpoint methods (contacts, lists, sync, accounts, enrich, notion) and ApiResponse{success,data,error,statusCode} with getData<T>() that unwraps {success,data}.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used by repository, sync queue and settings. Contains a large mock-backend fallback in onError (see Not reusable). No tests. Tests: None.",
+  "external": [
+   "dio 5.9.1",
+   "shared_preferences 2.5.4",
+   "flutter_secure_storage 10.0.0"
+  ],
+  "interface": "ApiClient.init(), setBaseUrl(url), setAuthToken(token), get/post/put/delete wrappers, ApiResponse.",
+  "parameterize": "Base URL and defaults from --dart-define; endpoint table generated from an OpenAPI/route manifest; refresh-token interceptor with 401 retry. GOTCHAS: onError resolves fake 200 responses for /auth/accounts, /enrich, /sync/google, /auth/link, /notion (delete this); _get/_post treat a DioException with status 200 as success; default base URL 'https://api.rolo.app' has no /api prefix while routes live under /api/* and the settings dialog tells users to add '/api'; dart:io import is unused.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "flutter-google-signin-v7-service",
+  "name": "Flutter Google Sign-In v7 service",
+  "category": "auth-identity",
+  "paths": [
+   "lib/core/api/auth_service.dart",
+   "lib/core/api/google_auth_client.dart"
+  ],
+  "summary": "Wraps google_sign_in 7.x singleton: GoogleSignIn.instance.initialize(clientId), attemptLightweightAuthentication (silent), authenticate(scopeHint), authorizationClient.authorizationForScopes/authorizeScopes to obtain an access token, which is handed to ApiClient. GoogleAuthClient is an http.BaseClient that injects auth headers for googleapis calls.",
+  "coupling": "medium",
+  "maturity": 1,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Code comments imply Android sign-in was attempted on a device without a registered SHA-1. No tests. Every failure path ends in a mock token. Tests: None.",
+  "external": [
+   "google_sign_in 7.2.0",
+   "googleapis_auth 2.0.0 (unused import)",
+   "http ^1.6.0",
+   "Google OAuth client id (hard-coded)"
+  ],
+  "interface": "AuthService(apiClient): init(), signIn()->bool, signOut(), getFreshToken(), getAuthHeaders(), currentUser, isSignedIn, userEmail.",
+  "parameterize": "Client id and scopes via --dart-define; serverClientId so the backend can exchange an auth code for a refresh token; remove mock tokens. GOTCHAS: signIn() returns true and stores 'mock_android_token' on any exception, desktop stores 'mock_desktop_token', and isSignedIn is just 'token != null' (auth bypass); scopes are contacts.readonly while the backend asks for contacts write; iOS Info.plist has no Google URL scheme; Platform.* from dart:io breaks web.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 3
+ },
+ {
+  "id": "drift-sqlite-local-store",
+  "name": "Drift SQLite local store with reactive queries",
+  "category": "database-data",
+  "paths": [
+   "lib/core/database/tables.dart",
+   "lib/core/database/app_database.dart",
+   "lib/core/database/app_database.g.dart"
+  ],
+  "summary": "Drift 2.28 database 'rolo_db.sqlite' in the app documents dir via NativeDatabase.createInBackground. Four tables (Contacts, ContactLists, Interactions, ContactListMembers). schemaVersion 5 with an ALTER TABLE migration for contact_lists.rules. Stream queries (watchAllContacts, watchContactsInList join, watchListMemberCount aggregate). Arrays stored as JSON TEXT (tags, allEmails, allPhones, socials, specialDays).",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Core of the running app: every screen reads through StreamProviders. Generated .g.dart (3,905 lines) is committed. onUpgrade only handles from<5; no migration tests. Tests: None.",
+  "external": [
+   "drift 2.28.2",
+   "drift_dev 2.28.0",
+   "sqlite3_flutter_libs 0.5.41",
+   "path_provider",
+   "build_runner 2.5.4"
+  ],
+  "interface": "AppDatabase: getAll*/watchAll*, insert/update/delete, member queries; tables.dart table classes with @DataClassName.",
+  "parameterize": "Table definitions generated from the Foundry entity spec; real migration steps per version; FTS5 virtual table for search. GOTCHAS: columns added in earlier schema versions (socials, tags, specialDays, ...) have no from<N upgrade branch; text primary keys from timestamps; no indexes; withLength(max:100) on fullName forces callers to truncate; no foreign-key cascade; search is a linear in-memory contains().",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "prisma7-pg-adapter-neon-setup",
+  "name": "Prisma 7 + pg driver adapter + Neon Postgres wiring",
+  "category": "database-data",
+  "paths": [
+   "backend/src/lib/prisma.ts",
+   "backend/prisma.config.ts",
+   "backend/prisma/prisma.config.ts",
+   "backend/package.json",
+   "backend/.gitignore",
+   "backend/prisma/schema.prisma (generator and datasource blocks)"
+  ],
+  "summary": "Prisma 7 layout: generator 'prisma-client' with output ../src/generated/prisma (gitignored, regenerated by postinstall 'prisma generate'), datasource URL supplied through prisma.config.ts (defineConfig, dotenv/config), runtime client built from PrismaPg(new pg.Pool({connectionString})) and cached on globalThis outside production. Postgres on Neon via DATABASE_URL.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Schema pushed to Neon and connectivity verified (progress.md Session 7). No prisma/migrations directory (db push workflow). Import path '@/generated/prisma/client' compiles in the logged lint run. Tests: None.",
+  "external": [
+   "prisma 7.4.2",
+   "@prisma/client 7.4.2",
+   "@prisma/adapter-pg 7.4.2",
+   "pg 8.19.0",
+   "dotenv 16.6.1 (transitive, undeclared)",
+   "env: DATABASE_URL"
+  ],
+  "interface": "export const prisma (PrismaClient singleton); prisma.config.ts datasource.url from env.",
+  "parameterize": "One prisma.config.ts only (root one has schema+migrations path, nested one is a stub); use Neon pooled URL or @neondatabase/serverless adapter on Vercel; add pool max/idle settings; adopt prisma migrate. GOTCHAS: Neon needs sslmode=require; @neondatabase/serverless is installed but unused.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 15
+ },
+ {
+  "id": "sync-config-and-job-audit-tables",
+  "name": "SyncConfig and EnrichmentJob generic tables",
+  "category": "database-data",
+  "paths": [
+   "backend/prisma/schema.prisma (SyncConfig, EnrichmentJob)"
+  ],
+  "summary": "SyncConfig(userId, platform, accountEmail, direction pull|push|bidirectional, frequency manual|hourly|daily|twiceDaily, lastSyncAt, lastSyncToken Text, status active|paused|error, errorMessage) unique on (userId, platform, accountEmail): per-integration, per-account connection state and incremental-sync cursor. EnrichmentJob(userId, contactId, status queued|processing|completed|failed, source, result Json, createdAt, completedAt): audit row per AI/background job.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Both tables are written by routes (google sync, notion sync, link, enrich). frequency and direction are stored but no scheduler or code branch reads them. No tests. Tests: None.",
+  "external": [
+   "Prisma schema"
+  ],
+  "interface": "Prisma models SyncConfig, EnrichmentJob; upsert key userId_platform_accountEmail.",
+  "parameterize": "Use enums for status/direction/frequency; replace EnrichmentJob.contactId with subjectType+subjectId; add attempts, nextRunAt, lockedAt for a real worker; add cost/token columns for AI jobs. GOTCHAS: statuses are free strings; frequency is decorative.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "crm-contact-prisma-schema",
+  "name": "CRM data model (Contact, ContactList, ListMember, Interaction)",
+  "category": "domain-vertical",
+  "paths": [
+   "backend/prisma/schema.prisma (Contact, ContactList, ListMember, Interaction)",
+   "gemini.md (Data Schemas)",
+   "PRD-RolodexAI.md section 4"
+  ],
+  "summary": "Contact with about 45 fields (identity, emails/phones arrays, professional, location, social URLs, tags, tier 1-4, fanStage ladder stranger..advocate, healthScore, leadScore, enrichment status, AI text fields, specialDays Json, platform ids googleResourceName/linkedinId/twitterId/notionPageId, customFields Json). ContactList (static|smart|hybrid, rules Json). ListMember join with unique(listId, contactId). Interaction(channel, direction, type, sentiment, rawContent). Indexes on (userId), (userId, fullName), (userId, primaryEmail), (userId, healthScore), (userId, fanStage), googleResourceName.",
+  "coupling": "high",
+  "maturity": 3,
+  "reuse": 2,
+  "effort": "M",
+  "evidence": "Schema pushed to Neon. Three slightly different definitions exist (Prisma, Drift tables, gemini.md JSON). No tests. Tests: None.",
+  "external": [
+   "Postgres text[] columns"
+  ],
+  "interface": "Prisma models; JSON shapes in gemini.md.",
+  "parameterize": "Reuse only the pattern (owner userId + cascade + composite indexes + external-id columns + enrichment fields). GOTCHAS: no unique(userId, primaryEmail) so no DB dedupe; googleResourceName not unique; Drift stores socials as one JSON blob while Prisma has separate URL columns; Prisma comment documents a smart-list JSON shape different from the Dart engine.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "gemini-enrichment-job-endpoint",
+  "name": "Gemini contact enrichment endpoint with job audit",
+  "category": "ai-llm",
+  "paths": [
+   "backend/src/app/api/enrich/route.ts",
+   "architecture/ai_enrichment_pipeline.md"
+  ],
+  "summary": "POST /api/enrich {contactId | contactIds (max 50)}. Per contact: create EnrichmentJob(processing), call Gemini 'gemini-2.0-flash' with a prompt asking for JSON {talkingPoints, summary, industry, conversationStarters}, extract JSON with a greedy regex, update contact (aiTalkingPoints, aiSummary, industry only if empty, enrichmentStatus='enriched', lastEnriched), mark job completed with the result or failed with the error; fallback text when no JSON found.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Gemini key verified by tools/verify_gemini.py (Session 7). Endpoint called from Flutter (single and batch). No evals, no tests, never deployed. Tests: None. No eval set.",
+  "external": [
+   "@google/generative-ai 0.24.1",
+   "env: GEMINI_API_KEY (defaults to empty string, fails late)"
+  ],
+  "interface": "Request {contactId?|contactIds?}; response {success,data:{results:[{contactId,status,talkingPoints?,summary?,error?}]}}.",
+  "parameterize": "Provider adapter and model id from env; prompt registry with versions; zod-validated model output; queue + worker instead of an inline loop; per-user budget; store prompt version and token usage on the job. GOTCHAS: sequential awaits for up to 50 contacts in one request (serverless timeout); no per-call timeout/retry; prompt interpolates raw user bio (prompt injection); documented 'userEdited' guard does not exist in the schema; 'batch to cut cost' not done; no human-approval step before overwrite.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "business-card-ocr-gemini-pipeline",
+  "name": "Business-card scanner: ML Kit OCR + Gemini vision + regex fallback",
+  "category": "ai-llm",
+  "paths": [
+   "lib/features/scanner/presentation/ocr_service.dart",
+   "lib/features/scanner/presentation/scanner_screen.dart",
+   "lib/features/scanner/presentation/scan_review_screen.dart"
+  ],
+  "summary": "Capture (camera or gallery) then three-tier extraction. Tier 1: Gemini vision with the image bytes and a JSON-only prompt with explicit field rules (name is the person, title is the designation, organization is the company, prefer mobile number). Tier 2: Gemini text-only over ML Kit OCR text. Tier 3: regex/geometry heuristics (email, phone, URL regexes; line order org/name/title). Strips markdown fences from model JSON. ScannedContact.mergeWith fills gaps from the back of the card. User reviews and edits before save; optional enrich-on-save.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "ProGuard keep rules for ML Kit/CameraX were added (suggesting release-build attempts); on-device accuracy is not recorded. Human review step exists. No fixtures; PRD's >90% extraction target and 50-card test are not implemented. Tests: None.",
+  "external": [
+   "google_mlkit_text_recognition 0.13.1",
+   "google_generative_ai 0.4.7",
+   "camera 0.11.4",
+   "image_picker",
+   "Gemini API key currently a hard-coded constant (secret, rotate)"
+  ],
+  "interface": "OcrService.processImage(path)->ScannedContact{name,email,phone,organization,title,website,address}; dispose().",
+  "parameterize": "Move the Gemini call behind an authenticated, rate-limited backend endpoint (removes the client key); pluggable extraction schema (card, receipt, ID); timeouts. GOTCHAS: image/jpeg MIME assumed; image leaves the device although gemini.md says privacy-first; regex fallback relies on line order and is fragile; every call logs raw OCR text via debugPrint.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "qr-vcard-mecard-parser",
+  "name": "QR scanner with vCard / MeCard / URL / text classification",
+  "category": "scraping-ingestion",
+  "paths": [
+   "lib/features/scanner/presentation/qr_scanner_screen.dart"
+  ],
+  "summary": "mobile_scanner controller (DetectionSpeed.noDuplicates, back camera, one-shot guard). Classifies payload: vCard (FN, EMAIL*, TEL*, ORG, TITLE, URL* line prefixes), MeCard (N, TEL, EMAIL, ORG split on ';'), http(s) URL, plain text; returns a map to the caller via Navigator.pop.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Screen is reachable from the scanner. Parsing lives inside widget state. No tests. Tests: None.",
+  "external": [
+   "mobile_scanner 7.2.0",
+   "ProGuard keep for com.google.zxing"
+  ],
+  "interface": "Navigator result Map {type: vcard|mecard|url|text, name?, email?, phone?, company?, title?, website?, url?, text?}.",
+  "parameterize": "Extract parsers into pure functions with unit tests (vCard line unfolding, escapes, N: structured name, multiple TEL/EMAIL; MeCard 'Last,First' names). GOTCHAS: only the first matching line wins for each field; CRLF handled only by trim().",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "google-people-contacts-sync",
+  "name": "Google People contacts sync (server route and direct client path)",
+  "category": "third-party-integrations",
+  "paths": [
+   "backend/src/app/api/sync/google/route.ts",
+   "lib/features/contacts/domain/contact_repository.dart (syncGoogleContactsDirectly)"
+  ],
+  "summary": "Server: POST /api/sync/google {direction, accountEmail?} picks the user's Google Account row, upserts a per-account SyncConfig, pages through people/me/connections (pageSize 1000, personFields names,emailAddresses,phoneNumbers,organizations,photos,biographies,birthdays), then for each person looks up by googleResourceName OR primaryEmail and updates or creates; stores nextSyncToken. Client path: googleapis PeopleServiceApi straight into Drift, bypassing the backend.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Both paths implemented; end-to-end result with real data not recorded in docs. Settings UI offers the client path per account. No tests. Tests: None.",
+  "external": [
+   "Google People API v1 scopes contacts + contacts.readonly",
+   "googleapis 16.0.0 (Dart)",
+   "env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+  ],
+  "interface": "POST /api/sync/google; Dart: ContactRepository.syncGoogleContactsDirectly(authHeaders)->int (-1 on error).",
+  "parameterize": "Account token refresh service; mapper from People person to canonical contact; queue the writes. GOTCHAS: requestSyncToken=true is never sent so nextSyncToken is likely never returned (full sync every time); deleted contacts (metadata.deleted) ignored; stored access_token (about 1 h life) is never refreshed so server sync fails later; syncSources/connectedPlatforms use {push:'google'} which appends a duplicate on every run; direction 'push' unimplemented; birthdays requested but unused; 2 DB queries per person (N+1); client path inserts via addNewContact with no dedupe and one cloud-create enqueue per person.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "multi-account-oauth-linking",
+  "name": "Multi-account linking (secondary Google accounts)",
+  "category": "auth-identity",
+  "paths": [
+   "backend/src/app/api/auth/link/route.ts",
+   "backend/src/app/api/auth/accounts/route.ts",
+   "lib/features/settings/presentation/connected_accounts_screen.dart"
+  ],
+  "summary": "POST /api/auth/link verifies a secondary account's access token via userinfo, refuses if that Google account is already linked to another user (403), upserts Account(provider, providerAccountId=email) and a SyncConfig (direction pull). GET /api/auth/accounts merges Account rows with SyncConfig status. Client signs out, authenticates a new Google account, posts tokens.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Session 8 deliverable ('Multi-Google-Account support'). Client comment admits the refresh token is faked. No tests. Tests: None.",
+  "external": [
+   "Google userinfo endpoint",
+   "Prisma Account model"
+  ],
+  "interface": "POST /api/auth/link {provider, access_token, refresh_token?, expires_at?}; GET /api/auth/accounts -> [{id,provider,providerAccountId,scope,syncStatus,lastSyncAt,direction}].",
+  "parameterize": "Use server-side auth-code exchange to obtain real refresh tokens; key accounts by provider subject id not email; encrypt tokens at rest. GOTCHAS: client sends the access token as refresh_token; DELETE /api/auth/accounts/[id] is called by the client but not implemented (a comment only); linking signs out the primary Google session; tokens stored in plaintext columns.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "notion-database-mirror",
+  "name": "Notion database mirror (setup + incremental push)",
+  "category": "third-party-integrations",
+  "paths": [
+   "backend/src/app/api/notion/route.ts",
+   "tools/setup_notion_db.py",
+   "tools/list_notion_pages.py",
+   "architecture/notion_verification_sop.md"
+  ],
+  "summary": "POST /api/notion {action:'setup'|'sync'}. setup creates a Notion database under parentPageId with typed properties (title, email, phone, rich text, colored Select options for Tier and Fan Stage, number, multi-select, URL, date). sync pushes contacts with updatedAt > SyncConfig(notion).lastSyncAt (100 per call, 350 ms sleep between writes for Notion's 3 req/s limit), creating pages with emoji icon and callout/heading/paragraph blocks or updating properties, and stores notionPageId on the contact.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Session 7-8: Notion token verified (bot name logged), database creation verified. Sync never scheduled. backend/lint_output.txt records 1 eslint error (explicit any) and 1 unused-disable warning in this file. No tests. Tests: None.",
+  "external": [
+   "@notionhq/client 5.11.0",
+   "env: NOTION_INTEGRATION_TOKEN (fallback), per-user User.notionToken (plaintext column)"
+  ],
+  "interface": "POST /api/notion {action, parentPageId?}; response {synced, errors, errorDetails[], remaining}.",
+  "parameterize": "Property map and block template driven by the entity spec; BullMQ-style worker with checkpointing; deletion mirroring. GOTCHAS: after processing only the 100 oldest-changed rows it sets lastSyncAt=now, so changes beyond the first 100 and any failed rows are skipped permanently; token column is plaintext although gemini.md says encrypted; rich_text over Notion's 2000-char limit (AI talking points) is not chunked; docstring says /api/notion/setup but there is one route; one-way only.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "device-address-book-import",
+  "name": "Device address-book import (flutter_contacts)",
+  "category": "third-party-integrations",
+  "paths": [
+   "lib/core/services/device_contacts_service.dart",
+   "android/app/src/main/AndroidManifest.xml",
+   "ios/Runner/Info.plist"
+  ],
+  "summary": "Requests contacts permission (retries once readonly), fetches with properties and falls back to a bare fetch plus per-contact getContact, extracts first email/phone/organization, truncates names to 100 chars (Drift constraint), skips exact-name duplicates, inserts into Drift with id '<ms>_<n>' and enqueues a cloud create, returns a human-readable result string with imported/skipped/error counts.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Primary 'Import Contacts & Connect' button in settings; bypasses Google Sign-In. R8 keep rules for co.quis.flutter_contacts were added (inference: stripping broke it in release). No tests. Tests: None.",
+  "external": [
+   "flutter_contacts 1.1.9+2",
+   "READ_CONTACTS / WRITE_CONTACTS (WRITE unused)",
+   "NSContactsUsageDescription"
+  ],
+  "interface": "DeviceContactsService(db, apiClient, queue).importDeviceContacts() -> Future<String>.",
+  "parameterize": "Dedupe by normalised phone/email, batch inserts in one transaction, progress stream, incremental import by lastModified. GOTCHAS: one DB query and one insert per contact (slow at 10k); only the first email/phone kept; dedupe by name only.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "csv-vcard-import-export",
+  "name": "CSV/vCard export and CSV import with header synonyms",
+  "category": "database-data",
+  "paths": [
+   "lib/features/contacts/domain/contact_repository.dart (exportContactsToCsv, exportContactsToVCard, importContactsFromCsv, _findCol)",
+   "lib/features/settings/presentation/settings_screen.dart",
+   "lib/features/contacts/presentation/contacts_screen.dart"
+  ],
+  "summary": "CSV export with 14 columns (name, email, company, title, phone, location, industry, tier, health, fan stage, LinkedIn, tags, notes, last interaction). vCard 3.0 export (FN, N, EMAIL, TEL, ORG, TITLE, ADR, URL;TYPE=LinkedIn, NOTE). CSV import maps headers by synonym lists (name/full name/display name, first/given, last/family/surname, email/e-mail, phone/mobile/cell, company/organization, title/job title/role) and skips rows without a name. Delivered through share_plus and file_picker.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Build errors for the csv package API change were fixed (build_error_final*.txt) and the feature ships in settings. No tests or sample files. Tests: None.",
+  "external": [
+   "csv 7.1.0 (CsvEncoder/CsvDecoder)",
+   "share_plus 12.0.1 (SharePlus.instance.share)",
+   "file_picker 10.3.10"
+  ],
+  "interface": "ContactRepository: exportContactsToCsv()->String, exportContactsToVCard()->String, importContactsFromCsv(String)->int.",
+  "parameterize": "Column map per entity; vCard import; streaming export to a file; dedupe strategy option. GOTCHAS: vCard values are not escaped or folded; import does not dedupe or read tags/notes; export shares as text rather than a file (size limits); repeated import duplicates.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "smart-list-rules-engine",
+  "name": "Smart-list rules engine (typed rules, AND/OR groups, templates)",
+  "category": "search-filtering",
+  "paths": [
+   "lib/features/lists/domain/smart_list_engine.dart",
+   "lib/features/lists/presentation/rule_editor_sheet.dart",
+   "lib/core/providers/providers.dart (resolvedListMembersProvider)"
+  ],
+  "summary": "RuleField (12 fields), RuleOperator (equals, notEquals, contains, notContains, greaterThan, lessThan, greaterOrEqual, lessOrEqual, isNull, isNotNull, inList), SmartRule and SmartRuleGroup {logic AND|OR, rules[]} with JSON encode/decode, SmartListEngine.evaluate(contacts, group) in memory, six SmartListTemplates (VIPs, True Fans, At Risk, Not Contacted 30+, Tech Industry, Needs Enrichment), Riverpod family provider that resolves static, smart and built-in lists reactively.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used by the Lists tab and rule editor in the running app. Typed, small, no tests. 'hybrid' list type is declared but not implemented (non-smart is treated as static). Tests: None.",
+  "external": [],
+  "interface": "SmartRuleGroup.fromJson/encode/decode; SmartListEngine().evaluate(List<Contact>, SmartRuleGroup)->List<Contact>; SmartListTemplates.all.",
+  "parameterize": "Field registry (name, type, accessor) and per-type operators; nested groups and NOT; evaluate server-side in TypeScript with the same JSON for notifications. GOTCHAS: all values are strings; tags are compared as raw JSON text; daysSinceLastInteraction yields '9999' when lastInteraction is null and lastInteraction is never written by the app, so 'Not Contacted' matches everyone; the Prisma comment documents a different JSON shape ({operator, rules[{field,op,value}]}).",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "relationship-health-scoring",
+  "name": "Relationship health score, fan stage and outreach cadence",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/features/contacts/domain/health_score_calculator.dart"
+  ],
+  "summary": "Weighted 0-100 score: recency 40% (step table then exponential decay after 90 days), frequency 30% (interactions per month over 90 days), channel diversity 15%, depth 15% (meeting 4, call 3, message 1, other 0.5; 20 weighted points = 100). Fan stage ladder from score + interaction count, tier from score, labels (Thriving..Cold), getNurtureList, getDailyOutreach with tier cadences 7/14/30/60 days.",
+  "coupling": "high",
+  "maturity": 1,
+  "reuse": 2,
+  "effort": "S",
+  "evidence": "Verified by grep: calculateHealthScore, calculateFanStage and calculateTier are never called; contact.lastInteraction and interactionCount are never written anywhere, so getDailyOutreach (which needs lastInteraction) always returns an empty list. Weights differ from the PRD (25/20/15/15/10/15) and a second unused calculateFanStage exists in ContactRepository with different thresholds. Tests: None.",
+  "external": [],
+  "interface": "HealthScoreCalculator().calculateHealthScore(contact, interactions)->int and helpers.",
+  "parameterize": "Generalise into a 'decay-weighted engagement score' with configurable signals/weights; wire it to interaction writes (recompute on insert) and persist lastInteraction/interactionCount.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 2
+ },
+ {
+  "id": "contact-channel-deeplink-launcher",
+  "name": "Contact channel availability and deep-link launcher",
+  "category": "messaging-notifications",
+  "paths": [
+   "lib/features/communication/domain/communication_service.dart",
+   "lib/features/communication/presentation/channel_picker_sheet.dart"
+  ],
+  "summary": "CommChannel enum (phone, sms, email, whatsapp, linkedin, twitter, instagram, telegram) with ChannelInfo metadata; getAvailableChannels(contact) derives options from which contact fields exist; communicate(contact, channel, message?) builds tel:, sms:?body=, mailto:?body=, https://wa.me/<digits>?text=, t.me, x.com and instagram URLs, calls launchUrl(externalApplication) and logs an Interaction row on success.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used from contact detail and the channel picker sheet. Logs only 'initiated' (cannot confirm delivery). No tests. Tests: None.",
+  "external": [
+   "url_launcher 6.3.2"
+  ],
+  "interface": "CommunicationService(repo).getAvailableChannels(Contact), communicate(Contact, CommChannel, {message}).",
+  "parameterize": "Channel registry (id, label, icon, builder, requires) and templated message variables ({first_name}); optional real provider adapters (Twilio, WhatsApp Business) behind the same interface. GOTCHAS: AndroidManifest has no <queries> entries for tel/sms/mailto/https (needed for canLaunchUrl on Android 11+); Telegram fallback t.me/<phone> is unreliable; socials JSON is read from a column the update payload never syncs.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 9
+ },
+ {
+  "id": "flutter-shell-router-riverpod-wiring",
+  "name": "Flutter app shell: Riverpod providers, GoRouter ShellRoute, bottom-nav shell",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "lib/main.dart",
+   "lib/app/router.dart",
+   "lib/app/app_shell.dart",
+   "lib/app/providers.dart",
+   "lib/core/providers/providers.dart"
+  ],
+  "summary": "main(): ensureInitialized, build and init ApiClient, ProviderScope override. Root ConsumerStatefulWidget initialises auth, queue, connectivity and last-sync. MaterialApp.router with light/dark themes, ThemeMode and accent providers, root ScaffoldMessenger key. GoRouter: /splash, /onboarding, ShellRoute (5 tabs: /home, /contacts, /scan, /lists, /settings) with nested /contacts/new, /contacts/:id, /contacts/:id/edit, /lists/:id; root-navigator overlays /search and /analytics. StreamProvider over Drift plus derived Provider/Provider.family.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "This is the running app skeleton; analyzer dumps show recurring infos and warnings plus transient compile errors that were later fixed. No widget tests. Tests: None.",
+  "external": [
+   "flutter_riverpod 2.6.1",
+   "go_router 14.8.1"
+  ],
+  "interface": "appRouter (GoRouter), AppShell(child), providers (apiClientProvider, authServiceProvider, syncQueueProvider, databaseProvider, contactsStreamProvider, ...).",
+  "parameterize": "Route table and tab list from config; auth/onboarding redirect; persisted theme/accent via SharedPreferences. GOTCHAS: databaseProvider and contactsStreamProvider are defined twice (lib/app/providers.dart and lib/core/providers/providers.dart); splash always goes to /home and onboarding is never reached; no route guards; theme/accent/profile StateProviders are not persisted; Navigator.push MaterialPageRoute is mixed with GoRouter; setState used widely despite the 'no setState' invariant.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 15
+ },
+ {
+  "id": "flutter-android-ios-build-baseline",
+  "name": "Flutter Android/iOS build baseline (toolchain pins, R8 rules, permissions)",
+  "category": "devops-deploy",
+  "paths": [
+   "android/app/build.gradle",
+   "android/build.gradle",
+   "android/settings.gradle",
+   "android/gradle.properties",
+   "android/gradle/wrapper/gradle-wrapper.properties",
+   "android/app/proguard-rules.pro",
+   "android/app/src/main/AndroidManifest.xml",
+   "ios/Runner/Info.plist",
+   "pubspec.yaml",
+   "analysis_options.yaml",
+   "findings.md"
+  ],
+  "summary": "Known-good pins: AGP 8.9.1, Gradle 8.11.1, Kotlin plugin 2.1.0, Java 17, compileSdk/targetSdk 36, minSdk 24, Flutter >=3.38.4 / Dart >=3.10.3 (lockfile). Release has minifyEnabled true with a long ProGuard keep list (Flutter, ML Kit, CameraX, zxing, flutter_contacts, Kotlin, ContentProvider subclasses, Google auth, Play Core dontwarn). Permissions CAMERA, READ/WRITE_EXTERNAL_STORAGE, READ/WRITE_CONTACTS, INTERNET. iOS usage strings for camera, photo library, contacts.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "build_log.txt (flutter build apk --release --verbose, Windows, Android Studio JBR) ends with exit code 1 from a Dart 'Not a constant expression' error (Theme.of(context) inside a const decoration at dashboard_screen.dart:783, since fixed); earlier debug attempts failed on the csv API change. The committed android/app/.cxx/release tree shows the native configure step ran, but no log records a finished APK. findings.md records the AGP/JDK/SDK requirement. No CI. Tests: None (ios/RunnerTests has an empty testExample).",
+  "external": [
+   "Android Gradle Plugin 8.9.1",
+   "JDK 17",
+   "flutter_lints ^5.0.0"
+  ],
+  "interface": "Gradle files, proguard-rules.pro, manifests.",
+  "parameterize": "applicationId, app label, permissions list from the module manifest; signing config from env; --dart-define for secrets. GOTCHAS: release is signed with the debug key (TODO in file); android.newDsl=false and enableJetifier=true are legacy flags; READ/WRITE_EXTERNAL_STORAGE are obsolete on API 33+; android/app/.cxx is committed (282 files) because .gitignore only covers android/.cxx; docs say Gradle 8.10, wrapper says 8.11.1.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "nextjs16-backend-scaffold",
+  "name": "Next.js 16 App Router backend-for-mobile scaffold",
+  "category": "devops-deploy",
+  "paths": [
+   "backend/package.json",
+   "backend/tsconfig.json",
+   "backend/eslint.config.mjs",
+   "backend/next.config.ts",
+   "backend/.gitignore",
+   "backend/src/app/layout.tsx",
+   "backend/src/app/page.tsx"
+  ],
+  "summary": "create-next-app 16.1.6 with React 19.2.3 and TypeScript 5, '@/*' path alias, ESLint 9 flat config (next core-web-vitals + typescript), .env* ignored, generated Prisma client ignored, postinstall 'prisma generate'. API lives under src/app/api/**/route.ts.",
+  "coupling": "low",
+  "maturity": 1,
+  "reuse": 2,
+  "effort": "S",
+  "evidence": "Boilerplate home page and 'Create Next App' metadata untouched. No vercel.json, no health route, no middleware/CORS, no cron config, no tests. Declared but unused deps: bcryptjs, jsonwebtoken, uuid, @neondatabase/serverless, @google-cloud/local-auth, googleapis. Tests: None.",
+  "external": [
+   "next 16.1.6",
+   "react 19.2.3",
+   "typescript 5.9.3",
+   "eslint 9.39.3"
+  ],
+  "interface": "npm scripts dev/build/start/lint.",
+  "parameterize": "Replace with the Foundry backend template (health route, structured logger, env validation, middleware with auth and rate limit, vercel.json crons).",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 2
+ },
+ {
+  "id": "derived-stats-riverpod-providers",
+  "name": "Derived dashboard statistics providers",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/core/providers/providers.dart (pipelineStatsProvider, averageHealthProvider, trueFansCountProvider, todayEventsProvider, aiSuggestionsProvider, smartListMemberCountProvider)",
+   "lib/features/analytics/presentation/analytics_screen.dart",
+   "lib/features/dashboard/presentation/dashboard_screen.dart"
+  ],
+  "summary": "Derived AsyncValue providers over the single contacts stream: counts per fan stage, average health, tier-1 count, built-in smart-list counts, today's special days (month/day match over JSON specialDays) and outreach suggestions; fl_chart screens render them.",
+  "coupling": "high",
+  "maturity": 2,
+  "reuse": 2,
+  "effort": "S",
+  "evidence": "Drives the dashboard and analytics tabs. Computed in Dart over the full list on each stream emission. No tests. Tests: None.",
+  "external": [
+   "fl_chart 0.70.2",
+   "flutter_riverpod 2.6.1"
+  ],
+  "interface": "Providers returning AsyncValue<int|Map<String,int>|List<Contact>|List<Map>>.",
+  "parameterize": "Server-side aggregate endpoints for larger data; configurable stage list. GOTCHAS: today's events ignore time zones and Feb 29; JSON parse errors are swallowed; suggestions depend on lastInteraction that is never set.",
+  "repo": "rolo",
+  "lens": "platform",
+  "score": 4
+ },
+ {
+  "id": "design-tokens-dart",
+  "name": "Dark-first design tokens (colour, type, spacing, radius, sizes)",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/app/theme/app_colors.dart",
+   "lib/app/theme/app_typography.dart",
+   "lib/app/theme/app_dimensions.dart",
+   "lib/app/theme/theme.dart"
+  ],
+  "summary": "Complete, consistently used token set: 4-step navy surface ladder, 1 violet accent + teal/pink secondaries, semantic success/warning/error, 3-step text ramp, 19-style type scale (Space Grotesk headings/stats, Inter UI), 15-step spacing scale, 7 radii, avatar/icon/control sizes. Tokens are Dart constants only; the values are directly portable to a W3C-style JSON token source that can emit Flutter, CSS variables and Tailwind.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir). 8 colour and 14 dimension tokens are never referenced outside the theme files.",
+  "external": [
+   "google_fonts ^6.2.1 (runtime font fetch)",
+   "Flutter Material"
+  ],
+  "interface": "AppColors.* (const Color), AppColors.healthColor(int)/tierColor(int)/tierLabel(int); AppTypography.* (static TextStyle), AppTypography.textTheme; AppDimensions.s2..s80, radius*, avatar*, icon*, buttonHeight, blurSigma",
+  "parameterize": "Move to one JSON token file and generate Dart/CSS/Tailwind; split domain tokens (health, tier, social) out of the core palette; drop baked text colours from body/label styles; add light-mode values as first-class pairs; bundle Inter and Space Grotesk instead of google_fonts runtime fetch; add tabular-numeral variant for stats; add motion and elevation tokens.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 15
+ },
+ {
+  "id": "material3-theme-factory",
+  "name": "Material 3 ThemeData factory with injected accent",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/app/theme/app_theme.dart"
+  ],
+  "summary": "AppTheme.dark(accent) / AppTheme.light(accent) build a full ColorScheme plus Card, AppBar, Elevated/Text/Outlined button, InputDecoration, BottomSheet, Dialog, Chip, Divider, Switch, SnackBar and Scrollbar themes from the tokens and one accent colour. Light mode is derived from inline literals and is visibly weaker than dark.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "Flutter Material 3"
+  ],
+  "interface": "AppTheme.dark(Color primary), AppTheme.light(Color primary) -> ThemeData; consumed by MaterialApp.router(theme, darkTheme, themeMode) in lib/main.dart",
+  "parameterize": "Replace inline light literals with token pairs; add TabBarTheme, NavigationBarTheme, ListTileTheme, TooltipTheme, page transitions, FilledButton; remove the infinite-width minimumSize default on Elevated/OutlinedButton; surface semantic colours (success/warning/info, brand) through a ThemeExtension so widgets stop reading AppColors directly.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 15
+ },
+ {
+  "id": "theme-mode-accent-switcher",
+  "name": "Theme mode and accent colour switcher",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/core/providers/providers.dart",
+   "lib/features/settings/presentation/settings_screen.dart",
+   "lib/main.dart"
+  ],
+  "summary": "Riverpod StateProviders for ThemeMode (default dark) and a 6-colour accent palette feed MaterialApp; Settings exposes a dark switch and six 32 px colour dots with an active ring. Not persisted and has no system-theme option; dot order maps to non-sequential indices.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Works on device per findings.md ('Theming [Fixed]'). No automated tests exist for this unit (repo has no test/ dir). Resets on every cold start.",
+  "external": [
+   "flutter_riverpod ^2.6.1"
+  ],
+  "interface": "themeModeProvider (StateProvider<ThemeMode>), accentColorIndexProvider (int), accentColorProvider (Provider<Color>); UI: _ColorDot, _ToggleRow",
+  "parameterize": "Persist to storage; add ThemeMode.system as a 3-way control; define the accent palette as data (list of named colours) shared by provider and picker; extract the picker as a reusable settings tile; verify every accent keeps 4.5:1 for text.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "glass-card",
+  "name": "GlassCard",
+  "category": "ui-component",
+  "paths": [
+   "lib/core/widgets/glass_card.dart"
+  ],
+  "summary": "The single card primitive: rounded 16, 1px hairline border, 90% surface fill in dark (surface + outline in light), optional backdrop blur sigma 12, optional onTap. Default padding 16.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Used in 10 files (26 call sites). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "dart:ui"
+  ],
+  "interface": "GlassCard({child, padding, margin, borderRadius, onTap, backgroundColor, borderColor, enableBlur=true, blurSigma, width, height})",
+  "parameterize": "Default enableBlur to false (list rows pay a BackdropFilter each); add InkWell ripple, focus and Semantics(button) when onTap is set; read colours from a ThemeExtension; add variants (flat, elevated, tinted/accent, outlined).",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "gradient-background",
+  "name": "GradientBackground",
+  "category": "ui-component",
+  "paths": [
+   "lib/core/widgets/gradient_background.dart"
+  ],
+  "summary": "Full-screen vertical gradient wrapper (dark: surface to #0D1120; light: white to #F2F4F9) used under every screen, making the scaffold token background mostly invisible.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "GradientBackground({child})",
+  "parameterize": "Pull gradient stops from tokens; make it optional/page-level via the theme rather than wrapper-per-screen; support accent-tinted halo variant.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "floating-glass-bottom-nav-shell",
+  "name": "Floating frosted bottom navigation + shell route",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "lib/core/widgets/app_bottom_nav.dart",
+   "lib/app/app_shell.dart",
+   "lib/app/router.dart"
+  ],
+  "summary": "5-tab floating pill nav (64 high, blur 12, 90% surface, active accent icon + label + animated dot, raised centre action) on a go_router ShellRoute with NoTransitionPage tab routes and extendBody; route-prefix-based active index. Dark-locked colours and no semantics.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Tabs consistent on all main screens (a stated invariant). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "go_router ^14.8.1",
+   "phosphor_flutter ^2.1.0"
+  ],
+  "interface": "AppBottomNav({currentIndex, onTap}), AppShell({child}), appRouter ShellRoute",
+  "parameterize": "Drive items from a config list (icon, label, route, optional centre action) instead of 5 hard-coded entries; use InkWell/NavigationBar semantics and tooltips; theme colours for light mode; add responsive rail/sidebar variant for tablet/desktop; centre-action icon/label should match its meaning.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "score-ring-avatar",
+  "name": "Score ring around avatar",
+  "category": "ui-component",
+  "paths": [
+   "lib/core/widgets/health_ring.dart",
+   "lib/app/theme/app_colors.dart"
+  ],
+  "summary": "CustomPainter arc (12 o'clock start, round caps, 2.5 px) coloured by 5 score bands around any child, with optional track. Generalises to progress/health/completion ring.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Repaint guarded by score/stroke. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "HealthRing({score, child, size=46, strokeWidth=2.5, showBackground=true}); AppColors.healthColor(int)",
+  "parameterize": "Rename to ProgressRing; pass a colour/band resolver instead of hard-wired health bands; add an implicit animation to the sweep and a Semantics label ('Health 72 of 100').",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 9
+ },
+ {
+  "id": "status-badge-pill",
+  "name": "Tinted status badge / pill",
+  "category": "ui-component",
+  "paths": [
+   "lib/core/widgets/tier_badge.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/communication/presentation/channel_picker_sheet.dart"
+  ],
+  "summary": "The tint recipe repeated across TierBadge, _StatusChip and _ChannelChip: pill radius, background colour at 10-15% alpha, border at 30%, label in the full colour, optional compact size.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). Three divergent implementations. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "TierBadge({tier, compact}); _StatusChip({label, color}); _ChannelChip({icon, label, color, disabled, onTap})",
+  "parameterize": "Unify into Badge(label, tone: neutral|accent|success|warning|danger|info, size, icon) with contrast-checked foreground per tone (gold/green fail 4.5:1 on light surfaces).",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "stat-card",
+  "name": "Stat / KPI card",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/features/dashboard/presentation/dashboard_screen.dart",
+   "lib/features/analytics/presentation/analytics_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart"
+  ],
+  "summary": "Three private variants of the same KPI tile: uppercase label + icon + Space Grotesk value + optional subtitle ('/ 1,000') + delta chip (green/red); a 2x2 grid card with icon, trend and caption; and a centred value/label strip. Deltas are hard-coded '+0'.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used on dashboard, analytics, list detail; deltas are placeholders. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter"
+  ],
+  "interface": "_StatCard({label, value, icon, subtitle, change, changePositive, onPressed}); _StatGridCard({title, value, trend, icon, color}); _SummaryStat({label, value})",
+  "parameterize": "Merge into one StatCard with layout variants (compact, tile, strip), loading skeleton, delta with direction icon (not colour only), tabular numerals, tap target; drive from a data model.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "health-donut-chart-legend",
+  "name": "Donut chart with centre label and legend",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/features/dashboard/presentation/dashboard_screen.dart"
+  ],
+  "summary": "fl_chart PieChart donut (radius 16, centre 50, gap 2) with centre score + 'AVG SCORE' caption and a coloured-dot legend with counts. Zero-valued segments are clamped to 1, so empty stages still draw.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used on dashboard. No automated tests exist for this unit (repo has no test/ dir). Clamp(1,1000) misrepresents zero and large values.",
+  "external": [
+   "fl_chart ^0.70.2"
+  ],
+  "interface": "_NetworkDonutChart({avgScore, stats: Map<String,int>}), _LegendItem({color, label, value})",
+  "parameterize": "Take generic series [{label, value, colour}]; remove clamp; add loading/empty states and Semantics summary; make colours come from a chart-series token list.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "line-area-trend-chart",
+  "name": "Line + area trend chart",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/features/analytics/presentation/analytics_screen.dart"
+  ],
+  "summary": "fl_chart LineChart: curved 3 px gradient stroke (primary to secondary), area fill gradient 20% to 1%, horizontal 8%-white grid, percent y labels, string x labels, no dots. Data and dates are hard-coded sample values.",
+  "coupling": "low",
+  "maturity": 1,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Renders sample data only. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "fl_chart ^0.70.2"
+  ],
+  "interface": "_HealthTrendChart() (no props)",
+  "parameterize": "Accept series, x labels, formatter; add tooltips/touch, multi-series with series tokens, empty/loading, reduced-motion, Semantics summary.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 4
+ },
+ {
+  "id": "funnel-progress-bars",
+  "name": "Pipeline funnel bars",
+  "category": "analytics-reporting",
+  "paths": [
+   "lib/features/analytics/presentation/analytics_screen.dart"
+  ],
+  "summary": "Rows of label + 12 px track + gradient fill (share of total clamped 0.05-1) + count, with a looping shimmer on every bar. Good compact funnel/stage distribution view.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used on analytics. No automated tests exist for this unit (repo has no test/ dir). Two stages share the same colour; the always-on shimmer is decorative motion.",
+  "external": [
+   "flutter_animate ^4.5.2"
+  ],
+  "interface": "_PipelineVisualization({stats: Map<String,int>}) with stages list [{label,key,color}]",
+  "parameterize": "Pass stages as data; unique colour per stage from series tokens; shimmer only on load; label + percent for accessibility.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "section-header-label",
+  "name": "Uppercase section eyebrow header",
+  "category": "ui-component",
+  "paths": [
+   "lib/app/theme/app_typography.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/search/presentation/search_screen.dart"
+  ],
+  "summary": "The eyebrow label pattern (Inter 11, w600, letter-spacing 1.2, ALL CAPS, textTertiary) used 17 times; implemented as a public SectionHeader, a private duplicate and raw Text styles.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "SectionHeader({title}); AppTypography.sectionHeader",
+  "parameterize": "One SectionHeader widget with optional trailing action and Semantics(header: true); fix tertiary-text contrast; sentence-case alternative for localisation.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 15
+ },
+ {
+  "id": "settings-row-kit",
+  "name": "Settings / list row family",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/settings/presentation/settings_screen.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Row primitives for grouped settings and detail lists inside a GlassCard: icon tile + title + subtitle + caret (_DataActionRow), title/subtitle + Switch (_ToggleRow), provider row with status dot + Connect button/Active text (_AccountRow), icon + label + value ListTile (_InfoRow), accent dot picker (_ColorDot).",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter"
+  ],
+  "interface": "_DataActionRow({icon,title,subtitle,onTap}); _ToggleRow({title,subtitle,value,onChanged}); _AccountRow({icon,name,status,isConnected,onConnect}); _InfoRow({icon,label,value,onTap}); _ColorDot({color,isActive,onTap})",
+  "parameterize": "Promote to public SettingsGroup + SettingsTile (leading, title, subtitle, trailing: caret|switch|status|button, destructive tone); 48 dp targets; semantics; dividers from theme.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 15
+ },
+ {
+  "id": "filter-chip-row",
+  "name": "Filter / choice chip row",
+  "category": "search-filtering",
+  "paths": [
+   "lib/features/contacts/presentation/contacts_screen.dart",
+   "lib/features/search/presentation/search_screen.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Horizontally scrolling pill chips (active = primaryContainer fill + accent text/border) for list filtering, plus an icon-chip variant for quick filters and a Material FilterChip variant (_TypeChip) for channel selection. Contains a state bug where 2 of 4 chips never appear active.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used on contacts, search, interaction log. No automated tests exist for this unit (repo has no test/ dir). Active-state comparison uses different strings than the setter.",
+  "external": [],
+  "interface": "_FilterChip({label, isActive, onTap}); _FilterChip({label, icon}); _TypeChip({label, icon, isSelected, onSelected})",
+  "parameterize": "Single FilterChipRow(options[{id,label,icon}], selected, onChanged, multi); compare by id not label; 44 dp min height; Semantics(selected).",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "segmented-pill-toggle",
+  "name": "Segmented pill toggle",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/lists/presentation/lists_screen.dart",
+   "lib/features/lists/presentation/rule_editor_sheet.dart"
+  ],
+  "summary": "Two implementations of a pill segmented control: a full-width 44 px two-tab toggle (My Lists / Smart Lists) and a compact AND/OR toggle.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used on lists and rule editor. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "_TabButton({label, isActive, onTap}); _LogicToggle({value, onChanged})",
+  "parameterize": "One SegmentedPill<T>(options, value, onChanged, size); animated thumb; Semantics(selected, role tab/radio); theme-aware colours.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "glass-bottom-sheet-kit",
+  "name": "Bottom-sheet scaffold (handle, rounded top, frosted/solid, draggable)",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/communication/presentation/channel_picker_sheet.dart",
+   "lib/features/lists/presentation/rule_editor_sheet.dart",
+   "lib/features/lists/presentation/list_member_picker_sheet.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/dashboard/presentation/dashboard_screen.dart",
+   "lib/features/settings/presentation/connected_accounts_screen.dart"
+  ],
+  "summary": "Seven hand-built modal sheets share one look (top radius 16-24, drag handle 40x4 at 30% tertiary, 20-24 padding, title + action row, optional frosted blur or DraggableScrollableSheet 0.4-0.9) but each re-draws the container. Unifying them is the highest-leverage cleanup.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "Used in 7 flows. No automated tests exist for this unit (repo has no test/ dir). Radii vary (16/20/24) and surface colours vary (surface, surfaceVariant, background).",
+  "external": [],
+  "interface": "showModalBottomSheet wrappers: ChannelPickerSheet.show, RuleEditorSheet.show, ListMemberPickerSheet.show, InteractionLogDialog, _showMoreActions, _NotificationsSheet, _AddAccountSheet",
+  "parameterize": "AppSheet.show(context, title, trailing, child, size: auto|half|full, frosted) handling handle, safe area, keyboard inset, scroll controller, dismiss rules; use theme bottomSheetTheme for radius and colour.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "action-channel-picker",
+  "name": "Action/channel chooser sheet",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/communication/presentation/channel_picker_sheet.dart",
+   "lib/features/communication/domain/communication_service.dart"
+  ],
+  "summary": "Frosted sheet listing available actions as brand-coloured pill chips (icon + label), with unavailable ones greyed at 35% in a 'Not available' group and an empty-state warning. Channel metadata (label, icon, colour, availability rule) lives in CommunicationService.allChannels.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used from contact detail. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter"
+  ],
+  "interface": "ChannelPickerSheet({contact, commService}).show(); CommunicationService.allChannels / getAvailableChannels(contact)",
+  "parameterize": "Make it a generic ActionPicker(items[{id,label,icon,color,enabled,reason}]); show why an item is unavailable; Semantics and larger targets.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "entity-list-row-card",
+  "name": "Entity list row (avatar ring + title/subtitle + meta + badge)",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contacts_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart",
+   "lib/features/dashboard/presentation/dashboard_screen.dart",
+   "lib/features/search/presentation/search_screen.dart"
+  ],
+  "summary": "Four near-identical glass rows: ringed initials avatar, name, role, optional platform dots, tier badge/caret or 'Reach Out' pill. Lazy lists of these power Contacts, List detail, Search and Dashboard.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used on 4 screens. No automated tests exist for this unit (repo has no test/ dir). Initials code can throw on empty names; each row uses a blurred GlassCard.",
+  "external": [
+   "phosphor_flutter",
+   "flutter_animate"
+  ],
+  "interface": "_ContactRow({id,name,role,healthScore,tier,platforms}); _MemberRow({name,role,health,tier,id}); _SuggestionRow({id,name,reason,healthScore}); search result card",
+  "parameterize": "Generic EntityRow(leading, title, subtitle, trailing[], onTap) with slots; non-blurred default; Dismissible/swipe actions; image avatar via cached_network_image fallback to initials.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "initials-avatar",
+  "name": "Initials avatar helper",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contacts_screen.dart",
+   "lib/features/dashboard/presentation/dashboard_screen.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart",
+   "lib/features/search/presentation/search_screen.dart",
+   "lib/features/lists/presentation/list_member_picker_sheet.dart"
+  ],
+  "summary": "Initials-in-circle avatar re-implemented six times (CircleAvatar + name.split(' ').map(w => w[0])), with crash risk on empty names/double spaces and no image support.",
+  "coupling": "low",
+  "maturity": 1,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Pattern appears in 6 files. No automated tests exist for this unit (repo has no test/ dir). Crash-prone.",
+  "external": [
+   "cached_network_image (declared, unused)"
+  ],
+  "interface": "(none; inline)",
+  "parameterize": "Create Avatar(name, imageUrl, size, ringScore?, tone) with safe initials (Unicode-aware, max 2), deterministic background tint from name hash, image fallback, Semantics label.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 5
+ },
+ {
+  "id": "collapsing-profile-header-tabs",
+  "name": "Profile detail page: collapsing hero + quick actions + pinned tabs",
+  "category": "layout-page-template",
+  "paths": [
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "CustomScrollView with SliverAppBar (expanded 240, transparent, accent-tinted gradient banner, ringed avatar scale-in, name and 'title at company'), a row of 56 px quick-action tiles, a pinned 3-tab TabBar via SliverPersistentHeader and TabBarView inside SliverFillRemaining; tabs: Overview (grouped info cards), Interactions (timeline), Insights (AI snapshot + special events).",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Core screen of the app; iterated through feedback sessions ('Data Depth [Expanded]'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_markdown ^0.7.7+1",
+   "url_launcher ^6.3.1",
+   "flutter_animate"
+  ],
+  "interface": "ContactDetailScreen({contactId}); _QuickActionButton; _SliverTabHeaderDelegate; _OverviewTabContent; _InteractionsTabContent; _InsightsTabContent",
+  "parameterize": "Extract ProfileScaffold(header, actions, tabs[]) taking slots; fix nested scrolling (NestedScrollView) and light-mode colours; 'title at company' guard when either part is empty (currently renders ' at ').",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "dashboard-home-template",
+  "name": "Dashboard / home template",
+  "category": "layout-page-template",
+  "paths": [
+   "lib/features/dashboard/presentation/dashboard_screen.dart"
+  ],
+  "summary": "Sliver home screen: greeting header with initials avatar and 4 icon actions, 2-up stat cards, donut health card with legend, 'today's events' card, 'daily outreach' card with sync pill, 100 dp bottom padding for the nav. Time-aware greeting.",
+  "coupling": "high",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Main tab; hard-coded owner name/initials and placeholder deltas. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "fl_chart",
+   "go_router",
+   "flutter_riverpod"
+  ],
+  "interface": "DashboardScreen (ConsumerWidget) with private cards",
+  "parameterize": "Make a DashboardTemplate(header, kpis[], sections[]) of card slots; remove personal literals; real greeting by locale; empty/loading skeletons.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "settings-page-template",
+  "name": "Settings page template",
+  "category": "layout-page-template",
+  "paths": [
+   "lib/features/settings/presentation/settings_screen.dart",
+   "lib/features/settings/presentation/connected_accounts_screen.dart"
+  ],
+  "summary": "Long scrolling settings: profile card (avatar picker + edit name dialog), 'Visual Interface' (dark switch + accent dots), 'Connected Intelligence' (provider rows), 'Cloud Sync & Backup' (online dot, last synced, pending chip, import/enrich/mirror/push/backend URL/sign out), 'Data & Export' (CSV/vCard/import). Uppercase section eyebrows over GlassCard groups.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "Used; 916-line file mixing UI and side-effects. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "file_picker ^10.3.10",
+   "image_picker ^1.1.2",
+   "share_plus ^12.0.1"
+  ],
+  "interface": "SettingsScreen; _showEditProfileDialog; _showBackendUrlDialog",
+  "parameterize": "Split into declarative sections of SettingsTile; move actions to controllers; confirm destructive actions; persist theme; account/profile/billing slots for other apps.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "splash-onboarding-intro",
+  "name": "Splash and welcome/onboarding",
+  "category": "layout-page-template",
+  "paths": [
+   "lib/features/onboarding/presentation/splash_screen.dart",
+   "lib/features/onboarding/presentation/onboarding_screen.dart"
+  ],
+  "summary": "Animated splash (logo scale + shimmer, wordmark fade/slide, spinner, fixed 2.5 s timer) and a welcome screen (glass logo tile, wordmark with accent, tagline, 3 value-prop cards with staggered 200 ms fades, full-width CTA, sign-in link). The welcome route is never reached and the sign-in link is a no-op.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Splash is live; onboarding is orphaned. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_animate ^4.5.2",
+   "phosphor_flutter"
+  ],
+  "interface": "SplashScreen, OnboardingScreen, _ValuePropCard({icon,title,description})",
+  "parameterize": "Take brand (logo widget, name, tagline), value props list and CTA callbacks as parameters; skip artificial 2.5 s delay (wait for init); respect reduced motion; real first-run flag and auth gate.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "icon-grid-list-page",
+  "name": "Icon-card grid page + list detail",
+  "category": "layout-page-template",
+  "paths": [
+   "lib/features/lists/presentation/lists_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart"
+  ],
+  "summary": "Segmented 'My / Smart' toggle over a 2-column grid of emoji cards (name, count, sparkle for rule-based); detail page with three summary stats and member rows; add-list dialog with emoji + name.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir). Default title 'Investors' leaks if route extra is missing.",
+  "external": [
+   "emoji_picker_flutter (declared, unused)"
+  ],
+  "interface": "ListsScreen; ListDetailScreen({listId, listName}); _ListCard({id, emoji, name, color, isSmart})",
+  "parameterize": "Generic CollectionGrid(items, onCreate) and DetailHeaderStats(stats[]); real emoji picker; confirm-delete and rename.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "fullscreen-search-screen",
+  "name": "Full-screen search with suggestions",
+  "category": "search-filtering",
+  "paths": [
+   "lib/features/search/presentation/search_screen.dart",
+   "lib/core/providers/providers.dart"
+  ],
+  "summary": "Autofocus search with back and clear, an empty state with AI suggestions, recent searches and quick-filter chips, and a live results list over an in-memory filter. Recent searches and suggestions are hard-coded; suggestion chips do nothing.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_riverpod",
+   "flutter_animate"
+  ],
+  "interface": "SearchScreen; searchControllerProvider (StateProvider<String>); filteredContactsProvider",
+  "parameterize": "Persist recents; debounce; highlight matches; keyboard action 'search'; separate filter state from query; result sections; semantics for live result count.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "empty-state",
+  "name": "Empty state block",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contacts_screen.dart",
+   "lib/features/lists/presentation/lists_screen.dart",
+   "lib/features/search/presentation/search_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart"
+  ],
+  "summary": "Centred 48 px tertiary icon + titleMedium + bodySmall hint, repeated four times (one omits the icon). Copy pattern: 'No X found' + a next-action hint.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "4 copies. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter"
+  ],
+  "interface": "(none; inline)",
+  "parameterize": "EmptyState(icon, title, message, action) with optional illustration; also LoadingState (skeleton) and ErrorState(retry) siblings.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "rule-builder-sheet",
+  "name": "Rule / query builder sheet (AND/OR + field/operator/value)",
+  "category": "search-filtering",
+  "paths": [
+   "lib/features/lists/presentation/rule_editor_sheet.dart",
+   "lib/features/lists/domain/smart_list_engine.dart"
+  ],
+  "summary": "Draggable sheet to edit a SmartRuleGroup: AND/OR toggle, rows of field dropdown + operator dropdown (is, is not, contains, >, <, >=, <=, is empty, is not empty, is one of) + value, add/remove, value hidden for null operators. Pairs with a pure-Dart evaluate() engine and JSON-serialisable rules.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Smart-list feature works end to end (engine + UI). No automated tests exist for this unit (repo has no test/ dir). Engine is pure Dart and testable.",
+  "external": [],
+  "interface": "RuleEditorSheet.show(context, initialRules) -> SmartRuleGroup?; SmartRuleGroup{logic, rules[]}, SmartRule{field, operator, value}, RuleField/RuleOperator enums",
+  "parameterize": "Make field list and per-field operator/value editors schema-driven (type-aware: text, number, enum, date); nested groups; accessible dropdown labels; unit tests for the engine.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "form-screen-pattern",
+  "name": "Create/edit form screen pattern",
+  "category": "forms-validation",
+  "paths": [
+   "lib/features/contacts/presentation/contact_form_screen.dart"
+  ],
+  "summary": "Form with GlobalKey, uppercase label above each filled TextFormField, per-field keyboardType, one required validator, AppBar close + Save that becomes a spinner, load-then-populate for edit, destructive outlined Delete with confirm. Gaps: no textInputAction/autofill, no email/URL validation, no date picker, avatar tile is inert.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used for new/edit. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_riverpod",
+   "drift (Value)"
+  ],
+  "interface": "ContactFormScreen({contactId}); _buildTextField({label, controller, hint, validator, keyboardType})",
+  "parameterize": "Extract AppTextField(label, ...) + FormScaffold(saving, onSave, onDelete) with validators library (required, email, phone, url, date), field focus chain, dirty-state guard, snackbar on error.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "extracted-field-review-form",
+  "name": "Extracted-field review form with confidence",
+  "category": "forms-validation",
+  "paths": [
+   "lib/features/scanner/presentation/scan_review_screen.dart"
+  ],
+  "summary": "Review screen for machine-extracted data: card thumbnail(s), 'Add Back of Card' merge, editable fields each with a confidence indicator (green check vs amber warning under 0.6, amber focus ring), an 'AI Enrichment' switch and Save. Confidence values are hard-coded 0.4-0.95, not from OCR.",
+  "coupling": "medium",
+  "maturity": 1,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used in scan flow. No automated tests exist for this unit (repo has no test/ dir). Confidence is fake.",
+  "external": [
+   "image_picker ^1.1.2"
+  ],
+  "interface": "ScanReviewScreen({imagePath, scannedContact}); _buildFieldRow({label, controller, icon, confidence})",
+  "parameterize": "Accept fields[{key,label,icon,value,confidence}] from the extractor; show 'low confidence, please check' text; side-by-side source image; diff vs existing record.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 4
+ },
+ {
+  "id": "scan-frame-overlay",
+  "name": "Camera scan frame, controls and QR overlay",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/scanner/presentation/scanner_screen.dart",
+   "lib/features/scanner/presentation/qr_scanner_screen.dart"
+  ],
+  "summary": "Camera screen UI: 1.6:1 card guide frame with four 30 px accent corner brackets over the preview, gallery / 80 px white shutter / QR controls, processing scrim; QR screen with rounded-corner CustomPainter overlay, torch toggle (warning colour when on) and a result dialog (Scan Again / primary action).",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "camera ^0.11.0+2",
+   "mobile_scanner ^7.2.0",
+   "image_picker"
+  ],
+  "interface": "ScannerScreen, QrScannerScreen, _ScanOverlayPainter",
+  "parameterize": "Separate pure UI overlay from camera plumbing; aspect ratio and copy as parameters; haptic on detect; permission-denied state.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "snackbar-feedback-system",
+  "name": "Global toast and connectivity feedback",
+  "category": "ui-component",
+  "paths": [
+   "lib/main.dart",
+   "lib/app/theme/app_theme.dart"
+  ],
+  "summary": "Root ScaffoldMessengerKey plus a Riverpod listener that shows floating snackbars when connectivity flips (offline amber 'You are offline. Changes saved locally.'; online green 'Back online! Syncing N changes...'). Theme sets floating, radius 12, surfaceVariant background. 97 call sites elsewhere build ad-hoc snackbars with emoji prefixes.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Works on device. No automated tests exist for this unit (repo has no test/ dir). White text on the green and amber backgrounds fails contrast (1.74 and 1.67).",
+  "external": [
+   "flutter_riverpod",
+   "connectivity_plus ^7.0.0"
+  ],
+  "interface": "rootScaffoldMessengerKey; ref.listen<bool>(isOnlineProvider)",
+  "parameterize": "Toast service with typed levels (success/info/warning/error), dedupe/replace, optional action, contrast-safe tokens, icon not emoji, Semantics live region; message catalogue for localisation.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "destructive-confirm-dialog",
+  "name": "Destructive confirmation dialog",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/contacts/presentation/contact_form_screen.dart",
+   "lib/features/settings/presentation/connected_accounts_screen.dart"
+  ],
+  "summary": "AlertDialog with Cancel and a red confirm text button for delete contact (twice, with different wording) and disconnect account. No undo, no type-to-confirm for bulk actions.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "3 copies. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "(none; inline showDialog<bool>)",
+  "parameterize": "confirmDestructive(context, title, message, confirmLabel) returning bool, optionally with undo snackbar; consistent copy; focus on Cancel.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 10
+ },
+ {
+  "id": "offline-sync-status-ui",
+  "name": "Offline/sync status UI",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/settings/presentation/settings_screen.dart",
+   "lib/main.dart",
+   "lib/core/providers/providers.dart"
+  ],
+  "summary": "Status card pattern: coloured dot + ONLINE/OFFLINE label, relative 'Last synced: 5m ago' (just now / m / h / d, then d/m/yyyy), amber 'N changes waiting to sync' chip, spinner pill for in-progress sync; backed by isOnline/pendingSyncCount/lastSyncTime providers.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used; maps directly to constitution rules 1 and 10 (offline-first, show last updated). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "connectivity_plus",
+   "flutter_riverpod"
+  ],
+  "interface": "isOnlineProvider, pendingSyncCountProvider, lastSyncTimeProvider; _formatTimeAgo(DateTime)",
+  "parameterize": "SyncStatusBadge(state, pending, lastSyncedAt) + global banner variant; locale-aware relative time via intl; tap to retry.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "ai-snapshot-card",
+  "name": "AI-generated content card (labelled, markdown)",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Accent-tinted container (primary 5% fill, 15% border, radius 16) under an 'AI SNAPSHOT' eyebrow with sparkle, rendering Markdown with token-styled paragraph/strong/bullet styles, or an instructive empty prompt. Implements the 'AI Transparency' rule.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used in Insights tab. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_markdown ^0.7.7+1 (check upstream maintenance status before reuse)"
+  ],
+  "interface": "inline in _InsightsTabContent",
+  "parameterize": "AiContentCard(markdown, generatedAt, onRegenerate, model label, feedback buttons); stale-badge; copy action; semantic label 'AI generated'.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "interaction-timeline-tile",
+  "name": "Activity/timeline tile",
+  "category": "ui-component",
+  "paths": [
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Row with an 18 px icon in a surface tile, channel name, ISO date right-aligned and summary, fade+slide entrance; channel to icon mapping (phone, envelope, linkedin, coffee, chat).",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used in Interactions tab. No automated tests exist for this unit (repo has no test/ dir). Dates are raw ISO strings.",
+  "external": [
+   "phosphor_flutter",
+   "flutter_animate"
+  ],
+  "interface": "_InteractionTile({type, date, summary, icon})",
+  "parameterize": "TimelineTile with connector line, grouped by day, locale date formatting, expandable body.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "brand-channel-palette",
+  "name": "Social/channel brand palette",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/app/theme/app_colors.dart",
+   "lib/features/communication/domain/communication_service.dart",
+   "lib/features/contacts/presentation/contacts_screen.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Brand colours for LinkedIn, X, Instagram, WhatsApp, Facebook, Telegram, SMS, phone, email, defined three times with conflicting values (LinkedIn #0A66C2 vs #0077B5; Instagram #E4405F vs #E1306C) and X rendered in Colors.black.",
+  "coupling": "medium",
+  "maturity": 1,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "No automated tests exist for this unit (repo has no test/ dir). Duplicated and inconsistent.",
+  "external": [
+   "phosphor_flutter (brand glyphs)"
+  ],
+  "interface": "AppColors.linkedin/twitter/instagram/whatsapp/facebook/email; CommunicationService.allChannels[].color",
+  "parameterize": "One BrandPalette keyed by provider id with light/dark foreground variants (X must invert); include icon and display name; used by badges, dots and pickers.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 3
+ },
+ {
+  "id": "score-band-scale",
+  "name": "Score band scale (health/tier/stage)",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/app/theme/app_colors.dart",
+   "lib/features/contacts/domain/health_score_calculator.dart"
+  ],
+  "summary": "Five-band green-to-red score scale (80/60/40/20 cut-points), four-step tier medals (gold, silver, bronze, grey) with T1-T4 labels, and text labels (Thriving, Healthy, Needs Attention, At Risk, Cold) that are defined but never displayed. Doubles as the donut series palette.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used in the running app; reviewed in on-device feedback rounds (progress.md Session 6, findings.md 2026-03-03 'User Feedback Resolutions'). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "AppColors.healthColor(int), tierColor(int), tierLabel(int); HealthScoreCalculator.getHealthLabel(int)",
+  "parameterize": "Generic ScoreScale(bands[{min,color,label}]) token; colour-blind-safe variant with icons/patterns; contrast-checked on both themes.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
+  "id": "icon-conventions-phosphor",
+  "name": "Icon system conventions (Phosphor Bold)",
+  "category": "design-tokens-theme",
+  "paths": [
+   "pubspec.yaml",
+   "lib/app/theme/app_dimensions.dart"
+  ],
+  "summary": "One icon family everywhere (phosphor_flutter, Bold weight: 147 uses; 1 Fill) on a 16/20/24/32 size ladder; semantic icon choices (sparkle = AI, arrowsClockwise = sync, usersThree = contacts, crown = tier 1, heartbeat = health).",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Consistent across all screens. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter ^2.1.0"
+  ],
+  "interface": "PhosphorIconsBold.*; AppDimensions.iconSm/iconMd/iconLg/iconXl",
+  "parameterize": "Publish an icon map (semantic name to glyph) and weight rules (Bold for nav, Regular for inline, Fill for active); web equivalent via @phosphor-icons.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "motion-presets",
+  "name": "Motion presets (entrance, stagger, shimmer)",
+  "category": "design-tokens-theme",
+  "paths": [
+   "lib/features/onboarding/presentation/onboarding_screen.dart",
+   "lib/features/onboarding/presentation/splash_screen.dart",
+   "lib/features/contacts/presentation/contact_detail_screen.dart",
+   "lib/features/lists/presentation/list_detail_screen.dart",
+   "lib/features/search/presentation/search_screen.dart",
+   "lib/features/analytics/presentation/analytics_screen.dart",
+   "lib/core/widgets/app_bottom_nav.dart"
+  ],
+  "summary": "Implicit motion language scattered inline: fade + slide (Y 0.2/0.5, X 0.02-0.1), scale 400-800 ms easeOutBack, 200 ms stagger step, 200 ms nav dot and opacity, looping shimmer. Never centralised and never gated by reduced-motion.",
+  "coupling": "low",
+  "maturity": 1,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used in 6 files. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "flutter_animate ^4.5.2"
+  ],
+  "interface": "(none; inline .animate().fade().slideY(...) chains)",
+  "parameterize": "Define duration tokens (fast 150-200, base 300, slow 600-800), easing tokens, and extension methods (fadeInUp, staggered(index)); honour MediaQuery.disableAnimations.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 3
+ },
+ {
+  "id": "notification-center-sheet",
+  "name": "Notification list sheet",
+  "category": "messaging-notifications",
+  "paths": [
+   "lib/features/dashboard/presentation/dashboard_screen.dart"
+  ],
+  "summary": "Bottom sheet with title/close and tinted-icon notification tiles (icon circle, title, relative time, subtitle). Content is hard-coded; the layout puts Expanded in a min-size Column.",
+  "coupling": "low",
+  "maturity": 1,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Static content only. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "phosphor_flutter"
+  ],
+  "interface": "_NotificationsSheet, _NotificationTile({icon, color, title, subtitle, time})",
+  "parameterize": "NotificationList(items[], onTap, onMarkRead) with unread dot, grouping by day, empty state.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 3
+ },
+ {
+  "id": "connected-accounts-screen",
+  "name": "Connected accounts / integrations list",
+  "category": "third-party-integrations",
+  "paths": [
+   "lib/features/settings/presentation/connected_accounts_screen.dart",
+   "lib/features/settings/presentation/settings_screen.dart"
+  ],
+  "summary": "Account cards (provider avatar, email, status + last sync, sync and delete buttons), an 'Add account' provider chooser sheet (Google, LinkedIn, X, Instagram, WhatsApp) and Settings provider rows. Dark-locked and tied to ApiClient and google_sign_in; contains a mis-escaped error string.",
+  "coupling": "high",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Used for multi-account sync. No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [
+   "google_sign_in ^7.2.0",
+   "url_launcher"
+  ],
+  "interface": "ConnectedAccountsScreen; _AccountCard({email, provider, status, lastSync}); _AddAccountSheet({onGoogle, onSocial})",
+  "parameterize": "Provider registry (id, name, icon, brand colour, scopes, connect handler) driving both screens; state chips (active, syncing, error, expired) with re-auth CTA; confirm disconnect.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "design-rules-brief",
+  "name": "Written design rules brief",
+  "category": "design-tokens-theme",
+  "paths": [
+   "gemini.md"
+  ],
+  "summary": "The 'Color System', 'Glassmorphism Rules' and 'Consistency Rules' sections of gemini.md: palette table, glass recipe (blur 12, 85-90% fill, 8-10% border), single nav/card/type-scale/spacing/radius rules and when glow/gradients/primary may be used. Useful as the human-readable seed of a design-system doc, but several rules are unmet in code.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Authoritative in project memory; drifted from code (see Inconsistencies 4). No automated tests exist for this unit (repo has no test/ dir).",
+  "external": [],
+  "interface": "Markdown sections: Color System, Glassmorphism Rules, Consistency Rules",
+  "parameterize": "Convert into a DESIGN.md template with token tables generated from the JSON token source and lint rules that enforce each rule.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 8
+ },
+ {
+  "id": "interaction-log-sheet",
+  "name": "Quick-capture bottom sheet",
+  "category": "forms-validation",
+  "paths": [
+   "lib/features/contacts/presentation/contact_detail_screen.dart"
+  ],
+  "summary": "Compact capture form in a sheet: channel choice chips (Meeting, Call, Email, LinkedIn), 4-line notes field with prompt copy 'What did you talk about?', full-width Save, keyboard-inset spacer.",
+  "coupling": "medium",
+  "maturity": 2,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "Used. No automated tests exist for this unit (repo has no test/ dir). No validation or success feedback; saves empty notes.",
+  "external": [
+   "flutter_riverpod"
+  ],
+  "interface": "InteractionLogDialog({contactId})",
+  "parameterize": "QuickCaptureSheet(options, notePlaceholder, onSave) with validation, date/time picker, optimistic insert + toast.",
+  "repo": "rolo",
+  "lens": "experience",
+  "score": 6
+ },
+ {
   "id": "env-config-startup-guard",
   "name": "Typed env, production startup gate and health probe",
   "category": "observability-security",
@@ -39937,6 +41726,1871 @@
   "repo": "vep",
   "lens": "experience",
   "score": 12
+ },
+ {
+  "id": "secrets-at-rest-and-password-hash",
+  "name": "Secrets at rest and password hashing",
+  "category": "observability-security",
+  "paths": [
+   "src/secrets.js"
+  ],
+  "summary": "AES-256-GCM encryption of stored credentials (enc:v1:iv:tag:ct) keyed from one env secret, scrypt password hashing with a strict well-formedness check (64-byte digest, canonical base64url), a redact() helper that reports configured and a hint but never the value, and a key fingerprint used by backups.",
+  "coupling": "low",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "encrypt, decrypt, isEncrypted, isEphemeral, keyFingerprint, hashPassword and hashPasswordAsync, verifyPassword and verifyPasswordAsync, isWellFormedHash, redact",
+  "external": [
+   "DASHBOARD_SECRET (min 16 chars, otherwise an ephemeral key with a loud warning)",
+   "DASHBOARD_PASSWORD_HASH",
+   "node:crypto"
+  ],
+  "parameterize": "Rename the env var; key is sha256 of the secret with no salt and no rotation path, so add a key id and a re-encrypt migration before reuse (the enc:v1 tag leaves room for v2).",
+  "evidence": "Used by store, auth, users and backup. The empty-digest-matches-everything bug was fixed here. No smoke-test title names scrypt; it is exercised through the roughly 28 login/throttle/session and the backup tests.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "session-auth-login-throttle",
+  "name": "Owner session auth with layered login throttle",
+  "category": "auth-identity",
+  "paths": [
+   "src/auth.js",
+   "scripts/hash-password.js",
+   "scripts/generate-api-token.js",
+   "dashboard/login.html",
+   "dashboard/login.js"
+  ],
+  "summary": "Owner login from a scrypt hash or plaintext env, opaque 32-byte in-memory sessions in an HttpOnly SameSite=Strict cookie, optional SHA-256 bearer API token, same-origin CSRF check (Origin vs Host plus Sec-Fetch-Site), per-IP / per-username / global attempt buckets charged before the await and refunded on success, an async scrypt gate (2 running, 16 queued, overflow 429) and per-request credential-stamp re-check for managed users.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "init, login, logout, requireAuth, requireAuthPage, sameOriginOnly, me, changePassword, destroySessionsForUser, unlockUser, userLockState, startSessionReaper, initApiToken, verifyApiToken, bearerToken, COOKIE_NAME",
+  "external": [
+   "DASHBOARD_PASSWORD_HASH",
+   "DASHBOARD_PASSWORD",
+   "DASHBOARD_API_TOKEN_HASH",
+   "DASHBOARD_API_TOKEN",
+   "SESSION_TTL_HOURS",
+   "TRUST_PROXY",
+   "LOGIN_GLOBAL_MAX_ATTEMPTS",
+   "LOGIN_CONCURRENT_CHECKS",
+   "LOGIN_QUEUED_CHECKS"
+  ],
+  "parameterize": "Cookie name merako_session; sessions live in a Map so a restart signs everyone out and a second instance cannot share them (add a session store); single owner identity plus managed users from users.js.",
+  "evidence": "About 28 smoke-test titles cover login, throttle and session. Incident-driven fixes documented (throttle race, event-loop blocking scryptSync, trust proxy).",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "managed-users-fail-closed-store",
+  "name": "Managed users file that fails closed",
+  "category": "auth-identity",
+  "paths": [
+   "src/users.js"
+  ],
+  "summary": "A users.json (mode 0600) of limited-role accounts with a username and password policy, generated passwords, per-user session cap and disable/reset/delete that end sessions at once. A damaged file is treated as an error that blocks sign-in and writes instead of being quarantined and defaulted.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "interface": "POLICY, status, list, get, findActive, authenticate, create, setDisplayName, setDisabled, resetPassword, changeOwnPassword, remove, noteLogin, generatePassword, checkUsername, checkPassword",
+  "external": [
+   "DATA_DIR",
+   "store.enqueueWrite and store.atomicRewrite (shared write queue)",
+   "secrets.js"
+  ],
+  "parameterize": "Only one non-admin role (seo) exists; generalise to a roles column and add email. Policy numbers (username 3-32 chars [a-z0-9._-], password 10-256 with common-password check, 50 users, 20 sessions per user) are constants in POLICY.",
+  "evidence": "One smoke title names fail-closed; the SEO route-walk and login tests exercise the rest.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "default-deny-role-access-gate",
+  "name": "Default-deny role access gate with route-walk test",
+  "category": "rbac-tenancy",
+  "paths": [
+   "src/access.js",
+   "scripts/list-routes.js"
+  ],
+  "summary": "Per-role allowlist of method plus path patterns compiled to regexes that match Express routing, requireAccess (default deny), requireAdmin, scopeForRole which strips out-of-scope keys and plainDiagnostic which hides provider error text, and a test that walks the real route table as the restricted role and fails if any unlisted route answers anything but 403.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "ROLES, FORBIDDEN, mayCall, seoAllowlist, compilePattern, roleOf, scopeForRole, plainDiagnostic, requireAccess, requireAdmin; list-routes.js prints the router stack as JSON",
+  "external": [
+   "express",
+   "api.param('siteId') scoping in server.js"
+  ],
+  "parameterize": "Replace SEO_ALLOWED (13 routes) and OUT_OF_SCOPE_KEY with the new app's role table; keep compilePattern and the route-walk test unchanged.",
+  "evidence": "About 13 smoke titles on allowlist and SEO-user access; the route walk makes a new unlisted route fail the suite.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "atomic-json-store-write-queue",
+  "name": "Atomic JSON file store with serialised write queue",
+  "category": "database-data",
+  "paths": [
+   "src/store.js"
+  ],
+  "summary": "The persistence core inside the 5,476-line store: a single serialised enqueueWrite chain, atomicRewrite (temp file, fsync, rename, fsync parent dir), orphan temp sweep, readJson that quarantines a corrupt file as .corrupt-timestamp with a critical flag that refuses to boot on an empty fleet, debounced state writes, flush() on shutdown, config transactions with versions, read-inside-queue mutators and a __proto__ key guard.",
+  "coupling": "high",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "enqueueWrite, atomicWrite, atomicRewrite, init, flush, getConfig, saveConfig, replaceConfig, withConfigTransaction, mutateIssues, mutateAlertActions, getCredentials, DATA_DIR",
+  "external": [
+   "DATA_DIR",
+   "RAILWAY_VOLUME_MOUNT_PATH",
+   "STATE_WRITE_DEBOUNCE_MS",
+   "STATE_WRITE_MAX_DELAY_MS"
+  ],
+  "parameterize": "Extract the queue, atomic writer, quarantine reader and flush from the domain record functions; make the file list and critical-file set configurable. Single-process only, no cross-process locking.",
+  "evidence": "About 53 smoke titles mention store, atomic, quarantine or corrupt. Data-loss incidents recorded in MONITORING.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "history-jsonl-day-index",
+  "name": "Append-only JSONL history with in-memory day index",
+  "category": "database-data",
+  "paths": [
+   "src/history.js"
+  ],
+  "summary": "A check log in history.jsonl with 90-day retention and a size ceiling, indexed in memory per site per local day so uptime, latency baselines, daily series, incidents and window uptime never re-parse the 32 MB file; prune in place; sampling-confidence rules for thin data.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "init, sync, note, rebuild, uptimeStats, uptimeStatsBulk, latencyBaseline, dailySeries, localDailyStats, setZone, incidents, windowUptime, coverage, readRaw, pruneInPlace, samplingConfidence",
+  "external": [
+   "HISTORY_RETENTION_DAYS (default 90)",
+   "MAX_HISTORY_BYTES",
+   "DATA_DIR"
+  ],
+  "parameterize": "Record shape (site id, ok, latency, status) and the time-zone setter are monitor-specific; the index-by-day pattern generalises to any time-series log.",
+  "evidence": "About 13 smoke titles mention history.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "ttl-version-cache",
+  "name": "TTL plus data-version cache",
+  "category": "other",
+  "paths": [
+   "src/ttlCache.js"
+  ],
+  "summary": "A 48-line bounded Map cache whose entries die by clock or by a version number; every API write bumps dataEpoch so a cached page that states a balance is never served after the write that changed it.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "interface": "createTtlCache({ttlMs, max, now}) returns get(key, version), set(key, version, value), clear(), size",
+  "external": [],
+  "parameterize": "None. Pair it with a global write counter in the HTTP layer.",
+  "evidence": "Created after twenty clients looping on the portal link pinned a core; used by the client portal.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "ssrf-safe-fetch",
+  "name": "SSRF-safe outbound fetch",
+  "category": "observability-security",
+  "paths": [
+   "src/net.js"
+  ],
+  "summary": "safeFetch resolves and validates every hop against reserved and private ranges, follows redirects by hand (max 5), caps body size, strips sensitive headers on cross-origin redirects; pinnedRequest pins the resolved address against DNS rebinding; detectRefusal tells a WAF or challenge page from a real outage.",
+  "coupling": "low",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "safeFetch, pinnedRequest, readCapped, assertPublicHost, isBlockedAddress, isMonitorableHostname, detectRefusal, detectChallenge, BlockedTargetError (with reason), BLOCKED_CODES, CHALLENGE_CODES, DEFAULT_MAX_BYTES",
+  "external": [
+   "ALLOW_PRIVATE_TARGETS (tests only)",
+   "MAX_RESPONSE_BYTES",
+   "node:dns, node:http(s)"
+  ],
+  "parameterize": "None needed; the challenge-body heuristics are the only tunable part.",
+  "evidence": "Every collector uses it. About 2 smoke titles name SSRF directly; the cloud-metadata redirect reasoning is documented in placement.js and MONITORING.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "credential-resolver-openbao",
+  "name": "Credential resolver with OpenBao",
+  "category": "observability-security",
+  "paths": [
+   "src/openbao.js",
+   "src/store.js"
+  ],
+  "summary": "AppRole login to an HTTPS-only OpenBao KV v2 mount with a per-group field allowlist and 5-minute cache; store.getCredentials applies the precedence env var, then OpenBao, then decrypted stored value, and the API only ever returns redacted shapes.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "S",
+  "interface": "configuration, loadCredentials, createCredentialProvider, getCredentials, GROUPS, DEFAULT_PREFIX",
+  "external": [
+   "OPENBAO_ADDR",
+   "OPENBAO_ROLE_ID",
+   "OPENBAO_SECRET_ID",
+   "OPENBAO_SECRET_PATH_PREFIX"
+  ],
+  "parameterize": "GROUPS maps credential groups to allowed fields; replace with the new app's groups.",
+  "evidence": "About 4 smoke titles mention OpenBao; no production use stated.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 9
+ },
+ {
+  "id": "scheduler-catchup-and-job-runner",
+  "name": "Scheduler with boot catch-up, time-of-day jobs and overlap guard",
+  "category": "jobs-queues-cron",
+  "paths": [
+   "src/scheduler.js",
+   "src/util.js",
+   "src/runner.js"
+  ],
+  "summary": "Interval jobs recorded in state.last_run so overdue jobs run on boot (staggered 5s + index*20s, jitter 0.85-1.15), zone-aware time-of-day jobs with exactly-once catch-up (digest Monday 09:00 agency time), reconfigure on settings save guarded by a generation counter, runner.once overlap prevention, bounded mapWithConcurrency that never rejects, withTimeout and zoned date math.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "scheduler: start, stop, reconfigure, describe, buildJobs, planAtJob, DEFAULTS; util: withTimeout, mapWithConcurrency, zonedInstant, previousOccurrence, nextOccurrence, wallClock, httpGet; runner: once and runTask (extract only these)",
+  "external": [
+   "UPTIME_*",
+   "AUDIT_*",
+   "DOMAIN_INTERVAL_HOURS",
+   "VITALS_*",
+   "SERVER_*",
+   "SEO_*",
+   "SITE_CRAWL_*",
+   "UPTIME_CONCURRENCY",
+   "AUDIT_CONCURRENCY",
+   "VITALS_CONCURRENCY",
+   "SEO_RANK_CONCURRENCY"
+  ],
+  "parameterize": "buildJobs table and job names are domain; lift the arming, catch-up and generation logic. runner.js is 2,668 lines of domain tasks, only once/runTask belong here.",
+  "evidence": "About 12 smoke titles on scheduler, catch-up and overdue. Weekly jobs that never ran under daily restarts is the documented origin.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "issue-reconcile-engine",
+  "name": "Issue engine: derive, reconcile, age, escalate",
+  "category": "observability-security",
+  "paths": [
+   "src/issues.js"
+  ],
+  "summary": "Turns raw check results into a stable list of issues keyed siteId:rule that ages, escalates (tiers share a key and reopen even if acknowledged or snoozed), auto-resolves only when the input was actually evaluated, drops retired rules and removed sites, holds account-scope issues open when the provider is unreadable, and scopes growth rules out for monitoring-only clients.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "L",
+  "interface": "reconcile, summarise, deriveSiteIssues, deriveAccountIssues, deriveMonitorIssues, deriveServerIssues, availableInputs, inputForRule, RULE_INPUTS, CONSEQUENCE, SERVICES, SEVERITY",
+  "external": [],
+  "parameterize": "Rules and thresholds are monitoring-specific; the reconcile core (stable key, ageing, input-evaluated gate, escalation reopen) is the reusable part and needs extracting from the 2,270-line file.",
+  "evidence": "About 5 smoke titles on reconcile and escalation plus more in the broader suite. Silence-is-not-recovery rule documented in MONITORING.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "monitor-self-check-and-maintenance-windows",
+  "name": "Monitor self-check and planned maintenance windows",
+  "category": "observability-security",
+  "paths": [
+   "src/selfcheck.js",
+   "src/maintenance.js"
+  ],
+  "summary": "If every site fails in one sweep, probe DNS of reference hosts; if the monitor itself is blind the sweep is discarded, a monitor_blind issue is raised and nothing is written to history. Maintenance windows (scope site, server or fleet, max 72h) let checks run but mark results planned and defer alerts.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "S",
+  "interface": "selfcheck: assessSweep, probeEgress, REFERENCE_HOSTS, MIN_FLEET_FOR_INFERENCE; maintenance: parseWindow, isOpen, coveringWindow, expired, sortWindows, MAX_WINDOW_HOURS, SCOPES",
+  "external": [
+   "node:dns"
+  ],
+  "parameterize": "Reference host list and minimum fleet size.",
+  "evidence": "About 3 smoke titles each on selfcheck/blind and maintenance.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "alert-gating-quiet-hours-deferral",
+  "name": "Alert gating, rate limiting, quiet hours and deferred delivery",
+  "category": "messaging-notifications",
+  "paths": [
+   "src/notifyRules.js",
+   "src/notify.js"
+  ],
+  "summary": "Category and severity gates with defaults (critical availability, security and domain always notify), burst summary above 5, 6 per hour cap, first-audit baseline suppression, zone-aware quiet hours that defer alerts to pending-alerts.json instead of dropping them, Telegram MarkdownV2 sender with escaping and plain explanation when api.telegram.org is unreachable, and a generic webhook sender.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "shouldNotify, selectNotifications, RateLimiter, DEFAULT_NOTIFICATION_SETTINGS, notifyTransitions, sendTelegram, sendPlainTelegram, sendWebhook, inQuietHours, escapeMarkdown, sendTestMessage",
+  "external": [
+   "TELEGRAM_BOT_TOKEN",
+   "TELEGRAM_CHAT_ID",
+   "TELEGRAM_API_BASE",
+   "ALERT_WEBHOOK_URL",
+   "QUIET_HOURS_TZ",
+   "TELEGRAM_MAX_SITE_MESSAGES"
+  ],
+  "parameterize": "Category names (availability, security, domain, audit) and the incident category list; make channels pluggable (email, Slack).",
+  "evidence": "About 7 smoke titles on quiet hours, rate limit and burst, plus 9 on Telegram; the stand-in server rejects malformed MarkdownV2.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "telegram-two-way-bot",
+  "name": "Telegram long-poll bot with persistent action tokens",
+  "category": "messaging-notifications",
+  "paths": [
+   "src/telegramBot.js"
+  ],
+  "summary": "getUpdates long poll (50s) with backoff, obeys only the configured chat id, commands /status /down /site /recheck /help, inline buttons Acknowledge, Snooze 7d and Re-check that carry opaque persistent tokens (30-day TTL, max 2000) minted atomically, and edits messages without losing the keyboard.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "interface": "start(runner), stop, handleUpdate, handleCommand, applyAction, siteKeyboard, mintToken, resolveToken, prune, fleetSummary, siteReport, HELP",
+  "external": [
+   "TELEGRAM_BOT_TOKEN",
+   "TELEGRAM_CHAT_ID",
+   "TELEGRAM_BOT_DISABLED",
+   "TELEGRAM_API_BASE",
+   "alert-actions.json"
+  ],
+  "parameterize": "Commands and button actions are monitor-specific; the poll loop, chat-id guard and token store are generic.",
+  "evidence": "About 9 smoke titles on Telegram. The concurrent mint-token lost-update bug is documented and fixed.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "weekly-digest-builder",
+  "name": "Idempotent weekly digest builder",
+  "category": "messaging-notifications",
+  "paths": [
+   "src/digest.js"
+  ],
+  "summary": "Pure functions that summarise the last complete week (sections only when there is data), render under the 4096-character Telegram limit, and send exactly once per week through a recorded sentWeek with retry; configured by agency clock.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "interface": "summariseWeek, renderDigest, digestDue, owedWeek, recordedWeek, lastCompleteWeek, weekWindow, mondayOf, parseDigestSettings, digestSwitch, SEND_AT, TELEGRAM_LIMIT",
+  "external": [
+   "agency time zone setting"
+  ],
+  "parameterize": "Section content; send day and hour (SEND_AT).",
+  "evidence": "About 20 smoke titles mention digest.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "webhook-ingress-guard",
+  "name": "Provider webhook ingress guard",
+  "category": "third-party-integrations",
+  "paths": [
+   "server.js",
+   "src/inbound.js"
+  ],
+  "summary": "The /api/webhooks router is mounted before the JSON parser: shared secret in path or header per provider (AiSensy, Brevo), per-IP rate limit, failure lockout, global verified ceiling, express.raw only after the secret check, 404 for every failure with no echo; inbound.js parses delivery and reply events and applies opt-outs.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "interface": "Routes under /api/webhooks (see server.js around lines 7540-7710); inbound: PROVIDERS, read, apply, matchLead, appendNote",
+  "external": [
+   "AISENSY_WEBHOOK_SECRET",
+   "BREVO_WEBHOOK_SECRET",
+   "WEBHOOK_MAX_PER_MINUTE",
+   "WEBHOOK_GLOBAL_MAX_PER_MINUTE"
+  ],
+  "parameterize": "Provider table; the guard sequence is generic but currently lives inline in server.js and must be lifted into a router factory.",
+  "evidence": "About 4 smoke titles on webhooks; log redaction of the secret path is in logPath.js.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "pdf-render-service",
+  "name": "Chromium PDF render service with gate, cache and dedupe",
+  "category": "documents-pdf-export",
+  "paths": [
+   "src/pdf.js"
+  ],
+  "summary": "Lazy-loaded puppeteer-core against system Chromium launched per call, a counting-semaphore gate (overall 2, public lane 1, queue 6) that throws PdfBusyError mapped to 503 with Retry-After, a 60 s sha256-keyed result cache with in-flight dedupe, and Buffer.from wrapping of the Uint8Array that page.pdf() returns.",
+  "coupling": "low",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "renderPdf, renderPdfShared, createPdfService, PdfBusyError, ChromiumNotFoundError, resolveExecutablePath",
+  "external": [
+   "puppeteer-core",
+   "PUPPETEER_EXECUTABLE_PATH",
+   "CHROMIUM_PATH",
+   "PDF_RENDER_TIMEOUT_MS",
+   "PDF_MAX_CONCURRENT",
+   "PDF_MAX_PUBLIC_CONCURRENT",
+   "PDF_MAX_QUEUE",
+   "PDF_CACHE_TTL_MS",
+   "Chromium in the image"
+  ],
+  "parameterize": "None; launches with --no-sandbox so run it only in a container.",
+  "evidence": "About 5 smoke titles on PDF. A flood of 12 parallel requests produced 135 Chromium processes and 9 GB, which is why the gate exists.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "gst-invoicing-engine",
+  "name": "GST invoicing engine with series high-water mark",
+  "category": "payments-billing",
+  "paths": [
+   "src/billing.js",
+   "src/invoiceHtml.js",
+   "src/store.js"
+  ],
+  "summary": "Integer-paise money with BigInt half-up rounding, CGST/SGST versus IGST by state code, GSTIN check, export under LUT, financial-year numbering PREFIX/2026-27/0001 given only at issue, an invoice-series.json high-water mark written before invoices.json and never lowered, payments plus TDS tracked separately, derived balance and overdue, UPI QR, retainer-draft generation, amount in words (lakh and crore), and a billing-stopped 503 if the file is damaged.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "interface": "billing.js validators and calculators (parseGstin, gstinCheck, parseRupees, parseSac, validTaxRate, payBy, agencyWarnings, issueWarnings, constants); store.js createInvoice, issueInvoice, recordInvoicePayment, voidInvoice, ensureInvoiceShareToken, addRetainerDrafts, getInvoiceIntegrity",
+  "external": [
+   "qrcode",
+   "DATA_DIR (invoices.json, invoices.json.bak, invoice-series.json)"
+  ],
+  "parameterize": "Replace the GST layer with a tax-regime plug-in; keep paise integers, never-reused numbers, void instead of delete, restore-never-merges rule and agency-clock dates. SAC is never defaulted on purpose.",
+  "evidence": "About 38 smoke titles mention invoices. Numerous incident-driven rules in MONITORING.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "backup-restore-with-preview",
+  "name": "Backup and restore with merge/replace preview",
+  "category": "database-data",
+  "paths": [
+   "src/backup.js"
+  ],
+  "summary": "Format 2 export of config and record files with credentials as ciphertext plus a key fingerprint, planImport that previews merge or replace before applying, size ceilings, no bearer links or tokens in the file, users.json excluded, invoices planned separately and never merged.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "L",
+  "interface": "buildExport, parseBackup, planImport, applyImport, prepareRestore, planInvoices, restoredInvoicesFile, invoicesRestoreStep, mergeRecords, mergeProblem, FORMAT, VERSION, RECORD_FILE_NAMES",
+  "external": [
+   "DATA_DIR",
+   "DASHBOARD_SECRET (fingerprint compare)",
+   "POST /api/config/import with a 32mb JSON parser"
+  ],
+  "parameterize": "RECORD_FILE_NAMES and per-record merge rules; keep the preview-then-apply flow and the never-export-links rule.",
+  "evidence": "About 41 smoke titles mention backup or restore. Body of the file only skimmed by this survey.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "public-token-links-and-log-redaction",
+  "name": "Bearer-token public pages and log path redaction",
+  "category": "rbac-tenancy",
+  "paths": [
+   "src/logPath.js",
+   "server.js",
+   "src/store.js"
+  ],
+  "summary": "A pattern for client-facing pages opened by an unguessable token in the path (/p/, /s/, /i/, /c/ with report, invoice and PDF children), each with its own CSP, revocable tokens stored on the record, constant-time token match, and redactTokenPath so an error line never writes a live link or webhook secret into logs (case-insensitive).",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 4,
+  "effort": "M",
+  "interface": "redactTokenPath; store: ensure/revoke/find ShareToken functions for portfolio, invoice and portal; server.js public route blocks",
+  "external": [
+   "DASHBOARD_PUBLIC_URL"
+  ],
+  "parameterize": "Token prefixes and route families; extract the token mint, revoke and lookup helpers from store.js.",
+  "evidence": "Backup tests assert links never travel; the /c/ gap in redaction was found by review and fixed.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 20
+ },
+ {
+  "id": "client-portal-live-page",
+  "name": "Server-rendered client portal built from live records",
+  "category": "domain-vertical",
+  "paths": [
+   "src/clientPortal.js",
+   "src/portfolioPage.js",
+   "src/sitePreview.js"
+  ],
+  "summary": "A no-script, strict-CSP page per client rendered on request from uptime, work log, issues and invoices so it can never disagree with the dashboard, cached by ttl-version-cache; also the public portfolio and website preview pages.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 2,
+  "effort": "L",
+  "interface": "buildClientPortal, renderClientPortal, shareMessage, isClientView, hasContact, PORTAL_WINDOW_DAYS",
+  "external": [
+   "PORTAL_PAGE_TTL_MS",
+   "DASHBOARD_PUBLIC_URL"
+  ],
+  "parameterize": "The concept (render a customer status page from live data with honest empty states) is reusable, the content is agency-specific.",
+  "evidence": "About 25 smoke titles mention portal.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 8
+ },
+ {
+  "id": "http-hardening-and-error-reference",
+  "name": "HTTP hardening middleware and error references",
+  "category": "observability-security",
+  "paths": [
+   "server.js",
+   "src/compress.js"
+  ],
+  "summary": "Ordered middleware: own gzip/brotli compression, X-Request-ID and counters, dataEpoch write counter, webhooks before the JSON parser, 256kb JSON limit with its own error handler, BLOCKED_PATHS regexes for source and data files, nosniff, Referrer-Policy, X-Frame-Options SAMEORIGIN, HSTS when secure, TRUST_PROXY as a hop count, and an error handler that returns a generic message with a hex reference while logging the detail.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "Exports {app, api, errorHandler} from server.js; compression, COMPRESSIBLE from src/compress.js",
+  "external": [
+   "TRUST_PROXY",
+   "DASHBOARD_PUBLIC_URL",
+   "express"
+  ],
+  "parameterize": "BLOCKED_PATHS and CSP per page family; server.js is 9,729 lines so the middleware must be lifted out into a bootstrap module.",
+  "evidence": "Fixes for the inventory.json exposure and trust-proxy bypass documented; smoke tests start the app in-process.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "health-shutdown-ops-telemetry",
+  "name": "Health check, graceful shutdown and operations counters",
+  "category": "devops-deploy",
+  "paths": [
+   "server.js"
+  ],
+  "summary": "/health verifies store writability and scheduler armed and returns 503 when degraded (detail only for signed-in sessions), GET /api/operations exposes admin-only counters, boot order is store, auth, token, session reaper, listen, scheduler, bot, and SIGTERM/SIGINT flush the store with a forced exit after SHUTDOWN_GRACE_MS.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "GET /health, GET /api/operations, main(), shutdown handler",
+  "external": [
+   "SHUTDOWN_GRACE_MS",
+   "PORT"
+  ],
+  "parameterize": "Add checks for the new app's dependencies.",
+  "evidence": "Docker HEALTHCHECK and railway.json healthcheck use /health.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 20
+ },
+ {
+  "id": "container-deploy-docker-railway",
+  "name": "Docker, Railway and compose deployment recipe",
+  "category": "devops-deploy",
+  "paths": [
+   "Dockerfile",
+   "docker-entrypoint.sh",
+   "railway.json",
+   "docker-compose.monitor.yml",
+   ".dockerignore",
+   ".env.example"
+  ],
+  "summary": "node:22-alpine image with chromium, ssh client and su-exec, npm ci --omit=dev, an entrypoint that chowns the mounted volume then drops to the node user (honours RAILWAY_VOLUME_MOUNT_PATH), HEALTHCHECK on /health, railway.json with restart ON_FAILURE x5, compose with a named volume and required secrets, and an env example with placeholders only.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "Dockerfile, docker-entrypoint.sh, railway.json, docker-compose.monitor.yml",
+  "external": [
+   "PORT",
+   "DATA_DIR",
+   "RAILWAY_VOLUME_MOUNT_PATH",
+   "PUPPETEER_EXECUTABLE_PATH",
+   "DASHBOARD_SECRET",
+   "DASHBOARD_PASSWORD_HASH",
+   "TRUST_PROXY"
+  ],
+  "parameterize": "Drop apk packages the app does not need (chromium, sshpass); the volume at /app/data is mandatory.",
+  "evidence": "MONITORING.md states the Dockerfile and entrypoint were never build-tested by the author, so treat as unverified.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 15
+ },
+ {
+  "id": "ci-lint-gitleaks-workflow",
+  "name": "CI: check, lint, UI test and gitleaks",
+  "category": "devops-deploy",
+  "paths": [
+   ".github/workflows/ci.yml",
+   "eslint.config.js"
+  ],
+  "summary": "GitHub Actions jobs check (Node 22.12.x and 22.x matrix, npm run check plus node --check dashboard/*.js), lint (eslint --max-warnings 0), ui (Playwright chromium) and secrets (gitleaks-action v2 with full history); flat ESLint config with require-atomic-updates, no-return-await and no-async-promise-executor.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "interface": "Workflow file and eslint.config.js",
+  "external": [
+   "gitleaks/gitleaks-action@v2",
+   "playwright 1.64.1",
+   "eslint 9.39.5"
+  ],
+  "parameterize": "Script names and globals.",
+  "evidence": "Present in repo; no run history visible in the shallow clone.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 20
+ },
+ {
+  "id": "offline-smoke-test-harness",
+  "name": "Offline smoke-test harness with stand-in servers and test clock",
+  "category": "testing-qa",
+  "paths": [
+   "scripts/smoke-test.js",
+   "scripts/test-clock.js",
+   "scripts/list-routes.js"
+  ],
+  "summary": "One 53,213-line script with 1,217 sequentially registered test(name, fn) cases, a TEST_ONLY regex filter, a guard that fails if the process exits before every test ran, a temp DATA_DIR, in-process stand-in HTTP servers for Telegram, Google and Places via overridable base URLs, a Date shifter loaded with node --require for timezone-boundary bugs, and a route-table walk as the restricted role.",
+  "coupling": "medium",
+  "maturity": 5,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "npm run check; TEST_ONLY=<regex>; TEST_CLOCK_AT=<iso> with node --require scripts/test-clock.js; node scripts/list-routes.js",
+  "external": [
+   "TEST_ONLY",
+   "TEST_CLOCK_AT",
+   "TELEGRAM_API_BASE",
+   "GOOGLE_*_API bases",
+   "PLACES_API_URL"
+  ],
+  "parameterize": "Split the single file by domain; keep the registration pattern, exit guard, stand-in servers and test clock.",
+  "evidence": "1,217 top-level test( calls counted. Slow to navigate at this size.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 25
+ },
+ {
+  "id": "browser-ui-test-and-demo-seed",
+  "name": "Playwright UI test and deterministic demo seed",
+  "category": "testing-qa",
+  "paths": [
+   "scripts/ui-test.js",
+   "scripts/seed-demo.js",
+   "scripts/proposal-fixtures.js"
+  ],
+  "summary": "A real-browser walk of the seeded dashboard where any page error or console error fails the run, plus a seed script with a fixed PRNG seed (20260814) that builds a realistic fleet and refuses to run in a directory that already holds config.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "npm run test:ui; node scripts/seed-demo.js",
+  "external": [
+   "playwright",
+   "UI_TEST_* env vars",
+   "DATA_DIR"
+  ],
+  "parameterize": "Seed content is the monitor's domain model; the seeded-fixture-plus-console-error-fails pattern is the reusable piece.",
+  "evidence": "ui-test.js is 10,997 lines; run by the CI ui job.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "site-health-collectors",
+  "name": "Uptime, SSL, DNS and Core Web Vitals collectors",
+  "category": "observability-security",
+  "paths": [
+   "src/collectors/uptime.js",
+   "src/collectors/ssl.js",
+   "src/collectors/dns.js",
+   "src/collectors/vitals.js",
+   "src/collectors/hostingLocation.js"
+  ],
+  "summary": "Uptime probe that confirms a failure with 3 probes and treats WAF challenge pages as refusals, TLS certificate expiry with a 14-day warning on auto-renewing hosts, DNS records, PageSpeed field-data-first Core Web Vitals, and hosting location.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "M",
+  "interface": "Collector functions per file, called from runner.js tasks",
+  "external": [
+   "PAGESPEED_API_KEY",
+   "UPTIME_*",
+   "VITALS_*",
+   "safeFetch from src/net.js"
+  ],
+  "parameterize": "Thresholds and the confirm-probe count.",
+  "evidence": "Covered by the issue and uptime tests; bodies of ssl, dns and vitals read at header level only.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 20
+ },
+ {
+  "id": "domain-expiry-rdap-registrars",
+  "name": "Domain expiry via RDAP with registrar APIs",
+  "category": "third-party-integrations",
+  "paths": [
+   "src/collectors/domains.js"
+  ],
+  "summary": "Keyless RDAP expiry lookup via rdap.org, plus GoDaddy and Namecheap API adapters, registrableDomain helper, and a daily schedule.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "Collector functions and registrableDomain",
+  "external": [
+   "GODADDY_KEY",
+   "GODADDY_SECRET",
+   "NAMECHEAP_USER",
+   "NAMECHEAP_KEY",
+   "DOMAIN_INTERVAL_HOURS",
+   "rdap.org"
+  ],
+  "parameterize": "Registrar credential groups.",
+  "evidence": "Covered through the domain issue tests; only header and exports read.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "html-robots-sitemap-extractors",
+  "name": "Dependency-free HTML, robots.txt and sitemap extractors",
+  "category": "content-seo-marketing",
+  "paths": [
+   "src/collectors/html.js",
+   "src/collectors/robots.js",
+   "src/collectors/sitemap.js"
+  ],
+  "summary": "Regex-light HTML tag extraction that never throws, a linear-time robots.txt parser with correct group boundaries and a 512 KB cap (replacing a quadratic regex that blocked the event loop for minutes), and a sitemap reader.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "interface": "html: getTitle, getMeta, getAllTags, decodeEntities; robots: parseRobots, isPathAllowed",
+  "external": [],
+  "parameterize": "None.",
+  "evidence": "About 20 smoke titles mention crawl or robots.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "bounded-site-crawl",
+  "name": "Bounded same-site crawler with cross-page findings",
+  "category": "scraping-ingestion",
+  "paths": [
+   "src/collectors/crawl.js"
+  ],
+  "summary": "A 30-page, depth-3, 4-concurrent crawl honouring robots.txt as Googlebot, producing findings only visible across pages (broken links, duplicate titles, orphan pages, redirect chains), reading server HTML only.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "Crawl function and finding derivation called weekly from runner.js",
+  "external": [
+   "CRAWL_MAX_PAGES",
+   "CRAWL_MAX_DEPTH",
+   "CRAWL_CONCURRENCY",
+   "CRAWL_PAGE_TIMEOUT_MS",
+   "CRAWL_MAX_PAGE_BYTES",
+   "SITE_CRAWL_*"
+  ],
+  "parameterize": "User-agent string and limits.",
+  "evidence": "About 20 smoke titles on crawl and robots.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "seo-aeo-accessibility-audits",
+  "name": "SEO, AEO and accessibility audit suite",
+  "category": "content-seo-marketing",
+  "paths": [
+   "src/collectors/seo.js",
+   "src/collectors/aeo.js",
+   "src/collectors/accessibility.js",
+   "src/collectors/platform.js",
+   "src/seo.js",
+   "src/seoAdvice.js",
+   "src/seoReportHtml.js"
+  ],
+  "summary": "On-page SEO checks, answer-engine readiness (AI-crawler access in robots.txt weighs 6 of 12 points, llms.txt and FAQ schema reported unscored), accessibility findings with no score because automation settles about 15 of 50 WCAG criteria, CMS platform fingerprint, and the SEO report and advice renderers.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "interface": "Audit functions per collector; seoReportHtml renders the client report",
+  "external": [
+   "OPENPAGERANK_KEY (separate collector)",
+   "SEO_*"
+  ],
+  "parameterize": "Scoring weights and advice copy are agency voice; honesty rules (no invented metrics, no legal claims) are the reusable part.",
+  "evidence": "Bodies not read by this survey; counts come from file sizes and MONITORING.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "hack-integrity-cloaking-detector",
+  "name": "Site hack and cloaking integrity check",
+  "category": "observability-security",
+  "paths": [
+   "src/collectors/integrity.js"
+  ],
+  "summary": "2,278-line check that fetches a site as a browser, as Googlebot and as mobile-from-Google to detect cloaking and conditional redirects (two confirmations required), finds hidden spam links, and compares against a per-site baseline that is never auto-refreshed.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "interface": "Integrity check function and baseline accessors, surfaced by issues.integrityIssues",
+  "external": [
+   "safeFetch from src/net.js"
+  ],
+  "parameterize": "Spam-pattern lists and baseline storage.",
+  "evidence": "About 36 smoke titles mention integrity or cloak. Body not read by this survey.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "google-service-account-client",
+  "name": "Google service-account client with GA4 and Search Console",
+  "category": "third-party-integrations",
+  "paths": [
+   "src/collectors/google.js",
+   "src/collectors/provision.js",
+   "src/googleLink.js"
+  ],
+  "summary": "Dependency-free service-account JWT signing with node:crypto, domain-wide delegation impersonation, separate read and provision scopes, Retry-After aware retries, GA4 Data API reports, Search Console queries, GA4 and Search Console provisioning, and name-match suggestions that require confirmation before linking a property.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "interface": "getAccessToken, parseServiceAccount, searchAnalytics, registrableHost; provision and link helpers",
+  "external": [
+   "GOOGLE_SERVICE_ACCOUNT_JSON",
+   "GOOGLE_IMPERSONATE_SUBJECT",
+   "GOOGLE_TOKEN_URL",
+   "GOOGLE_ANALYTICS_API",
+   "GOOGLE_SEARCH_API",
+   "GOOGLE_ADMIN_API",
+   "GOOGLE_VERIFY_API"
+  ],
+  "parameterize": "Scopes and report definitions; base URLs are guarded by util.googleApiBase (loopback or googleapis.com only).",
+  "evidence": "About 33 smoke titles mention Google or GA4; stand-in servers exist for the suite.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "gsc-keyword-rank-history",
+  "name": "Search Console keyword ranking history",
+  "category": "analytics-reporting",
+  "paths": [
+   "src/collectors/seoRank.js",
+   "src/collectors/openPageRank.js"
+  ],
+  "summary": "Month-by-month tracked keyword position from the property's own Search Console data with a 16-month backfill, explicit null for not ranking, and a rule that a property returning nothing means not measured rather than not ranking; Open PageRank score as a keyless-ish extra.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "Monthly ranking collector and history writer into seo-history.json",
+  "external": [
+   "GOOGLE_SERVICE_ACCOUNT_JSON",
+   "OPENPAGERANK_KEY",
+   "SEO_RANK_CONCURRENCY",
+   "MAX_SEO_KEYWORDS"
+  ],
+  "parameterize": "Keyword model.",
+  "evidence": "Header read in full; body not read.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "hosting-ssh-wordpress-integrations",
+  "name": "Hosting SSH, Hostinger, WHM and WordPress REST integrations",
+  "category": "third-party-integrations",
+  "paths": [
+   "src/collectors/server.js",
+   "src/collectors/deploy.js",
+   "src/collectors/hostinger.js",
+   "src/collectors/whm.js",
+   "src/collectors/wordpress.js"
+  ],
+  "summary": "SSH /proc server probe and GA4 MU-plugin installer via execFile with assertSshTarget blocking option injection, Hostinger API plus SSH, WHM reseller token, and a WordPress REST client that uses application passwords because admin passwords cannot authenticate REST.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 2,
+  "effort": "M",
+  "interface": "Collector functions per file; assertSshTarget",
+  "external": [
+   "HOSTINGER_TOKEN",
+   "HOSTINGER_SSH_HOST",
+   "HOSTINGER_SSH_PORT",
+   "HOSTINGER_SSH_PASSWORD",
+   "HOSTINGER_ACCOUNTS",
+   "whm_token (stored credential)",
+   "SERVER_*",
+   "ssh and sshpass binaries"
+  ],
+  "parameterize": "Provider-specific; reuse the argument guard and execFile discipline only.",
+  "evidence": "The unauthenticated exec() RCE that preceded these is documented. Only headers read.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "dns-txt-only-writer",
+  "name": "DNS TXT-only registrar writer",
+  "category": "third-party-integrations",
+  "paths": [
+   "src/dnsWrite.js",
+   "src/collectors/whmDns.js"
+  ],
+  "summary": "Writes only TXT records through GoDaddy PATCH or Hostinger PUT (overwrite:false), a one-entry allowlist re-checked before every send and again on the wire payload, Namecheap refused because its API replaces the whole zone.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "writeTxtRecord, adapterFor, chooseRegistrar, writableRegistrars, assertWritableType, assertPayloadIsTxtOnly, assertWireIsTxtOnly, DnsWriteRefused",
+  "external": [
+   "GODADDY_KEY",
+   "GODADDY_SECRET",
+   "HOSTINGER_TOKEN"
+  ],
+  "parameterize": "Allowed record type and adapters.",
+  "evidence": "About 21 smoke titles mention dns or TXT.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "places-budgeted-sweep",
+  "name": "Google Places prospecting sweep with budget, cursor and debt list",
+  "category": "scraping-ingestion",
+  "paths": [
+   "src/collectors/places.js",
+   "src/prospect.js",
+   "src/discovery.js",
+   "src/collectors/contacts.js"
+  ],
+  "summary": "Weekly (off by default, never on boot) sweep that counts request attempts against a budget, persists a resumable cursor before auditing, keeps a debt list, stops on the first request if the key is bad or the API is not enabled, and skips or silences closed businesses.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "M",
+  "interface": "Sweep entry points called from the prospect job",
+  "external": [
+   "PLACES_API_KEY",
+   "PLACES_API_URL"
+  ],
+  "parameterize": "Query model and the lead record shape.",
+  "evidence": "About 7 smoke titles on Places.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 9
+ },
+ {
+  "id": "outreach-send-gate-and-cadence",
+  "name": "Outreach send gate, cadence and opt-out handling",
+  "category": "messaging-notifications",
+  "paths": [
+   "src/outreach.js",
+   "src/cadence.js",
+   "src/inbound.js"
+  ],
+  "summary": "A single send() gate with about 15 refusals (do-not-contact keyed by contact detail, 20 h gap, in-flight claim before the first await, hourly caps WhatsApp 20 / email 40 / call 15, stale audit over 30 d, repeated-failure channel skipping), a 5-touch sequence on days 0/3/8/15/25, WhatsApp via AiSensy templates, email via Brevo, calls via a vendor-agnostic webhook, and inbound reply handling that records opt-outs.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "interface": "outreach: send, gate, sendWhatsApp, sendEmail, dispatchCall, logTouch, DEFAULT_LIMITS; cadence: DEFAULT_SEQUENCE, nextTouch, schedule, dueNow, isOptOut, deadChannels; inbound: read, apply",
+  "external": [
+   "AISENSY_API_KEY",
+   "AISENSY_WEBHOOK_SECRET",
+   "BREVO_API_KEY",
+   "BREVO_WEBHOOK_SECRET",
+   "OUTREACH_FROM_EMAIL",
+   "OUTREACH_FROM_NAME",
+   "OUTREACH_REPLY_TO",
+   "CALL_WEBHOOK_URL",
+   "CALL_WEBHOOK_TOKEN"
+  ],
+  "parameterize": "Channels, limits and sequence; the gate-as-single-choke-point design is the reusable idea. No working-hours rule and no consent record exist.",
+  "evidence": "About 16 smoke titles mention outreach or gate. Only the first 300 lines of outreach.js read.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "agency-crm-and-delivery-records",
+  "name": "Agency CRM, proposals, work log and placements",
+  "category": "domain-vertical",
+  "paths": [
+   "src/leads.js",
+   "src/leadView.js",
+   "src/pipeline.js",
+   "src/pitch.js",
+   "src/proposal.js",
+   "src/proposalHtml.js",
+   "src/scenario.js",
+   "src/profitability.js",
+   "src/worklog.js",
+   "src/offpage.js",
+   "src/collectors/placement.js",
+   "src/agency.js",
+   "src/websiteKind.js",
+   "src/devbrief.js",
+   "src/analytics.js",
+   "src/screenshots.js"
+  ],
+  "summary": "Lead pipeline, pitch and proposal generation with PDF, scenario and profitability maths, per-client work log, off-page link placements with a seven-way link-check outcome, agency settings and time zone, website-kind classifier. Agency-specific domain code kept as an inventory entry so nothing is lost.",
+  "coupling": "high",
+  "maturity": 3,
+  "reuse": 2,
+  "effort": "L",
+  "interface": "Domain functions called from server.js routes",
+  "external": [
+   "DASHBOARD_PUBLIC_URL",
+   "puppeteer-core via pdf.js for proposals"
+  ],
+  "parameterize": "Everything; use only as reference for a CRM or services-business vertical.",
+  "evidence": "Mostly not read in detail by this survey.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 6
+ },
+ {
+  "id": "vanilla-spa-shell-strict-csp",
+  "name": "Vanilla JS SPA shell under strict CSP",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/index.html",
+   "dashboard/styles.css",
+   "dashboard/login.html",
+   "dashboard/login.js",
+   "dashboard/favicon.svg"
+  ],
+  "summary": "A 25,622-line hash-routed single-page app with no framework or bundler, served with script-src self, honest empty states and role-scoped views, plus 9,216 lines of CSS. UI patterns belong to the experience lens; recorded here as the platform's front-end shell.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "interface": "Static assets served by express.static; calls the /api surface listed in API.md",
+  "external": [
+   "fonts self-hosted under /fonts"
+  ],
+  "parameterize": "Split app.js into modules before reuse.",
+  "evidence": "Covered by the Playwright UI test; contents not read by this survey.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 12
+ },
+ {
+  "id": "theme-preference-bootstrap",
+  "name": "Theme and preference bootstrap",
+  "category": "design-tokens-theme",
+  "paths": [
+   "dashboard/theme.js",
+   "dashboard/preferences.js",
+   "dashboard/fonts"
+  ],
+  "summary": "A 21-line script that sets data-theme before paint for light or dark, a 77-line preferences store, and self-hosted Manrope and Geist Mono variable fonts with a NOTICE file.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "interface": "data-theme attribute on the root element; preferences helpers in preferences.js",
+  "external": [],
+  "parameterize": "Storage key names and token values.",
+  "evidence": "Read in full.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "constitution-sop-process-docs",
+  "name": "Project constitution, SOPs and planning-file protocol",
+  "category": "dev-process-agents",
+  "paths": [
+   "gemini.md",
+   "task_plan.md",
+   "progress.md",
+   "findings.md",
+   "architecture/monitoring_sop.md",
+   "architecture/analytics_seo_sop.md",
+   "architecture/wordpress_integration_sop.md",
+   "architecture/wordpress_audit_and_cleanup_sop.md",
+   "architecture/setup_design_systems_sop.md",
+   "architecture/agent_optimized_interface_architecture.md",
+   "architecture/wp_audit_remediation_schema.json",
+   "architecture/schema"
+  ],
+  "summary": "A gemini.md constitution with data schemas, behavioural rules, security invariants and a maintenance log, a task_plan/progress/findings trio used as working memory for agents, and SOPs plus JSON schemas under architecture/.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "interface": "Markdown conventions",
+  "external": [],
+  "parameterize": "Strip WordPress and agency content; keep the document roles. The credentials section of gemini.md must stay redacted.",
+  "evidence": "Read in full or in large part; there is no CLAUDE.md or AGENTS.md.",
+  "repo": "web-dashboard",
+  "lens": "platform",
+  "score": 16
+ },
+ {
+  "id": "tokens-dark-ramp-and-status",
+  "name": "Dark-first design token set with measured contrast and colour-blind-safe status colours",
+  "category": "design-tokens-theme",
+  "paths": [
+   "dashboard/styles.css"
+  ],
+  "summary": "CSS custom properties on :root (lines 44-244): five-step dark surface ramp (#0b0b10 to #2a2a36), translucent white hairlines, four ink steps with recorded contrast ratios (14.2/8.4/6.4/4.9), four status fill/ink pairs (good #2a9e88/#45d6be, warning #c99a1e/#f0c44f, serious #c96a35/#f79b64, critical #cf4a4a/#ff8b84) kept separate from chart series (#5b8def, #e0743c), accent #4a86f7, blue-violet brand gradient, eight-step type scale tokens, four radii, two shadows, motion tokens and a self-hosted font pair.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "In production use across a 9k-line stylesheet; rationale comments carry contrast numbers and a deuteranopia deltaE; rendered in dark and light with zero console errors in the survey run. Weakness: scale tokens are bypassed by hundreds of literals and there are no spacing or z-index tokens.",
+  "interface": "CSS variables: --canvas, --surface-1/2/3, --surface-raised, --line, --line-strong, --ink*, --good/--warning/--serious/--critical (+ -ink), --series-1/2, --accent*, --grad, --fs-*, --radius*, --shadow*, --transition*, --font, --font-mono",
+  "external": [
+   "Manrope 5.3.0 woff2",
+   "Geist Mono 5.3.0 woff2"
+  ],
+  "parameterize": "Rename to the Foundry token namespace, expose accent and gradient as the brand inputs, add spacing, z-index and breakpoint tokens, replace the rgba(16,22,34,...) and rgba(255,255,255,.5) literals with scrim and highlight tokens, enforce the type scale.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "theme-switch-light-dark",
+  "name": "Light/dark theme switch with CSP-safe pre-paint script",
+  "category": "design-tokens-theme",
+  "paths": [
+   "dashboard/theme.js",
+   "dashboard/styles.css",
+   "dashboard/app.js",
+   "dashboard/preferences.js"
+  ],
+  "summary": "A :root[data-theme='light'] override block (styles.css 7006-7033) moves colour tokens only; a 21-line external theme.js sets the attribute before first paint; applyTheme/currentTheme in app.js (25566-25622) flip the attribute, swap sun/moon glyphs, update the label and aria-pressed, and persist only on explicit user choice.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "The file headers record two real bugs fixed: an inline pre-paint script blocked by script-src 'self', and a boot-time call that overwrote the saved choice. Light theme rendered and screenshotted in the survey.",
+  "interface": "localStorage key 'theme' ('light' or absent); <html data-theme>; #themeToggle with .theme-icon-sun/.theme-icon-moon and #themeToggleLabel",
+  "external": [],
+  "parameterize": "Add prefers-color-scheme as the unsaved default and a system/light/dark tri-state, add a theme-color meta, make the light block override gradient and --accent-deep, switch color-scheme per theme.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "motion-kit-and-grain",
+  "name": "Motion kit: reveal, view-enter, count-up, shimmer, pulse and reduced-motion policy",
+  "category": "design-tokens-theme",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": "revealLists() IntersectionObserver reveal (300ms, 24ms stagger, cap 8), enterView() keyframe, countTo() 480ms ease-out cubic count-up, skeleton shimmer, tile-pulse ring on changed values, an optional fixed SVG film-grain overlay, and a reduced-motion rule that zeroes animation but keeps spinners alive at 1.4s.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used across every view; reduced-motion branch is explicit and commented.",
+  "interface": "[data-reveal-list], [data-reveal], .view-enter, .tile[data-changed], .skeleton, setHtml(el, tpl) arming reveals; --transition, --ease-out, --transition-slow, --z-grain",
+  "external": [],
+  "parameterize": "Move durations and stagger into tokens, make the grain opt-in, unify the three easing curves (140ms standard, 220ms ease-out, cubic-bezier(0.32,0.72,0,1) for panels).",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "preferences-store",
+  "name": "Guarded localStorage preferences with typed, self-healing readers",
+  "category": "other",
+  "paths": [
+   "dashboard/preferences.js"
+  ],
+  "summary": "createPreferences(storageProvider) with enum, array, boolean, string, set, setArray, remove. Every access is try/catch guarded; typed readers delete values they cannot use so a malformed saved value falls back to the default. UMD-style, usable in Node and the browser.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "77 lines, referenced by scripts/smoke-test.js, used by the theme, density, columns, grouping and collapsed-set persistence.",
+  "interface": "createPreferences(() => localStorage) returning enum/array/boolean/string/set/setArray/remove; exposed as globalThis.DashboardPreferences",
+  "external": [],
+  "parameterize": "Namespace keys, add JSON object and number readers, add a storage-event subscription.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "safe-html-templating",
+  "name": "XSS-safe tagged-template HTML builder",
+  "category": "observability-security",
+  "paths": [
+   "dashboard/app.js"
+  ],
+  "summary": "html`` tagged template auto-escapes every interpolation; raw() marks trusted markup; setHtml(el, tpl) renders and arms reveals; escapeHtml and safeLink (http/https only) cover attributes and hrefs. Zero dependencies and compatible with script-src 'self'.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Lines 20-80 and 677; progress.md records the move to XSS-safe rendering as part of the rebuild; the whole 25k-line UI is built on it.",
+  "interface": "html`...`, raw(value), escapeHtml(value), setHtml(el, template), safeLink(value)",
+  "external": [],
+  "parameterize": "Split reveal arming out of setHtml, add array flattening tests and a nonce-free CSP recipe.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "icon-system-phosphor",
+  "name": "Inline Phosphor icon registry with size-dependent weight",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/index.html",
+   "dashboard/login.html",
+   "dashboard/fonts/NOTICE.txt",
+   "src/portfolioPage.js"
+  ],
+  "summary": "PH_BOLD and PH_REGULAR path-data maps and icon(name, size, attrs, weight) that throws on an unknown name and uses bold at 16px and below; an ICON map of preset status glyphs. No icon font, no request, CSP-friendly.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "Used by every view; Phosphor MIT notice kept in dashboard/fonts/NOTICE.txt. Path data is duplicated in four files.",
+  "interface": "icon(name, size = 14, attrs = '', weight), ICON.<tone>",
+  "external": [
+   "Phosphor Icons (MIT)"
+  ],
+  "parameterize": "Generate a single sprite or ESM map from the Phosphor package, drop the four copies, add an icon-only button helper that requires an accessible name.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "button-system",
+  "name": "Button system with distinct busy state",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": ".btn, .btn-primary (gradient), .btn-ghost, .btn-sm, .btn-danger, :active translateY(1px), disabled primary loses its fill, and busy(button, label) sets data-busy with a spinner that is styled separately from :disabled.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in every view; coarse-pointer 44px targets applied via padding plus negative margin.",
+  "interface": "class .btn[.btn-primary|.btn-ghost|.btn-sm|.btn-danger], [data-busy=true], busy(button, label)",
+  "external": [],
+  "parameterize": "Replace the white inset highlight (rgba(255,255,255,.5)) with a token, add icon-only and loading-label variants.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "status-chip-and-quiet-ok",
+  "name": "Status chips with icon + label and a quiet healthy state",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": ".chip with data-tone good/warning/serious/critical/neutral, always an icon plus a word; chip(tone, label, title) helper; .state-ok (5px dot plus word) so healthy rows stay quiet; scoreTone thresholds (>=85 good, >=60 warning, else critical); .tag, .pill-muted, .host-chip, .platform-chip.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Design decision recorded in CSS comments (green pills on every row drowned real faults). Known defect: .chip[data-tone='pending'] has no rule although chip('pending', ...) is called at app.js 2100 and 3013.",
+  "interface": "chip(tone, label, title), <span class='chip' data-tone='...'>, .state-ok",
+  "external": [],
+  "parameterize": "Add the missing pending tone, make tone names configurable, document the never-colour-alone rule.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "stat-tile-countup",
+  "name": "Stat tiles with filter behaviour and count-up",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": ".tile grid (auto-fit minmax(170px,1fr)) with a 30px tone-coloured value, [data-filter] clickable tiles with aria-pressed, a changed-value pulse ring and a 480ms countTo animation; the headline tile states the exception (Site offline) or All sites up rather than a ratio.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "styles.css ~731, app.js renderIssueTiles ~1817 and countTo ~164.",
+  "interface": ".tile[data-tone][data-filter][aria-pressed], .tile-value, countTo(el, from, to)",
+  "external": [],
+  "parameterize": "Pull the tone-to-copy mapping out of the monitoring domain; accept a value, label, tone and optional filter key.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "form-controls-and-validation-ux",
+  "name": "Form controls, password field and inline validation patterns",
+  "category": "forms-validation",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/login.html",
+   "dashboard/login.js",
+   "dashboard/index.html"
+  ],
+  "summary": ".field/.input/.hint/.field-row, select with data-URI caret, mono textarea, aria-invalid red border, 3px accent-soft focus ring, .form-errors summary, password show/hide toggle with aria-pressed, Caps Lock hint, optional-username pattern, one-time secret reveal, rupee-to-paise inputs. Validation is hand-written with novalidate.",
+  "coupling": "low",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Login and user-management flows exercised by scripts/ui-test.js; no schema-driven validation layer exists.",
+  "interface": "CSS classes plus aria-invalid and [hidden] error regions; promptDialog for single-field input",
+  "external": [],
+  "parameterize": "Add a declarative field-schema validator, shared error-message copy rules and a switch control.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "responsive-data-table",
+  "name": "Dense data table with pinned columns, density, column chooser, bulk bar and card collapse",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": "Sticky pinned columns (checkbox, domain, actions) with edge scrims, sortable headers with aria-sort, compact/comfortable density via table[data-density], column chooser, grouping, a bulk action bar that becomes sticky-bottom under 900px, and td::before{content:attr(data-label)} collapsing the table to stacked cards under 1024px.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "Used for sites, domains, leads and Google-link tables. Open defect: at 1440px the SEO header and right-most SSL chips are clipped behind the sticky actions column (reproduced in the survey run); table-specific rules are hard-coded by id selector (#sitesTable).",
+  "interface": "table[data-density], th[aria-sort], td[data-label], .bulk-bar, .table-scroll",
+  "external": [],
+  "parameterize": "Drive columns from a config array, remove id-selector overrides, fix pinned-column width accounting, add keyboard cell navigation.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "segmented-filter-and-subtabs",
+  "name": "Segmented controls, labelled filter bars and underline sub-tabs",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js"
+  ],
+  "summary": ".seg segmented control with aria-pressed, .filter-bar/.filter-group/.filter-legend, .subtabs/.subtab with role=tablist and arrow/Home/End keyboard handling (app.js ~16437), .drawer-nav tab strip.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "Used in Settings, Analytics, Action Center filtering and the drawer.",
+  "interface": "[aria-pressed], [role=tablist]/[role=tab], keyboard handler on tablists",
+  "external": [],
+  "parameterize": "Add overflow-scroll for long tab lists (the drawer's twelve-plus tabs wrap today).",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "modal-dialog-focus-trap",
+  "name": "Promise-based modal system with stacking focus traps and destructive confirm",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "trapFocus(container, {initial, returnTo}) keeps a stack so only the top trap handles Tab and restores focus on release; setModalOpen(id, open) wraps static modals; dialog({title, body, confirmLabel, tone, choices, initial}), promptDialog and confirmDestructive({title, lead, items, confirmLabel, note}) return Promises, list affected items (first 12 then '...and N more'), and cooperate with a layer list so Escape closes one layer at a time.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "app.js lines 700-1050; replaces window.confirm/prompt everywhere; the code comments record bugs fixed (focus returning to a hidden node, dialogs invisible to the global Escape handler).",
+  "interface": "dialog(opts) -> Promise, promptDialog(opts) -> Promise<string|null>, confirmDestructive(opts) -> Promise<boolean>, setModalOpen(id, open, opts), trapFocus(container, opts) -> release()",
+  "external": [],
+  "parameterize": "Isolate focusTraps, modalReleases and openDialogs from app.js globals into one module, add a native <dialog> option, add size variants.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "toast-and-undo",
+  "name": "Toast notifications with undo action",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "toast(message, tone, {ms}) with 4s default and 7s for errors, actionToast(message, label, onAction, {tone, ms=12000}) for undo, bottom-right stack (max 400px) in a role=status aria-live=polite container, 200ms slide-in.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "app.js 570-640; used for every mutation result.",
+  "interface": "toast(message, tone, {ms}), actionToast(message, actionLabel, onAction, opts)",
+  "external": [],
+  "parameterize": "Add dismiss-all, queue limit and pause-on-hover.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "slide-over-drawer-tabs",
+  "name": "Slide-over detail drawer with tabbed sections",
+  "category": "layout-page-template",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js",
+   "dashboard/index.html"
+  ],
+  "summary": "min(720px,100%) right drawer with scrim, role=dialog aria-modal, a visibility transition so closed drawers leave the tab order, focus trap with return, and a tab strip built by buildDrawerNav (Availability, Homepage, Response, TLS, Security, Vitals, SEO, AEO, Accessibility, Traffic, Search, Issues, Work, Portal, Setup, WordPress).",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "The CSS concedes twelve-plus tabs wrap and the real fix is fewer sections; the committed mobile-drawer.png shows the title clipped at 375px.",
+  "interface": "#drawer[role=dialog][aria-modal], .drawer-nav [role=tab], buildDrawerNav(body)",
+  "external": [],
+  "parameterize": "Make sections a config list, add an overflow tab menu, fix the narrow-width header layout.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "command-palette",
+  "name": "Command palette with fuzzy scoring",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/app.js",
+   "dashboard/index.html"
+  ],
+  "summary": "Ctrl/Cmd+K palette (min(560px,100%), 12vh from top) with paletteScore fuzzy matcher, severity-ranked site results, arrow/Home/End/Enter navigation that wraps, data-active row, footer key hints, role-gated entries.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "app.js paletteScore ~12456, openPalette ~12705; exercised by scripts/ui-test.js.",
+  "interface": "openPalette(), paletteScore(query, item); items assembled from app state",
+  "external": [],
+  "parameterize": "Replace direct state access with a provider interface (sections, items, actions) and a result renderer.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "keyboard-shortcuts-and-hash-routing",
+  "name": "Global shortcuts with chords and URL-hash view routing",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "dashboard/app.js"
+  ],
+  "summary": "wireEvents global handler: Ctrl/Cmd+K, g-then-a/s/d/, chords with a 1.2s window, / search, r refresh, n add, ? shortcut sheet, 1/2/3 severity filter, Esc; role-gated (seo role only r and ?). stateToHash/parseHash/syncUrl/goTo keep view and filters linkable and Back-friendly.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "app.js 11624-11720 and 12736 onward; shortcut modal copy in index.html; UI tests cover navigation.",
+  "interface": "keydown handler, location.hash grammar, #shortcuts modal",
+  "external": [],
+  "parameterize": "Declarative shortcut registry with scopes and a generated help sheet; route table instead of a bespoke parser.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "app-shell-sidebar-topbar",
+  "name": "Sidebar + sticky topbar app shell with off-canvas mobile nav",
+  "category": "app-shell-desktop-mobile",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/index.html",
+   "dashboard/app.js"
+  ],
+  "summary": ".app grid 232px 1fr, sticky 100vh sidebar with brand mark (white-label via paintBrand), ten icon nav items with aria-current and a critical-count badge, a foot with stats, theme toggle and account menu, sticky blurred topbar, content max 1560px, off-canvas drawer under 900px, role-gated nav (data-owner-only, data-seo-only).",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "Rendered on desktop and 390px in the survey. Weakness: no bottom nav; the topbar's five actions wrap onto two rows at 390px.",
+  "interface": ".app, .sidebar, .nav-item[aria-current=page], .nav-count[data-tone], .topbar, .content; paintBrand()",
+  "external": [],
+  "parameterize": "Nav as data, add a bottom-nav mode for phones, collapse topbar actions into an overflow menu.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "login-screen",
+  "name": "Branded sign-in page with heartbeat trace motif",
+  "category": "layout-page-template",
+  "paths": [
+   "dashboard/login.html",
+   "dashboard/login.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "Two-column intro plus frosted card at about 1040px (stacked under 900px), ambient drifting glows, graph-paper grid, SVG heartbeat sweeping every 7s, shake on error, role-neutral static copy (served pre-auth), optional username with explanatory hint, autofocus password with show/hide and Caps Lock hint, session-ended note via ?reason=ended, novalidate.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "styles.css 2429-2795; login.js 255 lines; rendered in the survey. The login grid lines use a dark rgba(16,22,34,...) that is near-invisible on the dark canvas.",
+  "interface": "login.html, login.js, .login-* classes",
+  "external": [],
+  "parameterize": "Replace the monitoring heartbeat motif with a slot, parameterise statement and support copy, fix token bypasses.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "svg-line-chart-a11y",
+  "name": "Dependency-free accessible SVG line chart",
+  "category": "analytics-reporting",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "lineChart() with niceScale snapping steps to 1/2/2.5/5 x 10^n, HTML axis labels so type does not scale with the viewBox, named formats (ms, position, count, plain) and granularities (day, month), options invert, gaps, partialLast (dashed tail to hollow dot), references, point note and mark, unique gradient ids via chartSeq, tooltip and crosshair, arrow/Home/End/Esc keyboard stepping on a tabindex=0 role=img SVG, and an sr-only data table per chart.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "M",
+  "evidence": "app.js niceScale ~1250, lineChart ~1376, bindCharts ~1637; static twin of the chart in src/seoReportHtml.js; day labels use browser locale while month labels pin en-GB (inconsistency).",
+  "interface": "lineChart({series, format, granularity, invert, gaps, partialLast, references, ...}), bindCharts(scope), niceScale(min, max, {target, zeroBased})",
+  "external": [],
+  "parameterize": "Extract from app.js globals, inject locale, add bar and area types, add formats beyond ms/position/count.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "micro-charts-sparkline-strip-rail",
+  "name": "Sparkline, uptime strip, band rail, histogram and mini-bar",
+  "category": "analytics-reporting",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "sparkline(series, {width,height}) SVG, uptimeStrip(series, days=30) with data-state up/partial/down/none cells (22px, 2px gaps), bandRail position bands with legend, .histo, .mini-bar and .cannibal-rail CSS bars.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "app.js sparkline ~3135, uptimeStrip ~1756, bandRail ~3230; a static variant exists in src/clientPortal.js.",
+  "interface": "sparkline(series, opts), uptimeStrip(series, days), bandRail(bands, total, unread)",
+  "external": [],
+  "parameterize": "Accept generic state maps and labels instead of monitoring vocabulary.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "issue-triage-card-list",
+  "name": "Consequence-ranked issue cards with ack/snooze/mute lifecycle",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/app.js",
+   "dashboard/styles.css"
+  ],
+  "summary": "issueCard() with a 3px severity rail, grouped collapsible sets (by severity, site or problem), CONSEQUENCE tiers that order by what is at stake, SEVERITY_META copy, per-card and bulk actions (Acknowledge, Snooze 7d, Mute, Reopen, Acknowledge all, Snooze all 7d, Mute all).",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "app.js issueCard ~2130, renderIssueTiles ~1817; the Action Center is the default view and was rendered with 24 seeded sites.",
+  "interface": "issueCard(issue, {compact}), state.groupBy, state.collapsed/expanded",
+  "external": [],
+  "parameterize": "Abstract issue schema (id, severity, title, evidence, fix, actions) and make the consequence ranking a pluggable comparator.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "empty-skeleton-banner-states",
+  "name": "Honest empty, loading, error, offline and signed-out states",
+  "category": "ui-component",
+  "paths": [
+   "dashboard/styles.css",
+   "dashboard/index.html",
+   "dashboard/app.js"
+  ],
+  "summary": ".empty (icon, h3, p), .note (dashed inline empty), .skeleton shimmer, .banner (connection/freshness via #connectionBanner), unconfirmed tags, partial-period chart tails, and a signed-out veil triggered by a 401 in api() which calls leaveForSignIn() with ?reason=ended and a plain sentence.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 5,
+  "effort": "S",
+  "evidence": "api() ~537, leaveForSignIn ~524; copy examples such as 'Could not load the fleet' plus reason and 'Try again', 'Not enough history yet. This chart fills in as checks accumulate.'",
+  "interface": ".empty, .note, .skeleton, .banner, api(path, options)",
+  "external": [],
+  "parameterize": "Template the copy (what is missing, why, next step) and give each state an ARIA live-region policy.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 20
+ },
+ {
+  "id": "format-helpers-en-gb-inr",
+  "name": "Date, duration, number and rupee formatters",
+  "category": "other",
+  "paths": [
+   "dashboard/app.js"
+  ],
+  "summary": "timeAgo (just now / Nm / Nh / Nd then absolute after 30 days), formatDate ('22 Aug 2026', en-GB), shortDate, dueCopy, formatMs (ms or 2-decimal s), formatNumber (browser locale), formatPct, scoreTone, inr/inrWhole/paiseInput/rupees, formatPhone.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "S",
+  "evidence": "app.js 1052-1150 and 21927 onward; chart day formatters and formatNumber use the browser locale while others pin en-GB (inconsistent).",
+  "interface": "timeAgo(iso, absolute), formatDate(iso), dueCopy(iso), formatMs(ms), inr(paise), formatPhone(value)",
+  "external": [],
+  "parameterize": "Single locale and currency config, one Intl-based implementation, store money as integer minor units (already the pattern).",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 9
+ },
+ {
+  "id": "a4-invoice-document-gst-upi",
+  "name": "A4 tax-invoice HTML with UPI QR and Chromium footer",
+  "category": "documents-pdf-export",
+  "paths": [
+   "src/invoiceHtml.js",
+   "scripts/smoke-test.js"
+  ],
+  "summary": "renderInvoiceHtml(view, agency, {upi, qrSvg, pdfHref, backHref, forPdf}) with draft/void/paid status banners, titles by type (Tax invoice, Bill of supply, Invoice), CGST/SGST/IGST lines, UPI QR block, 'computer-generated invoice' notice, @page A4 portrait, a 640px mobile table collapse and a pdfFooterTemplate ('Page x of y') plus pdfOptions.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "523 lines; exports renderInvoiceHtml, DOCUMENT_TITLES, COMPUTER_GENERATED, PDF_STYLES, pdfFooterTemplate, pdfOptions; shares an identical :root with the SEO report.",
+  "interface": "renderInvoiceHtml(view, agency, opts), pdfOptions(view), pdfFooterTemplate(view)",
+  "external": [
+   "qrcode",
+   "puppeteer-core (via src/pdf.js)"
+  ],
+  "parameterize": "Split jurisdiction fields (GST) from layout, share the A4 sheet kit with the report and proposal, embed Inter.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "a4-proposal-deck-packer-and-typesetter",
+  "name": "A4 proposal layout with mm-measured pagination and curly-quote typesetter",
+  "category": "documents-pdf-export",
+  "paths": [
+   "src/proposalHtml.js",
+   "scripts/proposal-fixtures.js"
+  ],
+  "summary": "A4 portrait sheets with mm tokens (--s1..--s6 = 2/4/6/9/13/18mm, --slide-w 210mm, --pad-x 17mm, --measure 74ch), h1 34pt/800, eyebrow 8pt uppercase, gradient footer band, packSheets pagination against SHEET_CAPACITY_MM=253 and SECTION_GAP_MM=27, prose() curly-quote typesetter, escape(), safeHttpUrl and safeHttpLink.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "evidence": "2,125 lines with fixtures. A stale header comment says '16:9 landscape deck' while the code is A4 portrait.",
+  "interface": "exports escape, prose, safeHttpUrl, safeHttpLink, plus the proposal renderer",
+  "external": [
+   "puppeteer-core (via src/pdf.js)"
+  ],
+  "parameterize": "Lift the packer, typesetter and mm tokens into a print-layout kit; keep agency-specific section content separate.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "seo-monthly-report-html",
+  "name": "A4 monthly SEO client report with static SVG position chart",
+  "category": "documents-pdf-export",
+  "paths": [
+   "src/seoReportHtml.js"
+  ],
+  "summary": "renderSeoReportHtml with 24pt accent-deep title, 4-up headline figures, static SVG positionChart (dashed running month), keywordTable, authoritySection, workSection and commentary; summarise, headlineFigures and shortPath helpers; an overflow-wrap fix for pasted URLs in the work list.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "1,339 lines; near-verbatim duplicated CSS with invoiceHtml.js.",
+  "interface": "renderSeoReportHtml, summarise, headlineFigures, shortPath",
+  "external": [
+   "puppeteer-core (via src/pdf.js)"
+  ],
+  "parameterize": "Share the sheet, table and figure CSS with the invoice, make the chart a generic static-SVG line renderer.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "pdf-render-service",
+  "name": "puppeteer-core PDF service with concurrency gate, queue and cache",
+  "category": "documents-pdf-export",
+  "paths": [
+   "src/pdf.js"
+  ],
+  "summary": "createPdfService over puppeteer-core with PDF_MAX_CONCURRENT gate, PDF_MAX_QUEUE bounded queue and a TTL cache, rendering the HTML documents above to PDF with Chromium header/footer templates.",
+  "coupling": "low",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "S",
+  "evidence": "270 lines; backs invoice, proposal and report downloads; likely also covered by the platform lens.",
+  "interface": "createPdfService(options) -> render(html, pdfOptions)",
+  "external": [
+   "puppeteer-core ^25.16.0",
+   "env PDF_MAX_CONCURRENT",
+   "env PDF_MAX_QUEUE",
+   "Chromium"
+  ],
+  "parameterize": "Make the browser launcher injectable and the cache key explicit.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "public-portfolio-page",
+  "name": "Public filterable portfolio page",
+  "category": "content-seo-marketing",
+  "paths": [
+   "src/portfolioPage.js"
+  ],
+  "summary": "527-line server-rendered light page: Manrope, h1 clamp(32px,4.4vw,44px)/800, aria-pressed filter chips with gradient pressed state, repeat(auto-fill,minmax(280px,1fr)) card grid with 168px top-anchored screenshots, IntersectionObserver reveal, reduced-motion handling, WhatsApp contact block. Rule: a portfolio is marketing, never a status page.",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "M",
+  "evidence": "Own :root (--brand #2f80ed, --radius 16px) duplicated from the dashboard.",
+  "interface": "portfolio page renderer taking projects and agency settings",
+  "external": [
+   "/fonts route for Manrope"
+  ],
+  "parameterize": "Consume shared tokens, make filters data-driven, generalise the project card fields.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 9
+ },
+ {
+  "id": "client-status-portal-page",
+  "name": "Client-facing status portal page",
+  "category": "layout-page-template",
+  "paths": [
+   "src/clientPortal.js"
+  ],
+  "summary": "1,566-line single-column (max 760px) private page with a coloured-edge 'Right now' card, uptime strip, speed hero and chart, vitals, security, search, work list, 'Invoices due' with 'View and pay', contact footer (WhatsApp, call, email), noindex and no-referrer meta, print styles, and rules such as 'Every figure says when it was measured' and a sourced-from footer line built from what is present.",
+  "coupling": "high",
+  "maturity": 4,
+  "reuse": 3,
+  "effort": "L",
+  "evidence": "Own STYLES at line 1262 with a fifth token set (good #0ca30c, warn #fab219, bad #d03b3b, radius 18px); the min-width:0 fix for pasted URLs is documented.",
+  "interface": "buildClientPortal(), renderClientPortal(model, agency, {base}), shareMessage, isClientView, hasContact",
+  "external": [
+   "/fonts route for Manrope"
+  ],
+  "parameterize": "Replace the monitoring model with a generic status-page schema, adopt shared tokens, share the A4/portal status colours.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 12
+ },
+ {
+  "id": "prospect-site-preview-families",
+  "name": "Category-themed mock site generator",
+  "category": "content-seo-marketing",
+  "paths": [
+   "src/sitePreview.js"
+  ],
+  "summary": "1,885-line generator that renders a per-business mock site from a Google listing: eleven category families (health, beauty, food, drinks, fitness, education, retail, home, lodging, studio, default), each a palette (primary, deep, tint, accent, optional dark) plus a look (hero, type, shape, ground, pattern); no script, CSP default-src 'none'; facts only from the listing with labelled 'Sample' slots; contrast held at 5:1 (white on primary) and 6:1 (white on deep).",
+  "coupling": "medium",
+  "maturity": 3,
+  "reuse": 3,
+  "effort": "L",
+  "evidence": "Palettes and looks verified in source; strict CSP set in server.js (SITE_PREVIEW_CSP).",
+  "interface": "FAMILIES, TYPE, shape and pattern tables, render function taking a place listing",
+  "external": [
+   "Google Places listing data (src/collectors/places.js)"
+  ],
+  "parameterize": "Move palettes into design tokens, abstract the listing schema, expose families as a theme-pack format.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 9
+ },
+ {
+  "id": "ui-e2e-and-demo-seed",
+  "name": "Browser e2e with zero-console-error rule and deterministic demo seed",
+  "category": "testing-qa",
+  "paths": [
+   "scripts/ui-test.js",
+   "scripts/seed-demo.js",
+   "scripts/test-clock.js",
+   ".github/workflows/ci.yml"
+  ],
+  "summary": "Playwright 1.64.1 suite run at 1440x900 and 390x844 that fails on any console or page error, a 24-site deterministic (seeded PRNG) demo data generator that makes the full UI renderable offline, a test clock, and CI jobs for tests, lint, UI and gitleaks.",
+  "coupling": "medium",
+  "maturity": 4,
+  "reuse": 4,
+  "effort": "M",
+  "evidence": "ui-test.js 10,997 lines; seed-demo.js 1,833 lines; the seed worked unmodified in the survey (24 sites, 8 critical, 39 warnings, 2 pending).",
+  "interface": "npm run test:ui, npm run seed, node scripts/seed-demo.js with DATA_DIR",
+  "external": [
+   "playwright 1.64.1",
+   "gitleaks-action v2"
+  ],
+  "parameterize": "Split the step harness from the monitoring scenarios; add visual regression and axe checks.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 16
+ },
+ {
+  "id": "design-plugins-and-reference-blueprints",
+  "name": "Design-agent plugin config and reference snippet library",
+  "category": "dev-process-agents",
+  "paths": [
+   ".claude/settings.json",
+   "architecture/reusable_design_blueprints.md",
+   "architecture/tech_stack_and_design_standards.md",
+   "architecture/setup_design_systems_sop.md"
+  ],
+  "summary": ".claude/settings.json enables plugins impeccable@impeccable, taste-skill@taste-skill and frontend-design@claude-code-plugins; the architecture docs hold copy-paste snippets (canvas cursor, magnetic CTA, spotlight cards, film grain, ScrollSmoother) and standards (4/8px grid, CWV thresholds LCP<=2.5s INP<=200ms CLS<0.1) for a different product, none implemented in the dashboard.",
+  "coupling": "low",
+  "maturity": 2,
+  "reuse": 2,
+  "effort": "S",
+  "evidence": "Docs only; setup_design_systems_sop.md clones Radix, Shadcn, daisyUI, Flowbite, Mantine, Motion, R3F and Magic UI via tools/setup_design_systems.py.",
+  "interface": "settings.json enabledPlugins; markdown references",
+  "external": [
+   "Claude Code plugins impeccable, taste-skill, frontend-design"
+  ],
+  "parameterize": "Distil the standards into design-system rules; treat the snippets as reference only.",
+  "repo": "web-dashboard",
+  "lens": "experience",
+  "score": 4
  },
  {
   "id": "uptime-ssl-monitor",

@@ -1,4 +1,4 @@
-# content-seo-marketing  (85 modules in 16 repos)
+# content-seo-marketing  (89 modules in 17 repos)
 
 Each entry: repo / module id, scores, source paths, summary, interface, external deps, what to parameterise.
 
@@ -326,6 +326,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Entity type and base URL.
 - evidence: Covered by copy-claims scan of structured data.
 
+## web-dashboard / html-robots-sitemap-extractors  [platform]  reuse=4 maturity=4 coupling=low effort=S
+- name: Dependency-free HTML, robots.txt and sitemap extractors
+- paths: src/collectors/html.js, src/collectors/robots.js, src/collectors/sitemap.js
+- summary: Regex-light HTML tag extraction that never throws, a linear-time robots.txt parser with correct group boundaries and a 512 KB cap (replacing a quadratic regex that blocked the event loop for minutes), and a sitemap reader.
+- interface: html: getTitle, getMeta, getAllTags, decodeEntities; robots: parseRobots, isPathAllowed
+- external: 
+- parameterise: None.
+- evidence: About 20 smoke titles mention crawl or robots.
+
 ## clinicos / seo-geo-static-assets  [platform]  reuse=5 maturity=3 coupling=low effort=S
 - name: SEO and AI-crawler static assets
 - paths: frontend/public/robots.txt, frontend/public/sitemap.xml, frontend/public/llms.txt, frontend/index.html
@@ -650,6 +659,15 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - parameterise: Move into a catalogue keyed by message id with locale variants and a lint that every error path has a message.
 - evidence: Guardrail tests assert fallbacks; PRD rule 'never a blank screen'.
 
+## web-dashboard / seo-aeo-accessibility-audits  [platform]  reuse=3 maturity=4 coupling=medium effort=L
+- name: SEO, AEO and accessibility audit suite
+- paths: src/collectors/seo.js, src/collectors/aeo.js, src/collectors/accessibility.js, src/collectors/platform.js, src/seo.js, src/seoAdvice.js, src/seoReportHtml.js
+- summary: On-page SEO checks, answer-engine readiness (AI-crawler access in robots.txt weighs 6 of 12 points, llms.txt and FAQ schema reported unscored), accessibility findings with no score because automation settles about 15 of 50 WCAG criteria, CMS platform fingerprint, and the SEO report and advice renderers.
+- interface: Audit functions per collector; seoReportHtml renders the client report
+- external: OPENPAGERANK_KEY (separate collector), SEO_*
+- parameterise: Scoring weights and advice copy are agency voice; honesty rules (no invented metrics, no legal claims) are the reusable part.
+- evidence: Bodies not read by this survey; counts come from file sizes and MONITORING.md.
+
 ## clinicos / readiness-scorecard-quiz  [experience]  reuse=3 maturity=3 coupling=medium effort=M
 - name: Readiness scorecard quiz (lead magnet)
 - paths: frontend/src/pages/marketing/LandingPage.jsx, frontend/src/pages/marketing/ABDMScorecardPage.jsx
@@ -721,6 +739,24 @@ Each entry: repo / module id, scores, source paths, summary, interface, external
 - external: 
 - parameterise: Move prose styles into globals as a .prose token set.
 - evidence: 9 published posts.
+
+## web-dashboard / public-portfolio-page  [experience]  reuse=3 maturity=3 coupling=medium effort=M
+- name: Public filterable portfolio page
+- paths: src/portfolioPage.js
+- summary: 527-line server-rendered light page: Manrope, h1 clamp(32px,4.4vw,44px)/800, aria-pressed filter chips with gradient pressed state, repeat(auto-fill,minmax(280px,1fr)) card grid with 168px top-anchored screenshots, IntersectionObserver reveal, reduced-motion handling, WhatsApp contact block. Rule: a portfolio is marketing, never a status page.
+- interface: portfolio page renderer taking projects and agency settings
+- external: /fonts route for Manrope
+- parameterise: Consume shared tokens, make filters data-driven, generalise the project card fields.
+- evidence: Own :root (--brand #2f80ed, --radius 16px) duplicated from the dashboard.
+
+## web-dashboard / prospect-site-preview-families  [experience]  reuse=3 maturity=3 coupling=medium effort=L
+- name: Category-themed mock site generator
+- paths: src/sitePreview.js
+- summary: 1,885-line generator that renders a per-business mock site from a Google listing: eleven category families (health, beauty, food, drinks, fitness, education, retail, home, lodging, studio, default), each a palette (primary, deep, tint, accent, optional dark) plus a look (hero, type, shape, ground, pattern); no script, CSP default-src 'none'; facts only from the listing with labelled 'Sample' slots; contrast held at 5:1 (white on primary) and 6:1 (white on deep).
+- interface: FAMILIES, TYPE, shape and pattern tables, render function taking a place listing
+- external: Google Places listing data (src/collectors/places.js)
+- parameterise: Move palettes into design tokens, abstract the listing schema, expose families as a theme-pack format.
+- evidence: Palettes and looks verified in source; strict CSP set in server.js (SITE_PREVIEW_CSP).
 
 ## harness / static-site-compiler  [platform]  reuse=2 maturity=4 coupling=high effort=L
 - name: Static site compiler and QA
