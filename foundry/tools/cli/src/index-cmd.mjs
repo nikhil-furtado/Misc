@@ -37,7 +37,9 @@ function conflictsOf(registry) {
     if (same.length > 1) out.push({ code: "FND-E081", params: { name, first: same[0].id, second: same[1].id } });
   }
   for (const [prefix, ids] of prefixes) if (ids.length > 1) out.push({ code: "FND-E082", params: { prefix, first: ids[0], second: ids[1] } });
-  for (const alias of Object.keys(registry.aliases)) if (registry.modules.has(alias) || registry.templates.has(alias)) out.push({ code: "FND-E083", params: { alias } });
+  // An alias may equal a module id only when it resolves to exactly that module (the identity alias); a template id is never allowed.
+  const identity = (alias, def) => Array.isArray(def?.to) && def.to.length === 1 && def.to[0] === alias;
+  for (const [alias, def] of Object.entries(registry.aliases)) if ((registry.modules.has(alias) && !identity(alias, def)) || registry.templates.has(alias)) out.push({ code: "FND-E083", params: { alias } });
   return out;
 }
 

@@ -1,0 +1,105 @@
+{
+ "unit": "foundry-cli-core",
+ "verdict": "fail",
+ "status_confirmed": "verified-partial",
+ "acceptance_checked": 11,
+ "acceptance_total": 11,
+ "invariants_attacked": 22,
+ "invariants_survived_attack": 19,
+ "commands_run": [
+  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain tools/pg-sandbox (gates, gates-runtime, pg-sandbox absent; foundry verify cannot run)",
+  "TZ=Asia/Kolkata node --test tools/cli/test (118 pass)",
+  "TZ=UTC node --test tools/cli/test (118 pass)",
+  "FOUNDRY_TEST_SHUFFLE=11 and =99 TZ=Asia/Kolkata node --test tools/cli/test (118 pass each)",
+  "node --test --experimental-test-coverage over tools/cli/src and bin (98.68 lines, 88.70 branches, 97.74 funcs; per-file branch table recorded)",
+  "node tools/scanners/guard.mjs run tools/cli bin --config tools/scanners/guard.config.json --build-denylist --require-denylist [--strict] (exit 0, 97 files, 0 errors)",
+  "tools/toolchain/run-heavy node_modules/.bin/eslint tools/cli bin (exit 0)",
+  "FOUNDRY_HOME=<fixture home> node bin/foundry.mjs search|show|plan|build-queue|help from an empty cwd; md5 of every fixture file before and after plan (identical)",
+  "node bin/foundry.mjs brief <id> for all 129 units of BUILD-PLAN.json (129 of 129 exit 0 with Sources, Acceptance and the verify line); diff against tools/unit_brief.py",
+  "node bin/foundry.mjs build-queue vs python3 tools/build_status.py --ready (same set)",
+  "node bin/foundry.mjs help vs tools/cli/HELP.txt (identical) and vs the 28 commands of the FRAMEWORK-SPEC 5.1 table (28 of 28)",
+  "error-path survey of 36 bad invocations (all exit 2/4, two stderr lines, FND code, Fix line, empty stdout)",
+  "new-module hostile ids (.., ../x, a/b, .hidden, uppercase, unicode, newline, 5000 chars, a--b), dangling and live symlink at modules/<id>, symlinked modules/, 8 rounds of two concurrent new-module runs of one id (scratch copy)",
+  "pins add hostile specs (ranges, tags, URLs, __proto__, flag-shaped names); pins install against the live registry twice (second run no-op, root lock byte-identical); pins merge --dry-run with a declared licence vs a registry lookup (scratch copy)",
+  "foundry index and index --check on a 101-module corpus generated from BUILD-PLAN.json (output validates against registry.schema.json, second run byte-identical) and on a one-module home with the shipped aliases.json",
+  "mutation harness over a scratch copy of tools/cli (about 50 mutants of the guards of INV-1 to INV-22, cited test or full file run; 9 declared probes re-checked through test/probes.test.mjs)",
+  "search with an 840 KB and a 105 KB query (timing); search ranking on the synthetic corpus for login, payments, dark mode, csv export, gantt chart and 10 more",
+  "printable() against 17 hostile strings (ANSI, C1, bidi, zero-width, line separators, lone surrogate, tag characters)",
+  "git status --short (clean: nothing written outside dest and also_writes by the verifier; builder output is committed)"
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "tools/cli/src/pins-merge.mjs:54 (and the --license flag, tools/cli/src/pins.mjs:20 and 47)",
+   "what": "The licence gate of `pins merge` is fail-open. A request's self-declared `license` string takes precedence over the registry and is never cross-checked: `const license = list.find(r => typeof r.license === 'string')?.license ?? lookupLicense(...)`. Reproduced: `foundry pins add left-pad@1.3.0 --reason x --module core-errors --license MIT` then `foundry pins merge --dry-run` prints 'left-pad@1.3.0 would be merged', while the same request without --license is refused with FND-E071 (the registry says WTFPL). Any builder, or a hand-edited PINS-REQUEST.json, can push a copyleft or unlicensed package into pins.json and the root lockfile, which defeats the spec 11.3 rule that merge validates licences. The INV-17 test cannot see it because every test request declares its licence.",
+   "fix": "For ecosystem npm always call lookupLicense at merge time and judge that value; use a declared licence only as a fallback when the lookup fails, and refuse when the two disagree. Do not let `pins add --license` be trusted for npm (keep it only for pip and pub, where no lookup exists, and say so in the merge output). Add a test: a request declaring MIT for a package whose registry licence is GPL-3.0-only is refused with FND-E071, and a mutation that prefers the declared value dies."
+  },
+  {
+   "severity": "major",
+   "where": "tools/cli/src/index-cmd.mjs:40 (conflictsOf)",
+   "what": "`foundry index` and `foundry index --check` fail with FND-E083 on the shipped data as soon as module `tenancy-rls` exists. The frozen tools/schema/aliases.json ships the identity alias tenancy-rls -> [tenancy-rls], and the errors.json explanation for FND-E083 says 'An alias may equal a module id only when it resolves to exactly that module'. The code flags every alias that equals a module or template id. Reproduced with the CLI's own tooling: `new-module tenancy-rls --layer platform --track node` in a scratch home, then `index --check` exits 1 with FND-E083 (and `index` writes nothing). `index --check` is a merge gate (spec 10.8) and `index` is the integrator step, so this blocks integration. The foundry-schemas verifier warned that the first implementation would do exactly this. No test covers an identity alias.",
+   "fix": "In conflictsOf skip an alias whose `to` is exactly [alias] (`!(def.to.length === 1 && def.to[0] === alias)`); I checked this one-line change in a scratch copy and E083 disappears. Add an index test that stamps a module with an identity alias (use the real aliases.json) and a test that an alias pointing elsewhere at a module id still raises FND-E083."
+  },
+  {
+   "severity": "major",
+   "where": "tools/cli/AGENT.md (Wire) and tools/cli/src/index.mjs",
+   "what": "The public entry exports 47 names but AGENT.md names only 19 of them, with no one-line signatures. 28 are absent: COMMANDS, EXIT, OWN_HOME, assertId, buildPlan, commandNames, copySet, fail, fileHash, isDir, isFile, isFoundryHome, loadPinsAt, loadPlan, main, meetsStatus, mergedTemplate, npmCommand, parseOptions, readJsonIf, readyUnits, receiptOf, resolveHome, sha256, splitRef, verifiedUnits, walk, writeFileAtomic. Spec 4.8 requires every export under Wire or Gotchas with a one-line signature (C03), and C19 fails a source entry with more than 40 exports. Both are in the fast subset (F) and AGENT.md's own Verify line promises `verify foundry-cli-core --strict` exits 0. The two sibling CLI units and module-verify will import from this entry, so a stranger cannot learn from AGENT.md that receiptOf, copySet, EXIT or fail exist. AGENT.md is 43 lines, so there is room.",
+   "fix": "Cut src/index.mjs to at most 40 exports (drop the ones no sibling needs: COMMANDS, commandNames, OWN_HOME, isFoundryHome, mergedTemplate, parseOptions, fileHash, sha256, npmCommand, meetsStatus, splitRef are candidates; sibling units can deep-import rare helpers from src), then list every remaining export with a one-line signature under Wire (stay within 90 lines). Add a test that parses AGENT.md and fails when an export of index.mjs is missing from it or the export count exceeds 40."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/src/pins-merge.mjs:96 and tools/cli/test/lib.test.mjs INV-1 and INV-19",
+   "what": "INV-19 (a JSON parse failure never echoes content) and INV-1 (one loader) are broken at one site: `JSON.parse(pkgText)` of the root package.json bypasses readJson. A malformed root package.json beginning with a secret-shaped token makes `pins merge` print `FND-E090 ... internal error: Unexpected token 's', <first ten characters of the file>... is not valid JSON` (reproduced; rollback of pins.json worked). Impact is small (ten characters of package.json) but it is the stated rule of a security lesson. The INV-1 test only searches for the text `JSON.parse(readFileSync`, so it cannot see this, and the INV-19 test puts the secret after the position V8 quotes, so a mutant that appends the parser's e.message to the detail survives (my mutant survived).",
+   "fix": "Read the root package.json through readJson (and keep the original text for the indent probe), make describe() print a fixed reason for any SyntaxError, forbid every `JSON.parse(` outside fsx.mjs in the INV-1 test, and start the INV-19 fixture with the secret so the parser's snippet would contain it."
+  },
+  {
+   "severity": "minor",
+   "where": "files named by security probes: src/pins.mjs 73.68% branches, brief.mjs 77.67, pins-requests.mjs 80.00, pins-merge.mjs 83.33, home.mjs 90.91, fsx.mjs 92.06, output.mjs 95.24",
+   "what": "Spec C08 fails branch coverage under 100 percent on files named by a security invariant. The builder quotes only the 88.6 percent overall figure and does not declare an exception. `foundry verify --strict` will fail C08 as it stands (the foundry-schemas verdict recorded the same gap as minor because the gate does not exist yet).",
+   "fix": "Cover the remaining branches in those seven files or record an explicit C08 exception in PROVENANCE.md Deviations before the freeze."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/src/new-module.mjs:138 and 148",
+   "what": "The existing-path guard is check-then-write. In 2 of 8 rounds of two concurrent `new-module <same id>` runs both exited 0 and the later run overwrote the first run's files, so FND-E024 does not hold under concurrency. Also a symlinked `modules/` directory is written through (the INV-7 test only covers a symlink at modules/<id>).",
+   "fix": "Claim the directory atomically: mkdirSync(modules) then mkdirSync(modules/<id>) without recursive and map EEXIST to FND-E024, then write the files; refuse when realpath of modules/ is outside the home."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/src/new-module.mjs:76 and src/fsx.mjs (MODULE_ID)",
+   "what": "Ids that match the pattern but give an unusable manifest are reported as an environment fault. `new-module a--b` (and `a-`) exits 4 with 'FND-E090 Environment problem: the stamped manifest is invalid: /discover/keywords/1 must have at least 1 character' because keywords = id.split('-') holds an empty string. A 5000-character id passes --dry-run ('would create ...') although no filesystem can create it.",
+   "fix": "Validate ids as a usage error (exit 2) with `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` and a length cap (for example 64) in assertId, or filter empty keywords; add both to the INV-7 id list."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/src/search.mjs:61 (significant.includes inside a map over groups) and run()",
+   "what": "Search time is quadratic in the number of query words. A 105 KB query takes 7.7 s and an 840 KB query (8 arguments of 105 KB) had not finished after 120 s. It only hurts the invoker, but it is an unbounded loop on input.",
+   "fix": "Reject or truncate queries over a sane bound (for example 200 characters or 30 words) with a usage error, and use a Set for the membership test."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/test/builder.test.mjs:89 (INV-foundry-cli-core-21) and src/units.mjs / src/fsx.mjs readJsonIf",
+   "what": "The INV-21 title claims a symlinked verdict never counts, but the body never creates a symlink, and the implementation follows symlinks (readJsonIf uses statSync), so a symlinked pass file would count. Related unpinned symlink behaviour: mutants that make brief's directory walk follow symlinks (brief.mjs sizeOf visit), registry subdirs include symlinked directories, or copySet/walk include symlinked files all pass the full suite, so INV-20's 'a symlink never reaches another file' is tested only for the cited path itself.",
+   "fix": "Either drop 'symlinked' from the title or make readJsonIf use lstat and add the symlink case; add tests with a symlink inside a cited survey directory, a symlinked module directory and a symlinked file inside a module (copySet)."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/AGENT.md:21 and tools/cli/src/brief.mjs:93",
+   "what": "AGENT.md's Wire example `foundry plan template:app --option billing=gateway` fails with FND-E010 (no template named app; the spec uses saas-dashboard). `brief` drops the candidate's `external` field (the brief's 'Externals' line, e.g. node >= 20) and some header wording that tools/unit_brief.py prints, so a builder reading `foundry brief` loses the externals list.",
+   "fix": "Use a template id that the registry will contain (saas-dashboard) in the example, and add `external` to the key list in briefLines."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/test/index.js and src/brief.mjs:24-28",
+   "what": "Two portability notes. The acceptance command `node --test tools/cli/test` depends on tools/cli/test/index.js being CommonJS: with a root package.json `\"type\":\"module\"` it fails (ReferenceError: require is not defined; reproduced in a scratch copy; the toolchain-root docs already forbid that setting). brief's containment check compares against `${base}/`, which marks every source 'outside the repository' on Windows although the candidate asks for Windows support.",
+   "fix": "Use path.sep or path.relative for the containment test; keep the CommonJS shim documented or provide an ESM entry that Node 22 also resolves."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/cli/src/search.mjs rank() (capability bonus 2.0 against text scores of 10 to 20)",
+   "what": "A synonym-driven capability match is weak against raw text matches. On a 101-module corpus generated from BUILD-PLAN.json, `search 'dark mode'` ranks themes-ops (20.3) first and design-theme-runtime, the module providing design.runtime that the synonyms entry names, fourth (10.1); spec 5.1 says dark mode matches theme runtime. Other spec examples (login, payments, rate limit, csv export, gantt chart no-fit) behave as specified.",
+   "fix": "Weight a capability that the synonyms file maps to a query phrase above a free-text hit (for example +8) and add a ranking test with a fixture where a text hit would otherwise win."
+  }
+ ],
+ "notes": "Verdict fail on three majors; the unit is otherwise strong. Re-confirmed and true: 118 node:test tests, 0 fail, under TZ=Asia/Kolkata and TZ=UTC, plain and shuffled (11, 99); coverage 98.68/88.70/97.74; guard scanners exit 0 (also with --strict) and eslint through run-heavy exit 0; no package.json in tools/cli; every import is node: or relative; source 1830 lines (budget 2500), no file over 190; the 9 declared probes each fail their cited test; no process left running; nothing written outside tools/cli and bin/foundry.mjs. All 11 acceptance items hold in letter: search at most 12 lines and --json exit 0; show 23 lines on the fixture; plan leaves every fixture file byte-identical and prints modules, env, tables, conflicts; brief works for 129 of 129 units; build-queue equals tools/build_status.py --ready (3 units now); every error path is FND-Exxx plus Fix with exit 0 to 4 and nothing on stdout; help works from an empty directory and lists exactly the 28 rows of spec 5.1; pins install gives exact versions, leaves the root lock byte-identical and a second run is a no-op against the live registry; pins merge refuses ranges, bad licences and conflicting versions by name (but see the licence finding). The builder's file: registry deviation is true (npm 10.9.9 warns 'Must be full url with http://'). Mutation results: about 50 mutants; killed by the suite: assertId and existing-path guards (INV-7), clean() in text output (8), validPin at add, install and merge (9), cwd fallback for home (13), assertId in pins add (15), version-conflict check and AND-licence rule (17), realpath use (20), stderr/stdout split, queue filter, plan write, plan cap, no-match rule, index timestamp, verdict truthiness, lockfile rollback, install prefix, sh -c spawning, non-builtin import, EPIPE handler, --ignore-scripts at install. Survivors judged equivalent: clean() on errorLines/log (formatFndError already escapes; checked by hand with an ESC sequence), unknown-licence regex (the allowlist already refuses it), lexical `..` guard (realpath catches it), --ignore-scripts on `--package-lock-only`. Survivors reported above: INV-1 arrow-function copy, INV-19 message echo, INV-20 symlinks inside a surveyed directory. Also survived under INV-6 own test: EXIT.usage changed to 1 (dead constant, exit codes come from errors.json) and describe() mapping exit 3 to 1 (INV-7 test still catches the latter), so INV-6 counts as not fully attacked. The status 'verified-partial' is the most that can be confirmed (gates, gates-runtime and pg-sandbox do not exist); C03, C08 and C19 would fail today (see findings). Fix the three majors and rerun this round; the minors can ride along."
+}

@@ -142,3 +142,26 @@ test("index runs tools/catalog/generate.mjs with --home (and --check) when it ex
   assert.equal((await inProc(["index", "--check"], { home })).code, 1, "a stale catalog fails the check");
   assert.equal((await inProc(["index"], { home })).code, 4, "a failing generator is an environment error");
 });
+
+test("[INV-foundry-cli-core-23] the shipped identity alias tenancy-rls -> [tenancy-rls] never collides, any other alias that equals a module id still does (FND-E083)", async () => {
+  const home = copyHome();
+  const stamp = await inProc(["new-module", "tenancy-rls", "--layer", "platform", "--track", "node"], { home });
+  assert.equal(stamp.code, 0, stamp.stderr);
+  const alias = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "schema", "aliases.json"), "utf8")).aliases["tenancy-rls"];
+  assert.deepEqual(alias.to, ["tenancy-rls"], "the test reads the real alias table: the identity alias is shipped");
+  const ok = await inProc(["index", "--check"], { home });
+  assert.ok(!/FND-E083/.test(ok.stderr), `identity alias flagged: ${ok.stderr}`);
+  const written = await inProc(["index"], { home });
+  assert.equal(written.code, 0, written.stderr);
+  assert.ok(existsSync(join(home, "registry.json")), "index wrote the registry once the identity alias was allowed");
+  assert.equal((await inProc(["index", "--check"], { home })).code, 0);
+
+  const clash = copyHome();
+  const target = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "schema", "aliases.json"), "utf8")).aliases["auth-session"];
+  assert.deepEqual(target.to, ["auth-sessions"], "the real table maps auth-session elsewhere");
+  assert.equal((await inProc(["new-module", "auth-session", "--layer", "platform", "--track", "node"], { home: clash })).code, 0);
+  const bad = await inProc(["index"], { home: clash });
+  assert.equal(bad.code, 1);
+  assert.match(bad.stderr, /^FND-E083 .*auth-session/m, "an alias that resolves elsewhere must not share a module id");
+  assert.equal(existsSync(join(clash, "registry.json")), false, "nothing was written");
+});
