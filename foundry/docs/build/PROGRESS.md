@@ -59,6 +59,7 @@ A run is only live while its container is. After a restart relaunch it with its 
 ## Recent commits
 
 ```
+1f3c438 Foundry: resume runbook, progress snapshot, 30-minute autocheckpoint, skip-build resume path
 3e00591 Foundry: cli-core fix round in progress (pins.mjs), workflows resumed after second restart
 f07fde7 Foundry: wave 1 verification in progress (cli-core round 1 verdict, fixers/verifiers running)
 8b86f09 Foundry: wave 1 builder output (cli-core, guard-scanners, toolchain-root), verifiers resumed after restart
@@ -66,7 +67,6 @@ f07fde7 Foundry: wave 1 verification in progress (cli-core round 1 verdict, fixe
 5b153af Foundry: foundry-schemas verified (round 3 pass, 152 tests, 33 invariants attacked)
 a106477 Foundry: foundry-schemas build artifacts (fix round 1 delivered, verifier round 2 running)
 8be2d84 Foundry: wave 0 in progress (foundry-schemas build workflow running)
-220d0a6 Foundry: build tooling (unit brief, build status, checkpoint) and first briefs
 ```
 
 ## Next actions (derived)
