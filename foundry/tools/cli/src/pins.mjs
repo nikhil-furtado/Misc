@@ -17,7 +17,7 @@ export const spec = {
     reason: { type: "string", doc: "why the package is needed (add)" },
     module: { type: "string", doc: "module the request belongs to (add; default: the module directory you are in)" },
     ecosystem: { type: "string", default: "npm", doc: "npm, pip or pub (add)" },
-    license: { type: "string", doc: "SPDX licence id, recorded in the request when the registry cannot be asked (add)" },
+    license: { type: "string", doc: "SPDX licence id for a pip or pub request (add): merge cannot ask those registries and reports the value as unverified; npm requests are judged on the registry's licence, so the flag is refused for npm" },
     "dry-run": { type: "boolean", doc: "merge: validate and print, write nothing" },
     "allow-bump": { type: "boolean", doc: "merge: let a request change a version that pins.json already has" },
   },
@@ -34,6 +34,7 @@ function add(ctx) {
   const { name, version } = splitSpec(ctx.positionals[1] ?? usage("missing argument <name>@<exact>"));
   const eco = flags.ecosystem;
   if (!validPin(eco, name, version)) fail("FND-E070", { package: `${name}@${version}` });
+  if (flags.license !== undefined && eco === "npm") usage("--license applies to pip and pub requests only: for npm, pins merge reads the licence from the registry and a declared value is never trusted");
   const reason = (flags.reason ?? usage("--reason is required: say why the package is needed")).replace(/\s+/g, " ").trim();
   if (reason === "") usage("--reason must not be empty");
   const id = assertId(flags.module ?? moduleFromCwd(home, ctx.cwd) ?? usage("--module <id> is required outside a module directory"));
