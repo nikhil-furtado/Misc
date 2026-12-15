@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foundry/pins.schema.json",
+  "$comment": "Contract v1. pins.json at the Foundry root: one exact version per package, per ecosystem, keys sorted, one key per line. A range, a tag, an operator or an empty value is never valid (FRAMEWORK-SPEC 7.2, C23). pip names are PEP 503 normalised (lowercase, dashes) and carry no extras.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["npm", "pip", "pub"],
+  "$defs": {
+    "npmVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$"
+    },
+    "pipVersion": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+!)?[0-9]+(?:\\.[0-9]+)*(?:(?:a|b|rc)[0-9]+)?(?:\\.post[0-9]+)?$"
+    }
+  },
+  "properties": {
+    "npm": {
+      "type": "object",
+      "propertyNames": { "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/npmVersion" }
+    },
+    "pip": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/pipVersion" }
+    },
+    "pub": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "$ref": "#/$defs/npmVersion" }
+    }
+  }
+}

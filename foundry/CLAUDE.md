@@ -1,0 +1,12 @@
+1. One agent owns one unit and writes only inside the unit's `dest` and its `also_writes` paths. Read the unit with `foundry brief <unit>`; `foundry build-queue` lists units whose dependencies are verified.
+2. Start from `foundry new-module <id> --layer ... --track ...`, which stamps the skeleton so 102 modules begin identical.
+3. Read the candidate records named in the unit's `absorbs` (cluster JSON) and the unit's `sources`; do not read the whole survey. Source repositories are read-only.
+4. Never write shared files: `pins.json`, `registry.json`, `CATALOG.md`, `catalog/`, `advisories/`, `tools/schema/*` (frozen after Tier A). `pins.json` is pre-seeded; a needed package not yet pinned goes in `modules/<id>/PINS-REQUEST.json` `{name, version, reason}` (`foundry pins add`), and the builder tests with `foundry pins install <id>`, which installs exactly the pinned or requested versions into `modules/<id>/node_modules` (`npm install --no-save --no-package-lock --prefix`, gitignored, never copied) so parallel builders never write the shared root `node_modules`; the integrator merges requests with `foundry pins merge`, which validates exact versions and licences and writes `pins.json`, the root `package.json` and the lockfile in one commit.
+5. Run `foundry verify <id> --strict` (through `tools/toolchain/run-heavy`) until green. Test titles cite invariant ids; every security invariant gets a probe.
+6. Deviations from the brief are written to the `Deviations` section of `PROVENANCE.md` (never copied into apps), not to a new file.
+7. Never print a secret value; scanners report rule, file and line only. Fixtures that need secret-shaped strings build them at test time.
+8. Do not run git commands that modify the repository; the integrator commits.
+9. If the unit overruns its size budget or the time estimate, stop and split at the pre-declared seam named in the unit's notes (for example `rbac`: (a) core and action guards, (b) route wall and test kit, where (b) uses only (a)'s exported types). Never extend a unit.
+10. Report: the exact `verify --strict` output, the module's final status (`verified`, `verified-partial`, `verified-offline`), and the Ported tests table.
+11. A second agent then attacks the module (10.8); findings come back to the builder.
+12. Only the integrator runs `foundry index` (regenerates `registry.json`, `CATALOG.md`, `catalog/`, `advisories/`) and `foundry pins merge`. This is what makes 100 parallel builders safe: no generated file has two writers.

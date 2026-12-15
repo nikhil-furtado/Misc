@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foundry/template.schema.json",
+  "$comment": "Contract v1. templates/<id>/template.json (FRAMEWORK-SPEC 5.5, 9.1). Cross-field rules JSON Schema cannot express (option default in values, when.option names a declared option and value, themes.default in themes.allowed) live in src/semantic.mjs. Keys starting x- are free for template-private data.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "required": ["id", "version", "track", "title", "options", "compose", "themes", "scaffold", "placeholders"],
+  "$defs": {
+    "relPath": {
+      "$comment": "A path relative to the template or the app, in canonical form (glob characters allowed): not absolute, no drive prefix, no empty segment, no trailing slash, no segment made only of dots and spaces, no backslash, control character or Unicode line terminator. Same pattern as lock.schema.json $defs.relPath; a test keeps all copies equal.",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*//)(?![\\s\\S]*/$)(?![\\s\\S]*(?:^|/)[. ]+(?:/|$))[^\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
+    },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "optionRef": { "type": "string", "pattern": "^[a-z][a-z0-9-]*=[a-z0-9][a-z0-9-]*$" }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "$ref": "#/$defs/id" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+    "track": { "enum": ["ts-next", "node", "python", "static", "electron", "flutter", "cross"] },
+    "title": { "type": "string", "minLength": 3 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 140 },
+    "extends": { "$ref": "#/$defs/id" },
+    "options": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["values", "default"],
+        "properties": {
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+          },
+          "default": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "doc": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "pack": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "compose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["always"],
+      "properties": {
+        "always": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["option"],
+            "properties": {
+              "option": { "$ref": "#/$defs/optionRef" },
+              "add": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+              },
+              "remove": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+              },
+              "needs_status": { "enum": ["verified", "verified-offline", "verified-partial"] }
+            },
+            "anyOf": [{ "required": ["add"] }, { "required": ["remove"] }]
+          }
+        }
+      }
+    },
+    "themes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "allowed"],
+      "properties": {
+        "default": { "$ref": "#/$defs/id" },
+        "allowed": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "scaffold": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relPath" }
+    },
+    "placeholders": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+    }
+  }
+}

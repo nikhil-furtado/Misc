@@ -1,0 +1,24 @@
+{
+  "id": "tool-minimal",
+  "title": "Minimal tool module",
+  "summary": "Smallest valid tool manifest used by the schema tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "tooling",
+  "kind": "tool",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "owned",
+  "status": "draft",
+  "requires": [],
+  "exports": { ".": "src/index.mjs" },
+  "size_budget": { "src_lines": 600 },
+  "lessons": [],
+  "discover": {
+    "capabilities": [],
+    "keywords": ["fixture"],
+    "when_to_use": "Only in tests.",
+    "not_for": []
+  }
+}

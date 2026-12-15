@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../recipe.schema.json",
+  "id": "add-inbound-webhook",
+  "title": "Accept a signed inbound webhook",
+  "summary": "Verify a raw-body HMAC webhook, dedupe events and acknowledge fast.",
+  "pack": "integrations",
+  "kind": "how-to",
+  "status": "journey-tested",
+  "fits_when": "A provider calls your app with signed events.",
+  "compose": {
+    "template": "saas-dashboard",
+    "options": { "billing": "none" },
+    "modules": ["int-webhooks", "jobs-outbox"],
+    "add_command": "foundry add int-webhooks jobs-outbox"
+  },
+  "steps": [
+    {
+      "title": "Add the modules",
+      "command": "foundry add int-webhooks jobs-outbox",
+      "modules": ["int-webhooks"]
+    },
+    {
+      "title": "Register the route",
+      "detail": "Mount the generated stub and set the signing secret in the environment."
+    }
+  ],
+  "verify": ["npm run verify"],
+  "defects_not_to_copy": ["Parsing the body before verifying the signature."],
+  "not_covered": ["Outbound delivery."],
+  "domain_sketch": { "tables": ["webhook_events"], "workflows": ["receive, verify, dedupe, enqueue"] },
+  "keywords": ["webhook", "hmac"],
+  "capabilities": ["webhook.inbound"]
+}

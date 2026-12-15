@@ -1,0 +1,118 @@
+{
+  "$comment": "Alias table (contract v1). Each key is an id that clusters or old manifests use but no module has; `to` lists the module ids it resolves to (a bundle lists several, a backlog candidate lists none). Seeded from docs/synthesis/aliases.seed.json. A rename after the freeze is a new id plus an entry here.",
+  "version": 1,
+  "aliases": {
+    "auth-session": {
+      "to": ["auth-sessions"],
+      "kind": "cluster-id",
+      "candidate": "auth-sessions",
+      "disposition": "unit",
+      "note": "Singular spelling used by one cluster candidate."
+    },
+    "authz-permission-matrix": {
+      "to": ["rbac"],
+      "kind": "cluster-id",
+      "candidate": "rbac-core",
+      "disposition": "unit",
+      "note": "The permission matrix is the core of rbac."
+    },
+    "db-postgres": {
+      "to": ["db-client"],
+      "kind": "cluster-id",
+      "candidate": "db-client-postgres",
+      "disposition": "unit",
+      "note": "The Postgres client is db-client."
+    },
+    "email-send": {
+      "to": ["comms-email"],
+      "kind": "cluster-id",
+      "candidate": "email-sender",
+      "disposition": "unit",
+      "note": "Email sending is comms-email."
+    },
+    "errors-core": {
+      "to": ["core-errors"],
+      "kind": "cluster-id",
+      "candidate": "error-model",
+      "disposition": "unit",
+      "note": "The error model is core-errors."
+    },
+    "explainable-score": {
+      "to": [],
+      "kind": "cluster-id",
+      "candidate": "trust-surfaces-ui",
+      "disposition": "backlog",
+      "note": "Resolves to a deferred backlog candidate; no module exists, build it in the app and record it under Foundry gaps."
+    },
+    "feature-flags": {
+      "to": ["ops-runtime"],
+      "kind": "cluster-id",
+      "candidate": "feature-flags-settings",
+      "disposition": "unit",
+      "note": "Feature flags and kill switches live in ops-runtime."
+    },
+    "file-storage-signed-urls": {
+      "to": ["storage-kit"],
+      "kind": "cluster-id",
+      "candidate": "storage-driver",
+      "disposition": "unit",
+      "note": "Signed-URL storage is storage-kit."
+    },
+    "legal-pages": {
+      "to": ["content-blog"],
+      "kind": "cluster-id",
+      "candidate": "legal-pages-kit",
+      "disposition": "unit",
+      "note": "The legal pages registry ships with content-blog."
+    },
+    "logger": {
+      "to": ["core-observability"],
+      "kind": "cluster-id",
+      "candidate": "structured-logging",
+      "disposition": "unit",
+      "note": "The structured logger is core-observability."
+    },
+    "logging-core": {
+      "to": ["core-observability"],
+      "kind": "cluster-id",
+      "candidate": "structured-logging",
+      "disposition": "unit",
+      "note": "The structured logger is core-observability."
+    },
+    "rate-limit": {
+      "to": ["sec-rate-limit"],
+      "kind": "cluster-id",
+      "candidate": "rate-limit-core",
+      "disposition": "unit",
+      "note": "Rate limiting is sec-rate-limit."
+    },
+    "seo-metadata-kit": {
+      "to": ["seo-kit"],
+      "kind": "cluster-id",
+      "candidate": "seo-next-kit",
+      "disposition": "unit",
+      "note": "Next metadata and SEO head are seo-kit."
+    },
+    "tenancy-rls": {
+      "to": ["tenancy-rls"],
+      "kind": "cluster-id",
+      "candidate": "tenancy-rls-postgres",
+      "disposition": "unit",
+      "note": "Identity alias: the cluster id equals the module id, and the table keeps it so the alias set matches the seed."
+    },
+    "ui-overlay": {
+      "to": ["ui-overlays"],
+      "kind": "cluster-id",
+      "candidate": "ui-overlays",
+      "disposition": "unit",
+      "note": "Singular spelling of ui-overlays."
+    },
+    "ui-primitives": {
+      "to": ["ui-scaffold", "ui-atoms"],
+      "kind": "bundle",
+      "candidate": "ui-package-scaffold",
+      "disposition": "unit",
+      "note": "The primitives bundle: the React base (cn, link seam, a11y kit) plus the atoms built on it."
+    }
+  }
+}

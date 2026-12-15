@@ -1,0 +1,56 @@
+{
+  "foundry": {
+    "schema": 1,
+    "kit": "0.1.0"
+  },
+  "template": {
+    "id": "saas-dashboard",
+    "version": "0.1.0",
+    "options": {
+      "profile": "saas",
+      "tenancy": "app",
+      "billing": "none",
+      "ai": "none"
+    }
+  },
+  "dest": "src/foundry",
+  "themes": {
+    "calm-blue": {
+      "pack": "themes-core",
+      "sha256": "sha256:98a44589f658b8ff617df30e50f620b20a95b48ab2246d988be1e9562f5f4424"
+    }
+  },
+  "pins_hash": "sha256:1ffa24ce4a38eb93cfa9fcec1e0ccf742e1460fd841c870dc80aea229b789037",
+  "modules": {
+    "auth-sessions": {
+      "version": "0.1.0",
+      "api": 1,
+      "install": "managed",
+      "added_by": "tpl-saas-dashboard",
+      "files": {
+        "src/index.ts": "sha256:2f6526393c12a10851b971ee360fb9f70c626755fd3faf198846aabad25082ed",
+        "src/manager.ts": "sha256:02e8fa22da0c98add0b1e3f48f5ca12e90ccde06086d7c09d857efa1495b2bdb"
+      }
+    },
+    "ui-data-views": {
+      "version": "0.1.0",
+      "api": 1,
+      "install": "owned",
+      "added_by": "tpl-saas-dashboard",
+      "files": {
+        "src/index.ts": "sha256:52427c9618e263de4d09cfb11b8ddd4d81e3ff89115c8111753bf7828a063a18"
+      }
+    }
+  },
+  "template_files": {
+    "src/app/layout.tsx": {
+      "sha256": "sha256:4e712a3dd6b35d3c9cb4593560baf07bd172b218430f09eb91915aac43f41955",
+      "zone": "scaffold"
+    }
+  },
+  "generated": {
+    "src/foundry/_generated/env.ts": "sha256:0042736613fe21321deb8ea3b7c4e98c7761a4798ad2065ebfaccdcdbcc95efe"
+  },
+  "detached": [],
+  "workspaces": {}
+}

@@ -1,0 +1,102 @@
+{
+  "unit": "foundry-schemas",
+  "verdict": "fail",
+  "status_confirmed": "verified-partial",
+  "acceptance_checked": 4,
+  "acceptance_total": 4,
+  "invariants_attacked": 17,
+  "invariants_survived_attack": 12,
+  "commands_run": [
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (all absent, so no foundry verify --strict, no scanners, no tsc; plain .mjs unit)",
+    "TZ=Asia/Kolkata node --test tools/schema/test (128 pass, 0 fail)",
+    "TZ=UTC node --test tools/schema/test (128 pass, 0 fail)",
+    "TZ=America/Los_Angeles node --test tools/schema/test (128 pass)",
+    "TZ=UTC node --test 'tools/schema/test/*.test.mjs' (glob form, 128 pass)",
+    "FOUNDRY_TEST_SHUFFLE=1|7|42 TZ=Asia/Kolkata node --test tools/schema/test (128 pass each)",
+    "TZ=UTC node --experimental-test-coverage --test tools/schema/test (99.74 percent lines, src/*.mjs 100 percent lines, no file over 400 lines, src 419 lines)",
+    "node -e readdirSync(tools/schema).filter(.schema.json).forEach(JSON.parse) (exit 0)",
+    "python3 independent alias check: seed keys == aliases keys, every target is a BUILD-PLAN unit that absorbs the candidate (ui-atoms is the second bundle member), backlog candidate exists",
+    "python3 independent pins check: every npm/pip/pub name derived from externals-map pkg entries is in pins.json or PINS-TODO.md; all non-pkg classifications reviewed by hand and agree",
+    "npm view name@version for all 122 npm pins (all exist, none deprecated); PyPI JSON API for all 28 pip pins (all exist); pub.dev API for all 11 pub pins (all exist)",
+    "npm install --package-lock-only --ignore-scripts on all 122 npm pins in /tmp (exit 0, only an EBADENGINE advisory for firebase-admin); pip install --dry-run -r all 28 pip pins (exit 0)",
+    "npm view next-auth@5.0.0-beta.32 peerDependencies (confirms the @simplewebauthn ^9 peer conflict that justifies the PINS-TODO entry); npm view publicsuffix-list (404, confirmed absent)",
+    "python3 comparison of CLAUDE.md with the 12 numbered lines of FRAMEWORK-SPEC 11.3 (identical)",
+    "validation of the spec's own module, lock and template examples against the shipped schemas (all valid); role list count 60 matches spec 8.2",
+    "Appendix C cross-check of capabilities.json (all defaults match except authz.route-wall and the themes-* wildcard, both disclosed); every one of the 102 module units provides a capability; exclusive set is auth.session, email.send, tenant.scope",
+    "differential run against ajv 8 (draft 2020-12, strict false) over 84,000 random mutated documents of all 7 schemas, 3 seeds: 0 disagreements after fixing a harness artifact",
+    "mutation harness (copy of tools/schema under /tmp, apply find/replace, run whole suite): 78 mutations of validator, module, lock, theme, pins, registry, recipe, semantic, index and data files; results in findings",
+    "hostile-input probes via node scripts against validateDocument and compile (newline, CR, U+2028, NUL, absolute paths, shell chains, 60k-element uniqueItems, 50 MB strings, undefined/null/array roots)",
+    "hygiene greps over tools/schema, pins.json, CLAUDE.md: repository names, /home/user paths, e-mails, phone numbers, URLs, credential shapes, console.log, TODO/FIXME (all clean)",
+    "git status --short (only CLAUDE.md, pins.json, tools/schema/, docs/build/reports/ are new; reports/ is permitted by the workflow protocol); no tracked file modified",
+    "node --test with a root package.json of type module in a scratch copy (ReferenceError: require is not defined, 0 pass 1 fail)"
+  ],
+  "findings": [
+    {
+      "severity": "blocker",
+      "where": "tools/schema/lock.schema.json:14 and :79 (fileHashes.propertyNames and template_files.propertyNames), cited by INV-foundry-schemas-9 and test/lock-schema.test.mjs",
+      "what": "The path-traversal guard of foundry.lock.json can be bypassed with a line terminator. The pattern ^(?!.*\\.\\.)(?!/)[^\\\\]+$ uses `.` in the lookahead, and `.` does not match \\n, \\r, U+2028 or U+2029, while the class [^\\\\]+ does. Verified: the keys \"x\\n../../../../etc/passwd\", \"\\n../../../etc/passwd\", \"x\\r../../..\" and \"x\\u2028../..\" are all VALID in modules.<id>.files, template_files and generated (the plain \"../../etc/passwd\" is rejected). A path.join(dest, key) of such a key escapes the app, which is exactly the threat INV-9 names (a tampered lock cannot make upgrade write or delete outside the app). NUL bytes, \"a/./b\" and a trailing slash are also accepted. The cited test only tries hostile strings without a line terminator, so the guard looks proven but is not: removing the whole pattern fails the test, narrowing it to a bypassable form passes. README says tightening is forbidden after the freeze, so this must be fixed now.",
+      "fix": "Replace the pattern in both places with one that cannot be fooled by line terminators or control characters, for example ^(?![\\s\\S]*\\.\\.)(?!/)[^\\\\\\u0000-\\u001f\\u2028\\u2029]+$ (or a positive class such as [A-Za-z0-9_@()\\[\\]+. /-]+ with the lookahead written as (?![\\s\\S]*\\.\\.)). Add the four line-terminator keys, a NUL key and \"a/./b\" to the `hostile` list of the INV-9 test for files, template_files, generated, workspaces and dest, and keep the probe."
+    },
+    {
+      "severity": "major",
+      "where": "tools/schema/module.schema.json:164-173 (exports, scripts) and the unguarded path fields routes[].file, middleware[].file, ports[].file, ports[].contract_test, db.schema, db.migrations, verify.smoke, files.scaffold, lessons[].probe.file; lesson INV-foundry-schemas-10 and test/module-schema.test.mjs INV-10",
+      "what": "INV-10 and its test title claim that export and script paths cannot traverse or run arbitrary commands, but the guard does not deliver that. Verified valid manifests: scripts {\"db\":\"node bin/db.mjs && rm -rf ~\"} and {\"db\":\"node bin/db.mjs $(id)\"} (the ( .*)? tail accepts any shell text after the first space); scripts {\"db\":\"node bin/../../evil.mjs\"} (no .. check); exports[\"./server\"] = \"/etc/passwd.json\" (leading slash accepted), \"src//x.ts\" and \"src/./x.ts\"; routes[].file, middleware[].file, ports[].file, db.schema and probe.file = \"../../x\" (no constraint at all). `scripts` values are merged into the app's package.json and run by npm, and probe.file is opened by the verifier's mutation step, so these are path and command injection surfaces in a file builders write in parallel. The tests only try `rm -rf /` and `../` in exports. These patterns are copied from the spec, but the spec text is a floor, the lesson is this unit's own claim, and tightening is forbidden after the freeze.",
+      "fix": "Tighten now: scripts value ^node bin/(?!.*\\.\\.)[A-Za-z0-9_./-]+\\.mjs( [A-Za-z0-9_./=:@, -]*)?$ (no shell metacharacters, no ..); exports value add (?!/) and (?!.*(//|/\\./)) ; add a shared $defs.relPath ^(?!/)(?!.*\\.\\.)[A-Za-z0-9_@()\\[\\]./-]+$ and use it for routes[].file, middleware[].file, ports[].file, ports[].contract_test, db.schema, db.migrations, verify.smoke, files.scaffold items and probe.file. Extend the INV-10 test with `&&`, `;`, `$(...)`, backticks, `bin/../x.mjs`, a leading slash and each of the path fields; reword the lesson if any claim is intentionally left out."
+    },
+    {
+      "severity": "major",
+      "where": "tools/schema/test/validator.test.mjs (INV-foundry-schemas-1 test) against tools/schema/src/validate.mjs:70-114 (checkSchema)",
+      "what": "The fail-closed claim of INV-1 is only partly pinned. In temp copies I disabled the unsupported-keyword walk in each of these positions and the whole suite stayed green: recursion into $defs (validate.mjs:76), into allOf/anyOf/oneOf children (:106), into items (:101), into patternProperties children (:96-98), into `not` (:101), and the unknown `type` check (:82). The code is correct today (I confirmed each position throws SchemaError), but nothing stops a later edit from reopening them, and every shipped schema relies on $defs and oneOf. A silently ignored keyword inside $defs would disable a rule referenced by $ref, which is the exact failure the lesson exists for. Only the then/else, dangling $ref and bad-pattern walks are killed.",
+      "fix": "Add one assertion per applicator position to the INV-1 test: for each of $defs, properties, patternProperties, additionalProperties, propertyNames, items, contains, not, if, then, else, allOf, anyOf, oneOf, assert compile() throws SchemaError for { <position>: { format: 'x' } } even when that branch is unreachable, and assert an unknown type throws. Optionally add a second probe per position."
+    },
+    {
+      "severity": "major",
+      "where": "tools/schema/theme.schema.json $defs.cssValue, $defs.fontFamily and language.fontsource; test/theme-schema.test.mjs INV-foundry-schemas-8",
+      "what": "The CSS-injection invariant is only partly pinned. Widening cssValue's character class by a single character survives the whole suite for `;`, `:`, `!`, backslash and a newline (only `{}`, quotes, `;`+`:` together and the url( rule are caught). fontFamily has no negative test at all: allowing `;` or a quote, or removing the 60 character cap, passes. The fontsource pattern ^@fontsource(-variable)?/[a-z0-9][a-z0-9-]*$ can be replaced by ^@fontsource.*$ with all tests green, although that value is destined for an import line of generated code. These guards work today (I confirmed `Inter;`, `1px; } body{x:y` and `1px}` are rejected) but are unproven.",
+      "fix": "Make the INV-8 test iterate every injection character one at a time (`; : ! \\ { } @ < > \" ' newline CR tab`) against colorValue, cssValue, fontFamily and each fontsource item, plus over-length values (121 and 81 characters), and add `@fontsource/x\"; import \"y` and `@fontsource/../x` as hostile fontsource entries."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/theme.schema.json $defs.cssValue",
+      "what": "cssValue allows `/` and `*` and unbalanced parentheses, so \"1px /*\" and \"calc(1px\" are valid. In a generated custom-property block an unclosed `(` or `/*` swallows the following declarations (a `;` or `}` inside parentheses does not end the declaration), so one bad value can silently drop later tokens, contradicting the schema comment that values cannot break out of a declaration. No new rule can be injected because `;`, braces and `:` are excluded.",
+      "fix": "Add `not: { pattern: \"/\\\\*|\\\\*/\" }` and restrict parentheses to balanced function forms (calc, clamp, min, max, var, rgb, oklch, etc.) or check balance in src/semantic.mjs for theme documents."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/src/validate.mjs:70-114 (checkSchema) and :164-168",
+      "what": "checkSchema validates keyword names but not keyword values, so a value typo silently disables a rule, the same failure class as a keyword typo: uniqueItems \"yes\" or 1, maxItems \"x\", minimum \"x\" and exclusiveMinimum true all compile and then do nothing or coerce. dependentRequired with a non-array value throws a raw TypeError (needs is not iterable) at validation time instead of a SchemaError at compile time.",
+      "fix": "In checkSchema assert: uniqueItems is boolean, minLength/maxLength/minItems/maxItems/minProperties/maxProperties are non-negative integers, minimum/maximum/exclusive* are finite numbers, pattern is a string, dependentRequired values are string arrays, const may be anything; test each."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/module.schema.json:105-108 and :114-139 (npm_dev, env)",
+      "what": "A secret can dodge INV-3 and INV-4 by being declared secret:false: {name:'SESSION_SECRET', secret:false, dev_default:'abc'} is valid, as is any *_TOKEN, *_PASSWORD, *_PEPPER or *_SIGNING_KEY entry. The no-default-for-secrets rule therefore depends on the builder labelling the variable honestly, which is the failure mode the rule is meant to remove.",
+      "fix": "Add an allOf rule: when name matches (SECRET|TOKEN|PASSWORD|PASSWD|PEPPER|PRIVATE|SALT|SIGNING|CREDENTIAL|API_KEY|_KEY$), then secret must be const true. Add one accepting and one rejecting test; allow a documented x-not-secret escape only if the integrator wants one."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/test/module-schema.test.mjs, pins.test.mjs, validator.test.mjs, theme-schema.test.mjs",
+      "what": "Further guards that survive deletion or relaxation with the whole suite green: npm_dev const \"pin\" (a literal version in npm_dev is accepted), idref api part [1-9][0-9]* (x@0 and x@ accepted), exclusive uniqueItems, discover.keywords minItems 1, pins.schema.json propertyNames and top-level additionalProperties:false (so a package name such as ../../x or an extra ecosystem key is untested), loadSchema's SCHEMA_KINDS check in src/index.mjs (the only barrier against a path-shaped kind), theme z maximum, and the INV-2 message check for minLength and minimum messages (a mutation that echoes the instance there survives).",
+      "fix": "Add one negative test per guard listed; for INV-2 loop every keyword over a canary string instead of a sample of keywords."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/src/validate.mjs:153-154,204",
+      "what": "Unbounded cost on hostile input: uniqueItems is O(n squared) (60,000 unique requires entries take 12.6 s) and minLength/maxLength spread the string into an array ([...data].length; a 50 MB summary takes 5.5 s and a few hundred MB). The inputs are local manifests so this is not remotely exploitable, but the validator is the first thing the CLI runs on every file.",
+      "fix": "Use a Set keyed by JSON.stringify for uniqueItems and count code points with a loop (or check data.length first: if data.length bounds the code point count, short-circuit)."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/test/index.js",
+      "what": "The Node 22 entry point is a CommonJS file named index.js. If the integrator's root package.json (written by toolchain-root) sets \"type\": \"module\", the acceptance command node --test tools/schema/test fails with ReferenceError: require is not defined (reproduced in a scratch copy: 0 pass, 1 fail).",
+      "fix": "Add tools/schema/test/package.json containing {\"type\":\"commonjs\"}, or rewrite index.js so it runs under both module systems."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/aliases.json (tenancy-rls) and src/index.mjs resolveAlias",
+      "what": "tenancy-rls is an identity alias whose key equals an existing module id. It satisfies the seed and the unit's own test, but a later kit test or CLI rule of the form 'an alias must not shadow a module' will trip on it. resolveAlias also coerces non-strings through hasOwn: resolveAlias([\"auth-session\"]) returns a hit.",
+      "fix": "Confirm with kit-conformance that identity aliases are allowed (or record in aliases.json that the CLI must resolve module ids first); in resolveAlias return null unless typeof id === 'string'."
+    }
+  ],
+  "notes": "Gates: no foundry verify --strict, no tools/gates, no scanners, no tsc exist yet, so nothing stronger than verified-partial can be confirmed; the builder's verified-partial claim is justified on that point only. What holds up: all 128 tests green under Asia/Kolkata, UTC and America/Los_Angeles, plain, globbed and seed-shuffled; coverage 99.74 percent; no file over 400 lines; all 4 brief acceptance items hold (the JSON parse one-liner exits 0; the alias seed keys equal aliases.json keys with every target a real plan unit absorbing the cited candidate; pins.json is exact, sorted, one key per line, and every npm/pip/pub package that EXTERNALS names is pinned or in PINS-TODO.md, with all 161 pins existing on their registries, none deprecated, and the full npm set and pip set resolving together). I could not run the kit test alias-closure (kit-conformance is not built) so I reproduced its logic by hand. The validator itself is sound: 84,000 random mutants against ajv gave 0 disagreements, and all error messages are instance-free for the keywords the test samples. The spec's own module, lock and template examples validate, CLAUDE.md is byte-identical to the 12 lines of spec 11.3, hygiene greps are clean, and the builder wrote nothing outside tools/schema, pins.json, CLAUDE.md and the permitted docs/build/reports files. Disclosed deviations I reviewed and accept: authz.route-wall default rbac (BUILD-PLAN puts the wall in rbac, Appendix C says auth-access, which is the OTP/API-key unit; the spec appendix should be corrected at the next spec edit), design.themes default themes-core, the stricter manifest rules, next-auth/@auth adapters/publicsuffix-list/cyclonedx left in PINS-TODO.md (next-auth beta peers @simplewebauthn ^9 and nodemailer ^7|^8 against the pinned 14 and 10, confirmed). Mutation results: of 78 mutations 57 were killed by the suite; the surviving non-equivalent ones are the findings above (the lessons oneOf to anyOf and the env if-without-required mutations are equivalent). Verdict is fail because of one blocker (lock traversal bypass) and three majors (INV-10 guard weaker than claimed, INV-1 and INV-8 tests do not pin the guard); all are small fixes inside tools/schema and must land before the contract freeze, since the README forbids tightening afterwards. The round-1 fixer should re-run: node --test tools/schema/test under both TZ values, the probes, and my lock and script bypass strings."
+}

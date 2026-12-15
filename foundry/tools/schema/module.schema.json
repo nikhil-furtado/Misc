@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foundry/module.schema.json",
+  "$comment": "Contract v1. Source of truth for modules/<id>/module.json (FRAMEWORK-SPEC 4.2). Additive changes only after the contract freeze (see README.md). Every field that names a file or a route is guarded against traversal (relPath, routePath, the exports and scripts patterns); scripts may only run a module bin file. The capability enum is mirrored from capabilities.json and a test keeps them equal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "title", "summary", "version", "api", "layer", "kind", "track", "tier", "cut", "install",
+    "status", "requires", "exports", "size_budget", "lessons", "discover"
+  ],
+  "$defs": {
+    "relPath": {
+      "$comment": "A path inside the module, relative, in canonical form: not absolute, no drive prefix, no empty segment, no trailing slash, no segment made only of dots and spaces (so no . or ..), no backslash, control character or Unicode line terminator. Glob characters are allowed. Same pattern as lock.schema.json $defs.relPath; a test keeps all copies equal.",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*//)(?![\\s\\S]*/$)(?![\\s\\S]*(?:^|/)[. ]+(?:/|$))[^\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
+    },
+    "routePath": {
+      "$comment": "A URL path that becomes a directory in the app (one generated stub per route): starts with a slash, no empty segment, no trailing slash except the root, no segment made only of dots, only characters a route segment needs.",
+      "type": "string",
+      "pattern": "^(?:/|(?![\\s\\S]*//)(?![\\s\\S]*/$)(?![\\s\\S]*/\\.+(?:/|$))/[A-Za-z0-9_./:*@()\\[\\]-]+)$"
+    },
+    "idref": { "type": "string", "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]*$" },
+    "capability": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "enum": [
+        "action.result", "admin.console", "ai.controls", "ai.eval", "ai.gateway", "ai.review-queue",
+        "ai.structured", "app.baseline", "audit.log", "auth.access-link", "auth.api-key",
+        "auth.bootstrap", "auth.credentials", "auth.magic-link", "auth.operator-gate", "auth.otp",
+        "auth.reset-lifecycle", "auth.session", "authz.rbac", "authz.route-wall", "cache.ttl",
+        "config.env", "content.blog", "content.legal", "content.markdown", "crypto.field",
+        "data.csv", "db.client", "db.concurrency", "db.integrity", "db.migrate", "db.numbering",
+        "deploy.kit", "deploy.targets", "design.base-css", "design.brand-assets", "design.color",
+        "design.dataviz", "design.doctrine", "design.lint", "design.runtime", "design.themes",
+        "design.tokens", "design.tokens-build", "desktop.shell", "doc.pdf", "doc.zip",
+        "domain.booking", "domain.client-portal", "domain.crm", "domain.membership",
+        "domain.workflow", "email.deliverability", "email.send", "error.model", "error.retry",
+        "event.bus", "flutter.app-kit", "http.idempotency", "id.generate", "jobs.cron-guard",
+        "jobs.outbox", "jobs.queue", "jobs.schedule", "log.redaction", "log.structured",
+        "money.minor-units", "notify.alerts", "notify.channel", "notify.whatsapp",
+        "observe.metrics", "observe.tracing", "ops.boot-guard", "ops.flags", "ops.health",
+        "pay.billing", "pay.gateway", "pay.invoice", "port.context", "privacy.consent",
+        "privacy.dsr", "process.adr-trace", "process.agent-docs", "process.pack",
+        "process.release-gates", "py.data", "py.llm", "py.runtime", "py.security", "py.telegram",
+        "qr.encode", "rate.limit", "request.context", "security.headers", "security.http-guards",
+        "security.ssrf", "seo.audit", "seo.head", "seo.static", "storage.object", "tax.gst",
+        "tenant.entitlements", "tenant.membership", "tenant.rls", "tenant.scope", "test.browser",
+        "test.world", "time.calendar", "time.zone", "ui.auth", "ui.chart", "ui.command",
+        "ui.dataviz", "ui.feedback", "ui.form-flows", "ui.forms", "ui.kanban", "ui.marketing",
+        "ui.nav", "ui.notices", "ui.overlays", "ui.page.dashboard", "ui.page.list-detail-settings",
+        "ui.primitives", "ui.pwa", "ui.scaffold", "ui.shell.app", "ui.shell.public",
+        "ui.static-kit", "ui.table", "validate.identifiers", "verify.runtime", "verify.static",
+        "vertical.city-portal", "vertical.content-engine", "vertical.institution",
+        "webhook.inbound", "webhook.outbound"
+      ]
+    },
+    "envName": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "find", "replace"],
+      "properties": {
+        "file": { "$ref": "#/$defs/relPath" },
+        "find": { "type": "string", "minLength": 1 },
+        "replace": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 3 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 140 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+    "api": { "type": "integer", "minimum": 1 },
+    "layer": {
+      "enum": ["foundation", "platform", "design", "ui", "vertical", "template", "tooling", "process"]
+    },
+    "kind": {
+      "enum": [
+        "lib", "ui", "theme", "doctrine", "tool", "static", "py", "process", "flutter", "electron",
+        "template", "recipe"
+      ]
+    },
+    "track": { "enum": ["ts-next", "node", "python", "static", "electron", "flutter", "cross"] },
+    "tier": { "enum": ["A", "B", "C"] },
+    "cut": { "enum": ["core", "stretch"] },
+    "install": { "enum": ["managed", "owned"] },
+    "status": {
+      "enum": ["draft", "verified", "verified-partial", "verified-offline", "deprecated"]
+    },
+    "requires": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/idref" },
+      "uniqueItems": true
+    },
+    "optional": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/idref" },
+      "uniqueItems": true
+    },
+    "provides": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/capability" },
+      "uniqueItems": true
+    },
+    "exclusive": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/capability" },
+      "uniqueItems": true
+    },
+    "npm": {
+      "type": "object",
+      "additionalProperties": { "const": "pin" }
+    },
+    "npm_dev": {
+      "type": "object",
+      "additionalProperties": { "const": "pin" }
+    },
+    "pip": {
+      "type": "object",
+      "additionalProperties": { "const": "pin" }
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "required", "secret", "dev_default", "doc"],
+        "properties": {
+          "name": { "$ref": "#/$defs/envName" },
+          "required": { "type": "boolean" },
+          "secret": { "type": "boolean" },
+          "min_length": { "type": "integer", "minimum": 1 },
+          "dev_default": { "type": ["string", "null"] },
+          "doc": { "type": "string", "minLength": 1 }
+        },
+        "if": {
+          "properties": {
+            "secret": { "const": true }
+          }
+        },
+        "then": {
+          "required": ["min_length"],
+          "properties": {
+            "dev_default": { "const": null }
+          }
+        }
+      }
+    },
+    "uses_env": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/envName" },
+      "uniqueItems": true
+    },
+    "db": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prefix", "tables", "schema", "migrations"],
+      "properties": {
+        "prefix": { "type": "string", "pattern": "^[a-z][a-z0-9]*_$" },
+        "tables": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "schema": { "$ref": "#/$defs/relPath" },
+        "migrations": { "$ref": "#/$defs/relPath" }
+      }
+    },
+    "exports": {
+      "type": "object",
+      "required": ["."],
+      "propertyNames": { "enum": [".", "./server", "./client", "./next", "./actions"] },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(?!/)(?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?!\\./)(?![\\s\\S]*/\\./)[A-Za-z0-9_./-]+\\.(ts|tsx|mjs|js|css|json|py|dart)$"
+      }
+    },
+    "scripts": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9:-]*$" },
+      "additionalProperties": { "type": "string", "pattern": "^node (?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?![\\s\\S]*/\\./)bin/[A-Za-z0-9_./-]+\\.mjs( [A-Za-z0-9_./=:@, -]*)?$" }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "file", "methods"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "$ref": "#/$defs/routePath" },
+          "file": { "$ref": "#/$defs/relPath" },
+          "methods": {
+            "type": "array",
+            "items": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] }
+          }
+        }
+      }
+    },
+    "middleware": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slot", "file", "export"],
+        "additionalProperties": false,
+        "properties": {
+          "slot": { "enum": [10, 20, 30, 40] },
+          "file": { "$ref": "#/$defs/relPath" },
+          "export": { "type": "string" }
+        }
+      }
+    },
+    "ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "file", "contract_test", "adapters"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "file": { "$ref": "#/$defs/relPath" },
+          "contract_test": { "$ref": "#/$defs/relPath" },
+          "adapters": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "propertyNames": { "enum": ["nav", "permissions", "jobs"] },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "object" }
+      }
+    },
+    "size_budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src_lines"],
+      "properties": {
+        "src_lines": { "enum": [600, 1500, 2500] }
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "class", "severity", "rule", "test"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^INV-[a-z0-9-]+-[0-9]+$" },
+              "class": { "const": "defect" },
+              "severity": { "enum": ["security", "correctness", "ux"] },
+              "rule": { "type": "string", "minLength": 1 },
+              "test": { "type": "string", "pattern": "^(?!/)(?![^:]*//)(?![^:]*/::)(?![^:]*(?:^|/)[. ]+(?:/|::))[^:\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+::\\[INV-[a-z0-9-]+-[0-9]+\\] .+$" },
+              "probe": { "$ref": "#/$defs/probe" }
+            },
+            "if": {
+              "properties": {
+                "severity": { "const": "security" }
+              }
+            },
+            "then": { "required": ["probe"] }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "class", "severity", "rule", "mapped_to"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^INV-[a-z0-9-]+-[0-9]+$" },
+              "class": { "const": "design" },
+              "severity": { "enum": ["correctness", "ux"] },
+              "rule": { "type": "string", "minLength": 1 },
+              "mapped_to": { "type": "string", "minLength": 1 }
+            }
+          }
+        ]
+      }
+    },
+    "verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "needs": {
+          "type": "array",
+          "items": { "enum": ["postgres16", "chrome", "redis"] }
+        },
+        "smoke": { "$ref": "#/$defs/relPath" },
+        "fast": { "type": "boolean" }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exclude"],
+      "properties": {
+        "exclude": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/relPath" },
+          "contains": { "const": "PROVENANCE.md" }
+        },
+        "scaffold": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/relPath" }
+        }
+      }
+    },
+    "discover": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capabilities", "keywords", "when_to_use", "not_for"],
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/capability" },
+          "uniqueItems": true
+        },
+        "keywords": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "when_to_use": { "type": "string", "minLength": 1 },
+        "not_for": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "suggests": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

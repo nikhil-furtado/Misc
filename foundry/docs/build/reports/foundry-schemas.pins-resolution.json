@@ -1,0 +1,1397 @@
+{
+  "generated_by": "foundry-schemas builder, public registry lookups (npm, PyPI, pub.dev)",
+  "policy": "Newest stable, non-deprecated, non-yanked release inside the stack constraint of FRAMEWORK-SPEC 8, a version cited by a source, or the Node 22 / Python 3.13 compatibility of the set; otherwise the registry latest tag.",
+  "checks": {
+    "npm": "npm install --package-lock-only on all npm pins together: exit 0, no ERESOLVE error",
+    "pip": "pip install --dry-run --ignore-installed on all pip pins together on Python 3.13: exit 0",
+    "pub": "versions only; not resolved against a Flutter SDK (none installed)"
+  },
+  "counts": {
+    "npm": 122,
+    "pip": 28,
+    "pub": 11
+  },
+  "companions": {
+    "npm": {
+      "react-dom": "react-dom 19 is the pair of react 19 and must be the same version",
+      "@types/react": "type package for react 19",
+      "@types/react-dom": "type package for react-dom 19",
+      "@types/node": "type package for the Node 22 runtime",
+      "typescript-eslint": "peer of the eslint and typescript pins, the TypeScript lint preset",
+      "@eslint/js": "recommended rule set that goes with eslint",
+      "@vitest/coverage-v8": "coverage provider that must equal the vitest version",
+      "jsdom": "DOM environment for vitest component tests",
+      "@testing-library/dom": "required peer of @testing-library/react",
+      "@tailwindcss/postcss": "Tailwind v4 PostCSS plugin, must equal the tailwindcss version",
+      "react-is": "peer of recharts, must equal the react version"
+    },
+    "pip": {
+      "uvicorn": "ASGI server that runs a fastapi app"
+    }
+  },
+  "unresolved": [
+    {
+      "eco": "npm",
+      "name": "@auth/drizzle-adapter",
+      "why": "only usable with next-auth, which is not pinned (see next-auth)"
+    },
+    {
+      "eco": "npm",
+      "name": "@auth/prisma-adapter",
+      "why": "only usable with next-auth, which is not pinned (see next-auth)"
+    },
+    {
+      "eco": "npm",
+      "name": "next-auth",
+      "why": "its beta peer range requires @simplewebauthn/browser ^9 while the pinned @simplewebauthn pair is 14 (npm ERESOLVE); the spec keeps one auth library"
+    },
+    {
+      "eco": "npm",
+      "name": "publicsuffix-list",
+      "why": "not found in the npm registry"
+    }
+  ],
+  "not_registry_latest": [
+    {
+      "eco": "npm",
+      "package": "@types/node",
+      "pinned": "22.20.8",
+      "latest_tag": "26.6.12",
+      "rule": "types for the Node 22 runtime the kit targets"
+    },
+    {
+      "eco": "npm",
+      "package": "firebase-admin",
+      "pinned": "13.10.0",
+      "latest_tag": "14.6.0",
+      "rule": "the 14 line needs Node 24; the kit targets Node 22"
+    },
+    {
+      "eco": "npm",
+      "package": "next",
+      "pinned": "15.5.29",
+      "latest_tag": "16.5.1",
+      "rule": "FRAMEWORK-SPEC 8 names Next 15.5"
+    },
+    {
+      "eco": "npm",
+      "package": "prisma",
+      "pinned": "7.10.1",
+      "latest_tag": "8.0.0-rc.43",
+      "rule": "a source names Prisma 7; the registry latest is a release candidate"
+    },
+    {
+      "eco": "npm",
+      "package": "stripe",
+      "pinned": "17.7.0",
+      "latest_tag": "23.3.0",
+      "rule": "a source names stripe 17"
+    },
+    {
+      "eco": "npm",
+      "package": "typescript",
+      "pinned": "5.9.3",
+      "latest_tag": "7.0.2",
+      "rule": "kept on the 5 line to match the Next 15.5 toolchain; 6 and 7 are bump candidates for an explicit unit"
+    },
+    {
+      "eco": "pip",
+      "package": "gspread",
+      "pinned": "6.1.2",
+      "latest_tag": "6.2.1",
+      "rule": "exact version cited by a source"
+    },
+    {
+      "eco": "pip",
+      "package": "playwright",
+      "pinned": "1.50.0",
+      "latest_tag": "1.66.0",
+      "rule": "exact version cited by a source"
+    },
+    {
+      "eco": "pip",
+      "package": "python-telegram-bot",
+      "pinned": "21.11.1",
+      "latest_tag": "22.8",
+      "rule": "a source names python-telegram-bot 21"
+    }
+  ],
+  "licence_outside_allowlist": [
+    {
+      "eco": "npm",
+      "package": "@axe-core/playwright",
+      "version": "4.14.1",
+      "licence": "MPL-2.0"
+    },
+    {
+      "eco": "npm",
+      "package": "@resvg/resvg-wasm",
+      "version": "2.6.2",
+      "licence": "MPL-2.0"
+    },
+    {
+      "eco": "npm",
+      "package": "gsap",
+      "version": "3.15.1",
+      "licence": "Standard 'no charge' license: https://gsap.com/standard-license."
+    },
+    {
+      "eco": "npm",
+      "package": "ical.js",
+      "version": "2.2.1",
+      "licence": "MPL-2.0"
+    },
+    {
+      "eco": "npm",
+      "package": "postgres",
+      "version": "4.3.0",
+      "licence": "Unlicense"
+    },
+    {
+      "eco": "pip",
+      "package": "psycopg",
+      "version": "3.3.10",
+      "licence": "LGPL-3.0-only"
+    },
+    {
+      "eco": "pip",
+      "package": "python-telegram-bot",
+      "version": "21.11.1",
+      "licence": "GNU Lesser General Public License v3 (LGPLv3)"
+    },
+    {
+      "eco": "pip",
+      "package": "psycopg-binary",
+      "version": "3.3.10",
+      "licence": "LGPL-3.0-only"
+    },
+    {
+      "eco": "pub",
+      "package": "go_router",
+      "version": "18.2.1",
+      "licence": null
+    }
+  ],
+  "newer_major_than_sources": [
+    {
+      "package": "@anthropic-ai/sdk",
+      "pinned": "1.21.0",
+      "majors_used_by_sources": [
+        0
+      ]
+    },
+    {
+      "package": "@hookform/resolvers",
+      "pinned": "7.0.18",
+      "majors_used_by_sources": [
+        3,
+        5
+      ]
+    },
+    {
+      "package": "@sentry/nextjs",
+      "pinned": "11.27.0",
+      "majors_used_by_sources": [
+        8,
+        10
+      ]
+    },
+    {
+      "package": "@tanstack/react-table",
+      "pinned": "9.3.1",
+      "majors_used_by_sources": [
+        8
+      ]
+    },
+    {
+      "package": "@vitest/coverage-v8",
+      "pinned": "5.1.2",
+      "majors_used_by_sources": [
+        4
+      ]
+    },
+    {
+      "package": "bullmq",
+      "pinned": "6.7.14",
+      "majors_used_by_sources": [
+        5
+      ]
+    },
+    {
+      "package": "electron",
+      "pinned": "45.7.0",
+      "majors_used_by_sources": [
+        44
+      ]
+    },
+    {
+      "package": "framer-motion",
+      "pinned": "15.0.2",
+      "majors_used_by_sources": [
+        12
+      ]
+    },
+    {
+      "package": "helmet",
+      "pinned": "9.0.0",
+      "majors_used_by_sources": [
+        7,
+        8
+      ]
+    },
+    {
+      "package": "ioredis",
+      "pinned": "6.2.0",
+      "majors_used_by_sources": [
+        5
+      ]
+    },
+    {
+      "package": "jsdom",
+      "pinned": "31.3.0",
+      "majors_used_by_sources": [
+        25,
+        26
+      ]
+    },
+    {
+      "package": "motion",
+      "pinned": "15.0.2",
+      "majors_used_by_sources": [
+        12,
+        13
+      ]
+    },
+    {
+      "package": "nodemailer",
+      "pinned": "10.6.7",
+      "majors_used_by_sources": [
+        6
+      ]
+    },
+    {
+      "package": "pg-boss",
+      "pinned": "12.42.0",
+      "majors_used_by_sources": [
+        10
+      ]
+    },
+    {
+      "package": "postgres",
+      "pinned": "4.3.0",
+      "majors_used_by_sources": [
+        3
+      ]
+    }
+  ],
+  "evidence": {
+    "npm": {
+      "@anthropic-ai/sdk": {
+        "rule": "latest",
+        "latest": "1.21.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true
+      },
+      "@aws-sdk/client-bedrock-runtime": {
+        "rule": "latest",
+        "latest": "3.1190.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "@aws-sdk/client-s3": {
+        "rule": "latest",
+        "latest": "3.1190.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "@aws-sdk/client-sesv2": {
+        "rule": "latest",
+        "latest": "3.1190.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "@axe-core/playwright": {
+        "rule": "latest",
+        "latest": "4.14.1",
+        "licence": "MPL-2.0",
+        "licence_ok": false,
+        "engines_node": ">=22.12.0"
+      },
+      "@dnd-kit/core": {
+        "rule": "latest",
+        "latest": "6.3.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@dnd-kit/sortable": {
+        "rule": "latest",
+        "latest": "10.0.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@electric-sql/pglite": {
+        "rule": "latest",
+        "latest": "0.6.3",
+        "licence": "Apache-2.0",
+        "licence_ok": true
+      },
+      "@electron/fuses": {
+        "rule": "latest",
+        "latest": "2.1.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22.12.0"
+      },
+      "@eslint/js": {
+        "rule": "latest",
+        "latest": "10.0.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^20.19.0 || ^22.13.0 || >=24"
+      },
+      "@hookform/resolvers": {
+        "rule": "latest",
+        "latest": "7.0.18",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@notionhq/client": {
+        "rule": "latest",
+        "latest": "5.35.2",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22"
+      },
+      "@opentelemetry/api": {
+        "rule": "latest",
+        "latest": "1.10.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=8.0.0"
+      },
+      "@pdf-lib/fontkit": {
+        "rule": "latest",
+        "latest": "1.1.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@phosphor-icons/react": {
+        "rule": "latest",
+        "latest": "2.1.10",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=10"
+      },
+      "@playwright/test": {
+        "rule": "latest",
+        "latest": "1.66.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20"
+      },
+      "@radix-ui/react-label": {
+        "rule": "latest",
+        "latest": "2.1.20",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@radix-ui/react-slot": {
+        "rule": "latest",
+        "latest": "1.5.3",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@radix-ui/react-tabs": {
+        "rule": "latest",
+        "latest": "1.2.4",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@resvg/resvg-wasm": {
+        "rule": "latest",
+        "latest": "2.6.2",
+        "licence": "MPL-2.0",
+        "licence_ok": false,
+        "engines_node": ">= 10"
+      },
+      "@sentry/nextjs": {
+        "rule": "latest",
+        "latest": "11.27.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0"
+      },
+      "@simplewebauthn/server": {
+        "rule": "latest",
+        "latest": "14.2.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22.0.0"
+      },
+      "@tanstack/react-query": {
+        "rule": "latest",
+        "latest": "5.108.7",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@tanstack/react-table": {
+        "rule": "latest",
+        "latest": "9.3.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20"
+      },
+      "@testing-library/dom": {
+        "rule": "latest",
+        "latest": "10.4.2",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "@testing-library/react": {
+        "rule": "latest",
+        "latest": "16.3.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "@trpc/server": {
+        "rule": "latest",
+        "latest": "11.36.15",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@types/node": {
+        "rule": "highest stable inside 22.x",
+        "latest": "26.6.12",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@types/react": {
+        "rule": "highest stable inside 19.x",
+        "latest": "19.3.4",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@types/react-dom": {
+        "rule": "highest stable inside 19.x",
+        "latest": "19.3.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "archiver": {
+        "rule": "latest",
+        "latest": "8.0.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "astro": {
+        "rule": "latest",
+        "latest": "7.5.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22.23.4"
+      },
+      "bullmq": {
+        "rule": "latest",
+        "latest": "6.7.14",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=14.18.0"
+      },
+      "cheerio": {
+        "rule": "latest",
+        "latest": "1.2.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20.18.1"
+      },
+      "class-variance-authority": {
+        "rule": "latest",
+        "latest": "0.7.1",
+        "licence": "Apache-2.0",
+        "licence_ok": true
+      },
+      "clsx": {
+        "rule": "latest",
+        "latest": "2.1.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=6"
+      },
+      "cmdk": {
+        "rule": "latest",
+        "latest": "1.1.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "cors": {
+        "rule": "latest",
+        "latest": "2.8.6",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 0.10"
+      },
+      "csv-parse": {
+        "rule": "latest",
+        "latest": "7.0.3",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "date-fns": {
+        "rule": "latest",
+        "latest": "4.4.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "dompurify": {
+        "rule": "latest",
+        "latest": "3.5.1",
+        "licence": "(MPL-2.0 OR Apache-2.0)",
+        "licence_ok": true
+      },
+      "drizzle-kit": {
+        "rule": "latest",
+        "latest": "0.31.11",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "drizzle-orm": {
+        "rule": "latest",
+        "latest": "0.45.4",
+        "licence": "Apache-2.0",
+        "licence_ok": true
+      },
+      "electron": {
+        "rule": "latest",
+        "latest": "45.7.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 22.12.0"
+      },
+      "electron-builder": {
+        "rule": "latest",
+        "latest": "26.18.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=14.0.0"
+      },
+      "eslint": {
+        "rule": "latest",
+        "latest": "10.17.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^20.19.0 || ^22.13.0 || >=24"
+      },
+      "eslint-plugin-boundaries": {
+        "rule": "latest",
+        "latest": "7.4.5",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18.18"
+      },
+      "exceljs": {
+        "rule": "latest",
+        "latest": "4.4.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=8.3.0"
+      },
+      "express": {
+        "rule": "latest",
+        "latest": "5.3.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 18"
+      },
+      "fast-check": {
+        "rule": "latest",
+        "latest": "4.11.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=12.17.0"
+      },
+      "fastify": {
+        "rule": "latest",
+        "latest": "5.12.9",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "fflate": {
+        "rule": "latest",
+        "latest": "0.8.4",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "firebase-admin": {
+        "rule": "highest stable inside 13.x",
+        "latest": "14.6.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "framer-motion": {
+        "rule": "latest",
+        "latest": "15.0.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "gray-matter": {
+        "rule": "latest",
+        "latest": "4.0.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=6.0"
+      },
+      "gsap": {
+        "rule": "latest",
+        "latest": "3.15.1",
+        "licence": "Standard 'no charge' license: https://gsap.com/standard-license.",
+        "licence_ok": false
+      },
+      "helmet": {
+        "rule": "latest",
+        "latest": "9.0.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22.0.0"
+      },
+      "ical.js": {
+        "rule": "latest",
+        "latest": "2.2.1",
+        "licence": "MPL-2.0",
+        "licence_ok": false
+      },
+      "iconv-lite": {
+        "rule": "latest",
+        "latest": "0.7.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=0.10.0"
+      },
+      "input-otp": {
+        "rule": "latest",
+        "latest": "1.5.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "ioredis": {
+        "rule": "latest",
+        "latest": "6.2.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "jsdom": {
+        "rule": "latest",
+        "latest": "31.3.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+      },
+      "lenis": {
+        "rule": "latest",
+        "latest": "1.3.30",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "libphonenumber-js": {
+        "rule": "latest",
+        "latest": "1.13.18",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "linkedom": {
+        "rule": "latest",
+        "latest": "0.18.15",
+        "licence": "ISC",
+        "licence_ok": true,
+        "engines_node": ">=16"
+      },
+      "lucide-react": {
+        "rule": "latest",
+        "latest": "1.91.0",
+        "licence": "ISC",
+        "licence_ok": true
+      },
+      "marked": {
+        "rule": "latest",
+        "latest": "18.4.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 20"
+      },
+      "motion": {
+        "rule": "latest",
+        "latest": "15.0.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "next": {
+        "rule": "highest stable inside 15.5.x",
+        "latest": "16.5.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^18.18.0 || ^19.8.0 || >= 20.0.0"
+      },
+      "node-html-parser": {
+        "rule": "latest",
+        "latest": "9.0.22",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "node-pty": {
+        "rule": "latest",
+        "latest": "1.1.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "nodemailer": {
+        "rule": "latest",
+        "latest": "10.6.7",
+        "licence": "MIT-0",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "otplib": {
+        "rule": "latest",
+        "latest": "13.6.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "papaparse": {
+        "rule": "latest",
+        "latest": "5.7.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "parse5": {
+        "rule": "latest",
+        "latest": "8.1.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "pdf-lib": {
+        "rule": "exact version cited by a source",
+        "latest": "1.17.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "pg": {
+        "rule": "latest",
+        "latest": "8.23.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 16.0.0"
+      },
+      "pg-boss": {
+        "rule": "latest",
+        "latest": "12.42.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=22.12.0"
+      },
+      "playwright": {
+        "rule": "latest",
+        "latest": "1.66.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20"
+      },
+      "playwright-core": {
+        "rule": "latest",
+        "latest": "1.66.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20"
+      },
+      "png-to-ico": {
+        "rule": "latest",
+        "latest": "3.0.2",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20"
+      },
+      "pnpm": {
+        "rule": "latest",
+        "latest": "12.29.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "postcss": {
+        "rule": "latest",
+        "latest": "8.5.35",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^10 || ^12 || >=14"
+      },
+      "postgres": {
+        "rule": "latest",
+        "latest": "4.3.0",
+        "licence": "Unlicense",
+        "licence_ok": false,
+        "engines_node": ">=18"
+      },
+      "pptxgenjs": {
+        "rule": "latest",
+        "latest": "4.0.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "prisma": {
+        "rule": "highest stable inside 7.x",
+        "latest": "8.0.0-rc.43",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": "^20.19 || ^22.12 || >=24.0"
+      },
+      "promptfoo": {
+        "rule": "latest",
+        "latest": "0.128.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^22.22.2 || ^24.15.0 || >=26"
+      },
+      "psl": {
+        "rule": "latest",
+        "latest": "1.15.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "qrcode": {
+        "rule": "latest",
+        "latest": "1.5.4",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=10.13.0"
+      },
+      "radix-ui": {
+        "rule": "latest",
+        "latest": "1.8.4",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "react": {
+        "rule": "highest stable inside 19.x",
+        "latest": "19.3.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=0.10.0"
+      },
+      "react-day-picker": {
+        "rule": "latest",
+        "latest": "10.0.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "react-hook-form": {
+        "rule": "latest",
+        "latest": "7.93.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18.0.0"
+      },
+      "react-router-dom": {
+        "rule": "latest",
+        "latest": "7.18.7",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=20.0.0"
+      },
+      "recharts": {
+        "rule": "latest",
+        "latest": "3.11.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18"
+      },
+      "redis": {
+        "rule": "latest",
+        "latest": "6.4.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">= 20.0.0"
+      },
+      "remark": {
+        "rule": "latest",
+        "latest": "15.0.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "sharp": {
+        "rule": "latest",
+        "latest": "0.35.6",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=20.9.0"
+      },
+      "sonner": {
+        "rule": "latest",
+        "latest": "2.0.8",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "stripe": {
+        "rule": "highest stable inside 17.x",
+        "latest": "23.3.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=12.*"
+      },
+      "supertest": {
+        "rule": "latest",
+        "latest": "7.3.2",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=14.18.0"
+      },
+      "tailwind-merge": {
+        "rule": "latest",
+        "latest": "3.7.3",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "tailwindcss": {
+        "rule": "highest stable inside 4.x",
+        "latest": "4.3.5",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "thumbhash": {
+        "rule": "latest",
+        "latest": "0.1.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "tsx": {
+        "rule": "latest",
+        "latest": "4.23.16",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=18.0.0"
+      },
+      "typescript": {
+        "rule": "highest stable inside 5.x",
+        "latest": "7.0.2",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=14.17"
+      },
+      "typescript-eslint": {
+        "rule": "latest",
+        "latest": "8.76.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^18.18.0 || ^20.9.0 || >=21.1.0"
+      },
+      "ulid": {
+        "rule": "latest",
+        "latest": "3.0.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "vaul": {
+        "rule": "latest",
+        "latest": "1.1.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "vite": {
+        "rule": "latest",
+        "latest": "8.4.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^20.19.0 || >=22.12.0"
+      },
+      "vitest": {
+        "rule": "latest",
+        "latest": "5.1.2",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+      },
+      "vitest-axe": {
+        "rule": "latest",
+        "latest": "0.1.0",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "wrangler": {
+        "rule": "latest",
+        "latest": "4.173.1",
+        "licence": "MIT OR Apache-2.0",
+        "licence_ok": true,
+        "engines_node": ">=22.19.0"
+      },
+      "zod": {
+        "rule": "highest stable inside 4.x",
+        "latest": "4.6.7",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "zustand": {
+        "rule": "latest",
+        "latest": "5.1.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "engines_node": ">=12.20.0"
+      },
+      "react-dom": {
+        "rule": "same version as react",
+        "latest": "19.3.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@tailwindcss/postcss": {
+        "rule": "same version as tailwindcss",
+        "latest": "4.3.5",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@vitest/coverage-v8": {
+        "rule": "same version as vitest",
+        "latest": "5.1.2",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "react-is": {
+        "rule": "same version as react",
+        "latest": "19.3.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "@prisma/client": {
+        "rule": "same version as prisma",
+        "latest": "7.10.1",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "engines_node": "^20.19 || ^22.12 || >=24.0"
+      },
+      "@prisma/adapter-pg": {
+        "rule": "same version as prisma",
+        "latest": "7.10.1",
+        "licence": "Apache-2.0",
+        "licence_ok": true
+      },
+      "@simplewebauthn/browser": {
+        "rule": "same version as @simplewebauthn/server",
+        "latest": "14.2.0",
+        "licence": "MIT",
+        "licence_ok": true
+      }
+    },
+    "pip": {
+      "alembic": {
+        "rule": "highest final release",
+        "latest": "1.20.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "anthropic": {
+        "rule": "highest final release",
+        "latest": "2.21.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "apscheduler": {
+        "rule": "highest final release inside 3.x",
+        "latest": "3.11.3",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.8"
+      },
+      "beautifulsoup4": {
+        "rule": "highest final release",
+        "latest": "4.15.0",
+        "licence": "MIT License",
+        "licence_ok": true,
+        "requires_python": ">=3.7.0"
+      },
+      "boto3": {
+        "rule": "highest final release",
+        "latest": "1.45.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "brotli": {
+        "rule": "highest final release",
+        "latest": "1.2.1",
+        "licence": "MIT",
+        "licence_ok": true
+      },
+      "cryptography": {
+        "rule": "highest final release",
+        "latest": "51.0.1",
+        "licence": "Apache-2.0 OR BSD-3-Clause",
+        "licence_ok": true,
+        "requires_python": "!=3.9.0,!=3.9.1,>=3.9"
+      },
+      "fastapi": {
+        "rule": "highest final release",
+        "latest": "0.168.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.11"
+      },
+      "feedparser": {
+        "rule": "highest final release",
+        "latest": "6.0.14",
+        "licence": "BSD-2-Clause",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "flask": {
+        "rule": "highest final release",
+        "latest": "3.1.3",
+        "licence": "BSD-3-Clause",
+        "licence_ok": true,
+        "requires_python": ">=3.9"
+      },
+      "fonttools": {
+        "rule": "highest final release",
+        "latest": "4.69.1",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.11"
+      },
+      "google-api-python-client": {
+        "rule": "highest final release",
+        "latest": "2.204.1",
+        "licence": "Apache 2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "google-auth": {
+        "rule": "highest final release",
+        "latest": "2.63.6",
+        "licence": "Apache 2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "gspread": {
+        "rule": "exact version cited by a source",
+        "latest": "6.2.1",
+        "licence": "MIT License",
+        "licence_ok": true,
+        "requires_python": ">=3.8"
+      },
+      "httpx": {
+        "rule": "highest final release",
+        "latest": "0.29.0",
+        "licence": "BSD-3-Clause",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "playwright": {
+        "rule": "exact version cited by a source",
+        "latest": "1.66.0",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.9"
+      },
+      "psycopg": {
+        "rule": "highest final release",
+        "latest": "3.3.10",
+        "licence": "LGPL-3.0-only",
+        "licence_ok": false,
+        "requires_python": ">=3.10"
+      },
+      "pydantic": {
+        "rule": "highest final release",
+        "latest": "2.14.4",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "pytest": {
+        "rule": "highest final release",
+        "latest": "9.2.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "python-telegram-bot": {
+        "rule": "highest final release inside 21.x",
+        "latest": "22.8",
+        "licence": "GNU Lesser General Public License v3 (LGPLv3)",
+        "licence_ok": false,
+        "requires_python": ">=3.9"
+      },
+      "requests": {
+        "rule": "highest final release",
+        "latest": "2.34.2",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "ruff": {
+        "rule": "highest final release",
+        "latest": "0.17.7",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.7"
+      },
+      "sqlalchemy": {
+        "rule": "highest final release inside 2.x",
+        "latest": "2.1.10",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.11"
+      },
+      "starlette": {
+        "rule": "highest final release",
+        "latest": "1.10.0",
+        "licence": "BSD-3-Clause",
+        "licence_ok": true,
+        "requires_python": ">=3.11"
+      },
+      "tzdata": {
+        "rule": "highest final release",
+        "latest": "2026.6",
+        "licence": "Apache-2.0",
+        "licence_ok": true,
+        "requires_python": ">=2"
+      },
+      "urllib3": {
+        "rule": "highest final release",
+        "latest": "2.8.0",
+        "licence": "MIT",
+        "licence_ok": true,
+        "requires_python": ">=3.10"
+      },
+      "uvicorn": {
+        "rule": "highest final release",
+        "latest": "0.57.0",
+        "licence": "BSD-3-Clause",
+        "licence_ok": true,
+        "requires_python": ">=3.11"
+      },
+      "psycopg-binary": {
+        "rule": "same version as psycopg",
+        "latest": "3.3.10",
+        "licence": "LGPL-3.0-only",
+        "licence_ok": false,
+        "requires_python": ">=3.10"
+      }
+    },
+    "pub": {
+      "flutter_riverpod": {
+        "rule": "highest stable, not retracted",
+        "latest": "3.5.0",
+        "licence": "license:mit license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": "^3.12.0",
+          "flutter": ">=3.0.0"
+        }
+      },
+      "flutter_animate": {
+        "rule": "highest stable, not retracted",
+        "latest": "4.5.2",
+        "licence": "license:bsd-3-clause license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=2.17.0 <4.0.0",
+          "flutter": ">=2.0.0"
+        }
+      },
+      "fl_chart": {
+        "rule": "highest stable, not retracted",
+        "latest": "1.3.2",
+        "licence": "license:mit license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=3.6.2 <4.0.0",
+          "flutter": ">=3.27.4"
+        }
+      },
+      "connectivity_plus": {
+        "rule": "highest stable, not retracted",
+        "latest": "7.3.2",
+        "licence": "license:bsd-3-clause license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=3.2.0 <4.0.0",
+          "flutter": ">=3.7.0"
+        }
+      },
+      "drift": {
+        "rule": "highest stable, not retracted",
+        "latest": "2.36.0",
+        "licence": "license:mit license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=3.10.0 <4.0.0"
+        }
+      },
+      "dio": {
+        "rule": "highest stable, not retracted",
+        "latest": "5.11.1",
+        "licence": "license:mit license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=2.18.0 <4.0.0"
+        }
+      },
+      "flutter_secure_storage": {
+        "rule": "highest stable, not retracted",
+        "latest": "11.2.0",
+        "licence": "license:bsd-3-clause license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=3.8.0 <4.0.0",
+          "flutter": ">=3.19.0"
+        }
+      },
+      "google_fonts": {
+        "rule": "highest stable, not retracted",
+        "latest": "9.0.0",
+        "licence": "license:bsd-3-clause license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": "^3.13.0",
+          "flutter": ">=3.47.0"
+        }
+      },
+      "go_router": {
+        "rule": "highest stable, not retracted",
+        "latest": "18.2.1",
+        "licence": null,
+        "licence_ok": false,
+        "sdk": {
+          "sdk": "^3.12.0",
+          "flutter": ">=3.44.0"
+        }
+      },
+      "phosphor_flutter": {
+        "rule": "highest stable, not retracted",
+        "latest": "2.1.0",
+        "licence": "license:mit license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": ">=2.12.0 <4.0.0",
+          "flutter": ">=1.17.0"
+        }
+      },
+      "shared_preferences": {
+        "rule": "highest stable, not retracted",
+        "latest": "2.5.6",
+        "licence": "license:bsd-3-clause license:fsf-libre license:osi-approved",
+        "licence_ok": true,
+        "sdk": {
+          "sdk": "^3.11.0",
+          "flutter": ">=3.41.0"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,397 @@
+{
+  "$comment": "FND-Exxx catalogue (contract v1). `cause` and `fix` are single lines with {param} placeholders; the CLI prints `<code> <cause>` then `Fix: <fix>`. `exit` is the default exit code of a command that ends with this error (a check command that only reports findings exits 1). `seed` marks the codes named in FRAMEWORK-SPEC Appendix C.",
+  "version": 1,
+  "errors": {
+    "FND-E001": {
+      "title": "Usage error",
+      "exit": 2,
+      "params": ["detail"],
+      "cause": "Usage error: {detail}.",
+      "fix": "Run `foundry help` or `foundry help <command>` and correct the arguments.",
+      "explain": [
+        "The command line could not be parsed or a required argument is missing.",
+        "Every command accepts --json; the usage text shows the exact flags."
+      ],
+      "seed": true
+    },
+    "FND-E002": {
+      "title": "Unknown command or flag",
+      "exit": 2,
+      "params": ["name"],
+      "cause": "Unknown command or flag: {name}.",
+      "fix": "Run `foundry help` for the full command list; module scripts run through npm, not foundry.",
+      "explain": [
+        "Foundry has no top-level commands beyond the documented table.",
+        "Commands that a module offers are npm scripts wired into the app by `foundry add`."
+      ]
+    },
+    "FND-E010": {
+      "title": "Unknown module or alias",
+      "exit": 2,
+      "params": ["name", "nearest"],
+      "cause": "No module or alias is named {name}.",
+      "fix": "Did you mean: {nearest}? Run `foundry search \"<words>\"` to find a module by intent.",
+      "explain": [
+        "The id is neither a module in registry.json nor an alias in tools/schema/aliases.json.",
+        "Aliases map renamed or cluster-level ids to their current module ids."
+      ],
+      "seed": true
+    },
+    "FND-E011": {
+      "title": "Required id missing or at a different api major",
+      "exit": 3,
+      "params": ["id", "required_by", "wanted_api", "found"],
+      "cause": "{required_by} requires {id}@{wanted_api} but the registry has {found}.",
+      "fix": "Install or upgrade {id} to api {wanted_api}, or use a version of {required_by} that matches the api you have.",
+      "explain": [
+        "A requires entry names a module that is absent or published at another api major.",
+        "Both sides are named so the mismatch can be fixed on whichever side is wrong."
+      ],
+      "seed": true
+    },
+    "FND-E012": {
+      "title": "Capability conflict",
+      "exit": 3,
+      "params": ["capability", "first", "second", "option"],
+      "cause": "{first} and {second} both provide the exclusive capability {capability}.",
+      "fix": "Keep one of them; the template option {option} selects between the providers.",
+      "explain": [
+        "Exclusive capabilities allow exactly one provider per app (session manager, tenant scope, email transport).",
+        "`foundry plan` reports the conflict before anything is copied."
+      ],
+      "seed": true
+    },
+    "FND-E013": {
+      "title": "Unknown template, option or option value",
+      "exit": 2,
+      "params": ["name"],
+      "cause": "Unknown template, option or option value: {name}.",
+      "fix": "Run `foundry plan template:<id>` without options to list the options and values the template declares.",
+      "explain": [
+        "Template options are closed lists declared in template.json.",
+        "A value that is not listed is refused rather than guessed."
+      ]
+    },
+    "FND-E014": {
+      "title": "Option unavailable",
+      "exit": 2,
+      "params": ["option", "unit", "status"],
+      "cause": "Option {option} is hidden because {unit} is {status}, not verified.",
+      "fix": "Pick another value, or wait until {unit} is verified (see `foundry show {unit}`).",
+      "explain": [
+        "Options backed by a unit that is not verified are hidden so a half-built unit never exposes a broken option.",
+        "The same rule filters theme lists."
+      ]
+    },
+    "FND-E015": {
+      "title": "Unknown theme or theme not allowed",
+      "exit": 2,
+      "params": ["theme", "template"],
+      "cause": "Theme {theme} is unknown or not allowed by template {template}.",
+      "fix": "Run `foundry theme list` and pick one of the themes the template allows.",
+      "explain": ["Each template lists the themes it supports; draft themes are hidden by default."]
+    },
+    "FND-E020": {
+      "title": "Lock missing or schema mismatch",
+      "exit": 2,
+      "params": ["detail"],
+      "cause": "foundry.lock.json is missing or invalid: {detail}.",
+      "fix": "Run the command inside a Foundry app, in the directory that holds foundry.lock.json, and never edit the lock by hand.",
+      "explain": [
+        "The lock is the truth about what is installed and is validated against tools/schema/lock.schema.json.",
+        "A lock written by a newer kit than the CLI is refused rather than rewritten."
+      ],
+      "seed": true
+    },
+    "FND-E021": {
+      "title": "Managed file drifted",
+      "exit": 3,
+      "params": ["file", "module"],
+      "cause": "Managed file {file} of {module} differs from the lock.",
+      "fix": "Revert the edit, or run `foundry eject {module}` to make the module owned so it is merged from then on.",
+      "explain": [
+        "Managed modules are replaced on upgrade and are never edited; their files carry an @foundry-managed header.",
+        "Customise through ports and config, or eject the module."
+      ],
+      "seed": true
+    },
+    "FND-E022": {
+      "title": "Module already installed",
+      "exit": 3,
+      "params": ["module", "installed"],
+      "cause": "{module} is already installed at {installed}.",
+      "fix": "Use `foundry upgrade {module}` to change its version.",
+      "explain": ["`add` never reinstalls a module; the lock records the installed version."]
+    },
+    "FND-E023": {
+      "title": "Remove refused",
+      "exit": 3,
+      "params": ["module", "dependents"],
+      "cause": "Cannot remove {module}: it is required by {dependents}.",
+      "fix": "Remove the dependents first, or keep {module} installed.",
+      "explain": [
+        "`remove` refuses while another installed module requires the target.",
+        "Tables, data and migrations are never touched by remove."
+      ]
+    },
+    "FND-E024": {
+      "title": "Path collision",
+      "exit": 3,
+      "params": ["path"],
+      "cause": "{path} already exists and Foundry did not generate it.",
+      "fix": "Move or rename that file; Foundry never overwrites a file it did not write.",
+      "explain": [
+        "Route stubs and scaffold files are written only where nothing else exists.",
+        "The collision is listed instead of overwritten."
+      ]
+    },
+    "FND-E025": {
+      "title": "Script collision",
+      "exit": 3,
+      "params": ["script", "existing"],
+      "cause": "package.json script {script} already exists ({existing}).",
+      "fix": "Rename one of the two scripts; Foundry never overwrites an existing script.",
+      "explain": [
+        "Module scripts are merged key by key into the app's package.json.",
+        "A script of the same name with a different command is a conflict that needs a human decision."
+      ]
+    },
+    "FND-E030": {
+      "title": "Merge conflict",
+      "exit": 3,
+      "params": ["module", "report"],
+      "cause": "Upgrade of {module} has merge conflicts; the tree is unchanged.",
+      "fix": "Resolve the markers listed in {report}, then run `foundry accept {module}`.",
+      "explain": [
+        "A file was edited locally and upstream in overlapping hunks.",
+        "The upgrade stops with exit code 3 and writes UPGRADE-REPORT.md; nothing else is touched."
+      ],
+      "seed": true
+    },
+    "FND-E031": {
+      "title": "Major upgrade needs opt-in",
+      "exit": 3,
+      "params": ["module", "from", "to"],
+      "cause": "{module} {from} to {to} is a new api major and is never applied automatically.",
+      "fix": "Read the MIGRATION block in the CHANGELOG, then rerun with `--major`.",
+      "explain": [
+        "A new api major can break callers, so it is applied only when explicitly requested.",
+        "A release may ship a codemod that runs before the merge."
+      ],
+      "seed": true
+    },
+    "FND-E032": {
+      "title": "Upgrade verification failed",
+      "exit": 1,
+      "params": ["module", "check"],
+      "cause": "Upgrade of {module} failed {check} in the temporary tree; the app is untouched.",
+      "fix": "Inspect the kept temporary tree, fix the cause, then rerun the upgrade.",
+      "explain": [
+        "The upgrade runs the module tests, the app typecheck and `verify --app` in a temporary tree first.",
+        "Only after they pass are files, lock hashes and base copies updated."
+      ]
+    },
+    "FND-E040": {
+      "title": "Required env missing or placeholder",
+      "exit": 1,
+      "params": ["names"],
+      "cause": "Required variables are missing or still placeholders: {names}.",
+      "fix": "Set each listed variable in the environment; `foundry env --prod` prints the doc line for each.",
+      "explain": [
+        "In production a missing value, a CHANGE_ME placeholder, a value on the committed-dev-secret denylist or a short secret refuses to boot.",
+        "Only variable names are ever printed, never values."
+      ],
+      "seed": true
+    },
+    "FND-E041": {
+      "title": "Secret shorter than its minimum",
+      "exit": 1,
+      "params": ["name", "min_length"],
+      "cause": "Secret {name} is shorter than its minimum of {min_length} characters.",
+      "fix": "Generate a longer random value and set it in the environment.",
+      "explain": [
+        "Each secret declares min_length in its module manifest.",
+        "The value itself is never printed."
+      ],
+      "seed": true
+    },
+    "FND-E042": {
+      "title": "Env example out of date",
+      "exit": 1,
+      "params": ["detail"],
+      "cause": ".env.example is out of date: {detail}.",
+      "fix": "Run `foundry wire` to regenerate it; never edit it by hand.",
+      "explain": [
+        ".env.example is generated from every installed module's env entries and carries placeholders only."
+      ]
+    },
+    "FND-E043": {
+      "title": "Development bypass enabled in production",
+      "exit": 1,
+      "params": ["flag"],
+      "cause": "Development bypass {flag} is set while APP_ENV is production.",
+      "fix": "Unset {flag}; development bypasses never run in production.",
+      "explain": [
+        "Dev conveniences live in one module and are gated by assertNotProduction(), which reads APP_ENV and platform signals, never NODE_ENV alone."
+      ]
+    },
+    "FND-E050": {
+      "title": "Verification failed",
+      "exit": 1,
+      "params": ["module", "check"],
+      "cause": "Verification of {module} failed check {check}.",
+      "fix": "Fix the findings printed above, then rerun `foundry verify {module} --strict`.",
+      "explain": [
+        "Each finding carries a rule, file, line and message; the summary names the failing check ids."
+      ],
+      "seed": true
+    },
+    "FND-E051": {
+      "title": "Mutation probe did not break its test",
+      "exit": 1,
+      "params": ["module", "lesson"],
+      "cause": "The probe for {lesson} in {module} did not make its test fail.",
+      "fix": "Strengthen the test so it fails when the guard is removed, or correct the probe.",
+      "explain": [
+        "A security invariant is only proven when removing its guard makes its cited test fail.",
+        "A test that cannot fail is reported as vacuous."
+      ],
+      "seed": true
+    },
+    "FND-E060": {
+      "title": "Postgres sandbox unavailable",
+      "exit": 4,
+      "params": ["detail"],
+      "cause": "The Postgres 16 sandbox could not start: {detail}.",
+      "fix": "Free a port or install the binaries; the module is recorded as verified-partial until the real-Postgres leg runs.",
+      "explain": [
+        "The sandbox starts a throwaway cluster as the postgres user with a unique port and data directory.",
+        "Without it the real-Postgres leg is skipped and never silently passed."
+      ],
+      "seed": true
+    },
+    "FND-E061": {
+      "title": "Browser unavailable",
+      "exit": 4,
+      "params": ["detail"],
+      "cause": "No usable Chrome was found: {detail}.",
+      "fix": "Set FOUNDRY_CHROME to a Chrome binary; browser checks are recorded as skipped until then.",
+      "explain": ["Browser jobs use the system Chrome; Playwright's own browser download is not assumed."]
+    },
+    "FND-E070": {
+      "title": "Pin is not an exact version",
+      "exit": 2,
+      "params": ["package"],
+      "cause": "The pin for {package} is not an exact version.",
+      "fix": "Write one exact version: no caret, tilde, range, tag or empty value.",
+      "explain": ["pins.json holds exactly one exact version per package so installs never move on their own."]
+    },
+    "FND-E071": {
+      "title": "Licence not allowed",
+      "exit": 1,
+      "params": ["package", "license"],
+      "cause": "{package} is licensed {license}, which is not on the allowlist.",
+      "fix": "Choose a package under MIT, Apache-2.0, BSD or ISC (OFL for fonts), or record a waiver with the integrator.",
+      "explain": ["The allowlist is MIT, Apache-2.0, BSD, ISC and OFL for fonts."]
+    },
+    "FND-E072": {
+      "title": "Conflicting versions requested",
+      "exit": 3,
+      "params": ["package", "versions"],
+      "cause": "Different versions of {package} were requested: {versions}.",
+      "fix": "Agree on one version and keep a single PINS-REQUEST for it.",
+      "explain": ["`pins merge` refuses two requests for different versions of one package and names them."]
+    },
+    "FND-E073": {
+      "title": "Package not pinned",
+      "exit": 1,
+      "params": ["package", "module"],
+      "cause": "{module} uses {package}, which is not in pins.json.",
+      "fix": "Write modules/{module}/PINS-REQUEST.json with the exact version and a reason; the integrator runs `foundry pins merge`.",
+      "explain": ["Builders never write pins.json; a missing package is requested and merged centrally."]
+    },
+    "FND-E080": {
+      "title": "Duplicate module id",
+      "exit": 1,
+      "params": ["id", "first", "second"],
+      "cause": "Module id {id} is declared twice ({first} and {second}).",
+      "fix": "Rename one module and add an alias for the old id.",
+      "explain": [
+        "Ids equal directory names and never change; a rename is a new id plus an aliases.json entry."
+      ]
+    },
+    "FND-E081": {
+      "title": "Env variable owned twice",
+      "exit": 1,
+      "params": ["name", "first", "second"],
+      "cause": "Env variable {name} is owned by both {first} and {second}.",
+      "fix": "Keep one owner and turn the other declaration into uses_env.",
+      "explain": ["Each variable has one owning module inside one app composition."]
+    },
+    "FND-E082": {
+      "title": "Table prefix collision",
+      "exit": 1,
+      "params": ["prefix", "first", "second"],
+      "cause": "Table prefix {prefix} is used by both {first} and {second}.",
+      "fix": "Give one module a unique prefix.",
+      "explain": [
+        "Table prefixes are unique per module so drizzle-kit and the migration ledger never collide."
+      ]
+    },
+    "FND-E083": {
+      "title": "Alias collision",
+      "exit": 1,
+      "params": ["alias"],
+      "cause": "Alias {alias} collides with a module id or another alias.",
+      "fix": "Remove or rename the alias in tools/schema/aliases.json.",
+      "explain": ["An alias may equal a module id only when it resolves to exactly that module."]
+    },
+    "FND-E084": {
+      "title": "Generated index is stale",
+      "exit": 1,
+      "params": ["detail"],
+      "cause": "registry.json or CATALOG.md is stale: {detail}.",
+      "fix": "Ask the integrator to run `foundry index`; builders never write generated files.",
+      "explain": ["registry.json, CATALOG.md, catalog/ and advisories/ are generated by one actor."]
+    },
+    "FND-E090": {
+      "title": "Environment problem",
+      "exit": 4,
+      "params": ["detail"],
+      "cause": "Environment problem: {detail}.",
+      "fix": "Check Node, git and free ports, then rerun the command.",
+      "explain": [
+        "Node 22, git and free local ports are the only host requirements; nothing needs the network."
+      ],
+      "seed": true
+    },
+    "FND-E091": {
+      "title": "git not found",
+      "exit": 4,
+      "params": [],
+      "cause": "git is not on the PATH.",
+      "fix": "Install git; without it upgrades write <file>.foundry-new with a unified diff instead of merging.",
+      "explain": ["Three-way merges use `git merge-file`; no other command needs git."]
+    },
+    "FND-E092": {
+      "title": "Node too old",
+      "exit": 4,
+      "params": ["found", "need"],
+      "cause": "Node {found} is too old; Foundry needs {need} or newer.",
+      "fix": "Install Node {need} or newer and rerun the command.",
+      "explain": [
+        "The CLI is a dependency-free Node program and relies on the built-in test runner and fetch."
+      ]
+    },
+    "FND-E093": {
+      "title": "Foundry home not found",
+      "exit": 4,
+      "params": [],
+      "cause": "The Foundry checkout could not be located.",
+      "fix": "Set FOUNDRY_HOME to the Foundry directory, or run the CLI from inside it.",
+      "explain": [
+        "The CLI resolves its home from FOUNDRY_HOME, else from its own file location; a lock never stores an absolute path."
+      ]
+    }
+  }
+}
