@@ -1,0 +1,31 @@
+{
+  "unit": "foundry-cli-core",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && TZ=Asia/Kolkata node --test tools/cli/test && TZ=UTC node --test tools/cli/test",
+  "verify_exit": 0,
+  "summary": "The foundry command core, dependency-free Node 22 ESM: bin/foundry.mjs plus tools/cli/src (23 files, 1813 lines, none over 190). Commands: search (BM25 with synonyms and the no-match protocol, 12 lines), show (80), plan (dry run, 40, writes nothing), brief, build-queue, new-module (stamps a schema-valid skeleton for every kind), index (deterministic registry.json, CATALOG.md, advisories; integrator only), pins add|install|merge (per-module node_modules at exact pins; all-or-nothing merge that refuses ranges, bad or unknown licences and conflicting versions by name), explain, help (exactly the 28 rows of the spec 5.1 table, HELP.txt generated), and dispatch to the apply, lifecycle and verify units by path with FND-E090 naming a missing provider. Errors are FND-Exxx plus one cause and one Fix line on stderr with exit codes 0 to 4; data on stdout; every printed line is control-character escaped. Shared library for tools (parseArgs, makeLog, die, run with argv and no shell, readJson, writeJsonAtomic, loadEnv) and a template tool. 22 invariants, 9 mutation probes (one per security lesson), 118 tests. Status is verified-partial because foundry verify --strict (tools/gates) does not exist yet; the interim acceptance ran instead.",
+  "files_written": 98,
+  "src_lines": 1813,
+  "invariants": 22,
+  "probes": 9,
+  "tests": "118 node:test tests in 13 files, 0 fail; TZ=Asia/Kolkata and TZ=UTC, plain, shuffled (FOUNDRY_TEST_SHUFFLE 1, 2, 3, 4242) and through the root glob form; coverage of tools/cli/src and bin: 98.7% lines, 88.6% branches, 97.7% functions; 9 security probes run by test/probes.test.mjs (each cited test passes before and fails after its mutation); hand-run mutations of 12 non-security invariants and of the entry point's EPIPE handler: all killed after strengthening INV-11 (its first mutation survived)",
+  "gates_available": "foundry verify, tools/gates, tools/gates-runtime and tools/pg-sandbox do not exist, so the interim Tier A acceptance applied. Ran: node --test tools/cli/test under TZ=Asia/Kolkata and TZ=UTC, plain and shuffled; tools/scanners/guard.mjs over tools/cli and bin (exit 0 with the allow entry for PROVENANCE.md, denylist required); eslint through tools/toolchain/run-heavy over tools/cli and bin (exit 0); coverage. tsc does not apply (no TypeScript in the unit).",
+  "deviations": [
+    "pins install and pins merge tests use a loopback HTTP registry run as a child process (test/registry-server.mjs) instead of the file: registry the acceptance line names: npm 10 rejects a file: registry (npm warn invalid config registry: Must be full url with http://) and falls back to the default registry.",
+    "PINS-REQUEST.json holds an array of requests (one module can need several packages); the brief's {name, version, reason} is each element and a single object is still read.",
+    "search decides 'no module fits' when there is no result, or when a query of at most three groups contains a word the corpus has never seen; the spec gives no threshold (src/search.mjs, test/find.test.mjs).",
+    "build-queue lists units that are not yet verified and whose depends_on are all verified (the brief's wording read as excluding finished units, as tools/build_status.py --ready does).",
+    "brief reads the source repositories from FOUNDRY_SURVEY_ROOT (default two levels above the checkout), a variable added so tests can use a fixture.",
+    "foundry theme list|check|derive (spec 5.1 prose, not a table row) is not dispatched: help lists only the table.",
+    "The receipt .verify/<id>.json fields (status, content_hash), the advisories array shape and the tools/catalog/generate.mjs hook arguments are this unit's reading of spec 10 and 11 and are documented in tools/cli/README.md.",
+    "Defence in depth is tested at the first guard: new-module's id check is asserted to refuse with a usage error before the later manifest-schema guard, so the probe on the id pattern is meaningful."
+  ],
+  "open_issues": [
+    "Run node bin/foundry.mjs verify foundry-cli-core --strict once tools/gates exists; this unit stays verified-partial until then.",
+    "The command providers (tools/apply/src/*, tools/lifecycle/src/*, tools/gates/verify.mjs) are dispatched by path and export contract (run(ctx), optional spec) from the other units; none existed to test against, only a stub in test/help.test.mjs.",
+    "The units producing .verify receipts, the catalog generator and the lifecycle advisories reader should confirm the shapes in tools/cli/README.md.",
+    "Scanning tools/cli as a plain tree reports one brand finding in PROVENANCE.md by design; an app-side copy set excludes that file, and tools/scanners/guard.config.json-style allow entry covers the tree scan.",
+    "The brief's survey root default (two levels above the checkout) assumes the sibling-directory layout of the build host."
+  ],
+  "pins_requests": []
+}

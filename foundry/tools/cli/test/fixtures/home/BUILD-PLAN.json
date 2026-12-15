@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "title": "Unit u-core",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-core.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "modules/u-core/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test modules/u-core/test passes"
+      ],
+      "notes": [],
+      "id": "u-core",
+      "dest": "modules/u-core",
+      "wave": 0,
+      "depends_on": []
+    },
+    {
+      "title": "Unit u-db",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-db.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "modules/u-db/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test modules/u-db/test passes"
+      ],
+      "notes": [],
+      "id": "u-db",
+      "dest": "modules/u-db",
+      "wave": 1,
+      "depends_on": [
+        "u-core"
+      ]
+    },
+    {
+      "title": "Unit u-auth",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-auth.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [
+        {
+          "repo": "Sample-Repo",
+          "role": "primary",
+          "take": "the sampler",
+          "paths": [
+            "src/a.txt",
+            "docs",
+            "src/*.js",
+            "missing.txt",
+            "../escape.txt",
+            "src/a.txt(sym)"
+          ]
+        }
+      ],
+      "deliverables": [
+        "modules/u-auth/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test modules/u-auth/test passes"
+      ],
+      "notes": [],
+      "id": "u-auth",
+      "dest": "modules/u-auth",
+      "wave": 2,
+      "depends_on": [
+        "u-core",
+        "u-db"
+      ],
+      "absorbs": [
+        "cand-a",
+        "cand-missing"
+      ]
+    },
+    {
+      "title": "Unit u-ui",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-ui.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "modules/u-ui/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test modules/u-ui/test passes"
+      ],
+      "notes": [],
+      "id": "u-ui",
+      "dest": "modules/u-ui",
+      "wave": 3,
+      "depends_on": [
+        "u-auth"
+      ]
+    },
+    {
+      "title": "Unit u-failed",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-failed.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "tools/u-failed/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test tools/u-failed/test passes"
+      ],
+      "notes": [],
+      "id": "u-failed",
+      "dest": "tools/u-failed",
+      "wave": 2,
+      "depends_on": [
+        "u-core"
+      ]
+    },
+    {
+      "title": "Unit u-docs",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-docs.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "tools/u-docs/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test tools/u-docs/test passes"
+      ],
+      "notes": [],
+      "id": "u-docs",
+      "dest": "tools/u-docs",
+      "wave": 3,
+      "depends_on": [
+        "u-core",
+        "u-failed"
+      ]
+    },
+    {
+      "title": "Unit u-bad",
+      "layer": "platform",
+      "track": "node",
+      "tier": "B",
+      "priority": "P1",
+      "effort": "M",
+      "summary": "Fixture unit u-bad.",
+      "cut": "core",
+      "kind": "lib",
+      "weight": 1,
+      "size_budget": {
+        "src_lines": 600
+      },
+      "sources": [],
+      "deliverables": [
+        "tools/u-bad/src/index.ts"
+      ],
+      "acceptance": [
+        "node --test tools/u-bad/test passes"
+      ],
+      "notes": [],
+      "id": "u-bad",
+      "dest": "tools/u-bad",
+      "wave": 2,
+      "depends_on": [
+        "u-core"
+      ]
+    }
+  ]
+}

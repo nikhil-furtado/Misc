@@ -1,0 +1,3 @@
+# Provenance: core-errors
+
+Fixture.

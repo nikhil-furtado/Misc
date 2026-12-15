@@ -1,0 +1,32 @@
+{
+  "unit": "toolchain-root",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && npm run typecheck && node tools/toolchain/check-pins.mjs && TZ=Asia/Kolkata node --test \"tools/toolchain/test/*.test.mjs\" && TZ=UTC python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q && ruff check . && npx tsc -p tools/toolchain/spike --noEmit && TZ=UTC npx vitest run --root tools/toolchain/spike",
+  "verify_exit": 0,
+  "summary": "Root toolchain: package.json with exact pins mirrored from pins.json (npm; postcss override), tsconfig.base.json (strict, noUncheckedIndexedAccess, Bundler resolution), vitest.config.ts (JSX, tsconfig paths, seeded shuffle), typed flat eslint.config.mjs (floating and misused promises, Math.random restricted in five spellings), pyproject.toml, root conftest.py (modules/py-* on sys.path, PEP 420 foundry_kit), .gitignore, .nvmrc, .editorconfig; run-heavy (flock governor, three slots, Chrome and Postgres take two, queue lock against two-slot deadlock, --status, --wait, pinned node_modules/.bin first on PATH); check-pins.mjs; the foundry_netguard pytest plugin (four-layer network guard, forced test environment, fakes registry) and the foundry_dualdb db_backend fixture; spike/ (tsc, Vitest and next build) and spike_py/; TOOLCHAIN.md inventory; AGENT.md, PROVENANCE.md, CHANGELOG.md, lessons.json. All four acceptance items demonstrated: acceptance 1 (npm ci in a scratch copy of the root manifest with install scripts, tsc, vitest in shuffled order under TZ=Asia/Kolkata and UTC, next build leaving the spike tsconfig untouched); acceptance 2 (pytest 7 passed, ruff clean); acceptance 3 (six jobs on the real /tmp lock files peaked at 3, and INV-10/11 in isolated lock directories); acceptance 4 (check-pins no drift, npm ls clean apart from two extraneous optional wasm packages of Next). Not verified: the foundry verify gate (tools/gates is not installed in this checkout), pg-sandbox (absent; the Postgres leg was exercised by hand against a throwaway Postgres 16.15 cluster, 72 passed with 0 skipped), the pinned Playwright browser (cached revision does not match the pin), Docker, Flutter.",
+  "files_written": 62,
+  "src_lines": 1436,
+  "tests": "Node: 63 tests, 63 pass (run-heavy 13, lint 6, config 9, spike 7, inventory 6, probes 22) under TZ=Asia/Kolkata; spike Vitest 5 tests in 3 files pass under Asia/Kolkata and UTC with FOUNDRY_TEST_SHUFFLE=7; Python system interpreter 67 passed 5 skipped (httpx and postgres legs), pinned venv 69 passed 3 skipped, real Postgres 16 leg 72 passed 0 skipped, identical under TZ=Asia/Kolkata and UTC; ruff check . clean; tsc strict clean for the root project and the spike.",
+  "invariants": 20,
+  "probes": 20,
+  "gates_available": "Ran: interim acceptance per spec 11.2 (strict tsc --noEmit on the root project and the spike, own tests green under TZ=Asia/Kolkata and TZ=UTC, shuffled Vitest order, mutation probes, check-pins), and the guard scanners (node tools/scanners/bin/guard.mjs --copy-set --build-denylist --require-denylist on tools/toolchain: 0 errors; root config files scanned as a tree: 0 errors). Not available: bin/foundry.mjs verify (FND-E090, tools/gates/verify.mjs is not installed), tools/gates, tools/pg-sandbox.",
+  "deviations": [
+    "No monorepo templates or templates/vite-react-ts ship here; policy and a pnpm workspace snippet are in TOOLCHAIN.md",
+    "prettier, react-hooks ESLint plugin, Vite React plugin and globals are not pinned, so not used and no PINS-REQUEST filed; NODE_GLOBALS are listed inline",
+    "Playwright browsers: /opt/pw-browsers exists but holds the revision of Playwright 1.63, not the pinned 1.66; recorded as absent for the pin",
+    "run-heavy adds a fourth gate lock file, --slots/--chrome/--postgres/--wait/--status, exit codes 64 and 75, FOUNDRY_HEAVY_DIR and a FOUNDRY_HEAVY_PAUSE test hook, and prepends node_modules/.bin to PATH",
+    "package.json overrides postcss to the pinned version (Next nests 8.4.31); the root .gitignore anchors /catalog/ because the bootstrap line also hid tools/catalog",
+    "INV-16 and INV-17 probes live in test/probes.test.mjs because a lessons.json probe path cannot leave the unit folder; the Math.random and promise rule sets live in tools/toolchain/eslint-rules.mjs so their probes can",
+    "ruff and eslint skip the six orchestrator Python scripts in tools/ and tools/workflows/ (not owned by this unit)",
+    "no module.json (kind tool); FOUNDRY_PG_URL and FOUNDRY_REQUIRE_PG names chosen here"
+  ],
+  "open_issues": [
+    "npm run lint (eslint .) currently fails on files of other units added after this config was written: tools/cli (units.mjs unused assignment, no-regex-spaces in four tests) and tools/scanners (lib.mjs irregular whitespace, two unused variables in tests). 11 errors in total, none in this unit; those units' owners should fix them or ask for a rule change",
+    "foundry verify toolchain-root --strict cannot run: tools/gates/verify.mjs is not installed, so the status is verified-partial at most",
+    "The throwaway Postgres cluster must be created with initdb -E UTF8 --locale=C.UTF-8 (an SQL_ASCII cluster is refused by db_backend with a clear message); pg-sandbox should do that",
+    "The skip message of the Postgres leg names tools/pg-sandbox/with-pg.mjs, which does not exist until that unit is built",
+    "httpx and psycopg are not installed system-wide, so the httpx and Postgres legs only run in a venv built from node tools/toolchain/check-pins.mjs --pip; system pytest and ruff are older than the pins",
+    "npm ls reports two extraneous optional wasm packages of Next (@emnapi/runtime, @img/sharp-wasm32); check-pins treats them as notes, not drift"
+  ],
+  "pins_requests": []
+}

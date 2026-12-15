@@ -1,0 +1,35 @@
+# Root Python configuration: pytest and ruff for Foundry itself and for the py-* modules.
+# No version appears here: pytest, ruff, psycopg and the rest are pinned in pins.json (the "pip" map) only.
+# Set up a venv from the pins with:  node tools/toolchain/check-pins.mjs --pip > requirements.txt
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+# the orchestrator's own scripts under tools/ are build scaffolding, not kit code (named one by one: ruff globs cross folders)
+extend-exclude = [
+  "docs",
+  ".next",
+  "tools/aggregate_survey.py",
+  "tools/build_status.py",
+  "tools/check_build_plan.py",
+  "tools/derive_build_plan.py",
+  "tools/render_spec_tables.py",
+  "tools/unit_brief.py",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test/**" = ["S101", "S105", "S106", "S108", "S310", "S311", "S603", "S608"]
+"**/tests/**" = ["S101", "S105", "S106", "S108", "S310", "S311", "S603", "S608"]
+"**/spike_py/**" = ["S101", "S105", "S106", "S310", "S603", "S608"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools/toolchain/py/tests", "tools/toolchain/spike_py", "modules"]
+python_files = ["test_*.py"]
+# importlib mode: two modules may each have test/test_models.py; the default mode refuses the second one.
+addopts = ["--import-mode=importlib", "-ra"]
+norecursedirs = ["node_modules", ".next", ".venv", "fixtures", "dist", "coverage"]
+filterwarnings = ["error"]
+markers = ["allow_network(reason): this test may use the real network; the reason is required"]

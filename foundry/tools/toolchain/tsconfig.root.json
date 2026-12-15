@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./spike/src/*"]
+    }
+  },
+  "include": [
+    "../../vitest.config.ts",
+    "../../modules/*/*.ts",
+    "../../modules/*/*.tsx",
+    "../../modules/*/src/**/*.ts",
+    "../../modules/*/src/**/*.tsx",
+    "../../modules/*/test/**/*.ts",
+    "../../modules/*/test/**/*.tsx",
+    "spike/src",
+    "spike/vitest.config.ts",
+    "test/fixtures/lint/*.ts"
+  ],
+  "exclude": ["../../modules/*/node_modules", "spike/node_modules"]
+}

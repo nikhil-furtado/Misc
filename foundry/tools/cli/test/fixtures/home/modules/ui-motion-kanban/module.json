@@ -1,0 +1,44 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "ui-motion-kanban",
+  "title": "Kanban",
+  "summary": "Drag and drop boards with keyboard moves.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "ui",
+  "kind": "ui",
+  "track": "ts-next",
+  "tier": "B",
+  "cut": "stretch",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "ui.kanban"
+    ],
+    "keywords": [
+      "kanban",
+      "board",
+      "drag and drop"
+    ],
+    "when_to_use": "Work moves through columns.",
+    "not_for": []
+  },
+  "provides": [
+    "ui.kanban"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "allow": [
+    { "rule": "brand.*", "path": "PROVENANCE.md", "reason": "Provenance names the sources by design and is never copied into an app." }
+  ],
+  "rules": [],
+  "packs": []
+}

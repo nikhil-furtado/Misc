@@ -1,0 +1,126 @@
+{
+ "$comment": "Copy-set hygiene rules (C13). The to-do and fix-me markers are written with a character class so this file does not match its own rule.",
+ "buildDirsAnywhere": [
+  "dist",
+  ".next",
+  ".nuxt",
+  ".output",
+  ".cache"
+ ],
+ "buildDirsTop": [
+  "build",
+  "out"
+ ],
+ "rules": [
+  {
+   "id": "copyset.manifest-invalid",
+   "severity": "error",
+   "message": "The module manifest is unreadable or its files.exclude is unsafe.",
+   "hint": "Fix module.json; files.exclude must be a list of globs that never cover the whole tree.",
+   "selfTest": {
+    "flag": [
+     [
+      "x"
+     ]
+    ],
+    "clean": [
+     [
+      "x"
+     ]
+    ],
+    "external": true
+   }
+  },
+  {
+   "id": "copyset.provenance-not-excluded",
+   "severity": "error",
+   "message": "The manifest does not exclude PROVENANCE.md from the copy set.",
+   "hint": "Add PROVENANCE.md to files.exclude so provenance never ships into an app.",
+   "selfTest": {
+    "flag": [
+     [
+      "x"
+     ]
+    ],
+    "clean": [
+     [
+      "x"
+     ]
+    ],
+    "external": true
+   }
+  },
+  {
+   "id": "hygiene.build-output",
+   "severity": "error",
+   "message": "Committed build output is in the copy set.",
+   "hint": "Delete the output directory and add it to the ignore rules; build output is never copied.",
+   "selfTest": {
+    "file": "dist/index.js",
+    "flag": [
+     [
+      ""
+     ]
+    ],
+    "clean": [
+     [
+      ""
+     ]
+    ],
+    "cleanFile": "src/index.js"
+   }
+  },
+  {
+   "id": "hygiene.todo-no-issue",
+   "severity": "error",
+   "message": "A marker comment has no issue id.",
+   "hint": "Write the marker with an issue id, for example the marker followed by (ABC-123), or remove it.",
+   "regex": "\\b(?:TO[D]O|FIX[M]E)\\b(?![\\s:(\\[]*(?:#\\d+|[A-Za-z][A-Za-z0-9]*-\\d+))",
+   "skipLock": true,
+   "selfTest": {
+    "flag": [
+     [
+      "// TO",
+      "DO: fix this later"
+     ]
+    ],
+    "clean": [
+     [
+      "// TO",
+      "DO(ABC-123): later"
+     ],
+     [
+      "// FIX",
+      "ME #42 later"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hygiene.console-output",
+   "severity": "error",
+   "message": "Console output is in library code.",
+   "hint": "Use the structured logger from the observability module; libraries never print.",
+   "regex": "\\bconsole\\.(?:log|debug|info|warn|error|trace)\\s*\\(",
+   "files": [
+    "src/**",
+    "routes/**"
+   ],
+   "skipTests": true,
+   "selfTest": {
+    "file": "src/lib/x.ts",
+    "flag": [
+     [
+      "console.",
+      "log(1);"
+     ]
+    ],
+    "clean": [
+     [
+      "logger.info(1);"
+     ]
+    ]
+   }
+  }
+ ]
+}

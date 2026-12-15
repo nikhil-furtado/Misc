@@ -1,0 +1,42 @@
+foundry: dependency-free CLI for the Foundry application framework (Node 22, no network)
+usage: node "$FOUNDRY_HOME/bin/foundry.mjs" <command> [args] [--json]
+
+Find:
+  search          Find a module or template by intent (12 lines at most)
+  show            One module: facts, closure, env, ports, AGENT.md header (80 lines at most)
+  plan            Dry run of a composition: modules, env, tables, conflicts; writes nothing
+
+Apps:
+  new             Scaffold an app from a template
+  add             Copy modules and their closure into the app
+  remove          Remove a module the app no longer needs
+  wire            Regenerate (or verify) the five generated files
+  env             Check .env.example, or list what production still needs
+  tokens          Build design tokens for css, tailwind, dart or json
+
+Lifecycle:
+  status          Per module: current, behind, SECURITY, modified, DRIFT
+  outdated        Versions and CHANGELOG entries since the installed version
+  diff            The upstream diff of a module for review
+  upgrade         Three-way upgrade of installed modules
+  accept          Accept a resolved merge
+  eject           Convert a managed module to owned
+  detach          Stop upgrading a module
+  backport        Emit a patch for Foundry from local edits
+  fleet           One table across every registered app
+  doctor          App diagnostics and the first-deploy preflight
+  verify          The 25 conformance checks, or the app checks
+  install-skills  Show or write the opt-in Claude skill
+
+Builder:
+  brief           A unit's record, acceptance, verify command and sources
+  build-queue     Units whose depends_on are all verified
+  new-module      Stamp the module skeleton
+  index           Regenerate registry, catalog and advisories (integrator only)
+  pins            Request, install and merge package pins (merge: integrator only)
+  explain         The long form of an error code
+  help            This list, or one command's flags
+
+Every command takes --json. Errors print FND-Exxx, one cause line and one Fix: line on stderr (`foundry explain FND-Exxx`).
+exit codes: 0 ok, 1 verification failed, 2 usage, 3 conflict, 4 environment
+Run `foundry help <command>` for one command's flags. Module scripts (db, guard, ...) are npm scripts, not commands.

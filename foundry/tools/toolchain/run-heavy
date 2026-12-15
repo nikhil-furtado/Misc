@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# run-heavy: governor that caps concurrent heavy jobs (tsc, vitest, next build, Chrome, Playwright, Postgres) on the
+# shared build host (4 cores, 15 GB). Three slots are the flock files foundry-heavy.{1,2,3}.lock; a job holds one
+# slot, or two when it drives Chrome or Postgres. The command is exec'd, so it inherits the slot descriptors: the
+# slot is free again when the command and everything it left running have exited.
+#
+#   run-heavy [--slots N | --chrome | --postgres] [--wait SECONDS] [--] command [args...]
+#   run-heavy --status
+#
+# Exit status is the command's own. 64 usage error, 75 gave up waiting (--wait, default 1800).
+# FOUNDRY_HEAVY_DIR moves the lock files (tests do; default /tmp). A job started inside a governed job runs
+# straight away (FOUNDRY_HEAVY_ACTIVE), so nesting cannot deadlock. FOUNDRY_HEAVY_PAUSE=<seconds> sleeps after each
+# slot is taken: a test hook that widens the race the queue lock exists to prevent. node_modules/.bin of the Foundry
+# root is put first on PATH, so `run-heavy tsc ...` runs the pinned tsc, not whatever the host has installed globally.
+set -u
+
+SLOT_COUNT=3
+LOCK_DIR="${FOUNDRY_HEAVY_DIR:-/tmp}"
+GATE="$LOCK_DIR/foundry-heavy.gate.lock"
+weight=""
+wait_s=1800
+status_only=0
+
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-64}"; }
+die() { echo "run-heavy: $*" >&2; exit "${2:-64}"; }
+
+while (($#)); do
+  case "$1" in
+    --slots) [[ ${2:-} =~ ^[0-9]+$ ]] || die "--slots needs a number"; weight=$2; shift 2 ;;
+    --chrome|--postgres) weight=2; shift ;;
+    --wait) [[ ${2:-} =~ ^[0-9]+$ ]] || die "--wait needs whole seconds"; wait_s=$2; shift 2 ;;
+    --status) status_only=1; shift ;;
+    -h|--help) usage 0 ;;
+    --) shift; break ;;
+    -*) die "unknown option $1" ;;
+    *) break ;;
+  esac
+done
+
+lock_file() { # create the lock file once (world-writable so every user shares it); never follow a symlink
+  local f=$1
+  [[ -L $f ]] && die "$f is a symlink: refusing to lock through it"
+  [[ -e $f ]] || (umask 000; : >>"$f") || die "cannot create $f"
+  return 0
+}
+
+if ((status_only)); then
+  for ((i = 1; i <= SLOT_COUNT; i++)); do
+    f="$LOCK_DIR/foundry-heavy.$i.lock"
+    lock_file "$f"
+    exec {probe}>>"$f"
+    if flock -n "$probe"; then echo "slot $i: free"; else
+      real=$(realpath -- "$f")
+      pid=""
+      for link in /proc/[0-9]*/fd/*; do # the oldest process holding the file open is the job
+        [[ $(readlink -- "$link" 2>/dev/null) == "$real" ]] || continue
+        holder=${link#/proc/}; holder=${holder%%/*}
+        [[ $holder == "$$" ]] && continue
+        [[ -z $pid || $holder -lt $pid ]] && pid=$holder
+      done
+      args=$(tr '\0' ' ' <"/proc/${pid:-0}/cmdline" 2>/dev/null | cut -c1-100)
+      echo "slot $i: busy${pid:+ (pid $pid: ${args% })}"
+    fi
+    exec {probe}>&-
+  done
+  exit 0
+fi
+
+(($#)) || usage
+if [[ -z $weight ]]; then
+  case "$(basename -- "$1")" in
+    google-chrome*|chromium*|chrome|postgres|initdb|pg_ctl|with-pg*|pg-sandbox*) weight=2 ;;
+    *) weight=1 ;;
+  esac
+fi
+((weight >= 1 && weight <= SLOT_COUNT)) || die "--slots must be between 1 and $SLOT_COUNT"
+
+# The pinned tools win over any copy installed globally on the host (a global tsc or eslint can be another major version).
+ROOT=$(cd "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")/../.." && pwd -P)
+[[ -d $ROOT/node_modules/.bin ]] && export PATH="$ROOT/node_modules/.bin:$PATH"
+
+[[ -n ${FOUNDRY_HEAVY_ACTIVE:-} ]] && exec "$@"
+
+start=$SECONDS
+lock_file "$GATE"
+exec {gate}>>"$GATE"
+# One job at a time collects its slots, so two two-slot jobs can never each hold one slot and wait for the other.
+flock -w "$wait_s" "$gate" || die "gave up waiting for the queue after ${wait_s}s" 75
+
+held=()
+announced=0
+while :; do
+  for ((i = 1; i <= SLOT_COUNT && ${#held[@]} < weight; i++)); do
+    f="$LOCK_DIR/foundry-heavy.$i.lock"
+    lock_file "$f"
+    exec {fd}>>"$f"
+    if flock -n "$fd"; then held+=("$fd"); [[ -n ${FOUNDRY_HEAVY_PAUSE:-} ]] && sleep "$FOUNDRY_HEAVY_PAUSE"; else exec {fd}>&-; fi
+  done
+  ((${#held[@]} == weight)) && break
+  if ((SECONDS - start >= wait_s)); then die "gave up waiting for $weight slot(s) after ${wait_s}s" 75; fi
+  if ((!announced)); then echo "run-heavy: waiting for $weight slot(s), holding ${#held[@]}" >&2; announced=1; fi
+  sleep 0.2
+done
+exec {gate}>&-
+((announced)) && echo "run-heavy: got $weight slot(s) after $((SECONDS - start))s" >&2
+export FOUNDRY_HEAVY_ACTIVE=$weight
+exec "$@"

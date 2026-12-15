@@ -1,0 +1,47 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "auth-sessions-alt",
+  "title": "Alternative sessions",
+  "summary": "A second session manager used to test exclusive capabilities.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "B",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "auth.session"
+    ],
+    "keywords": [
+      "session"
+    ],
+    "when_to_use": "Fixture only.",
+    "not_for": []
+  },
+  "provides": [
+    "auth.session"
+  ],
+  "exclusive": [
+    "auth.session"
+  ]
+}

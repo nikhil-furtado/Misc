@@ -1,0 +1,46 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-errors",
+  "title": "Error model",
+  "summary": "Typed application errors with safe HTTP mapping.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "verified",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "error.model"
+    ],
+    "keywords": [
+      "error",
+      "exception",
+      "http status"
+    ],
+    "when_to_use": "Every app needs one error model.",
+    "not_for": [
+      "logging"
+    ]
+  },
+  "provides": [
+    "error.model"
+  ]
+}

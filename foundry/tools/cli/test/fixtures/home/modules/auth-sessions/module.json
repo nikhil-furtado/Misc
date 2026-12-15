@@ -1,0 +1,103 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "auth-sessions",
+  "title": "Sessions",
+  "summary": "Hashed server-side sessions with rotation and revocation.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "B",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1",
+    "core-config-env@1",
+    "db-client@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "auth.session"
+    ],
+    "keywords": [
+      "login",
+      "session",
+      "cookie",
+      "logout"
+    ],
+    "when_to_use": "Signed-in users need revocable sessions.",
+    "not_for": [
+      "stateless tokens"
+    ]
+  },
+  "provides": [
+    "auth.session"
+  ],
+  "exclusive": [
+    "auth.session"
+  ],
+  "npm": {
+    "drizzle-orm": "pin",
+    "postgres": "pin"
+  },
+  "npm_dev": {
+    "left-pad-fixture": "pin"
+  },
+  "uses_env": [
+    "DATABASE_URL"
+  ],
+  "env": [
+    {
+      "name": "SESSION_SECRET",
+      "required": true,
+      "secret": true,
+      "min_length": 32,
+      "dev_default": null,
+      "doc": "Signs the session cookie."
+    }
+  ],
+  "db": {
+    "prefix": "auth_",
+    "tables": [
+      "auth_sessions",
+      "auth_reset_tokens"
+    ],
+    "schema": "src/schema.ts",
+    "migrations": "migrations"
+  },
+  "contributes": {
+    "jobs": [
+      {
+        "name": "auth.purge-expired-sessions",
+        "schedule": "17 3 * * *",
+        "export": "purgeExpired"
+      }
+    ],
+    "permissions": [
+      {
+        "id": "sessions.revoke"
+      }
+    ]
+  },
+  "verify": {
+    "needs": [
+      "postgres16"
+    ],
+    "fast": true
+  }
+}

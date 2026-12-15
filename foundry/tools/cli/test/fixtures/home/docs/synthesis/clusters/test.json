@@ -1,0 +1,18 @@
+{
+  "candidates": [
+    {
+      "id": "cand-a",
+      "name": "Candidate A",
+      "priority": "P1",
+      "effort": "S",
+      "summary": "Sample candidate.",
+      "interface": "`parse(x)`",
+      "lessons": [
+        "Keep one copy."
+      ],
+      "verification": [
+        "Smoke test."
+      ]
+    }
+  ]
+}
