@@ -12,6 +12,8 @@ export const meta = {
 const ROOT = '/home/user/Misc/foundry'
 const UNITS = (args && args.units) || []
 const MAX_FIX_ROUNDS = (args && args.fixRounds) || 2
+const SKIP_BUILD = new Set((args && args.skipBuild) || [])
+const REPORTS = (args && args.reports) || {}
 
 // Spec line ranges (FRAMEWORK-SPEC.md). Everything below is the contract; builders read the ranges that apply.
 const SPEC = {
@@ -150,7 +152,10 @@ PROCEDURE
 async function buildUnit(id) {
   const u = PLAN[id]
   if (!u) return { unit: id, final: 'unknown-unit' }
-  let report = await agent(builderPrompt(u, null), { label: `build:${id}`, phase: 'Build', schema: REPORT })
+  // Fresh-container resume: args.skipBuild lists units whose builder already ran; args.reports holds their
+  // docs/build/reports/<id>.json so the builder is not re-run over existing files (see docs/build/RESUME.md).
+  let report = (SKIP_BUILD.has(id) && REPORTS[id]) || null
+  if (!report) report = await agent(builderPrompt(u, null), { label: `build:${id}`, phase: 'Build', schema: REPORT })
   if (!report) return { unit: id, final: 'builder-died' }
   if (report.status === 'blocked' || report.status === 'split-needed') {
     return { unit: id, final: report.status, status: report.status, summary: report.summary, open: report.open_issues || [] }

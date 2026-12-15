@@ -1,0 +1,5 @@
+# Build log
+
+One line per periodic checkpoint (tools/autocheckpoint.sh, every 30 minutes).
+
+2026-12-15 04:39 UTC | done 1/129 (A 1/26, B 0/86, C 0/17) | failed: foundry-cli-core | verifying: guard-scanners,toolchain-root | ready: foundry-cli-core,guard-scanners,toolchain-root

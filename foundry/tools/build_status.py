@@ -9,8 +9,11 @@ Usage:
                                                 (JSON list of {units:[...]}) balanced by weight;
                                                 --per P caps units per group
   python3 tools/build_status.py --unit <id>     show the verdict and report for one unit
-  python3 tools/build_status.py --args a,b,c    print the Workflow args JSON for those units
-                                                ({units, plan:{id:{...}}}); the script has no filesystem access
+  python3 tools/build_status.py --args a,b,c [--skip-build]
+                                                print the Workflow args JSON for those units
+                                                ({units, plan:{id:{...}}}); the script has no filesystem access.
+                                                --skip-build adds {skipBuild, reports} so units that already have a
+                                                builder report go straight to verify/fix (fresh-container resume)
 
 State lives in docs/build/verdicts/<unit>.json (written by the last verifier of the
 unit, field "verdict": "pass" | "fail") and docs/build/reports/<unit>.json (builder).
@@ -70,7 +73,17 @@ def main():
         ids = args[args.index("--args") + 1].split(",")
         keep = ("id", "title", "layer", "kind", "track", "tier", "wave", "effort", "dest", "also_writes")
         plan = {i: {k: units[i].get(k) for k in keep} for i in ids}
-        print(json.dumps({"units": ids, "plan": plan}, separators=(",", ":")))
+        out = {"units": ids, "plan": plan}
+        if "--skip-build" in args:
+            # resume path: units whose builder already wrote a report keep it, the builder is not re-run
+            reps = {}
+            for i in ids:
+                rp = os.path.join(ROOT, "docs", "build", "reports", f"{i}.json")
+                if os.path.exists(rp):
+                    reps[i] = load(rp)
+            out["skipBuild"] = sorted(reps)
+            out["reports"] = reps
+        print(json.dumps(out, separators=(",", ":")))
         return 0
     if "--ready" in args:
         print("\n".join(ready))

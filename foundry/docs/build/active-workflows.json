@@ -1,0 +1,9 @@
+{
+  "note": "Registry of Workflow runs launched from this ledger. Update it whenever a workflow is launched (add a run) or finishes (the run stays; progress.py shows units done). run_id is the Workflow resumeFromRunId; it only resumes while the transcript directory under ~/.claude/projects/*/subagents/workflows/<run_id> exists.",
+  "runs": [
+    {"run_id": "wf_0bc06d07-405", "units": ["foundry-schemas"], "launched": "2026-12-14", "result": "pass, round 3"},
+    {"run_id": "wf_df0db1ae-981", "units": ["foundry-cli-core"], "launched": "2026-12-15"},
+    {"run_id": "wf_ac697df1-7bd", "units": ["guard-scanners"], "launched": "2026-12-15"},
+    {"run_id": "wf_791db4ae-e21", "units": ["toolchain-root"], "launched": "2026-12-15"}
+  ]
+}
