@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "foundry/module.schema.json",
-  "$comment": "Contract v1. Source of truth for modules/<id>/module.json (FRAMEWORK-SPEC 4.2). Additive changes only after the contract freeze (see README.md). Every field that names a file or a route is guarded against traversal (relPath, routePath, the exports and scripts patterns); scripts may only run a module bin file. The capability enum is mirrored from capabilities.json and a test keeps them equal.",
+  "$comment": "Contract v1. Source of truth for modules/<id>/module.json (FRAMEWORK-SPEC 4.2). Additive changes only after the contract freeze (see README.md). Every field that names a file or a route is guarded against traversal (relPath, routePath, the exports and scripts patterns); scripts may only run a module bin file. A secret env entry has no dev default and declares a min_length of at least 16 (a non-secret may declare 1). The capability enum is mirrored from capabilities.json and a test keeps them equal.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -143,6 +143,7 @@
         "then": {
           "required": ["min_length"],
           "properties": {
+            "min_length": { "minimum": 16 },
             "dev_default": { "const": null }
           }
         }

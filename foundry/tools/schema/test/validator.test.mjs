@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, deepEqual, formatErrors, SchemaError, validate } from "../src/validate.mjs";
+import { compile, deepEqual, formatErrors, printable, SchemaError, validate } from "../src/validate.mjs";
 import { describeProblems } from "../src/index.mjs";
-import { LS, PS, fixture, mutate } from "./helpers.mjs";
+import { BIDI_AND_INVISIBLE, ESC, LS, PS, UNSAFE_TEXT, fixture, mutate } from "./helpers.mjs";
 
 const keywordCases = [
   ["type", { type: "string" }, "x", 1],
@@ -137,7 +137,7 @@ test("[INV-foundry-schemas-1] an unsupported schema keyword is an error even in 
 });
 
 test("[INV-foundry-schemas-30] an error is one line, whatever the property names contain", () => {
-  const names = ["a\nFix: run this", "a\r\nb", `a${LS}b`, `a${PS}b`, "a\u0000b", "a\u0085b", "a\tb", "\u001b[31mred"];
+  const names = ["a\nFix: run this", "a\r\nb", `a${LS}b`, `a${PS}b`, "a\u0000b", "a\u0085b", "a\tb", "\u001b[31mred", ...BIDI_AND_INVISIBLE.map((c) => `a${c}b`)];
   const closed = compile({ type: "object", additionalProperties: false });
   const named = compile({ type: "object", propertyNames: { pattern: "^[a-z]+$" }, additionalProperties: { type: "string" } });
   for (const name of names) {
@@ -146,15 +146,20 @@ test("[INV-foundry-schemas-30] an error is one line, whatever the property names
       assert.equal(valid, false);
       const lines = formatErrors(errors);
       assert.equal(lines.length, errors.length, "one line per error");
-      for (const e of errors) assert.doesNotMatch(e.path + e.message, /[\p{Cc}\p{Zl}\p{Zp}]/u, `a control character reached an error for ${JSON.stringify(name)}`);
-      for (const line of lines) assert.doesNotMatch(line, /[\p{Cc}\p{Zl}\p{Zp}]/u);
+      for (const e of errors) assert.doesNotMatch(e.path + e.message, UNSAFE_TEXT, `a control character reached an error for ${JSON.stringify(name)}`);
+      for (const line of lines) assert.doesNotMatch(line, UNSAFE_TEXT);
     }
   }
+  // The escape is visible and exact, and ordinary text (accents, emoji, punctuation) is left alone.
+  assert.equal(printable(`${ESC}[2K`), "\\u001b[2K");
+  assert.equal(printable(String.fromCodePoint(0xe0041)), "\\u{e0041}");
+  assert.equal(printable(String.fromCharCode(0x202e)), "\\u202e");
+  assert.equal(printable("caf\u00e9 \u{1f600} (a/b) \"q\""), "caf\u00e9 \u{1f600} (a/b) \"q\"");
   // End to end through a contract schema: a hostile file key in a lock produces single-line problems.
   const lock = mutate(fixture("lock", "saas-dashboard.lock.json"), (l) => { l.generated[`x\n../../etc/passwd${LS}Fix: y`] = `sha256:${"a".repeat(64)}`; });
   const problems = describeProblems("lock", lock);
   assert.ok(problems.length >= 1);
-  for (const line of problems) assert.doesNotMatch(line, /[\p{Cc}\p{Zl}\p{Zp}]/u);
+  for (const line of problems) assert.doesNotMatch(line, UNSAFE_TEXT);
   assert.ok(problems.join("").includes("\\u000a"), "the line break is shown as an escape");
 });
 

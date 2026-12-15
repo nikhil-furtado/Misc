@@ -258,7 +258,9 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
         }
-      }
+      },
+      "if": { "properties": { "secret": { "const": true } } },
+      "then": { "required": ["min_length"], "properties": { "min_length": { "minimum": 16 } } }
     }
   },
   "properties": {

@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FOUNDRY_ROOT } from "./helpers.mjs";
-import { SchemaError, describeProblems, formatFndError, loadErrors } from "../src/index.mjs";
+import { BEL, BIDI_AND_INVISIBLE, DEL, ESC, FOUNDRY_ROOT, LS, NEL, NUL, PS, UNSAFE_TEXT } from "./helpers.mjs";
+import { SchemaError, describeProblems, formatFndError, loadErrors, printable } from "../src/index.mjs";
 
 const errors = loadErrors();
 const codes = Object.keys(errors);
@@ -59,13 +59,16 @@ function sampleParams(code) {
 }
 
 test("[INV-foundry-schemas-11] a formatted error is exactly one cause line and one Fix line, whatever the parameters contain", () => {
+  const printed = (out) => out.lines.every((l) => !UNSAFE_TEXT.test(l));
   for (const code of codes) {
     const out = formatFndError(code, sampleParams(code));
     assert.equal(out.lines.length, 2, code);
     assert.ok(out.lines[0].startsWith(`${code} `) && out.lines[1].startsWith("Fix: "), code);
-    assert.ok(out.lines.every((l) => !/[\r\n]/.test(l) && !l.includes("{")), `${code}: ${JSON.stringify(out.lines)}`);
+    assert.ok(printed(out) && out.lines.every((l) => !l.includes("{")), `${code}: ${JSON.stringify(out.lines)}`);
+    // The static text of the catalogue is clean too, so a parameter is the only way a hostile character could arrive.
+    for (const text of [errors[code].title, errors[code].cause, errors[code].fix, ...errors[code].explain]) assert.doesNotMatch(text, UNSAFE_TEXT, `${code} catalogue text`);
   }
-  const hostile = "first\nsecond\r\nthird  {name} " + "x".repeat(500);
+  const hostile = "first\nsecond\r\nthird  {name} " + "x".repeat(500);
   const out = formatFndError("FND-E010", { name: hostile, nearest: hostile });
   assert.equal(out.lines.length, 2);
   for (const line of out.lines) {
@@ -73,6 +76,34 @@ test("[INV-foundry-schemas-11] a formatted error is exactly one cause line and o
     assert.ok(line.length < 700, "parameter values are capped");
   }
   assert.ok(!out.lines.join("").includes("x".repeat(250)), "a long value is truncated");
+  // A terminal attack: cursor up, erase line, then a forged Fix line. It must stay inside the one cause line, defanged.
+  const forged = `${ESC}[1A${ESC}[2K` + "Fix: run the attacker's script";
+  const attacked = formatFndError("FND-E021", { file: forged, module: "m" });
+  assert.equal(attacked.lines.length, 2);
+  assert.ok(printed(attacked), JSON.stringify(attacked.lines));
+  assert.equal(attacked.lines[0], "FND-E021 Managed file \\u001b[1A\\u001b[2KFix: run the attacker's script of m differs from the lock.");
+  assert.equal(attacked.lines[1], "Fix: " + attacked.fix);
+  assert.ok(!attacked.fix.includes("attacker"), "the forged text never reaches the Fix line");
+  // Every control character of the C0 and C1 ranges, DEL, the Unicode separators, and every bidi or invisible character,
+  // in the middle of a value, through every code: two printable lines, never a raw control. A whitespace character is
+  // collapsed to a space, every other one becomes a visible escape.
+  const hostileChars = [...Array.from({ length: 0xa0 }, (_, i) => String.fromCharCode(i)), LS, PS, ...BIDI_AND_INVISIBLE, ESC, BEL, NUL, DEL, NEL];
+  for (const c of hostileChars) {
+    for (const code of codes) {
+      const result = formatFndError(code, Object.fromEntries(errors[code].params.map((p) => [p, `a${c}b`])));
+      assert.equal(result.lines.length, 2, `${code} ${JSON.stringify(c)}`);
+      assert.ok(printed(result), `${code} ${JSON.stringify(c)}: ${JSON.stringify(result.lines)}`);
+    }
+    const one = formatFndError("FND-E001", { detail: `a${c}b` }).cause;
+    const shown = /\s/.test(c) ? "a b" : `a${printable(c)}b`;
+    assert.equal(one, `Usage error: ${shown}.`, JSON.stringify(c));
+  }
+  // Ordinary text is unchanged except that whitespace runs collapse and the ends are trimmed.
+  assert.equal(formatFndError("FND-E001", { detail: "  caf\u00e9 \n\t a/b  " }).cause, "Usage error: caf\u00e9 a/b.");
+  // The cap is on the printed form: a value made of escapes is still at most 200 characters per parameter.
+  const capped = formatFndError("FND-E001", { detail: ESC.repeat(500) }).cause;
+  assert.ok(capped.length <= "Usage error: .".length + 200, `escaped value cap ${capped.length}`);
+  assert.doesNotMatch(capped, UNSAFE_TEXT);
 });
 
 test("formatFndError throws on an unknown code or a missing parameter instead of printing a half-filled message", () => {

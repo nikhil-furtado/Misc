@@ -5,7 +5,7 @@
 //   never silently ignored. A typo such as "additionalProperites" would otherwise disable a rule.
 // - Error messages never contain an instance value. Only paths, property names and schema-side
 //   expectations are reported, so validating a manifest that carries a secret cannot leak it. A property
-//   name is printed with control characters and line separators escaped, so one error is always one line.
+//   name is printed with control, format and line-separator characters escaped, so one error is always one line.
 // - Deterministic: errors come out in schema keyword order, then property order.
 
 export class SchemaError extends Error {
@@ -52,9 +52,14 @@ export function deepEqual(a, b) {
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && deepEqual(a[k], b[k]));
 }
 
-// Instance keys reach error paths and messages. A key with a line break must not be able to add a line to the
-// output (log and CLI forging), so control characters and line or paragraph separators are shown as \uXXXX text.
-const printable = (s) => String(s).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (c) => `\\u${c.codePointAt(0).toString(16).padStart(4, "0")}`);
+// Text that reaches a terminal or a log must not be able to move the cursor, erase a line, add a line or reorder
+// what the reader sees. Control characters (ESC, BEL, NUL, DEL, the C1 range including NEL), format characters (the
+// bidirectional overrides and isolates, zero-width characters) and the Unicode line and paragraph separators are shown
+// as \uXXXX text instead. The same function serves validation errors (INV-30) and FND errors (INV-11).
+export const printable = (s) => String(s).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => {
+  const code = c.codePointAt(0);
+  return `\\u${code > 0xffff ? `{${code.toString(16)}}` : code.toString(16).padStart(4, "0")}`;
+});
 const escapePointer = (s) => printable(String(s).replace(/~/g, "~0").replace(/\//g, "~1"));
 
 function resolveRef(root, ref, where) {

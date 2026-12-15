@@ -3,11 +3,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile, formatErrors, SchemaError } from "./validate.mjs";
+import { compile, formatErrors, printable, SchemaError } from "./validate.mjs";
 import { pinsProblems, templateProblems } from "./semantic.mjs";
 import { loadExternalsMap as loadExternalsEntries } from "./externals.mjs";
 
-export { compile, validate, formatErrors, SchemaError } from "./validate.mjs";
+export { compile, validate, formatErrors, printable, SchemaError } from "./validate.mjs";
 export { templateProblems, pinsProblems } from "./semantic.mjs";
 export { classifyExternal, externalPackages } from "./externals.mjs";
 
@@ -54,12 +54,16 @@ export function resolveAlias(id) {
   return entry === undefined ? null : { ids: [...entry.to], kind: entry.kind, disposition: entry.disposition };
 }
 
-const oneLine = (v) => String(v).replace(/\s+/g, " ").trim().slice(0, 200);
+// A parameter value is untrusted text (a file name, a module id typed by a user, a manifest field). Whitespace runs
+// become one space, every remaining control, format (bidi override, zero-width) or separator character becomes a
+// visible \uXXXX escape, and the result is cut to 200 characters, so a value cannot add a line, move the cursor,
+// erase the cause line or reorder what the reader sees.
+const oneLine = (v) => printable(String(v).replace(/\s+/g, " ").trim()).slice(0, 200);
 
 /**
  * Fill an errors.json entry. Throws on an unknown code or a missing parameter so a call site cannot print a
- * half-filled message. Parameter values are collapsed to one line, which keeps the output at one cause line
- * and one Fix line whatever the caller passes.
+ * half-filled message. Parameter values are collapsed to one printable line, which keeps the output at one cause
+ * line and one Fix line whatever the caller passes (INV-foundry-schemas-11).
  */
 export function formatFndError(code, params = {}) {
   const table = loadErrors();

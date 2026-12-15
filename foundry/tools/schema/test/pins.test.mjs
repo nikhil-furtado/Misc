@@ -12,7 +12,31 @@ const keys = Object.keys(externals);
 const todoText = readFileSync(join(SCHEMA_DIR, "PINS-TODO.md"), "utf8");
 const rawPins = readFileSync(join(FOUNDRY_ROOT, "pins.json"), "utf8");
 const named = externalPackages(keys, map);
-const mentionedInTodo = (name) => todoText.includes(`\`${name}\``);
+
+/** The rows of the "## Not pinned" table of PINS-TODO.md: [{ eco, name, why }]. */
+function notPinnedRows(text) {
+  const section = text.split(/^## Not pinned.*$/m)[1]?.split(/^## /m)[0];
+  assert.ok(section !== undefined, "PINS-TODO.md has a '## Not pinned' section");
+  return [...section.matchAll(/^\| (npm|pip|pub|any) \| `([^`]+)` \| (.+) \|$/gm)].map(([, eco, name, why]) => ({ eco, name, why }));
+}
+const rows = notPinnedRows(todoText);
+
+/**
+ * The packages EXTERNALS names that have neither an exact pin nor a row of the "Not pinned" table for their ecosystem
+ * ("any" covers every ecosystem). A backticked mention anywhere else in PINS-TODO.md (licence, held-back, port notes,
+ * dropped) is not a reason: that is exactly how a deleted pin would go unnoticed.
+ */
+function unaccounted(pinDoc, tableRows) {
+  const out = [];
+  for (const eco of ["npm", "pip", "pub"]) {
+    for (const name of named[eco]) {
+      if (Object.hasOwn(pinDoc[eco], name)) continue;
+      if (tableRows.some((r) => r.name === name && (r.eco === eco || r.eco === "any"))) continue;
+      out.push(`${eco} ${name}`);
+    }
+  }
+  return out;
+}
 
 test("pins.json validates against its schema and is sorted", () => {
   assertValid("pins", pins);
@@ -72,20 +96,51 @@ test("every EXTERNALS key is classified: an environment name by rule, anything e
 
 test("[INV-foundry-schemas-16] every npm and pip package named in EXTERNALS has an exact pin or an entry in PINS-TODO.md", () => {
   assert.ok(named.npm.length >= 100 && named.pip.length >= 25, `npm ${named.npm.length} pip ${named.pip.length}`);
-  for (const eco of ["npm", "pip"]) {
+  assert.deepEqual(unaccounted(pins, rows), [], "named packages that are neither pinned nor in the Not pinned table");
+  // The guard bites: dropping any one pin of a named package is noticed, whatever else PINS-TODO.md says about it.
+  let checked = 0;
+  for (const eco of ["npm", "pip", "pub"]) {
     for (const name of named[eco]) {
-      if (Object.hasOwn(pins[eco], name)) continue;
-      assert.ok(mentionedInTodo(name), `${eco} package ${name} is neither pinned nor listed in PINS-TODO.md`);
+      if (!Object.hasOwn(pins[eco], name)) continue;
+      const without = structuredClone(pins);
+      delete without[eco][name];
+      assert.deepEqual(unaccounted(without, rows), [`${eco} ${name}`], `deleting the pin of ${name} must be noticed`);
+      checked++;
     }
   }
-  for (const name of named.pub) assert.ok(Object.hasOwn(pins.pub, name) || mentionedInTodo(name), `pub package ${name}`);
+  assert.ok(checked >= 140, `only ${checked} pins were attacked`);
+  // Packages that PINS-TODO.md mentions outside the Not pinned table (licence, held back, port notes, dropped by the
+  // spec) are the ones a loose substring check would have excused; the attack above must have covered several of them.
+  const section = todoText.split(/^## Not pinned.*$/m)[1].split(/^## /m)[0];
+  const elsewhere = todoText.replace(section, "");
+  const excusable = Object.keys(pins.npm).filter((n) => named.npm.includes(n) && elsewhere.includes(`\`${n}\``));
+  assert.ok(excusable.length >= 10, `only ${excusable.length} pinned packages are mentioned outside the table`);
+  for (const name of excusable) {
+    const without = structuredClone(pins);
+    delete without.npm[name];
+    assert.deepEqual(unaccounted(without, rows), [`npm ${name}`], `${name} is mentioned elsewhere in PINS-TODO.md and still must be pinned`);
+  }
+  // Dropping a Not pinned row is noticed too, and a row for another ecosystem does not excuse the package.
+  for (const row of rows.filter((r) => r.eco !== "any" && named[r.eco].includes(r.name))) {
+    assert.deepEqual(unaccounted(pins, rows.filter((r) => r !== row)), [`${row.eco} ${row.name}`], `row ${row.name}`);
+    const wrongEco = rows.map((r) => (r === row ? { ...r, eco: row.eco === "npm" ? "pip" : "npm" } : r));
+    assert.deepEqual(unaccounted(pins, wrongEco), [`${row.eco} ${row.name}`], `row ${row.name} in the wrong ecosystem`);
+  }
+  const anyRow = rows.find((r) => r.eco !== "any" && named[r.eco].includes(r.name));
+  assert.deepEqual(unaccounted(pins, rows.map((r) => (r === anyRow ? { ...r, eco: "any" } : r))), [], "an any row covers the package in every ecosystem");
+  assert.ok(rows.some((r) => r.eco === "npm" && named.npm.includes(r.name)), "the Not pinned table excuses at least one named npm package");
+});
+
+test("every package PINS-TODO.md says is pinned although EXTERNALS does not name it is pinned", () => {
+  const section = todoText.split(/^## Pinned although EXTERNALS does not name them.*$/m)[1]?.split(/^## /m)[0] ?? "";
+  const listed = [...section.matchAll(/`([^`]+)`( \((npm|pip)\))?/g)].map((m) => m[1]);
+  assert.ok(listed.length >= 12, `listed ${listed.length}`);
+  for (const name of listed) assert.ok(Object.hasOwn(pins.npm, name) || Object.hasOwn(pins.pip, name), `${name} is listed as pinned but is not in pins.json`);
 });
 
 test("a package listed as not pinned is really absent, and the unresolved list is short and explained", () => {
-  const section = todoText.split("## Not pinned")[1].split("\n## ")[0];
-  const listed = [...section.matchAll(/^\| (npm|pip|pub|any) \| `([^`]+)` \| (.+) \|$/gm)];
-  assert.ok(listed.length >= 1 && listed.length <= 10, `listed ${listed.length}`);
-  for (const [, eco, name, why] of listed) {
+  assert.ok(rows.length >= 1 && rows.length <= 10, `listed ${rows.length}`);
+  for (const { eco, name, why } of rows) {
     if (eco !== "any") assert.ok(!Object.hasOwn(pins[eco], name), `${name} is both pinned and listed as not pinned`);
     assert.ok(why.length > 20, `${name} needs a reason`);
   }

@@ -53,7 +53,7 @@ JSON Schema draft 2020-12, restricted to the keywords the contract uses: `type e
 * `$ref` is same-document only (`#/...`); a remote reference or a cycle is a `SchemaError`.
 * Errors carry a JSON pointer path, the keyword and a message built from schema-side values. An error never contains the offending instance value, so a secret in a rejected file cannot reach a log.
 * Order is deterministic. For `oneOf` and `anyOf` the errors of the closest branch are shown.
-* A property name that reaches an error path or message is printed with control characters and line separators escaped as `\uXXXX`, so one error is always one line and a hostile key cannot forge output.
+* Text that reaches a terminal (a property name in an error path or message, a parameter of an `FND` error) goes through `printable`: control characters (ESC, BEL, NUL, DEL, the C1 range with NEL), format characters (bidirectional overrides and isolates, zero-width characters) and the Unicode line and paragraph separators are shown as `\uXXXX` text, so one error is always one line, a hostile key or file name cannot move the cursor, erase the cause line or forge a `Fix:` line.
 
 ## Guards on paths, commands and CSS
 
@@ -64,7 +64,10 @@ Fields that reach the file system, npm or a stylesheet are guarded by patterns, 
 * **Scripts.** A manifest script is `node bin/<file>.mjs` followed by plain arguments; shell operators, substitution, quotes, globs and traversal are rejected.
 * **Theme CSS.** Colour values, scale values, font names and `fontsource` entries are limited to characters that cannot end a declaration, open a rule, start a comment or break a line. Colour brackets hold at most 80 characters, scale values 120, font names 61. `test/theme-schema.test.mjs` tries every injection character one at a time at the start, middle and end of each value, and fails when a new free string field appears in the theme schema that no pattern guards.
 
-A new field that names a file must `$ref` the `relPath` of its schema.
+* **Identifiers.** Every id, id reference, env name, table prefix, version and hash is matched by an anchored pattern over its exact alphabet (`^...$`, no top-level alternation), because these become directory names, CSS selectors, SQL identifiers and `.env` lines. `test/grammars.mjs` lists every pattern of every schema as a grammar with an independent oracle; `test/fixtures/pattern-locations.json` lists where each one is used. A pattern that is added, edited or removed without a matching edit of both fails `[INV-foundry-schemas-32]`.
+* **Secrets.** A secret env entry has no dev default and a `min_length` of at least 16 (a non-secret may declare 1); the generated registry carries the same rule.
+
+A new field that names a file must `$ref` the `relPath` of its schema. A new field that holds an identifier needs a grammar in `test/grammars.mjs` and a line in the pattern list before it ships.
 
 ## Schema change protocol
 
@@ -85,7 +88,7 @@ Rules that tests keep in step, so a change in one place and not the other fails 
 
 ## Pins
 
-`pins.json` holds one exact version per package, per ecosystem (`npm`, `pip`, `pub`), keys sorted, one key per line, no range or tag anywhere. It is seeded from `docs/synthesis/EXTERNALS.json` through `externals-map.json`. A package that has no consistent exact version is listed in `PINS-TODO.md` with the reason, never guessed. Builders never write `pins.json`; they write `modules/<id>/PINS-REQUEST.json` and the integrator merges it. Check C23 reads this file.
+`pins.json` holds one exact version per package, per ecosystem (`npm`, `pip`, `pub`), keys sorted, one key per line, no range or tag anywhere. It is seeded from `docs/synthesis/EXTERNALS.json` through `externals-map.json`. A package that has no consistent exact version is listed in the `## Not pinned` table of `PINS-TODO.md` with the reason, never guessed; only that table excuses a missing pin (a mention elsewhere in the file does not), and `[INV-foundry-schemas-16]` deletes every pin in turn to prove it. Builders never write `pins.json`; they write `modules/<id>/PINS-REQUEST.json` and the integrator merges it. Check C23 reads this file.
 
 ## Lessons and probes
 
@@ -97,5 +100,7 @@ Rules that tests keep in step, so a change in one place and not the other fails 
 node --test tools/schema/test
 TZ=Asia/Kolkata node --test tools/schema/test
 ```
+
+Three helpers make the contract tests systematic instead of example based. `test/maximal.mjs` derives from the spec fixtures valid documents that switch on every optional part of every schema. `test/walk.mjs` follows a schema over such a document and, for every constraint it reaches (`required`, a closed object, `enum`, `const`, `type`, bounds, lengths, item counts, unique items, property names, patterns, alternatives), builds a copy that breaks exactly that constraint; `test/keywords.test.mjs` requires the validator to reject each copy with that keyword at that place and fails on a constraint no document reaches. `test/grammars.mjs` and `test/identifiers.test.mjs` pin every pattern. A new schema property needs a fixture that reaches it, or an entry in the exemption table of `keywords.test.mjs` with its reason.
 
 The tests run offline. They read `BUILD-PLAN.json`, `FRAMEWORK-SPEC.md` and `docs/synthesis/` from the repository, so they run from a full checkout.

@@ -48,6 +48,16 @@ export const LS = String.fromCharCode(0x2028);
 export const PS = String.fromCharCode(0x2029);
 export const NEL = String.fromCharCode(0x85);
 
+// Characters that can attack a terminal or a log line, spelled with code points so no editor can hide them in this file.
+export const ESC = String.fromCharCode(0x1b);
+export const BEL = String.fromCharCode(0x07);
+export const NUL = String.fromCharCode(0);
+export const DEL = String.fromCharCode(0x7f);
+/** Bidirectional overrides and isolates, zero-width characters, a byte order mark, a soft hyphen and an astral tag character. */
+export const BIDI_AND_INVISIBLE = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0x00ad, 0xe0041].map((c) => String.fromCodePoint(c));
+/** Everything a printed error must never carry raw: control, format, line and paragraph separator characters. */
+export const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
 /** Strings that must never be accepted as a relative file path inside an app or a module, by kind of trick. */
 export const hostilePaths = {
   traversal: ["../escape.txt", "src/../../escape.txt", "/etc/passwd", "src\\..\\win.txt", "a/b/../c", "..", "a/..", "../", "a/../", "../../x"],

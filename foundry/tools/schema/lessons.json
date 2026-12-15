@@ -85,9 +85,9 @@
       "id":"INV-foundry-schemas-11",
       "class":"defect",
       "severity":"security",
-      "rule":"A formatted FND error is exactly one cause line and one Fix line; a parameter value cannot add lines or exceed 200 characters, so error output cannot be forged.",
+      "rule":"A formatted FND error is exactly one cause line and one Fix line; a parameter value cannot add lines, carry a control, format (bidi override, zero-width) or separator character, or exceed 200 characters, so error output cannot be forged and a terminal cannot be steered by a file name or id.",
       "test":"test/errors.test.mjs::[INV-foundry-schemas-11] a formatted error is exactly one cause line and one Fix line, whatever the parameters contain",
-      "probe":{"file":"src/index.mjs","find":"String(v).replace(/\\s+/g, \" \").trim().slice(0, 200)","replace":"String(v).slice(0, 200)"}
+      "probe":{"file":"src/index.mjs","find":"const oneLine = (v) => printable(String(v).replace(/\\s+/g, \" \").trim()).slice(0, 200);","replace":"const oneLine = (v) => String(v);"}
     },
     {
       "id":"INV-foundry-schemas-12",
@@ -226,9 +226,32 @@
       "id":"INV-foundry-schemas-30",
       "class":"defect",
       "severity":"security",
-      "rule":"A validation error is always one line: a property name with a line break or control character is shown as an escape, so a hostile key cannot forge extra output lines.",
+      "rule":"A validation error is always one line: a property name with a line break, control or format character (bidi override, zero-width) is shown as an escape, so a hostile key cannot forge extra output lines or reorder what the reader sees.",
       "test":"test/validator.test.mjs::[INV-foundry-schemas-30] an error is one line, whatever the property names contain",
-      "probe":{"file":"src/validate.mjs","find":"const printable = (s) => String(s).replace(/[\\p{Cc}\\p{Zl}\\p{Zp}]/gu, (c) => `\\\\u${c.codePointAt(0).toString(16).padStart(4, \"0\")}`);","replace":"const printable = (s) => String(s);"}
+      "probe":{"file":"src/validate.mjs","find":".replace(/[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]/gu, (c) => {","replace":".replace(/(?!)/gu, (c) => {"}
+    },
+    {
+      "id":"INV-foundry-schemas-31",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A secret environment variable declares a min_length of at least 16 (a non-secret may declare 1), in a manifest and in the generated registry, so a one-character minimum cannot pass as a length check.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-31] a secret's min_length has a floor of 16, a non-secret may declare 1",
+      "probe":{"file":"module.schema.json","find":"\"min_length\": { \"minimum\": 16 },","replace":"\"min_length\": { \"minimum\": 1 },"}
+    },
+    {
+      "id":"INV-foundry-schemas-32",
+      "class":"defect",
+      "severity":"security",
+      "rule":"An identifier that becomes a directory name, a CSS selector, a SQL identifier or an .env line (module, theme, template and recipe ids, id references, env names, table prefixes, versions, hashes) is matched by a pattern that is anchored at both ends over its exact alphabet, so a/../../x, a trailing newline or an upper-case name cannot pass. Every pattern of every schema is a known grammar, is checked against an independent oracle, and a new pattern needs a grammar first.",
+      "test":"test/identifiers.test.mjs::[INV-foundry-schemas-32] every identifier pattern is a known, anchored grammar and agrees with an independent oracle",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^[a-z][a-z0-9-]*$\" },\n    \"title\"","replace":"\"pattern\": \"^[a-z][a-z0-9-]*\" },\n    \"title\""}
+    },
+    {
+      "id":"INV-foundry-schemas-33",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Every constraint of every contract schema (required, closed objects, enums, constants, types, bounds, lengths, item counts, unique items, property names, patterns, alternatives) rejects its violation at every place a fixture document reaches it, and a constraint no fixture reaches is a test failure, so a deleted or loosened keyword cannot go unnoticed.",
+      "test":"test/keywords.test.mjs::[INV-foundry-schemas-33] every constraint of every contract schema rejects its violation wherever a fixture reaches it"
     }
   ]
 }
