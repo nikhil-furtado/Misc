@@ -70,6 +70,7 @@ Five units are stretch (`ops-observability`, `themes-expressive`, `ui-motion-kan
 
 - Branch `claude/happy-hamilton-1wvjsq`. Commit and push there. Do not open a pull request unless the user asks.
 - `tools/checkpoint.sh "<message>"` is the only commit path: it scans for credential shapes, refuses staged `node_modules`, adds the attribution lines, commits `foundry/` and pushes with retries.
+- A scheduled task (id `trig_01NtLXqvGEujd1MBaJ6KtH2j`, hourly, bound to the original session) is the safety net: it restarts the loop after a container restart, refreshes the snapshot and relaunches interrupted workflows. The scheduler's minimum interval is 1 hour, which is why the 30-minute cadence comes from the in-container loop.
 - `tools/autocheckpoint.sh` runs `tools/progress.py` and then `checkpoint.sh` every 30 minutes. It dies with the container; restart it: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
 - Never print or copy a secret value; record path and kind only. Foundry must never reproduce a fail-open default. No brand, repository or person names inside module copy sets (`PROVENANCE.md` is never copied and is the one place sources are named).
 - The environment: Node 22, npm 10, Python 3.13, Postgres 16 binaries in `/usr/lib/postgresql/16/bin` (initdb refuses root: use `tools/pg-sandbox` once it exists, `runuser -u postgres` before that), Chrome at `/usr/bin/google-chrome`, no Docker, 4 shared cores. The git proxy allows one clone at a time.
