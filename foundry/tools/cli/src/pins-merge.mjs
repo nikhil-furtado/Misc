@@ -46,7 +46,9 @@ export function decideLicense(eco, declared, registry) {
   const [claim] = claims;
   if (eco !== "npm") return { license: claim ?? "", source: "declared" };
   if (registry === undefined) return claim === undefined ? { problem: "lookup" } : { license: claim, source: "fallback" };
-  if (claim !== undefined && norm(claim) !== norm(registry)) return { refuse: `${registry === "" ? "UNKNOWN" : registry} in the registry but ${claim} in the request; the two must agree` };
+  // The registry's own licence is judged as it is; a declared value that disagrees with an acceptable registry value is
+  // refused too (a request must not claim a licence the registry does not show).
+  if (claim !== undefined && norm(claim) !== norm(registry) && licenseAllowed(registry)) return { refuse: `${registry} in the registry but ${claim} in the request; the two must agree` };
   return { license: registry, source: "registry" };
 }
 

@@ -151,7 +151,7 @@
       "test": "test/pins.test.mjs::[INV-foundry-cli-core-17] pins merge refuses ranges, bad and unknown licences and conflicting versions, listing each by name, and writes nothing",
       "probe": {
         "file": "src/pins-merge.mjs",
-        "find": "if (!licenseAllowed(license)) {",
+        "find": "if (!licenseAllowed(decision.license)) {",
         "replace": "if (false) {"
       }
     },
@@ -199,6 +199,32 @@
       "severity": "correctness",
       "rule": "pins merge is all-or-nothing: a lockfile failure restores pins.json and package.json and keeps the request files.",
       "test": "test/pins.test.mjs::[INV-foundry-cli-core-22] a lockfile failure rolls back pins.json and package.json and keeps the requests"
+    },
+    {
+      "id": "INV-foundry-cli-core-23",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An alias equal to a module id is a collision (FND-E083) unless it resolves to exactly that module: the shipped identity alias tenancy-rls -> [tenancy-rls] must not stop foundry index or index --check.",
+      "test": "test/index.test.mjs::[INV-foundry-cli-core-23] the shipped identity alias tenancy-rls -> [tenancy-rls] never collides, any other alias that equals a module id still does (FND-E083)"
+    },
+    {
+      "id": "INV-foundry-cli-core-24",
+      "class": "defect",
+      "severity": "security",
+      "rule": "pins merge judges the registry's licence for an npm package: a licence declared in a request never overrides it (a declared value is only a fallback when the registry lookup fails, and must agree with the registry whenever it answers), and pins add refuses --license for npm.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-24] pins merge judges the registry's licence for an npm package: a declared licence never overrides it, and --license is refused for npm",
+      "probe": {
+        "file": "src/pins-merge.mjs",
+        "find": "  return { license: registry, source: \"registry\" };",
+        "replace": "  return { license: claim ?? registry, source: \"registry\" };"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The public entry src/index.mjs exports at most 40 names and every one has a one-line signature under Wire in AGENT.md (C03, C19): a sibling unit can learn from AGENT.md alone that receiptOf, copySet, EXIT or fail exist.",
+      "test": "test/surface.test.mjs::[INV-foundry-cli-core-25] every export of src/index.mjs has a one-line signature under Wire in AGENT.md, and the entry stays within 40 exports"
     }
   ]
 }

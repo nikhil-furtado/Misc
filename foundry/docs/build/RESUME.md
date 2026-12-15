@@ -2,6 +2,19 @@
 
 Everything needed to continue is in this repository, on branch `claude/happy-hamilton-1wvjsq`. A session, a container or a person can pick the build up from a clean checkout at any time. [PROGRESS.md](PROGRESS.md) is the latest snapshot (refreshed and committed every 30 minutes), [LOG.md](LOG.md) is one line per snapshot.
 
+## Status: PAUSED at the user's request (2026-12-15 04:53 UTC)
+
+The wave 1 workflows were stopped, the 30-minute loop was stopped and the hourly scheduled task (`trig_01NtLXqvGEujd1MBaJ6KtH2j`) is disabled. Nothing is running. State at the pause: 1 of 129 units verified (`foundry-schemas`); wave 1 built (`foundry-cli-core`, `guard-scanners`, `toolchain-root`), `foundry-cli-core` failed its first verification with 3 major findings and a fix round is partly applied, the other two have no verdict yet.
+
+To continue, in this order:
+
+1. Relaunch the wave 1 units that are not `pass`, built units skipping the builder:
+   `python3 tools/build_status.py --args foundry-cli-core,guard-scanners,toolchain-root --skip-build` (one Workflow per unit, see below).
+   Their old run ids (`wf_df0db1ae-981`, `wf_ac697df1-7bd`, `wf_791db4ae-e21`) can be resumed with `resumeFromRunId` only while their transcript directories exist.
+2. Restart the loop: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
+3. Re-enable the scheduled task `trig_01NtLXqvGEujd1MBaJ6KtH2j` (hourly safety net).
+4. Then wave 2 as units pass.
+
 ## What this is
 
 A reusable kit built from 25 existing apps: verified copy-in modules, one zero-dependency Node CLI, a design system, 9 app templates and 34 recipes. The authority is [`FRAMEWORK-SPEC.md`](../../FRAMEWORK-SPEC.md). The work list is [`BUILD-PLAN.json`](../../BUILD-PLAN.json): 129 units (Tier A 26, Tier B 86, Tier C 17) in waves 0 to 17. The builder protocol every agent follows is [`CLAUDE.md`](../../CLAUDE.md) at the kit root. Survey and design evidence is under `docs/portfolio/` and `docs/synthesis/`.

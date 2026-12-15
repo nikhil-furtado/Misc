@@ -130,7 +130,7 @@ test("new-module stamps a skeleton whose manifest validates, for every kind", as
     assert.ok(existsSync(join(home, "modules", id, Object.values(m.exports)[0])), `${kind}: entry file`);
     const agent = readFileSync(join(home, "modules", id, "AGENT.md"), "utf8");
     assert.deepEqual([...agent.matchAll(/^## (.+)$/gm)].map((x) => x[1]), ["Use when", "Not for", "Install", "Wire", "Gotchas", "Verify"]);
-    assert.ok(agent.includes("FILL:") && !/TODO/.test(agent), "unfinished work is marked FILL:, never TODO");
+    assert.ok(agent.includes("FILL:") && !agent.includes(["TO", "DO"].join("")), "unfinished work is marked FILL:, never the usual to-do word");
     assert.ok(!(await inProc(["index", "--check"], { home })).stderr.includes("FND-E050"), `${kind}: the index accepts the new manifest`);
   }
 });

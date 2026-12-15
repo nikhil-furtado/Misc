@@ -20,7 +20,7 @@ The unit is specification-driven: the behaviour is defined by FRAMEWORK-SPEC.md 
 | L0469 | design | `INV-foundry-cli-core-5`, mapped to `AGENT.md#gotchas`; `cli.test.mjs` checks stdout and stderr |
 | L0470 | defect | `INV-foundry-cli-core-6` (exit codes 0 to 4 are distinct) |
 
-Invariants 7 to 22 come from the specification and the unit's acceptance list; each security one has a mutation probe in `lessons.json`, run by `test/probes.test.mjs`.
+Invariants 7 to 22 come from the specification and the unit's acceptance list. Invariants 23 to 25 come from the independent verifier's first round: 23 the identity alias `tenancy-rls -> [tenancy-rls]` that made `index` fail with FND-E083, 24 the fail-open licence gate of `pins merge` (a declared `license` outranked the registry), 25 the public entry exporting 47 names of which AGENT.md named 19. Each security invariant has a mutation probe in `lessons.json`, run by `test/probes.test.mjs`.
 
 ## Ported tests
 
@@ -45,3 +45,5 @@ The source repository ships no test files (a search for `*.test.*` and `*.spec.*
 - `theme list|check|derive` (spec 5.1: "lives beside" `tokens`) is not dispatched: it is not a row of the table and `foundry help` lists only the table. It is for the unit that provides `tokens` to expose through that command.
 - The receipt `.verify/<id>.json` fields (`status`, `content_hash`), the advisories array shape and the `tools/catalog/generate.mjs` hook arguments are this unit's reading of spec 10 and 11; they are written down in `README.md` for the units that produce or consume them.
 - `foundry verify`, the scanners and `tools/toolchain/run-heavy` did not exist when this unit was built, so acceptance is the unit's own test run (both time zones, shuffled), not `verify --strict`.
+- `pins merge` licence rule (verifier round 1): for npm the registry's licence is the only one judged; a `license` in a request is used only when `npm view` itself fails (reported as a note) and is refused when it disagrees with an acceptable registry answer; `pins add --license` is a usage error for npm. FND-E071's cause line is the frozen catalogue text ("... which is not on the allowlist"), so a disagreement carries both values in its `license` field.
+- `src/index.mjs` exports 36 names (cap 40, C19); `parseOptions`, `mergedTemplate`, `meetsStatus`, `splitRef`, `sha256`, `fileHash`, `npmCommand`, `isFoundryHome`, `OWN_HOME`, `COMMANDS` and `commandNames` are deep-imported from their own `src` file and listed as such in AGENT.md.

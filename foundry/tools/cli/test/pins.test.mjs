@@ -42,8 +42,12 @@ test("pins add writes an array request, replaces a repeat of the same package an
   assert.deepEqual(readJ(home, "modules/auth-sessions/PINS-REQUEST.json"), [{ name: "left-pad-fixture", version: "1.0.0", reason: "pad strings" }]);
   assert.equal(pins(home, ["add", "left-pad-fixture@2.0.0", "--reason", "newer", "--module", "auth-sessions"]).status, 0);
   assert.deepEqual(readJ(home, "modules/auth-sessions/PINS-REQUEST.json").map((x) => x.version), ["2.0.0"]);
-  assert.equal(pins(home, ["add", "other-fixture@3.1.4", "--reason", "x", "--module", "auth-sessions", "--license", "ISC"]).status, 0);
-  assert.equal(readJ(home, "modules/auth-sessions/PINS-REQUEST.json").length, 2);
+  const spoof = pins(home, ["add", "other-fixture@3.1.4", "--reason", "x", "--module", "auth-sessions", "--license", "ISC"]);
+  assert.equal(spoof.status, 2, "--license is refused for npm: merge reads the registry's licence and never trusts a declared one");
+  assert.match(spoof.stderr, /^FND-E001 .*--license/m);
+  assert.equal(readJ(home, "modules/auth-sessions/PINS-REQUEST.json").length, 1, "the refused request wrote nothing");
+  assert.equal(pins(home, ["add", "pip-fixture@1.2.3", "--ecosystem", "pip", "--reason", "x", "--module", "auth-sessions", "--license", "MIT"]).status, 0);
+  assert.deepEqual(readJ(home, "modules/auth-sessions/PINS-REQUEST.json").map((x) => [x.name, x.ecosystem, x.license]), [["left-pad-fixture", undefined, undefined], ["pip-fixture", "pip", "MIT"]]);
   const range = pins(home, ["add", "left-pad-fixture@^1.0.0", "--reason", "x", "--module", "auth-sessions"]);
   assert.equal(range.status, 2);
   assert.match(range.stderr, /^FND-E070 /);
@@ -180,12 +184,69 @@ test("[INV-foundry-cli-core-17] pins merge refuses ranges, bad and unknown licen
   assert.deepEqual(json.merged, []);
 });
 
+test("[INV-foundry-cli-core-24] pins merge judges the registry's licence for an npm package: a declared licence never overrides it, and --license is refused for npm", () => {
+  // Every request is written by hand (as a hand-edited PINS-REQUEST.json would be), so the flag guard is not what is under test.
+  const merge = (requests, extra = ["--dry-run"]) => {
+    const home = copyHome();
+    for (const [id, list] of Object.entries(requests)) request(home, id, list);
+    const before = snapshot(home);
+    const r = pins(home, ["merge", ...extra]);
+    assert.deepEqual(snapshot(home), before, "a refusal or a dry run writes nothing");
+    return r;
+  };
+  const one = (entry) => merge({ "auth-sessions": [{ reason: "x", ...entry }] });
+
+  const spoof = one({ name: "copyleft-fixture", version: "1.0.0", license: "MIT" });
+  assert.equal(spoof.status, 1, spoof.stdout + spoof.stderr);
+  assert.match(spoof.stderr, /^FND-E071 copyleft-fixture@1\.0\.0 is licensed GPL-3\.0-only, which is not on the allowlist/m, "the registry's licence is judged, not the declared MIT");
+  assert.ok(!/would be merged/.test(spoof.stdout));
+  const unlicensed = one({ name: "nolicense-fixture", version: "1.0.0", license: "MIT" });
+  assert.equal(unlicensed.status, 1, "a declared MIT does not rescue a package the registry shows no licence for");
+  assert.match(unlicensed.stderr, /^FND-E071 nolicense-fixture@1\.0\.0 is licensed UNKNOWN/m);
+  const clash = one({ name: "other-fixture", version: "3.1.4", license: "MIT" });
+  assert.equal(clash.status, 1, "an allowed declared value that disagrees with the registry is refused too");
+  assert.match(clash.stderr, /^FND-E071 other-fixture@3\.1\.4 .*ISC in the registry but MIT in the request/m);
+  const twoDeclared = merge({ "auth-sessions": [{ name: "other-fixture", version: "3.1.4", reason: "x", license: "ISC" }], "db-client": [{ name: "other-fixture", version: "3.1.4", reason: "x", license: "MIT" }] });
+  assert.equal(twoDeclared.status, 1);
+  assert.match(twoDeclared.stderr, /^FND-E071 .*requests declare different licences/m);
+
+  for (const entry of [{ name: "other-fixture", version: "3.1.4", license: "ISC" }, { name: "other-fixture", version: "3.1.4" }, { name: "dual-fixture", version: "1.0.0", license: "MIT OR GPL-3.0-only" }]) {
+    const ok = one(entry);
+    assert.equal(ok.status, 0, `${JSON.stringify(entry)}: ${ok.stderr}`);
+    assert.match(ok.stdout, /dry run: 1 packages would be merged/);
+    assert.ok(ok.stdout.includes(`${entry.name}@${entry.version}`), ok.stdout);
+    assert.ok(!/note:/.test(ok.stdout), "a registry-judged licence needs no note");
+  }
+
+  // The registry cannot answer (the package is unknown to it): the declared value is the fallback and is reported as such.
+  const fallback = one({ name: "ghost-fixture", version: "1.0.0", license: "MIT" });
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.match(fallback.stdout, /note: licence of ghost-fixture@1\.0\.0 is as declared in the request: the registry lookup failed/);
+  assert.equal(one({ name: "ghost-fixture", version: "1.0.0", license: "GPL-3.0-only" }).status, 1, "the fallback value is still judged against the allowlist");
+  const blind = one({ name: "ghost-fixture", version: "1.0.0" });
+  assert.equal(blind.status, 4, "no registry answer and no declared licence: nothing can be judged");
+  assert.match(blind.stderr, /^FND-E090 .*could not look up the licence of ghost-fixture@1\.0\.0/m);
+
+  // pip and pub have no registry lookup here: the declared value is judged and merge says it is unverified.
+  const pip = one({ name: "pip-fixture", version: "1.2.3", ecosystem: "pip", license: "MIT" });
+  assert.equal(pip.status, 0, pip.stderr);
+  assert.match(pip.stdout, /note: licence of pip-fixture@1\.2\.3 \(pip\) is as declared in the request: no registry lookup exists for pip/);
+  assert.equal(one({ name: "pip-fixture", version: "1.2.3", ecosystem: "pip" }).status, 1, "a pip request that declares nothing has an unknown licence");
+  assert.equal(one({ name: "pip-fixture", version: "1.2.3", ecosystem: "pip", license: "GPL-3.0-only" }).status, 1);
+
+  // The flag is refused for npm, so a builder cannot even write the spoof through the command.
+  const home = copyHome();
+  const flag = pins(home, ["add", "copyleft-fixture@1.0.0", "--reason", "x", "--module", "auth-sessions", "--license", "MIT"]);
+  assert.equal(flag.status, 2, flag.stdout);
+  assert.equal(existsSync(join(home, "modules/auth-sessions/PINS-REQUEST.json")), false, "the refused flag wrote no request");
+});
+
 test("each pins merge refusal alone has its own exit code: range 2, licence 1, conflict 3", () => {
   const run = (list, extra = []) => { const home = copyHome(); for (const [id, reqs] of Object.entries(list)) request(home, id, reqs); return pins(home, ["merge", ...extra]); };
   assert.equal(run({ "auth-sessions": [{ name: "other-fixture", version: "~3.1.4", reason: "x", license: "ISC" }] }).status, 2);
-  assert.equal(run({ "auth-sessions": [{ name: "other-fixture", version: "3.1.4", reason: "x", license: "GPL-3.0-only" }] }).status, 1);
+  assert.equal(run({ "auth-sessions": [{ name: "copyleft-fixture", version: "1.0.0", reason: "x" }] }).status, 1);
   assert.equal(run({ "auth-sessions": [{ name: "other-fixture", version: "3.1.4", reason: "x", license: "ISC" }], "db-client": [{ name: "other-fixture", version: "3.1.5", reason: "x", license: "ISC" }] }).status, 3);
-  assert.equal(run({ "auth-sessions": [{ name: "postgres", version: "3.5.0", reason: "bump", license: "MIT" }] }).status, 3, "a change to an existing pin needs --allow-bump");
+  assert.equal(run({ "auth-sessions": [{ name: "drizzle-orm", version: "0.46.0", reason: "bump" }] }).status, 3, "a change to an existing pin needs --allow-bump");
 });
 
 test("pins merge writes pins.json sorted, the root package.json and the lockfile, then removes the request files", () => {
@@ -224,12 +285,12 @@ test("[INV-foundry-cli-core-22] a lockfile failure rolls back pins.json and pack
 
 test("pins merge accepts a bump of an existing pin only with --allow-bump", () => {
   const home = copyHome();
-  request(home, "auth-sessions", [{ name: "postgres", version: "3.5.0", reason: "bump", license: "MIT" }]);
+  request(home, "auth-sessions", [{ name: "drizzle-orm", version: "0.46.0", reason: "bump" }]);
   assert.equal(pins(home, ["merge"]).status, 3);
   const r = pins(home, ["merge", "--allow-bump"]);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(readJ(home, "pins.json").npm.postgres, "3.5.0");
-  assert.equal(readJ(home, "package.json").devDependencies.postgres, "3.5.0");
+  assert.equal(readJ(home, "pins.json").npm["drizzle-orm"], "0.46.0");
+  assert.equal(readJ(home, "package.json").devDependencies["drizzle-orm"], "0.46.0");
 });
 
 test("pins with a missing or unknown subcommand is a usage error", () => {

@@ -29,7 +29,7 @@ A command of another unit is a module exporting `run(ctx)` (and optionally `spec
 |---|---|
 | `.verify/<id>.json` | Receipt written by `foundry verify`: `{ status, content_hash }`. `index` copies `content_hash` to `verified_hash` only when `status` starts with `verified` and the hash is `sha256:` plus 64 hex digits. |
 | `docs/build/verdicts/<unit>.json` | A unit is verified when this is valid JSON with `verdict` exactly `"pass"`. |
-| `modules/<id>/PINS-REQUEST.json` | Array of `{ name, version, reason, ecosystem?, license? }`; a single object is also read. Never copied into an app. |
+| `modules/<id>/PINS-REQUEST.json` | Array of `{ name, version, reason, ecosystem?, license? }`; a single object is also read. Never copied into an app. `license` is read for pip and pub only (merge cannot ask those registries and reports the value as unverified); for npm `pins merge` judges the registry's licence and refuses a request whose declared value disagrees with it. |
 | `advisories/<module>.json` | Array of `{ module, fixed_in, severity, summary }` from `[security]` or `[security:low|medium|high|critical]` bullets under a version heading of the module CHANGELOG. |
 | `tools/catalog/generate.mjs` | Optional hook run by `index` as `node generate.mjs --home <home> [--check]`; exit 0 when `catalog/` is current. |
 
