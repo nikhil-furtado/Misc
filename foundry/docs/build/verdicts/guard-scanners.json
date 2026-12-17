@@ -1,0 +1,173 @@
+{
+ "unit": "guard-scanners",
+ "verdict": "fail",
+ "status_confirmed": "draft",
+ "acceptance_checked": 6,
+ "acceptance_total": 6,
+ "acceptance_held": 4,
+ "acceptance": [
+  {
+   "item": "node --test tools/scanners/test passes",
+   "holds": true,
+   "evidence": "98 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC, glob form, FOUNDRY_TEST_SHUFFLE=99, with and without a generated denylist.json"
+  },
+  {
+   "item": "output is rule, file, line only; a planted key never reaches stdout, stderr or JSON",
+   "holds": true,
+   "evidence": "planted AWS, GitHub, payment-key, literal default and e-mail values via the CLI in text and --json form: none of the values or 10-char slices of them appear in stdout or stderr"
+  },
+  {
+   "item": "planted secret default, Math.random and dev bypass reported",
+   "holds": true,
+   "evidence": "process.env.SESSION_SECRET ?? literal, Math.random(), AUTH_DISABLED and /dev-login each reported. Gaps on names joined without an underscore and on the isProduction idiom are in the findings"
+  },
+  {
+   "item": "copy set with PROVENANCE.md naming repos passes, same names in src fail",
+   "holds": false,
+   "evidence": "Holds only when a denylist is present (with the generated denylist: brand.repo-name on src/index.ts, PROVENANCE.md excluded). By default the denylist is absent because it is git-ignored, and then `guard.mjs <dir> --copy-set` exits 0 with the repo name in src (finding 1)"
+  },
+  {
+   "item": "denylist generated from repo list and secrets report into an ignored file; committed denylist, real hostname, chat id or person name in the scanner sources fails the self-scan",
+   "holds": false,
+   "evidence": "build-denylist writes 47 terms (repo 25, product 16, city 1, hostname 5, client 0, person 0), the file is git-ignored, and a committed denylist.json, a hostname and a -100 chat id planted into a copy of the unit each fail the self-scan. A planted person name passes, because the generated list has no person terms and no shape rule covers names (finding 13)"
+  },
+  {
+   "item": "PII scan fails *.sqlite, *.db, *.dump and a CSV with personal columns over three data rows",
+   "holds": true,
+   "evidence": "app.sqlite, app.db and dump.dump give pii.data-file; name,email,phone with 4 rows gives pii.csv-columns; with 3 rows it is not reported"
+  }
+ ],
+ "invariants_attacked": 20,
+ "invariants_survived_attack": 17,
+ "commands_run": [
+  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (bin/foundry.mjs and tools/toolchain/run-heavy now exist; tools/gates and gates-runtime are absent)",
+  "node bin/foundry.mjs verify guard-scanners --strict (FND-E090: verify comes from module-verify, not installed; the gate cannot run)",
+  "TZ=Asia/Kolkata node --test tools/scanners/test (98 pass)",
+  "TZ=UTC node --test tools/scanners/test (98 pass)",
+  "TZ=UTC node --test 'tools/scanners/test/*.test.mjs' (98 pass)",
+  "FOUNDRY_TEST_SHUFFLE=99 TZ=Asia/Kolkata node --test tools/scanners/test (98 pass)",
+  "TZ=UTC node --test tools/scanners/test with no denylist.json present (98 pass)",
+  "TZ=UTC node --test --experimental-test-coverage tools/scanners/test (lines 98.2-100; branches lib 94.64, brand 91.15, content-guard 89.68, build-denylist 92.71, copy-set 97.87, pii 96.97, secrets 98.04, guard 96.34, selftest 88.46)",
+  "node node_modules/.bin/eslint tools/scanners (3 errors)",
+  "node tools/scanners/build-denylist.mjs (counts only: repo 25, product 16, client 0, city 1, hostname 5, person 0, identifier 0, dropped 0; the generated ignored file was deleted afterwards)",
+  "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist (42 files, 0 errors)",
+  "node tools/scanners/guard.mjs --self-test (exit 0)",
+  "independent probe runner: each of the 20 declared probes applied to a fresh copy under /tmp, cited test run alone with --test-name-pattern (20 of 20 fail with an assertion)",
+  "19 own mutations (single-quote default, allow reason length, skip src, csv threshold +5 and off-by-one, allow ignores path, clean fixture unchecked, copy-set denylist not flagged, echo unknown error, nested provenance excluded, too-large not reported, unreadable file not reported, unreadable dir not reported, symlink warning in copy set, bypass home substring, empty default dropped, size cap raised, chunk overlap removed): 15 killed, 4 survived",
+  "CLI acceptance tree under /tmp (secret shapes, secret default, Math.random, bypass flag, dummy login, e-mail, sqlite, db, dump, csv 4 and 3 rows) in text and --json form, checked for leaked values",
+  "copy set under /tmp with repo name in src, PROVENANCE.md, coverage/, .venv/ and node_modules/ holding an AWS-shaped key: API with and without denylist; CLI --copy-set with and without --require-denylist",
+  "hostile inputs through the API: NUL byte, UTF-16, concatenated secret names, identifier default, src/fixtures, .vue, Math destructuring, CSV with a preamble line, .sql dump, 20k-char line, .env.local",
+  "failopen cases: isProduction from NODE_ENV, regex literal /[/*]/ before a secret default, template literal, object literal default",
+  "timing: one 1.9 MB line of letters (guard.mjs timed out at 120 s; failopen alone 0.67 s at 20k, 1.7 s at 40k, 6.3 s at 80k chars), 100,000 lines of Math.random (41 s)",
+  "all 47 denylist terms planted in code and prose forms (every term found in at least one form; two-letter case-sensitive terms skipped in one form by design)",
+  "self-scan of a copy of the unit with a planted chat id, hostname and person name",
+  "AGENT.md Wire lines run against a scratch app copy (--config with a boundary rule, --pack raw-colour, run --json, unknown option exit 2, --self-test --config, build-denylist without the survey exit 4)",
+  "stridez ci/content-guard.ts and tests/content-guard.test.ts read at the seam (11 tests, all 11 in the Ported tests table, every ported title exists)",
+  "git status --short --ignored (the unit's files are committed, nothing left by this verifier; docs/build/reports/foundry-cli-core.json shows as modified by another session)"
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "tools/scanners/copy-set.mjs:58 (requireDenylist: false default), tools/scanners/guard.mjs:82, tools/scanners/brand.mjs:98-100, AGENT.md Wire line 2",
+   "what": "Missing denylist fails open. denylist.json is git-ignored, so it is absent in every fresh checkout. brandScanner.prepare then sets deny = null, and the copy-set path and the CLI emit nothing: no finding and no warning. Reproduced: a module copy set with a repository name in src/index.ts and in PROVENANCE.md. `guard.mjs <dir> --copy-set` prints '2 files scanned, 0 errors, 0 warnings' and exits 0. The same run with --require-denylist exits 1 (brand.denylist-missing). AGENT.md's Wire line `guard.mjs modules/x --copy-set` has no flag, so the documented C13 invocation passes repository names. The self-scan test (selfscan.test.mjs:19) also passes denylist:false when the file is absent, so in a default checkout INV-19 never exercises names.",
+   "fix": "Make --copy-set and scanCopySet require a denylist by default (brand.denylist-missing as an error unless an explicit --no-denylist is given, as an app would pass), or build it in memory when the survey index is reachable. Report a warning at least in plain tree mode. Make the self-scan test build the denylist in memory (buildDenylist()) instead of falling back to false. Add a test: a copy set with a name in src and no denylist file must not exit 0."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/lib.mjs:14 (SKIP_DIRS) and walk() lib.mjs:128",
+   "what": "Whole directories are dropped from every scan, copy sets included, with no finding: coverage, .venv, node_modules, .turbo, __pycache__, .pytest_cache, .verify. Reproduced: a copy set holding coverage/x.js, .venv/lib/a.py and node_modules/a/index.js, each with an AWS-shaped key, gives ok=true with 2 files scanned. The CLI's own walk (tools/cli AGENT.md: walk skips node_modules, .verify, .git) would copy coverage/ and .venv/ into an app, so add can ship files this scanner never read. A committed coverage/ directory is also never reported as hygiene.build-output, which C13 requires.",
+   "fix": "In copy-set mode, skip only .git. Report every other skipped directory as a finding: hygiene.build-output for coverage, .turbo and __pycache__, an error for node_modules and .venv inside a copy set. In tree mode, report a count of skipped directories in the summary. Add a test with a key under coverage/ in a copy set."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/failopen.mjs:87-96 (nodeEnvGuards) and patterns/failopen.json nodeEnvSafeContext",
+   "what": "The commonest NODE_ENV-only guard is not reported. In `export const isProduction = process.env.NODE_ENV === \"production\"; if (!isProduction) allowAll();` the word isProduction on the matched line itself counts as safe context, so the definition that makes NODE_ENV the only guard passes clean. `const isProd = ...` on the same line is reported, which shows that the exemption comes from the name.",
+   "fix": "Do not count a safe-context word that is the assignment target of the NODE_ENV comparison. Better, accept only APP_ENV or assertNotProduction as context, and isProduction only when its definition reads APP_ENV. Add the case to the INV-guard-scanners-8 test."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/failopen.mjs:20-30 (nameTokens and isSecretName)",
+   "what": "Secret names written without an underscore are not recognised. `process.env.APIKEY ?? \"x\"`, `process.env.JWTSECRET ?? \"x\"` and `process.env.DBPASSWORD ?? \"x\"` are not reported, because tokens split only on non-alphanumerics and case changes. The acceptance wording is a name matching SECRET|PASSWORD|TOKEN|KEY|HASH. These spellings are common in surveyed code (AUTH_SECRET and NEXTAUTH_SECRET are caught, JWTSECRET is not).",
+   "fix": "Treat a token as secret when it ends with a secret word (for example /(?:SECRET|PASSWORD|PASSWD|TOKEN|APIKEY|KEY|HASH|SALT)$/ on each upper-case token), keeping the PUBLIC and commit-hash exemptions. Add the three cases to the INV-guard-scanners-5 test."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/failopen.mjs:13-16 (ENV prefix (?:[A-Za-z_$][\\w$]*\\.)*env, unanchored) and lib.mjs:204 (lineOf)",
+   "what": "Unbounded CPU on large or hostile input. The ENV regex is tried at every position of a run of word characters, so time grows with the square of the line length. A .ts or .js file with a long alphanumeric run (an inlined hex or base64 blob, a generated table) took 0.67 s at 20k characters, 1.7 s at 40k and 6.3 s at 80k for the failopen scanner alone. A 1.9 MB line, under the 2,000,000-byte cap, did not finish within 120 s (about an hour extrapolated). lineOf rescans from the start of the file for every hit: 100,000 Math.random lines (1.9 MB) took 41 s. A cheap guard meant to run first can stall CI for minutes to hours.",
+   "fix": "Anchor the start with a lookbehind ((?<![\\w$.])(?:[A-Za-z_$][\\w$]*\\.)*env\\b), or prefilter lines that contain env, getenv or environ. Precompute line-start offsets once per file and binary-search them in lineOf. Add a timing test: a 1 MB single-line file scans in under 2 s."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/test/copyset.test.mjs:49 ([INV-guard-scanners-16]) against lib.mjs:247 and lib.mjs:124",
+   "what": "Half of a security invariant is never tested. INV-16 says a scan that cannot read a file fails closed, but no test makes a read fail. Mutant 1: lib.mjs:247 `catch { out.push(makeFinding(SCAN_RULES.unreadable, ...)); continue; }` changed to `catch { continue; }`. Mutant 2: walk's readdir catch changed to `catch { return; }`. Both leave the cited test green, so an unreadable file or directory would be skipped silently and the test cannot see it. Root bypasses chmod, but runScanners accepts opts.files, so the case is easy to test.",
+   "fix": "Add to the INV-16 test: runScanners([secretsScanner], { files: [{ rel: 'src/gone.ts', abs: '/nonexistent/x', size: 10 }], skipped: [] }) must give scan.unreadable as an error, and a skipped entry with reason unreadable must give an error finding. Add one of these as a second probe."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/*.mjs (coverage) — spec 10.1 C08",
+   "what": "Branch coverage is below the 100 percent that C08 requires on files named by a security invariant: lib 94.64, brand 91.15, content-guard 89.68, build-denylist 92.71, copy-set 97.87, pii 96.97, secrets 98.04, guard 96.34, selftest 88.46. Line coverage is fine (98-100). The builder did not run coverage, so the strict gate would be red when module-verify exists.",
+   "fix": "Add tests for the uncovered branches (invalid pattern file, invalid rule pattern, the formatFndError fallback, the unread branches above), or record each untestable branch in PROVENANCE.md with a reason."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/AGENT.md (Wire, Gotchas) against tools/scanners/index.mjs",
+   "what": "index.mjs exports 31 names, and AGENT.md names 3 (scanSecrets, scanCopySet, runScanners), with no signature, options or return shape. A stranger cannot tell from AGENT.md that scanCopySet(dir, {denylist, requireDenylist, rules, packs, layer, kind, moduleId}) returns {ok, findings, summary}, that runScanners needs opts.root or opts.files, or what buildDenylist, writeDenylist, loadConfig, selfTestAll or csvShape do. Spec 4.8 and C03 require every export under Wire or Gotchas with a one-line signature, and the sibling tools/cli AGENT.md does this.",
+   "fix": "Add a compact signature block (one line per export, with the key options and the return shape), or reduce index.mjs to the exports an app needs and keep the rest internal. Keep the file within 90 lines."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/lib.mjs:157; test/copyset.test.mjs:5; test/pii.test.mjs:8",
+   "what": "The kit ESLint config reports 3 errors (C22): no-irregular-whitespace (the literal BOM character in the strip regex) and two unused imports (writeFileSync, rules).",
+   "fix": "Write the BOM as \\uFEFF in the regex and remove the unused imports."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/lib.mjs:149 (readFileData)",
+   "what": "One NUL byte in the first 8000 bytes makes a file binary, and then no line rule runs on it. A .ts file with a NUL in a leading comment hid an AWS-shaped key and a secret default. Binary assets (spec 13.1 found an API key compiled into a mobile app) are never searched for key shapes. This matches the git and gitleaks convention, but a code extension holding a NUL is suspicious.",
+   "fix": "Report a finding for a file with a code or text extension that reads as binary. Optionally run the provider-prefix secret rules over printable runs of binary files."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/lib.mjs:170-196 (blankComments), failopen.mjs",
+   "what": "The comment blanker can be steered into hiding code. A regex literal such as /[/*]/ opens a block comment that blanks the rest of the file, so a following `process.env.SESSION_SECRET ?? \"dev-value\"` is not reported. Smaller fail-open gaps of the same kind: any path segment named fixtures, test, tests or e2e is exempt from failopen (for example src/fixtures/config.ts, a runtime file). Any directory named auth-bootstrap at any depth is a bypass home. .vue, .svelte and .astro are not scanned as code. `const { random } = Math` and `Math?.random()` are missed. A default through an identifier (`|| DEFAULT_SECRET`) is missed.",
+   "fix": "Skip regex literals in blankComments, at least /.../ after an operator or an opening bracket. Limit the test exemption to *.test.*, *.spec.* and top-level test directories. Match the bypass home only as modules/auth-bootstrap or the copy-set module id. Add the missing Math forms."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/failopen.mjs:110 and patterns/failopen.json (failopen.secret-empty-default is a warning)",
+   "what": "`process.env.SESSION_SECRET ?? \"\"` is only a warning, so a non-strict run exits 0 while signing with an empty key. The spec's C12 wording is a literal default on a declared secret. The deviation is documented, but the invariant text says fail closed.",
+   "fix": "Make it an error, or make the CLI default strict for the failopen scanner."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/test/output.test.mjs:100 ([INV-guard-scanners-3]) and guard.mjs:107",
+   "what": "The branch that hides the message of an unexpected (non-ScannerError) failure is untested. The mutant `known ? e.message : \"unexpected failure\"` changed to `e.message` survives. No input that triggers it was found, so this is coverage, not a leak.",
+   "fix": "Inject a failing scanner or a throwing reader into main and assert that stderr holds only the static text."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/build-denylist.mjs; acceptance item 5",
+   "what": "The generated denylist has 0 person and 0 client terms, because the survey records kinds, not names. 'A person name in the scanner sources fails the self-scan' therefore depends on a hand-made denylist.extra.txt that does not exist. A planted full name in a copy of the unit passed. The builder disclosed the extra-file route, but the acceptance leg is unproven.",
+   "fix": "Ship a starter denylist.extra.txt template (ignored), or a person-name heuristic for owner and author fields. At least add a test that a person term from FOUNDRY_DENYLIST_EXTRA is found in a planted source file."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/lib.mjs:236 (at += CHUNK - 256)",
+   "what": "The long-line chunk overlap is untested: removing the overlap (at += CHUNK) leaves INV-9 green, so a secret that straddles a 20,000-character boundary is not covered by any test.",
+   "fix": "Add a test with a provider key starting at offset 19,990 of one line."
+  },
+  {
+   "severity": "minor",
+   "where": "tools/scanners/pii.mjs:69-90",
+   "what": "A CSV whose header is not the first line (a comment or title row first) is not checked for personal columns. *.sql dumps are not data files. The brief names .sqlite, .db and .dump only.",
+   "fix": "Look for the header within the first few non-comment lines, and consider adding .sql files that contain INSERT INTO."
+  },
+  {
+   "severity": "minor",
+   "where": "builder report (gates field)",
+   "what": "The claim that bin/foundry.mjs and tools/toolchain/run-heavy do not exist is stale: both exist now. `foundry verify` still fails with FND-E090 because module-verify is not installed, so verified-partial would have been the ceiling. The findings above lower it to draft.",
+   "fix": "Re-run through run-heavy and record the FND-E090 result in the report."
+  }
+ ],
+ "notes": "Verdict fail on eight majors; status confirmed as draft, lower than the claimed verified-partial. What holds, re-confirmed independently: 98 tests pass under both time zones, the glob form and a seeded shuffle, with or without a denylist. All 20 declared probes make their cited test fail with an assertion (my own runner, a fresh copy per probe). 15 of my 19 extra mutations are killed. No planted value reaches stdout, stderr or the JSON report. The self-test and the self-scan with the real denylist are clean. The content guard, packs and boundary rules work from a scratch app. Line coverage is 98-100. Size is 1203 lines in 12 .mjs files, largest 295. The design lesson maps to AGENT.md Gotchas. The PROVENANCE Ported tests table covers all 11 source tests, and each new title exists. The majors cluster around fail-open behaviour, which is this unit's own subject: a missing denylist is silent, directories add would copy are never read, the commonest NODE_ENV-only idiom passes, secret names without an underscore pass, an unreadable entry is untested, and a long line can stall the guard for an hour. Not run: foundry verify --strict (module-verify not installed), strict tsc (plain .mjs). Sources: /home/user/stridez, vep and web-dashboard are present now, although the brief marks them MISSING; stridez was read at the seam. Housekeeping: a denylist.json that I generated inside tools/scanners (git-ignored) was deleted, and all /tmp copies were removed. docs/build/reports/foundry-cli-core.json shows as modified in git status by another session, not by this verifier or by this unit's builder. Counts: 20 invariants were attacked (the declared probes plus my own mutations), and the tests of 17 killed every mutation. INV-3, INV-9 and INV-16 each let one or more mutations survive. Escapes by input rather than by mutation (INV-5 names, INV-8 isProduction, the INV-19 denylist fallback) are reported as findings."
+}
