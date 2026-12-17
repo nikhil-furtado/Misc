@@ -2,27 +2,21 @@
 
 Everything needed to continue is in this repository, on branch `claude/happy-hamilton-1wvjsq`. A session, a container or a person can pick the build up from a clean checkout at any time. [PROGRESS.md](PROGRESS.md) is the latest snapshot (refreshed and committed every 30 minutes), [LOG.md](LOG.md) is one line per snapshot.
 
-## Status: PAUSED at the user's request (2026-12-17 19:27 UTC, second pause)
+## Status: RUNNING (resumed 2026-12-17 19:3x UTC after the second pause)
 
-Resumed on 2026-12-17 in a fresh container and paused again by the user about 20 minutes later. Nothing is running: the 30-minute loop was stopped, and no builder, verifier or fixer agent is live. The hourly scheduled task `trig_01NtLXqvGEujd1MBaJ6KtH2j` belonged to the first session and was not re-enabled.
+The 30-minute loop is running again. Builders, verifiers and fixers are plain subagents launched from prompts generated out of `tools/workflows/foundry-build.js` (see "Relaunching work").
 
-State at this pause: 1 of 129 units verified (`foundry-schemas`).
+Wave 1 at the last update (2026-12-17 ~20:00 UTC):
 
 | Unit | State | Next step |
 |---|---|---|
-| `foundry-cli-core` | Round 1 fix finished and committed (all 3 majors addressed, 125 tests green in both time zones). Round 1 verdict `fail` is still on disk; the round 2 verifier was stopped before it wrote a verdict. | Run the verifier, round 2. |
-| `guard-scanners` | Round 1 verdict `fail` (8 major, 9 minor, status confirmed `draft`), in `docs/build/verdicts/guard-scanners.json`. A fixer was stopped part way: its edits to `tools/scanners` are committed as they stood, and **2 of 122 tests fail** (INV-guard-scanners-19 self-scan and its probe). | Run the fixer again with the round 1 findings; it should start from the current tree and make all tests green. Then verify, round 2. |
-| `toolchain-root` | Built, no verdict yet. The round 1 verifier was stopped before it wrote a verdict. | Run the verifier, round 1. |
+| `foundry-cli-core` | **pass** (round 2), status `verified-partial` (module-verify not installed yet). Minor findings left in the verdict. | Done. |
+| `toolchain-root` | Round 1 verdict `fail` (5 majors). Round 1 fix finished: all 5 majors fixed, 73 node tests, 93 Python tests with a real Postgres green. | Verifier, round 2. |
+| `guard-scanners` | Round 2 verdict `fail` (5 majors: glob excludes hide files, quadratic hosting-token context, untested CLI denylist requirement, empty denylist fails open, repo names as paths unchecked). | Fixer, round 2 (last round), then verifier round 3. |
 
-To continue, in this order:
+In a fresh container: clone the branch to `/home/user/Misc` (the briefs use `/home/user/Misc/foundry`), run `npm ci` in `foundry/`, clone the source repositories read-only to `/home/user/<repo-lowercase>` (`rolo` was not granted on 2026-12-17), restart the loop with `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`, and continue from the table. `tools/checkpoint.sh` adds the current attribution line and pushes with `push.negotiate` (works from a shallow clone).
 
-1. Fresh container: clone the branch to `/home/user/Misc` (the workflow and the briefs use `/home/user/Misc/foundry`), run `npm ci` in `foundry/`, and clone the source repositories read-only to `/home/user/<repo-lowercase>` (the 25 names under `docs/portfolio/`). In the 2026-12-17 session access to `rolo` was not granted, so it was missing.
-2. The 2026-12-17 session had no Workflow tool and ran units with plain subagents. It generated each agent's prompt from `tools/workflows/foundry-build.js` (the builder, fixer and verifier prompt functions, with the unit record from `BUILD-PLAN.json`). Either path works: relaunch with the Workflow and `python3 tools/build_status.py --args <units> --skip-build`, or run builder, verifier and fixer agents by hand from the same prompts.
-3. Work the three wave 1 units as the table says.
-4. Restart the loop: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
-5. Then wave 2 as units pass.
-
-`tools/checkpoint.sh` now adds the current attribution line and pushes with `push.negotiate` (works from a shallow clone).
+**User instruction (2026-12-17 19:53 UTC): merge to main once done.** When the build finishes and every unit has a verdict, merge `claude/happy-hamilton-1wvjsq` into `main` and push, then report the merge commit. If the branch conflicts with `main`, or the build ends with units failing, ask the user before merging; never force it.
 
 ## What this is
 
@@ -95,7 +89,7 @@ Five units are stretch (`ops-observability`, `themes-expressive`, `ui-motion-kan
 - A scheduled task (id `trig_01NtLXqvGEujd1MBaJ6KtH2j`, hourly, bound to the original session) is the safety net: it restarts the loop after a container restart, refreshes the snapshot and relaunches interrupted workflows. The scheduler's minimum interval is 1 hour, which is why the 30-minute cadence comes from the in-container loop.
 - `tools/autocheckpoint.sh` runs `tools/progress.py` and then `checkpoint.sh` every 30 minutes. It dies with the container; restart it: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
 - Never print or copy a secret value; record path and kind only. Foundry must never reproduce a fail-open default. No brand, repository or person names inside module copy sets (`PROVENANCE.md` is never copied and is the one place sources are named).
-- The environment: Node 22, npm 10, Python 3.13, Postgres 16 binaries in `/usr/lib/postgresql/16/bin` (initdb refuses root: use `tools/pg-sandbox` once it exists, `runuser -u postgres` before that), Chrome at `/usr/bin/google-chrome`, no Docker, 4 shared cores. The git proxy allows one clone at a time.
+- The environment: Node 22, npm 10, Python 3.13, Postgres 16 binaries in `/usr/lib/postgresql/16/bin` (initdb refuses root: use `tools/pg-sandbox` once it exists, `runuser -u postgres` before that), no Chrome in the 2026-12-17 container (browser jobs are verified-partial), no Docker, 4 shared cores. The git proxy allows one clone at a time.
 
 ## Carry-forward for the final report to the user
 
@@ -114,4 +108,4 @@ Per-repo disposition and coverage are in `docs/synthesis/DISPOSITION.md` and `do
 
 ## Final deliverable
 
-A summary, the per-repo disposition and coverage, the security report above, and everything committed and pushed to the branch with no pull request. Optionally publish the catalog as an artifact.
+A summary, the per-repo disposition and coverage, the security report above, and everything committed and pushed to the branch with no pull request, then merged into `main` as the user asked on 2026-12-17 (ask first if there are conflicts or failing units). Optionally publish the catalog as an artifact.
