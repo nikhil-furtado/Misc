@@ -7,7 +7,7 @@
 //                  raw variable, never to a value, so one scope flips every utility.
 import { ALIASES, TOKEN_ROLES, type Mode } from "../../design-tokens-contract/src/index";
 import { hslTriplet, opaqueHex } from "./color";
-import { TokenBuildError, checkResolved, modesOf, short, tokenNames, valueOf, type ResolvedTheme } from "./model";
+import { THEME_ID, TokenBuildError, checkResolved, modesOf, short, tokenNames, valueOf, type ResolvedTheme } from "./model";
 
 /** Selectors per mode. */
 export type Scopes = Readonly<Partial<Record<Mode, readonly string[]>>>;
@@ -29,6 +29,7 @@ export function defaultScopes(theme: Pick<ResolvedTheme, "modes">): Record<Mode,
  * `root` is true) for the default mode, and the mode attribute on or under that element for every mode.
  */
 export function themeScopes(theme: Pick<ResolvedTheme, "modes" | "id">, root = false): Record<Mode, string[]> {
+  if (typeof theme.id !== "string" || !THEME_ID.test(theme.id)) throw new TokenBuildError("bad-name", "id", `theme id ${short(theme.id)} must be a lower-case slug`);
   const [def] = modesOf(theme);
   const at = `[data-theme="${theme.id}"]`;
   const of = (m: Mode): string[] => [...(def === m ? [...(root ? [":root"] : []), at] : []), `${at}[data-mode="${m}"]`, `${at} [data-mode="${m}"]`];

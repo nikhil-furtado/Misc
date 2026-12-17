@@ -1,16 +1,21 @@
-// Document scan: secret-shaped strings, personal data, machine-local paths and truncated-log markers in committed
-// docs, and stray artefacts among tracked files. Findings carry path, line and kind; the matched text is never kept.
+// The scan check: secret-shaped strings in every tracked text file; personal data, machine-local paths and
+// truncated-log markers in committed docs; stray artefacts among tracked files. Findings carry path, line and kind
+// (personal data also a fingerprint: a hash of the values, so an allow entry can pin them); never the matched text.
 //
 // Every built-in pattern runs in time linear in the line, because a committed doc may be hostile or minified:
 // a pattern may start only where its run starts (a lookbehind refuses mid-run starts), a run is taken whole with
-// `(?=(run))\N` (a possessive match: no backtracking into it), and every other quantifier is bounded. Lines longer
-// than SCAN_WINDOW are read in overlapping windows, so no single regex call ever sees more than one window.
+// `(?=(run))\N` (a possessive match: no backtracking into it), and every other quantifier is bounded. They read the
+// whole line, however long, so a secret is never split at a window edge; only a repository's own secretPatterns
+// (whose cost is not checked) are read in overlapping windows of SCAN_WINDOW characters.
+import { createHash } from "node:crypto";
 import { finding } from "./finding.mjs";
-import { DEFAULT_MAX_FILE_BYTES, entrySize, matcher, readText } from "./files.mjs";
+import { DEFAULT_MAX_FILE_BYTES, entrySize, matcher, readForScan, readText } from "./files.mjs";
 
 export const SCAN_WINDOW = 16_384;
-const WINDOW_OVERLAP = 1_024;
-const PLACEHOLDER = /CHANGE_?ME|REPLACE|PLACEHOLDER|EXAMPLE|YOUR[_-]|<[^<>]*>|\$\{|\$\(|\{\{|x{6,}|\*{4,}|\.{3}|^(?:password|secret|pass|token|changeme|redacted)$/i;
+export const WINDOW_OVERLAP = 1_024;
+/** Secret rules read every tracked text file up to this size, whatever maxFileBytes says; a larger one is reported. */
+export const SECRET_SCAN_CAP = 64 * 1024 * 1024;
+const PLACEHOLDER = /CHANGE_?ME|REPLACE|PLACEHOLDER|EXAMPLE|YOUR[_-]|<[^<>]*>|\$\{|\$\(|\{\{|\{[A-Za-z_][A-Za-z0-9_.]{0,64}\}|x{6,}|\*{4,}|\.{3}|^(?:password|secret|pass|token|changeme|redacted)$/i;
 const ASSIGNED_NAME = /SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY/;
 
 /** Shannon entropy in bits per character. */
@@ -37,7 +42,8 @@ export const SECRET_RULES = [
   { id: "jwt", re: /(?<![A-Za-z0-9_-])eyJ(?=([A-Za-z0-9_-]{10,}))\1\.eyJ(?=([A-Za-z0-9_-]{10,}))\2\.[A-Za-z0-9_-]{10}/ },
   { id: "chat-bot-token", re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/ },
   { id: "url-credentials", re: /(?<![a-z0-9+.-])(?=([a-z][a-z0-9+.-]{0,31}))\1:\/\/(?=([^\s:@/]{1,256}))\2:(?=([^\s@/]{6,512}))\3@/i, group: 3 },
-  { id: "secret-assignment", re: /(?<![A-Za-z0-9_])(?=([A-Z0-9_]{1,128}))\1[ \t]{0,8}[:=][ \t]{0,8}["']?(?=([^\s"'`,;]{16,512}))\2/, name: 1, group: 2, entropy: 3.5 },
+  // In code an assigned value may be an expression (a call, a regex literal) or a slug ("design-tokens-build"): neither is a secret.
+  { id: "secret-assignment", re: /(?<![A-Za-z0-9_])(?=([A-Z0-9_]{1,128}))\1[ \t]{0,8}[:=][ \t]{0,8}["']?(?=([^\s"'`,;]{16,512}))\2/, name: 1, group: 2, entropy: 3.5, notValue: /[()]|^(?:[a-z]+[-_./])+[a-z]+$/ },
 ];
 
 const MACHINE_PATH = /(?:^|[\s"'`(=:,[])(?:\/(?:home|Users)\/[A-Za-z0-9._-]{1,128}\/|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]{1,128}\\|\/root\/)/;
@@ -57,12 +63,15 @@ const PHONE = /(?<![\w+])\+\d{1,3}[ .-]?\(?\d{1,5}\)?(?:[ .-]?\d{2,5}){1,4}(?![\
 /** True when the value an assignment or URL rule captured is a placeholder or too uniform to be a secret. */
 const looksPlaceholder = (v, minEntropy) => PLACEHOLDER.test(v) || (minEntropy ? entropy(v) < minEntropy : false);
 const globalCopy = (re) => new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
+const compile = (rule, custom) => ({ ...rule, custom, g: globalCopy(rule.re) });
+const BUILT_IN = SECRET_RULES.map((r) => compile(r, false));
 
-/** The pieces of a line that the regexes see: the line itself, or overlapping windows of a very long line. */
-export function lineWindows(line, size = SCAN_WINDOW) {
+/** The overlapping windows of a line (only a repository's own secretPatterns are read this way). */
+export function lineWindows(line, size = SCAN_WINDOW, overlap = WINDOW_OVERLAP) {
+  if (!(size > overlap) || !(overlap >= 0)) throw new RangeError(`a scan window (${size}) must be larger than its overlap (${overlap})`);
   if (line.length <= size) return [line];
   const out = [];
-  for (let at = 0; at < line.length; at += size - WINDOW_OVERLAP) {
+  for (let at = 0; at < line.length; at += size - overlap) {
     out.push(line.slice(at, at + size));
     if (at + size >= line.length) break;
   }
@@ -74,41 +83,53 @@ function ruleHit(rule, text) {
   for (const m of text.matchAll(rule.g)) {
     if (rule.name && !ASSIGNED_NAME.test(m[rule.name] ?? "")) continue;
     if (rule.group && looksPlaceholder(m[rule.group] ?? "", rule.entropy)) continue;
+    if (rule.notValue && rule.notValue.test(m[rule.group] ?? "")) continue;
     return m;
   }
   return null;
 }
 
+/** Personal data on a line: `[kind, values]` for each kind present, every value of that kind collected. */
 function personalData(text, emailOk) {
-  const kinds = [];
+  const emails = new Set();
   for (const m of text.matchAll(EMAIL)) {
     const [, local, domain, tld] = m;
     if (FILE_TLDS.has(tld.toLowerCase()) || EMAIL_OK_DOMAINS.test(domain) || emailOk(domain.toLowerCase()) || /^(?:git|noreply|no-reply)$/i.test(local)) continue;
-    kinds.push("pii:email");
-    break;
+    emails.add(`${local}@${domain}`.toLowerCase());
   }
+  const phones = new Set();
   for (const m of text.matchAll(PHONE)) {
-    const digits = m[0].replace(/\D/g, "").length;
-    if (digits >= 10 && digits <= 15) { kinds.push("pii:phone"); break; }
+    const digits = m[0].replace(/\D/g, "");
+    if (digits.length >= 10 && digits.length <= 15) phones.add(digits);
   }
-  return kinds;
+  return [["pii:email", emails], ["pii:phone", phones]].filter(([, v]) => v.size > 0);
 }
 
-/** Kinds found in one line, in a fixed order, each at most once (windows of a long line are merged). */
-export function scanLine(line, { rules = SECRET_RULES.map((r) => ({ ...r, g: globalCopy(r.re) })), emailOk = () => false, window = SCAN_WINDOW } = {}) {
-  const parts = lineWindows(line, window);
-  const kinds = [];
+/** A 16-hex-character SHA-256 fingerprint of a set of values: it tells a new value from a pinned one, never shows it. */
+const fingerprintOf = (values) => createHash("sha256").update([...values].sort().join("\n")).digest("hex").slice(0, 16);
+
+/**
+ * Findings on one line, in a fixed order, each kind at most once: `{kind, fingerprint?}`. Built-in secret rules read
+ * the whole line; custom rules (`custom: true`) read windows. `docKinds: false` runs the secret rules only.
+ */
+export function lineFindings(line, { rules = BUILT_IN, emailOk = () => false, window = SCAN_WINDOW, docKinds = true } = {}) {
+  const out = [];
+  let windows = null;
   for (const rule of rules) {
+    const parts = rule.custom ? (windows ??= lineWindows(line, window)) : [line];
     const hit = parts.reduce((m, p) => m ?? ruleHit(rule, p), null);
     // Only the rule id leaves this function: the matched text is dropped here.
-    if (hit) kinds.push(`secret:${rule.id}`);
+    if (hit) out.push({ kind: `secret:${rule.id}` });
   }
-  if (parts.some((p) => MACHINE_PATH.test(p))) kinds.push("machine-path");
-  const pii = new Set(parts.flatMap((p) => personalData(p, emailOk)));
-  for (const k of ["pii:email", "pii:phone"]) if (pii.has(k)) kinds.push(k);
-  if (parts.some((p) => TRUNCATED.some((re) => re.test(p)))) kinds.push("truncated-log");
-  return kinds;
+  if (!docKinds) return out;
+  if (MACHINE_PATH.test(line)) out.push({ kind: "machine-path" });
+  for (const [kind, values] of personalData(line, emailOk)) out.push({ kind, fingerprint: fingerprintOf(values) });
+  if (TRUNCATED.some((re) => re.test(line))) out.push({ kind: "truncated-log" });
+  return out;
 }
+
+/** Kinds found in one line (see lineFindings). */
+export const scanLine = (line, opts) => lineFindings(line, opts).map((f) => f.kind);
 
 const SECRET_HINT = "secret-shaped value; remove it, rotate it, and read it from the environment";
 const HINTS = {
@@ -118,25 +139,45 @@ const HINTS = {
   "truncated-log": "a pasted log was cut; regenerate it or link the full log instead",
 };
 
+/** Built-in rules plus the repository's own `{id, regex, flags?}` patterns (read in windows: their cost is unchecked). */
+const rulesWith = (extra) => [...BUILT_IN, ...extra.map((p) => compile({ id: p.id, re: new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")) }, true))];
+
 /**
- * Scan doc files (relative paths under root) line by line. `extraSecretPatterns` are `{id, regex, flags?}` (a
- * pattern from config is the repository's own and is not checked for linear cost); `emailDomainsOk` are domain
- * globs that are not personal (the app's own support domain, say). Files over `maxBytes` are not read.
+ * Scan tracked files. The secret rules read every file that is not binary, whatever the doc scope or maxBytes says
+ * (the config comes from the repository being checked, so it cannot narrow the secret scan); a text file over `cap`
+ * is a `secret:unscanned` finding that no allow entry covers. Files that `isDoc` accepts and that fit `maxBytes` also
+ * get the doc checks. Returns `{findings, stats: {scanned, docs, excluded, binary}}`: `scanned` counts files read,
+ * `excluded` those read for secrets only.
  */
-export function scanDocs(root, files, { maxBytes = DEFAULT_MAX_FILE_BYTES, read = (f) => readText(root, f, maxBytes), extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW } = {}) {
-  const rules = [...SECRET_RULES, ...extraSecretPatterns.map((p) => ({ id: p.id, re: new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")) }))].map((r) => ({ ...r, g: globalCopy(r.re) }));
+export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_MAX_FILE_BYTES, cap = SECRET_SCAN_CAP, read = (f) => readForScan(root, f, cap), extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW } = {}) {
+  const rules = rulesWith(extraSecretPatterns);
   const emailOk = matcher(emailDomainsOk);
+  const stats = { scanned: 0, docs: 0, excluded: 0, binary: 0 };
   const out = [];
   for (const file of files) {
-    const text = read(file);
-    if (text === null) continue;
-    text.split("\n").forEach((line, i) => {
-      for (const kind of scanLine(line, { rules, emailOk, window })) {
-        out.push(finding("scan", file, i + 1, kind, kind.startsWith("secret:") ? SECRET_HINT : HINTS[kind]));
+    const r = read(file);
+    if (r.skip === "binary") { stats.binary++; continue; }
+    if (r.skip === "too-large") { out.push(finding("scan", file, 0, "secret:unscanned", `over ${cap} bytes, too large to scan for secrets; remove it from the repository`)); continue; }
+    if (r.skip) continue; // gone, not a regular file, or a symlink that leaves the root
+    stats.scanned++;
+    const docKinds = isDoc(file) && r.size <= maxBytes && !r.text.includes("\0");
+    stats[docKinds ? "docs" : "excluded"]++;
+    r.text.split("\n").forEach((line, i) => {
+      for (const { kind, fingerprint } of lineFindings(line, { rules, emailOk, window, docKinds })) {
+        out.push(finding("scan", file, i + 1, kind, kind.startsWith("secret:") ? SECRET_HINT : HINTS[kind], fingerprint));
       }
     });
   }
-  return out;
+  return { findings: out, stats };
+}
+
+/**
+ * Scan doc files (relative paths under root) with every rule. `read(file)` returns the text or null; by default files
+ * over `maxBytes` are not read. `emailDomainsOk` are domain globs that are not personal (the app's support domain).
+ */
+export function scanDocs(root, files, { maxBytes = DEFAULT_MAX_FILE_BYTES, read = (f) => readText(root, f, maxBytes), extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW } = {}) {
+  const text = (f) => { const t = read(f); return t === null ? { skip: "unread" } : { text: t, size: 0 }; };
+  return scanFiles(root, files, { read: text, maxBytes: Infinity, extraSecretPatterns, emailDomainsOk, window }).findings;
 }
 
 export const DEFAULT_ARTEFACTS = ["**/__pycache__/**", "**/*.py{c,o}", "**/*.orig", "**/*.rej", "**/*.diff", "**/*.patch", "**/.DS_Store", "**/*.log", "**/.env", "**/.env.local", "**/.env.*.local", "**/.env.production", "**/npm-debug.log*"];

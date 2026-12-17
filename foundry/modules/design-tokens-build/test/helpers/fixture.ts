@@ -55,6 +55,3 @@ export function golden(name: string, actual: string): { expected: string; actual
   }
   return { expected: readFileSync(path, "utf8"), actual };
 }
-
-/** Text of a fixture stylesheet of this module. */
-export const fixtureCss = (name: string): string => readFileSync(modulePath(`test/fixtures/css/${name}`), "utf8");

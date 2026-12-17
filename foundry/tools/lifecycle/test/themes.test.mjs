@@ -46,7 +46,7 @@ test("[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an overr
   const ops = { ...theme, id: "dark-ops", color: { ...theme.color, "ink-1": { light: "#111111" } } };
   const light = gateCascade(ops, '[data-theme="dark-ops"][data-mode="light"] { --ink-1: #aaaaaa; }');
   assert.deepEqual(light.rows.filter((r) => !r.pass).map((r) => `${r.mode} ${r.fg}/${r.bg}`), ["light ink-1/canvas"]);
-  assert.equal(gateCascade(theme, "@media (prefers-color-scheme: dark) {\n  :root { --ink-2: #c8c8c8; }\n}\n").ok, true, "a dark media query does not touch light");
+  assert.equal(gateCascade(theme, "@media (prefers-color-scheme: dark) {\n  :root { --ink-2: #c8c8c8; }\n}\n").ok, false, "the mode is [data-mode], not the OS preference: a dark-OS visitor of a light page gets this");
   assert.equal(gateCascade(theme, "@media (prefers-color-scheme: light) { :root { --ink-2: #c8c8c8; } }").ok, false);
   assert.equal(gateCascade(theme, "[data-theme='other'] { --ink-2: #c8c8c8; }", "calm").ok, true, "another theme's block does not apply");
   assert.equal(gateCascade(theme, "[data-theme='calm'], .x { --ink-2: #c8c8c8; }", "calm").ok, false);
@@ -82,6 +82,58 @@ test("[INV-foundry-cli-lifecycle-12] the gate is conservative: every value a rol
   assert.equal(gateCascade(weak, "@media print { :root { --ink-1: #202020; } }").ok, false, "a print rule does not repair the screen");
   const two = { ...theme, modes: ["light", "dark"], color: { canvas: { light: "#ffffff", dark: "#000000" }, "ink-1": { light: "#111111", dark: "#eeeeee" } } };
   assert.equal(gateCascade(two, ':root { --canvas: #ffffff; --ink-1: #000000; }\n[data-mode="dark"] { --canvas: #000000; --ink-1: #ffffff; }').ok, true, "a rule that sets a pair together is judged together");
+});
+
+test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strings, comments, escapes, the i flag, & and every @-rule", () => {
+  const theme = { id: "calm", modes: { light: { default: true } }, color: { canvas: { light: "#ffffff" }, "ink-1": { light: "#111111" }, signal: { light: "#1f5fbf" }, "on-signal": { light: "#ffffff" } } };
+  const failing = (css) => gateCascade(theme, css).rows.filter((r) => !r.pass).map((r) => `${r.mode} ${r.fg}/${r.bg}`);
+  const fails = (css, why) => assert.deepEqual(failing(css), ["light ink-1/canvas"], why);
+  fails(':root { --quote-close: "}"; --ink-1: #aaaaaa; }', "a brace inside a string closes nothing");
+  fails(":root { --x: \\}; --ink-1: #aaaaaa; }", "nor an escaped brace");
+  fails('[data-mode="dark"] .code::before { content: "{"; }\n:root { --ink-1: #aaaaaa; }', "a brace inside a string opens nothing, so later rules keep their own scope");
+  fails(':root { --q: "/*"; --ink-1: #aaaaaa; }\n/* a note */', "a comment opener inside a string is text");
+  fails(":root { --x: url(x{); --ink-1: #aaaaaa; }", "nor a brace inside url()");
+  fails(":root { /* body text */ --ink-1: #aaaaaa; }", "a comment before a declaration hides nothing");
+  fails('[data-theme="CALM" i] { --ink-1: #aaaaaa; }', "the i flag folds case");
+  fails('[data-theme="c\\61lm"] { --ink-1: #aaaaaa; }', "an escaped theme id is unescaped");
+  fails('[data-mode="l\\69ght"] { --ink-1: #aaaaaa; }', "an escaped mode is unescaped");
+  fails('[DATA-MODE="light"] { --ink-1: #aaaaaa; }', "attribute names fold case");
+  fails(":root { --ink\\-1: #aaaaaa; }", "an escaped property name is the same custom property");
+  fails('[data-mode="dark"] { :root:not(&) { --ink-1: #aaaaaa; } }', "& inside :not() matches when the mode is NOT dark");
+  fails('[data-mode="dark"] .card { --ink-1: #aaaaaa; }', "a mode test on an ancestor excludes nothing: a light subtree can sit inside a dark one");
+  fails("@media (prefers-color-scheme: dark) { :root { --ink-1: #eeeeee; } }", "prefers-color-scheme is not the mode");
+  fails("@supports (color: red) { :root { --ink-1: #aaaaaa; } }", "nor is @supports a scope");
+  fails("@layer base { :root { --ink-1: #aaaaaa; } }", "a layered value may apply");
+  fails("@keyframes pulse { from { --ink-1: #aaaaaa; } }", "an animated value may apply");
+  fails("@scope (.card) { --ink-1: #aaaaaa; }", "a declaration directly in @scope applies to its root");
+  fails('@property --ink-1 { syntax: "<color>"; inherits: false; initial-value: #aaaaaa; }', "a registered initial value shows below the root when it does not inherit");
+  assert.deepEqual(failing("@media (min-width: 40rem) { :root { --signal: #2d6fd8; } }\n@media (hover: hover) { :root { --on-signal: #e6e6e6; } }"), ["light on-signal/signal"], "two independent media rules can apply together");
+  const imported = gateCascade(theme, '@import url("brand.css");\n');
+  assert.equal(imported.ok, false, "@import pulls in CSS the gate cannot read: fail closed");
+  assert.match(imported.problems.join("\n"), /@import/);
+  // Exclusions stay exact where CSS is exact: case-sensitive values, other themes, other modes.
+  assert.equal(gateCascade(theme, '[data-theme="CALM"] { --ink-1: #aaaaaa; }').ok, true, "without the i flag a value is case-sensitive");
+  assert.equal(gateCascade(theme, ":root { --INK-1: #aaaaaa; }").ok, true, "custom property names are case-sensitive");
+  assert.equal(gateCascade(theme, '[data-mode="dark"] { :root & { --ink-1: #aaaaaa; } }').ok, true);
+  assert.equal(gateCascade(theme, ':root { --note: "[data-mode=light] { --ink-1: #aaaaaa }"; }').ok, true, "text in a string is not a rule");
+  fails(":root { --ink-1: #aaaaaa; --color-ink-1: #111111; }", "a later alias does not hide the property itself");
+  fails(":root { & { --ink-1: #aaaaaa; } --ink-1: #111111; }", "older browsers hoist a parent's declarations above its nested rules");
+  fails(":root { --ink-1: var(--brand, #aaaaaa); }\n@media print { :root { --brand: #111111; } }", "a var() whose role only may be set also takes its fallback");
+  assert.equal(gateCascade(theme, ":root { --brand: #111111; --ink-1: var(--brand, #aaaaaa); }").ok, true, "a role surely set never falls back");
+  // Only a rule that surely sets the page root repairs a pair the theme breaks.
+  const weak = { ...theme, color: { ...theme.color, "ink-1": { light: "#bdbdbd" } } };
+  assert.equal(gateCascade(weak, '[data-mode="light"] { --ink-1: #202020; }').ok, true);
+  for (const css of ['[data-mode~="light"] { --ink-1: #202020; }', '[data-mode|="light"] { --ink-1: #202020; }', '[data-mode="LIGHT"] { --ink-1: #202020; }', ":root { --INK-1: #202020; }",
+    ".theme-light { --ink-1: #202020; }", "body { --ink-1: #202020; }", "* { --ink-1: #202020; }", "; :root { --ink-1: #202020; }", "@layer x { :root { --ink-1: #202020; } }",
+    ":root, ::-x-unknown { --ink-1: #202020; }", ":root, a[ { --ink-1: #202020; }"]) {
+    assert.equal(gateCascade(weak, css).ok, false, `${css} does not surely set the root`);
+  }
+  // The token contract's class forms of a mode scope like [data-mode]; equal specificity is decided by order.
+  const two = { ...theme, modes: ["light", "dark"], color: { canvas: { light: "#ffffff", dark: "#000000" }, "ink-1": { light: "#111111", dark: "#eeeeee" } } };
+  assert.equal(gateCascade(two, ".dark { --ink-1: #dddddd; }").ok, true, ".dark is the dark mode only");
+  assert.deepEqual(gateCascade(two, ".theme-light { --ink-1: #dddddd; }").rows.filter((r) => !r.pass).map((r) => r.mode), ["light"]);
+  assert.equal(gateCascade(two, ':root { --ink-1: #111111; }\n[data-mode="dark"] { --ink-1: #eeeeee; }').ok, true, "the later rule of equal specificity wins on the root");
+  assert.equal(gateCascade(two, '[data-mode="dark"] { --ink-1: #eeeeee; }\n:root { --ink-1: #111111; }').ok, false, "and the other order is gated");
 });
 
 test("[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades", async () => {
@@ -147,12 +199,23 @@ test("doctor fails on a contrast pair the overrides break", async () => {
   assert.equal(r.code, 1, r.out);
   assert.match(r.stdout, /FAIL contrast: theme:calm light: ink-1 on canvas/);
   for (const css of [':root:not([data-mode="dark"]) { --ink-1: #aaaaaa; }', "@media not (prefers-color-scheme: dark) { :root { --ink-1: #aaaaaa; } }", ":root { --ink-1: #aaaaaa; .x { color: red; } }",
-    ":root { --ink-1: #aaaaaa !important; }\n:root { --ink-1: #111111; }", ":root { --ink-1: #aaaaaa; }\n@media print { :root { --ink-1: #111111; } }"]) {
+    ":root { --ink-1: #aaaaaa !important; }\n:root { --ink-1: #111111; }", ":root { --ink-1: #aaaaaa; }\n@media print { :root { --ink-1: #111111; } }",
+    ':root { --quote-close: "}"; --ink-1: #aaaaaa; }', '[data-mode="dark"] .code::before { content: "{"; }\n:root { --ink-1: #aaaaaa; }', ':root { --q: "/*"; --ink-1: #aaaaaa; }\n/* note */',
+    '[data-theme="CALM" i] { --ink-1: #aaaaaa; }', '[data-theme="c\\61lm"] { --ink-1: #aaaaaa; }', ":root { --ink\\-1: #aaaaaa; }", '[data-mode="dark"] { :root:not(&) { --ink-1: #aaaaaa; } }',
+    "@media (prefers-color-scheme: dark) { :root { --ink-1: #aaaaaa; } }"]) {
     write(s.app, OVERRIDES, `${css}\n`);
     const bad = await foundry(s, ["doctor"]);
     assert.equal(bad.code, 1, `${css}: ${bad.out}`);
     assert.match(bad.stdout, /FAIL contrast: theme:calm light: ink-1 on canvas is 2\.\d+:1/, css);
   }
+  write(s.app, OVERRIDES, "@media (min-width: 40rem) { :root { --signal: #2d6fd8; } }\n@media (hover: hover) { :root { --on-signal: #e6e6e6; } }\n");
+  const media = await foundry(s, ["doctor"]);
+  assert.equal(media.code, 1, media.out);
+  assert.match(media.stdout, /FAIL contrast: theme:calm light: on-signal on signal is 3\.84:1/, "two media rules that can apply together are judged together");
+  write(s.app, OVERRIDES, '@import "brand.css";\n:root { --signal: #1a4fa0; }\n');
+  const imported = await foundry(s, ["doctor"]);
+  assert.equal(imported.code, 1, imported.out);
+  assert.match(imported.stdout, /FAIL contrast: theme:calm: @import pulls in CSS the contrast gate cannot read/);
 });
 
 test("[INV-foundry-cli-lifecycle-23] a release codemod never rewrites the app's overrides.css", async () => {

@@ -55,7 +55,11 @@ function parts(d: DateOnly): [number, number, number] {
 
 /** Days since 1970-01-01 (days_from_civil). */
 export function toEpochDay(d: DateOnly): number {
-  const [year, month, day] = parts(d);
+  return civilDay(...parts(d));
+}
+
+/** days_from_civil for any whole year (0 = 1 BC, proleptic Gregorian), unchecked: internal to this module. */
+export function civilDay(year: number, month: number, day: number): number {
   const y = month <= 2 ? year - 1 : year;
   const era = Math.floor(y / 400);
   const yoe = y - era * 400;
@@ -137,9 +141,10 @@ function yearSpan(d: DateOnly, startMonth: number): YearSpan {
   }
   const [year, month] = parts(d);
   const startYear = month >= startMonth ? year : year - 1;
+  if (startYear < 1 || (startMonth > 1 && startYear >= 9999)) throw new RangeError("that year span leaves years 0001-9999");
   const from = dateOnly(startYear, startMonth, 1);
-  const label = startMonth === 1 ? String(startYear) : `${startYear}-${pad((startYear + 1) % 100, 2)}`;
-  return { startYear, label, from, to: addDays(addMonths(from, 12), -1) };
+  const label = startMonth === 1 ? pad(startYear, 4) : `${pad(startYear, 4)}-${pad((startYear + 1) % 100, 2)}`;
+  return { startYear, label, from, to: endOfMonth(addMonths(from, 11)) };
 }
 
 /** Financial year containing d; startMonth defaults to 4 (April-March). */
@@ -158,10 +163,8 @@ export interface DateRange {
   readonly to: DateOnly;
 }
 
-/**
- * Do two half-open ranges share a night? A stay that checks out on the day the next one checks in does not overlap
- * (same-day turnover); an empty or inverted range overlaps nothing.
- */
+/** Do two half-open ranges share a night? A stay that checks out on the day the next one checks in does not overlap
+ * (same-day turnover); an empty or inverted range overlaps nothing. */
 export function rangesOverlap(a: DateRange, b: DateRange): boolean {
   const [af, at, bf, bt] = [a.from, a.to, b.from, b.to].map(parseDateOnly) as [DateOnly, DateOnly, DateOnly, DateOnly];
   return af < at && bf < bt && af < bt && bf < at;

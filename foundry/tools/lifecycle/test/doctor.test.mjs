@@ -4,7 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { HAS_GIT, foundry, git, isoDaysAgo, newApp, read, release, write } from "./helpers.mjs";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { HAS_GIT, foundry, git, isoDaysAgo, newApp, read, release, tmp, write } from "./helpers.mjs";
 import { gitIgnored } from "../src/doctor-checks.mjs";
 import { jobsRegistered } from "../src/preflight.mjs";
 
@@ -157,6 +159,26 @@ test("[INV-foundry-cli-lifecycle-28] in a git work tree a tracked env file is sc
   assert.match(tracked.stdout, /FAIL secrets: \.env:1 /, "committed, then listed in .gitignore: still committed");
   assert.match(tracked.stdout, /FAIL secrets: \.env\.local:1 /, "a tracked local file is committed too");
   assert.equal(tracked.out.includes(token), false);
+});
+
+test("[INV-foundry-cli-lifecycle-28] with a .git at or above the app that git cannot answer for, no env file is skipped", { skip: !HAS_GIT && "git is not installed" }, async () => {
+  const token = ["gh", "p_", randomBytes(18).toString("hex").slice(0, 36)].join("");
+  const s = await newApp({ scanners: true });
+  assert.equal(git(["init", "-q", "."], s.app).status, 0);
+  write(s.app, ".env", `GITHUB_TOKEN=${token}\n`);
+  write(s.app, ".gitignore", `${read(s.app, ".gitignore")}.env\n`);
+  assert.equal(git(["add", "-f", ".env"], s.app).status, 0);
+  const offPath = await foundry(s, ["doctor", "--ci"], { env: { PATH: tmp("foundry-lc-nogit-") } });
+  assert.equal(offPath.code, 1, offPath.out);
+  assert.match(offPath.stdout, /FAIL secrets: \.env:1 /, "git is not on the PATH: the committed .env is scanned whatever .gitignore says");
+  const junk = await newApp({ scanners: true });
+  mkdirSync(join(junk.root, ".git"));
+  write(junk.app, ".env", `GITHUB_TOKEN=${token}\n`);
+  write(junk.app, ".gitignore", `${read(junk.app, ".gitignore")}.env\n`);
+  const above = await foundry(junk, ["doctor", "--ci"]);
+  assert.equal(above.code, 1, above.out);
+  assert.match(above.stdout, /FAIL secrets: \.env:1 /, "an unreadable .git above the app: nothing is skipped");
+  assert.equal(offPath.out.includes(token) || above.out.includes(token), false);
 });
 
 test("[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variables and a wrong database URL, never printing a value", async () => {

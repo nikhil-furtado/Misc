@@ -2,7 +2,7 @@
   "$schema": "../../tools/schema/module.schema.json",
   "id": "core-time",
   "title": "Date-only values, time zones and small text and statistics helpers",
-  "summary": "DateOnly calendar arithmetic, zone-correct today/start-of-day/quiet hours with an injectable clock, DST-safe, plus text and stats helpers.",
+  "summary": "DateOnly calendar maths, zone-correct today, day bounds and quiet hours with an injected clock, DST- and browser-safe; text and stats.",
   "version": "0.1.0",
   "api": 1,
   "layer": "foundation",
@@ -125,8 +125,13 @@
       "id": "INV-core-time-11",
       "class": "defect",
       "severity": "correctness",
-      "rule": "jsonStore.read returns a fresh copy of the defaults on missing storage, a throwing getItem, corrupt JSON or a value that fails the guard; write answers false on a full quota or blocked storage and never throws.",
-      "test": "test/storage.test.ts::[INV-core-time-11] corrupt JSON, a wrong shape, a throwing or missing storage and a full quota all give the defaults"
+      "rule": "jsonStore.read returns a fresh copy of the defaults on missing storage, a throwing getItem, corrupt JSON, a value that fails the guard or, with no guard, a value whose JSON kind differs from the defaults' (null or 5 for an object default, a missing or wrong-kind key); write answers false on a full quota or blocked storage and never throws.",
+      "test": "test/storage.test.ts::[INV-core-time-11] corrupt JSON, a wrong shape, a throwing or missing storage and a full quota all give the defaults",
+      "probe": {
+        "file": "src/storage.ts",
+        "find": "const accept = guard ?? ((value: unknown): value is T => sameKind(value, shape));",
+        "replace": "const accept = guard ?? ((value: unknown): value is T => value !== undefined);"
+      }
     },
     {
       "id": "INV-core-time-12",
@@ -143,6 +148,18 @@
       "test": "test/text.test.ts::[INV-core-time-13] stableStringify gives equal text for equal data in any key order and refuses cycles"
     },
     {
+      "id": "INV-core-time-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The entry is browser-safe: nothing src/index.ts loads at run time imports a Node built-in or a package (core-ids-utils' Clock is a type-only import and todayIn takes the clock as a required argument), so a client component can import jsonStore or relativeLabel without breaking the bundle on node:crypto.",
+      "test": "test/client-safe.test.ts::[INV-core-time-16] nothing src/index.ts loads at run time imports a Node built-in, so a client bundle builds",
+      "probe": {
+        "file": "src/zone.ts",
+        "find": "import type { Clock } from \"../../core-ids-utils/src\";",
+        "replace": "import { type Clock } from \"../../core-ids-utils/src\";"
+      }
+    },
+    {
       "id": "INV-core-time-14",
       "class": "design",
       "severity": "correctness",
@@ -153,7 +170,7 @@
       "id": "INV-core-time-15",
       "class": "design",
       "severity": "ux",
-      "rule": "relativeLabel counts elapsed time ('yesterday' is 24-48 hours ago); a calendar 'Today' or 'Tomorrow' label is diffDays(todayIn(zone, clock), day).",
+      "rule": "relativeLabel counts elapsed time ('yesterday' is 24-48 hours ago) and reads text only with Z or an offset; a calendar 'Today' or 'Tomorrow' label is diffDays(todayIn(zone, clock), day).",
       "mapped_to": "AGENT.md#gotchas"
     }
   ],

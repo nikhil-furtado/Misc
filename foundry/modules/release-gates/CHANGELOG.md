@@ -11,4 +11,9 @@
 - [security] Doc, drift and log patterns run in linear time on hostile input; long lines are scanned in windows; files over `maxFileBytes` are not read; tracked symlinks out of the root and config paths outside it are refused.
 - [security] Allow entries need a kind; no wildcard may cover secret kinds; a secret entry needs its exact path and line.
 - [fix] A step's process group is killed when it exits (no leaked background processes); printed paths escape control characters; `.git/info/exclude` and global excludes are named without a machine path; `sourceDirs` accept one-level globs (defaults add `apps/*/src`, `apps/*/app`, `packages/*/src`); `--gitleaks` scans tracked files only.
+- [security] Built-in secret rules read whole lines (only a repository's `secretPatterns` are windowed), so a long JWT on a minified line is never split at a window edge; a window no larger than its overlap is refused.
+- [security] The secret rules read every tracked text file whatever `docs`, `docsExclude` or `maxFileBytes` say; `checks.scan` reports files read (`scanned`), `docs`, `excluded` (secret rules only) and `binary`; a text file over 64 MB is `secret:unscanned`, which no allow entry covers.
+- [feat] Personal-data findings carry a value `fingerprint`; an allow entry may pin it, so a new value on the same line is reported.
+- [security] `gate merge` refuses records whose attempts or exit code no run of that status writes (a pass with exit 1 or 0 attempts), and status files with no steps.
+- [fix] Shell steps use `/bin/sh -o pipefail` when bash is absent and sh accepts it; runs of globstars are collapsed; assignment values that are code (calls, regex literals, `{name}` placeholders, slugs) are not secrets.
 

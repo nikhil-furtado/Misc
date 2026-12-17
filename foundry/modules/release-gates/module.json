@@ -73,8 +73,8 @@
       "test": "test/integrity.test.mjs::[INV-release-gates-5] a secret-shaped string in a markdown file is reported by path, line and kind; the value never appears in text or JSON output",
       "probe": {
         "file": "src/scan.mjs",
-        "find": "    if (hit) kinds.push(`secret:${rule.id}`);",
-        "replace": "    if (hit) kinds.push(`secret:${rule.id}:${hit[0]}`);"
+        "find": "    if (hit) out.push({ kind: `secret:${rule.id}` });",
+        "replace": "    if (hit) out.push({ kind: `secret:${rule.id}:${hit[0]}` });"
       }
     },
     {
@@ -173,7 +173,7 @@
       "id": "INV-release-gates-17",
       "class": "defect",
       "severity": "security",
-      "rule": "gate merge validates every shard step record (own keys only, a known status by list membership, the status schema's types, no pass its own counts contradict); a garbled or forged record is a usage error, and a step some shard files do not list becomes unavailable, never PASS.",
+      "rule": "gate merge validates every shard step record (own keys only, a known status by list membership, the status schema's types, attempts and exit code a run of that status writes, no pass its own counts contradict, no duplicate ids, no empty step list); a garbled or forged record is a usage error, and a step some shard files do not list becomes unavailable, never PASS.",
       "test": "test/hardening.test.mjs::[INV-release-gates-17] merge refuses garbled or forged step records (prototype-key statuses included), and a step some shard files do not list is not a pass",
       "probe": {
         "file": "src/gate.mjs",
@@ -185,7 +185,7 @@
       "id": "INV-release-gates-18",
       "class": "defect",
       "severity": "security",
-      "rule": "Every built-in doc and log pattern runs in linear time on hostile input (runs start only where they start and are taken possessively, other quantifiers are bounded), very long lines are read in windows, and no file over maxFileBytes is read.",
+      "rule": "Every built-in doc and log pattern runs in linear time on hostile input (runs start only where they start and are taken possessively, other quantifiers are bounded), so the built-in rules read whole lines of any length; only a repository's own secretPatterns are read in windows, and the doc checks read no file over maxFileBytes.",
       "test": "test/hardening.test.mjs::[INV-release-gates-18] scanning is linear on hostile lines: ascending sizes stay inside a linear budget and the first breach fails at once",
       "probe": {
         "file": "src/scan.mjs",
@@ -216,6 +216,49 @@
         "find": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;",
         "replace": ""
       }
+    },
+    {
+      "id": "INV-release-gates-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The built-in secret rules read the whole line, however long, so a secret longer than the window overlap (a 1.5 to 6 KB OIDC-style JWT on a minified line) is found at every position, including across window edges.",
+      "test": "test/scope.test.mjs::[INV-release-gates-21] a JWT longer than the window overlap is found wherever it sits on a long line, across every window edge",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "    const parts = rule.custom ? (windows ??= lineWindows(line, window)) : [line];",
+        "replace": "    const parts = (windows ??= lineWindows(line, window));"
+      }
+    },
+    {
+      "id": "INV-release-gates-22",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A repository's own secretPatterns are read in overlapping windows (the overlap is what finds a match across an edge), and a window no larger than its overlap is refused instead of looping.",
+      "test": "test/scope.test.mjs::[INV-release-gates-22] a repository secretPattern is read in overlapping windows, so a match across a window edge is found; a window no larger than its overlap is refused",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "export const WINDOW_OVERLAP = 1_024;",
+        "replace": "export const WINDOW_OVERLAP = 0;"
+      }
+    },
+    {
+      "id": "INV-release-gates-23",
+      "class": "defect",
+      "severity": "security",
+      "rule": "docs, docsExclude and maxFileBytes in the repository's own config scope only the doc checks: the secret rules read every tracked text file (a NUL cannot hide a known text file), a text file too large to scan is a secret:unscanned finding no allow entry covers, and checks.scan.scanned counts the files actually read.",
+      "test": "test/scope.test.mjs::[INV-release-gates-23] docs, docsExclude and maxFileBytes in the repository's config cannot narrow the secret scan: every tracked text file gets the secret rules",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "    const scan = scanFiles(root, files, {",
+        "replace": "    const scan = scanFiles(root, docs, {"
+      }
+    },
+    {
+      "id": "INV-release-gates-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A personal-data finding carries a fingerprint of the values on its line (never the values); an allow entry with that fingerprint stops matching when a new value appears on the same line.",
+      "test": "test/scope.test.mjs::[INV-release-gates-24] a personal-data allow entry can pin the values on its line: a new value on the same line is reported again"
     }
   ],
   "verify": {

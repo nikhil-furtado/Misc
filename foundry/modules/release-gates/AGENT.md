@@ -10,7 +10,7 @@ If you need "run everything and tell me all that is red", use `gate`. If you nee
 ## Not for
 
 - Per-module conformance inside Foundry: `foundry verify <id>`. Deploy preflight against a running service: `foundry doctor --prod`.
-- A full secret, brand and fail-open scan of a tree: guard-scanners (`npm run guard`). This check scans committed docs with a conservative list and can delegate to gitleaks.
+- A full secret, brand and fail-open scan of a tree: guard-scanners (`npm run guard`). This check runs a conservative secret list over every tracked text file and can delegate to gitleaks.
 - Rotating or purging a leaked secret: it reports the location; the owner rotates.
 
 ## Install
@@ -27,9 +27,9 @@ npm run gate -- --last-failed         # rerun what failed or could not run last 
 npm run integrity -- --json           # --only tree,scan,drift  --config integrity.config.json  --gitleaks
 ```
 
-`gate.config.json` (or `.mjs` with a default export): `{ "outDir": ".gate", "steps": [{ "id": "e2e", "cmd": "npx playwright test", "rerun": "npx playwright test --last-failed", "needs": ["psql"], "blocking": true, "retry": 1, "timeoutSec": 1800, "cwd": "." }] }`. `cmd` is a shell string (run by `bash -o pipefail -c` when bash exists, else `/bin/sh -c`) or an argv array (no shell). Logs go to `<outDir>/<id>.log`.
+`gate.config.json` (or `.mjs` with a default export): `{ "outDir": ".gate", "steps": [{ "id": "e2e", "cmd": "npx playwright test", "rerun": "npx playwright test --last-failed", "needs": ["psql"], "blocking": true, "retry": 1, "timeoutSec": 1800, "cwd": "." }] }`. `cmd` is a shell string (run by `bash -o pipefail -c` when bash exists, else `/bin/sh -o pipefail -c` when that sh takes it, else `/bin/sh -c`) or an argv array (no shell). Logs go to `<outDir>/<id>.log`.
 
-`integrity.config.json` (every key optional): `sourceDirs` (one-level globs such as `apps/*/src` allowed), `ignoredOk`, `docs`, `docsExclude`, `envFiles`, `envDocs`, `envIgnore`, `code`, `codeExclude`, `artefacts`, `artefactOk`, `maxFileBytes`, `secretPatterns` `[{id, regex, flags}]`, `emailDomainsOk`, `counts`, `allow` `[{path, kind, line?, reason}]`.
+`integrity.config.json` (every key optional): `sourceDirs` (one-level globs such as `apps/*/src` allowed), `ignoredOk`, `docs`, `docsExclude`, `envFiles`, `envDocs`, `envIgnore`, `code`, `codeExclude`, `artefacts`, `artefactOk`, `maxFileBytes`, `secretPatterns` `[{id, regex, flags}]`, `emailDomainsOk`, `counts`, `allow` `[{path, kind, line?, fingerprint?, reason}]`. `docs`, `docsExclude` and `maxFileBytes` scope only the doc checks (personal data, machine paths, truncated logs, drift); the secret rules read every tracked text file.
 
 Exit codes: 0 ok (PASS, or PARTIAL whose steps passed), 1 a blocking step failed or could not run / integrity findings, 2 usage, 4 an integrity check could not run. Release automation must check `verdict` is `PASS` in `status.json`, not only the exit code: exit 0 also means PARTIAL.
 
@@ -37,9 +37,9 @@ From code (`src/index.mjs`):
 - `runGate(steps, {root, outDir, selected, selection?, now?, onStep?})` -> status; `normaliseSteps(raw)`, `defaultSteps(root)`, `loadGateConfig(root, path?)`, `selectSteps(steps, {only, shard, lastFailed})`, `parseShard("k/n")`.
 - `blocksRelease(result)` is the one definition of "keeps the release red"; `verdictOf(results)`, `buildStatus`, `formatStatusText`, `writeStatus(outDir, status)`, `mergeStatuses(list)`, `stepRecordError(record)` (why a shard record is invalid, or null); `STATUS_SCHEMA`, `STEP_STATUSES`.
 - `parseTestCounts(output)` -> `{passed, failed, skipped, total, framework} | null`; `stripAnsi(text)`.
-- `runIntegrity(root, {only, config, configFile, gitleaks})` -> `{schema, ok, root, git, checks, findings}`; `resolveConfig(raw)`, `loadIntegrityConfig(root, path?)`, `applyAllow(findings, allow)`, `runGitleaks(root)`; `CHECKS`, `DEFAULTS`, `REPORT_SCHEMA`.
-- `findShadowedSource(root, opts)`, `findLocalOnlyFiles(root, opts)`, `expandSourceDirs(root, patterns)`, `scanDocs(root, files, opts)`, `scanLine(line, opts)` -> kinds, `SCAN_WINDOW`, `findArtefacts(root, files, opts)`, `SECRET_RULES`, `checkDocPaths(root, docs)`, `diffEnvNames(root, opts)`, `findHandTypedCounts(root, docs)`.
-- `gateMain(argv, io)`, `integrityMain(argv, io)`, `UsageError`. Findings are `{check, path, line, kind, hint}`.
+- `runIntegrity(root, {only, config, configFile, gitleaks, secretScanCap?})` -> `{schema, ok, root, git, checks, findings}` (`checks.scan`: `scanned` files read, `docs`, `excluded` = secret rules only, `binary`); `resolveConfig(raw)`, `loadIntegrityConfig(root, path?)`, `applyAllow(findings, allow)`, `runGitleaks(root)`; `CHECKS`, `DEFAULTS`, `REPORT_SCHEMA`.
+- `findShadowedSource(root, opts)`, `findLocalOnlyFiles(root, opts)`, `expandSourceDirs(root, patterns)`, `scanFiles(root, files, opts)`, `scanDocs(root, files, opts)`, `scanLine(line, opts)` -> kinds, `SCAN_WINDOW`, `findArtefacts(root, files, opts)`, `SECRET_RULES`, `checkDocPaths(root, docs)`, `diffEnvNames(root, opts)`, `findHandTypedCounts(root, docs)`.
+- `gateMain(argv, io)`, `integrityMain(argv, io)`, `UsageError`. Findings are `{check, path, line, kind, hint, fingerprint?}`.
 - Output shapes: `schema/status.schema.json`, `schema/integrity.schema.json`.
 
 ## Gotchas
@@ -52,8 +52,9 @@ From code (`src/index.mjs`):
 - `gate merge` refuses a shard record that is not a valid status@1 step (exit 2); a step some shard files do not list becomes UNAVAILABLE.
 - A step's output is its log only; status files carry counts parsed from the log (node:test, TAP, vitest, jest, pytest, mocha), so docs can point at `.gate/status.txt` instead of typing "143 tests passing", which the drift check flags.
 - Ignore rules: `storage/` matches `src/lib/storage/` too. The tree check asks `git check-ignore --no-index`, so a tracked file under such a rule is still reported; anchor the rule (`/storage/`). Caches in `ignoredOk` (node_modules, __pycache__) are expected.
-- Findings never carry the matched text. Heuristics have false positives: add `{path, kind, line?, reason}` to `allow` (reason of 8+ characters). `kind` is required; a prefix such as `pii:*` is allowed, but no wildcard may cover secret kinds, and a `secret:*` finding is allowed only by its exact kind, file path (no glob) and line. An entry that suppresses nothing is itself a finding (`unused-allow`), so exceptions only shrink. Expected ignored files go in `ignoredOk`, not `allow`.
-- Built-in patterns are linear on hostile docs; lines over `SCAN_WINDOW` (16 KB) are scanned in overlapping windows and skipped by the drift checks; files over `maxFileBytes` are not read (reported as large-file). Tracked symlinks that leave the root are not read. A `secretPatterns` regex is the repository's own and is not checked for cost.
+- Findings never carry the matched text. Heuristics have false positives: add `{path, kind, line?, reason}` to `allow` (reason of 8+ characters). `kind` is required; a prefix such as `pii:*` is allowed, but no wildcard may cover secret kinds, and a `secret:*` finding is allowed only by its exact kind, file path (no glob) and line. A `pii:*` entry may add the `fingerprint` printed with the finding (a hash of the values on that line, never the values) so a new address on the same line is reported again. An entry that suppresses nothing is itself a finding (`unused-allow`), so exceptions only shrink. Expected ignored files go in `ignoredOk`, not `allow`.
+- Built-in patterns are linear on hostile text, so they read whole lines of any length (a long JWT on a minified line is never split). A `secretPatterns` regex is the repository's own and is not checked for cost, so it reads 16 KB windows with a 1 KB overlap: keep its matches under 1 KB. Lines over 16 KB are skipped by the drift checks.
+- The repository's config cannot narrow the secret scan: `docsExclude ["**"]` or a tiny `maxFileBytes` still leave every tracked text file under the secret rules (a large-file allow silences only the size finding). A text file over 64 MB is `secret:unscanned`, which no allow entry covers; binary files (a NUL in the first 8000 bytes, known text extensions excepted) are counted and skipped. Tracked symlinks that leave the root are not read.
 - The env comparison needs `.env.example` (or `envFiles`); without one it is skipped with a note. Names owned by installed modules (`src/foundry/*/module.json` `env`) count as declared.
 - Doc paths: a backticked span with a slash and an extension is checked only when one of its parent directories exists here, so paths into other repositories are left alone.
 - `--gitleaks` runs `gitleaks detect --no-git --redact` over a private copy of the tracked files (an untracked local `.env` is not a finding) and keeps rule, file and line; asking for it when it is not installed makes the report not ok.
@@ -66,4 +67,4 @@ TZ=Asia/Kolkata node --test modules/release-gates/test/*.test.mjs
 TZ=UTC node --test modules/release-gates/test/*.test.mjs
 ```
 
-Green: every test passes in both time zones and in any file order; the security invariants (INV-2, 4, 5, 12, 13, 16 to 20) fail under their probes.
+Green: every test passes in both time zones and in any file order; the security invariants (INV-2, 4, 5, 12, 13, 16 to 23) fail under their probes.

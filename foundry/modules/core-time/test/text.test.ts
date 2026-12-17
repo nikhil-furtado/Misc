@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   clamp,
   formatPercent,
@@ -49,6 +49,16 @@ describe("numbers", () => {
     expect(() => percentile([1, Number.POSITIVE_INFINITY], 50)).toThrow(RangeError);
   });
 
+  it("finite numbers in give a finite median and percentile out, even near the largest double", () => {
+    expect(median([1e308, 1e308])).toBe(1e308);
+    expect(median([-1e308, 1e308])).toBe(0);
+    expect(median([Number.MAX_VALUE, Number.MAX_VALUE, 1])).toBe(Number.MAX_VALUE);
+    expect(percentile([-1e308, 1e308], 50)).toBe(0);
+    expect(percentile([1e308, 1e308], 50)).toBe(1e308);
+    expect(percentile([-Number.MAX_VALUE, Number.MAX_VALUE], 75)).toBeCloseTo(Number.MAX_VALUE / 2, -300);
+    for (const p of [0, 10, 50, 99, 100]) expect(Number.isFinite(percentile([-1e308, 0, 1e308], p)), String(p)).toBe(true);
+  });
+
   it("median and percentile with linear interpolation", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 3, 2])).toBe(2.5);
@@ -81,6 +91,9 @@ describe("text", () => {
     expect(initials("Madonna")).toBe("MA");
     expect(initials("")).toBe("?");
     expect(initials("   ")).toBe("?");
+    expect(initials("ßeta")).toBe("ßE"); // 'ß'.toUpperCase() is 'SS': keep the letter, never three characters
+    expect(initials("ßeta \u03c9mega")).toBe("ß\u03a9");
+    expect(initials("ﬁrst last")).toBe("ﬁL");
   });
 
   it("[INV-core-time-12] initials, truncation and masking never cut a character outside the basic plane in half", () => {
@@ -154,6 +167,27 @@ describe("text", () => {
     expect(() => stableStringify({ n: 1n })).toThrow(TypeError);
   });
 
+  it("stableStringify gives JSON.stringify's values for holes, boxed primitives and toJSON keys", () => {
+    const holes: unknown[] = [1];
+    holes[2] = 3; // [1, <hole>, 3]
+    const inner: unknown[] = [];
+    inner[1] = "x";
+    for (const v of [holes, new Array(2), { a: inner }]) {
+      expect(stableStringify(v)).toBe(JSON.stringify(v));
+      expect((): unknown => JSON.parse(stableStringify(v))).not.toThrow();
+    }
+    expect(stableStringify(holes)).toBe("[1,null,3]");
+    const boxed = { b: new Boolean(false), n: new Number(3), s: new String("x") };
+    expect(stableStringify(boxed)).toBe('{"b":false,"n":3,"s":"x"}');
+    expect(stableStringify(boxed)).toBe(JSON.stringify(boxed));
+    expect(stableStringify({ z: new Number(1), a: new String("q") })).toBe(stableStringify({ a: "q", z: 1 }));
+    const keyed = { k: { toJSON: (key: string): string => `key:${key}` }, list: [{ toJSON: (key: string): string => key }] };
+    expect(stableStringify(keyed)).toBe(JSON.stringify(keyed));
+    expect(stableStringify(keyed)).toBe('{"k":"key:k","list":["0"]}');
+    expect(stableStringify({ toJSON: (key: string): string => `top${key}` })).toBe('"top"');
+    expect(() => stableStringify({ n: Object(1n) as object })).toThrow(TypeError);
+  });
+
   it("relative labels against an injected now", () => {
     const now = new Date("2026-06-15T12:00:00Z");
     const ago = (ms: number): Date => new Date(now.getTime() - ms);
@@ -171,6 +205,24 @@ describe("text", () => {
     expect(relativeLabel("2026-06-15T11:00:00Z", now)).toBe("1h ago");
     expect(relativeLabel(now.getTime(), now)).toBe("just now");
     expect(relativeLabel("not a date", now)).toBe("—");
+    expect(relativeLabel("2026-06-15T16:30:00+05:30", now)).toBe("1h ago");
+    expect(relativeLabel(Number.NaN, now)).toBe("—");
+  });
+
+  it("relativeLabel refuses text without Z or an offset, so the answer never depends on the server's zone", () => {
+    const now = new Date("2026-12-17T10:00:00Z");
+    for (const zone of ["UTC", "Asia/Kolkata", "America/New_York"]) {
+      vi.stubEnv("TZ", zone);
+      expect(relativeLabel("2026-12-17T10:00", now), zone).toBe("—");
+      expect(relativeLabel("2026-12-17T10:00:00", now), zone).toBe("—");
+      expect(relativeLabel("2026-12-17", now), zone).toBe("—");
+      expect(relativeLabel("March 7", now), zone).toBe("—");
+      expect(relativeLabel("Thu, 17 Dec 2026 09:00:00 GMT", now), zone).toBe("—");
+      expect(relativeLabel("2026-12-17T05:00:00-05:00", now), zone).toBe("just now");
+      expect(relativeLabel(" 2026-12-17T09:00:00Z ", now), zone).toBe("1h ago");
+      expect(relativeLabel("2026-12-17T08:59:00.123456+00:00", now), zone).toBe("1h ago"); // microseconds from other systems
+      expect(relativeLabel("2026-12-17T09:00:00.1234567890Z", now), zone).toBe("—");
+    }
   });
 
   it("formats sequence numbers without cutting a wide number", () => {

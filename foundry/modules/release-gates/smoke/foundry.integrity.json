@@ -1,5 +1,5 @@
 {
-  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). Secrets are never allowed here; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
+  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). The secret rules read every tracked text file; the only secret entries are three lines of the guard-scanners tests that are secret-shaped on purpose, each pinned to its exact path, kind and line; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
   "sourceDirs": [
     "modules",
     "tools",
@@ -240,6 +240,24 @@
       "kind": "pii:email",
       "line": 352,
       "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:secret-assignment",
+      "line": 74,
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:url-credentials",
+      "line": 76,
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:secret-assignment",
+      "line": 86,
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
     }
   ]
 }

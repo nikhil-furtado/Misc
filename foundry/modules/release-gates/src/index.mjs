@@ -4,6 +4,6 @@ export { defaultSteps, loadGateConfig, normaliseSteps, parseShard, selectSteps, 
 export { parseTestCounts, stripAnsi } from "./counts.mjs";
 export { applyAllow, CHECKS, DEFAULTS, loadIntegrityConfig, REPORT_SCHEMA, resolveConfig, runGitleaks, runIntegrity } from "./integrity.mjs";
 export { expandSourceDirs, findLocalOnlyFiles, findShadowedSource } from "./tree.mjs";
-export { findArtefacts, scanDocs, scanLine, SCAN_WINDOW, SECRET_RULES } from "./scan.mjs";
+export { findArtefacts, scanDocs, scanFiles, scanLine, SCAN_WINDOW, SECRET_RULES } from "./scan.mjs";
 export { checkDocPaths, diffEnvNames, findHandTypedCounts } from "./drift.mjs";
 export { gateMain, integrityMain } from "./cli.mjs";

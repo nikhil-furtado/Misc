@@ -78,7 +78,7 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
     expect(compareSpecificity([0, 1, 0], [0, 0, 5])).toBeGreaterThan(0);
     expect(canonicalSelector("[data-mode='dark']  >  p")).toBe('[data-mode="dark"] > p');
   });
-  it("rules under @media are left out unless conditions are asked for", () => {
+  it("scopeTokens leaves conditional rules out unless they are asked for (the gate measures them as variants)", () => {
     const text = ":root { --a: #111111; } @media (prefers-contrast: more) { :root { --a: #000000; } }";
     expect(valueIn(text, "a")).toBe("#111111");
     expect(resolveVars(tokensOf(text, ":root", true), "a").value).toBe("#000000");
@@ -88,8 +88,12 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
     const cyc = resolveVars(tokensOf(":root { --a: var(--b); --b: var(--a); }"), "a");
     expect(cyc.value).toBeNull();
     expect(cyc.problem).toMatch(/cycle/);
-    const chain = Array.from({ length: MAX_VAR_DEPTH + 2 }, (_, i) => `--v${i}: var(--v${i + 1});`).join(" ");
-    expect(resolveVars(tokensOf(`:root { ${chain} --v${MAX_VAR_DEPTH + 2}: #fff; }`), "v0").problem).toMatch(/deeper/);
+    const chain = (hops: number) => `:root { ${Array.from({ length: hops }, (_, i) => `--v${i}: var(--v${i + 1});`).join(" ")} --v${hops}: #fff; }`;
+    expect(MAX_VAR_DEPTH).toBe(8);
+    expect(resolveVars(tokensOf(chain(8)), "v0")).toMatchObject({ value: "#fff" });
+    expect(resolveVars(tokensOf(chain(9)), "v0").problem).toMatch(/deeper than 8/);
+    expect(resolveVars(tokensOf(chain(9)), "v1")).toMatchObject({ value: "#fff" });
+    expect(resolveVars(tokensOf(":root { --a: var(--b, var(--c, rgb(1 2 3))); }"), "a").value).toBe("rgb(1 2 3)");
   });
   it("reads hex, rgb(), hsl(), oklch() and the shadcn bare triplet; anything else is null", () => {
     expect(readCssColor("#fff")).toMatchObject({ r: 255, g: 255, b: 255 });
@@ -215,8 +219,8 @@ describe("manifest pairs", () => {
 
 describe("chart and focus rules", () => {
   it("a chromatic chart slot in the banned hue band fails; a grey there does not; adjacent slots need distance", () => {
-    const css = (v1: string, v2: string) => one(`:root { --viz-1: ${v1}; --viz-2: ${v2}; }`);
-    const m: GateManifest = { pairs: [], exempt: [{ token: "viz-1", reason: "chart" }, { token: "viz-2", reason: "chart" }], modes: ["light"] };
+    const css = (v1: string, v2: string) => one(`:root { --ink: #000; --paper: #fff; --viz-1: ${v1}; --viz-2: ${v2}; }`);
+    const m: GateManifest = { pairs: [["ink", "paper", "text"]], exempt: [{ token: "viz-1", reason: "chart" }, { token: "viz-2", reason: "chart" }], modes: ["light"] };
     expect(gateCss(css("#d9622b", "#2f6fdb"), m, { vizHueBan: [10, 40] }).problems[0]).toMatch(/--viz-1 hue 19 sits in the banned band 10 to 40/);
     expect(gateCss(css("#8a7f7a", "#2f6fdb"), m, { vizHueBan: [10, 40] }).ok).toBe(true);
     expect(gateCss(css("#2f6fdb", "#3070dc"), m, { minDeltaE: 10 }).problems[0]).toMatch(/--viz-1 and --viz-2 are [0-9.]+ apart/);

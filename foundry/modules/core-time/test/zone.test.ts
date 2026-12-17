@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { TestClock } from "../../core-ids-utils/src";
+import { TestClock, systemClock } from "../../core-ids-utils/src";
 import {
   assertTimeZone,
   fixedClock,
@@ -56,12 +56,14 @@ describe("today belongs to the tenant's zone, not the server's", () => {
     expect(todayIn("America/New_York", fixedClock("2026-03-11T03:00:00Z"))).toBe("2026-03-10");
   });
 
-  it("takes the core-ids-utils TestClock and defaults to the system clock", () => {
+  it("takes the core-ids-utils TestClock or systemClock, and the clock is a required argument", () => {
     const clock = new TestClock(new Date("2026-10-31T18:29:00Z"));
     expect(todayIn(IN, clock)).toBe("2026-10-31");
     clock.advance(60_000);
     expect(todayIn(IN, clock)).toBe("2026-11-01"); // the month picker flips at India's midnight
-    expect(todayIn(IN)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(todayIn(IN, systemClock)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // @ts-expect-error the clock has no default: a default would need a value import of core-ids-utils (node:crypto)
+    expect(() => todayIn(IN)).toThrow(TypeError);
   });
 
   it("a fixed clock hands out fresh Dates and refuses a time without an offset", () => {
@@ -144,5 +146,34 @@ describe("form dates are wall time in the tenant's zone", () => {
     expect(startOfDayUtc("2026-03-11", "Asia/Kathmandu").toISOString()).toBe("2026-03-10T18:15:00.000Z");
     for (const bad of ["25:00", "10", "10:00 am", "", "1:00"]) expect(() => zonedTimeToUtc("2026-08-10", bad, IN), bad).toThrow(RangeError);
     expect(() => zonedTimeToUtc("2026-08-32", "10:00", IN)).toThrow(RangeError);
+  });
+});
+
+describe("the edges of the calendar", () => {
+  it("historic offsets with seconds are used exactly: a day starts at 00:00:00 on its own date", () => {
+    const start = (date: string, zone: string): Date => startOfDayUtc(date, zone);
+    expect(start("1900-01-01", IN).toISOString()).toBe("1899-12-31T18:38:50.000Z"); // +5:21:10
+    expect(start("1971-01-01", "Africa/Monrovia").toISOString()).toBe("1971-01-01T00:44:30.000Z"); // -0:44:30
+    for (const [date, zone] of [["1900-01-01", IN], ["1971-01-01", "Africa/Monrovia"], ["1915-06-01", "Europe/Dublin"], ["1930-03-01", "Europe/Amsterdam"], ["1900-06-01", "America/Sao_Paulo"]] as const) {
+      const p = zonedParts(start(date, zone), zone);
+      expect([p.date, p.hour, p.minute, p.second], `${date} ${zone}`).toEqual([date, 0, 0, 0]);
+      const before = zonedParts(start(date, zone).getTime() - 1000, zone);
+      expect(before.date < date, `${date} ${zone}: a second earlier is the day before`).toBe(true);
+      expect(parseZonedInput(`${date}T00:00`, zone)?.getTime()).toBe(start(date, zone).getTime());
+    }
+    expect(zonedParts(start("1971-01-01", "Africa/Monrovia"), "Africa/Monrovia").offsetMinutes).toBe(-44); // display only
+  });
+
+  it("an instant outside years 0001-9999 on the zone's clock is a RangeError, never a wrong date", () => {
+    expect(() => zonedParts(new Date("0000-12-31T00:00:00Z"), "UTC")).toThrow(RangeError);
+    expect(() => zonedParts(new Date("+010000-01-01T00:00:00Z"), "UTC")).toThrow(RangeError);
+    expect(() => zonedParts(new Date("0000-12-31T20:00:00Z"), "UTC")).toThrow(RangeError);
+    expect(zonedParts(new Date("0000-12-31T20:00:00Z"), IN).date).toBe("0001-01-01");
+    expect(zonedParts(new Date("0001-01-01T00:00:00Z"), "UTC").offsetMinutes).toBe(0);
+    expect(zonedTimeToUtc("0001-01-01", "00:00", IN).toISOString()).toBe("0000-12-31T18:06:32.000Z"); // LMT +5:53:28
+    expect(zonedTimeToUtc("9999-12-31", "23:59", "Etc/GMT+12").toISOString()).toBe("+010000-01-01T11:59:00.000Z");
+    expect(parseZonedInput("0001-01-01T05:00+14:00", "UTC")).toBeNull();
+    expect(parseZonedInput("0001-01-01T05:00+14:00", "Etc/GMT-14")?.toISOString()).toBe("0000-12-31T15:00:00.000Z");
+    expect(() => fixedClock("0001-01-01T05:00+14:00")).toThrow(RangeError);
   });
 });

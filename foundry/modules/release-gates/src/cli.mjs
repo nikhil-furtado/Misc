@@ -13,7 +13,8 @@ Runs every step, never stops at a failure, reruns a failure once, writes <out>/s
 Exit 0 pass (or a partial run whose steps passed), 1 a blocking step failed or could not run, 2 usage.
 Release automation must read verdict PASS in status.json: exit 0 also means PARTIAL.`;
 const INTEGRITY_HELP = `usage: integrity [--root dir] [--only tree,scan,drift] [--config integrity.config.json] [--gitleaks] [--json]
-Exit 0 clean, 1 findings, 2 usage, 4 a check could not run. Findings name path, line and kind, never the value.`;
+Exit 0 clean, 1 findings, 2 usage, 4 a check could not run. Findings name path, line and kind, never the value.
+Secret rules read every tracked text file; docs, docsExclude and maxFileBytes scope only the doc checks.`;
 
 /** Parse `--flag value` and `--flag` options; anything else is positional. Unknown flags are usage errors. */
 export function parseArgs(argv, valued, boolean) {
@@ -82,6 +83,9 @@ function report(status, json, io) {
   if (status.flaky.length) io.out(printable(`PASS-ON-RERUN is not a clean pass: ${status.flaky.join(", ")}`));
 }
 
+/** How the scan check's files split: doc checks, secret rules only, binary files skipped. */
+const scanDetail = (c) => ("docs" in c ? ` (${c.docs} with the doc checks, ${c.excluded} outside the docs scope or over maxFileBytes with the secret rules only, ${c.binary} binary skipped)` : "");
+
 /** `integrity` entry point; same `io` contract as gateMain. */
 export async function integrityMain(argv, io) {
   try {
@@ -98,8 +102,8 @@ export async function integrityMain(argv, io) {
     if (opts.json) io.out(JSON.stringify(result, null, 2));
     else {
       // Paths, patterns and hints come from the repository being checked: escape control characters before printing.
-      for (const f of result.findings) io.out(printable(`${f.path}${f.line ? `:${f.line}` : ""}  ${f.kind}  ${f.hint}`));
-      for (const [name, c] of Object.entries(result.checks)) io.out(printable(`${name}: ${c.status}${c.reason ? ` (${c.reason})` : ""}${c.note ? ` (${c.note})` : ""}, ${c.scanned} scanned`));
+      for (const f of result.findings) io.out(printable(`${f.path}${f.line ? `:${f.line}` : ""}  ${f.kind}  ${f.hint}${f.fingerprint ? ` (fingerprint ${f.fingerprint})` : ""}`));
+      for (const [name, c] of Object.entries(result.checks)) io.out(printable(`${name}: ${c.status}${c.reason ? ` (${c.reason})` : ""}${c.note ? ` (${c.note})` : ""}, ${c.scanned} scanned${scanDetail(c)}`));
       io.out(result.ok ? "integrity: clean" : `integrity: ${result.findings.length} finding(s)${result.findings.length ? '; to accept one, add {"path", "kind", "reason"} to allow in integrity.config.json (a secret also needs its exact path and line)' : ""}`);
     }
     if (result.findings.length) return 1;

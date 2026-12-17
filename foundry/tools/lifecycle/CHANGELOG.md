@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- [security] The contrast gate reads CSS as a browser does: strings, comments, escapes and `url()` are tokens (a brace or comment opener in a string no longer drops or re-scopes declarations), idents, attribute values and property names are unescaped, the `i` flag folds case and `@import` fails closed. `prefers-color-scheme` is no longer read as the mode (the mode is `[data-mode]`); every @-rule may apply in every mode; `&` inside `:not()` and a mode test on an ancestor exclude nothing; `.dark` and `.theme-light` scope their mode. Each role's possible values are gated against every value of its partner, so independent rules are judged together (INV-12).
+- [fix] Tests pin doctor's "git cannot answer" branch (git off the PATH, an unreadable .git above the app) and a repair attempt through `~=`/`|=` (INV-28, INV-12).
+
 ## 0.1.2
 
 - [security] The contrast gate judges the final cascade conservatively: a mode or theme test inside `:not()`/`:is()`/`:where()`/`:has()` or under any @-rule but a bare `prefers-color-scheme` may apply in every mode, every value a role can take must pass (order, specificity and `!important` cannot hide one), nested rules keep their parent's declarations and an open block is closed (INV-12).

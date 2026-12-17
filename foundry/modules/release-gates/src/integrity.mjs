@@ -10,7 +10,7 @@ import { checkDocPaths, DEFAULT_ENV_IGNORE, diffEnvNames, findHandTypedCounts } 
 import { gitState, isInsideRel, listFiles, matcher, realInside } from "./files.mjs";
 import { byLocation, finding } from "./finding.mjs";
 import { hasExecutable } from "./proc.mjs";
-import { DEFAULT_ARTEFACT_OK, DEFAULT_ARTEFACTS, findArtefacts, scanDocs } from "./scan.mjs";
+import { DEFAULT_ARTEFACT_OK, DEFAULT_ARTEFACTS, findArtefacts, scanFiles, SECRET_SCAN_CAP } from "./scan.mjs";
 import { UsageError } from "./steps.mjs";
 import { DEFAULT_IGNORED_OK, DEFAULT_SOURCE_DIRS, expandSourceDirs, findLocalOnlyFiles, findShadowedSource } from "./tree.mjs";
 
@@ -38,7 +38,8 @@ export const DEFAULTS = {
 };
 const LIST_KEYS = ["sourceDirs", "ignoredOk", "docs", "docsExclude", "envFiles", "envDocs", "envIgnore", "code", "codeExclude", "artefacts", "artefactOk", "emailDomainsOk"];
 const PATH_KEYS = ["sourceDirs", "envFiles", "envDocs"];
-const ALLOW_KEYS = new Set(["path", "kind", "line", "reason"]);
+const ALLOW_KEYS = new Set(["path", "kind", "line", "fingerprint", "reason"]);
+const FINGERPRINT = /^[0-9a-f]{16}$/;
 const KIND = /^[a-z][a-z0-9:._-]*\*?$/;
 const GLOB = /[*?{}[\]]/;
 const isSecretKind = (kind) => kind.startsWith("secret:");
@@ -55,6 +56,7 @@ function allowError(a, i) {
   if (typeof a.kind !== "string" || !KIND.test(a.kind)) return `${at} needs a kind (a finding kind such as "machine-path", or a prefix such as "pii:*"); an entry without one would silence every check`;
   if (wildcardCoversSecrets(a.kind)) return `${at}.kind "${a.kind}" would cover secret findings; allow a secret only by its exact kind, path and line`;
   if (a.line !== undefined && !(Number.isInteger(a.line) && a.line >= 0)) return `${at}.line must be a line number`;
+  if (a.fingerprint !== undefined && (isSecretKind(a.kind) || typeof a.fingerprint !== "string" || !FINGERPRINT.test(a.fingerprint))) return `${at}.fingerprint must be the 16 hex characters printed with a personal-data finding`;
   if (isSecretKind(a.kind) && (GLOB.test(a.path) || !isInsideRel(a.path) || !Number.isInteger(a.line) || a.line < 1)) return `${at} allows a secret kind, so it needs the exact file path (no glob) and the line`;
   return null;
 }
@@ -94,18 +96,19 @@ export function loadIntegrityConfig(root, configPath) {
 }
 
 /**
- * An allow entry matches by path glob, kind (exact, or a prefix ending in "*") and optional line. An entry without
- * a kind matches nothing, and a secret finding is matched only by an entry naming its exact kind, path and line,
- * whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in directly too).
+ * An allow entry matches by path glob, kind (exact, or a prefix ending in "*"), optional line and optional value
+ * fingerprint. An entry without a kind matches nothing, a secret finding is matched only by an entry naming its exact
+ * kind, path and line, whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in
+ * directly too), and a file too large to scan for secrets (secret:unscanned) is never matched.
  */
 export function applyAllow(findings, allow) {
   const used = allow.map(() => false);
-  const rules = allow.map((a) => ({ glob: matcher([String(a?.path ?? "")]), path: a?.path, kind: typeof a?.kind === "string" ? a.kind : null, line: Number.isInteger(a?.line) ? a.line : null }));
+  const rules = allow.map((a) => ({ glob: matcher([String(a?.path ?? "")]), path: a?.path, kind: typeof a?.kind === "string" ? a.kind : null, line: Number.isInteger(a?.line) ? a.line : null, fingerprint: typeof a?.fingerprint === "string" ? a.fingerprint : null }));
   const covers = (r, f) => {
-    if (r.kind === null) return false;
+    if (r.kind === null || f.kind === "secret:unscanned") return false;
     if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;
     const kindOk = r.kind.endsWith("*") ? f.kind.startsWith(r.kind.slice(0, -1)) : f.kind === r.kind;
-    return kindOk && r.glob(f.path) && (r.line === null || r.line === f.line);
+    return kindOk && r.glob(f.path) && (r.line === null || r.line === f.line) && (r.fingerprint === null || r.fingerprint === f.fingerprint);
   };
   const kept = findings.filter((f) => {
     const i = rules.findIndex((r) => covers(r, f));
@@ -153,15 +156,17 @@ export function runGitleaks(root, files = listFiles(root, gitState(root).ok)) {
 
 /**
  * Run the checks over `root`. Returns `{schema, ok, root, checks: {name: {status, reason?, scanned}}, findings}`.
- * `ok` is true only when every requested check ran and no finding survived the allow list.
+ * `ok` is true only when every requested check ran and no finding survived the allow list. `docs`/`docsExclude`
+ * scope the doc checks only: the secret rules read every tracked text file (up to `secretScanCap` bytes).
  */
-export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({}), configFile = null, gitleaks = false } = {}) {
+export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({}), configFile = null, gitleaks = false, secretScanCap = SECRET_SCAN_CAP } = {}) {
   const root = resolve(rootIn);
   const state = gitState(root);
   const files = listFiles(root, state.ok);
   const docsAll = matcher(config.docs);
   const docsOut = matcher(config.docsExclude);
-  const docs = files.filter((f) => docsAll(f) && !docsOut(f) && TEXT_EXT.test(f));
+  const isDoc = (f) => docsAll(f) && !docsOut(f) && TEXT_EXT.test(f);
+  const docs = files.filter(isDoc);
   const checks = {};
   let findings = [];
   if (only.includes("tree")) {
@@ -175,9 +180,9 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     }
   }
   if (only.includes("scan")) {
-    findings.push(...scanDocs(root, docs, { maxBytes: config.maxFileBytes, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk }));
-    findings.push(...findArtefacts(root, files, config));
-    checks.scan = { status: "ran", scanned: docs.length };
+    const scan = scanFiles(root, files, { isDoc, maxBytes: config.maxFileBytes, cap: secretScanCap, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk });
+    findings.push(...scan.findings, ...findArtefacts(root, files, config));
+    checks.scan = { status: "ran", ...scan.stats };
     if (gitleaks) {
       const g = runGitleaks(root, files);
       findings.push(...g.findings);

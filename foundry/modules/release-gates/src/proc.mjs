@@ -16,13 +16,22 @@ export function hasExecutable(name) {
   return whichExecutable(name) !== null;
 }
 
+let shPipefail = null;
+/** True when `/bin/sh` takes `-o pipefail` (busybox ash, newer dash); asked once by running it. */
+export function shSupportsPipefail() {
+  if (shPipefail === null) shPipefail = spawnSync("/bin/sh", ["-o", "pipefail", "-c", "true"], { stdio: "ignore" }).status === 0;
+  return shPipefail;
+}
+
 /**
  * How a shell string runs: bash with `-o pipefail` when bash is installed, so `suite | tee out.txt` keeps the
- * suite's exit code; plain `/bin/sh -c` otherwise (dash has no pipefail).
+ * suite's exit code; else `/bin/sh -o pipefail -c` when that sh takes it; plain `/bin/sh -c` only when neither does
+ * (then a runner's own failure summary still fails the attempt). `which` and `shPipefail` are seams for tests.
  */
-export function shellArgv(cmd) {
-  const bash = whichExecutable("bash");
-  return bash ? [bash, ["-o", "pipefail", "-c", cmd]] : ["/bin/sh", ["-c", cmd]];
+export function shellArgv(cmd, { which = whichExecutable, shPipefail: probe = shSupportsPipefail } = {}) {
+  const bash = which("bash");
+  if (bash) return [bash, ["-o", "pipefail", "-c", cmd]];
+  return probe() ? ["/bin/sh", ["-o", "pipefail", "-c", cmd]] : ["/bin/sh", ["-c", cmd]];
 }
 
 /** Send SIGKILL to the process group `pgid`; quiet when the group is already gone. */

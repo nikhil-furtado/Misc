@@ -1,80 +1,70 @@
 {
  "unit": "design-tokens-build",
  "status": "verified-partial",
- "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict && $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=11 FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R npx vitest run modules/design-tokens-build && TZ=UTC FOUNDRY_TEST_SHUFFLE=11 FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R npx vitest run modules/design-tokens-build && $R npx eslint modules/design-tokens-build && node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib",
+ "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict && $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit && cd /tmp && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=11 FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build && cd /home/user/Misc/foundry && $R npx eslint modules/design-tokens-build && node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib",
  "verify_exit": 1,
  "verify_output": [
   "design-tokens-build (module)",
   "  C01 Manifest schema: pass, 4 scanned",
   "  C02 Required files and layout: pass, 12 scanned",
-  "  C03 AGENT.md lint: pass, 89 scanned",
-  "  C04 Invariant linkage: pass, 23 scanned",
-  "  C05 Import graph: pass, 19 scanned",
-  "  C06 Env discipline: pass, 13 scanned",
+  "  C03 AGENT.md lint: pass, 94 scanned",
+  "  C04 Invariant linkage: pass, 27 scanned",
+  "  C05 Import graph: pass, 22 scanned",
+  "  C06 Env discipline: pass, 15 scanned",
   "  C07-C10, C15, C16, C18, C20-C22, C25: not-installed (module-verify-runtime has no such check)",
-  "  C11 Secrets and personal data: pass, 32 scanned",
-  "  C12 Fail-closed: pass, 32 scanned",
-  "  C13 Copy-set hygiene: pass, 31 scanned",
+  "  C11 Secrets and personal data: pass, 35 scanned",
+  "  C12 Fail-closed: pass, 35 scanned",
+  "  C13 Copy-set hygiene: pass, 34 scanned",
   "  C14 Design lint: skipped (design-lint-absent)",
   "  C17 Docs in sync: pass",
-  "  C19 Size budget: pass, 32 scanned",
+  "  C19 Size budget: pass, 37 scanned",
   "  C23 Dependencies and licences: pass, 3 scanned",
   "  C24 Provenance and aliases: pass, 39 scanned",
   "design-tokens-build: FAIL (C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/design-tokens-build.json",
-  "FND-E050 Verification of design-tokens-build failed check C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25."
+  "1 target(s), 1 failed, 0 unchanged",
+  "FND-E050 Verification of design-tokens-build failed check C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25.",
+  "Fix: Fix the findings printed above, then rerun `foundry verify design-tokens-build --strict`."
  ],
- "summary": "Built design-tokens-build: one source (a token-contract theme file or a DTCG 2025.10 document) to tokens.css (mode scopes plus the alias block on every scope), a Tailwind v4 @theme inline reference bridge, shadcn HSL triplets, a Tailwind v3 migration preset, a Flutter ThemeExtension, an opaque hex module plus tokens.json for email/PDF/OG and emitThemeColors for the web manifest, tokens.manifest.json, DTCG out and in (alias-resolving per mode, typed errors for cycle, depth over 8 and missing targets), and a contrast-report.md. The contrast gate reads stylesheets in cascade order with its own linear CSS reader (layers, !important, specificity, @media opt-in, nesting, var() chains with fallbacks and a depth guard), measures every manifest pair per scope (named minimums, ink x surface expansion, reasoned exceptions and exemptions), fails any colour token no pair names, fails closed on anything unreadable, and has optional chart hue-band, CIEDE2000 and focus-ring rules. Node glue in src/server.ts writes or drift-checks outputs, gates files on disk and registers the gate as a test suite. All static checks pass; status is capped at verified-partial only by the not-installed runtime checks and the skipped C14 (design-lint absent).",
+ "summary": "Fixer round 1 for design-tokens-build. Every verify finding fixed at the root: (blocker) the contrast gate now fails closed: a new selector module canonicalises selectors (case, CSS escapes, attribute quotes and i/s flags) and matches them against the element a scope describes (html, :root:root, :is(), :where(), :not(), :root.dark, escaped .dark, nested &.dark), the reader attributes bare declarations in nested @media/@supports/@layer and @scope to the parent, conditional rules are measured as variants beside the base (light @media (...)), and after measuring every colour declaration no measured scope took into account (body, *, descendants, component classes, conditions left out) is a problem with file:line and selector unless a reasoned ignore entry names it. (majors) The reader closes blocks open at EOF, keeps backslash escapes in the token, drops CDO/CDC, and is linear: blank flag instead of trim, nested selector lists become :is() instead of multiplying, Set/Map layers, O(1) layer path/skip/condition tracking, caps on depth (64), selectors per rule (1,000), :is() nesting (16), value length and var() work, linear var() scan; ascending-size performance tests. A gate that measures nothing fails (empty/unknown modes, scopes {}, no pair). Unreadable colour values (color-mix, lab, lch, hwb, color(), light-dark, relative rgb, named colours) are reported; only Tailwind's internal --tw-* colour names are skipped. RESERVED_NAMES is built from contractManifest() (roles, aliases, modeScopeVars, every scale variable) plus stylesheet-only names and color-scheme, and a test reads the contract's tokens.css. checkResolved and themeScopes require the theme id to be /^[a-z][a-z0-9-]{0,63}$/. (minors) Killing tests for var depth 8 vs 9, DTCG $type, opaqueHex lower-case with letters, unterminated comment; AGENT.md Wire now throws on gate and drift; dead fixtureCss removed. 137 tests pass; status stays verified-partial only for the not-installed runtime checks and the skipped C14.",
  "files_written": [
   "modules/design-tokens-build/AGENT.md",
   "modules/design-tokens-build/CHANGELOG.md",
   "modules/design-tokens-build/PROVENANCE.md",
-  "modules/design-tokens-build/examples/usage.ts",
   "modules/design-tokens-build/module.json",
   "modules/design-tokens-build/src/build.ts",
   "modules/design-tokens-build/src/cascade.ts",
-  "modules/design-tokens-build/src/color.ts",
+  "modules/design-tokens-build/src/coverage.ts",
   "modules/design-tokens-build/src/css-parse.ts",
-  "modules/design-tokens-build/src/dtcg.ts",
   "modules/design-tokens-build/src/emit-css.ts",
-  "modules/design-tokens-build/src/emit-data.ts",
-  "modules/design-tokens-build/src/emit-platforms.ts",
   "modules/design-tokens-build/src/gate.ts",
-  "modules/design-tokens-build/src/index.ts",
   "modules/design-tokens-build/src/model.ts",
-  "modules/design-tokens-build/src/server.ts",
-  "modules/design-tokens-build/src/solver-bridge.ts",
+  "modules/design-tokens-build/src/selector.ts",
   "modules/design-tokens-build/test/design-tokens-build.test.ts",
   "modules/design-tokens-build/test/dtcg.test.ts",
   "modules/design-tokens-build/test/emit.test.ts",
-  "modules/design-tokens-build/test/fixtures/golden/shadcn-hsl.css.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tailwind-theme.css.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tailwind.preset.mjs.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.css.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.dtcg.json.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.g.dart.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.hex.ts.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.json.golden",
-  "modules/design-tokens-build/test/fixtures/golden/tokens.manifest.json.golden",
   "modules/design-tokens-build/test/gate.test.ts",
+  "modules/design-tokens-build/test/gate-fail-closed.test.ts",
   "modules/design-tokens-build/test/helpers/fixture.ts",
   "docs/build/reports/design-tokens-build.json"
  ],
- "src_lines": 1621,
+ "src_lines": 2329,
  "tests": {
   "files": [
    "test/design-tokens-build.test.ts",
    "test/emit.test.ts",
    "test/dtcg.test.ts",
    "test/gate.test.ts",
+   "test/gate-fail-closed.test.ts",
    "test/helpers/fixture.ts"
   ],
-  "count": 81,
-  "result": "81 passed under TZ=Asia/Kolkata and TZ=UTC, FOUNDRY_TEST_SHUFFLE 3, 5, 7, 11 (with FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw; without it the real-Tailwind compile test is skipped and 80 pass)",
+  "count": 137,
+  "result": "137 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE 3, 5, 7, 11 (FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw; without it the real-Tailwind compile test is skipped)",
   "golden_files": "test/fixtures/golden/*.golden for tokens.css, tailwind-theme.css, tailwind.preset.mjs, shadcn-hsl.css, tokens.g.dart, tokens.hex.ts, tokens.json, tokens.manifest.json, tokens.dtcg.json; rewritten only with FOUNDRY_UPDATE_GOLDEN=1",
   "strict_tsc": "0 errors (tsconfig.base.json strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes; src, test, examples)",
   "eslint": "clean",
-  "guard_scanners": "copy set clean (0 findings); whole tree findings are repository names in PROVENANCE.md only, as allowed",
-  "root_tsc": "tools/toolchain/tsconfig.root.json: 0 errors in this module (errors reported there belong to other modules)"
+  "guard_scanners": "copy set clean (34 files, 0 findings)",
+  "root_tsc": "tools/toolchain/tsconfig.root.json: 0 errors in this module",
+  "performance_guards": "ascending-size ladders (1.5 s budget per size) for blank lines in a rule and prelude whitespace up to 400,000, nested selector lists to 30 levels, nesting to 160,000 (RangeError at 65), 64,000 layer names, :is() nesting to 20,000, 900-selector lists, var() fallback of 640,000 '(' and a 64-way fan-out chain; ad-hoc: 160,000 component rules gate in about 1.3 s"
  },
  "acceptance": {
   "strict tsc, tests under both TZ, guard-scanners": "met",
@@ -84,7 +74,8 @@
   "gate fails ink-3 at 3.97:1 (#7c8085) and passes after #666a70": "met (INV-2)",
   "gate passes the reference theme and every shipped preset in both modes": "reference theme met in both modes; no preset module exists yet (recorded as deviation)",
   "parser self-test across hex, rgb, hsl triplet, oklch and alias chains": "met (reader tests, postcss agreement, INV-6, INV-8)",
-  "src lines within budget": "met (1621 of 2500; largest file 211 lines)"
+  "src lines within budget": "met (2329 of 2500; largest file 399 lines)",
+  "gate fails an override that breaks AA however it is written (verify round 1 blocker)": "met: 27 override spellings fail (INV-19), placed overrides that lose the cascade pass as in a browser"
  },
  "invariants": [
   {
@@ -172,6 +163,24 @@
    "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-14] colorReader adapts design-color-science to the contract's tuple reader"
   },
   {
+   "id": "INV-design-tokens-build-19",
+   "class": "defect",
+   "severity": "security",
+   "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-19] every override a browser applies is measured or reported"
+  },
+  {
+   "id": "INV-design-tokens-build-20",
+   "class": "defect",
+   "severity": "correctness",
+   "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-20] the reader and resolver are linear and bounded (performance guard)"
+  },
+  {
+   "id": "INV-design-tokens-build-21",
+   "class": "defect",
+   "severity": "security",
+   "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-21] the theme id is a lower-case slug before it reaches a CSS, Dart or JS comment or a [data-theme] scope"
+  },
+  {
    "id": "INV-design-tokens-build-15",
    "class": "design",
    "severity": "correctness",
@@ -217,13 +226,27 @@
    "mutation": "ok = !(ratio < min), so NaN passes",
    "killed": true,
    "tests_failed": 2
+  },
+  {
+   "id": "INV-design-tokens-build-19",
+   "file": "src/gate.ts",
+   "mutation": "drop the unplaced-declaration walk",
+   "killed": true,
+   "tests_failed": 7
+  },
+  {
+   "id": "INV-design-tokens-build-21",
+   "file": "src/model.ts",
+   "mutation": "drop the theme id slug check in checkResolved",
+   "killed": true,
+   "tests_failed": 1
   }
  ],
  "gates_available": {
-  "static": "C01-C06, C11-C13, C17, C19, C23, C24 ran and passed",
+  "static": "C01-C06, C11-C13, C17, C19, C23, C24 ran and passed (foundry verify --strict)",
   "runtime": "C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent)",
   "C14": "skipped: design-lint does not exist yet",
-  "coverage": "not measured: no vitest coverage provider is installed at the root; every export is referenced by a test"
+  "also_ran": "strict tsc (temp tsconfig over the module), root tsc, eslint, guard scanners --copy-set, vitest under both TZ in shuffled order, a mutation runner over the declared probes and 14 own mutations (files restored after each)"
  },
  "ported_tests": [
   {
@@ -252,12 +275,15 @@
   "CLI of the sketch (foundry tokens build, foundry theme check) not shipped here: the CLI unit owns foundry tokens and no theme check command exists; buildTokenFiles (with check) and checkCssFiles are the functions it calls.",
   "defineContrastSuite takes css (stylesheets in cascade order) and manifest (path or object) instead of cssFile plus inline pairs, so overrides.css is always gated; expand lives in the manifest, vizHueBan and minDeltaE are options.",
   "Own zero-dependency CSS reader instead of postcss at runtime; a test checks agreement with postcss 8.5.35 on a token stylesheet.",
-  "A scope matches selectors exactly; compounds such as :root.dark must be listed (AGENT.md gotcha).",
   "A translucent background is painted over the scope's canvas token (approximation; the contract's glass gate covers the worst backdrop).",
   "Tailwind v3 preset carries no keyframes or animations (not contract tokens).",
   "No axe template ships (Chrome not installed; the kitchen-sink app owns the real-browser pass; L0302 is an AGENT.md gotcha).",
   "Every shipped preset cannot be gated yet: no preset module exists; the reference theme is gated in both modes.",
-  "DTCG oklch values keep their authored components when the literal is a plain oklch(L C H [/ a]); other oklch spellings go through the colour-science converter."
+  "DTCG oklch values keep their authored components when the literal is a plain oklch(L C H [/ a]); other oklch spellings go through the colour-science converter.",
+  "A scope is an element: any selector that matches it is measured; the matcher knows type, class, id, attribute (all operators, i flag), :root/:scope, :is/:where/:matches/:not; anything else (:hover, :has(), combinators, pseudo-elements) is not placed and, if it sets a colour, is reported rather than guessed.",
+  "Conditional rules are measured as variants (base, and base plus each distinct condition set that changes a colour, at most 32 per scope); combinations of independent conditions are not measured together (AGENT.md gotcha).",
+  "html { --ink-3: ... } without !important is measured and loses to tokens.css :root on specificity, as it does in a browser, so it passes; the verifier's end-to-end note counted it as a fail-open case. With !important (as in the finding's list) it fails.",
+  "Nested selector lists are flattened as :is(parent list) (the CSS Nesting semantics) instead of the cross product; selectors past 200,000 characters or 1,000 per rule throw RangeError."
  ],
  "open_issues": [
   "Cross-unit naming: design-color-science's solver emits roles secondary and secondary-ink, which collide with design-tokens-contract's alias --secondary (var(--surface-2)). Handled at this boundary only: RESERVED_NAMES (every role, alias key and mode-scope variable) is refused as an extension name everywhere (resolveSource, readDtcg, checkResolved, withSolvedRoles), and withSolvedRoles renames solver-only roles through SOLVER_RENAMES (secondary -> spot, secondary-ink -> spot-ink; tested, INV-5). The integrator should decide whether design-color-science renames these roles upstream (then SOLVER_RENAMES can shrink to an identity map).",
@@ -268,8 +294,22 @@
  ],
  "pins_requests": [],
  "notes": [
-  "tailwindcss 4.3.5 and postcss 8.5.35 were installed only in /tmp/fdtb-tw (outside the repository, exact pinned versions) for the real-Tailwind compile test; set FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw to run it. postcss for the agreement test resolves from the root node_modules.",
-  "Exports: 38 from src/index.ts (C19 limit 40) plus ./server (buildTokenFiles, checkCssFiles, defineContrastSuite).",
-  "Nothing outside modules/design-tokens-build was written except this report, the generated brief and the gitignored .verify receipt."
+  "tailwindcss 4.3.5 and postcss 8.5.35 from the builder's earlier install in /tmp/fdtb-tw (outside the repository, exact pinned versions) were reused for the real-Tailwind compile test; nothing new was installed.",
+  "Exports from src/index.ts unchanged (38); new internal files src/selector.ts and src/coverage.ts. GateIgnore is reachable through ContrastGateOptions.",
+  "Nothing outside modules/design-tokens-build was written except this report and the gitignored .verify receipt; scratch files only under /tmp/fdtb and /tmp/fdtb-mut."
+ ],
+ "round": 1,
+ "own_mutations": "14 more mutations, all killed by the whole suite: var depth off-by-one, DTCG $type clause removed, opaqueHex upper-cased, unterminated comment ends early, EOF blocks dropped, backslash escape ignored, CDO kept, condition variants off, unreadable colours skipped, nothing-measured check removed, --tw- prefix skip restored, scale variables not reserved, pseudo-class case kept, nested group rules not attributed",
+ "findings_fixed": [
+  "blocker: gate fails open on unplaced declarations",
+  "major: reader EOF/escape/CDO",
+  "major: reader not linear",
+  "major: gate that measures nothing passes",
+  "major: unreadable colour values and --tw-* prefix skip",
+  "major: reserved names miss scale variables",
+  "major: theme id unescaped",
+  "minor: surviving mutants",
+  "minor: AGENT.md Wire ignores gate/drift",
+  "minor: dead fixtureCss helper"
  ]
 }

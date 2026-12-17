@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { ALIASES, FOUNDRY_PLAIN, TOKEN_ROLES, gateTheme, isTokenRole } from "../../design-tokens-contract/src/index";
+import { ALIASES, FOUNDRY_PLAIN, TOKEN_ROLES, contractManifest, gateTheme, isTokenRole } from "../../design-tokens-contract/src/index";
 import { solvePalette, ROLES } from "../../design-color-science/src/index";
 import {
   RESERVED_NAMES,
@@ -19,6 +19,7 @@ import {
   parseTargets,
   readThemeSource,
   resolveSource,
+  themeScopes,
   toDtcg,
   withSolvedRoles,
 } from "../src/index";
@@ -138,8 +139,18 @@ function writeTheme(dir: string): string {
 }
 
 describe("[INV-design-tokens-build-5] reserved names and the solver boundary", () => {
-  it("every contract role, alias key and mode-scope variable is reserved", () => {
-    for (const n of [...TOKEN_ROLES, ...Object.keys(ALIASES), "radius", "shadow-ambient"]) expect(RESERVED_NAMES.has(n), n).toBe(true);
+  it("every contract role, alias key, mode-scope and scale variable is reserved, from the contract's own data", () => {
+    const c = contractManifest();
+    const scales = Object.values(c.scales).flatMap((x) => Object.values(x as Record<string, string>));
+    const all = [...TOKEN_ROLES, ...Object.keys(ALIASES), ...c.modeScopeVars, ...scales].map((v) => v.replace(/^--/, ""));
+    for (const n of all) expect(RESERVED_NAMES.has(n), n).toBe(true);
+    const sheet = readFileSync(new URL("../../design-tokens-contract/css/tokens.css", import.meta.url), "utf8");
+    const declared = new Set([...sheet.matchAll(/(?:^|[\s{;])--([a-z0-9-]+)\s*:/g)].map((m) => m[1] ?? ""));
+    expect(declared.size).toBeGreaterThan(100);
+    for (const n of declared) expect(RESERVED_NAMES.has(n), `--${n} of the contract's tokens.css`).toBe(true);
+    for (const n of ["font-ui", "radius-md", "space-xs", "step-0", "z-modal", "duration-base", "ease-standard", "row-h", "color-scheme", "shadow-key", "grain-opacity"]) {
+      expect(codeOf(() => resolveSource(FOUNDRY_PLAIN, { extensions: { [n]: { light: "#123456", dark: "#123456" } } })), n).toBe("reserved-name");
+    }
     for (const n of ["secondary", "secondary-foreground", "chart-1"]) expect(codeOf(() => resolveSource(FOUNDRY_PLAIN, { extensions: { [n]: { light: "#123456", dark: "#123456" } } })), n).toBe("reserved-name");
     expect(codeOf(() => resolveSource(FOUNDRY_PLAIN, { extensions: { Bad_Name: { light: "#123456", dark: "#123456" } } }))).toBe("bad-name");
   });
@@ -187,6 +198,16 @@ describe("[INV-design-tokens-build-3] only plain colour literals reach an output
     expect(codeOf(() => checkResolved({ ...t, extensionPairs: [{ fg: "brand-tint", bg: "nowhere", min: 4.5, purpose: "x" }] }))).toBe("bad-document");
     expect(codeOf(() => checkResolved({ ...t, extensionPairs: [{ fg: "brand-tint", bg: "canvas", min: 40, purpose: "x" }] }))).toBe("bad-document");
     expect(codeOf(() => checkResolved({ ...t, modes: {} }))).toBe("bad-document");
+  });
+  it("[INV-design-tokens-build-21] the theme id is a lower-case slug before it reaches a CSS, Dart or JS comment or a [data-theme] scope", () => {
+    const t = fixtureTheme();
+    const hostile = ["x */ :root{--ink-3:#fff} /*\nimport 'dart:io'; // ", 'a"],*,[x="', "Theme", "-x", "a".repeat(65), "x\u2028y"];
+    for (const id of hostile) {
+      expect(codeOf(() => checkResolved({ ...t, id })), id).toBe("bad-name");
+      expect(codeOf(() => buildTokens({ ...t, id }, { targets: ["css", "dart", "tailwind3"] })), id).toBe("bad-name");
+      expect(codeOf(() => themeScopes({ ...t, id })), id).toBe("bad-name");
+    }
+    expect(codeOf(() => checkResolved({ ...t, id: "a".repeat(64) }))).toBe("no error");
     const err = new TokenBuildError("bad-value", "a.b", "msg");
     expect(err).toMatchObject({ name: "TokenBuildError", code: "bad-value", path: "a.b" });
   });

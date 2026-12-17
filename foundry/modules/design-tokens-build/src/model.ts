@@ -2,7 +2,7 @@
 // extension tokens are extra colours an app adds beside the contract (a second spot colour, a brand tint). Extension
 // names are checked here, once, so no emitter can ever write a variable that overwrites a role, an alias or a
 // mode-scope variable of the contract.
-import { ALIASES, MODES, TOKEN_ROLES, ThemeContractError, isTokenRole, themeProblems, type Mode, type ThemeFile, type TokenRole } from "../../design-tokens-contract/src/index";
+import { MODES, TOKEN_ROLES, ThemeContractError, contractManifest, isTokenRole, themeProblems, type Mode, type ThemeFile, type TokenRole } from "../../design-tokens-contract/src/index";
 import { parseColor } from "../../design-color-science/src/index";
 
 /** A colour per declared mode. */
@@ -55,14 +55,28 @@ export class TokenBuildError extends Error {
 /** Short, safe rendering of an unknown value for an error message. */
 export const short = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v.slice(0, 24)) : typeof v);
 
-/** The variables the contract declares on every mode scope besides the roles (shadow tints, grain, elevations). */
-const MODE_SCOPE_RESERVED = ["shadow-ambient", "shadow-key", "grain-opacity", "shadow-1", "shadow-2", "shadow-3", "shadow-overlay", "shadow-none", "radius"];
+/**
+ * Custom properties the contract's stylesheet declares that its data names nowhere else (the radius base and the
+ * glass knobs), plus `color-scheme`, which an extension name must never shadow. A test reads the contract's
+ * tokens.css and fails when a variable it declares is not reserved.
+ */
+const STYLESHEET_ONLY = ["radius", "glass-blur", "glass-opacity", "color-scheme"];
 
 /**
- * Names no extension may take: every contract role, every alias key (`secondary`, `primary`, `chart-1` ...) and the
- * mode-scope variables. An extension called `secondary` would write `--secondary: #...` and overwrite the alias.
+ * Names no extension may take, built from the contract's own data so a contract change cannot drift past it: every
+ * role, every alias key (`secondary`, `primary`, `chart-1` ...), every mode-scope variable (shadow tints, grain,
+ * elevations) and every scale variable (`font-ui`, `radius-md`, `space-xs`, `step-0`, `z-modal`, `duration-base`,
+ * `ease-standard`, `row-h` ...). An extension called `secondary` would write `--secondary: #...` and overwrite the alias.
  */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set([...TOKEN_ROLES, ...Object.keys(ALIASES), ...MODE_SCOPE_RESERVED]);
+export const RESERVED_NAMES: ReadonlySet<string> = (() => {
+  const c = contractManifest();
+  const bare = (v: string): string => v.replace(/^--/, "");
+  const scales = Object.values(c.scales).flatMap((s) => Object.values(s as Record<string, string>));
+  return new Set([...c.roles, ...Object.keys(c.aliases), ...c.modeScopeVars.map(bare), ...scales.map(bare), ...STYLESHEET_ONLY]);
+})();
+
+/** A theme id: the contract's lower-case slug, at most 64 characters (it is written into CSS, Dart and JS comments). */
+export const THEME_ID = /^[a-z][a-z0-9-]{0,63}$/;
 
 const SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -142,6 +156,7 @@ function fontsOf(f: Record<string, unknown> | undefined): ThemeFonts | undefined
 
 /** Validate a ResolvedTheme built by hand or by a reader; returns it frozen. Throws on the first problem. */
 export function checkResolved(t: ResolvedTheme): ResolvedTheme {
+  if (typeof t.id !== "string" || !THEME_ID.test(t.id)) throw new TokenBuildError("bad-name", "id", `theme id ${short(t.id)} must be a lower-case slug of at most 64 characters`);
   const ms = modesOf(t);
   if (ms.length === 0) throw new TokenBuildError("bad-document", "modes", "no mode is declared");
   for (const role of TOKEN_ROLES) for (const m of ms) assertColorValue(t.color[role]?.[m], `color.${role}.${m}`);

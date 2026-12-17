@@ -36,7 +36,7 @@
       "id": "INV-design-tokens-build-1",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The manifest is the source of the gate: a colour token declared in a scope that no pair names and no reasoned exemption explains fails the gate, so a new token cannot ship unmeasured.",
+      "rule": "The manifest is the source of the gate: a colour token declared in a scope that no pair names and no reasoned exemption explains fails the gate, so a new token cannot ship unmeasured; a colour the reader cannot measure (color-mix(), lab(), light-dark(), a named colour) is reported, never skipped, and only Tailwind's own internal --tw-* colour variables are exempt by name.",
       "test": "test/gate.test.ts::[INV-design-tokens-build-1] a colour token that no pair names fails the gate"
     },
     {
@@ -74,7 +74,7 @@
       "id": "INV-design-tokens-build-5",
       "class": "defect",
       "severity": "correctness",
-      "rule": "No extension takes a reserved name (a contract role, a library alias such as secondary, or a mode-scope variable); the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
+      "rule": "No extension takes a reserved name: the set is built from the contract's own data (every role, alias key, mode-scope variable and scale variable such as font-ui, radius-md, step-0, z-modal, row-h) plus the variables only its stylesheet declares and color-scheme, and a test fails when the contract's tokens.css declares a variable that is not reserved; the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
       "test": "test/dtcg.test.ts::[INV-design-tokens-build-5] an extension may not take a reserved name"
     },
     {
@@ -95,14 +95,14 @@
       "id": "INV-design-tokens-build-8",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, unlayered over layered, later layer over earlier, then specificity and order; media rules only when asked; var() chains with fallbacks and a depth guard.",
+      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, unlayered over layered, later layer over earlier, then specificity and order; var() chains with fallbacks and a depth guard (8 hops resolve, 9 do not). The reader agrees with CSS Syntax at the edges: blocks open at the end of input are closed, a backslash escape never splits a declaration, CDO/CDC are dropped.",
       "test": "test/gate.test.ts::[INV-design-tokens-build-8] the final cascade decides the value the gate measures"
     },
     {
       "id": "INV-design-tokens-build-9",
       "class": "defect",
       "severity": "security",
-      "rule": "What cannot be measured fails closed: an unreadable or undeclared token, a bad minimum, or a translucent background with no opaque canvas fails its pair (ok is ratio >= min, so NaN fails).",
+      "rule": "What cannot be measured fails closed: an unreadable or undeclared token, a bad minimum, a translucent background with no opaque canvas (ok is ratio >= min, so NaN fails), a manifest whose modes are empty or unknown, no scope, or no pair measured at all.",
       "test": "test/gate.test.ts::[INV-design-tokens-build-9] what cannot be measured fails closed",
       "probe": {
         "file": "src/gate.ts",
@@ -144,6 +144,37 @@
       "severity": "correctness",
       "rule": "colorReader adapts the colour-science reader (an object or null) to the contract's ColorReader tuple [r, g, b, a], so the contract's gate can read oklch, rgb and hsl themes.",
       "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-14] colorReader adapts design-color-science to the contract's tuple reader"
+    },
+    {
+      "id": "INV-design-tokens-build-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The gate fails closed on overrides it cannot place: a rule applies to a scope when its selector matches the element the scope describes (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules and @scope), each set of conditions (@media, @supports, @container) that changes a colour is measured as its own variant beside the base, and every colour declaration that no measured scope took into account (body, *, a descendant, a component class, a condition left out) is a problem naming file:line and selector, unless an ignore entry with a reason names it.",
+      "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-19] every override a browser applies is measured or reported",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "for (const p of unplacedProblems(css, measured, named, ignores, !withConditions)) problems.push(p);",
+        "replace": "void unplacedProblems;"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The CSS reader, the selector matcher and the var() resolver are linear and bounded: no per-character trim, nested selector lists become :is() instead of multiplying, nesting depth (64), selectors per rule (1,000), :is() nesting (16), value length and var() substitutions are capped and fail closed (RangeError or an unresolved value), with ascending-size performance tests.",
+      "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-20] the reader and resolver are linear and bounded (performance guard)"
+    },
+    {
+      "id": "INV-design-tokens-build-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The theme id is a lower-case slug of at most 64 characters before any emitter writes it into a CSS, Dart or JavaScript comment or a [data-theme] scope; checkResolved, which every emitter calls, and themeScopes refuse anything else.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-21] the theme id is a lower-case slug before it reaches a CSS, Dart or JS comment or a [data-theme] scope",
+      "probe": {
+        "file": "src/model.ts",
+        "find": "if (typeof t.id !== \"string\" || !THEME_ID.test(t.id)) throw",
+        "replace": "if (typeof t.id !== \"string\") throw"
+      }
     },
     {
       "id": "INV-design-tokens-build-15",

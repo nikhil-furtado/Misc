@@ -119,6 +119,11 @@ describe("financial and academic years", () => {
     expect(academicYear(d("2027-02-15"), { startMonth: 4 }).label).toBe("2026-27");
     expect(academicYear(d("2026-05-31"), { startMonth: 6 })).toEqual({ startYear: 2025, label: "2025-26", from: "2025-06-01", to: "2026-05-31" });
     for (const bad of [0, 13, 4.5]) expect(() => fiscalYear(d("2026-01-01"), { startMonth: bad })).toThrow(RangeError);
+    expect(() => fiscalYear(d("0001-02-01"))).toThrow(/that year span leaves years 0001-9999/);
+    expect(() => fiscalYear(d("9999-05-01"))).toThrow(/that year span leaves years 0001-9999/);
+    expect(fiscalYear(d("9999-03-01")).to).toBe("9999-03-31");
+    expect(fiscalYear(d("9999-05-01"), { startMonth: 1 }).to).toBe("9999-12-31");
+    expect(fiscalYear(d("0001-04-01")).label).toBe("0001-02");
   });
 
   it("every date lies inside its own year span", () => {

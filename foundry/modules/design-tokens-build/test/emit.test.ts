@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ALIASES, TOKEN_ROLES, FOUNDRY_PLAIN } from "../../design-tokens-contract/src/index";
 import { parseColor, contrast } from "../../design-color-science/src/index";
 import { emitCss, emitDart, emitHexModule, emitShadcnHsl, emitTailwind3Preset, emitTailwind4, emitThemeColors, emitTokensJson, themeScopes, tokenManifest, TokenBuildError, toDtcg, resolveSource } from "../src/index";
+import { opaqueHex } from "../src/color";
 import { fixtureTheme, golden, plainTheme } from "./helpers/fixture";
 
 describe("golden outputs of the fixture theme", () => {
@@ -167,6 +168,12 @@ describe("hex data for email, PDF and the manifest", () => {
     // the 45 % scrim over the light canvas is a mid grey, not the scrim's own near-black
     const scrim = json.tokens["light"]?.["scrim"] ?? "";
     expect(contrast(scrim, "#1b1b1a")).toBeGreaterThan(1.5);
+    // a blend whose hex has letters is still lower-case
+    expect(opaqueHex("rgb(255 0 170 / 50%)", "#ffffff", "x")).toBe("#ff80d5");
+    const tinted = resolveSource(FOUNDRY_PLAIN, { extensions: { veil: { light: "rgb(255 0 170 / 50%)", dark: "rgb(170 0 255 / 50%)" } }, extensionPairs: [{ fg: "veil", bg: "canvas", min: 1, purpose: "x" }] });
+    const veil = (JSON.parse(emitTokensJson(tinted)) as { tokens: Record<string, Record<string, string>> }).tokens["light"]?.["veil"] ?? "";
+    expect(veil).toMatch(/^#[0-9a-f]{6}$/);
+    expect(veil).toMatch(/[a-f]/);
   });
   it("the hex module carries the theme id, default mode and fonts; theme colours are the opaque canvases", () => {
     const text = emitHexModule(fixtureTheme());

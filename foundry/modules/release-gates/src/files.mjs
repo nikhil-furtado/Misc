@@ -1,12 +1,16 @@
 // File listing for the integrity checks: git when the root is a work tree, a plain walk otherwise; and globs.
 import { spawnSync } from "node:child_process";
-import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 
-/** Compile a path glob (`**`, `*`, `?`, `{a,b}`) to an anchored RegExp over forward-slash paths. */
-export function globToRegExp(glob) {
+/**
+ * Compile a path glob (`**`, `*`, `?`, `{a,b}`) to an anchored RegExp over forward-slash paths. Runs of globstars
+ * (`**\/**\/`, `***`) are collapsed first: each would add an optional group that backtracks against the others.
+ */
+export function globToRegExp(globIn) {
+  const glob = String(globIn).replace(/\*{3,}/g, "**").replace(/(?:\*\*\/)+\*\*(?=\/|$)/g, "**").replace(/\*\*\/(?:\*\*\/)+/g, "**/");
   let re = "";
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
@@ -91,6 +95,34 @@ export function readText(root, file, maxBytes = DEFAULT_MAX_FILE_BYTES) {
     return text.includes("\0") ? null : text;
   } catch {
     return null;
+  }
+}
+
+// Extensions and names that are text whatever their bytes say, so a NUL early in such a file cannot hide it from the
+// secret rules; any other file with a NUL in its first 8000 bytes is binary (git's own test).
+const TEXT_NAME = /(?:\.(?:md|mdx|markdown|txt|rst|adoc|json|jsonc|json5|ya?ml|toml|ini|cfg|conf|env|properties|xml|html?|css|scss|csv|tsv|sql|sh|bash|zsh|ps1|[cm]?[jt]sx?|py|rb|go|rs|java|kts?|php|cs|c|h|c(?:c|pp)|hpp|swift|tf|hcl|gradle|lock|log|patch|diff)|(?:^|\/)(?:\.env[^/]*|Dockerfile|Makefile|Procfile|\.npmrc|\.netrc|\.pypirc))$/i;
+const BINARY_PROBE = 8_000;
+
+/**
+ * What the secret scan reads of a tracked file: `{text, size}`, or `{skip}` with "outside" (gone, or a symlink that
+ * leaves the root), "not-file", "binary" or "too-large" (a text file over `cap`).
+ */
+export function readForScan(root, file, cap) {
+  const real = realInside(root, file);
+  if (real === null) return { skip: "outside" };
+  try {
+    const st = statSync(real);
+    if (!st.isFile()) return { skip: "not-file" };
+    if (!TEXT_NAME.test(file)) {
+      const head = Buffer.alloc(Math.min(BINARY_PROBE, st.size));
+      const fd = openSync(real, "r");
+      try { readSync(fd, head, 0, head.length, 0); } finally { closeSync(fd); }
+      if (head.includes(0)) return { skip: "binary" };
+    }
+    if (st.size > cap) return { skip: "too-large" };
+    return { text: readFileSync(real, "utf8"), size: st.size };
+  } catch {
+    return { skip: "outside" };
   }
 }
 

@@ -92,6 +92,12 @@ describe("[INV-design-tokens-build-6] alias failures are typed errors, never a h
     dim["space"] = { $type: "dimension", s1: { $value: "4px" } };
     dim.color["canvas"] = { $value: "{space.s1}" };
     expect(codeOf(() => readDtcg(dim))).toBe("bad-value");
+    // a colour-looking value under a non-colour $type is still refused, by its type
+    const typed = docOf(plainTheme());
+    typed["space"] = { $type: "dimension", s1: { $value: "#123456" } };
+    typed.color["canvas"] = { $value: "{space.s1}", $extensions: { mode: { dark: "#121211" } } };
+    expect(codeOf(() => readDtcg(typed))).toBe("bad-value");
+    expect(() => readDtcg(typed)).toThrow(/dimension/);
   });
   it("a value that is not a colour, a missing role, a bad id or two default modes is refused", () => {
     const bad = docOf(plainTheme());

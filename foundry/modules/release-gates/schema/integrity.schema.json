@@ -21,7 +21,10 @@
           "status": { "enum": ["ran", "unavailable"] },
           "reason": { "type": "string" },
           "note": { "type": "string" },
-          "scanned": { "type": "integer", "minimum": 0 }
+          "scanned": { "type": "integer", "minimum": 0 },
+          "docs": { "type": "integer", "minimum": 0 },
+          "excluded": { "type": "integer", "minimum": 0 },
+          "binary": { "type": "integer", "minimum": 0 }
         }
       }
     },
@@ -36,7 +39,8 @@
           "path": { "type": "string", "minLength": 1 },
           "line": { "type": "integer", "minimum": 0 },
           "kind": { "type": "string", "pattern": "^[a-z][a-z0-9:._-]*$" },
-          "hint": { "type": "string", "minLength": 1 }
+          "hint": { "type": "string", "minLength": 1 },
+          "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
         }
       }
     }

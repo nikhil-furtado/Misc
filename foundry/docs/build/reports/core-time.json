@@ -1,265 +1,301 @@
 {
-  "unit": "core-time",
-  "dest": "modules/core-time",
-  "role": "builder",
-  "round": "build",
-  "status": "verified-partial",
-  "status_reason": "`foundry verify core-time --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 is not applicable (foundation layer); C07-C10, C15, C16, C18, C20-C22, C25 are not installed until module-verify-runtime lands, so the receipt says verified-partial and --strict exits 1 for that reason alone.",
-  "gates_available": [
-    "node bin/foundry.mjs verify core-time --strict (through tools/toolchain/run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed",
-    "node tools/scanners/guard.mjs modules/core-time --copy-set --layer foundation --kind lib: 19 files, 0 errors, 0 warnings",
-    "strict tsc over src, test and examples (temp tsconfig extending the root base with node types, run-heavy): exit 0",
-    "npx eslint modules/core-time: 0 problems",
-    "vitest run (run-heavy) under TZ=Asia/Kolkata and TZ=UTC, each with FOUNDRY_TEST_SHUFFLE=3 and 9: 45 passed, 0 failed, 0 skipped",
-    "node modules/core-time/test/tz-matrix.mjs: passes under UTC, Asia/Kolkata, Asia/Dubai, America/New_York",
-    "v8 coverage (pinned vitest/@vitest/coverage-v8 5.1.2 in a temp prefix outside the repo): lines 99.57%, branches 95.69%; src/date-only.ts (security invariant file) 100% lines and branches",
-    "manual C25-style probe run: every module.json probe (INV-1, 2, 4, 6, 7) makes its cited test fail under UTC and Asia/Kolkata",
-    "full-suite getHours mutation: 15 failures under UTC, 10 under Asia/Kolkata, 15 under America/New_York (required >= 5)"
+ "unit": "core-time",
+ "dest": "modules/core-time",
+ "role": "fixer",
+ "round": 1,
+ "status": "verified-partial",
+ "status_reason": "Both majors and every minor of verify round 1 are fixed at the root. `foundry verify core-time --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 are not installed until module-verify-runtime lands, so the receipt is verified-partial and --strict exits 1 for that reason alone.",
+ "gates_available": [
+  "node bin/foundry.mjs verify core-time --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed",
+  "node tools/scanners/guard.mjs modules/core-time --copy-set --layer foundation --kind lib: 20 files, 0 errors, 0 warnings",
+  "strict tsc over src, test and examples (temp tsconfig in /tmp extending tsconfig.base.json with node types, run-heavy): exit 0; root tsc -p tools/toolchain/tsconfig.root.json: 22 errors, none in core-time (other units' tests: ui-scaffold @testing-library/react, vitest-axe, etc.)",
+  "npx eslint modules/core-time: 0 problems",
+  "vitest run --root <repo> modules/core-time with cwd /tmp/fix-core-time (run-heavy): 52 passed under TZ=UTC, Asia/Kolkata, Asia/Dubai, America/New_York, Australia/Lord_Howe, Etc/GMT+12, Pacific/Chatham; shuffled with FOUNDRY_TEST_SHUFFLE=3, 5, 7, 11 under UTC/Asia/Kolkata/America/New_York/Pacific/Chatham: 52 passed",
+  "test/tz-matrix.mjs itself was not re-run (it must run from the repo root and tests had to run with cwd in /tmp); the same four zones plus three more were run by the loop above",
+  "manual C25-style probe run on a /tmp copy of the final module: all 7 module.json probes (INV-1, 2, 4, 6, 7, 11, 16) make their cited test fail under UTC and Asia/Kolkata; each cited test passes unmutated (test-name filter regex-escaped)",
+  "next build (pinned next 15.5.29) of a /tmp copy of tools/toolchain/spike whose page renders a 'use client' component importing jsonStore, parseZonedInput, toZonedInputValue and relativeLabel from @/foundry/core-time/src/index: compiles and type-checks; control build with the old value import of systemClock fails with UnhandledSchemeError node:crypto"
+ ],
+ "verify": {
+  "command": "node bin/foundry.mjs verify core-time --strict",
+  "exit_code": 1,
+  "result": "verified-partial (exit 1 only because runtime checks are not installed)",
+  "passed": [
+   "C01",
+   "C02",
+   "C03",
+   "C04",
+   "C05",
+   "C06",
+   "C11",
+   "C12",
+   "C13",
+   "C17",
+   "C19",
+   "C23",
+   "C24"
   ],
-  "verify": {
-    "command": "node bin/foundry.mjs verify core-time --strict",
-    "exit_code": 1,
-    "result": "verified-partial (exit 1 only because runtime checks are not installed)",
-    "passed": [
-      "C01",
-      "C02",
-      "C03",
-      "C04",
-      "C05",
-      "C06",
-      "C11",
-      "C12",
-      "C13",
-      "C17",
-      "C19",
-      "C23",
-      "C24"
-    ],
-    "failed": {},
-    "not_applicable": [
-      "C14"
-    ],
-    "not_installed": [
-      "C07",
-      "C08",
-      "C09",
-      "C10",
-      "C15",
-      "C16",
-      "C18",
-      "C20",
-      "C21",
-      "C22",
-      "C25"
-    ],
-    "receipt": ".verify/core-time.json",
-    "output": "core-time (module)\n  C01 Manifest schema: pass, 4 scanned\n  C02 Required files and layout: pass, 11 scanned\n  C03 AGENT.md lint: pass, 92 scanned\n  C04 Invariant linkage: pass, 24 scanned\n  C05 Import graph: pass, 16 scanned\n  C06 Env discipline: pass, 5 scanned\n  C07 runtime check: not-installed (module-verify-runtime has no C07)\n  C08 runtime check: not-installed (module-verify-runtime has no C08)\n  C09 runtime check: not-installed (module-verify-runtime has no C09)\n  C10 runtime check: not-installed (module-verify-runtime has no C10)\n  C11 Secrets and personal data: pass, 20 scanned\n  C12 Fail-closed: pass, 20 scanned\n  C13 Copy-set hygiene: pass, 19 scanned\n  C14 Design lint: not-applicable (layer foundation is not linted for design)\n  C15 runtime check: not-installed (module-verify-runtime has no C15)\n  C16 runtime check: not-installed (module-verify-runtime has no C16)\n  C17 Docs in sync: pass\n  C18 runtime check: not-installed (module-verify-runtime has no C18)\n  C19 Size budget: pass, 21 scanned\n  C20 runtime check: not-installed (module-verify-runtime has no C20)\n  C21 runtime check: not-installed (module-verify-runtime has no C21)\n  C22 runtime check: not-installed (module-verify-runtime has no C22)\n  C23 Dependencies and licences: pass\n  C24 Provenance and aliases: pass, 53 scanned\n  C25 runtime check: not-installed (module-verify-runtime has no C25)\ncore-time: FAIL (C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/core-time.json\n1 target(s), 1 failed, 0 unchanged\nFND-E050 Verification of core-time failed check C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25.\nFix: Fix the findings printed above, then rerun `foundry verify core-time --strict`."
+  "failed": {},
+  "not_applicable": [
+   "C14"
+  ],
+  "not_installed": [
+   "C07",
+   "C08",
+   "C09",
+   "C10",
+   "C15",
+   "C16",
+   "C18",
+   "C20",
+   "C21",
+   "C22",
+   "C25"
+  ],
+  "receipt": ".verify/core-time.json",
+  "output": "core-time (module)\n  C01 Manifest schema: pass, 4 scanned\n  C02 Required files and layout: pass, 11 scanned\n  C03 AGENT.md lint: pass, 94 scanned\n  C04 Invariant linkage: pass, 26 scanned\n  C05 Import graph: pass, 17 scanned\n  C06 Env discipline: pass, 5 scanned\n  C07 runtime check: not-installed (module-verify-runtime has no C07)\n  C08 runtime check: not-installed (module-verify-runtime has no C08)\n  C09 runtime check: not-installed (module-verify-runtime has no C09)\n  C10 runtime check: not-installed (module-verify-runtime has no C10)\n  C11 Secrets and personal data: pass, 21 scanned\n  C12 Fail-closed: pass, 21 scanned\n  C13 Copy-set hygiene: pass, 20 scanned\n  C14 Design lint: not-applicable (layer foundation is not linted for design)\n  C15 runtime check: not-installed (module-verify-runtime has no C15)\n  C16 runtime check: not-installed (module-verify-runtime has no C16)\n  C17 Docs in sync: pass\n  C18 runtime check: not-installed (module-verify-runtime has no C18)\n  C19 Size budget: pass, 22 scanned\n  C20 runtime check: not-installed (module-verify-runtime has no C20)\n  C21 runtime check: not-installed (module-verify-runtime has no C21)\n  C22 runtime check: not-installed (module-verify-runtime has no C22)\n  C23 Dependencies and licences: pass\n  C24 Provenance and aliases: pass, 53 scanned\n  C25 runtime check: not-installed (module-verify-runtime has no C25)\ncore-time: FAIL (C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/core-time.json\n1 target(s), 1 failed, 0 unchanged\nFND-E050 Verification of core-time failed check C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25.\nFix: Fix the findings printed above, then rerun `foundry verify core-time --strict`.\n"
+ },
+ "typecheck": "strict tsc over the module (src, test, examples): exit 0 (todayIn(IN) without a clock is a compile error, held by @ts-expect-error). Root tsconfig: 22 errors, none in core-time.",
+ "lint": "eslint root config over modules/core-time: 0 problems",
+ "tests": {
+  "files": [
+   "test/date-only.test.ts",
+   "test/zone.test.ts",
+   "test/dst.test.ts",
+   "test/server-tz.test.ts",
+   "test/mutation.test.ts",
+   "test/text.test.ts",
+   "test/storage.test.ts",
+   "test/usage.test.ts",
+   "test/client-safe.test.ts"
+  ],
+  "helpers": [
+   "test/battery.ts",
+   "test/tz-matrix.mjs"
+  ],
+  "result": "52 passed, 0 skipped, 0 failed under seven server zones and four shuffle seeds"
+ },
+ "size": {
+  "src_lines": 600,
+  "budget": 600,
+  "largest_file": "src/text.ts, 179 lines",
+  "index_exports": 39,
+  "export_cap": 40,
+  "agent_md_lines": 55
+ },
+ "capabilities": [
+  "time.calendar",
+  "time.zone"
+ ],
+ "requires": [
+  "core-ids-utils@1 (type Clock only in src; systemClock and TestClock in tests)"
+ ],
+ "env_owned": [],
+ "ports": [],
+ "invariants": {
+  "defect": [
+   "INV-core-time-1 (getHours swap; mutation test + probe)",
+   "INV-core-time-2 (half-open overlap; probe)",
+   "INV-core-time-3 (server zone independence, 7 zones)",
+   "INV-core-time-4 (probe)",
+   "INV-core-time-5 (DST: New York, London, Lord Howe, India)",
+   "INV-core-time-6 (unknown or missing zone throws; probe)",
+   "INV-core-time-7 (strict DateOnly; security; probe)",
+   "INV-core-time-8 (datetime-local round trip)",
+   "INV-core-time-9 (month clamping)",
+   "INV-core-time-10 (zero-safe stats)",
+   "INV-core-time-11 (storage corruption and, with no guard, wrong JSON kind return defaults; probe)",
+   "INV-core-time-12 (code-point safe text)",
+   "INV-core-time-13 (stable stringify)",
+   "INV-core-time-16 (browser-safe entry: no Node built-in in the run-time import closure; probe; verify round 1 major)"
+  ],
+  "design": [
+   "INV-core-time-14 (ban zone-blind Date getters outside the kit -> AGENT.md#gotchas)",
+   "INV-core-time-15 (relative label is elapsed time -> AGENT.md#gotchas)"
+  ],
+  "ledger": {
+   "L0479": "INV-1, INV-14",
+   "L0480": "INV-2",
+   "L0481": "INV-3 + test/tz-matrix.mjs",
+   "L0482": "INV-4"
+  }
+ },
+ "acceptance": {
+  "tsc strict": "pass",
+  "vitest under three TZ values": "pass, four zones via test/tz-matrix.mjs plus seven in-process (INV-3)",
+  "DST fixtures for 4 zones": "pass (test/dst.test.ts)",
+  "swapping in Date.getHours() fails at least five tests": "pass (test/mutation.test.ts: >= 5 failing under each of five server zones; full-suite swap fails 10-15)",
+  "unit tests for each helper incl. empty/zero inputs": "pass (test/text.test.ts)",
+  "localStorage corruption test (invalid JSON, quota error) returns defaults": "pass (test/storage.test.ts, INV-11, now also with no guard: null, 5, wrong-kind keys)",
+  "src line count within the size budget for effort S": "pass (600 of 600)"
+ },
+ "ported_tests": [
+  {
+   "source": "getfit src/lib/dates.test.ts: India clock, evening class",
+   "status": "ported",
+   "to": "reads 06:45 in India from 01:15 UTC and 17:00 from 11:30 UTC"
   },
-  "typecheck": "strict tsc over the module (src, test, examples): exit 0. The root tsconfig run shows errors only in modules/core-ids-utils (zod and ioredis not installed at the root; two unused @ts-expect-error) and none in core-time.",
-  "lint": "eslint root config over modules/core-time: 0 problems",
-  "tests": {
-    "files": [
-      "test/date-only.test.ts",
-      "test/zone.test.ts",
-      "test/dst.test.ts",
-      "test/server-tz.test.ts",
-      "test/mutation.test.ts",
-      "test/text.test.ts",
-      "test/storage.test.ts",
-      "test/usage.test.ts"
-    ],
-    "helpers": [
-      "test/battery.ts",
-      "test/tz-matrix.mjs"
-    ],
-    "result": "45 passed, 0 skipped, 0 failed under TZ=Asia/Kolkata and TZ=UTC (shuffle seeds 3 and 9); tz-matrix passes under four zones; INV-3 switches the process zone in-process across seven zones"
+  {
+   "source": "getfit src/lib/dates.test.ts: midnight edges, value inside a day",
+   "status": "ported",
+   "to": "rolls over at the zone's midnight and never leaves the day"
   },
-  "size": {
-    "src_lines": 562,
-    "budget": 600,
-    "largest_file": "src/date-only.ts and src/text.ts, 168 lines each",
-    "index_exports": 39,
-    "export_cap": 40,
-    "agent_md_lines": 53
+  {
+   "source": "getfit src/lib/dates.test.ts: Date or ISO string",
+   "status": "merged",
+   "to": "reads 06:45 in India ... (zonedParts takes Date or epoch ms)"
   },
-  "capabilities": [
-    "time.calendar",
-    "time.zone"
-  ],
-  "requires": [
-    "core-ids-utils@1 (Clock, systemClock, TestClock)"
-  ],
-  "env_owned": [],
-  "ports": [],
-  "invariants": {
-    "defect": [
-      "INV-core-time-1 (getHours swap; mutation test + probe)",
-      "INV-core-time-2 (half-open overlap; probe)",
-      "INV-core-time-3 (server zone independence, 7 zones)",
-      "INV-core-time-4 (probe)",
-      "INV-core-time-5 (DST: New York, London, Lord Howe, India)",
-      "INV-core-time-6 (unknown or missing zone throws; probe)",
-      "INV-core-time-7 (strict DateOnly; security; probe)",
-      "INV-core-time-8 (datetime-local round trip)",
-      "INV-core-time-9 (month clamping)",
-      "INV-core-time-10 (zero-safe stats)",
-      "INV-core-time-11 (storage corruption returns defaults)",
-      "INV-core-time-12 (code-point safe text)",
-      "INV-core-time-13 (stable stringify)"
-    ],
-    "design": [
-      "INV-core-time-14 (ban zone-blind Date getters outside the kit -> AGENT.md#gotchas)",
-      "INV-core-time-15 (relative label is elapsed time -> AGENT.md#gotchas)"
-    ],
-    "ledger": {
-      "L0479": "INV-1, INV-14",
-      "L0480": "INV-2",
-      "L0481": "INV-3 + test/tz-matrix.mjs",
-      "L0482": "INV-4"
-    }
+  {
+   "source": "vep apps/api/test/calendar.test.ts: defaults to the college's timezone",
+   "status": "not portable",
+   "reason": "no default zone by design; INV-6 tests that a missing zone throws"
   },
-  "acceptance": {
-    "tsc strict": "pass",
-    "vitest under three TZ values": "pass, four zones via test/tz-matrix.mjs plus seven in-process (INV-3)",
-    "DST fixtures for 4 zones": "pass (test/dst.test.ts)",
-    "swapping in Date.getHours() fails at least five tests": "pass (test/mutation.test.ts: >= 5 failing under each of five server zones; full-suite swap fails 10-15)",
-    "unit tests for each helper incl. empty/zero inputs": "pass (test/text.test.ts)",
-    "localStorage corruption test (invalid JSON, quota error) returns defaults": "pass (test/storage.test.ts, INV-11)"
+  {
+   "source": "vep apps/api/test/calendar.test.ts: 02:00 IST today, daytime, year roll",
+   "status": "ported",
+   "to": "calls 02:00 in India today while the UTC date is still yesterday"
   },
-  "ported_tests": [
-    {
-      "source": "getfit src/lib/dates.test.ts: India clock, evening class",
-      "status": "ported",
-      "to": "reads 06:45 in India from 01:15 UTC and 17:00 from 11:30 UTC"
-    },
-    {
-      "source": "getfit src/lib/dates.test.ts: midnight edges, value inside a day",
-      "status": "ported",
-      "to": "rolls over at the zone's midnight and never leaves the day"
-    },
-    {
-      "source": "getfit src/lib/dates.test.ts: Date or ISO string",
-      "status": "merged",
-      "to": "reads 06:45 in India ... (zonedParts takes Date or epoch ms)"
-    },
-    {
-      "source": "vep apps/api/test/calendar.test.ts: defaults to the college's timezone",
-      "status": "not portable",
-      "reason": "no default zone by design; INV-6 tests that a missing zone throws"
-    },
-    {
-      "source": "vep apps/api/test/calendar.test.ts: 02:00 IST today, daytime, year roll",
-      "status": "ported",
-      "to": "calls 02:00 in India today while the UTC date is still yesterday"
-    },
-    {
-      "source": "tcktng scripts/test-ist-input.ts: bare value, seconds, round trips",
-      "status": "ported",
-      "to": "[INV-core-time-8] a bare datetime-local value is read in the given zone and round-trips under any server zone"
-    },
-    {
-      "source": "tcktng scripts/test-ist-input.ts: explicit Z/offset, junk",
-      "status": "ported",
-      "to": "an explicit Z or offset is respected, junk and impossible values are null"
-    },
-    {
-      "source": "tcktng scripts/test-date-correctness.ts: Today/Tomorrow, month picker",
-      "status": "changed",
-      "to": "takes the core-ids-utils TestClock and defaults to the system clock; INV-3 server-zone test"
-    },
-    {
-      "source": "tcktng scripts/test-date-correctness.ts: tickets, pages, dashboards, on-sale",
-      "status": "not portable",
-      "reason": "app page, database and ticketing behaviour"
-    },
-    {
-      "source": "tcktng scripts/run-tests.mjs: time-zone variants",
-      "status": "changed",
-      "to": "test/tz-matrix.mjs + 'the matrix runner covers UTC, India, a Gulf zone and a negative-offset DST zone'"
-    },
-    {
-      "source": "evntx packages/domain/money/test/dates.test.ts: validates calendar dates",
-      "status": "changed",
-      "to": "[INV-core-time-7] only a real YYYY-MM-DD date parses ..."
-    },
-    {
-      "source": "evntx dates.test.ts: epoch days",
-      "status": "ported",
-      "to": "converts to and from epoch days at the known anchors"
-    },
-    {
-      "source": "evntx dates.test.ts: adds and diffs days",
-      "status": "ported",
-      "to": "adds and subtracts days over month, year and leap boundaries"
-    },
-    {
-      "source": "evntx dates.test.ts: month clamping, month helpers",
-      "status": "ported",
-      "to": "[INV-core-time-9] adding months clamps the day ..."
-    },
-    {
-      "source": "evntx dates.test.ts: FY April default, other start months",
-      "status": "ported",
-      "to": "labels financial years with an April start by default; takes other start months ..."
-    },
-    {
-      "source": "evntx dates.test.ts: FY ranges/short labels, quarters",
-      "status": "not portable",
-      "reason": "not in this unit's interface; core-money owns FY formats"
-    },
-    {
-      "source": "evntx packages/domain/money/test/properties.test.ts: dates properties",
-      "status": "changed",
-      "to": "deterministic sweeps (fast-check not pinned)"
-    },
-    {
-      "source": "evntx format/paise/parse tests",
-      "status": "not applicable",
-      "reason": "core-money"
-    },
-    {
-      "source": "stridez tests/foundation/format.test.ts",
-      "status": "not portable",
-      "reason": "domain/locale formatting (core-money)"
-    },
-    {
-      "source": "(none)",
-      "status": "new",
-      "to": "test/dst, mutation, server-tz, text, storage, usage"
-    }
-  ],
-  "deviations": [
-    "localStorage item: ships a guarded jsonStore(storage, key, defaults, guard) with the corruption test; the preferences store itself moved to design-theme-runtime and no source at this unit's seams had storage code.",
-    "Multi-zone runner is test/tz-matrix.mjs (UTC, Asia/Kolkata, Asia/Dubai, America/New_York) rather than scripts/test-tz.sh; INV-3 also switches the zone in-process across seven zones.",
-    "The ESLint ban on zone-blind Date getters belongs to the kit ESLint config (toolchain-root / module-verify-runtime), which this unit may not write; recorded as design lesson INV-14 for that owner.",
-    "Clock/systemClock are not re-exported (core-ids-utils exports them; 40-export cap); toEpochDay, fromEpochDay, isoWeekday, daysInMonth stay internal for the same cap. fixedClock is new.",
-    "endOfDayUtc returns the exclusive end (next day's start), not 23:59:59.999.",
-    "zonedParts().weekday is ISO 1-7, matching isoWeek.",
-    "academicYear has no default start month; fiscalYear defaults to April.",
-    "relativeLabel requires now and uses weeks/months/years past seven days instead of a locale date.",
-    "pluralize returns the word only; median/percentile refuse non-finite values."
-  ],
-  "pins_requests": [],
-  "installs": [
-    "@vitest/coverage-v8@5.1.2, vitest@5.1.2, vite@8.4.3, @types/node@22.20.8 (pinned versions) into /tmp/ct-cov, outside the repository, for coverage and strict tsc only"
-  ],
-  "open_issues": [
-    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed; re-run verify --strict once module-verify-runtime lands (coverage and probe results above were run by hand).",
-    "Root node_modules has no @vitest/coverage-v8, so coverage ran from a temp prefix.",
-    "Root tsc errors in modules/core-ids-utils (zod/ioredis not installed at the root) are outside this unit.",
-    "Toolchain owner should add the ESLint ban on Date.getHours/getDate/toISOString().slice(0,10) outside core-time (INV-14)."
-  ],
-  "notes": [
-    "rolo is not available in this container; this unit does not cite it.",
-    "No processes left running, no fixed ports bound, no cache or build output in the module; mutant temp copies removed."
-  ],
-  "files_written": [
-    "modules/core-time/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md}",
-    "modules/core-time/src/{index,date-only,zone,text,storage}.ts",
-    "modules/core-time/examples/usage.ts",
-    "modules/core-time/test/*",
-    "docs/build/briefs/core-time.md (generated by unit_brief)",
-    "docs/build/reports/core-time.json",
-    ".verify/core-time.json (gitignored receipt)"
-  ]
+  {
+   "source": "tcktng scripts/test-ist-input.ts: bare value, seconds, round trips",
+   "status": "ported",
+   "to": "[INV-core-time-8] a bare datetime-local value is read in the given zone and round-trips under any server zone"
+  },
+  {
+   "source": "tcktng scripts/test-ist-input.ts: explicit Z/offset, junk",
+   "status": "ported",
+   "to": "an explicit Z or offset is respected, junk and impossible values are null"
+  },
+  {
+   "source": "tcktng scripts/test-date-correctness.ts: Today/Tomorrow, month picker",
+   "status": "changed",
+   "to": "takes the core-ids-utils TestClock or systemClock, and the clock is a required argument; INV-3 server-zone test"
+  },
+  {
+   "source": "tcktng scripts/test-date-correctness.ts: tickets, pages, dashboards, on-sale",
+   "status": "not portable",
+   "reason": "app page, database and ticketing behaviour"
+  },
+  {
+   "source": "tcktng scripts/run-tests.mjs: time-zone variants",
+   "status": "changed",
+   "to": "test/tz-matrix.mjs + 'the matrix runner covers UTC, India, a Gulf zone and a negative-offset DST zone'"
+  },
+  {
+   "source": "evntx packages/domain/money/test/dates.test.ts: validates calendar dates",
+   "status": "changed",
+   "to": "[INV-core-time-7] only a real YYYY-MM-DD date parses ..."
+  },
+  {
+   "source": "evntx dates.test.ts: epoch days",
+   "status": "ported",
+   "to": "converts to and from epoch days at the known anchors"
+  },
+  {
+   "source": "evntx dates.test.ts: adds and diffs days",
+   "status": "ported",
+   "to": "adds and subtracts days over month, year and leap boundaries"
+  },
+  {
+   "source": "evntx dates.test.ts: month clamping, month helpers",
+   "status": "ported",
+   "to": "[INV-core-time-9] adding months clamps the day ..."
+  },
+  {
+   "source": "evntx dates.test.ts: FY April default, other start months",
+   "status": "ported",
+   "to": "labels financial years with an April start by default; takes other start months ..."
+  },
+  {
+   "source": "evntx dates.test.ts: FY ranges/short labels, quarters",
+   "status": "not portable",
+   "reason": "not in this unit's interface; core-money owns FY formats"
+  },
+  {
+   "source": "evntx packages/domain/money/test/properties.test.ts: dates properties",
+   "status": "changed",
+   "to": "deterministic sweeps (fast-check not pinned)"
+  },
+  {
+   "source": "evntx format/paise/parse tests",
+   "status": "not applicable",
+   "reason": "core-money"
+  },
+  {
+   "source": "stridez tests/foundation/format.test.ts",
+   "status": "not portable",
+   "reason": "domain/locale formatting (core-money)"
+  },
+  {
+   "source": "(none)",
+   "status": "new",
+   "to": "test/dst, mutation, server-tz, text, storage, usage, client-safe"
+  }
+ ],
+ "deviations": [
+  "localStorage item: ships a guarded jsonStore(storage, key, defaults, guard) with the corruption test; the preferences store itself moved to design-theme-runtime and no source at this unit's seams had storage code.",
+  "Multi-zone runner is test/tz-matrix.mjs (UTC, Asia/Kolkata, Asia/Dubai, America/New_York) rather than scripts/test-tz.sh; INV-3 also switches the zone in-process across seven zones.",
+  "The ESLint ban on zone-blind Date getters belongs to the kit ESLint config (toolchain-root / module-verify-runtime), which this unit may not write; recorded as design lesson INV-14 for that owner.",
+  "Clock/systemClock are not re-exported (core-ids-utils exports them; 40-export cap); toEpochDay, fromEpochDay, isoWeekday, daysInMonth stay internal for the same cap. fixedClock is new.",
+  "endOfDayUtc returns the exclusive end (next day's start), not 23:59:59.999.",
+  "zonedParts().weekday is ISO 1-7, matching isoWeek.",
+  "academicYear has no default start month; fiscalYear defaults to April.",
+  "relativeLabel requires now and uses weeks/months/years past seven days instead of a locale date.",
+  "pluralize returns the word only; median/percentile refuse non-finite values.",
+  "todayIn(zone, clock) has no systemClock default (verify round 1): a default needs a value import of core-ids-utils, whose entry loads node:crypto. App code passes ctx.clock, scripts pass systemClock.",
+  "jsonStore's default check does not look inside arrays and a null default accepts only null; a guard is the documented way for array items, unions and nullable fields (AGENT.md Gotchas).",
+  "fiscalYear/academicYear labels pad the start year to four digits ('0001-02'); unchanged for years 1000-9999."
+ ],
+ "pins_requests": [],
+ "installs": [],
+ "open_issues": [
+  "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed; re-run verify --strict once module-verify-runtime lands (probe results above were run by hand on a /tmp copy).",
+  "src is exactly at the 600-line budget (600/600); a further feature needs the split seam or a budget decision by the integrator.",
+  "Root tsc errors are in other units' tests (ui-scaffold and others), none in core-time.",
+  "Toolchain owner should add the ESLint ban on Date.getHours/getDate/toISOString().slice(0,10) outside core-time (INV-14)."
+ ],
+ "notes": [
+  "rolo is not available in this container; this unit does not cite it.",
+  "No processes left running, no fixed ports bound; all experiments (probe copy, Next spike copy, tsconfig) live under /tmp/fix-core-time; nothing written outside modules/core-time, this report and the gitignored .verify receipt.",
+  "core-ids-utils was not edited."
+ ],
+ "files_written": [
+  "modules/core-time/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md}",
+  "modules/core-time/src/{date-only,zone,text,storage}.ts",
+  "modules/core-time/test/{zone,text,storage,date-only,client-safe}.test.ts",
+  "docs/build/reports/core-time.json",
+  ".verify/core-time.json (gitignored receipt)"
+ ],
+ "prior_findings": [
+  {
+   "finding": "major: zone.ts value import of systemClock pulls node:crypto into a client bundle",
+   "fixed": "import type { Clock }; todayIn(zone, clock) takes a required clock; test/client-safe.test.ts [INV-core-time-16] walks the run-time import closure of src/index.ts (only import type/export type erased) and asserts no node:/builtin specifier and no package; probe swaps to `import { type Clock }`; Next 15.5.29 spike build passes, old import fails"
+  },
+  {
+   "finding": "major: jsonStore default guard `value !== undefined` returns wrong-kind JSON as T",
+   "fixed": "guard is optional; without it the stored value must match the defaults' JSON kind (typeof, array for array, null only for null, every default key present with its kind, recursively); null, 5, arrays, missing/wrong-kind keys and nested wrong kinds now give the defaults; added to the INV-11 test with no guard; probe restores the old default"
+  },
+  {
+   "finding": "minor: relativeLabel Date.parse on bare local text",
+   "fixed": "text accepted only with Z or an offset (strict parser, sub-millisecond digits truncated); bare text, 'March 7' and RFC 2822 give '—'; server-zone test under three TZ values"
+  },
+  {
+   "finding": "minor: historic second-level offsets rounded to minutes",
+   "fixed": "internal offsets exact in ms (reading()); offsetMinutes is a rounded display value; tests: Kolkata 1900, Monrovia 1971, Dublin 1915, Amsterdam 1930, Sao Paulo 1900 start at 00:00:00 on their own date"
+  },
+  {
+   "finding": "minor: instants before 0001 read as a wrong date",
+   "fixed": "era read from Intl; zonedParts throws RangeError outside years 0001-9999 on the zone's clock; parseZonedInput answers null (so fixedClock refuses); zonedTimeToUtc still converts 0001-01-01 in positive-offset zones"
+  },
+  {
+   "finding": "minor: stableStringify holes, boxed primitives, toJSON key",
+   "fixed": "Array.from for holes, valueOf unwrap of Number/String/Boolean/BigInt objects, toJSON(key) with the property name or index; equal to JSON.stringify on these cases"
+  },
+  {
+   "finding": "minor: median/percentile overflow",
+   "fixed": "interpolation falls back to lo*(1-f)+hi*f when hi-lo overflows; finite in, finite out tested near Number.MAX_VALUE"
+  },
+  {
+   "finding": "minor: fiscalYear at 0001 internal message; AGENT.md Wire tz; initials('ßeta')",
+   "fixed": "RangeError 'that year span leaves years 0001-9999' (and 9999 with a January start now works: to = endOfMonth(addMonths(from, 11))), year label padded to four digits; Wire uses tenant.timeZone; initials keeps a code point whose upper case is longer ('ßE')"
+  }
+ ]
 }

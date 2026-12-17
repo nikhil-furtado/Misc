@@ -1,5 +1,6 @@
 // Small pure text and statistics helpers. Zero-safe (no NaN% on an empty table), code-point safe (an emoji or a
 // supplementary-plane letter is never cut in half) and clock-free (relativeLabel takes `now`).
+import { instantFromText } from "./zone";
 
 /** value limited to [min, max]; min > max is a RangeError. NaN stays NaN. */
 export function clamp(value: number, min: number, max: number): number {
@@ -52,7 +53,7 @@ export function median(values: readonly number[]): number {
   const s = sorted(values);
   if (s.length === 0) return 0;
   const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 0 ? ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2 : (s[mid] ?? 0);
+  return s.length % 2 === 0 ? between(s[mid - 1] ?? 0, s[mid] ?? 0, 0.5) : (s[mid] ?? 0);
 }
 
 /** p-th percentile (0-100) with linear interpolation between ranks (p95 latency); 0 for an empty list. */
@@ -61,9 +62,13 @@ export function percentile(values: readonly number[], p: number): number {
   const s = sorted(values);
   if (s.length === 0) return 0;
   const rank = (p / 100) * (s.length - 1);
-  const lo = s[Math.floor(rank)] ?? 0;
-  const hi = s[Math.ceil(rank)] ?? 0;
-  return lo + (hi - lo) * (rank - Math.floor(rank));
+  return between(s[Math.floor(rank)] ?? 0, s[Math.ceil(rank)] ?? 0, rank - Math.floor(rank));
+}
+
+/** lo + (hi - lo) * f without overflowing to Infinity when lo and hi are both huge (finite in, finite out). */
+function between(lo: number, hi: number, f: number): number {
+  const span = hi - lo;
+  return Number.isFinite(span) ? lo + span * f : lo * (1 - f) + hi * f;
 }
 
 const chars = (text: string): string[] => Array.from(text);
@@ -74,7 +79,8 @@ export function initials(name: string): string {
   const first = words[0];
   const last = words[words.length - 1];
   if (!first || !last) return "?";
-  return (words.length === 1 ? first.slice(0, 2).join("") : `${first[0] ?? ""}${last[0] ?? ""}`).toUpperCase();
+  const picked = words.length === 1 ? first.slice(0, 2) : [first[0] ?? "", last[0] ?? ""];
+  return picked.map((c) => (chars(c.toUpperCase()).length === 1 ? c.toUpperCase() : c)).join(""); // 'ß' stays 'ß', not 'SS'
 }
 
 /** The word for a count: one when count is exactly 1, otherwise many (default one + 's'). Returns the word only. */
@@ -112,22 +118,26 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** JSON with object keys sorted at every depth, so equal data gives equal text (hashes, cache keys, snapshots). */
+/** JSON with object keys sorted at every depth, so equal data gives equal text (hashes, cache keys, snapshots). Same
+ * values as JSON.stringify otherwise: holes are null, boxed primitives unwrap, toJSON gets its key. */
 export function stableStringify(value: unknown): string {
-  const out = encode(value, new Set());
+  const out = encode(value, "", new Set());
   if (out === undefined) throw new TypeError("stableStringify needs a JSON value");
   return out;
 }
 
-function encode(value: unknown, path: Set<object>): string | undefined {
-  const v: unknown = typeof (value as { toJSON?: unknown } | null)?.toJSON === "function" ? (value as { toJSON(): unknown }).toJSON() : value;
+function encode(value: unknown, key: string, path: Set<object>): string | undefined {
+  const toJSON = (value as { toJSON?: unknown } | null | undefined)?.toJSON;
+  let v: unknown = typeof toJSON === "function" ? (toJSON as (k: string) => unknown).call(value, key) : value;
+  if (v instanceof Number || v instanceof String || v instanceof Boolean || v instanceof BigInt) v = v.valueOf();
   if (v === null || typeof v !== "object") return typeof v === "bigint" ? bigint() : JSON.stringify(v);
   if (path.has(v)) throw new TypeError("stableStringify: circular structure");
   path.add(v);
+  const o = v as Record<string, unknown>;
   const body = Array.isArray(v)
-    ? `[${v.map((x) => encode(x, path) ?? "null").join(",")}]`
-    : `{${Object.keys(v).sort().flatMap((k) => {
-        const e = encode((v as Record<string, unknown>)[k], path);
+    ? `[${Array.from(v, (x: unknown, i) => encode(x, String(i), path) ?? "null").join(",")}]`
+    : `{${Object.keys(o).sort().flatMap((k) => {
+        const e = encode(o[k], k, path);
         return e === undefined ? [] : [`${JSON.stringify(k)}:${e}`];
       }).join(",")}}`;
   path.delete(v);
@@ -138,9 +148,10 @@ function bigint(): never {
   throw new TypeError("stableStringify: BigInt has no JSON form");
 }
 
-/** 'just now', '5 min ago', 'in 3h', 'yesterday', '4 days ago', '2 weeks ago', '3 months ago', '1 year ago'; '—' if invalid. */
+/** 'just now', '5 min ago', 'in 3h', 'yesterday', '4 days ago', '2 weeks ago', '3 months ago', '1 year ago'; '—' if
+ * invalid. Text must be ISO with Z or an offset: bare local text would be read in the server's zone, so it is '—'. */
 export function relativeLabel(at: Date | string | number, now: Date): string {
-  const t = at instanceof Date ? at.getTime() : typeof at === "string" ? Date.parse(at) : at;
+  const t = at instanceof Date ? at.getTime() : typeof at === "string" ? (instantFromText(at) ?? Number.NaN) : at;
   const diff = now.getTime() - t;
   if (!Number.isFinite(diff)) return "—";
   const future = diff < 0;

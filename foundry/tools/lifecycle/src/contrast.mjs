@@ -2,21 +2,19 @@
 // custom properties of src/styles/foundry/overrides.css, checked against WCAG 2 pair minimums. An override that breaks
 // a pair fails the gate, so `upgrade` (and `doctor`) catch it. An unreadable colour in a checked pair fails closed.
 import { hashOf, readRel, textOf } from "./lib.mjs";
+import { contents, sheet } from "./css-read.mjs";
 
 export const OVERRIDES_FILE = "src/styles/foundry/overrides.css";
-
 /** True unless overrides.css is the template's untouched copy (tracked in the lock with the same hash). */
 export function overridesEdited(appDir, lock) {
   const t = Object.hasOwn(lock.template_files ?? {}, OVERRIDES_FILE) ? lock.template_files[OVERRIDES_FILE] : null;
   return !(t !== null && hashOf(readRel(appDir, OVERRIDES_FILE) ?? "") === t.sha256);
 }
-
 /** Take an edited overrides.css out of a change set (writes: Map): no upgrade step, codemod included, rewrites it. */
 export function dropEditedOverrides(appDir, lock, writes) {
   if (writes.has(OVERRIDES_FILE) && overridesEdited(appDir, lock)) writes.delete(OVERRIDES_FILE);
   return writes;
 }
-
 const SURFACES = ["canvas", "surface-1", "surface-2"];
 const on = (fg, min, purpose) => SURFACES.map((bg) => ({ fg, bg, min, purpose }));
 /** WCAG AA text (4.5) and non-text (3) pairs; the authoritative table belongs to the token build's gate. */
@@ -26,35 +24,27 @@ export const PAIRS = Object.freeze([
   { fg: "on-signal", bg: "signal", min: 4.5, purpose: "label on a signal fill" },
   { fg: "on-inverse", bg: "surface-inverse", min: 4.5, purpose: "text on the inverse band" },
 ]);
-
 const num = (s, scale = 1) => (s.endsWith("%") ? Number(s.slice(0, -1)) / 100 : Number(s) / scale);
 const clamp = (x) => Math.min(1, Math.max(0, x));
-
 function oklchToRgb(L, C, H) {
-  const a = C * Math.cos((H * Math.PI) / 180);
-  const b = C * Math.sin((H * Math.PI) / 180);
+  const [a, b] = [C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)];
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
   const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
   return lin.map((c) => clamp(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.max(c, 0) ** (1 / 2.4) - 0.055));
 }
-
 function hslToRgb(h, s, l) {
   const k = (n) => (n + h / 30) % 12;
   const a = s * Math.min(l, 1 - l);
   return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)));
 }
-
 /** A CSS colour as { rgb: [r, g, b] in 0..1 (sRGB), alpha }, or null. Hex, rgb(a), hsl(a) and oklch are read. */
 export function parseColor(input) {
   const text = String(input).trim().toLowerCase();
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text);
-  if (hex) {
-    const h = hex[1].length <= 4 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-    const v = h.match(/../g).map((p) => parseInt(p, 16) / 255);
-    return { rgb: v.slice(0, 3), alpha: v[3] ?? 1 };
-  }
+  const v = hex && (hex[1].length <= 4 ? [...hex[1]].map((c) => c + c).join("") : hex[1]).match(/../g).map((p) => parseInt(p, 16) / 255);
+  if (v) return { rgb: v.slice(0, 3), alpha: v[3] ?? 1 };
   const fn = /^(rgba?|hsla?|oklch)\(([^)]*)\)$/.exec(text);
   if (!fn) return null;
   const parts = fn[2].replace(/\//g, " / ").split(/[\s,]+/).filter((p) => p !== "" && p !== "/");
@@ -66,196 +56,178 @@ export function parseColor(input) {
   else rgb = oklchToRgb(num(parts[0]), parts[1].endsWith("%") ? num(parts[1]) * 0.4 : Number(parts[1]), Number(parts[2].replace(/deg$/, "")));
   return rgb.every((c) => Number.isFinite(c)) && Number.isFinite(alpha) ? { rgb: rgb.map(clamp), alpha: clamp(alpha) } : null;
 }
-
 const lum = (rgb) => { const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const over = (fg, bg) => fg.rgb.map((c, i) => c * fg.alpha + bg[i] * (1 - fg.alpha));
-
 /** WCAG 2 contrast of fg on bg (a translucent fg is composited over bg; a translucent bg over white). NaN if unreadable. */
 export function contrast(fg, bg) {
-  const f = parseColor(fg);
-  const b = parseColor(bg);
+  const [f, b] = [parseColor(fg), parseColor(bg)];
   if (!f || !b) return Number.NaN;
   const base = over(b, [1, 1, 1]);
   const [x, y] = [lum(over(f, base)), lum(base)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 }
-
 const MODES = ["light", "dark"];
-const RANK = { no: 0, maybe: 1, yes: 2 };
-const lowest = (a, b) => (RANK[a] <= RANK[b] ? a : b);
-const highest = (a, b) => (RANK[a] >= RANK[b] ? a : b);
-
-/**
- * Style rules in source order: [{ at: [enclosing @-rule preludes], selectors: [the style selector of each nesting
- * level], body }]; comments removed. Declarations before and after a nested rule stay in the parent's body, and a
- * block left open at the end is closed (as a browser does), so nothing a rule declares is dropped.
- */
-export function rules(css) {
-  const out = [];
-  const stack = [];
-  let buf = "";
-  let order = 0;
-  const close = () => {
-    const frame = stack.pop();
-    if (frame === undefined) return;
-    frame.body += buf;
-    buf = "";
-    const chain = [...stack, frame];
-    const selectors = chain.filter((x) => !x.prelude.startsWith("@")).map((x) => x.prelude);
-    if (selectors.length > 0) out.push({ order: frame.order, at: chain.filter((x) => x.prelude.startsWith("@")).map((x) => x.prelude), selectors, body: frame.body });
-  };
-  for (const ch of String(css ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "")) {
-    if (ch === "{") {
-      const cut = buf.lastIndexOf(";");
-      if (stack.length > 0) stack[stack.length - 1].body += buf.slice(0, cut + 1);
-      stack.push({ prelude: buf.slice(cut + 1).trim(), body: "", order: order++ });
-      buf = "";
-    } else if (ch === "}") close();
-    else buf += ch;
-  }
-  while (stack.length > 0) close();
-  return out.sort((a, b) => a.order - b.order).map((r) => ({ at: r.at, selectors: r.selectors, body: r.body }));
+const lowerAscii = (v) => v.replace(/[A-Z]/g, (c) => c.toLowerCase());
+const isD = (x, v) => x?.t === "delim" && x.v === v;
+/** An attribute selector's parts (name and value unescaped, flag i or s), or null when it is malformed. */
+function attribute(kids) {
+  const a = kids.filter((x) => x.t !== "ws");
+  const ns = (isD(a[0], "*") || a[0]?.t === "word") && isD(a[1], "|") && a[2]?.t === "word" ? 2 : isD(a[0], "|") && a[1]?.t === "word" ? 1 : 0;
+  const op = isD(a[ns + 1], "=") ? "=" : a[ns + 1]?.t === "delim" && "~|^$*".includes(a[ns + 1].v) && isD(a[ns + 2], "=") ? `${a[ns + 1].v}=` : null;
+  const at = ns + 1 + (op?.length ?? 0);
+  const flag = op && a[at + 1]?.t === "word" && /^[is]$/i.test(a[at + 1].v) ? a[at + 1].v.toLowerCase() : null;
+  if (a[ns]?.t !== "word" || (op === null ? ns + 1 : at + (flag ? 2 : 1)) !== a.length || (op && a[at]?.t !== "word" && a[at]?.t !== "str")) return null;
+  return { k: "attr", name: lowerAscii(a[ns].v), ns: ns === 0 ? null : ns === 1 ? "" : a[0].v, op, value: op && a[at].v, flag };
 }
-
-/** Split a selector list on top-level commas. */
-function selectorList(selector) {
-  const parts = [""];
-  let depth = 0;
-  for (const ch of selector) {
-    depth += "([".includes(ch) ? 1 : ")]".includes(ch) ? -1 : 0;
-    if (ch === "," && depth === 0) parts.push("");
-    else parts[parts.length - 1] += ch;
-  }
-  return parts.map((p) => p.trim()).filter((p) => p !== "");
-}
-
-const attrValues = (sel, name) => [...sel.matchAll(new RegExp(`\\[\\s*${name}\\s*=\\s*(["']?)([^"'\\]\\s]+)\\1\\s*(?:i\\s*)?\\]`, "gi"))].map((m) => m[2]);
-const count = (text, re) => (text.match(re) ?? []).length;
-
-/**
- * Whether one selector applies to this theme in each mode: "yes", "maybe" or "no". [data-mode="light|dark"] picks a
- * mode and [data-theme="<id>"] a theme when written as plain attribute tests; inside a functional pseudo-class (:not,
- * :is, :where, :has, ...) or with another operator they are not a scope, so the rule may apply in every mode.
- */
-function selectorScope(sel, themeId) {
-  let top = sel;
-  let unsure = false;
-  for (let m; (m = /:[\w-]+\(([^()]*)\)/.exec(top)) !== null;) {
-    if (/data-(?:mode|theme)/i.test(m[1])) unsure = true;
-    top = top.slice(0, m.index) + top.slice(m.index + m[0].length);
-  }
-  if (/[()]/.test(top) && /data-(?:mode|theme)/i.test(sel)) unsure = true;
-  for (const name of ["data-mode", "data-theme"]) {
-    if (count(top, new RegExp(`\\[\\s*${name}\\b`, "gi")) !== attrValues(top, name).length + count(top, new RegExp(`\\[\\s*${name}\\s*\\]`, "gi"))) unsure = true;
-  }
-  const no = { light: "no", dark: "no" };
-  if (themeId && attrValues(top, "data-theme").some((t) => t !== themeId)) return no;
-  const modes = new Set(attrValues(top, "data-mode").map((v) => v.toLowerCase()));
-  if (modes.size > 1) return no;
-  return Object.fromEntries(MODES.map((m) => [m, modes.size === 1 && !modes.has(m) ? "no" : unsure ? "maybe" : "yes"]));
-}
-
-const SCHEME_ONLY = /^@media\s*(?:(?:only\s+)?(?:screen|all)\s+and\s*)?\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)$/i;
-
-/** An @-rule's scope: a bare (prefers-color-scheme: light|dark) picks a mode; any other (print, not, a width) is "maybe". */
-function atScope(prelude) {
-  const m = SCHEME_ONLY.exec(prelude.replace(/\s+/g, " ").trim());
-  return Object.fromEntries(MODES.map((mode) => [mode, m ? (m[1].toLowerCase() === mode ? "yes" : "no") : "maybe"]));
-}
-
-/** Where a rule applies for one theme: { light, dark } each "yes", "maybe" or "no" (every nesting level must apply). */
-export function ruleScope(rule, themeId) {
-  const levels = [...rule.at.map(atScope), ...rule.selectors.map((s) => selectorList(s).map((x) => selectorScope(x, themeId)).reduce((a, b) => ({ light: highest(a.light, b.light), dark: highest(a.dark, b.dark) }), { light: "no", dark: "no" }))];
-  return levels.reduce((a, b) => ({ light: lowest(a.light, b.light), dark: lowest(a.dark, b.dark) }), { light: "yes", dark: "yes" });
-}
-
-const declarations = (body) => [...body.matchAll(/--(?:color-)?([a-z0-9-]+)\s*:\s*([^;]+)/gi)].map((d) => {
-  const value = d[2].trim();
-  return { role: d[1].toLowerCase(), value: value.replace(/!\s*important\s*$/i, "").trim(), important: /!\s*important\s*$/i.test(value) };
-});
-
-/** A rule's role values as layers: its winning values, then each other value it declares for a role. */
-function ruleLayers(decls) {
-  const normal = new Map();
-  const important = new Map();
-  for (const d of decls) (d.important ? important : normal).set(d.role, d.value);
-  const main = new Map([...normal, ...important]);
-  return [main, ...decls.filter((d) => main.get(d.role) !== d.value).map((d) => new Map([...main, [d.role, d.value]]))];
-}
-
-/**
- * Custom properties of a stylesheet per mode for one theme: { light: { base, variants }, dark: ... }. base is what
- * the rules that surely apply set (!important first, then source order); variants holds every rule that may apply,
- * each laid over base, so no value a role can take in that mode escapes the gate whatever order, specificity,
- * !important or an @-rule decides.
- */
-export function overridesByMode(css, themeId = null) {
-  const list = rules(css).map((rule) => ({ scope: ruleScope(rule, themeId), decls: declarations(rule.body) })).filter((r) => r.decls.length > 0);
-  const out = {};
-  for (const mode of MODES) {
-    const sure = new Map();
-    const strong = new Map();
-    const variants = [];
-    for (const r of list.filter((x) => x.scope[mode] !== "no")) {
-      if (r.scope[mode] === "yes") for (const d of r.decls) (d.important ? strong : sure).set(d.role, d.value);
-      variants.push(...ruleLayers(r.decls));
+/** One complex selector as compounds of simple selectors, or null (a relative or malformed one) when not trusted. */
+function complex(toks) {
+  const comps = [[]];
+  let gap = false;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    const last = comps[comps.length - 1];
+    if (t.t === "ws") { gap = true; continue; }
+    const comb = t.t === "delim" && ">+~".includes(t.v);
+    if (comb && last.length === 0) return null;
+    if ((comb || gap) && last.length > 0) comps.push([]);
+    gap = false;
+    if (comb) continue;
+    const el = t.t === ":" && toks[i + 1]?.t === ":";
+    let simple = null;
+    if (t.t === "word") simple = { k: "type", v: lowerAscii(t.v) };
+    else if (isD(t, "*") || isD(t, "&")) simple = { k: t.v === "&" ? "amp" : "univ" };
+    else if (t.t === "hash") simple = { k: "id" };
+    else if (isD(t, ".") && toks[i + 1]?.t === "word") simple = { k: "class", v: toks[++i].v };
+    else if (t.t === "block" && t.open === "[") simple = attribute(t.kids);
+    else if (t.t === ":" && toks[i + (el ? 2 : 1)]?.t === "word") {
+      i += el ? 2 : 1;
+      const args = toks[i + 1]?.t === "block" && toks[i + 1].open === "(" ? toks[i + 1].kids : null;
+      simple = { k: el ? "element" : "pseudo", v: lowerAscii(toks[i].v), args };
+      if (args) i += 1;
     }
-    const base = new Map([...sure, ...strong]);
-    out[mode] = { base, variants: variants.map((v) => new Map([...base, ...v])) };
+    if (!simple) return null; else comps[comps.length - 1].push(simple);
   }
-  return out;
+  return comps[comps.length - 1].length === 0 ? null : comps;
 }
-
-/** The final role values of one mode: theme colours, then one layer of overrides, with var(--role) references resolved. */
-export function cascade(theme, layer, mode) {
-  const roles = new Map();
-  for (const [role, value] of Object.entries(theme?.color ?? {})) if (value && typeof value[mode] === "string") roles.set(role, value[mode]);
-  for (const [role, value] of layer) roles.set(role, value);
-  const resolve = (value, depth = 0) => {
-    const ref = /^var\(\s*--(?:color-)?([a-z0-9-]+)\s*(?:,[^)]*)?\)$/i.exec(value);
-    if (!ref) return value;
-    return depth < 8 && roles.has(ref[1].toLowerCase()) ? resolve(roles.get(ref[1].toLowerCase()), depth + 1) : value;
+const eqv = (attr, want) => (attr.flag === "i" ? lowerAscii(attr.value) === lowerAscii(want) : attr.value === want);
+const CLAIM = { dark: "dark", "theme-light": "light" }; // the token contract's class forms of the two modes
+const isRoot = (s) => (s.k === "pseudo" && s.v === "root" && !s.args) || (s.k === "type" && s.v === "html");
+// What a compound says on its own: the modes it may match (plain `=` tests on data-mode, the .dark/.theme-light classes;
+// a data-theme test for another theme matches nothing), whether it is only root tests (:root, html, data-mode,
+// data-theme, &), and its specificity. Functional pseudo-classes never exclude anything: they only narrow.
+function facts(comp, themeId) {
+  const attrs = (name) => comp.filter((s) => s.k === "attr" && s.name === name && s.op === "=" && (s.ns === null || s.ns === "*"));
+  const modes = attrs("data-mode");
+  const claims = new Set(comp.filter((s) => s.k === "class" && Object.hasOwn(CLAIM, s.v)).map((s) => CLAIM[s.v]));
+  const themeOk = themeId === null || attrs("data-theme").every((a) => eqv(a, themeId));
+  const plain = (s) => isRoot(s) || s.k === "amp" || (s.k === "attr" && s.op === "=" && s.ns === null && (s.name === "data-mode" || (s.name === "data-theme" && themeId !== null)));
+  return { allowed: (m) => themeOk && ((modes.length === 0 && claims.size === 0) || (modes.length > 0 && modes.every((a) => eqv(a, m))) || claims.has(m)),
+    plain: comp.every(plain), rootOnly: comp.some(isRoot), amp: comp.some((s) => s.k === "amp"),
+    spec: comp.filter((s) => s.k === "attr" || s.k === "pseudo").length * 1000 + comp.filter((s) => s.k === "type").length,
   };
-  return new Map([...roles].map(([role, value]) => [role, resolve(value)]));
 }
-
-/**
- * Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }] }, one row per pair and mode with
- * the worst ratio over every layer the overrides can produce. Pairs with an absent role are skipped.
- */
+/** One selector in mode m: "no", "maybe", or { spec, rootOnly } when it surely matches the page root. */
+function itemState(comps, m, parent, themeId) {
+  const f = comps && facts(comps[comps.length - 1], themeId);
+  if (f && !f.allowed(m)) return "no";
+  if (!f || !parent || !f.amp) return f && !parent && !f.amp && comps.length === 1 && f.plain ? { spec: f.spec, rootOnly: f.rootOnly } : "maybe";
+  if (parent.per[m] === null) return "no";
+  return comps.length === 1 && f.plain && parent.plain && parent.per[m].spec !== null ? { spec: f.spec + parent.spec, rootOnly: f.rootOnly } : "maybe";
+}
+// A style rule's reach: per mode null (never) or { spec, cand } (spec: it surely sets the root, with that specificity;
+// cand: it may set another element); reach() makes nothing sure under an @-rule. A nested selector's & keeps its
+// parent's scope only at the top of its subject compound; & inside :not()/:is()/... or in an ancestor compound, and
+// a mode test on an ancestor (a subtree can force another mode), exclude nothing.
+function selectorInfo(prelude, parent, themeId) {
+  const lists = [[]];
+  for (const x of prelude) if (x.t === ",") lists.push([]); else lists[lists.length - 1].push(x);
+  const items = lists.map(complex);
+  const fs = items.map((it) => (it?.length === 1 ? facts(it[0], themeId) : null));
+  const plain = fs.every((f) => f?.plain && (!f.amp || parent?.plain === true));
+  const per = {};
+  for (const m of MODES) { // one selector a browser may not know drops the whole rule, so then nothing in it is sure
+    const states = items.map((it) => itemState(it, m, parent, themeId)).map((st) => (plain || typeof st !== "object" ? st : "maybe"));
+    const sure = states.filter((st) => typeof st === "object");
+    per[m] = states.every((st) => st === "no") ? null : { spec: sure.length > 0 ? Math.max(...sure.map((s) => s.spec)) : null, cand: states.some((st) => st === "maybe" || (typeof st === "object" && !st.rootOnly)) };
+  }
+  return { per, plain, spec: plain ? Math.max(...fs.map((f) => f.spec + (f.amp ? parent.spec : 0))) : 0 };
+}
+const MAYBE = Object.freeze({ light: { spec: null, cand: true }, dark: { spec: null, cand: true } });
+const reach = (ctx) => (!ctx.sel ? MAYBE : !ctx.at ? ctx.sel.per : Object.fromEntries(MODES.map((m) => [m, ctx.sel.per[m] && { spec: null, cand: true }])));
+const roleOf = (name) => name.slice(2).replace(/^color-/, "");
+function walk(items, ctx, out, themeId) {
+  for (const it of items) {
+    if (it.decl !== undefined) {
+      if (it.decl.startsWith("--")) out.decls.push({ name: it.decl, role: roleOf(it.decl), value: it.value, important: it.important, order: out.decls.length, per: reach(ctx) });
+    } else if (it.at === "import") out.problems.add("@import pulls in CSS the contrast gate cannot read; write the rules in overrides.css");
+    else if (it.at === "property") {
+      const init = contents(it.body ?? [], true).filter((d) => d.decl === "initial-value").pop();
+      const name = it.prelude.find((x) => x.t === "word");
+      if (init && name?.v.startsWith("--")) out.decls.push({ name: name.v, role: roleOf(name.v), value: init.value, important: false, order: out.decls.length, per: MAYBE });
+    } else if (it.at !== undefined) { if (it.body) walk(contents(it.body, true), { sel: ctx.sel, at: true }, out, themeId); }
+    else walk(contents(it.body, true), { sel: selectorInfo(it.prelude, ctx.sel, themeId), at: ctx.at }, out, themeId);
+  }
+}
+// The values each role can take in a mode: every declaration that may apply, plus the root's (the theme's unless a rule
+// surely sets the root). A root-only one is dropped only when it surely loses there: to !important, or to a later one
+// of the same name and specificity (a nested & is never root-only, so older browsers' hoisting changes nothing).
+function roleValues(theme, decls, mode) {
+  const sets = new Map();
+  const add = (role, v) => { if (!sets.has(role)) sets.set(role, new Set()); sets.get(role).add(v); };
+  const sure = decls.filter((d) => d.per[mode]?.spec != null);
+  for (const d of decls.filter((x) => x.per[mode])) {
+    const p = d.per[mode], lost = p.spec != null && !p.cand && sure.some((x) => x.name === d.name && (x.important > d.important || (x.important === d.important && x.per[mode].spec === p.spec && x.order > d.order)));
+    if (!lost) add(d.role, d.value);
+  }
+  for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !sure.some((d) => d.role === role)) add(role, v[mode]);
+  sets.defined = new Set([...sure.map((d) => d.role), ...Object.keys(theme?.color ?? {}).filter((r) => typeof theme.color[r]?.[mode] === "string")]);
+  return sets;
+}
+const VAR = /^var\(\s*--([^\s,)]+)\s*(?:,([\s\S]*))?\)$/i, LIMIT = 256;
+/** Every concrete value a role can resolve to through var() (a fallback when the reference may be unset), at most LIMIT. */
+function resolveRole(sets, role, out = new Set()) {
+  let calls = 0;
+  const visit = (value, depth) => {
+    if (++calls > 20_000 || out.size > LIMIT) return;
+    const m = VAR.exec(value.trim()), name = m && depth < 8 ? m[1].replace(/^color-/, "") : null;
+    for (const v of (name && sets.get(name)) || []) visit(v, depth + 1);
+    if (name && sets.defined.has(name)) return; // a role only some rules define may be unset: its fallback counts too
+    if (name && m[2] !== undefined) visit(m[2], depth + 1); else out.add(value.trim());
+  };
+  for (const v of sets.get(role)) visit(v, 0);
+  return calls > 20_000 || out.size > LIMIT ? null : [...out];
+}
+// Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }], problems }, one row per pair and
+// mode with the worst ratio over every combination of values the two roles can take. Pairs with an absent role are
+// skipped; an unreadable colour, too many values or an @import fail closed.
 export function gateCascade(theme, overridesCss, themeId = theme?.id ?? null) {
-  const overrides = overridesByMode(overridesCss, themeId);
+  const out = { decls: [], problems: new Set() };
+  walk(sheet(overridesCss), { sel: null, at: false }, out, themeId);
+  const [decls, problems] = [out.decls, [...out.problems]];
   const declared = Array.isArray(theme?.modes) ? theme.modes : Object.keys(theme?.modes ?? { light: {} });
   const rows = [];
   for (const mode of declared.filter((m) => MODES.includes(m))) {
-    const worst = new Map();
-    for (const layer of [overrides[mode].base, ...overrides[mode].variants]) {
-      const roles = cascade(theme, layer, mode);
-      for (const p of PAIRS) {
-        if (!roles.has(p.fg) || !roles.has(p.bg)) continue;
-        const ratio = contrast(roles.get(p.fg), roles.get(p.bg));
-        const score = Number.isFinite(ratio) ? ratio : -1;
-        const key = `${p.fg}/${p.bg}`;
-        if (worst.has(key) && worst.get(key).score <= score) continue;
-        worst.set(key, { score, row: { mode, fg: p.fg, bg: p.bg, ratio: Number.isFinite(ratio) ? Math.floor(ratio * 100) / 100 : null, min: p.min, pass: ratio >= p.min, purpose: p.purpose } });
-      }
+    const sets = roleValues(theme, decls, mode);
+    for (const p of PAIRS) {
+      if (!sets.has(p.fg) || !sets.has(p.bg)) continue;
+      const [fgs, bgs] = [resolveRole(sets, p.fg), resolveRole(sets, p.bg)];
+      if (!fgs || !bgs) { problems.push(`${mode}: ${p.fg} on ${p.bg} can take more than ${LIMIT} values; simplify overrides.css`); continue; }
+      let worst = Infinity;
+      for (const f of fgs) for (const b of bgs) { const r = contrast(f, b); worst = Math.min(worst, Number.isFinite(r) ? r : -1); }
+      rows.push({ mode, fg: p.fg, bg: p.bg, ratio: worst >= 0 ? Math.floor(worst * 100) / 100 : null, min: p.min, pass: worst >= p.min, purpose: p.purpose });
     }
-    rows.push(...[...worst.values()].map((w) => w.row));
   }
-  return { ok: rows.every((r) => r.pass), rows };
+  return { ok: problems.length === 0 && rows.every((r) => r.pass), rows, problems };
 }
-
 /** Gate every theme copy of the app (or the given theme texts) with the app's overrides.css (or the given text). */
 export function gateApp(appDir, lock, themeTexts = new Map(), css = textOf(readRel(appDir, OVERRIDES_FILE)) ?? "") {
   const results = [];
   for (const id of Object.keys(lock.themes).sort()) {
     const text = themeTexts.get(id) ?? textOf(readRel(appDir, `design/themes/${id}.theme.json`));
-    let theme = null;
-    try { theme = JSON.parse(text ?? ""); } catch { theme = null; }
+    let theme; try { theme = JSON.parse(text ?? ""); } catch { theme = null; }
     if (!theme) { results.push({ id, ok: false, rows: [], problem: "theme copy is missing or not JSON" }); continue; }
     results.push({ id, ...gateCascade(theme, css, id) });
   }
   return results;
 }
-
-export const failLines = (results) => results.flatMap((r) => (r.problem ? [`theme:${r.id}: ${r.problem}`] : r.rows.filter((x) => !x.pass).map((x) => `theme:${r.id} ${x.mode}: ${x.fg} on ${x.bg} is ${x.ratio ?? "unreadable"}:1, needs ${x.min}:1 (${x.purpose})`)));
+export const failLines = (results) => results.flatMap((r) => (r.problem ? [`theme:${r.id}: ${r.problem}`] : [...(r.problems ?? []).map((p) => `theme:${r.id}: ${p}`), ...r.rows.filter((x) => !x.pass).map((x) => `theme:${r.id} ${x.mode}: ${x.fg} on ${x.bg} is ${x.ratio ?? "unreadable"}:1, needs ${x.min}:1 (${x.purpose})`)]));

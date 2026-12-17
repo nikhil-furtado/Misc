@@ -6,7 +6,7 @@ import { readDtcg, toDtcg } from "./dtcg";
 import { emitCss, emitShadcnHsl, emitTailwind4, type Scopes } from "./emit-css";
 import { emitHexModule, emitManifest, emitTokensJson, tokenManifest } from "./emit-data";
 import { emitDart, emitTailwind3Preset } from "./emit-platforms";
-import { formatContrastReport, gateCss, type ContrastGateResult } from "./gate";
+import { DEFAULT_GATE_SCOPES, formatContrastReport, gateCss, type ContrastGateResult } from "./gate";
 import { TokenBuildError, resolveSource, short, type ResolvedTheme } from "./model";
 
 /** Every output the build knows, and the files each writes. */
@@ -60,7 +60,7 @@ export function buildTokens(source: ResolvedTheme, opts: BuildOptions = {}): Bui
   const targets = opts.targets ?? DEFAULT_TARGETS;
   const css = emitCss(t, opts.scopes ? { scopes: opts.scopes } : {});
   const manifest = tokenManifest(t);
-  const scopeEntries = opts.scopes ? Object.fromEntries(Object.entries(opts.scopes).filter(([m]) => manifest.modes.includes(m as "light" | "dark"))) : undefined;
+  const scopeEntries = opts.scopes ? Object.fromEntries(manifest.modes.map((m) => [m, opts.scopes?.[m] ?? DEFAULT_GATE_SCOPES[m]])) : undefined;
   const gate = gateCss([{ name: "tokens.css", text: css }], manifest, scopeEntries ? { scopes: scopeEntries } : {});
   const files: Record<string, string> = {};
   for (const target of targets) {

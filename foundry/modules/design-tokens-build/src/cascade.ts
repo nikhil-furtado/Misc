@@ -1,31 +1,15 @@
-// The final cascade of custom properties for one scope (an element described by the selectors that match it, for
-// example `:root` plus `.dark` for <html class="dark">), across every stylesheet in order: tokens.css, then the
-// app's overrides.css. Winner per property: !important first (where earlier layers beat later ones and layers beat
-// unlayered), else unlayered beats layered and later layers beat earlier ones, then specificity, then source order.
-// Rules inside @media/@supports are left out unless asked for. Values then resolve var() chains with a depth guard.
+// The final cascade of custom properties for one scope (the element a list of selectors describes, for example
+// `:root` plus `.dark` for <html class="dark">), across every stylesheet in order: tokens.css, then the app's
+// overrides.css. A rule takes part when one of its selectors matches that element (selector.ts: `html`, `:root:root`,
+// `:is(:root)`, `:where(.dark)`, an escaped class and `:root.dark` all do). Winner per property: !important first
+// (where earlier layers beat later ones and layers beat unlayered), else unlayered beats layered and later layers beat
+// earlier ones, then specificity, then source order. Conditional rules take part only when their conditions are
+// asked for. Values then resolve var() chains with a depth guard and a work budget, in one linear scan per step.
 import { parseColor, type Rgb } from "../../design-color-science/src/index";
-import { splitTopLevel, type ParsedCss } from "./css-parse";
+import { splitTopLevel, type CssRule, type ParsedCss } from "./css-parse";
+import { canonicalSelector, compareSpecificity, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
 
-/** Specificity [ids, classes + attributes + pseudo-classes, types]; `:where()` counts 0. */
-export function specificity(selector: string): [number, number, number] {
-  const s = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "");
-  const ids = (s.match(/#[\w-]+/g) ?? []).length;
-  const classes = (s.match(/\.[\w-]+/g) ?? []).length + (s.match(/\[[^\]]+\]/g) ?? []).length + (s.replace(/::[\w-]+/g, "").match(/:(?!:)[\w-]+/g) ?? []).length;
-  const types = (s.replace(/\[[^\]]+\]/g, "").replace(/\([^)]*\)/g, "").match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
-  return [ids, classes, types];
-}
-
-/** Compare two specificities (negative when a is lower). */
-export const compareSpecificity = (a: readonly number[], b: readonly number[]): number => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0) || (a[2] ?? 0) - (b[2] ?? 0);
-
-/** One selector in a canonical spelling: collapsed whitespace, attribute values double-quoted. */
-export function canonicalSelector(sel: string): string {
-  return sel
-    .replace(/\s+/g, " ")
-    .replace(/\s*([>+~])\s*/g, " $1 ")
-    .replace(/\[\s*([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s"']+))\s*\]/g, (_m, a: string, d?: string, q?: string, u?: string) => `[${a}="${d ?? q ?? u ?? ""}"]`)
-    .trim();
-}
+export { canonicalSelector, compareSpecificity, specificity };
 
 /** A scope given as a selector list ("`:root, .dark`") or an array. */
 export function scopeSelectors(scope: string | readonly string[]): string[] {
@@ -40,11 +24,31 @@ export interface ScopedValue {
   readonly line: number;
 }
 
-/** Every custom property (name without `--`) declared for an element the scope's selectors describe. */
-export function scopeTokens(css: ParsedCss, scope: string | readonly string[], opts: { conditions?: boolean } = {}): Map<string, ScopedValue> {
-  const wanted = new Set(scopeSelectors(scope));
-  const rank = (layer: string | null): number => (layer === null ? Infinity : css.layers.indexOf(layer));
-  type Cand = ScopedValue & { important: boolean; layer: number; spec: [number, number, number]; order: number };
+/** A rule whose selector list matches the scope's element, with the specificity it matches at. */
+export interface RuleMatch {
+  readonly rule: CssRule;
+  readonly spec: Specificity;
+}
+
+/** Every rule (any condition) that applies to the element the scope describes. */
+export function matchRules(css: ParsedCss, scope: string | readonly string[]): RuleMatch[] {
+  const el = scopeElement(scopeSelectors(scope));
+  const out: RuleMatch[] = [];
+  for (const rule of css.rules) {
+    let spec: Specificity | null = null;
+    for (const s of rule.selectors) {
+      const m = matchSpecificity(el, s);
+      if (m && (spec === null || compareSpecificity(m, spec) > 0)) spec = m;
+    }
+    if (spec) out.push({ rule, spec });
+  }
+  return out;
+}
+
+/** The cascade winners over matched rules (all of them; filter the list first). */
+export function cascadeOf(css: ParsedCss, matches: readonly RuleMatch[]): Map<string, ScopedValue> {
+  const rank = new Map(css.layers.map((l, i) => [l, i]));
+  type Cand = ScopedValue & { important: boolean; layer: number; spec: Specificity; order: number };
   const best = new Map<string, Cand>();
   const beats = (a: Cand, b: Cand): boolean => {
     if (a.important !== b.important) return a.important;
@@ -52,24 +56,35 @@ export function scopeTokens(css: ParsedCss, scope: string | readonly string[], o
     const s = compareSpecificity(a.spec, b.spec);
     return s !== 0 ? s > 0 : a.order >= b.order;
   };
-  for (const rule of css.rules) {
-    if (rule.conditions.length > 0 && opts.conditions !== true) continue;
-    const matched = rule.selectors.map(canonicalSelector).filter((s) => wanted.has(s));
-    if (matched.length === 0) continue;
-    const spec = matched.map(specificity).sort((a, b) => compareSpecificity(b, a))[0] ?? [0, 0, 0];
+  for (const { rule, spec } of matches) {
+    const layer = rule.layer === null ? Infinity : (rank.get(rule.layer) ?? -1);
     for (const d of rule.decls) {
       if (!d.prop.startsWith("--")) continue;
-      const cand: Cand = { value: d.value, file: rule.file, line: d.line, important: d.important, layer: rank(rule.layer), spec, order: rule.order };
+      const cand: Cand = { value: d.value, file: rule.file, line: d.line, important: d.important, layer, spec, order: rule.order };
       const name = d.prop.slice(2);
       const prev = best.get(name);
       if (!prev || beats(cand, prev)) best.set(name, cand);
     }
   }
-  return new Map([...best].map(([k, v]) => [k, { value: v.value, file: v.file, line: v.line }]));
+  return new Map([...best].map(([k, v]) => [k, Object.freeze({ value: v.value, file: v.file, line: v.line })]));
+}
+
+/**
+ * Every custom property (name without `--`) declared for the element the scope's selectors describe. `conditions`:
+ * false (default) leaves conditional rules out, true takes every one, a list takes the rules whose every condition
+ * is in it.
+ */
+export function scopeTokens(css: ParsedCss, scope: string | readonly string[], opts: { conditions?: boolean | readonly string[] } = {}): Map<string, ScopedValue> {
+  const c = opts.conditions ?? false;
+  const keep = (r: CssRule): boolean => r.conditions.length === 0 || c === true || (Array.isArray(c) && r.conditions.every((x) => c.includes(x)));
+  return cascadeOf(css, matchRules(css, scope).filter((m) => keep(m.rule)));
 }
 
 /** The deepest var() chain followed; deeper is unresolved. */
 export const MAX_VAR_DEPTH = 8;
+/** The most var() substitutions one value may take, and the longest value it may grow to. */
+const VAR_BUDGET = 256;
+const MAX_VALUE_CHARS = 65_536;
 
 /** A value with every var() replaced, the custom properties it went through, or the reason it could not resolve. */
 export interface Resolved {
@@ -78,32 +93,69 @@ export interface Resolved {
   readonly problem?: string;
 }
 
-const VAR = /var\(\s*--([\w-]+)\s*(?:,((?:[^()]|\((?:[^()]|\([^()]*\))*\))*))?\)/;
+interface VarRef {
+  readonly start: number;
+  readonly end: number;
+  readonly name: string;
+  readonly fallback: string | undefined;
+}
 
-/** Resolve var() references against a scope (fallbacks honoured); cycles and chains over 8 are unresolved. */
+/** The first `var(--name[, fallback])` at or after `from`, found by one scan with paren matching; "bad" if malformed. */
+export function findVar(s: string, from = 0): VarRef | null | "bad" {
+  const re = /(?<![\w-])var\(/gi;
+  re.lastIndex = from;
+  const hit = re.exec(s);
+  if (!hit) return null;
+  const at = hit.index;
+  let i = at + 4;
+  while (/\s/.test(s[i] ?? "")) i++;
+  if (s[i] !== "-" || s[i + 1] !== "-") return "bad";
+  const nameStart = i + 2;
+  i = nameStart;
+  while (i < s.length && /[\w-]/.test(s[i] ?? "")) i++;
+  const name = s.slice(nameStart, i);
+  while (/\s/.test(s[i] ?? "")) i++;
+  if (name === "") return "bad";
+  if (s[i] === ")") return { start: at, end: i + 1, name, fallback: undefined };
+  if (s[i] !== ",") return "bad";
+  const fbStart = i + 1;
+  let depth = 1;
+  for (i = fbStart; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")" && --depth === 0) return { start: at, end: i + 1, name, fallback: s.slice(fbStart, i) };
+  }
+  return "bad";
+}
+
+/** Resolve var() references against a scope (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. */
 export function resolveVars(tokens: ReadonlyMap<string, ScopedValue>, name: string): Resolved {
   const via: string[] = [name];
   const start = tokens.get(name);
   if (!start) return { value: null, via, problem: `--${name} is not declared` };
+  let budget = VAR_BUDGET;
   const expand = (value: string, depth: number, chain: readonly string[]): string | { problem: string } => {
+    if (value.length > MAX_VALUE_CHARS) return { problem: `--${name} is longer than ${MAX_VALUE_CHARS} characters` };
     let out = value;
-    for (let guard = 0; guard < 64; guard++) {
-      const m = VAR.exec(out);
-      if (!m) return out;
-      const ref = m[1] ?? "";
-      if (chain.includes(ref)) return { problem: `var() cycle through --${ref}` };
+    let pos = 0;
+    for (;;) {
+      const m = findVar(out, pos);
+      if (m === null) return out;
+      if (m === "bad") return { problem: `--${name} has a malformed var()` };
+      if (--budget < 0 || out.length > MAX_VALUE_CHARS) return { problem: `--${name} has too many var() references` };
+      if (chain.includes(m.name)) return { problem: `var() cycle through --${m.name}` };
       if (depth + 1 > MAX_VAR_DEPTH) return { problem: `var() chain from --${name} is deeper than ${MAX_VAR_DEPTH}` };
-      const hit = tokens.get(ref);
+      const hit = tokens.get(m.name);
       let rep: string | { problem: string };
       if (hit) {
-        via.push(ref);
-        rep = expand(hit.value, depth + 1, [...chain, ref]);
-      } else if (m[2] !== undefined) rep = expand(m[2].trim(), depth + 1, chain);
-      else return { problem: `--${ref} is not declared` };
+        via.push(m.name);
+        rep = expand(hit.value, depth + 1, [...chain, m.name]);
+      } else if (m.fallback !== undefined) rep = expand(m.fallback.trim(), depth + 1, chain);
+      else return { problem: `--${m.name} is not declared` };
       if (typeof rep !== "string") return rep;
-      out = out.slice(0, m.index) + rep + out.slice(m.index + m[0].length);
+      out = out.slice(0, m.start) + rep + out.slice(m.end);
+      pos = m.start + rep.length;
     }
-    return { problem: `--${name} has too many var() references` };
   };
   const r = expand(start.value, 0, [name]);
   return typeof r === "string" ? { value: r.trim(), via } : { value: null, via, problem: r.problem };
@@ -118,5 +170,6 @@ const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s
 export function readCssColor(value: string | null): Rgb | null {
   if (value === null) return null;
   const v = value.trim();
+  if (v.length > 200) return null;
   return parseColor(TRIPLET.test(v) ? `hsl(${v})` : v);
 }

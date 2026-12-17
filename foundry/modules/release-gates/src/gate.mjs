@@ -145,10 +145,19 @@ const isPlain = (v) => v !== null && typeof v === "object" && !Array.isArray(v) 
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 const isCounts = (c) => c === null || (isPlain(c) && Object.keys(c).length === COUNT_KEYS.length && COUNT_KEYS.every((k) => Object.hasOwn(c, k)) && ["passed", "failed", "skipped", "total"].every((k) => isCount(c[k])) && typeof c.framework === "string");
 const nullOr = (v, test) => v === null || test(v);
+/** What a run writes for each status: a pass ran once and exited 0, a flaky pass ran twice and the rerun exited 0. */
+const ATTEMPT_SHAPE = {
+  pass: { attempts: [1, 1], exit: 0 },
+  "pass-on-rerun": { attempts: [2, 2], exit: 0 },
+  fail: { attempts: [1, 2] },
+  unavailable: { attempts: [0, 1] },
+  "not-run": { attempts: [0, 0], exit: null },
+};
 
 /**
  * Why a step record from a shard file is not a valid status@1 step (own keys only, a known status, the types of
- * schema/status.schema.json, and no pass that its own counts contradict), or null when it is valid.
+ * schema/status.schema.json, attempts and exit code that a run of that status writes, and no pass that its own
+ * counts contradict), or null when it is valid.
  */
 export function stepRecordError(r) {
   if (!isPlain(r)) return "a step record is not an object";
@@ -163,6 +172,8 @@ export function stepRecordError(r) {
   if (!nullOr(r.exitCode, Number.isInteger) || !nullOr(r.reason, (v) => typeof v === "string") || !nullOr(r.log, (v) => typeof v === "string")) return `step ${r.id}: exitCode, reason or log has the wrong type`;
   if (![r.counts, r.firstCounts, r.rerunCounts].every(isCounts)) return `step ${r.id}: counts are malformed`;
   if ((r.status === "pass" || r.status === "pass-on-rerun") && r.counts && r.counts.failed > 0) return `step ${r.id} reads ${r.status} but its counts report failures`;
+  const shape = ATTEMPT_SHAPE[r.status];
+  if (r.attempts < shape.attempts[0] || r.attempts > shape.attempts[1] || (shape.exit !== undefined && r.exitCode !== shape.exit)) return `step ${r.id} reads ${r.status} with ${r.attempts} attempt(s) and exit ${r.exitCode ?? "-"}, which no run produces`;
   return null;
 }
 
@@ -178,6 +189,7 @@ export function mergeStatuses(list, { now = Date.now } = {}) {
   const listedBy = new Map();
   for (const [n, doc] of list.entries()) {
     if (!isPlain(doc) || doc.schema !== STATUS_SCHEMA || !Array.isArray(doc.steps)) throw new UsageError(`status file ${n + 1} is not a ${STATUS_SCHEMA} document`);
+    if (doc.steps.length === 0) throw new UsageError(`status file ${n + 1} lists no steps`);
     const ids = new Set();
     for (const r of doc.steps) {
       const error = stepRecordError(r);

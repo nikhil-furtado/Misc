@@ -69,9 +69,15 @@ test("[INV-release-gates-17] merge refuses garbled or forged step records (proto
   }
   const fromJson = JSON.parse(JSON.stringify(s1).replace('"id":"b"', '"__proto__":{"x":1},"id":"b"'));
   for (const doc of [forged((r) => { r.blocking = "yes"; }), forged((r) => { delete r.counts; }), forged((r) => { r.extra = 1; }), fromJson,
-    forged((r) => { r.status = "pass"; r.counts = { passed: 1, failed: 2, skipped: 0, total: 3, framework: "tap" }; })]) {
+    forged((r) => { r.status = "pass"; r.counts = { passed: 1, failed: 2, skipped: 0, total: 3, framework: "tap" }; }),
+    forged((r) => { r.status = "pass"; r.attempts = 1; r.exitCode = 1; }), forged((r) => { r.status = "pass"; r.attempts = 0; r.exitCode = 0; }),
+    forged((r) => { r.status = "pass-on-rerun"; r.attempts = 1; r.exitCode = 0; }), forged((r) => { r.status = "fail"; r.attempts = 0; }),
+    { ...s1, steps: [] }, { ...s1, steps: [s1.steps[0], s1.steps[0]] }]) {
     assert.throws(() => mergeStatuses([doc, s2]), UsageError);
   }
+  assert.throws(() => mergeStatuses([{ ...s1, steps: [s1.steps[0], { ...s1.steps[0] }] }, s2]), /lists step a twice/);
+  assert.throws(() => mergeStatuses([{ ...s1, steps: [] }, s2]), /lists no steps/);
+  assert.throws(() => mergeStatuses([forged((r) => { r.status = "pass"; r.attempts = 1; r.exitCode = 1; }), s2]), /which no run produces/);
   // Same CLI path the verifier used: a real shard file whose not-run row was edited to "toString".
   writeFileSync(join(dir, "forged.json"), JSON.stringify(forged((r) => { r.status = "toString"; })));
   assert.equal(await gateMain(["merge", "forged.json", "s2/status.json"], captureIo(dir, now).io), 2);
@@ -106,7 +112,7 @@ test("[INV-release-gates-18] scanning is linear on hostile lines: ascending size
 });
 const scratchRoot = join(import.meta.dirname, "..");
 
-test("a one-line doc of 300 KB is scanned whole in windows (a secret past the first window is found) and quickly; files over maxFileBytes are not read", async (t) => {
+test("a one-line doc of 300 KB is scanned whole (a secret past the first 16 KB is found) and quickly; a file over maxFileBytes gets the secret rules only", async (t) => {
   const filler = "a.".repeat(150_000);
   const dir = gitRepo(t, { "docs/min.json": `${filler} ${KEY_ID} ${filler}\n`, "docs/big.md": `${"x".repeat(5_000)}\n${KEY_ID}\n` });
   writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ maxFileBytes: 1_000_000 }));
@@ -116,7 +122,8 @@ test("a one-line doc of 300 KB is scanned whole in windows (a secret past the fi
   assert.ok(kinds(r.json).includes("docs/min.json:1:secret:aws-access-key"));
   assert.equal(readText(dir, "docs/big.md", 1_000), null, "readText honours the byte cap");
   const capped = runIntegrity(dir, { only: ["scan"], config: resolveConfig({ maxFileBytes: 1_000 }) });
-  assert.ok(kinds(capped).includes("docs/big.md:0:large-file") && !kinds(capped).includes("docs/big.md:2:secret:aws-access-key"));
+  assert.ok(kinds(capped).includes("docs/big.md:0:large-file") && kinds(capped).includes("docs/big.md:2:secret:aws-access-key"));
+  assert.deepEqual([capped.checks.scan.scanned, capped.checks.scan.docs, capped.checks.scan.excluded], [2, 0, 2], "both files are read; neither fits maxFileBytes for the doc checks");
 });
 
 const ALLOW_REASON = "a long enough reason here";

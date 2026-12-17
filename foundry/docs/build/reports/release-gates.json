@@ -1,131 +1,96 @@
 {
   "unit": "release-gates",
-  "round": "fix-1",
+  "round": "fix-2",
   "status": "verified-partial",
   "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R node bin/foundry.mjs verify release-gates --strict ; TZ=Asia/Kolkata $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && TZ=UTC $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && $R node_modules/.bin/eslint modules/release-gates && node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool && node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json",
   "verify_exit": 1,
-  "summary": "Fix round 1 for the four majors and the minors of docs/build/verdicts/release-gates.json, each at the root with tests. (1) gate: an attempt fails when it times out, exits non-zero, or exits 0 while its runner's own last summary reports failures (reason 'exit 0 but the runner reported N failure(s)'), on the first run and on the rerun; shell-string steps run as 'bash -o pipefail -c' when bash exists (sh -c otherwise), so 'suite | tee' keeps the suite's code. Counts are parsed per attempt from the LAST summary; each step records counts, firstCounts, rerunCounts and rerunCommand, and status.txt says when a narrower rerun command produced the pass. (2) gate merge validates every shard record with stepRecordError (plain object, own keys only, every key present via Object.hasOwn, status by STEP_STATUSES membership, schema types, no pass that its own counts contradict, no duplicate ids); 'toString', '__proto__', 'constructor' and the like are usage errors (exit 2); a step some shard files do not list becomes unavailable; buildStatus refuses an unknown status so the summary always counts every step; blocking is OR-ed across shards. (3) Scanning is linear: every built-in secret, email, URL-credential, assignment, JWT, machine-path, truncation, hand-typed-count, ANSI and pytest pattern either starts only where its run starts and takes the run possessively ((?=(run))\\N) or has bounded quantifiers; lines over 16 KB are scanned in overlapping windows (no blind spot, no new finding kind) and skipped by the drift checks; readText reads at most maxFileBytes. Measured: every hostile generator at 256 KB per line in milliseconds (the verifier's 300 KB one-line doc case runs in well under a second through the CLI). (4) allow entries need a kind; wildcards that would cover secret kinds ('*', 's*', 'secret:*') are usage errors; a secret entry needs an exact path (no glob) and a line; applyAllow independently suppresses a secret only for an exact kind+path+line entry and an entry without a kind matches nothing. Minors: timeout test with a grandchild and reaping of a step's process group after the leader exits (no leaked background processes); tracked symlinks resolving outside the root are not read (realpath containment), findArtefacts uses lstat, envFiles/envDocs/sourceDirs must be relative paths inside the root, a root integrity.config.json resolving outside the root is refused, doc paths resolving outside the root are not probed; INV-8 test has a negation row; sourceDirs accept one-level globs (defaults add apps/*/src, apps/*/app, packages/*/src) and the scanned count uses the expanded dirs; printed paths, kinds, hints and step reasons escape control characters; rule sources from .git/info/exclude or a global excludes file are named without a machine path; --gitleaks scans a private copy of the tracked files only; AGENT.md says release automation must check verdict PASS, not only the exit code (also in the gate --help text). Smoke config: sourceDirs [modules, tools, bin, docs], ignoredOk adds the next-env.d.ts stub of the toolchain spike, maxFileBytes 3000000 so the 2.2 MB survey index is scanned, the docs/portfolio/** pii:* wildcard is replaced by 28 entries pinned to path, kind and line (values never printed or copied), and the briefs local-only allow was dropped (transient). Smoke on a scratch clone of the committed tree plus this module: 'integrity: clean', exit 0. Smoke on the working checkout: exit 1 with 56 local-only findings, every one an untracked file of work in progress (modules/core-time, modules/design-tokens-build, their briefs and report being built by other agents now, and this round's new test/hardening.test.mjs until the integrator commits it). foundry verify --strict: every installed static check passes (C01-C06, C11-C13, C17, C19, C23, C24; C14 not applicable); runtime checks not installed, so verified-partial and exit 1 for that reason only.",
+  "summary": "Fix round 2 for both majors and the minors of verify round 2, each at the root with tests and probes. (1) Window edge: the built-in secret rules are all linear, so they now read the whole line however long (a JWT of any length on a minified line is found at every offset, across every window edge); only a repository's own secretPatterns, whose cost is unchecked, are read in 16 KB windows with a 1 KB overlap, and lineWindows refuses a window no larger than its overlap (no endless loop). Tests: [INV-release-gates-21] puts 1,570-, 2,270- and 6,000-character JWT-shaped tokens (built at test time) at about 65 offsets around each of the first two window edges of a 40 KB line; [INV-release-gates-22] puts a 604-character custom-pattern token across the first edge (fails with WINDOW_OVERLAP = 0, the declared probe) and checks the refusal. (2) Config can no longer narrow the secret scan: scanFiles applies the secret rules to every tracked file that is not binary (NUL in the first 8000 bytes, known text extensions and names always read), whatever docs, docsExclude or maxFileBytes say; those keys now scope only the doc checks (pii, machine path, truncated log) and drift. A file over maxFileBytes still gets the secret rules (the large-file finding and its allow only cover the size); a text file over 64 MB is a secret:unscanned finding that no allow entry covers. checks.scan.scanned counts files actually read, plus docs (doc checks too), excluded (secret rules only) and binary; the CLI prints the split. [INV-release-gates-23] proves docsExclude [\"**\"], docs [], docs [\"nothing/**\"] and maxFileBytes 5 with a large-file ** allow all still report the secret in a doc, in a .ts file and in a .md that starts with a NUL, with scanned 4 and binary 1 (probe: scan over docs only). Because code is now scanned, the assignment rule skips values that are code (a parenthesis, a {name} format placeholder, a lowercase slug), tested both ways. Minors: shell steps without bash use /bin/sh -o pipefail when that sh accepts it (probed once; dash here does not, so plain sh -c and the runner-summary check remain); personal-data findings carry a 16-hex SHA-256 fingerprint of the line's values and allow entries may pin it, so a new value on a pinned line is reported again ([INV-release-gates-24]; existing smoke pins unchanged); gate merge refuses records whose attempts or exit code no run of that status writes (pass with exit 1 or 0 attempts, pass-on-rerun with 1 attempt, fail with 0) and status files with no steps, and the duplicate-id refusal is now tested; globToRegExp collapses runs of globstars (tested with ascending runs so a regression fails fast); the root integrity.config.json symlinked out of the root and the tree scanned count are tested. Smoke config: three secret entries pinned to exact path, kind and line for guard-scanners test fixtures that are secret-shaped on purpose (now visible since code is scanned); the held docs/portfolio/cc/platform.md pins are untouched. Smoke on a scratch clone of HEAD plus this module: integrity clean, exit 0 (997 files read, 229 with doc checks, 132 images skipped as binary). Working checkout: exit 1 with 7 findings, none from this module's logic: 6 local-only untracked files of work in progress (other units' and this round's new test/scope.test.mjs) and one secret:private-key at docs/build/verdicts/core-observability.json:151, an uncommitted verdict being written by another agent that quotes a PEM header in prose.",
   "findings_addressed": [
     {
-      "finding": "major: exit 0 with runner-reported failures / dash pipes",
-      "fix": "src/gate.mjs attemptFailed + why; src/proc.mjs shellArgv (bash -o pipefail)",
-      "test": "[INV-release-gates-16]",
-      "probe": "src/gate.mjs attemptFailed without the counts check"
+      "finding": "major: a secret longer than the 1 KB overlap straddling a window edge on a line over 16 KB was missed; overlap 0 survived",
+      "fix": "src/scan.mjs lineFindings: built-in rules read [line], only custom secretPatterns read lineWindows; lineWindows(size, overlap) refuses size <= overlap",
+      "test": "[INV-release-gates-21] and [INV-release-gates-22]",
+      "probe": "INV-21: built-in rules windowed again; INV-22: WINDOW_OVERLAP = 0 (both killed)"
     },
     {
-      "finding": "major: mergeStatuses prototype-key statuses, unvalidated records, shards with different step lists",
-      "fix": "src/gate.mjs stepRecordError, mergeStatuses listedBy, buildStatus unknown-status guard",
-      "test": "[INV-release-gates-17]",
-      "probe": "src/gate.mjs status membership line removed"
+      "finding": "major: docs / docsExclude / maxFileBytes in the repository config could empty the secret scan",
+      "fix": "src/scan.mjs scanFiles (secret rules over every tracked non-binary file, doc checks scoped by isDoc and maxFileBytes, secret:unscanned over 64 MB); src/files.mjs readForScan; src/integrity.mjs runIntegrity passes all tracked files, checks.scan {scanned, docs, excluded, binary}; applyAllow never covers secret:unscanned",
+      "test": "[INV-release-gates-23]",
+      "probe": "scanFiles over docs instead of files (killed)"
     },
     {
-      "finding": "major: quadratic regexes and unbounded reads",
-      "fix": "src/scan.mjs possessive/bounded rules, lineWindows/scanLine; src/drift.mjs bounded COUNT and 16 KB line limit; src/counts.mjs bounded ANSI and pytest; src/files.mjs readText capped at maxFileBytes",
-      "test": "[INV-release-gates-18] ascending sizes 4 KB to 256 KB per hostile line against a linear budget, plus the 300 KB one-line doc test",
-      "probe": "src/scan.mjs EMAIL replaced by the old pattern"
+      "finding": "minor: no pipefail when bash is absent",
+      "fix": "src/proc.mjs shSupportsPipefail probe and shellArgv fallback to /bin/sh -o pipefail",
+      "test": "without bash a shell step still gets pipefail when /bin/sh takes it, and plain sh only when it does not"
     },
     {
-      "finding": "major: allow entries silencing secrets; kind scoping untested",
-      "fix": "src/integrity.mjs allowError (kind required, no secret-covering wildcard, exact path+line for secrets) and applyAllow covers()",
-      "test": "[INV-release-gates-19] and [INV-release-gates-20]",
-      "probe": "INV-19: allowError result ignored; INV-20: secret branch of covers() removed"
+      "finding": "minor: line-pinned pii entries cannot tell a new value on the same line",
+      "fix": "src/scan.mjs fingerprintOf over all values of the kind on the line; src/finding.mjs optional fingerprint; src/integrity.mjs allow fingerprint key (validated, not for secret kinds) and covers(); schema and CLI print it",
+      "test": "[INV-release-gates-24]"
     },
     {
-      "finding": "minor: first summary wins",
-      "fix": "src/counts.mjs lastMatch",
-      "test": "counts come from the runner's LAST summary ..."
+      "finding": "minor: merge accepts pass with exitCode 1, attempts 0, empty steps; duplicate-id check untested",
+      "fix": "src/gate.mjs ATTEMPT_SHAPE check in stepRecordError, empty step list refused",
+      "test": "[INV-release-gates-17] (new rows: impossible attempts/exit, empty steps, duplicate id)"
     },
     {
-      "finding": "minor: rerun counts invisible",
-      "fix": "firstCounts, rerunCounts, rerunCommand in status@1 and status.txt",
-      "test": "a rerun command is visible ..."
+      "finding": "minor: globToRegExp exponential with repeated **",
+      "fix": "src/files.mjs collapses ***, **/**/ and trailing **/** runs before compiling",
+      "test": "runs of globstars are collapsed, so a glob of repeated ** cannot backtrack exponentially"
     },
     {
-      "finding": "minor: timeout test without grandchild; leaked background processes",
-      "fix": "src/proc.mjs killGroup on close",
-      "test": "a timeout kills the step's grandchildren, and processes a step leaves behind are reaped when it exits"
+      "finding": "minor: lineWindows loops forever when window <= overlap",
+      "fix": "src/scan.mjs lineWindows RangeError",
+      "test": "[INV-release-gates-22]"
     },
     {
-      "finding": "minor: symlinks and config paths outside the root",
-      "fix": "src/files.mjs realInside/readText, entrySize; resolveConfig PATH_KEYS; drift containment",
-      "test": "tracked symlinks that leave the root are not read ...; INV-19 test (envFiles ../)"
-    },
-    {
-      "finding": "minor: top-level sourceDirs only; smoke covered docs only",
-      "fix": "src/tree.mjs expandSourceDirs; smoke sourceDirs [modules, tools, bin, docs]",
-      "test": "ignore rules from .git/info/exclude ...; sourceDirs globs cover monorepo layouts"
-    },
-    {
-      "finding": "minor: negation untested",
-      "fix": "INV-8 test negation row",
-      "test": "[INV-release-gates-8]"
-    },
-    {
-      "finding": "minor: PARTIAL exits 0",
-      "fix": "AGENT.md and gate --help: release automation must check verdict PASS",
-      "test": "documentation"
-    },
-    {
-      "finding": "minor: raw control characters and machine paths in printed output",
-      "fix": "src/finding.mjs printable, src/cli.mjs, src/tree.mjs ruleSource",
-      "test": "tracked symlinks ... printed paths escape control characters; ignore rules from .git/info/exclude ..."
-    },
-    {
-      "finding": "minor: gitleaks over untracked files",
-      "fix": "src/integrity.mjs runGitleaks copies tracked files to a private temp dir",
-      "test": "[INV-release-gates-13] (untracked notes/local.env is not a finding)"
-    },
-    {
-      "finding": "open issue: docs/portfolio/** pii:* wildcard",
-      "fix": "smoke/foundry.integrity.json: 28 entries pinned to path, kind and line; the two docs/portfolio/cc/platform.md lines the verifier flagged are marked as held for the integrator's review",
-      "test": "smoke run"
+      "finding": "minor: root config realpath and tree scanned count untested",
+      "fix": "tests only (behaviour was already in place)",
+      "test": "an integrity.config.json that is a symlink out of the root is refused; the tree count is the tracked files under the source directories"
     }
   ],
   "files_written": [
+    "modules/release-gates/src/scan.mjs",
+    "modules/release-gates/src/files.mjs",
+    "modules/release-gates/src/integrity.mjs",
+    "modules/release-gates/src/finding.mjs",
+    "modules/release-gates/src/gate.mjs",
+    "modules/release-gates/src/proc.mjs",
+    "modules/release-gates/src/cli.mjs",
+    "modules/release-gates/src/index.mjs",
+    "modules/release-gates/schema/integrity.schema.json",
     "modules/release-gates/module.json",
     "modules/release-gates/AGENT.md",
     "modules/release-gates/CHANGELOG.md",
     "modules/release-gates/PROVENANCE.md",
-    "modules/release-gates/src/gate.mjs",
-    "modules/release-gates/src/proc.mjs",
-    "modules/release-gates/src/counts.mjs",
-    "modules/release-gates/src/scan.mjs",
-    "modules/release-gates/src/drift.mjs",
-    "modules/release-gates/src/files.mjs",
-    "modules/release-gates/src/tree.mjs",
-    "modules/release-gates/src/integrity.mjs",
-    "modules/release-gates/src/cli.mjs",
-    "modules/release-gates/src/finding.mjs",
-    "modules/release-gates/src/index.mjs",
-    "modules/release-gates/schema/status.schema.json",
     "modules/release-gates/smoke/foundry.integrity.json",
-    "modules/release-gates/test/hardening.test.mjs (new)",
-    "modules/release-gates/test/gate.test.mjs (unchanged)",
-    "modules/release-gates/test/integrity.test.mjs",
-    "modules/release-gates/test/counts.test.mjs",
-    "modules/release-gates/test/surface.test.mjs",
+    "modules/release-gates/test/scope.test.mjs (new)",
+    "modules/release-gates/test/hardening.test.mjs",
     "docs/build/reports/release-gates.json",
     ".verify/release-gates.json (receipt written by foundry verify; gitignored)"
   ],
-  "src_lines": "1256 of 1500 in src (12 files, largest integrity.mjs 210, every file under 400); no runtime dependencies (node: built-ins; git, bash and optionally gitleaks invoked as executables).",
-  "invariants": 20,
-  "probes": 10,
-  "tests": "50 of 50 with node:test (Node 22) through run-heavy, file order shuffled, under TZ=Asia/Kolkata and TZ=UTC: gate.test.mjs 11, integrity.test.mjs 12 (INV-8 now with a negation row; INV-13 now proves untracked files are not given to gitleaks), counts.test.mjs 9 (+ last-summary test), surface.test.mjs 8, hardening.test.mjs 10 (INV-16..20, 300 KB one-line doc in windows and maxFileBytes cap, timeout with a grandchild and reaping of leftovers, rerun-command visibility, symlink out of root and control-character escaping, .git/info/exclude naming and sourceDirs globs). Mutation run on scratch copies: all 10 declared probes killed with passing controls (INV-2, 4, 5, 12, 13, 16, 17, 18, 19, 20; INV-5's probe now leaks the match into the kind instead of referencing an out-of-scope variable), and 27 of 29 own mutations killed: pipefail off, rerun counts unchecked, merge missing-step / own-keys / contradiction / types checks removed, old JWT / URL / assignment / COUNT / ANSI / pytest patterns restored, windows off, readText cap lifted, allow kind condition forced true, kind-less entry matching, reaping off, process group not detached, rerunCommand flag, symlink containment, printable, exclude-source naming, sourceDirs globs, negation skip, gitleaks over the whole dir, first-summary counts, envFiles containment. Survivors, both equivalent now: restoring the old placeholder pattern (the value it reads is already bounded to 512 characters) and killing only the leader on timeout (the group is reaped when the leader exits).",
-  "gates_available": "Ran: (1) run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (108), C04 (25), C05 (20), C06 (14), C11 (27), C12 (27), C13 (25), C17, C19 (34), C23, C24 (21) pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050, exit 1, receipt verified-partial. (2) node:test 50/50 in both time zones, shuffled. (3) run-heavy eslint modules/release-gates: exit 0. (4) node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool: 25 files, 0 findings. (5) Smoke: working checkout exit 1, 56 local-only findings, all untracked work in progress (see summary); scratch clone of HEAD with this module committed: clean, exit 0. (6) Mutation runs as listed under tests. Not run: tsc (plain .mjs, no tsconfig covers it), runtime C-checks (not installed). No installs were made. Leftover processes: a mutant run of the timeout test leaked its own 'sleep 60' children twice; they were found by their deleted rg-test-* working directory and killed by pid, and the test now kills its own sleepers by pid in t.after even when an assertion fails.",
+  "src_lines": "1361 of 1500 in src (12 files, largest gate.mjs and integrity.mjs at 215, every file under 400); 40 exports (the C19 limit); no runtime dependencies (node: built-ins; git, bash or sh and optionally gitleaks invoked as executables).",
+  "invariants": 24,
+  "probes": 13,
+  "tests": "58 of 58 with node:test (Node 22) through run-heavy, file order shuffled, under TZ=Asia/Kolkata and TZ=UTC: gate 11, integrity 12, counts 9, surface 8, hardening 10 (INV-17 with new merge rows; the maxFileBytes test now asserts the secret is still found), scope 8 (INV-21 to 24, globstar runs, pipefail without bash, root config symlink and tree count, code-shaped assignment values). Mutation runs on scratch copies: all 13 declared probes killed (INV-2, 4, 5, 12, 13, 16 to 23), and 20 own mutations killed: built-ins windowed, overlap 0, window refusal removed (after tightening the assertion to the refusal message; before that an out-of-memory RangeError let it pass), scan over docs only, files over maxBytes skipped, secret:unscanned allowable, NUL .md treated as binary, scanned counting docs only, fingerprint ignored by allow, first email only in the fingerprint, glob collapse off (fails at the first slow size instead of hanging), sh pipefail fallback off, merge shape check off, empty step list accepted, duplicate ids accepted, root config realpath check off, tree count = all files, assignment code filter off, {name} placeholder off, fingerprint on a secret entry accepted. No survivors.",
+  "gates_available": "Ran: (1) run-heavy node bin/foundry.mjs verify release-gates --strict: C01, C02, C03, C04 (30), C05, C06, C11, C12, C13, C17, C19 (after trimming the index to 40 exports), C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050, exit 1, receipt verified-partial. (2) node:test 58/58 in both time zones, shuffled. (3) run-heavy eslint modules/release-gates: exit 0. (4) node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool: 26 files, 0 findings (a 'cc' extension token and two test literals were rewritten). (5) Smoke: scratch clone of HEAD plus this module: clean, exit 0; working checkout: exit 1, 7 findings all outside this module's control (see summary). (6) Mutation runs as listed under tests. Not run: tsc (plain .mjs, no tsconfig covers it), runtime C-checks (not installed). No installs. Every process started was stopped: one hanging mutant of the first mutation run (the window-refusal mutant) was killed by pid; scratch directories under /tmp were removed.",
   "deviations": [
-    "Over-long lines are scanned in overlapping 16 KB windows (1 KB overlap) rather than reported as a new 'long-line' kind: the patterns are linear anyway, windows keep secrets on minified lines visible, and no allow noise is added. A secret-shaped run longer than the overlap that straddles a window edge can be missed on a line over 16 KB; the drift checks skip such lines (minified text makes no doc claims).",
-    "Linear-time patterns change edge cases: a JWT or an assignment name directly after a '-' or '_' run is not a match start; email local parts over 64, URL users over 256, passwords over 512 and assignment names over 128 characters are not matched.",
-    "status@1 step records gain required firstCounts, rerunCounts and rerunCommand; gate merge refuses older shard files without them (regenerate the shards).",
-    "A step's process group is SIGKILLed when the step exits, so a step cannot leave a server running for a later step.",
-    "The smoke config raises maxFileBytes to 3000000 so docs/portfolio/_index/modules.json (2.2 MB, previously read up to the old 4 MB readText default although over the 2 MB large-file threshold) is still scanned now that readText honours maxFileBytes; its large-file allow was removed.",
-    "The PARTIAL exit code is unchanged (0); the verifier's suggestion is met by documentation (AGENT.md and gate --help) as the brief asked, not by a new flag.",
-    "Earlier deviations stand: gate.config.json/.mjs instead of verify.config.ts; npm scripts instead of top-level foundry commands; hand-typed counts only with a pass word; exit 126/127 read as unavailable; an integrity check that cannot run exits 4; git, bash and gitleaks are system executables (no PINS-REQUEST.json)."
+    "Built-in secret rules read whole lines; only repository secretPatterns are windowed (16 KB, 1 KB overlap), so a custom pattern's match longer than 1 KB can still be missed at a window edge on a line over 16 KB. AGENT.md says to keep custom matches under 1 KB.",
+    "The secret rules now read every tracked text file, code included; to keep code quiet the assignment rule skips values containing a parenthesis, {name} format placeholders and lowercase slugs (letters joined by - _ . /). A lowercase-only passphrase written as a slug in an assignment is not matched; prefix rules (keys, tokens, PEM headers, URL credentials) are unaffected.",
+    "Binary files (NUL in the first 8000 bytes, unless the name is a known text extension or name) get no secret scan, as with gitleaks; a text file over 64 MB is reported as secret:unscanned, which no allow entry covers (the cap is not configurable from the repository's config).",
+    "checks.scan gained docs, excluded and binary counts (schema updated); scanned now counts files read by the secret rules, not the number of docs.",
+    "Allow entries may carry an optional fingerprint (pii kinds only); existing entries without one behave as before, so the held smoke pins are unchanged.",
+    "Without bash, shell steps use /bin/sh -o pipefail only when that sh accepts it; dash (this machine's /bin/sh) does not, so there the runner-summary check is the remaining guard against a swallowed exit code.",
+    "globToRegExp collapses consecutive globstars only; globstars separated by literals (**/a/**/b) remain polynomial in path length. Globs come from the repository's own config.",
+    "The smoke config now pins three secret findings (exact path, kind, line) in tools/scanners/test/secrets.test.mjs, guard-scanners fixtures that are secret-shaped on purpose; if that file's lines move, the entries become unused-allow and the findings reappear, by design.",
+    "Earlier deviations stand (gate.config.json/.mjs, npm scripts, hand-typed counts with a pass word, exit 126/127 unavailable, exit 4 for checks that cannot run, linear-pattern edge cases, status@1 firstCounts/rerunCounts/rerunCommand, process-group reaping, PARTIAL exit 0 documented)."
   ],
   "open_issues": [
-    "Runtime verify checks (C07-C10, C15, C16, C18, C20-C22, C25) must be re-run once module-verify-runtime lands before the unit can be promoted beyond verified-partial.",
-    "The smoke run on the working checkout cannot exit 0 while other units are being built: their untracked files are true local-only findings. On a clean clone of the committed tree plus this module it is clean (exit 0). test/hardening.test.mjs is new and needs committing.",
-    "Pinned pii allows in the smoke config break when docs/portfolio lines move (the entry becomes unused-allow and the finding reappears); that is intended, so any change there is reviewed. docs/portfolio/cc/platform.md lines 301 and 699 are pinned but marked as held for the integrator's review (the verifier judged them likely real work addresses in a public repository).",
-    "pins.json has no section for system binaries; git (required), bash (used for pipefail when present) and gitleaks (optional) are found on PATH.",
+    "Runtime verify checks (C07-C10, C15, C16, C18, C20-C22, C25) must run once module-verify-runtime lands before the unit can move past verified-partial.",
+    "Working-checkout smoke exits 1 until other units' untracked files are committed; docs/build/verdicts/core-observability.json (uncommitted, another agent's verdict) quotes a PEM private-key header in prose at line 151 and is reported as secret:private-key. The committed HEAD copy does not contain it. The integrator should have that verdict describe the header without the literal string, or pin it by exact path and line.",
+    "test/scope.test.mjs is new and needs committing.",
+    "docs/portfolio/cc/platform.md lines 301 and 699 remain pinned and held for the integrator's review, unchanged.",
+    "pins.json has no section for system binaries; git (required), bash or sh (pipefail when available) and gitleaks (optional) are found on PATH.",
     "No tsc run covers the module's .mjs files (JSDoc types are unchecked); a checkJs config is a root-config decision.",
     "Source repository rolo was unavailable in this container; this unit did not rely on it."
   ],

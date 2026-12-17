@@ -1,9 +1,12 @@
 // A small, linear CSS reader for token stylesheets: style rules with their selector lists, declarations
 // (`!important` noted), the cascade layer they sit in (`@layer a { }`, nested `a.b`, anonymous layers, `@layer a, b;`
-// order statements) and the conditional at-rules around them (@media, @supports, @container). Nested style rules
-// are flattened (`&` replaced, otherwise a descendant). Comments, strings and parentheses are respected, so a brace
-// or semicolon inside them never splits a rule. Other at-rule blocks (@keyframes, @font-face, @theme, @property) are
-// skipped: they do not set custom properties on elements. Zero dependencies; the tests compare it with postcss.
+// order statements) and the conditional at-rules around them (@media, @supports, @container, @starting-style).
+// Nested style rules are flattened (`&` replaced by the parent, a list as `:is(...)`, otherwise a descendant); bare declarations inside a nested group
+// rule (`:root { @media (x) { --a: ... } }`) belong to the parent's selectors under that condition. `@scope (X)` puts
+// `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do: comments, strings, parentheses and
+// backslash escapes never split a rule, CDO/CDC at the top level are dropped, and blocks still open at the end of the
+// input are closed there. Other at-rule blocks (@keyframes, @font-face, @theme, @property) are skipped. Bounded:
+// input size, nesting depth and selectors per rule; past a bound it throws RangeError (fail closed).
 
 /** One declaration. */
 export interface CssDecl {
@@ -41,24 +44,37 @@ export interface CssSource {
 
 /** Inputs above this size are refused (a token file is a few kilobytes). */
 export const MAX_CSS_BYTES = 4_000_000;
+/** Deepest nesting of blocks read. */
+export const MAX_CSS_DEPTH = 64;
+/** Most selectors one flattened rule may hold (nested selector lists multiply). */
+export const MAX_RULE_SELECTORS = 1_000;
+/** Most characters the flattened selectors of one rule may hold. */
+const MAX_RULE_SELECTOR_CHARS = 200_000;
 
-type Frame =
-  | { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number }
-  | { kind: "layer"; name: string }
-  | { kind: "cond"; prelude: string }
-  | { kind: "skip" };
+type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null };
+type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip" };
 
-const CONDITIONAL = new Set(["media", "supports", "container", "scope", "starting-style"]);
+const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
 
-/** Split on commas that are not inside parentheses or brackets. */
+/** Split on commas that are not inside parentheses, brackets or strings. */
 export function splitTopLevel(s: string, sep = ","): string[] {
   const out: string[] = [];
   let depth = 0;
+  let quote = "";
   let cur = "";
-  for (const ch of s) {
-    if (ch === "(" || ch === "[") depth++;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i] ?? "";
+    if (ch === "\\") {
+      cur += ch + (s[i + 1] ?? "");
+      i++;
+      continue;
+    }
+    if (quote !== "") {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
     else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
-    if (ch === sep && depth === 0) {
+    if (ch === sep && depth === 0 && quote === "") {
       out.push(cur.trim());
       cur = "";
     } else cur += ch;
@@ -69,17 +85,34 @@ export function splitTopLevel(s: string, sep = ","): string[] {
 
 const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
 
-function nestSelectors(parent: readonly string[], child: string[]): string[] {
-  if (parent.length === 0) return child;
-  return parent.flatMap((p) => child.map((c) => (c.includes("&") ? c.split("&").join(p) : `${p} ${c}`)));
+function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[] {
+  if (!parent) return child;
+  if (parent.scopeRoot !== null) {
+    const root = parent.scopeRoot;
+    return child.map((c) => (/:scope\b/i.test(c) ? c.replace(/:scope\b/gi, `:is(${root})`) : c.includes("&") ? c.split("&").join(`:where(${root})`) : `:where(${root}) ${c}`));
+  }
+  const p = parent.selectors.length === 1 ? (parent.selectors[0] ?? "") : `:is(${parent.selectors.join(", ")})`;
+  return child.map((c) => (c.includes("&") ? c.split("&").join(p) : `${p} ${c}`));
 }
 
-/** Read stylesheets in order. Throws RangeError past MAX_CSS_BYTES. */
+/** `value !important` split, without a backtracking expression. */
+function importance(raw: string): { value: string; important: boolean } {
+  const v = raw.trimEnd();
+  if (v.length < 10 || v.slice(-9).toLowerCase() !== "important") return { value: v, important: false };
+  const head = v.slice(0, -9).trimEnd();
+  return head.endsWith("!") ? { value: head.slice(0, -1).trim(), important: true } : { value: v, important: false };
+}
+
+/** Read stylesheets in order. Throws RangeError past MAX_CSS_BYTES, MAX_CSS_DEPTH or MAX_RULE_SELECTORS. */
 export function parseCss(sources: readonly CssSource[]): ParsedCss {
   const rules: CssRule[] = [];
   const layers: string[] = [];
+  const known = new Set<string>();
   const addLayer = (n: string): void => {
-    if (!layers.includes(n)) layers.push(n);
+    if (!known.has(n)) {
+      known.add(n);
+      layers.push(n);
+    }
   };
   let anon = 0;
   let order = 0;
@@ -87,35 +120,89 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     const text = src.text;
     if (text.length > MAX_CSS_BYTES) throw new RangeError(`${src.name} is larger than ${MAX_CSS_BYTES} characters`);
     const stack: Frame[] = [];
+    const styles: StyleFrame[] = []; // the open style frames, innermost last
+    const layerPath: string[] = [];
+    const conds: string[] = [];
+    let skip = 0;
     let buf = "";
+    let blank = true;
     let bufLine = 1;
     let line = 1;
     let paren = 0;
-    const layerPath = (): string[] => stack.flatMap((f) => (f.kind === "layer" ? [f.name] : []));
-    const inSkip = (): boolean => stack.some((f) => f.kind === "skip");
-    const styleTop = (): Extract<Frame, { kind: "style" }> | undefined => {
-      const top = stack[stack.length - 1];
-      return top?.kind === "style" ? top : undefined;
+    const append = (s: string, ws = false): void => {
+      if (blank && !ws) {
+        blank = false;
+        bufLine = line;
+      }
+      buf += s;
+    };
+    const reset = (): void => {
+      buf = "";
+      blank = true;
     };
     const flushDecl = (): void => {
-      const s = buf.trim();
-      const top = styleTop();
-      if (top && s !== "" && !inSkip()) {
-        const i = s.indexOf(":");
-        if (i > 0) {
-          let value = s.slice(i + 1).trim();
-          const important = /!\s*important\s*$/i.test(value);
-          if (important) value = value.replace(/!\s*important\s*$/i, "").trim();
-          top.decls.push({ prop: s.slice(0, i).trim(), value, important, line: bufLine });
+      const top = stack[stack.length - 1];
+      if (!blank && skip === 0) {
+        const s = buf.trim();
+        if (top?.kind === "style") {
+          const i = s.indexOf(":");
+          if (i > 0) top.decls.push({ prop: s.slice(0, i).trim(), ...importance(s.slice(i + 1).trim()), line: bufLine });
+        } else if (s.slice(0, 6).toLowerCase() === "@layer" && /\s/.test(s[6] ?? "")) {
+          for (const n of splitTopLevel(s.slice(6))) addLayer([...layerPath, norm(n)].join("."));
         }
-      } else if (!top && s.startsWith("@layer") && !inSkip()) {
-        const prefix = layerPath();
-        for (const n of splitTopLevel(s.slice(6))) addLayer([...prefix, n.trim()].join("."));
       }
-      buf = "";
+      reset();
     };
-    const startBuf = (): void => {
-      if (buf.trim() === "") bufLine = line;
+    const push = (f: Frame): void => {
+      if (stack.length >= MAX_CSS_DEPTH) throw new RangeError(`${src.name}: blocks nested deeper than ${MAX_CSS_DEPTH}`);
+      stack.push(f);
+      if (f.kind === "style") styles.push(f);
+      if (f.kind === "skip") skip++;
+    };
+    const implicitStyle = (selectors: string[], scopeRoot: string | null): void => push({ kind: "style", selectors, decls: [], line, order: order++, implicit: true, scopeRoot });
+    const pop = (): void => {
+      const f = stack.pop();
+      if (!f) return;
+      if (f.kind === "style") {
+        styles.pop();
+        if (skip === 0 && !(f.implicit && f.decls.length === 0)) {
+          rules.push({ selectors: f.selectors, decls: f.decls, layer: layerPath.length > 0 ? layerPath.join(".") : null, conditions: [...conds], order: f.order, file: src.name, line: f.line });
+        }
+        if (f.implicit) pop(); // an implicit style frame closes with its group rule
+      } else if (f.kind === "layer") layerPath.pop();
+      else if (f.kind === "cond") conds.pop();
+      else if (f.kind === "skip") skip--;
+    };
+    const open = (): void => {
+      const prelude = norm(buf);
+      const parent = styles[styles.length - 1];
+      const startLine = blank ? line : bufLine;
+      reset();
+      if (skip > 0) return push({ kind: "skip" });
+      if (prelude.startsWith("@")) {
+        const m = /^@([\w-]+)/.exec(prelude);
+        const name = (m?.[1] ?? "").toLowerCase();
+        const rest = prelude.slice((m?.[0] ?? "").length).trim();
+        if (name === "layer") {
+          layerPath.push(rest === "" ? `<anonymous-${++anon}>` : rest);
+          addLayer(layerPath.join("."));
+          push({ kind: "layer" });
+        } else if (CONDITIONAL.has(name)) {
+          conds.push(`${name} ${rest}`.trim());
+          push({ kind: "cond" });
+        } else if (name === "scope") {
+          const start = /^\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(rest)?.[1]?.trim() ?? "";
+          const root = start === "" ? ":scope-unknown" : nestSelectors(parent, splitTopLevel(start)).join(", ");
+          push({ kind: "scope" });
+          implicitStyle([`:where(${root})`], root);
+          return;
+        } else return push({ kind: "skip" });
+        if (parent) implicitStyle(parent.selectors, parent.scopeRoot);
+        return;
+      }
+      const selectors = nestSelectors(parent, splitTopLevel(prelude).map(norm));
+      if (selectors.length > MAX_RULE_SELECTORS || selectors.reduce((n, s) => n + s.length, 0) > MAX_RULE_SELECTOR_CHARS) throw new RangeError(`${src.name}:${startLine}: a rule has more than ${MAX_RULE_SELECTORS} selectors or ${MAX_RULE_SELECTOR_CHARS} selector characters`);
+      push({ kind: "style", selectors, decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null });
     };
     for (let i = 0; i < text.length; i++) {
       const ch = text[i] ?? "";
@@ -123,75 +210,47 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       if (ch === "/" && text[i + 1] === "*") {
         const end = text.indexOf("*/", i + 2);
         const stop = end < 0 ? text.length : end + 2;
-        for (let k = i; k < stop; k++) if (text[k] === "\n") line++;
+        for (let k = i + 1; k < stop; k++) if (text[k] === "\n") line++;
         i = stop - 1;
-        buf += " ";
+        append(" ", true);
+        continue;
+      }
+      if (ch === "\\") {
+        const next = text[i + 1] ?? "";
+        if (next === "\n") line++;
+        append(ch + next);
+        i++;
         continue;
       }
       if (ch === '"' || ch === "'") {
-        startBuf();
         let j = i + 1;
-        while (j < text.length && text[j] !== ch) {
-          if (text[j] === "\\") j++;
-          if (text[j] === "\n") line++;
-          j++;
-        }
-        buf += text.slice(i, j + 1);
+        while (j < text.length && text[j] !== ch && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+        for (let k = i + 1; k < j && k < text.length; k++) if (text[k] === "\n") line++;
+        append(text.slice(i, Math.min(j + 1, text.length)));
+        if (text[j] === "\n") line++;
         i = j;
         continue;
       }
+      if (stack.length === 0 && blank && ch === "<" && text.startsWith("<!--", i)) {
+        i += 3;
+        continue;
+      }
+      if (stack.length === 0 && blank && ch === "-" && text.startsWith("-->", i)) {
+        i += 2;
+        continue;
+      }
       if (ch === "(") paren++;
-      if (ch === ")") paren = Math.max(0, paren - 1);
-      if (paren > 0) {
-        startBuf();
-        buf += ch;
-        continue;
-      }
-      if (ch === ";") {
+      else if (ch === ")") paren = Math.max(0, paren - 1);
+      if (paren > 0 || ch === ")") append(ch);
+      else if (ch === ";") flushDecl();
+      else if (ch === "{") open();
+      else if (ch === "}") {
         flushDecl();
-        continue;
-      }
-      if (ch === "{") {
-        const prelude = norm(buf);
-        const top = styleTop(); // inside a rule, the text after the last ";" is a nested rule's prelude
-        buf = "";
-        if (prelude.startsWith("@")) {
-          const m = /^@([\w-]+)\s*(.*)$/.exec(prelude);
-          const name = (m?.[1] ?? "").toLowerCase();
-          const rest = (m?.[2] ?? "").trim();
-          if (name === "layer") {
-            const n = rest === "" ? `<anonymous-${++anon}>` : rest;
-            const full = [...layerPath(), n].join(".");
-            addLayer(full);
-            stack.push({ kind: "layer", name: n });
-          } else if (CONDITIONAL.has(name)) stack.push({ kind: "cond", prelude: `${name} ${rest}`.trim() });
-          else stack.push({ kind: "skip" });
-        } else {
-          const parentSel = top ? top.selectors : [];
-          stack.push({ kind: "style", selectors: nestSelectors(parentSel, splitTopLevel(prelude).map(norm)), decls: [], line: bufLine, order: order++ });
-        }
-        continue;
-      }
-      if (ch === "}") {
-        flushDecl();
-        const f = stack.pop();
-        if (f?.kind === "style" && !inSkip()) {
-          const path = layerPath();
-          rules.push({
-            selectors: f.selectors,
-            decls: f.decls,
-            layer: path.length > 0 ? path.join(".") : null,
-            conditions: stack.flatMap((x) => (x.kind === "cond" ? [x.prelude] : [])),
-            order: f.order,
-            file: src.name,
-            line: f.line,
-          });
-        }
-        continue;
-      }
-      startBuf();
-      buf += ch;
+        pop();
+      } else append(ch, /\s/.test(ch));
     }
+    flushDecl();
+    while (stack.length > 0) pop(); // CSS Syntax closes every block still open at the end of the input
   }
   rules.sort((a, b) => a.order - b.order);
   return { rules, layers };
