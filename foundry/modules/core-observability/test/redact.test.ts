@@ -131,6 +131,8 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["quoted, comma and bang", JSON.stringify({ password: j("p@ss,", "word!1") }), j("p@ss,", "word!1"), "\"password\":\""],
     ["quoted, closing brace", JSON.stringify({ password: j("ab}", "cdefgh") }), j("ab}", "cdefgh"), "\"password\":\""],
     ["quoted, escaped quote inside", JSON.stringify({ password: j('ab"', "cd\\ef") }), JSON.stringify(j('ab"', "cd\\ef")).slice(1, -1), "\"password\":\""],
+    ["unquoted, inner quote", `DB_PASSWORD=${j('ab"', "cdef")} next=1`, j('ab"', "cdef"), "DB_PASSWORD="],
+    ["unquoted inside a JSON string", JSON.stringify({ note: `retry with password=${j("in", "Json9")}`, n: 1 }), j("in", "Json9"), "password="],
     ["unquoted, semicolon", `DB_PASSWORD=${j("Xy7;", "kLm9pQ2")}`, j("Xy7;", "kLm9pQ2"), "DB_PASSWORD="],
     ["double-quoted, two words", `DB_PASSWORD="${j("hunter2", " hunter3")}"`, j("hunter2", " hunter3"), "DB_PASSWORD=\""],
     ["single-quoted, three words", `password: '${j("my secret", " words")}'`, j("my secret", " words"), "password: '"],
@@ -150,6 +152,7 @@ describe("credentials named by their label, in every form a log carries", () => 
     }
     expect(redactText(JSON.stringify({ password: j("pw", "123"), user: "someone" }))).toBe(`{"password":"${red(5)}","user":"someone"}`);
     expect(redactText(`user=bob password=${j("x9", "y8z7")} status=200`)).toBe(`user=bob password=${red(6)} status=200`);
+    expect(redactText(`https://h.test/x?pwd=${j("ab", "c")}&n=1`)).toBe(`https://h.test/x?pwd=${red(3)}&n=1`);
     expect(redactText(`token_count: 1234567`)).toBe(`token_count: ${red(7)}`); // the field rule says token_count is a credential name
   });
 
@@ -183,7 +186,8 @@ describe("credentials named by their label, in every form a log carries", () => 
 
   it("[INV-core-observability-15] a JSON-escaped private key (a service-account file) loses its whole body", () => {
     let seed = 7;
-    const b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const range = (from: string, n: number): string => Array.from({ length: n }, (_, i) => String.fromCharCode(from.charCodeAt(0) + i)).join("");
+    const b64 = [range("A", 26), range("a", 26), range("0", 10), "+/"].join("");
     const body = Array.from({ length: 1624 }, () => b64[(seed = (seed * 1103515245 + 12345) % 2147483648) % 64]).join("");
     const lines = body.match(/.{1,64}/g) ?? [];
     const pem = [j("-----BEGIN ", "PRIVATE KEY-----"), ...lines, j("-----END ", "PRIVATE KEY-----"), ""].join("\n");
@@ -191,6 +195,9 @@ describe("credentials named by their label, in every form a log carries", () => 
     for (const line of lines) expect(out).not.toContain(line.slice(0, 12));
     expect(out).toContain('"type":"service_account"');
     expect(out).toContain("svc@example.test");
+    // Under a name that says nothing, the block's own shape takes the whole escaped body.
+    const escaped = JSON.stringify(pem).slice(1, -1);
+    expect(redactText(JSON.stringify({ material: pem }))).toBe(`{"material":"${red(escaped.length - 2)}\\n"}`);
   });
 
   it("[INV-core-observability-15] a Cookie or Set-Cookie line keeps its cookie names and loses every value", () => {
@@ -243,8 +250,7 @@ describe("credentials named by their label, in every form a log carries", () => 
   it.each(shapes)("the %s shape is replaced inside prose", (_name, secret) => {
     const out = redactText(`upstream said: ${secret} (retrying)`);
     expect(out).not.toContain(secret);
-    expect(out).toMatch(/^upstream said: \[redacted:\d+chars\]/);
-    expect(out.endsWith(" (retrying)")).toBe(true);
+    expect(out).toBe(`upstream said: ${red(secret.length)} (retrying)`);
   });
 
   it("[INV-core-observability-3] is idempotent across detectors and across passes: a second pass changes nothing and counts nothing", () => {

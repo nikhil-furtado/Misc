@@ -67,9 +67,36 @@ function names(label: string, list: readonly string[] | undefined): string[] {
   return out;
 }
 
+// Prefixes that take a colour. A colour name is registered for all of them at once, so it must not already mean
+// something else under any of them (text-lg, border-2, bg-cover, ring-inset).
+const COLOUR_PREFIXES = ["text", "bg", "border", "outline", "ring", "fill", "stroke", "decoration", "shadow", "divide", "accent", "caret", "from"] as const;
+const PROBE = "zz-colour-probe";
+
+/**
+ * The first class the colour registration takes from another utility, or undefined. Registering colours may only add:
+ * a name another utility already owns (text-lg, border-2, bg-cover) would be read as a colour and that utility dropped
+ * beside any colour. A class the registration changes is taken when, without it, the class belongs to a known group
+ * (tailwind-merge collapses a known class repeated twice and keeps an unknown one twice). Under tailwind-merge 3.7 an
+ * unregistered name already reads as a colour, so for an accepted name the registration is defensive: it keeps the
+ * names colours if a later version narrows that default, and then changes merges without taking anything.
+ */
+function takenByColours(before: (c: string) => string, after: (c: string) => string, colors: readonly string[]): string | undefined {
+  for (const p of COLOUR_PREFIXES) {
+    const all = [...colors.map((c) => `${p}-${c}`), `${p}-${PROBE}`].join(" ");
+    if (before(all) === after(all)) continue; // one merge per prefix in the usual case: nothing changed
+    for (const c of colors) {
+      const cls = `${p}-${c}`;
+      const pair = `${cls} ${p}-${PROBE}`;
+      if (before(pair) !== after(pair) && before(`${cls} ${cls}`) === cls) return cls;
+    }
+  }
+  return undefined;
+}
+
 /**
  * A `cn` that knows `scale`. Throws a TypeError when one name is both a text size and a colour, because
- * `text-<name>` could then only ever mean one of them and the other would be dropped without a word.
+ * `text-<name>` could then only ever mean one of them and the other would be dropped without a word, and when a colour
+ * is named like another utility (a t-shirt size, `base`, a number, a keyword such as `none` or `cover`).
  */
 export function createCn(scale: CnScale = {}): (...inputs: ClassValue[]) => string {
   const textSizes = names("text size", scale.textSizes);
@@ -85,20 +112,19 @@ export function createCn(scale: CnScale = {}): (...inputs: ClassValue[]) => stri
     classGroups["voice"] = voices;
     conflicts["voice"] = [...new Set([...(conflicts["voice"] ?? []), ...VOICE_CONFLICTS])];
   }
-  const twMerge = extendTailwindMerge<string, string>({
-    extend: {
-      theme: {
-        text: textSizes,
-        color: colors,
-        spacing: names("spacing", scale.spacing),
-        radius: names("radius", scale.radius),
-        shadow: names("shadow", scale.shadows),
-        font: names("font", scale.fonts),
-      },
-      classGroups,
-      conflictingClassGroups: conflicts,
-    },
-  });
+  const theme = {
+    text: textSizes,
+    spacing: names("spacing", scale.spacing),
+    radius: names("radius", scale.radius),
+    shadow: names("shadow", scale.shadows),
+    font: names("font", scale.fonts),
+  };
+  const twMerge = extendTailwindMerge<string, string>({ extend: { theme: { ...theme, color: colors }, classGroups, conflictingClassGroups: conflicts } });
+  if (colors.length > 0) {
+    const withoutColours = extendTailwindMerge<string, string>({ extend: { theme, classGroups, conflictingClassGroups: conflicts } });
+    const stolen = takenByColours(withoutColours, twMerge, colors);
+    if (stolen !== undefined) throw new TypeError(`createCn: colour name in ${stolen} already means another utility; rename the colour token`);
+  }
   return (...inputs: ClassValue[]): string => twMerge(clsx(inputs));
 }
 

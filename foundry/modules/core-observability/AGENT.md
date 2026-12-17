@@ -32,7 +32,7 @@ Main entry (pure, no Node builtin; `envSpec` is the env name as data):
 - Tests: `captureLogs() -> { records, lines(), restore() }`, `setLogSink(sink | null)`, `assertNoLeak(output, secrets)` (raw, JSON, URL, base64 forms; names the index, never the value)
 - `createRedactor({ detectors?, extraKeys?, personal?, learned?, errors?: "full" | "summary", stacks?, maxDepth?, maxEntries?, maxStringLength?, maxNodes?, maxChars? }: RedactorOptions): Redactor` with `.text(s)`, `.deep(v): JsonValue`, `.counted(v) -> { value, redactions }`, `.isSensitiveKey(k)`
 - `redactText(s, opts?)`, `redactDeep(v, opts?): JsonValue`, `containsCredentialShape(v)`, `isSensitiveKey(key)`
-- `DEFAULT_DETECTORS: Detector[]` (`{ name, pattern, keepsLabel?, accept?(secret, label), pairs? }`): extend with `[...DEFAULT_DETECTORS, mine]`
+- `DEFAULT_DETECTORS: Detector[]` (`{ name, pattern, keepsLabel?, accept?(secret, label), pairs?, acceptLabel?(label), valueEnd?(text, from, label) }`): extend with `[...DEFAULT_DETECTORS, mine]`
 - `rememberSecret(value, { label? }): boolean`, `forgetSecret(value)`, `clearSecrets()`, `rememberSecretsFromEnv(env, { names? }): number`, `knownSecretLabels()` (labels and lengths only)
 - `createProblemRing({ max = 200 }): ProblemRing` with `.sink`, `.list(sinceIso?): Problem[]`, `.report()`, `.clear()`; `teeSink(...sinks)`
 - `requestFields(r: RequestLine)`, `logRequest(logger, { method, route?, path?, status, durationMs })`
@@ -44,7 +44,8 @@ Main entry (pure, no Node builtin; `envSpec` is the env name as data):
 - Shape matching misses secrets of unknown shape: call `rememberSecretsFromEnv(process.env)` at boot (it takes credential names, `*_PASS`, `*_PWD`, `*_PAT`, `*_KEY`, `*_AUTH`, `*_SALT`, `*_PEPPER` and URL passwords) and `rememberSecret` for every secret read from a vault or database. Values under 8 characters or with a lone surrogate are refused; the registry holds 256. A value is also found percent-encoded (either hex case) and form-encoded.
 - `log.error(msg, err)` writes the error's name, code, status, reason, reference and cause chain, never its message: an upstream message can carry a body, a path or a customer. Opt in with `redact: createRedactor({ errors: "full" })` only where messages are your own.
 - Placeholders are `[redacted:Nchars]` and redaction is idempotent; a transport that redacts again changes nothing.
-- A field name decides only when it says credential (`api_key`, `accessToken`, `password`, `session_id`, `cookie`, and run-together or short forms: `sessionid`, `PGPASSWORD`, `clientsecret`, `csrftoken`, `connect.sid`, `DB_PASS`, `privKey`). `gate_key`, `model_key`, `idempotency_key`, `user_id`, `max_tokens` stay readable; add your own words with `extraKeys`. Labels in text are judged by the same whole name (`DB_PASSWORD=` goes, `gate_key=` stays).
+- A field name decides only when it says credential (`api_key`, `accessToken`, `password`, `session_id`, `cookie`, and run-together, camel-split or short forms: `sessionid`, `PGPASSWORD`, `clientsecret`, `csrftoken`, `connect.sid`, `DB_PASS`, `privKey`, `passPhrase`, `sessId`, `authkey`, `masterkey`). `gate_key`, `model_key`, `idempotency_key`, `user_id`, `max_tokens` stay readable; add your own words with `extraKeys`.
+- Labels in text are judged by the same whole name, suffixes included (`JWT_SECRET_OLD=`, `DB_PASSWORD_2=`, `token_count:` go; `gate_key=` stays; names over 128 characters are not labels). A quoted value goes up to its closing quote (escapes honoured, a JSON body inside a JSON string too); an unquoted one goes with the rest of its line up to the next `name=`/`name:` or a `"`, so prose after `password:` is redacted as well.
 - An `Authorization:` value is replaced whole up to the line end (a known scheme word such as `Bearer`, `Token` or `Digest` is kept); a `Cookie:`/`Set-Cookie:` line keeps its cookie names and attributes and loses every value.
 - Identifiers with a run of 20+ letters and digits (ULID-like) are redacted as high-entropy inside fields. Carry request, actor and tenant ids in the context (written as they are) or use dashed UUIDs.
 - Caller fields always sit under `fields`; a field called `level` or `requestId` cannot forge the line.
@@ -58,8 +59,8 @@ Main entry (pure, no Node builtin; `envSpec` is the env name as data):
 ## Verify
 ```
 foundry verify core-observability --strict
-npx tsc -p tools/toolchain/tsconfig.root.json --noEmit
 TZ=Asia/Kolkata npx vitest run modules/core-observability && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 npx vitest run modules/core-observability
 node tools/scanners/guard.mjs modules/core-observability --copy-set --layer foundation --kind lib
+npx tsc -p tools/toolchain/tsconfig.root.json --noEmit   # every unit at once
 ```
-Green: every command exits 0; the drain smoke starts a child Node process on a loopback ephemeral port and it exits.
+Green: the first three exit 0 (verify exits 1 only on runtime checks not installed yet); the drain smoke starts a child Node process on a loopback ephemeral port and it exits. The root typecheck covers every unit, so read it for `modules/core-observability` paths: none may appear (errors in other units fail it too). In an app, `npx tsc --noEmit` over the app covers the copied module.

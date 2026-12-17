@@ -82,6 +82,18 @@ function quotedEnd(text: string, from: number, quote: string, nested: boolean): 
   return n;
 }
 
+/**
+ * Whether a quote before `at` can close the JSON string holding a value: the text ends, a line ends, or (after blanks)
+ * `,`, `}`, `]`, `:` or an escaped line break follows. A quote inside a raw value (`pw=a"bc`) does not end it.
+ */
+function closesString(text: string, at: number): boolean {
+  let k = at;
+  while (k < text.length && k < at + 8 && isBlank(text[k])) k += 1;
+  const c = text[k];
+  return c === undefined || c === "\r" || c === "\n" || c === "," || c === "}" || c === "]" || c === ":" ||
+    (c === "\\" && (text[k + 1] === "n" || text[k + 1] === "r" || text[k + 1] === '"'));
+}
+
 const PLACEHOLDER_AT = /\[redacted:\d{1,9}chars\]/y;
 const isBlank = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\f" || c === "\v";
 
@@ -100,7 +112,7 @@ function labelledValueEnd(text: string, from: number, label: string): number {
   const n = text.length;
   const stops = (i: number): boolean => {
     const c = text[i];
-    return c === "\r" || c === "\n" || c === '"' || (c === "\\" && text[i + 1] === '"') ||
+    return c === "\r" || c === "\n" || (c === '"' && closesString(text, i + 1)) || (c === "\\" && text[i + 1] === '"' && closesString(text, i + 2)) ||
       (query && (c === "&" || c === "#")) || (jsonKey && (c === "," || c === "}" || c === "]"));
   };
   let i = from;

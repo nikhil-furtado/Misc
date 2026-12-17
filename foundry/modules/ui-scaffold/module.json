@@ -91,7 +91,7 @@
       "id": "INV-ui-scaffold-7",
       "class": "defect",
       "severity": "ux",
-      "rule": "announce() clears the live region before setting the message after a short delay, so the same message twice is read twice.",
+      "rule": "announce() clears the live region and sets the message exactly ANNOUNCE_DELAY_MS (100 ms) later, never in the same tick, so the same message twice is read twice.",
       "test": "test/live.test.tsx::[INV-ui-scaffold-7] announce clears the region then sets the message, so a repeated message is read again",
       "probe": {
         "file": "src/live.tsx",
@@ -103,8 +103,13 @@
       "id": "INV-ui-scaffold-8",
       "class": "defect",
       "severity": "ux",
-      "rule": "useReturnFocus returns focus to the element focused before opening, survives re-renders while open and falls back through the list (then the page heading) when that element is gone.",
-      "test": "test/focus.test.tsx::[INV-ui-scaffold-8] useReturnFocus returns focus to the trigger, survives re-renders and uses the fallback list"
+      "rule": "useReturnFocus returns focus to the element focused before opening, read during the render in which open turns true so an autoFocus field or a child's layout-effect focus is never taken for the trigger; it survives re-renders while open and falls back through the list (then the page heading) when that element is gone.",
+      "test": "test/focus.test.tsx::[INV-ui-scaffold-8] useReturnFocus returns focus to the trigger when the opened panel focuses itself on commit (autoFocus or a child layout effect)",
+      "probe": {
+        "file": "src/focus-hooks.tsx",
+        "find": "if (open && !wasOpen.current) opening.current = focusedElement();",
+        "replace": ""
+      }
     },
     {
       "id": "INV-ui-scaffold-9",
@@ -131,33 +136,38 @@
       "id": "INV-ui-scaffold-12",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The rule pack fails a raw hex, a colour function, a palette class or an emoji outside the token files.",
+      "rule": "The rule pack fails a raw hex, a colour function, a named colour, a palette class (white and black included) or an emoji (bare dingbat pictographs included) outside the token files, and never a fragment link or an id selector.",
       "test": "test/rules.test.ts::[INV-ui-scaffold-12] no-raw-colour and no-emoji catch hex, colour functions, palette classes and emoji outside token files",
       "probe": {
         "file": "rule-packs/ui.rules.mjs",
-        "find": "HEX.exec(l) ?? ",
-        "replace": ""
+        "find": "l.matchAll(HEX)",
+        "replace": "[]"
       }
     },
     {
       "id": "INV-ui-scaffold-13",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Pages import primitives from the barrel only; files inside the primitives directory may import each other.",
-      "test": "test/rules.test.ts::[INV-ui-scaffold-13] barrel-imports: pages import primitives from the barrel only; the primitives directory may import itself"
+      "rule": "Code outside the primitives directory imports primitives from the barrel only: alias, relative, src-rooted, require() and dynamic specifiers are resolved against the file and every import on a line is read; files inside the primitives directory may import each other.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-13] barrel-imports resolves relative, src-rooted and require() specifiers and reads every import on a line",
+      "probe": {
+        "file": "rule-packs/ui.rules.mjs",
+        "find": "else if (spec === \".\" || spec === \"..\" || spec.startsWith(\"./\") || spec.startsWith(\"../\")) resolved = ",
+        "replace": "else if (false) resolved = "
+      }
     },
     {
       "id": "INV-ui-scaffold-14",
       "class": "defect",
       "severity": "ux",
-      "rule": "Requirement ids and banned vocabulary fail in user-facing strings and JSX text, never in comments or identifiers.",
+      "rule": "Requirement ids and banned vocabulary fail in user-facing strings and JSX text, never in comments or identifiers, on the line where they stand (an open quote such as an apostrophe in JSX text does not shift later lines); test files and specimens are skipped by default.",
       "test": "test/rules.test.ts::[INV-ui-scaffold-14] requirement ids and banned words fail in strings and JSX text, never in comments or identifiers"
     },
     {
       "id": "INV-ui-scaffold-15",
       "class": "defect",
       "severity": "ux",
-      "rule": "A status component given only a tone fails; it needs a label, an icon or children, so status is never colour alone.",
+      "rule": "A status component given only a tone fails, self-closing or with an empty body, whatever its attributes hold (braces and quoted > included); it needs a label, an icon or children, and a spread may carry them, so status is never colour alone.",
       "test": "test/rules.test.ts::[INV-ui-scaffold-15] status-needs-label: a status component with only a tone fails; a label, an icon or children pass"
     },
     {
@@ -171,7 +181,7 @@
       "id": "INV-ui-scaffold-17",
       "class": "defect",
       "severity": "correctness",
-      "rule": "An escape hatch names a real rule, gives a reason of at least eight characters and must suppress something, or it is itself a violation.",
+      "rule": "An escape hatch lives in a comment, names a real rule, gives a reason of at least eight characters and must suppress something unless its rule is switched off, or it is itself a violation.",
       "test": "test/rules.test.ts::[INV-ui-scaffold-17] an escape hatch needs a reason of eight characters, names a real rule and must suppress something"
     },
     {
@@ -192,8 +202,13 @@
       "id": "INV-ui-scaffold-20",
       "class": "defect",
       "severity": "correctness",
-      "rule": "createCn refuses a name that is both a text size and a colour, and a name that is not a class suffix, instead of merging wrongly.",
-      "test": "test/cn.test.ts::[INV-ui-scaffold-20] createCn refuses a name that is both a size and a colour, and a name that is not a class suffix"
+      "rule": "createCn refuses a name that is both a text size and a colour, a name that is not a class suffix, and a colour named like another utility (t-shirt sizes, base, numbers, keywords), which registering it would take over, instead of merging wrongly.",
+      "test": "test/cn.test.ts::[INV-ui-scaffold-20] createCn refuses a colour named like another utility, which registering it would take over",
+      "probe": {
+        "file": "src/cn.ts",
+        "find": "theme: { ...theme, color: colors }",
+        "replace": "theme: { ...theme }"
+      }
     },
     {
       "id": "INV-ui-scaffold-21",

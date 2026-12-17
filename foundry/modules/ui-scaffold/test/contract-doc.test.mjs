@@ -51,3 +51,11 @@ test("the parser fails a line without enforcement, with a missing path, or with 
   assert.deepEqual(ruleLineProblems("- **U96** Rule. Enforced by: rule-packs/ui.rules.mjs#no-such-rule"), ["U96: the pack has no rule no-such-rule"]);
   assert.deepEqual(ruleLineProblems("- **U95** Rule. Enforced by: manual (review)"), []);
 });
+
+test("[INV-ui-scaffold-13] the editor snippet's deep-import pattern catches the alias, relative and src-rooted forms, never the barrel", () => {
+  const source = /no-restricted-imports[^\n]*regex: "([^"]+)"/.exec(DOC)?.[1];
+  assert.ok(source, "the ESLint snippet names a regex pattern");
+  const re = new RegExp(source);
+  for (const deep of ["@/components/ui/button", "../components/ui/button", "../../components/ui/dialog", "src/components/ui/card"]) assert.ok(re.test(deep), deep);
+  for (const ok of ["@/components/ui", "../components/ui", "../components/ui/index", "../components/ui-kit/x", "./button"]) assert.ok(!re.test(ok), ok);
+});

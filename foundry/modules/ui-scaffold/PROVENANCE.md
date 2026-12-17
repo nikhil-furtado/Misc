@@ -40,6 +40,7 @@ Excluded from copy-in (`files.exclude`); never copied into apps.
 | Source test | Status | New test title or reason |
 |---|---|---|
 | picasso `tests/unit/architecture.test.ts` "6. ui primitives carry no domain knowledge" | changed | "[INV-ui-scaffold-13] barrel-imports: pages import primitives from the barrel only; the primitives directory may import itself" (the layer rule became a configurable rule-pack rule with a passing and a failing fixture) |
+| picasso `tests/unit/architecture.test.ts` "6. ui primitives carry no domain knowledge" (relative and require shapes) | changed | "[INV-ui-scaffold-13] barrel-imports resolves relative, src-rooted and require() specifiers and reads every import on a line" (added in verify round 1: the alias form alone let the common relative bypass through) |
 | picasso `tests/unit/architecture.test.ts` "never shows a reader a requirement id" | changed | "[INV-ui-scaffold-14] requirement ids and banned words fail in strings and JSX text, never in comments or identifiers" (the id patterns are an option; comments are exempt by the lexer) |
 | picasso `tests/unit/architecture.test.ts` "keeps the retired vocabulary out of anything a person reads" | merged | into "[INV-ui-scaffold-14] requirement ids and banned words fail in strings and JSX text, never in comments or identifiers" (the word list is the app's `bannedText` option) |
 | picasso `tests/unit/architecture.test.ts` "names a replacement for every word it retires" | changed | `bannedText` entries take `{ text, say }` and the message names the replacement; covered in test/rules.test.ts |
@@ -59,4 +60,10 @@ Excluded from copy-in (`files.exclude`); never copied into apps.
 - No real-browser pass here (no browser installed); jsdom plus axe without colour contrast, as the brief scopes it.
 - `useRescueFocus` is new as a hook: the source returned focus by hand in one handler; the hook watches removals.
 - The rule pack lives in `rule-packs/` (as the brief names it), which the size check does not count: src plus css is
-  559 lines, 854 with the rule pack, both under the 1500 budget.
+  612 lines, 999 with the rule pack, both under the 1500 budget.
+- Verify round 1: under tailwind-merge 3.7.3 an unregistered name already reads as a colour, so registering an
+  accepted colour changes no merge; it is kept as a defence against a narrower default. What the registration can
+  change is a name another utility owns (text-lg, border-2), and createCn now refuses those, by comparing merges with
+  and without the registration; the refusal test therefore fails if the registration is removed.
+- Verify round 1: the ESLint snippet's `no-restricted-imports` pattern does not see `require()` or dynamic `import()`;
+  the rule pack covers both, and the document says so.

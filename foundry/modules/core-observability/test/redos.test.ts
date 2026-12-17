@@ -68,7 +68,7 @@ describe("the ReDoS guard", () => {
           for (const size of SIZES) {
             for (const input of hostile(seed, filler, size)) {
               // A detector that scans its value in code is timed through the text pass, value scan and veto included.
-              const run = "valueEnd" in d && d.valueEnd
+              const run = "valueEnd" in d
                 ? () => redactStringInto(input, { detectors: [d], learned: false, personal: false }, { n: 0 })
                 : () => { d.pattern.lastIndex = 0; input.replace(d.pattern, ""); };
               const ms = timed(run);
@@ -118,6 +118,7 @@ describe("the ReDoS guard", () => {
       ["name=value pairs without a credential", "a=".repeat(N / 2)],
       ["a credential label, then many one-letter words", `password: ${"a ".repeat(N / 2)}`],
       ["a credential label, then words as long as a name", `password: ${`${"x".repeat(127)} `.repeat(N / 128)}`],
+      ["an unquoted value of quotes that never close a string", `password: ${"a\" ".repeat(N / 3)}`],
       ["credential labels each opening a quote", "\"password\":\"".repeat(N / 12)],
       ["an unterminated quoted value of backslashes", `password="${"\\".repeat(N)}`],
       ["an escaped JSON key, then escaped quotes and backslashes", `{\\"password\\":\\"${"\\\\\\\"".repeat(N / 4)}`],

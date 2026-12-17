@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge, twMerge } from "tailwind-merge";
 import { ALIASES, TOKEN_ROLES, TYPE_STEPS } from "../../design-tokens-contract/src";
 import { CONTRACT_SCALE, VOICE_CONFLICTS, cn, createCn, textSizesFromScale } from "../src/index";
 
@@ -59,6 +59,20 @@ describe("cn", () => {
     expect(() => createCn({ textSizes: ["body"], colors: ["body"] })).toThrow(/both a text size and a colour/);
     expect(() => createCn({ textSizes: ["Body Text"] })).toThrow(TypeError);
     expect(() => createCn({ colors: [""] })).toThrow(TypeError);
+  });
+
+  it("[INV-ui-scaffold-20] createCn refuses a colour named like another utility, which registering it would take over", () => {
+    // What the refusal prevents: a registered colour "lg" makes text-lg a colour, so the size is dropped beside a colour.
+    expect(extendTailwindMerge({ extend: { theme: { color: ["lg"] } } })("text-lg text-ink")).toBe("text-ink");
+    for (const name of ["lg", "2xl", "base", "2", "none", "cover", "inset", "dashed"]) {
+      expect(() => createCn({ colors: ["ink", name] }), name).toThrow(/already means another utility/);
+    }
+    expect(() => createCn({ colors: ["lg"] })).toThrow(/text-lg/);
+    expect(() => createCn({ shadows: ["overlay"], colors: ["overlay"] })).toThrow(/shadow-overlay/);
+    // Every contract colour is accepted, and reads as a colour under every colour prefix.
+    for (const p of ["text", "bg", "border", "ring", "outline", "fill", "stroke", "decoration", "shadow", "divide"]) {
+      for (const c of CONTRACT_SCALE.colors) expect(cn(`${p}-${c} ${p}-ink-1`)).toBe(`${p}-ink-1`);
+    }
   });
 
   it("voices replace the size, family and weight before them; extra groups and conflicts are honoured", () => {

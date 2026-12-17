@@ -69,15 +69,15 @@
       "test": "test/redact.test.ts::[INV-core-observability-3] is idempotent across detectors and across passes: a second pass changes nothing and counts nothing",
       "probe": {
         "file": "src/text.ts",
-        "find": "if (secret.length === 0 || secret.includes(PLACEHOLDER_PREFIX)) return match;",
-        "replace": "if (secret.length === 0) return match;"
+        "find": "  if (value.includes(PLACEHOLDER_PREFIX)) return redactAround(value, count);\n",
+        "replace": ""
       }
     },
     {
       "id": "INV-core-observability-4",
       "class": "defect",
       "severity": "security",
-      "rule": "A value under a credential field name (api_key, accessToken, password, session_id, and concatenated or abbreviated spellings: sessionid, PGPASSWORD, clientsecret, csrftoken, connect.sid, DB_PASS, privKey) is replaced whole, and so is everything beneath it; ordinary *_key and *_id data fields are not.",
+      "rule": "A value under a credential field name (api_key, accessToken, password, session_id, and concatenated, camel-split, run-together or abbreviated spellings: sessionid, PGPASSWORD, clientsecret, csrftoken, connect.sid, DB_PASS, privKey, passPhrase, PassWord, sessId, authkey, masterkey, encryptionkey) is replaced whole, and so is everything beneath it; ordinary *_key and *_id data fields are not.",
       "test": "test/walk.test.ts::[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable",
       "probe": {
         "file": "src/walk.ts",
@@ -93,7 +93,7 @@
       "test": "test/walk.test.ts::[INV-core-observability-5] an Error's message, stack, own properties and its whole cause chain are walked, AggregateError members too",
       "probe": {
         "file": "src/walk.ts",
-        "find": "if (e.cause !== undefined) out[\"cause\"] = e.cause instanceof Error || st.o.errors === \"full\" ? e.cause : typeof e.cause;",
+        "find": "if (e.cause !== undefined) out[\"cause\"] = isErrorLike(e.cause) || st.o.errors === \"full\" ? e.cause : typeof e.cause;",
         "replace": ""
       }
     },
@@ -199,7 +199,7 @@
       "id": "INV-core-observability-15",
       "class": "defect",
       "severity": "security",
-      "rule": "Bearer, Basic/Key/Token/Digest schemes, credential query parameters, URL passwords, Cookie/Set-Cookie values and labelled credentials (including compound and prefixed labels such as DB_PASSWORD=, AWS_SECRET_ACCESS_KEY=, \"dbPassword\":) lose their value and keep their label; prose after Basic or Key, and data labels such as gate_key=, are left alone.",
+      "rule": "Bearer, Basic/Key/Token/Digest schemes, credential query parameters, URL passwords (an empty user name included: redis://:password@host), Cookie/Set-Cookie and Authorization values of any length, private key blocks (JSON-escaped ones included) and labelled credentials lose their value and keep their label; a value only partly replaced by an earlier pass loses the rest too; prose after Basic or Key, and data labels such as gate_key=, are left alone.",
       "test": "test/redact.test.ts::[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label",
       "probe": {
         "file": "src/detectors.ts",
@@ -227,6 +227,18 @@
       "severity": "correctness",
       "rule": "Edge runtimes have no process stdout: a logger there needs an explicit sink, and the server entry (AsyncLocalStorage context, process handlers) is Node only.",
       "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-observability-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A labelled credential in text is judged by its whole name (any suffix or length up to 128: JWT_SECRET_OLD=, DB_PASSWORD_2=, PASSWORD_HASH=, password1=) and loses its whole value: a quoted value up to its matching unescaped quote (an escaped JSON key in a JSON string included), an unquoted value with every word of its line up to the next name= pair.",
+      "test": "test/redact.test.ts::[INV-core-observability-19] labelled credentials in text: a suffixed or long name, a quoted value with spaces or punctuation, an escaped JSON key, several words",
+      "probe": {
+        "file": "src/detectors.ts",
+        "find": "  if (query || jsonKey) return i;\n  let end = i;",
+        "replace": "  return i;\n  let end = i;"
+      }
     }
   ],
   "verify": {
