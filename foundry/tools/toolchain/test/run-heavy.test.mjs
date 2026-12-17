@@ -85,6 +85,59 @@ test("[INV-toolchain-root-12] a job started inside a governed job runs at once i
   await Promise.all(others);
 });
 
+/** A script that starts `count` nested run-heavy jobs at once (each logging S/E lines) and waits for all of them. */
+function nestedScript(dir, count, flags = "") {
+  const log = join(dir, "events.log");
+  writeFileSync(log, "");
+  const job = `echo "S n 1 $(date +%s%N)" >> ${log}; sleep 0.3; echo "E n 1 $(date +%s%N)" >> ${log}`;
+  const script = join(dir, "nest.sh");
+  writeFileSync(script, `for i in $(seq ${count}); do ${RUN_HEAVY} ${flags} --wait 30 bash -c '${job}' 2>/dev/null & done; wait\n`);
+  return { log, script };
+}
+
+test("[INV-toolchain-root-24] six concurrent jobs nested in a governed job never run more than the parent's weight at once", async (t) => {
+  const dir = scratch(t);
+  const env = cleanEnv({ FOUNDRY_HEAVY_DIR: dir });
+  for (const weight of [1, 2]) {
+    const { log, script } = nestedScript(dir, 6);
+    const outer = await runAsync(RUN_HEAVY, ["--slots", String(weight), "--wait", "30", "bash", script], { env });
+    assert.equal(outer.status, 0, outer.out);
+    const peak = peaks(log);
+    assert.equal(peak.starts, 6, "every nested job ran");
+    assert.equal(peak.jobs, weight, `nested jobs share the parent's ${weight} slot(s), and use them: ${JSON.stringify(peak)}`);
+  }
+  // A parent that is a node process (node does not pass its inherited descriptors on) still governs its children.
+  const { log, script } = nestedScript(dir, 4);
+  const viaNode = `require("node:child_process").spawnSync("bash", [${JSON.stringify(script)}], { stdio: "inherit" })`;
+  assert.equal((await runAsync(RUN_HEAVY, ["node", "-e", viaNode], { env })).status, 0);
+  assert.equal(peaks(log).jobs, 1);
+  const escalate = await runAsync(RUN_HEAVY, ["bash", "-c", `${RUN_HEAVY} --postgres true`], { env });
+  assert.equal(escalate.status, 64, escalate.out);
+  assert.match(escalate.stderr, /needs 2 slot\(s\) but the governed job around it holds 1: start the outer job with --slots 2/);
+});
+
+test("[INV-toolchain-root-25] a nesting marker that does not name a live ancestor holding a slot is ignored and the job queues", async (t) => {
+  const dir = scratch(t);
+  const env = cleanEnv({ FOUNDRY_HEAVY_DIR: dir });
+  const holders = [1, 2, 3].map(() => runAsync(RUN_HEAVY, ["sleep", "60"], { env }));
+  await sleep(700);
+  const status = run(RUN_HEAVY, ["--status"], { env }).stdout;
+  const pids = [...status.matchAll(/busy \(pid (\d+)/g)].map((m) => Number(m[1]));
+  try {
+    assert.equal(pids.length, 3, status);
+    const pool = join(dir, "foundry-heavy");
+    for (const marker of [`${pids[0]}|3|${pool}|1`, `1|3|${pool}|1`, `999999999|3|${pool}|1`, "1", `${process.pid}|3|${pool}|1`]) {
+      const forged = run(RUN_HEAVY, ["--wait", "1", "true"], { env: { ...env, FOUNDRY_HEAVY_HELD: marker } });
+      assert.equal(forged.status, 75, `${marker}: ${forged.out}`);
+    }
+    const legacy = run(RUN_HEAVY, ["--wait", "1", "true"], { env: { ...env, FOUNDRY_HEAVY_ACTIVE: "3" } });
+    assert.equal(legacy.status, 75, "the old marker no longer switches the governor off");
+  } finally {
+    for (const pid of pids) process.kill(pid, "SIGKILL");
+    await Promise.all(holders);
+  }
+});
+
 test("[INV-toolchain-root-13] a lock file that is a symlink is refused and the file it points at is left alone", (t) => {
   const dir = scratch(t);
   const victim = join(dir, "victim.txt");
@@ -163,12 +216,16 @@ test("Chrome, Postgres and --slots take the number of slots the brief says", (t)
   const dir = scratch(t);
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "postgres", "initdb", "pg_ctl", "with-pg.mjs", "plain-tool"]) {
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "playwright", "postgres", "initdb", "pg_ctl", "with-pg.mjs", "plain-tool"]) {
     writeFileSync(join(bin, name), '#!/bin/sh\necho "$FOUNDRY_HEAVY_ACTIVE"\n', { mode: 0o755 });
   }
+  writeFileSync(join(bin, "with-pg-node.mjs"), "console.log(process.env.FOUNDRY_HEAVY_ACTIVE);\n");
   const env = cleanEnv({ FOUNDRY_HEAVY_DIR: dir, PATH: `${bin}:${process.env.PATH}` });
   const weight = (...args) => run(RUN_HEAVY, args, { env }).stdout.trim();
-  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "postgres", "initdb", "pg_ctl", "with-pg.mjs"]) assert.equal(weight(name), "2", name);
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "playwright", "postgres", "initdb", "pg_ctl", "with-pg.mjs"]) assert.equal(weight(name), "2", name);
+  assert.equal(weight("env", "X=1", "google-chrome"), "2", "the program after env and its assignments decides");
+  assert.equal(weight("node", "--no-warnings", join(bin, "with-pg-node.mjs")), "2", "the script node runs decides");
+  assert.equal(weight("env", "X=1", "plain-tool"), "1");
   assert.equal(weight("plain-tool"), "1");
   assert.equal(weight("--chrome", "plain-tool"), "2");
   assert.equal(weight("--postgres", "plain-tool"), "2");
@@ -188,7 +245,8 @@ test("a bad option is a usage error (64) that starts nothing", (t) => {
 test("the default lock files live in /tmp under the names the spec gives", () => {
   const source = readFileSync(RUN_HEAVY, "utf8");
   assert.match(source, /LOCK_DIR="\$\{FOUNDRY_HEAVY_DIR:-\/tmp\}"/);
-  assert.match(source, /foundry-heavy\.\$i\.lock/);
+  assert.match(source, /POOL="\$LOCK_DIR\/foundry-heavy"/);
+  assert.match(source, /f="\$POOL\.\$i\.lock"/);
   assert.match(source, /SLOT_COUNT=3/);
   assert.ok(existsSync(RUN_HEAVY));
 });

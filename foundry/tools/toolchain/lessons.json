@@ -1,5 +1,5 @@
 {
-  "$comment": "Defect lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2): each names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file. test/probes.test.mjs runs every probe on a scratch copy of the tree. Design lessons (L1074, L1082, L1105 as rules of use) are in AGENT.md. INV-16 and INV-17 are about root files outside this folder, which a probe file path cannot name: test/probes.test.mjs holds their probes.",
+  "$comment": "Defect lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2): each names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file. test/probes.test.mjs runs every probe on a scratch copy of the tree. Design lessons (L1074, L1082, L1105 as rules of use) are in AGENT.md. INV-16 (two probes) and INV-17 are about root files outside this folder, which a probe file path cannot name: test/probes.test.mjs holds their probes.",
   "lessons": [
     {
       "id": "INV-toolchain-root-1",
@@ -93,9 +93,9 @@
       "id": "INV-toolchain-root-12",
       "class": "defect",
       "severity": "correctness",
-      "rule": "A job started inside a governed job runs at once, so a script that calls run-heavy while already holding its slots cannot queue behind itself.",
+      "rule": "A job started inside a governed job does not queue for new slots behind its own parent: it runs inside the slots the parent holds, so nesting cannot deadlock.",
       "test": "test/run-heavy.test.mjs::[INV-toolchain-root-12] a job started inside a governed job runs at once instead of queueing behind its own parent",
-      "probe": {"file": "run-heavy", "find": "[[ -n ${FOUNDRY_HEAVY_ACTIVE:-} ]] && exec \"$@\"", "replace": "true"}
+      "probe": {"file": "run-heavy", "find": "POOL=\"$p_pool.$p_first\"", "replace": "POOL=\"$POOL\""}
     },
     {
       "id": "INV-toolchain-root-13",
@@ -125,8 +125,8 @@
       "id": "INV-toolchain-root-16",
       "class": "defect",
       "severity": "correctness",
-      "rule": "tsconfig.base.json is strict with noUncheckedIndexedAccess, so an index read that may be undefined fails the type check in every module and app that extends it. (The probe for this one is in test/probes.test.mjs: its file is outside this folder.)",
-      "test": "test/config.test.mjs::[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndexedAccess, and an unchecked index read fails tsc"
+      "rule": "tsconfig.base.json is strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes (check C07 compiles every module with both), so an index read that may be undefined, or an explicit undefined in an optional property, fails the type check in every module and app that extends it. (The probes for this one are in test/probes.test.mjs: its file is outside this folder.)",
+      "test": "test/config.test.mjs::[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes, and an unchecked index read or an explicit undefined in an optional property fails tsc"
     },
     {
       "id": "INV-toolchain-root-17",
@@ -179,6 +179,46 @@
       "severity": "correctness",
       "rule": "The suite runs on every supported database (L1105): db_backend is parametrised over sqlite and postgres, the Postgres leg is skipped with a visible reason and FOUNDRY_REQUIRE_PG=1 makes the skip a failure; where it must really run both, the environment sets that variable.",
       "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-toolchain-root-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Jobs nested inside a governed job share the parent's slots: however many are started at once, they never run more than the parent's weight together, and a nested job that asks for more slots than the parent holds is refused (64) instead of oversubscribing the host.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-24] six concurrent jobs nested in a governed job never run more than the parent's weight at once",
+      "probe": {"file": "run-heavy", "find": "capacity=$p_weight", "replace": "capacity=$SLOT_COUNT"}
+    },
+    {
+      "id": "INV-toolchain-root-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "FOUNDRY_HEAVY_HELD counts only when the pid it names is an ancestor of the job and holds a locked slot: a value set in a shell, inherited by a process outside the job, or left over after the job ended does not switch the governor off.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-25] a nesting marker that does not name a live ancestor holding a slot is ignored and the job queues",
+      "probe": {"file": "run-heavy", "find": "is_ancestor \"$p_pid\" && holds_open", "replace": "holds_open"}
+    },
+    {
+      "id": "INV-toolchain-root-26",
+      "class": "defect",
+      "severity": "security",
+      "rule": "DATABASE_URL and every *_DATABASE_URL in the outer environment are removed before any test module is imported, so a shell that points at a development database cannot reach it through the variable the Python modules read (L1083); foundry_force_env may set one again inside the run folder.",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-26] DATABASE_URL and every *_DATABASE_URL from the outer environment are gone before any test module is imported",
+      "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "for key in [k for k in environ if is_database_url_name(k)]:", "replace": "for key in []:"}
+    },
+    {
+      "id": "INV-toolchain-root-27",
+      "class": "defect",
+      "severity": "security",
+      "rule": "db_backend refuses a FOUNDRY_PG_URL (or PGHOST, PGHOSTADDR, hostaddr, service) that does not name this machine, before psycopg connects: libpq opens its own sockets, which the network guard never sees, and the fixture creates and drops schemas with full rights. Only a reasoned FOUNDRY_PG_ALLOW_REMOTE lifts it.",
+      "test": "py/tests/test_dualdb.py::[INV-toolchain-root-27] a FOUNDRY_PG_URL that is not on this machine is refused before any connection is opened",
+      "probe": {"file": "py/foundry_dualdb.py", "find": "if not_local is not None:", "replace": "if False:"}
+    },
+    {
+      "id": "INV-toolchain-root-28",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The network guard is armed during collection too: a test module or conftest that reaches the network when it is imported fails its collect report, naming the collection phase, and the run summary lists it (L1082).",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-28] a network call made while a test module is imported fails the run and names the collection phase",
+      "probe": {"file": "py/foundry_netguard/plugin.py", "find": "report.outcome = \"failed\"", "replace": "pass"}
     }
   ]
 }

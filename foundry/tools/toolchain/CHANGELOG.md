@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1
+
+- [fix] `run-heavy`: jobs nested in a governed job share the parent's slots and take turns (a pool the size of the parent's weight), instead of all running at once; a nested job that needs more slots than its parent is refused (64). The nesting marker `FOUNDRY_HEAVY_HELD` counts only for a live ancestor that holds a locked slot. Playwright and programs behind `env`, `npx` and `node` get the right weight; a lock path that is not a regular file is refused.
+- [fix] `tsconfig.base.json` adds `exactOptionalPropertyTypes`, which check C07 applies to every module.
+- [fix] The test sandbox removes `DATABASE_URL` and every `*_DATABASE_URL`; `db_backend` refuses a Postgres target that is not this machine before connecting.
+- [fix] The network guard is armed during collection; exemptions name a file by its path from the rootdir; proxy variables set while armed are dropped on disarm; only `localhost` and names mapped to loopback in `/etc/hosts` count as this machine.
+- [fix] Host checks moved out of the test suite into `inventory.mjs`; the inventory says Chrome is absent here.
+- [fix] `check-pins`: a lock without a packages map, or without an entry for a direct dependency, is drift; the `npm ls` classification is unit-tested.
+- [fix] Caches go to the root `node_modules/.cache` and pytest writes no bytecode, so a test run leaves the copy set clean; the Math.random lint rule covers aliases, computed keys and `globalThis["Math"]`.
+
 ## 0.1.0
 
 - [feat] Root toolchain: `package.json` with exact pins mirrored from `pins.json`, `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, Bundler resolution), `vitest.config.ts`, typed flat `eslint.config.mjs`, `pyproject.toml`, root `conftest.py`, `.gitignore`, `.nvmrc`, `.editorconfig`.

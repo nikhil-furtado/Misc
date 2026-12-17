@@ -14,11 +14,14 @@ async function lint(name) {
 }
 
 test("[INV-toolchain-root-14] Math.random is a lint error however it is spelled", async () => {
-  const messages = await lint("random.ts");
-  assert.ok(messages.every((m) => m.severity === 2 && !m.fatal), JSON.stringify(messages));
-  assert.deepEqual([...new Set(messages.map((m) => m.rule))].sort(), ["no-restricted-properties", "no-restricted-syntax"]);
+  const all = await lint("random.ts");
+  assert.ok(all.every((m) => m.severity === 2 && !m.fatal), JSON.stringify(all));
+  // unbound-method also reports the destructured method in a .ts file; the restriction must not depend on it (.mjs has no types)
+  assert.deepEqual(all.filter((m) => m.rule !== "@typescript-eslint/unbound-method").map((m) => m.rule).filter((r, i, a) => a.indexOf(r) === i).sort(), ["no-restricted-properties", "no-restricted-syntax"]);
+  const messages = all.filter((m) => m.rule !== "@typescript-eslint/unbound-method");
   const lines = new Set(messages.map((m) => m.line));
-  for (const line of [1, 2, 3, 4, 5]) assert.ok(lines.has(line), `line ${line} (${["direct", "computed", "aliased", "through globalThis", "destructured"][line - 1]}) was not flagged: ${JSON.stringify(messages)}`);
+  const spellings = { 1: "direct", 2: "computed", 3: "aliased", 4: "through globalThis", 5: "destructured", 7: "Math under another name", 9: "computed globalThis", 11: "computed key", 12: "destructured from globalThis.Math", 15: "Math assigned later" };
+  for (const [line, spelling] of Object.entries(spellings)) assert.ok(lines.has(Number(line)), `line ${line} (${spelling}) was not flagged: ${JSON.stringify(messages)}`);
   assert.ok(messages.every((m) => /node:crypto/.test(m.text)), "the message says what to use instead");
 });
 

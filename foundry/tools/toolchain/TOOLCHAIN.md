@@ -1,9 +1,10 @@
 # Foundry toolchain
 
 What the build host really has, which tools Foundry pins, the rules for package managers and script names, and the
-heavy-job governor. Versions below were read on the build host; a test (`test/inventory.test.mjs`) re-checks that
-every row still says what the machine says. Versions of packages that Foundry installs are in `pins.json` and nowhere
-else: this file never decides one.
+heavy-job governor. Versions below were read on the build host. `node tools/toolchain/inventory.mjs` re-checks every
+row against the machine it runs on and prints each row that changed (exit 1); it is a host check the integrator runs
+when a build host changes, not part of the unit's test suite, so the suite passes or fails on the code alone. Versions
+of packages that Foundry installs are in `pins.json` and nowhere else: this file never decides one.
 
 ## Inventory
 
@@ -18,13 +19,13 @@ else: this file never decides one.
 | pytest | present | 9.1 (9.1.1) | system copy; the pin is newer, see "Pinned or installed" |
 | ruff | present | 0.16 (0.16.9) | standalone binary; the pin is newer |
 | uv | present | 0.11 (0.11.32) | optional, for building the pinned venv quickly |
-| Postgres 16 binaries | present | 16 (16.15) | `/usr/lib/postgresql/16/bin`; `initdb` refuses root, use `tools/pg-sandbox` |
+| Postgres 16 binaries | present | 16 (16.15) | `/usr/lib/postgresql/16/bin`; `initdb` refuses root: `tools/pg-sandbox` once it lands, until then `runuser -u postgres` (recipe under "Python test harness") |
 | redis-server | present | 7 (7.0.15) | only as a rate-limit store option, never a requirement |
-| Google Chrome | present | 158 (Chrome for Testing 158.0.8127.88) | `/usr/bin/google-chrome`; use it as `FOUNDRY_CHROME`, browser jobs take two slots |
-| Xvfb | present | n/a | virtual display for headed Chrome |
+| Google Chrome | absent | none: `/usr/bin/google-chrome` is not installed in this container (an earlier host had Chrome for Testing 158) | browser jobs cannot run here, so a unit that needs one is at most `verified-partial`; where a Chrome exists, point `FOUNDRY_CHROME` at it (browser jobs take two slots) |
+| Xvfb | present | n/a | virtual display for a headed browser, once one is installed |
 | flock | present | 2 (util-linux 2.39.3) | what `run-heavy` is built on |
 | git | present | 2 (2.43.0) | read-only for builders; the integrator commits |
-| Playwright browsers | absent | none for the pin: `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` holds chromium revision 1243 (Playwright 1.63), the pinned `@playwright/test` needs revision 1259 | the revision folder `chromium-1259` is not there and is not downloaded by the build; drive the system Chrome (`channel: "chrome"` or `FOUNDRY_CHROME`) |
+| Playwright browsers | absent | none for the pin: `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` holds chromium revision 1243 (Playwright 1.63), the pinned `@playwright/test` needs revision 1259 | the revision folder `chromium-1259` is not there and is not downloaded by the build; where a system Chrome exists, drive it (`channel: "chrome"` or `FOUNDRY_CHROME`) |
 | Flutter | absent | none | no Dart tokens are compiled here; golden strings only (`verified-offline`) |
 | Dart | absent | none | as above |
 | Docker daemon | absent | CLI only, no socket | the `docker` CLI exists but `/var/run/docker.sock` does not; no template defaults to `docker compose`; the dev database is PGlite and production proof is real Postgres 16 through `tools/pg-sandbox` |
@@ -134,17 +135,26 @@ tools/toolchain/run-heavy --chrome node tools/catalog/axe-tour.mjs
 tools/toolchain/run-heavy --status
 ```
 
-* One slot by default; two for `--chrome`, `--postgres`, or a command named like a Chrome or Postgres binary;
+* One slot by default; two for `--chrome`, `--postgres`, or a program named like Chrome, Playwright or a Postgres
+  binary (looked up past `env`, `npx` and `node`, so `npx playwright test` and `node .../with-pg.mjs` count);
   `--slots N` sets it (1 to 3).
 * A job collects all its slots while holding a queue lock (`foundry-heavy.gate.lock`), so two two-slot jobs can never
   each hold one slot and wait for the other.
 * The command is `exec`'d and inherits the slot file descriptors: the slot is free when the command and anything it
   left running have exited, and a killed job frees its slot at once. A background process a job forgets to stop keeps
   the slot busy, which is the point: `--status` shows who.
-* A job started inside a governed job runs immediately (`FOUNDRY_HEAVY_ACTIVE`), so nesting cannot deadlock.
+* A job started inside a governed job does not queue for new slots, so nesting cannot deadlock, and it cannot multiply
+  the budget either: the parent exports `FOUNDRY_HEAVY_HELD` (its pid, weight and slots), and nested jobs take turns
+  in a pool of the parent's own size (`foundry-heavy.<slot>.<n>.lock`). Six nested jobs under a one-slot parent run
+  one at a time. A nested job that asks for more slots than its parent holds is refused (64) with the fix: start the
+  outer job with that weight (`run-heavy --postgres node bin/foundry.mjs verify <id>` when verify starts Postgres).
+  The marker counts only when the pid it names is an ancestor that holds a locked slot; a value set in a shell or
+  left over from an ended job is ignored. `FOUNDRY_HEAVY_ACTIVE` is only informational (the slots the command holds).
 * `--wait SECONDS` (default 1800) gives up with exit 75. Exit 64 is a usage error. Otherwise the exit status is the
   command's.
-* `FOUNDRY_HEAVY_DIR` moves the lock files (the tests do). A lock file that is a symlink is refused.
+* `FOUNDRY_HEAVY_DIR` moves the lock files (the tests do). A lock file that is a symlink or not a regular file is
+  refused (checked before the open, so on a shared host with `fs.protected_symlinks=0` a race remains: the governor
+  is fairness, not a security boundary).
 * `node_modules/.bin` of the Foundry root is put first on `PATH`, so `run-heavy tsc` is the pinned compiler.
 
 ## Python test harness
@@ -161,17 +171,33 @@ tools/toolchain/run-heavy --status
 * **Network guard.** Four layers: sockets (connect, datagrams), DNS lookups, HTTP libraries (requests, urllib3, httpx;
   the destination host is checked before a loopback proxy is contacted), and proxy variables removed from the
   environment plus CONNECT tunnels. A refusal raises `RealNetworkBlocked`, is recorded, and fails the test at the end
-  of its phase even if the code swallowed the exception. Only a host and a layer are recorded, never a URL. It does not
-  cover subprocesses or C extensions that open their own sockets (libpq): those stay on loopback in tests.
-  `@pytest.mark.allow_network(reason="...")` and the `netguard_exempt` ini option (`<file> :: <reason>`) exempt a test,
-  and both refuse an empty reason.
+  of its phase even if the code swallowed the exception. Collection is guarded too: a network call made while a test
+  module or a nested conftest is imported fails that collect report and names the collection phase (the conftest
+  files pytest loads before any plugin, at the rootdir and the paths on the command line, are outside it). Only a
+  host and a layer are recorded, never a URL. Names count as this machine only when they are `localhost` or mapped to
+  loopback in `/etc/hosts`. It does not cover subprocesses or C extensions that open their own sockets (libpq): those
+  stay on loopback in tests, which `db_backend` enforces for Postgres.
+  `@pytest.mark.allow_network(reason="...")` and the `netguard_exempt` ini option (`<path from rootdir> :: <reason>`)
+  exempt a test, and both refuse an empty reason.
 * **Forced test environment.** Before any test module is imported, `DB_PATH`, `APP_ENV=test`, `TMPDIR` and
-  `FORCE_TEST_ENV=1` are assigned (never `setdefault`) inside a per-run folder that is removed when the run ends. More
+  `FORCE_TEST_ENV=1` are assigned (never `setdefault`) inside a per-run folder that is removed when the run ends, and
+  `DATABASE_URL` and every `*_DATABASE_URL` from the outer shell are removed. More
   can be forced from `pyproject.toml`: `foundry_force_env = ["IMAGE_QA=off", "MEDIA_DIR={run_dir}/media"]`. Each test
   also gets a fresh `tmp_data_dir` and a `DB_PATH` inside it.
-* **Dual database.** `db_backend` runs a test on SQLite and on Postgres. The Postgres leg needs `FOUNDRY_PG_URL` (set by
-  `tools/pg-sandbox/with-pg.mjs`) and psycopg, and a UTF8 cluster (an `SQL_ASCII` cluster hands text back as bytes, so
-  it is refused). Without them the leg is skipped with a visible reason; `FOUNDRY_REQUIRE_PG=1` makes that a failure.
+* **Dual database.** `db_backend` runs a test on SQLite and on Postgres. The Postgres leg needs `FOUNDRY_PG_URL` and
+  psycopg, and a UTF8 cluster (an `SQL_ASCII` cluster hands text back as bytes, so it is refused). Without them the leg
+  is skipped with a visible reason; `FOUNDRY_REQUIRE_PG=1` makes that a failure. The URL must name this machine
+  (loopback or a unix socket directory, also through `PGHOST`, `PGHOSTADDR` or `hostaddr`; a `service` entry is
+  refused): anything else fails before psycopg connects, unless `FOUNDRY_PG_ALLOW_REMOTE` gives a reason.
+  `tools/pg-sandbox` is a later unit; until it lands, a throwaway cluster is made by hand:
+
+  ```
+  install -d -o postgres /tmp/foundry-pg/<unit>
+  runuser -u postgres -- /usr/lib/postgresql/16/bin/initdb -E UTF8 --locale=C.UTF-8 -D /tmp/foundry-pg/<unit>/data
+  runuser -u postgres -- /usr/lib/postgresql/16/bin/pg_ctl -D /tmp/foundry-pg/<unit>/data -o "-p <free port> -k /tmp/foundry-pg/<unit> -c listen_addresses=''" -w start
+  FOUNDRY_PG_URL="postgresql://postgres@/postgres?host=/tmp/foundry-pg/<unit>&port=<free port>" python3 -m pytest ...
+  runuser -u postgres -- /usr/lib/postgresql/16/bin/pg_ctl -D /tmp/foundry-pg/<unit>/data -m fast stop   # then remove the folder
+  ```
 * **Fakes.** `fake_provider("http")` starts the generic loopback HTTP fake (free port, recorded requests, scripted
   failures); `register_fake(name, factory)` adds provider fakes by name.
 
@@ -181,6 +207,7 @@ tools/toolchain/run-heavy --status
 |---|---|
 | Postgres leg of `db_backend` | exercised against a throwaway Postgres 16.15 cluster while building this unit; in a normal run it is skipped unless `FOUNDRY_PG_URL` is set |
 | httpx layer of the network guard | exercised in a venv from the pins; skipped with a reason on the bare system Python |
-| Playwright with its own browsers | not possible with the pinned version (revision 1259 absent); the system Chrome is the only browser |
+| Playwright with its own browsers | not possible with the pinned version (revision 1259 absent) |
+| Any browser job | not possible in this container: Google Chrome is not installed (browser checks are `verified-partial`) |
 | Flutter and Dart tokens | golden strings only |
 | Docker-based deploys | not testable here; no template depends on them |

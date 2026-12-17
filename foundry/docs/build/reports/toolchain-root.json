@@ -1,32 +1,64 @@
 {
   "unit": "toolchain-root",
   "status": "verified-partial",
-  "verify_command": "cd /home/user/Misc/foundry && npm run typecheck && node tools/toolchain/check-pins.mjs && TZ=Asia/Kolkata node --test \"tools/toolchain/test/*.test.mjs\" && TZ=UTC python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q && ruff check . && npx tsc -p tools/toolchain/spike --noEmit && TZ=UTC npx vitest run --root tools/toolchain/spike",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R npm run typecheck && node tools/toolchain/check-pins.mjs && TZ=Asia/Kolkata $R --slots 2 node --test \"tools/toolchain/test/*.test.mjs\" && TZ=UTC $R --slots 2 node --test \"tools/toolchain/test/*.test.mjs\" && TZ=Asia/Kolkata python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q && TZ=UTC python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q && ruff check . && $R npx tsc -p tools/toolchain/spike --noEmit && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 $R npx vitest run --root tools/toolchain/spike && $R npx eslint .",
   "verify_exit": 0,
-  "summary": "Root toolchain: package.json with exact pins mirrored from pins.json (npm; postcss override), tsconfig.base.json (strict, noUncheckedIndexedAccess, Bundler resolution), vitest.config.ts (JSX, tsconfig paths, seeded shuffle), typed flat eslint.config.mjs (floating and misused promises, Math.random restricted in five spellings), pyproject.toml, root conftest.py (modules/py-* on sys.path, PEP 420 foundry_kit), .gitignore, .nvmrc, .editorconfig; run-heavy (flock governor, three slots, Chrome and Postgres take two, queue lock against two-slot deadlock, --status, --wait, pinned node_modules/.bin first on PATH); check-pins.mjs; the foundry_netguard pytest plugin (four-layer network guard, forced test environment, fakes registry) and the foundry_dualdb db_backend fixture; spike/ (tsc, Vitest and next build) and spike_py/; TOOLCHAIN.md inventory; AGENT.md, PROVENANCE.md, CHANGELOG.md, lessons.json. All four acceptance items demonstrated: acceptance 1 (npm ci in a scratch copy of the root manifest with install scripts, tsc, vitest in shuffled order under TZ=Asia/Kolkata and UTC, next build leaving the spike tsconfig untouched); acceptance 2 (pytest 7 passed, ruff clean); acceptance 3 (six jobs on the real /tmp lock files peaked at 3, and INV-10/11 in isolated lock directories); acceptance 4 (check-pins no drift, npm ls clean apart from two extraneous optional wasm packages of Next). Not verified: the foundry verify gate (tools/gates is not installed in this checkout), pg-sandbox (absent; the Postgres leg was exercised by hand against a throwaway Postgres 16.15 cluster, 72 passed with 0 skipped), the pinned Playwright browser (cached revision does not match the pin), Docker, Flutter.",
-  "files_written": 62,
-  "src_lines": 1436,
-  "tests": "Node: 63 tests, 63 pass (run-heavy 13, lint 6, config 9, spike 7, inventory 6, probes 22) under TZ=Asia/Kolkata; spike Vitest 5 tests in 3 files pass under Asia/Kolkata and UTC with FOUNDRY_TEST_SHUFFLE=7; Python system interpreter 67 passed 5 skipped (httpx and postgres legs), pinned venv 69 passed 3 skipped, real Postgres 16 leg 72 passed 0 skipped, identical under TZ=Asia/Kolkata and UTC; ruff check . clean; tsc strict clean for the root project and the spike.",
-  "invariants": 20,
-  "probes": 20,
-  "gates_available": "Ran: interim acceptance per spec 11.2 (strict tsc --noEmit on the root project and the spike, own tests green under TZ=Asia/Kolkata and TZ=UTC, shuffled Vitest order, mutation probes, check-pins), and the guard scanners (node tools/scanners/bin/guard.mjs --copy-set --build-denylist --require-denylist on tools/toolchain: 0 errors; root config files scanned as a tree: 0 errors). Not available: bin/foundry.mjs verify (FND-E090, tools/gates/verify.mjs is not installed), tools/gates, tools/pg-sandbox.",
+  "summary": "Fix round 1 of toolchain-root: all 5 major findings fixed at the root, each pinned by a test, and the first four also by mutation probes (the fifth, host inventory, is not an invariant); 9 of the 10 minor findings fixed. (1) run-heavy nesting: a governed job exports FOUNDRY_HEAVY_HELD (pid|weight|pool|slots); a nested job counts it only when that pid is its ancestor, has the slot file open and the slot is locked, and then takes slots from a child pool the size of the parent's weight (foundry-heavy.<slot>.<n>.lock) behind a per-parent gate, so siblings take turns inside the parent's budget; a nested job asking for more than the parent holds is refused with exit 64 and the fix (start the outer job with that weight). The verifier's reproduction now peaks at 1 under a --postgres parent (6 jobs) and is refused under a 1-slot parent; works through node parents (which drop inherited descriptors). FOUNDRY_HEAVY_ACTIVE is only informational and no longer switches anything off. (2) tsconfig.base.json adds exactOptionalPropertyTypes; INV-16 asserts it and that an explicit undefined in an optional property fails tsc with TS2375; a second root probe flips the flag. (3) The sandbox removes DATABASE_URL and every *_DATABASE_URL before any test module is imported (foundry_force_env may set one into the run folder); db_backend refuses a FOUNDRY_PG_URL whose host, hostaddr, PGHOST, PGHOSTADDR or service is not loopback or a unix socket directory, before psycopg connects, unless FOUNDRY_PG_ALLOW_REMOTE carries a reason of 12+ characters; AGENT.md gotcha corrected. (4) The network guard is armed around pytest_make_collect_report: an import-time connection fails the collect report naming 'the collection phase of <file>' and the summary lists it. (5) Host-state assertions moved out of the suite into tools/toolchain/inventory.mjs (reports each changed row, exit 1); the suite keeps the document-structure tests and unit-tests the comparison with fake probes; TOOLCHAIN.md now says Google Chrome is absent here and browser jobs are verified-partial. Minors fixed: tools/progress.py added to ruff excludes plus a test comparing the list with tools/*.py; Math.random selectors for aliasing, assignment, computed globalThis['Math'], dynamic keys and destructuring from globalThis.Math; proxy variables set while armed are dropped on disarm; Playwright and programs behind env/npx/node get the right weight; check-pins reports a lock without a packages map or without a direct dependency, and the npm ls classification is injectable and tested; netguard_exempt matches the path from rootdir; caches moved to root node_modules/.cache (Vite/Vitest cacheDir, spike tsBuildInfoFile) and pytest writes no bytecode, so the copy-set scan after the gates is clean; only localhost and /etc/hosts loopback names count as local; the Postgres skip reason and TOOLCHAIN.md give the runuser initdb recipe until pg-sandbox lands. Also: the root vitest.config.ts excludes test/fixtures, because a CLI fixture file made the root `vitest run` fail.",
+  "files_written": 31,
+  "src_lines": 1379,
+  "tests": "Node: 73 tests, 73 pass under TZ=Asia/Kolkata (twice) and TZ=UTC, run through run-heavy --slots 2 (run-heavy 15, lint 6, config 11, spike 6 plus a subtest, inventory 6, probes 28 of which 26 are mutation-probe runs); spike Vitest 5 tests in 3 files pass under Asia/Kolkata and UTC with FOUNDRY_TEST_SHUFFLE=7; root vitest run 5 pass; Python system interpreter: 88 passed, 5 skipped (httpx and postgres legs, reasons printed) under both time zones; pinned venv under /tmp (exact versions from check-pins --pip) with a throwaway Postgres 16 cluster (runuser -u postgres initdb -E UTF8 --locale=C.UTF-8, unix socket under /tmp/foundry-pg, FOUNDRY_REQUIRE_PG=1, run through run-heavy --postgres): 93 passed, 0 skipped under Asia/Kolkata and UTC, no leftover t_ schemas; cluster stopped and venv removed afterwards. ruff (system 0.16.9 and pinned 0.17.7) clean on . and spike_py; tsc strict clean for the root project and the spike; eslint . exit 0; check-pins no drift (2 extraneous notes); inventory.mjs: every row holds on this host.",
+  "invariants": 25,
+  "probes": 26,
+  "gates_available": "Ran: interim acceptance per spec 11.2 (strict tsc --noEmit for the root project and the spike, own tests green under TZ=Asia/Kolkata and TZ=UTC, shuffled Vitest order, all mutation probes, check-pins, ruff, eslint) and the guard scanners: node tools/scanners/bin/guard.mjs tools/toolchain --copy-set after running every gate: 52 files, 0 errors, 0 warnings (the plain tree scan flags only the repository names in PROVENANCE.md, where they belong). Not available: node bin/foundry.mjs verify toolchain-root --strict returns FND-E090 (tools/gates/verify.mjs is not installed); tools/gates, tools/gates-runtime and tools/pg-sandbox are absent. Not run: any browser job (Google Chrome is not installed in this container and was not installed).",
   "deviations": [
     "No monorepo templates or templates/vite-react-ts ship here; policy and a pnpm workspace snippet are in TOOLCHAIN.md",
     "prettier, react-hooks ESLint plugin, Vite React plugin and globals are not pinned, so not used and no PINS-REQUEST filed; NODE_GLOBALS are listed inline",
     "Playwright browsers: /opt/pw-browsers exists but holds the revision of Playwright 1.63, not the pinned 1.66; recorded as absent for the pin",
-    "run-heavy adds a fourth gate lock file, --slots/--chrome/--postgres/--wait/--status, exit codes 64 and 75, FOUNDRY_HEAVY_DIR and a FOUNDRY_HEAVY_PAUSE test hook, and prepends node_modules/.bin to PATH",
     "package.json overrides postcss to the pinned version (Next nests 8.4.31); the root .gitignore anchors /catalog/ because the bootstrap line also hid tools/catalog",
     "INV-16 and INV-17 probes live in test/probes.test.mjs because a lessons.json probe path cannot leave the unit folder; the Math.random and promise rule sets live in tools/toolchain/eslint-rules.mjs so their probes can",
     "ruff and eslint skip the six orchestrator Python scripts in tools/ and tools/workflows/ (not owned by this unit)",
-    "no module.json (kind tool); FOUNDRY_PG_URL and FOUNDRY_REQUIRE_PG names chosen here"
+    "no module.json (kind tool); FOUNDRY_PG_URL and FOUNDRY_REQUIRE_PG names chosen here",
+    "run-heavy adds a fourth gate lock file, --slots/--chrome/--postgres/--wait/--status, exit codes 64 and 75, FOUNDRY_HEAVY_DIR and a FOUNDRY_HEAVY_PAUSE test hook, prepends node_modules/.bin to PATH, and (fix round) per-parent child pools foundry-heavy.<slot>.<n>.lock plus FOUNDRY_HEAVY_HELD for nesting",
+    "A nested run-heavy job that asks for more slots than its parent holds is refused (64) rather than waiting for the difference: waiting can deadlock when every slot is held by parents whose children wait; the outer job must carry the largest weight inside it (e.g. run-heavy --postgres node bin/foundry.mjs verify <id> once verify starts Postgres)",
+    "Host-state checks live in tools/toolchain/inventory.mjs (a new file in the unit), run by the integrator, not in the node test suite",
+    "INV-16 now has two root probes (noUncheckedIndexedAccess and exactOptionalPropertyTypes); test/probes.test.mjs accepts a list per root lesson",
+    "The netguard_exempt ini entries name a file by its path from the rootdir, not its basename (a bare name now matches only a file at the rootdir)",
+    "db_backend adds FOUNDRY_PG_ALLOW_REMOTE (a reason of at least 12 characters) as the deliberate opt-in for a non-local Postgres; a pg_service entry is refused because its host cannot be checked",
+    "vitest.config.ts excludes **/test/fixtures/** so fixture files of other units are not collected as tests"
   ],
   "open_issues": [
-    "npm run lint (eslint .) currently fails on files of other units added after this config was written: tools/cli (units.mjs unused assignment, no-regex-spaces in four tests) and tools/scanners (lib.mjs irregular whitespace, two unused variables in tests). 11 errors in total, none in this unit; those units' owners should fix them or ask for a rule change",
     "foundry verify toolchain-root --strict cannot run: tools/gates/verify.mjs is not installed, so the status is verified-partial at most",
-    "The throwaway Postgres cluster must be created with initdb -E UTF8 --locale=C.UTF-8 (an SQL_ASCII cluster is refused by db_backend with a clear message); pg-sandbox should do that",
-    "The skip message of the Postgres leg names tools/pg-sandbox/with-pg.mjs, which does not exist until that unit is built",
+    "Google Chrome is not installed in this container: TOOLCHAIN.md now says absent; browser jobs anywhere in the build are verified-partial until a Chrome exists (FOUNDRY_CHROME)",
+    "Minor not fully fixed: run-heavy still checks the lock path (symlink, non-regular file) before opening it rather than opening with O_NOFOLLOW, which bash cannot do; the race needs a hostile local user and fs.protected_symlinks=0. Recorded in PROVENANCE deviation 14 and TOOLCHAIN.md",
+    "The network guard cannot cover the conftest files pytest loads before any plugin (the rootdir conftest and those of command-line paths); nested conftests and every test module are covered. Documented in AGENT.md and TOOLCHAIN.md",
+    "When foundry verify (tools/gates) lands and starts Postgres through run-heavy, it must be launched as run-heavy --postgres (or the gate must not nest a heavier job): a weight-1 parent now refuses a two-slot child with exit 64 and says so",
     "httpx and psycopg are not installed system-wide, so the httpx and Postgres legs only run in a venv built from node tools/toolchain/check-pins.mjs --pip; system pytest and ruff are older than the pins",
-    "npm ls reports two extraneous optional wasm packages of Next (@emnapi/runtime, @img/sharp-wasm32); check-pins treats them as notes, not drift"
+    "npm ls reports two extraneous optional wasm packages of Next (@emnapi/runtime, @img/sharp-wasm32); check-pins treats them as notes, not drift",
+    "Source repository rolo is not available in this container; nothing in this fix round needed it"
   ],
-  "pins_requests": []
+  "pins_requests": [],
+  "round": 2,
+  "findings_fixed": {
+    "major": [
+      "run-heavy nested jobs ungoverned (INV-24, INV-25, INV-12 probe updated)",
+      "exactOptionalPropertyTypes missing (INV-16 extended, second root probe)",
+      "DATABASE_URL and remote FOUNDRY_PG_URL reachable from tests (INV-26, INV-27; AGENT.md corrected)",
+      "collection phase unguarded (INV-28)",
+      "suite asserted host state; Chrome row wrong (inventory.mjs, TOOLCHAIN.md corrected)"
+    ],
+    "minor_fixed": [
+      "ruff exclude list (tools/progress.py) with a guard test",
+      "Math.random spellings",
+      "proxy restore exact on disarm",
+      "run-heavy weight past env/npx/node and Playwright",
+      "check-pins empty lock, missing direct dependency, injectable npm ls",
+      "netguard_exempt by rootdir path",
+      "build output left in the unit by the gates",
+      "*.localhost names",
+      "pg-sandbox hint"
+    ],
+    "minor_partial": [
+      "run-heavy symlink check-then-open race (FIFO now refused; O_NOFOLLOW not possible in bash)"
+    ]
+  }
 }

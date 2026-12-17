@@ -14,13 +14,18 @@ const ROOT_FILES = ["package.json", "package-lock.json", "tsconfig.base.json", "
 
 // INV-16 and INV-17 are about files outside tools/toolchain, which a lessons.json probe path (relative to the module) cannot name.
 const ROOT_PROBES = {
-  "INV-toolchain-root-16": { file: "tsconfig.base.json", find: '"noUncheckedIndexedAccess": true', replace: '"noUncheckedIndexedAccess": false' },
-  "INV-toolchain-root-17": { file: ".gitignore", find: "/catalog/", replace: "catalog/" },
+  "INV-toolchain-root-16": [
+    { file: "tsconfig.base.json", find: '"noUncheckedIndexedAccess": true', replace: '"noUncheckedIndexedAccess": false' },
+    { file: "tsconfig.base.json", find: '"exactOptionalPropertyTypes": true', replace: '"exactOptionalPropertyTypes": false' },
+  ],
+  "INV-toolchain-root-17": [{ file: ".gitignore", find: "/catalog/", replace: "catalog/" }],
 };
 
-function probeOf(lesson) {
+/** Every probe of a lesson: the root-file probes above, or the one probe of lessons.json. */
+function probesOf(lesson) {
   const root = ROOT_PROBES[lesson.id];
-  return root ? { ...root, base: "" } : lesson.probe ? { ...lesson.probe, base: "tools/toolchain" } : undefined;
+  if (root) return root.map((probe) => ({ ...probe, base: "" }));
+  return lesson.probe ? [{ ...lesson.probe, base: "tools/toolchain" }] : [];
 }
 
 function scratchRoot() {
@@ -72,38 +77,39 @@ test("lessons.json is well formed: ids in order, titles that exist, a probe for 
     const source = read(join(TOOLCHAIN, file));
     const fragment = title.slice(title.indexOf("] ") + 2);
     assert.ok(source.includes(file.endsWith(".py") ? `inv(${lesson.id.split("-").pop()}, "${fragment}")` : title), `${lesson.id}: the cited title is in ${file}`);
-    const probe = probeOf(lesson);
-    if (lesson.severity === "security") assert.ok(probe, `${lesson.id}: a security lesson carries a probe`);
-    if (!probe) continue;
-    const text = read(join(FOUNDRY_ROOT, probe.base, probe.file));
-    assert.equal(text.split(probe.find).length - 1, 1, `${lesson.id}: find occurs exactly once in ${probe.file}`);
-    assert.notEqual(probe.find, probe.replace);
+    const probes = probesOf(lesson);
+    if (lesson.severity === "security") assert.ok(probes.length > 0, `${lesson.id}: a security lesson carries a probe`);
+    for (const probe of probes) {
+      const text = read(join(FOUNDRY_ROOT, probe.base, probe.file));
+      assert.equal(text.split(probe.find).length - 1, 1, `${lesson.id}: ${probe.find} occurs exactly once in ${probe.file}`);
+      assert.notEqual(probe.find, probe.replace);
+    }
   }
 });
 
 for (const lesson of lessons) {
-  const probe = probeOf(lesson);
-  if (!probe) continue;
-  test(`probe of ${lesson.id} breaks its test, and the unmodified test passes`, { timeout: 600000 }, () => {
-    const root = scratchRoot();
-    try {
-      const base = runCited(root, lesson);
-      assert.equal(base.status, 0, `the cited test passes before the probe: ${JSON.stringify(base)}`);
-      assert.ok(base.pass >= 1 && base.fail === 0, JSON.stringify(base));
-      const target = join(root, probe.base, probe.file);
-      const before = readFileSync(target, "utf8");
-      assert.equal(before.split(probe.find).length - 1, 1, "find occurs exactly once");
-      writeFileSync(target, before.replace(probe.find, () => probe.replace));
-      const mutated = runCited(root, lesson);
-      assert.notEqual(mutated.status, 0, "the cited test still passes with the guard removed");
-      assert.ok(mutated.fail >= 1, `expected a failing test, got ${JSON.stringify(mutated)}`);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+  for (const [index, probe] of probesOf(lesson).entries()) {
+    test(`probe ${index + 1} of ${lesson.id} breaks its test, and the unmodified test passes`, { timeout: 600000 }, () => {
+      const root = scratchRoot();
+      try {
+        const base = runCited(root, lesson);
+        assert.equal(base.status, 0, `the cited test passes before the probe: ${JSON.stringify(base)}`);
+        assert.ok(base.pass >= 1 && base.fail === 0, JSON.stringify(base));
+        const target = join(root, probe.base, probe.file);
+        const before = readFileSync(target, "utf8");
+        assert.equal(before.split(probe.find).length - 1, 1, "find occurs exactly once");
+        writeFileSync(target, before.replace(probe.find, () => probe.replace));
+        const mutated = runCited(root, lesson);
+        assert.notEqual(mutated.status, 0, "the cited test still passes with the guard removed");
+        assert.ok(mutated.fail >= 1, `expected a failing test, got ${JSON.stringify(mutated)}`);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
 }
 
 test("this unit probes every invariant, not only the security ones", () => {
   assert.ok(lessons.some((l) => l.severity === "security"));
-  assert.deepEqual(lessons.filter((l) => !probeOf(l)).map((l) => l.id), []);
+  assert.deepEqual(lessons.filter((l) => probesOf(l).length === 0).map((l) => l.id), []);
 });

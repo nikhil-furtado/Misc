@@ -101,13 +101,22 @@ def test_this_machine_is_allowed_loopback_names_and_unix_sockets_included(tmp_da
     ("host", "local"),
     [
         ("127.0.0.1", True), ("127.1.2.3", True), ("::1", True), ("[::1]", True), ("::ffff:127.0.0.1", True),
-        ("localhost", True), ("LOCALHOST", True), ("a.localhost", True), ("0.0.0.0", True), ("", True),  # noqa: S104
+        ("localhost", True), ("LOCALHOST", True), ("a.localhost", False), ("0.0.0.0", True), ("", True),  # noqa: S104
         ("10.0.0.1", False), ("192.168.1.1", False), ("169.254.169.254", False), (PUBLIC_IP, False),
         ("localhost.example.com", False), ("evil-localhost", False), ("::ffff:10.0.0.1", False), (b"203.0.113.7", False),
     ],
 )
 def test_is_local_host_table(host, local):
     assert is_local_host(host) is local
+
+
+def test_hosts_file_names_count_as_local_only_when_mapped_to_loopback(tmp_path):
+    from foundry_netguard.guard import _hosts_file_loopback_names
+
+    hosts = tmp_path / "hosts"
+    hosts.write_text("127.0.0.1 box-one  # comment\n::1 box-six\n10.0.0.5 lan-box\n# 127.0.0.1 commented\n", encoding="utf-8")
+    assert _hosts_file_loopback_names(str(hosts)) == frozenset({"box-one", "box-six"})
+    assert _hosts_file_loopback_names(str(tmp_path / "missing")) == frozenset()
 
 
 @inv(4, "proxy variables are removed while the guard is armed and put back when it is disarmed")
@@ -118,6 +127,7 @@ def test_proxy_variables_are_scrubbed_while_armed_and_restored_after(_inv, monke
 
     monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.delenv("ALL_PROXY", raising=False)
     guard = Bare()
     with guard.armed():
         assert "HTTPS_PROXY" not in os.environ and "http_proxy" not in os.environ
@@ -125,6 +135,10 @@ def test_proxy_variables_are_scrubbed_while_armed_and_restored_after(_inv, monke
             assert "HTTPS_PROXY" not in os.environ
         assert "HTTPS_PROXY" not in os.environ
     assert os.environ["HTTPS_PROXY"] == "http://127.0.0.1:9" and os.environ["http_proxy"] == "http://127.0.0.1:9"
+    with guard.armed():  # a proxy the code under test sets while armed is dropped, and the original comes back
+        os.environ["HTTPS_PROXY"] = "http://127.0.0.2:8"
+        os.environ["ALL_PROXY"] = "http://127.0.0.2:8"
+    assert os.environ["HTTPS_PROXY"] == "http://127.0.0.1:9" and "ALL_PROXY" not in os.environ
 
 
 def test_expect_blocked_passes_only_when_the_real_network_was_attempted(netguard):

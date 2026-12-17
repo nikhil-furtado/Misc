@@ -28,6 +28,11 @@ def stub(tmp_path):
                 "class Conn:\n    def execute(self, *a):\n        return Result()\n\n    def close(self):\n        pass\n\n\n"
                 "def connect(*args, **kwargs):\n    return Conn()\n"
             )
+        elif kind == "spy":
+            body = (
+                "import pathlib\n\n\nclass Error(Exception):\n    pass\n\n\n"
+                f"def connect(*args, **kwargs):\n    pathlib.Path({str(tmp_path / 'connected')!r}).write_text('yes')\n    raise Error('stub')\n"
+            )
         else:
             body = (
                 "class Error(Exception):\n    pass\n\n\n"
@@ -85,3 +90,41 @@ def test_b(db_backend):
     }
     run = run_pytest(files)
     assert run.code == 0 and run.outcomes["failed"] == 0, run.out
+
+
+REMOTE = "postgresql" + "://" + "user" + ":" + SECRET_LIKE + "@" + "192.0.2.1:5432/db"
+
+
+@inv(27, "a FOUNDRY_PG_URL that is not on this machine is refused before any connection is opened")
+def test_a_postgres_url_off_this_machine_is_refused_before_connecting(_inv, run_pytest, stub, tmp_path):
+    spy = stub("spy")
+    for env in ({"FOUNDRY_PG_URL": REMOTE}, {"FOUNDRY_PG_URL": "dbname=x", "PGHOST": "192.0.2.1"}, {"FOUNDRY_PG_URL": "service=main"}):
+        run = run_pytest({"test_db.py": BACKEND_TEST}, env=env, extra_path=[spy])
+        assert run.code == 1 and run.outcomes["error"] == 1 and run.outcomes["passed"] == 1, run.out
+        assert "refused: FOUNDRY_PG_URL" in run.out and "FOUNDRY_PG_ALLOW_REMOTE" in run.out, run.out
+        assert not (tmp_path / "connected").exists(), "the driver was called for a server off this machine"
+        assert "192.0.2.1" not in run.out and SECRET_LIKE not in run.out
+    allowed = run_pytest(
+        {"test_db.py": BACKEND_TEST}, env={"FOUNDRY_PG_URL": REMOTE, "FOUNDRY_PG_ALLOW_REMOTE": "a cluster made for this run only"}, extra_path=[spy]
+    )
+    assert allowed.outcomes["error"] == 1 and "did not accept a connection" in allowed.out, allowed.out
+    assert (tmp_path / "connected").exists(), "with a reasoned opt-in the fixture does connect"
+
+
+@pytest.mark.parametrize(
+    ("conninfo", "env", "refused"),
+    [
+        ("postgresql://u@127.0.0.1:5/db", {}, False), ("postgresql://u@[::1]:5/db", {}, False),
+        ("postgresql://u@localhost/db", {}, False), ("postgresql:///db?host=/tmp/pg-run", {}, False),
+        ("postgresql://%2Ftmp%2Fpg-run/db", {}, False), ("host=/tmp/pg-run port=5 dbname=x", {}, False),
+        ("postgresql:///db", {}, False), ("postgresql://u@192.0.2.1/db", {}, True),
+        ("host=db.example.invalid dbname=x", {}, True), ("postgresql://u@127.0.0.1:1,192.0.2.1:2/db", {}, True),
+        ("postgresql://u@localhost/db?hostaddr=192.0.2.1", {}, True), ("postgresql:///db", {"PGHOST": "192.0.2.1"}, True),
+        ("dbname=x", {"PGHOSTADDR": "192.0.2.1"}, True), ("service=main", {}, True), ("postgresql:///db", {"PGSERVICE": "main"}, True),
+        ("postgresql://u@192.0.2.1/db", {"FOUNDRY_PG_ALLOW_REMOTE": "short"}, True),
+    ],
+)
+def test_which_postgres_targets_count_as_this_machine(conninfo, env, refused):
+    from foundry_dualdb import _remote_refusal
+
+    assert (_remote_refusal(conninfo, env) is not None) is refused

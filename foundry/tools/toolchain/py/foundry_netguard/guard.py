@@ -15,6 +15,7 @@ Not covered: subprocesses and C extensions that open sockets themselves (libpq).
 from __future__ import annotations
 
 import contextlib
+import functools
 import http.client
 import importlib.util
 import ipaddress
@@ -67,10 +68,26 @@ def _clean(host: Any) -> str:
     return str(host if host is not None else "").strip().strip("[]").lower().split("%")[0]
 
 
+@functools.cache
+def _hosts_file_loopback_names(path: str = "/etc/hosts") -> frozenset[str]:
+    """Names that the hosts file maps to a loopback address: libc answers those without asking a resolver."""
+    names: set[str] = set()
+    with contextlib.suppress(OSError):
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+            fields = line.split("#", 1)[0].split()
+            if len(fields) < 2:
+                continue
+            with contextlib.suppress(ValueError):
+                if ipaddress.ip_address(fields[0].split("%")[0]).is_loopback:
+                    names.update(name.lower() for name in fields[1:])
+    return frozenset(names)
+
+
 def is_local_host(host: Any) -> bool:
-    """True for this machine only: loopback, the unspecified address and localhost names. A private LAN address is a network."""
+    """True for this machine only: loopback, the unspecified address, localhost and the names the hosts file maps to
+    loopback. Any other name (a.localhost included) goes to a resolver, so it is a network. A LAN address is a network."""
     name = _clean(host)
-    if name in _LOCAL_NAMES or name.endswith(".localhost"):
+    if name in _LOCAL_NAMES or name in _hosts_file_loopback_names():
         return True
     try:
         ip = ipaddress.ip_address(name)
@@ -235,8 +252,9 @@ class NetworkGuard:
         with self._lock:
             self._armed = max(0, self._armed - 1)
             if self._armed == 0:
-                for key, value in self._saved_env.items():
-                    os.environ.setdefault(key, value)
+                for key in PROXY_VARS:  # a proxy the code under test set while armed does not outlive the phase
+                    os.environ.pop(key, None)
+                os.environ.update(self._saved_env)
                 self._saved_env = {}
 
     @contextlib.contextmanager

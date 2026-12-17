@@ -45,6 +45,7 @@ def run_pytest(tmp_path):
         (project / "pytest.ini").write_text("[pytest]\n" + ini)
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST", "FOUNDRY_", "DB_PATH", "APP_ENV", "FORCE_TEST"))}
         clean["PYTHONPATH"] = os.pathsep.join([*map(str, extra_path), str(PLUGIN_DIR)])
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"  # the plugin's own folder must not gain a __pycache__ (copy-set hygiene)
         clean.update(env or {})
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-c", str(project / "pytest.ini"), "--rootdir", str(project), "-p", "no:cacheprovider", "-q", *args],

@@ -30,7 +30,20 @@ function packageName(path) {
   return at < 0 ? null : path.slice(at + "node_modules/".length);
 }
 
-export function checkPins({ root, runNpmLs = true }) {
+/** Sort the problems of an `npm ls --all --json` report: invalid and missing are drift, extraneous is only a note. */
+export function npmLsFindings(report) {
+  const findings = [];
+  const notes = [];
+  if (!report || typeof report !== "object") return { findings: ["npm ls produced no readable report (run npm ci first)"], notes };
+  for (const problem of report.problems ?? []) {
+    if (problem.startsWith("extraneous")) notes.push(`npm ls: ${problem.split(" /")[0]}`);
+    else findings.push(`npm ls: ${problem.split(" /")[0]}`);
+  }
+  return { findings, notes };
+}
+
+/** `npmLsReport` replaces the real `npm ls` run (tests pass a parsed report in). */
+export function checkPins({ root, runNpmLs = true, npmLsReport }) {
   const pins = readJson(join(root, "pins.json")).npm;
   const pkg = readJson(join(root, "package.json"));
   const findings = [];
@@ -56,26 +69,38 @@ export function checkPins({ root, runNpmLs = true }) {
   const lockFile = join(root, "package-lock.json");
   if (!existsSync(lockFile)) findings.push("package-lock.json is missing");
   else {
-    for (const [path, entry] of Object.entries(readJson(lockFile).packages ?? {})) {
+    const packages = readJson(lockFile).packages;
+    if (!packages || typeof packages !== "object" || Object.keys(packages).length === 0) {
+      findings.push("package-lock.json has no packages map (an empty or lockfileVersion 1 lock proves nothing): run npm install");
+    }
+    for (const [path, entry] of Object.entries(packages ?? {})) {
       const name = packageName(path);
       if (name && entry.version && name in pins && entry.version !== pins[name]) {
         findings.push(`package-lock.json ${path}: ${entry.version} but pins.json says ${pins[name]}`);
       }
     }
+    if (packages && Object.keys(packages).length > 0) {
+      for (const field of ["dependencies", "devDependencies"]) {
+        for (const name of Object.keys(pkg[field] ?? {})) {
+          if (!packages[`node_modules/${name}`]) findings.push(`package-lock.json: ${name} (package.json ${field}) has no entry in the lock`);
+        }
+      }
+    }
   }
 
-  if (runNpmLs) {
-    const ls = spawnSync("npm", ["ls", "--all", "--json"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
-    let problems = [];
-    try {
-      problems = JSON.parse(ls.stdout).problems ?? [];
-    } catch {
-      findings.push("npm ls produced no readable report (run npm ci first)");
+  if (runNpmLs || npmLsReport !== undefined) {
+    let report = npmLsReport;
+    if (report === undefined) {
+      const ls = spawnSync("npm", ["ls", "--all", "--json"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
+      try {
+        report = JSON.parse(ls.stdout);
+      } catch {
+        report = null;
+      }
     }
-    for (const problem of problems) {
-      if (problem.startsWith("extraneous")) notes.push(`npm ls: ${problem.split(" /")[0]}`);
-      else findings.push(`npm ls: ${problem.split(" /")[0]}`);
-    }
+    const sorted = npmLsFindings(report);
+    findings.push(...sorted.findings);
+    notes.push(...sorted.notes);
   }
   return { findings, notes };
 }

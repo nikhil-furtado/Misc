@@ -1,7 +1,7 @@
 // The root configuration files: package.json scripts, tsconfig.base.json, .gitignore, .nvmrc, .editorconfig,
 // pyproject.toml, and the rule that pins.json is the only place a version is decided.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -68,8 +68,23 @@ test("[INV-toolchain-root-18] a range, an unpinned package, another version or a
   assert.match(mutate((c) => (c.pkg.devDependencies["left-pad"] = "1.3.0")), /left-pad is not pinned/);
   assert.match(mutate((c) => (c.pkg.overrides.postcss = "8.4.31")), /overrides: postcss is 8\.4\.31 but pins\.json says/);
   assert.match(mutate((c) => (c.lock.packages["node_modules/next/node_modules/postcss"] = { version: "8.4.31" })), /node_modules\/next\/node_modules\/postcss: 8\.4\.31 but pins\.json says/);
-  assert.match(mutate((c) => delete c.lock.packages), /^$/, "an empty lock has nothing that disagrees");
+  assert.match(mutate((c) => delete c.lock.packages), /has no packages map/, "an empty or lockfileVersion 1 lock proves nothing");
+  assert.match(mutate((c) => delete c.lock.packages["node_modules/typescript"]), /typescript \(package\.json devDependencies\) has no entry in the lock/);
   assert.match(mutate((c) => c.pkg.overrides = { next: { postcss: "8.4.31" } }), /postcss is 8\.4\.31/);
+});
+
+test("[INV-toolchain-root-18] npm ls: invalid and missing packages are drift, extraneous ones are only notes", () => {
+  const report = { problems: ["invalid: typescript@5.9.2 /x/node_modules/typescript", "missing: vitest@4.0.0, required by root", "extraneous: @img/sharp-wasm32@0.34.5 /x/node_modules/@img/sharp-wasm32"] };
+  const { findings, notes } = checkPins({ root: FOUNDRY_ROOT, runNpmLs: false, npmLsReport: report });
+  assert.deepEqual(findings, ["npm ls: invalid: typescript@5.9.2", "npm ls: missing: vitest@4.0.0, required by root"]);
+  assert.deepEqual(notes, ["npm ls: extraneous: @img/sharp-wasm32@0.34.5"]);
+  assert.deepEqual(checkPins({ root: FOUNDRY_ROOT, runNpmLs: false, npmLsReport: null }).findings, ["npm ls produced no readable report (run npm ci first)"]);
+});
+
+test("ruff excludes exactly the orchestrator scripts that sit directly in tools/, so `ruff check .` stays green when one is added", () => {
+  const listed = [...read(join(FOUNDRY_ROOT, "pyproject.toml")).matchAll(/^\s*"(tools\/[\w-]+\.py)",$/gm)].map((m) => m[1]).sort();
+  const present = readdirSync(join(FOUNDRY_ROOT, "tools")).filter((name) => name.endsWith(".py")).map((name) => `tools/${name}`).sort();
+  assert.deepEqual(listed, present, "add the new script to extend-exclude in pyproject.toml (or move the scripts under one folder)");
 });
 
 test("the pip requirements for the Python toolchain come from pins.json, one exact version each", () => {
@@ -79,10 +94,11 @@ test("the pip requirements for the Python toolchain come from pins.json, one exa
   assert.equal(cli.stdout.trim().split("\n").join(","), lines.join(","));
 });
 
-test("[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndexedAccess, and an unchecked index read fails tsc", (t) => {
+test("[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes, and an unchecked index read or an explicit undefined in an optional property fails tsc", (t) => {
   const base = readJson(join(FOUNDRY_ROOT, "tsconfig.base.json")).compilerOptions;
   assert.equal(base.strict, true);
   assert.equal(base.noUncheckedIndexedAccess, true);
+  assert.equal(base.exactOptionalPropertyTypes, true, "check C07 compiles every module with it: the local typecheck must agree");
   assert.equal(base.moduleResolution, "Bundler");
   assert.equal(base.paths, undefined, "a copied module resolves with relative paths only: an app adds @/*");
   assert.equal(base.baseUrl, undefined);
@@ -98,6 +114,11 @@ test("[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndex
   const failed = heavy(join(BIN, "tsc"), ["-p", dir, "--noEmit"]);
   assert.equal(failed.status, 2, failed.out);
   assert.match(failed.out, /bad\.ts\(2,14\): error TS2322/);
+  rmSync(join(dir, "bad.ts"));
+  writeFileSync(join(dir, "optional.ts"), "export function label(value: string | undefined): { label?: string } {\n  return { label: value };\n}\n");
+  const optional = heavy(join(BIN, "tsc"), ["-p", dir, "--noEmit"]);
+  assert.equal(optional.status, 2, optional.out);
+  assert.match(optional.out, /optional\.ts\(2,3\): error TS2375/);
 });
 
 test("[INV-toolchain-root-17] .gitignore hides build output and generated files but never a source directory of the tree", (t) => {

@@ -29,6 +29,7 @@ def inv(number, title):
 
 def clean_env(**extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST", "FOUNDRY_", "DB_PATH", "APP_ENV", "FORCE_TEST", "PYTHONPATH"))}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # the plugin folder is symlinked in: it must not gain a __pycache__
     env.update(extra)
     return env
 

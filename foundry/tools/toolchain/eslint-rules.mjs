@@ -4,13 +4,19 @@
 const RANDOM_MESSAGE = "Math.random is not allowed: use node:crypto (randomInt, randomUUID, randomBytes) or a seeded generator.";
 
 // Tokens, ids and jitter come from node:crypto or a seeded generator; a test that needs randomness seeds it so a
-// failure can be replayed. The selectors catch the spellings no-restricted-properties cannot see.
+// failure can be replayed. The selectors catch the spellings no-restricted-properties cannot see: through globalThis
+// (also computed), a computed key that is not a literal, Math given another name, and destructuring from globalThis.Math.
 export const restrictedMathRandom = {
   "no-restricted-properties": ["error", { object: "Math", property: "random", message: RANDOM_MESSAGE }],
   "no-restricted-syntax": [
     "error",
     { selector: "MemberExpression[object.property.name='Math'][property.name='random']", message: RANDOM_MESSAGE },
-    { selector: "VariableDeclarator[init.name='Math'] > ObjectPattern > Property[key.name='random']", message: RANDOM_MESSAGE },
+    { selector: "MemberExpression[object.property.value='Math'][property.name='random']", message: RANDOM_MESSAGE },
+    { selector: "MemberExpression[object.name='Math'][computed=true][property.type!='Literal']", message: RANDOM_MESSAGE },
+    { selector: "VariableDeclarator[init.name='Math'][id.type='Identifier']", message: RANDOM_MESSAGE },
+    { selector: "AssignmentExpression[right.name='Math']", message: RANDOM_MESSAGE },
+    { selector: "VariableDeclarator[init.property.name='Math'] > ObjectPattern > Property[key.name='random']", message: RANDOM_MESSAGE },
+    { selector: "VariableDeclarator[init.property.value='Math'] > ObjectPattern > Property[key.name='random']", message: RANDOM_MESSAGE },
   ],
 };
 

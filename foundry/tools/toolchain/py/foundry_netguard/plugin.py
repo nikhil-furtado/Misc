@@ -1,4 +1,4 @@
-"""pytest plugin: the network guard around every phase of every test, the per-run sandbox, and provider fakes.
+"""pytest plugin: the network guard around collection and every phase of every test, the per-run sandbox, and fakes.
 
 Load it with `pytest_plugins = ["foundry_netguard.plugin"]` in the root conftest.py, or install the package: the
 `pytest11` entry point in this directory's pyproject.toml loads it by itself.
@@ -9,7 +9,7 @@ Load it with `pytest_plugins = ["foundry_netguard.plugin"]` in the root conftest
     tmp_data_dir                   # autouse: a fresh folder per test, DB_PATH points into it
 
 ini options (pyproject [tool.pytest.ini_options]):
-    netguard_exempt   = ["test_wire.py :: speaks a real socket to a local helper process"]   # file :: reason
+    netguard_exempt   = ["pkg/tests/test_wire.py :: speaks a real socket to a local helper"]  # path from rootdir :: reason
     foundry_force_env = ["IMAGE_QA=off", "MEDIA_DIR={run_dir}/media"]                        # forced every run
 """
 
@@ -38,7 +38,7 @@ def _split(lines: list[str], separator: str, what: str) -> dict[str, str]:
             continue
         key, found, value = line.partition(separator)
         if what == "netguard_exempt" and (not found or not value.strip()):
-            raise pytest.UsageError(f"netguard_exempt entry {line!r} needs a reason: '<file name> :: <reason>'")
+            raise pytest.UsageError(f"netguard_exempt entry {line!r} needs a reason: '<path from rootdir> :: <reason>'")
         if what == "foundry_force_env" and (not found or not key.strip()):
             raise pytest.UsageError(f"foundry_force_env entry {line!r} must be NAME=value")
         parsed[key.strip()] = value.strip()
@@ -46,7 +46,7 @@ def _split(lines: list[str], separator: str, what: str) -> dict[str, str]:
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addini("netguard_exempt", "test files exempt from the network guard, each as '<file name> :: <reason>'", type="linelist")
+    parser.addini("netguard_exempt", "test files exempt from the network guard, each as '<path from rootdir> :: <reason>'", type="linelist")
     parser.addini("foundry_force_env", "environment forced for every run, NAME=value ({run_dir} is the run folder)", type="linelist")
 
 
@@ -64,10 +64,42 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             raise pytest.UsageError(f"allow_network needs a reason (reason='...'): {item.nodeid}")
 
 
+def _exempt_path(config: pytest.Config, path: Any) -> bool:
+    """An exemption names a file by its path from the rootdir, so two test files that share a name (several modules
+    each with tests/test_client.py) are never exempted together."""
+    if path is None:
+        return False
+    try:
+        relative = Path(str(path)).resolve().relative_to(Path(str(config.rootpath)).resolve()).as_posix()
+    except ValueError:
+        return False
+    return relative in config.stash[_EXEMPT_KEY]
+
+
 def _exempt(item: pytest.Item) -> bool:
     if item.get_closest_marker("allow_network") is not None:
         return True
-    return Path(str(item.path)).name in item.config.stash[_EXEMPT_KEY]
+    return _exempt_path(item.config, item.path)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(collector: pytest.Collector) -> Iterator[Any]:
+    """Collection is a phase too: a test module or conftest that reaches the network when it is imported (a client
+    built at module level, a discovery call) is refused, and the collect report fails naming the collection phase."""
+    if _exempt_path(collector.config, getattr(collector, "path", None)) and isinstance(collector, pytest.File):
+        return (yield)
+    mark = len(GUARD.violations)
+    GUARD.current_test = f"{collector.nodeid or '.'} (collection)"
+    GUARD.arm()
+    try:
+        report = yield
+    finally:
+        GUARD.disarm()
+    if len(GUARD.violations) > mark:
+        earlier = f"\n\n{report.longrepr}" if report.longrepr else ""
+        report.outcome = "failed"
+        report.longrepr = f"netguard: real network use in the collection phase of {collector.nodeid or '.'}\n{GUARD.report(mark)}{earlier}"
+    return report
 
 
 def _guarded_phase(item: pytest.Item, phase: str) -> Iterator[Any]:

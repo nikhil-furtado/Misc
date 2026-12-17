@@ -1,5 +1,6 @@
 """One sandbox per test run: a temp folder removed when the run ends, and test configuration forced through the
-environment, so a development database or media folder can never be touched by a test run."""
+environment (DATABASE_URL and *_DATABASE_URL removed), so a development database or media folder can never be
+touched by a test run."""
 
 from __future__ import annotations
 
@@ -11,6 +12,13 @@ from pathlib import Path
 
 MARKER = "FORCE_TEST_ENV"
 PREFIX = "foundry-pytest-"
+
+
+def is_database_url_name(name: str) -> bool:
+    """DATABASE_URL (the variable of the py-* modules) and any *_DATABASE_URL. foundry_force_env may set one again,
+    pointing into the run folder; FOUNDRY_PG_URL is the throwaway cluster's and is checked by db_backend instead."""
+    upper = name.upper()
+    return upper == "DATABASE_URL" or upper.endswith("_DATABASE_URL")
 
 
 class RunSandbox:
@@ -31,6 +39,8 @@ class RunSandbox:
 
     def apply(self, environ: MutableMapping[str, str], extra: Mapping[str, str] | None = None) -> None:
         self.extra.update(extra or {})
+        for key in [k for k in environ if is_database_url_name(k)]:
+            del environ[key]  # DATABASE_URL and every *_DATABASE_URL from the outer shell: a test never inherits one
         environ.update(self.forced())
 
     def cleanup(self) -> None:

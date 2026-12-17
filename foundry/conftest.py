@@ -6,13 +6,14 @@
   runs the same from any working directory.
 * Loads the plugins: foundry_netguard (real network use fails the test, per-run sandbox, provider fakes) and
   foundry_dualdb (the db_backend fixture, sqlite and postgres).
-* Forces the test environment (DB_PATH and friends) now, before any test module is imported.
+* Forces the test environment (DB_PATH and friends) now, before any test module is imported, and writes no bytecode.
 """
 
 import importlib.metadata
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # no __pycache__ inside a module folder: a test run leaves the copy set clean
 ROOT = Path(__file__).resolve().parent
 
 for entry in (*sorted(str(p) for p in (ROOT / "modules").glob("py-*") if p.is_dir()), str(ROOT / "tools" / "toolchain" / "py")):

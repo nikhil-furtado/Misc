@@ -12,11 +12,13 @@ export const BIN = join(FOUNDRY_ROOT, "node_modules", ".bin");
 export const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 export const read = (file) => readFileSync(file, "utf8");
 
-/** The environment a child sees: never inside a governed job, never inside another node:test run. */
+/** The environment a child sees: never inside another node:test run, and without the governor's test settings. The
+ * nesting marker FOUNDRY_HEAVY_HELD stays, so a heavy job a test starts runs inside the budget of a governed test run
+ * (a test that moves the lock files with FOUNDRY_HEAVY_DIR is not nested: the marker names another pool there). */
 export function cleanEnv(extra = {}) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key.startsWith("NODE_TEST") || key === "FOUNDRY_HEAVY_ACTIVE" || key.startsWith("FOUNDRY_HEAVY_")) delete env[key];
+    if (key.startsWith("NODE_TEST") || (key.startsWith("FOUNDRY_HEAVY_") && key !== "FOUNDRY_HEAVY_HELD")) delete env[key];
   }
   return { ...env, ...extra };
 }

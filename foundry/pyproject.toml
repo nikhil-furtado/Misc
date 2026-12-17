@@ -13,6 +13,7 @@ extend-exclude = [
   "tools/build_status.py",
   "tools/check_build_plan.py",
   "tools/derive_build_plan.py",
+  "tools/progress.py",
   "tools/render_spec_tables.py",
   "tools/unit_brief.py",
 ]

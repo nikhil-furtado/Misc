@@ -138,6 +138,62 @@ def test_the_value_during_a_test_is_a_file_in_this_tests_own_folder(tmp_data_dir
     assert not Path(record.read_text()).exists(), "the run folder must be removed when the run ends"
 
 
+@inv(26, "DATABASE_URL and every *_DATABASE_URL from the outer environment are gone before any test module is imported")
+def test_database_urls_from_the_outer_shell_never_reach_a_test(_inv, run_pytest):
+    files = {
+        "test_dburl.py": '''
+import os
+
+AT_IMPORT = {k: v for k, v in os.environ.items() if k.upper() == "DATABASE_URL" or k.upper().endswith("_DATABASE_URL")}
+
+
+def test_no_database_url_was_inherited():
+    assert set(AT_IMPORT) == {"REPORTS_DATABASE_URL"}, sorted(AT_IMPORT)
+    run_dir = os.path.dirname(os.environ["TMPDIR"])
+    assert AT_IMPORT["REPORTS_DATABASE_URL"] == "sqlite:///" + run_dir + "/reports.db"
+    assert "DATABASE_URL" not in os.environ and "ORDERS_DATABASE_URL" not in os.environ
+'''
+    }
+    never = "postgresql" + "://" + "never-touch" + "/dev"
+    outer = {"DATABASE_URL": never, "ORDERS_DATABASE_URL": never, "REPORTS_DATABASE_URL": never, "database_url": never}
+    run = run_pytest(files, ini="foundry_force_env =\n    REPORTS_DATABASE_URL=sqlite:///{run_dir}/reports.db\n", env=outer)
+    assert run.code == 0 and run.outcomes["passed"] == 1, run.out
+
+
+@inv(28, "a network call made while a test module is imported fails the run and names the collection phase")
+def test_network_use_at_import_time_fails_collection(_inv, run_pytest):
+    files = {
+        "test_import_leak.py": '''
+import socket
+
+try:
+    socket.create_connection(("203.0.113.7", 9), timeout=0.2)
+except Exception:
+    pass
+
+
+def test_looks_fine():
+    pass
+'''
+    }
+    run = run_pytest(files)
+    assert run.code != 0, run.out
+    assert "collection phase of test_import_leak.py" in run.out and "[socket] connect 203.0.113.7:9" in run.out, run.out
+    assert "netguard: real network use" in run.out and "test_import_leak.py (collection)" in run.out
+    exempt = run_pytest(files, ini="netguard_exempt =\n    test_import_leak.py :: reaches a helper at import time\n")
+    assert "collection phase" not in exempt.out and "[socket]" not in exempt.out, exempt.out
+
+
+def test_an_exemption_names_one_file_by_its_path_not_every_file_with_that_name(run_pytest):
+    files = {
+        "alpha/test_client.py": "from pathlib import Path\n\n\ndef test_alpha():\n    pass\n",
+        "beta/test_client.py": SWALLOW,
+    }
+    run = run_pytest(files, "--import-mode=importlib", ini="netguard_exempt =\n    alpha/test_client.py :: a helper of its own\n")
+    assert run.code == 1 and run.outcomes["failed"] == 1, run.out
+    assert "beta/test_client.py" in run.out
+
+
 def test_the_run_folder_is_a_new_one_per_run_under_the_system_temp(run_pytest, tmp_path):
     record = tmp_path / "dir.txt"
     files = {"test_a.py": f"import os, pathlib\n\ndef test_a():\n    pathlib.Path({str(record)!r}).write_text(os.environ['TMPDIR'])\n"}
