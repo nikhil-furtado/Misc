@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { csvShape, scanPii } from "../pii.mjs";
-import { has, rules, tree, drop, withTree } from "./helpers.mjs";
+import { has, tree, drop, withTree } from "./helpers.mjs";
 
 const scan = (files) => withTree(files, (root) => scanPii(root).findings);
 const csv = (header, n) => `${header}\n${Array.from({ length: n }, (_, i) => `row${i},value${i},x${i}`).join("\n")}\n`;
@@ -45,6 +45,20 @@ test("csvShape counts data records, honours quotes, and tolerates a missing fina
   assert.deepEqual(csvShape('name,note\n"x, y","multi\nline"\n\n  \n'), { cols: ["name", "note"], records: 1 });
   assert.deepEqual(csvShape("a;b;c\n1;2;3\n"), { cols: ["a", "b", "c"], records: 1 });
   assert.deepEqual(csvShape(""), { cols: [""], records: 0 });
+  assert.deepEqual(csvShape("Members export\n# generated\n\nemail,name\na,b\nc,d\n"), { cols: ["email", "name"], records: 2 }, "a title or comment row does not hide the header");
+  assert.deepEqual(csvShape("one\ntwo\nthree\nfour\nfive\nsix,seven\n"), { cols: ["one"], records: 5 }, "the header is looked for in the first five lines only");
+});
+
+test("a CSV whose header follows a title row, and a SQL file inserting more than three rows into personal columns, fail", async () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => `(${i}, 'u${i}', 'basic')`).join(", ");
+  const found = await scan({
+    "seed/export.csv": `Members export\n${csv("email,name,plan", 4)}`,
+    "db/people.sql": `INSERT INTO members (id, email, plan) VALUES ${rows(4)};\n`,
+    "db/each.sql": Array.from({ length: 4 }, (_, i) => `INSERT INTO "people" ("Full Name") VALUES ('p${i}');`).join("\n"),
+    "db/few.sql": `INSERT INTO members (id, email, plan) VALUES ${rows(3)};\n`,
+    "db/roles.sql": `INSERT INTO roles (id, label, plan) VALUES ${rows(9)};\n`,
+  });
+  assert.deepEqual(found.map((f) => [f.rule, f.file]), [["pii.csv-columns", "db/each.sql"], ["pii.csv-columns", "db/people.sql"], ["pii.csv-columns", "seed/export.csv"]]);
 });
 
 test("an e-mail, phone, card, IBAN and Indian id are reported; reserved domains and placeholders are not", async () => {

@@ -93,9 +93,11 @@ test("a malformed denylist is a static usage error; the term regex source escape
   assert.ok(new RegExp(src, flags).test("xa.by") && !new RegExp(src, flags).test("axb"));
 });
 
-test("brand.denylist-missing: a required denylist that is absent fails, an absent optional one does not", async () => {
-  assert.deepEqual(rules(await scan({ "src/a.ts": "export const a = 1;\n" }, false, { requireDenylist: true })), ["brand.denylist-missing"]);
-  assert.deepEqual(await scan({ "src/a.ts": "export const a = 1;\n" }, false), []);
+test("brand.denylist-missing: an absent denylist is an error when required and a warning otherwise; false opts out", async () => {
+  const missing = async (opts) => (await scan({ "src/a.ts": "export const a = 1;\n" }, null, opts)).map((f) => [f.rule, f.severity]);
+  assert.deepEqual(await missing({ requireDenylist: true }), [["brand.denylist-missing", "error"]]);
+  assert.deepEqual(await missing({}), [["brand.denylist-missing", "warning"]]);
+  assert.deepEqual(await scan({ "src/a.ts": "export const a = 1;\n" }, false, { requireDenylist: true }), [], "an explicit opt-out is silent");
   const r = await withTree({ "src/a.ts": "export const a = 1;\n" }, (root) => cli([root, "--scanners", "brand", "--require-denylist", "--denylist", join(root, "nope.json")]));
   assert.equal(r.code, 2, "a named denylist that cannot be read is a usage error, never a silent pass");
 });

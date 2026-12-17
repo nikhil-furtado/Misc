@@ -2,18 +2,27 @@
 
 Everything needed to continue is in this repository, on branch `claude/happy-hamilton-1wvjsq`. A session, a container or a person can pick the build up from a clean checkout at any time. [PROGRESS.md](PROGRESS.md) is the latest snapshot (refreshed and committed every 30 minutes), [LOG.md](LOG.md) is one line per snapshot.
 
-## Status: PAUSED at the user's request (2026-12-15 04:53 UTC)
+## Status: PAUSED at the user's request (2026-12-17 19:27 UTC, second pause)
 
-The wave 1 workflows were stopped, the 30-minute loop was stopped and the hourly scheduled task (`trig_01NtLXqvGEujd1MBaJ6KtH2j`) is disabled. Nothing is running. State at the pause: 1 of 129 units verified (`foundry-schemas`); wave 1 built (`foundry-cli-core`, `guard-scanners`, `toolchain-root`), `foundry-cli-core` failed its first verification with 3 major findings and a fix round is partly applied, the other two have no verdict yet.
+Resumed on 2026-12-17 in a fresh container and paused again by the user about 20 minutes later. Nothing is running: the 30-minute loop was stopped, and no builder, verifier or fixer agent is live. The hourly scheduled task `trig_01NtLXqvGEujd1MBaJ6KtH2j` belonged to the first session and was not re-enabled.
+
+State at this pause: 1 of 129 units verified (`foundry-schemas`).
+
+| Unit | State | Next step |
+|---|---|---|
+| `foundry-cli-core` | Round 1 fix finished and committed (all 3 majors addressed, 125 tests green in both time zones). Round 1 verdict `fail` is still on disk; the round 2 verifier was stopped before it wrote a verdict. | Run the verifier, round 2. |
+| `guard-scanners` | Round 1 verdict `fail` (8 major, 9 minor, status confirmed `draft`), in `docs/build/verdicts/guard-scanners.json`. A fixer was stopped part way: its edits to `tools/scanners` are committed as they stood, and **2 of 122 tests fail** (INV-guard-scanners-19 self-scan and its probe). | Run the fixer again with the round 1 findings; it should start from the current tree and make all tests green. Then verify, round 2. |
+| `toolchain-root` | Built, no verdict yet. The round 1 verifier was stopped before it wrote a verdict. | Run the verifier, round 1. |
 
 To continue, in this order:
 
-1. Relaunch the wave 1 units that are not `pass`, built units skipping the builder:
-   `python3 tools/build_status.py --args foundry-cli-core,guard-scanners,toolchain-root --skip-build` (one Workflow per unit, see below).
-   Their old run ids (`wf_df0db1ae-981`, `wf_ac697df1-7bd`, `wf_791db4ae-e21`) can be resumed with `resumeFromRunId` only while their transcript directories exist.
-2. Restart the loop: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
-3. Re-enable the scheduled task `trig_01NtLXqvGEujd1MBaJ6KtH2j` (hourly safety net).
-4. Then wave 2 as units pass.
+1. Fresh container: clone the branch to `/home/user/Misc` (the workflow and the briefs use `/home/user/Misc/foundry`), run `npm ci` in `foundry/`, and clone the source repositories read-only to `/home/user/<repo-lowercase>` (the 25 names under `docs/portfolio/`). In the 2026-12-17 session access to `rolo` was not granted, so it was missing.
+2. The 2026-12-17 session had no Workflow tool and ran units with plain subagents. It generated each agent's prompt from `tools/workflows/foundry-build.js` (the builder, fixer and verifier prompt functions, with the unit record from `BUILD-PLAN.json`). Either path works: relaunch with the Workflow and `python3 tools/build_status.py --args <units> --skip-build`, or run builder, verifier and fixer agents by hand from the same prompts.
+3. Work the three wave 1 units as the table says.
+4. Restart the loop: `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`.
+5. Then wave 2 as units pass.
+
+`tools/checkpoint.sh` now adds the current attribution line and pushes with `push.negotiate` (works from a shallow clone).
 
 ## What this is
 

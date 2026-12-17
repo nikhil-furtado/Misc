@@ -65,15 +65,26 @@ function splitRow(row, delim) {
   return cells;
 }
 
-/** Header columns and the number of non-empty data records of a delimited text file. */
+const DELIMS = [",", ";", "\t", "|"];
+/** Header columns and the number of non-empty data records of a delimited text file. The header is the first of
+ * the first five non-empty lines that is not a comment and holds a delimiter, so a title row cannot hide it. */
 export function csvShape(text) {
-  const nl = text.search(/\r?\n/);
-  const head = nl < 0 ? text : text.slice(0, nl);
-  const delim = [",", ";", "\t", "|"].map((d) => [d, head.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  let start = 0;
+  for (let seen = 0, at = 0; at < text.length && seen < 5; seen++) {
+    const nl = text.indexOf("\n", at);
+    const line = text.slice(at, nl < 0 ? text.length : nl);
+    if (!line.trim()) { seen--; } else if (!/^\s*(?:#|\/\/)/.test(line) && DELIMS.some((d) => line.includes(d))) { start = at; break; }
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  const rest = text.slice(start);
+  const nl = rest.search(/\r?\n/);
+  const head = nl < 0 ? rest : rest.slice(0, nl);
+  const delim = DELIMS.map((d) => [d, head.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   let records = 0;
   let quoted = false;
   let filled = false;
-  for (let i = head.length; i < text.length; i++) {
+  for (let i = start + head.length; i < text.length; i++) {
     const c = text[i];
     if (c === '"') quoted = !quoted;
     else if (!quoted && c === "\n") { if (filled) records++; filled = false; } else if (c !== "\r" && c !== delim && c !== " ") filled = true;
@@ -82,11 +93,25 @@ export function csvShape(text) {
   return { cols: splitRow(head, delim), records };
 }
 
+const personalColumn = (c) => COLUMN_RES.some((re) => re.test(c.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")));
+const INSERT = /\binsert\s+into\s+[\w."`[\]]+\s*\(([^)]{1,2000})\)\s*values\s*/gi;
+
+/** Rows a SQL file inserts into tables with personal columns (a dump of people, not reference data). */
+function sqlPersonalRows(text) {
+  let rows = 0;
+  for (const m of text.matchAll(INSERT)) {
+    if (!m[1].split(",").some((c) => personalColumn(c.replace(/["`[\]]/g, "")))) continue;
+    const tail = text.slice(m.index + m[0].length, text.indexOf(";", m.index + m[0].length) >>> 0);
+    rows += 1 + (tail.match(/\)\s*,\s*\(/g) ?? []).length;
+  }
+  return rows;
+}
+
 function csvFindings(file) {
+  if (file.info.ext === ".sql") return sqlPersonalRows(file.text) > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
   if (file.info.ext !== ".csv" && file.info.ext !== ".tsv") return [];
   const { cols, records } = csvShape(file.text);
-  const personal = cols.some((c) => COLUMN_RES.some((re) => re.test(c.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""))));
-  return personal && records > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
+  return cols.some(personalColumn) && records > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
 }
 
 export const piiScanner = {

@@ -14,7 +14,7 @@ const PY_IMPORT_RE = /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/;
 
 export const VALIDATORS = {
   hexColour(m, line) {
-    const prev = m.index > 0 ? line[m.index - 1] : "";
+    const prev = line.charAt(m.index - 1);
     if (/[&\w/]/.test(prev)) return false;
     if (/(?:href|to|src)\s*=\s*["']?#|url\(\s*#/.test(line.slice(Math.max(0, m.index - 12), m.index + 1))) return false;
     if (/^\s*\{/.test(line.slice(m.index + m[0].length))) return false;

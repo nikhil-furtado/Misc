@@ -3,12 +3,13 @@
 // of C13: a to-do marker with no issue id, console output in library code, committed build output.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { compileRules, coversWholeTree, globTest, loadPatterns, makeFinding, runScanners, scanLines, summarize, walk } from "./lib.mjs";
+import { COPY_SET_SKIP, compileRules, coversWholeTree, globTest, loadPatterns, makeFinding, runScanners, scanLines, summarize, walk } from "./lib.mjs";
 import { secretsScanner } from "./secrets.mjs";
 import { piiScanner } from "./pii.mjs";
 import { brandScanner } from "./brand.mjs";
 import { failopenScanner } from "./failopen.mjs";
 import { contentScanner } from "./content-guard.mjs";
+import { resolveDenylist } from "./build-denylist.mjs";
 
 const P = loadPatterns("copyset");
 export const RULE_DEFS = P.rules;
@@ -16,11 +17,12 @@ const DEF = Object.fromEntries(P.rules.map((r) => [r.id, r]));
 const LINE_RULES = compileRules(P.rules);
 const BUILD_ANYWHERE = new Set(P.buildDirsAnywhere);
 const BUILD_TOP = new Set(P.buildDirsTop);
+const DEPENDENCY = new Set(P.dependencyDirs);
 
-/** The files `add` copies: everything except the root PROVENANCE.md (unless the manifest forgot to exclude it) and manifest exclusions. */
+/** The files `add` copies: everything but .git, the root PROVENANCE.md (unless the manifest forgot to exclude it) and manifest exclusions. */
 export function copySet(dir) {
   const root = resolve(dir);
-  const { files, skipped } = walk(root);
+  const { files, skipped } = walk(root, { skip: COPY_SET_SKIP });
   const problems = [];
   let manifest = null;
   const manifestFile = files.find((f) => f.rel === "module.json");
@@ -41,10 +43,12 @@ export const hygieneScanner = {
   prepare: () => ({ seen: new Set() }),
   scan(file, state, opts) {
     const out = [];
-    const segments = file.info.rel.split("/");
+    const segments = file.info.rel.split("/").slice(0, -1);
+    const dep = segments.findIndex((s) => DEPENDENCY.has(s));
     const top = segments.findIndex((s, i) => BUILD_ANYWHERE.has(s) || (i === 0 && BUILD_TOP.has(s)));
-    const build = top >= 0 ? segments.slice(0, top + 1).join("/") : file.info.ext === ".tsbuildinfo" ? file.info.rel : null;
-    if (build && !state.seen.has(build)) { state.seen.add(build); out.push(makeFinding(DEF["hygiene.build-output"], file.info.rel, 1)); }
+    const dir = (at) => segments.slice(0, at + 1).join("/");
+    const [id, key] = dep >= 0 ? ["copyset.dependency-dir", dir(dep)] : top >= 0 ? ["hygiene.build-output", dir(top)] : file.info.ext === ".tsbuildinfo" ? ["hygiene.build-output", file.info.rel] : [];
+    if (key && !state.seen.has(key)) { state.seen.add(key); out.push(makeFinding(DEF[id], file.info.rel, 1)); }
     if (file.text === null) return out;
     const toolLike = opts.kind === "tool" || ["tooling", "process"].includes(opts.layer);
     const rules = LINE_RULES.filter((r) => !(r.id === "hygiene.console-output" && toolLike));
@@ -52,14 +56,18 @@ export const hygieneScanner = {
   },
 };
 
-/** Scan a module or template directory as its copy set. Every scanner runs; findings carry rule, file and line only. */
+/**
+ * Scan a module or template directory as its copy set. Every scanner runs; findings carry rule, file and line only.
+ * A denylist is required: opts.denylist, else the generated file, else one built in memory from the survey index;
+ * with none, brand.denylist-missing is an error. Pass denylist: false only where no survey exists (an app).
+ */
 export function scanCopySet(dir, opts = {}) {
   const set = copySet(dir);
   const scanners = [secretsScanner, piiScanner, brandScanner, failopenScanner, hygieneScanner];
   const content = { rules: opts.rules ?? [], packs: opts.packs ?? [] };
   if (content.rules.length || content.packs.length) scanners.push(contentScanner(content));
   const { findings, stats } = runScanners(scanners, {
-    requireDenylist: false, ...opts, root: set.root, files: set.files, skipped: set.skipped, extra: set.problems,
+    requireDenylist: true, ...opts, denylist: resolveDenylist(opts.denylist), root: set.root, files: set.files, skipped: set.skipped, extra: set.problems,
     copySet: true, symlinkSeverity: "error", layer: opts.layer ?? set.layer, kind: opts.kind ?? set.kind, moduleId: opts.moduleId ?? set.moduleId,
   });
   const summary = summarize(findings, stats);

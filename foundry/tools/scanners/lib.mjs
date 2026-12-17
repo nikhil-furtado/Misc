@@ -11,8 +11,11 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 export const FOUNDRY_ROOT = join(HERE, "..", "..");
 export const MAX_TEXT_BYTES = 2_000_000;
 const CHUNK = 20_000;
-const SKIP_DIRS = new Set([".git", "node_modules", ".verify", ".venv", "__pycache__", ".pytest_cache", "coverage", ".turbo"]);
-const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py"]);
+/** Directories a tree scan does not enter (counted in the summary). A copy-set scan enters everything but .git. */
+export const SKIP_DIRS = new Set([".git", "node_modules", ".verify", ".venv", "__pycache__", ".pytest_cache", "coverage", ".turbo"]);
+export const COPY_SET_SKIP = new Set([".git"]);
+const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".vue", ".svelte", ".astro"]);
+const TEXT_EXT = new Set([...CODE_EXT, ".json", ".md", ".mdx", ".yml", ".yaml", ".toml", ".env", ".txt", ".html", ".css", ".scss", ".sql", ".csv", ".tsv", ".sh", ".ini", ".xml", ".svg"]);
 const LOCK_RE = /^(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|uv\.lock|Cargo\.lock|foundry\.lock\.json)$/;
 
 /** An error whose message is static text: it never echoes file, config or denylist content. */
@@ -64,6 +67,7 @@ export const SCAN_RULES = {
   tooLarge: { id: "scan.file-too-large", message: "A text file is over the size cap and was not scanned.", hint: "Split or remove the file; a file the scanner cannot read is treated as a failure." },
   symlink: { id: "scan.symlink", message: "A symbolic link was found and not followed.", hint: "Replace the link with a real file or remove it; links are never followed." },
   unreadable: { id: "scan.unreadable", message: "A file or directory could not be read.", hint: "Fix the permissions or remove the entry; an unread file is a hole in the scan." },
+  binaryText: { id: "scan.binary-text", message: "A file with a code or text extension holds NUL bytes, so its lines were not scanned.", hint: "Remove the NUL bytes or the file; a text file that reads as binary hides its content from every rule." },
 };
 
 // ---- globs and the allow list ----------------------------------------------------------------------------------
@@ -114,33 +118,40 @@ export function applyAllow(findings, allow) {
 
 // ---- files -----------------------------------------------------------------------------------------------------
 
+const SOURCE_ROOTS = new Set(["src", "lib", "app", "server", "pages"]);
 export function fileInfo(rel) {
   const base = rel.slice(rel.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
   const ext = dot > 0 ? base.slice(dot).toLowerCase() : "";
-  const isTest = rel.split("/").some((s) => /^(?:tests?|__tests__|e2e|fixtures|__fixtures__)$/.test(s))
+  // Test code: *.test.* and *.spec.* files, Python test files, __tests__ and __fixtures__ anywhere, and test, tests, e2e or
+  // fixtures directories that are not under a runtime source root (src/fixtures/config.ts is runtime code).
+  const dirs = rel.split("/").slice(0, -1);
+  const srcAt = dirs.findIndex((d) => SOURCE_ROOTS.has(d));
+  const isTest = dirs.some((d, i) => /^(?:__tests__|__fixtures__)$/.test(d) || (/^(?:tests?|e2e)$/.test(d) && (srcAt === -1 || i < srcAt)) || (d === "fixtures" && i === 0))
     || /\.(?:test|spec)\.[a-z]+$/.test(base) || /^test_.*\.py$|_test\.py$|^conftest\.py$/.test(base);
-  return { rel, base, ext, isCode: CODE_EXT.has(ext), isTest, isLock: LOCK_RE.test(base) };
+  return { rel, base, ext, isCode: CODE_EXT.has(ext), isText: TEXT_EXT.has(ext) || base.startsWith(".env"), isTest, isLock: LOCK_RE.test(base) };
 }
 
-/** Walk a directory; symbolic links are recorded and never followed. Output order is deterministic. */
-export function walk(root) {
+/** Walk a directory; symbolic links are recorded and never followed; `skip` names directories not entered (listed in skippedDirs). */
+export function walk(root, { skip = SKIP_DIRS } = {}) {
   const files = [];
   const skipped = [];
+  const skippedDirs = [];
   const visit = (abs, rel) => {
     let entries;
-    try { entries = readdirSync(abs, { withFileTypes: true }); } catch { skipped.push({ rel: rel || ".", reason: "unreadable" }); return; }
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    try { entries = readdirSync(abs, { withFileTypes: true }); } catch { skipped.push({ rel, reason: "unreadable" }); return; }
+    entries.sort((a, b) => (a.name < b.name ? -1 : 1)); // names in one directory are unique
     for (const e of entries) {
-      const r = rel ? `${rel}/${e.name}` : e.name;
+      const r = rel === "." ? e.name : `${rel}/${e.name}`;
       const p = join(abs, e.name);
       if (e.isSymbolicLink()) skipped.push({ rel: r, reason: "symlink" });
-      else if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) visit(p, r); }
+      else if (e.isDirectory()) { if (skip.has(e.name)) skippedDirs.push(r); else visit(p, r); }
       else if (e.isFile()) files.push({ rel: r, abs: p, size: lstatSync(p).size });
+      else skipped.push({ rel: r, reason: "unreadable" }); // a FIFO, socket or device is never read, so it is never clean
     }
   };
-  visit(root, "");
-  return { files, skipped };
+  visit(root, ".");
+  return { files, skipped, skippedDirs };
 }
 
 /** Read one file: { text } for text, { binary } for NUL-bearing files, { tooLarge } over the cap. head is the first 16 bytes. */
@@ -154,7 +165,7 @@ export function readFileData(f) {
     const head = bytes.subarray(0, 16).toString("latin1");
     if (bytes.subarray(0, 8000).includes(0)) return { binary: true, head };
     if (f.size > MAX_TEXT_BYTES) return { tooLarge: true, head };
-    return { text: bytes.toString("utf8").replace(/^﻿/, ""), head };
+    return { text: bytes.toString("utf8").replace(/^\uFEFF/, ""), head };
   } finally {
     closeSync(fd);
   }
@@ -162,50 +173,81 @@ export function readFileData(f) {
 
 /** Is `rel` (inside `root`) ignored by git, tracked by git, or neither? "nogit" when git cannot answer. */
 export function gitState(root, rel) {
-  const run = (args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8", timeout: 10_000 });
+  // git answers 0 or 1; anything else (not a repository, no git binary) is "nogit".
+  const run = (args) => { const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8", timeout: 10_000 }); return [0, 1].includes(r.status) ? r.status : null; };
   const tracked = run(["ls-files", "--error-unmatch", "--", rel]);
-  if (tracked.error || (tracked.status !== 0 && tracked.status !== 1)) return "nogit";
-  if (tracked.status === 0) return "tracked";
-  const ignored = run(["check-ignore", "-q", "--", rel]);
-  if (ignored.error || (ignored.status !== 0 && ignored.status !== 1)) return "nogit";
-  return ignored.status === 0 ? "ignored" : "untracked";
+  if (tracked === 0) return "tracked";
+  const ignored = tracked === null ? null : run(["check-ignore", "-q", "--", rel]);
+  return ignored === null ? "nogit" : ignored === 0 ? "ignored" : "untracked";
 }
 
 // ---- comments --------------------------------------------------------------------------------------------------
 
-/** Replace comment characters with spaces, keeping every newline, so line numbers stay exact. kind: "js" or "py". */
+const REGEX_BEFORE = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
+const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|void|in|of|yield|await|delete|throw|new|else|do)\s*$/;
+
+/** End of a JS regex literal that starts at i (the opening slash), or -1 when the slash is not one. */
+function regexEnd(text, i) {
+  let inClass = false;
+  for (let k = i + 1; k < text.length; k++) {
+    const c = text[k];
+    if (c === "\n") return -1;
+    if (c === "\\") { k++; continue; }
+    if (c === "[") inClass = true;
+    else if (c === "]") inClass = false;
+    else if (c === "/" && !inClass) return k + 1;
+  }
+  return -1;
+}
+
+/** Replace comment characters with spaces, keeping every newline, so line numbers stay exact. kind: "js" or "py". Regex literals are skipped, not read as comments. */
 export function blankComments(text, kind) {
   const s = text.split("");
   const n = text.length;
   let quote = null;
+  let last = -1; // index of the last significant character outside comments
   const blankTo = (from, to) => { for (let k = from; k < to; k++) if (text[k] !== "\n") s[k] = " "; };
   for (let i = 0; i < n; ) {
     const c = text[i];
     if (quote) {
       if (c === "\\") { i += 2; continue; }
-      if (text.startsWith(quote, i)) { i += quote.length; quote = null; continue; }
+      if (text.startsWith(quote, i)) { i += quote.length; last = i - 1; quote = null; continue; }
       if (c === "\n" && quote.length === 1 && quote !== "`") quote = null;
       i++;
       continue;
     }
     if (kind === "js" && c === "/" && text[i + 1] === "/") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
     if (kind === "js" && c === "/" && text[i + 1] === "*") { const e = text.indexOf("*/", i + 2); const stop = e < 0 ? n : e + 2; blankTo(i, stop); i = stop; continue; }
+    if (kind === "js" && c === "/" && (last < 0 || REGEX_BEFORE.has(text[last]) || REGEX_KEYWORD.test(text.slice(Math.max(0, last - 11), last + 1)))) {
+      const e = regexEnd(text, i);
+      if (e > 0) { last = e - 1; i = e; continue; }
+    }
     if (kind === "py" && c === "#") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
     if (c === '"' || c === "'" || c === "`") {
       quote = kind === "py" && text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
       i += quote.length;
       continue;
     }
+    if (c !== " " && c !== "\t" && c !== "\n" && c !== "\r") last = i;
     i++;
   }
   return s.join("");
 }
 
-export const lineOf = (text, index) => {
-  let line = 1;
-  for (let i = text.indexOf("\n"); i >= 0 && i < index; i = text.indexOf("\n", i + 1)) line++;
-  return line;
-};
+let linesText = null;
+let lineStarts = [0];
+/** 1-based line of a character index. Line starts are computed once per text and searched in O(log n). */
+export function lineOf(text, index) {
+  if (text !== linesText) {
+    linesText = text;
+    lineStarts = [0];
+    for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) lineStarts.push(i + 1);
+  }
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lineStarts[mid] <= index) lo = mid; else hi = mid - 1; }
+  return lo + 1;
+}
 
 // ---- the line rule engine --------------------------------------------------------------------------------------
 
@@ -258,11 +300,11 @@ export function scanLines(text, info, rules, validators = {}, opts = {}) {
  * opts: { root | files+skipped, allow, allowEmpty, symlinkSeverity, ...scanner options }.
  */
 export function runScanners(scanners, opts) {
-  const { files, skipped } = opts.files ? { files: opts.files, skipped: opts.skipped ?? [] } : walk(opts.root);
+  const { files, skipped, skippedDirs } = opts.files ? { files: opts.files, skipped: opts.skipped ?? [], skippedDirs: opts.skippedDirs ?? [] } : walk(opts.root);
   validateAllow(opts.allow ?? []);
   const states = scanners.map((s) => (s.prepare ? s.prepare(opts) : null));
   const out = [];
-  const stats = { files: 0, text: 0, binary: 0, skipped: skipped.length, scanners: scanners.map((s) => s.id) };
+  const stats = { files: 0, text: 0, binary: 0, skipped: skipped.length, skippedDirs: skippedDirs.length, scanners: scanners.map((s) => s.id) };
   for (const f of files) {
     const info = fileInfo(f.rel);
     let data;
@@ -270,6 +312,7 @@ export function runScanners(scanners, opts) {
     stats.files++;
     stats[data.binary ? "binary" : "text"]++;
     if (data.tooLarge) out.push(makeFinding(SCAN_RULES.tooLarge, f.rel, 1));
+    if (data.binary && info.isText) out.push(makeFinding(SCAN_RULES.binaryText, f.rel, 1));
     const file = { info, text: data.text ?? null, head: data.head, binary: Boolean(data.binary), size: f.size };
     scanners.forEach((s, i) => out.push(...s.scan(file, states[i], opts)));
   }
@@ -281,7 +324,8 @@ export function runScanners(scanners, opts) {
   if (stats.files === 0 && !opts.allowEmpty) out.push(makeFinding(SCAN_RULES.empty, ".", 0));
   const seen = new Set();
   const unique = out.filter((f) => { const key = `${f.rule}\u0000${f.file}\u0000${f.line}`; return !seen.has(key) && seen.add(key); });
-  const findings = applyAllow(unique, opts.allow ?? []).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0)));
+  const key = (f) => `${f.file}\u0000${String(f.line).padStart(9, "0")}\u0000${f.rule}`; // unique after the de-duplication above
+  const findings = applyAllow(unique, opts.allow ?? []).sort((a, b) => (key(a) < key(b) ? -1 : 1));
   return { findings, stats };
 }
 

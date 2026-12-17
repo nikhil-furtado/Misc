@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { UNIT, readJson } from "./helpers.mjs";
@@ -17,6 +17,9 @@ function scratch() {
   const unit = join(root, "tools", "scanners");
   mkdirSync(unit, { recursive: true });
   cpSync(UNIT, unit, { recursive: true, filter: (src) => !GENERATED.has(src.split("/").pop()) });
+  // The survey index (read-only) is linked in, so the copy builds its denylist in memory like a checkout does.
+  const survey = join(UNIT, "..", "..", "docs", "portfolio");
+  if (existsSync(survey)) { mkdirSync(join(root, "docs"), { recursive: true }); symlinkSync(survey, join(root, "docs", "portfolio")); }
   return { root, unit };
 }
 

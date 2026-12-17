@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { FOUNDRY_ROOT, ScannerError, runScanners } from "../lib.mjs";
 import { brandScanner } from "../brand.mjs";
 import { secretsScanner } from "../secrets.mjs";
-import { buildDenylist, writeDenylist } from "../build-denylist.mjs";
+import { buildDenylist, resolveDenylist, writeDenylist } from "../build-denylist.mjs";
 import { UNIT, drop, fakeValue, tree } from "./helpers.mjs";
 
 delete process.env.FOUNDRY_DENYLIST_EXTRA;
@@ -80,6 +80,21 @@ test("the extra file adds clients, cities and people; a bare term is a client", 
   } finally { drop(root); drop(extra); }
 });
 
+test("a person named through FOUNDRY_DENYLIST_EXTRA is found in a planted source file, and only the rule is printed", () => {
+  const { root } = synthetic();
+  const person = ["Zqena", "Varlowe"].join(" ");
+  const extra = tree({ "people.txt": `person:${person}\n` }, "guard-extra-");
+  const app = tree({ "src/a.ts": `// author: ${person.toLowerCase()}\nexport const a = 1;\n`, "src/b.ts": "export const b = 2;\n" });
+  process.env.FOUNDRY_DENYLIST_EXTRA = join(extra, "people.txt");
+  try {
+    const data = buildDenylist({ root, extraFiles: [] });
+    assert.deepEqual(termsOf(data, "person"), [person]);
+    const r = runScanners([brandScanner], { root: app, denylist: data });
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.file, f.line]), [["brand.person-name", "src/a.ts", 1]]);
+    assert.ok(!JSON.stringify(r).includes(person) && !JSON.stringify(r).toLowerCase().includes(person.toLowerCase()));
+  } finally { delete process.env.FOUNDRY_DENYLIST_EXTRA; drop(root); drop(extra); drop(app); }
+});
+
 test("[INV-guard-scanners-21] a secret-shaped term is dropped and counted, never written", () => {
   const key = ["AKIA", "QWERTY12", "ASDFGH34"].join("");
   const { root } = synthetic();
@@ -115,6 +130,39 @@ test("[INV-guard-scanners-20] the writer refuses a path git would commit and the
     assert.equal(run(["--out", join(dir, "denylist.json"), "--check"]).status, 0, "--check passes for a fresh, ignored file");
     writeFileSync(join(dir, "denylist.json"), "{}\n");
     assert.equal(run(["--out", join(dir, "denylist.json"), "--check"]).status, 1, "--check fails for a stale file");
+  } finally { drop(root); drop(dir); }
+});
+
+test("resolveDenylist: a given value wins, then the generated file, then an in-memory build, else undefined; short and stop-word terms are dropped", () => {
+  const { root, long } = synthetic();
+  const extra = tree({ "x.txt": "client:z\nclient:zq-kept-client\n", "gen.json": "{}" }, "guard-extra-");
+  try {
+    assert.equal(resolveDenylist(false), false);
+    assert.equal(resolveDenylist(null), null);
+    assert.equal(resolveDenylist(undefined, { generated: join(extra, "gen.json") }), join(extra, "gen.json"));
+    const built = resolveDenylist(undefined, { generated: join(extra, "none.json"), root });
+    assert.ok(termsOf(built, "repo").includes(long));
+    assert.equal(resolveDenylist(undefined, { generated: join(extra, "none.json"), root }), built, "built once per root");
+    assert.equal(resolveDenylist(undefined, { generated: join(extra, "none.json"), root: join(extra, "no-survey") }), undefined);
+    const data = buildDenylist({ root, extraFiles: [join(extra, "x.txt")] });
+    assert.deepEqual(termsOf(data, "client"), ["zq-kept-client"], "a one-letter term is never listed");
+  } finally { drop(root); drop(extra); }
+});
+
+test("the generator CLI: --help, --extra, --check against a missing file, and an unexpected write failure print no terms", () => {
+  const { root, long } = synthetic();
+  const dir = tree({ "extra.txt": "person:Zq Extra Person\n", "out/keep.txt": "x\n" }, "guard-cli-");
+  try {
+    const run = (args) => spawnSync(process.execPath, [GEN, ...args], { encoding: "utf8" });
+    assert.match(run(["--help"]).stdout, /usage: build-denylist/);
+    const check = run(["--root", root, "--extra", join(dir, "extra.txt"), "--out", join(dir, "missing.json"), "--check"]);
+    assert.equal(check.status, 1);
+    assert.match(check.stdout, /stale, missing or not ignored/);
+    assert.ok([0, 1].includes(run(["--root", root, "--check"]).status), "the default output path is read, never written, by --check");
+    const failed = run(["--root", root, "--out", join(dir, "out")]);
+    assert.equal(failed.status, 2);
+    assert.equal(failed.stderr, "unexpected failure\n");
+    for (const r of [check, failed]) assert.ok(!r.stdout.includes(long) && !r.stderr.includes(long) && !r.stdout.includes("Zq Extra"));
   } finally { drop(root); drop(dir); }
 });
 

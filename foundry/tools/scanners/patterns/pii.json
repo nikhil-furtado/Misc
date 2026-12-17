@@ -371,7 +371,7 @@
   {
    "id": "pii.csv-columns",
    "severity": "error",
-   "message": "A CSV file with personal columns and more than three data rows is committed.",
+   "message": "A CSV, TSV or SQL file with personal columns and more than three data rows is committed.",
    "hint": "Remove the file or generate synthetic rows at run time.",
    "selfTest": {
     "file": "seed/members.csv",

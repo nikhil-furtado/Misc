@@ -22,16 +22,16 @@ export const join = (segments) => (Array.isArray(segments) ? segments.join("") :
 /** Findings of one rule on one fixture text. */
 export function runFixture(builtin, def, text, file) {
   const terms = (def.selfTest.denylist ?? []).map((t) => ({ ...t, term: join(t.term) }));
-  const opts = { root: ".", denylist: terms.length ? { version: 1, terms } : false, copySet: true, requireDenylist: Boolean(def.selfTest.requireDenylist) };
+  const opts = { root: ".", denylist: terms.length ? { version: 1, terms } : def.selfTest.requireDenylist ? null : false, copySet: true, requireDenylist: Boolean(def.selfTest.requireDenylist) };
   const state = builtin.scanner.prepare ? builtin.scanner.prepare(opts) : null;
   const found = builtin.scanner.scan({ info: fileInfo(file), text, head: def.selfTest.head ?? "", binary: false, size: text.length }, state, opts);
   return found.filter((f) => f.rule === def.id);
 }
 
 /** Returns the problems found; an empty list means every rule flags its fixtures and ignores its clean ones. */
-export function selfTestAll() {
+export function selfTestAll(builtins = BUILTINS) {
   const problems = [];
-  for (const b of BUILTINS) {
+  for (const b of builtins) {
     for (const def of b.defs) {
       const st = def.selfTest;
       if (!st || !Array.isArray(st.flag) || st.flag.length === 0 || !Array.isArray(st.clean)) { problems.push({ rule: def.id, problem: "needs flag and clean fixtures" }); continue; }

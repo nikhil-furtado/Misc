@@ -16,7 +16,8 @@ export const DEFAULT_EXTRA = join(HERE, "denylist.extra.txt");
 const SURVEY = ["docs", "portfolio"]; // built from segments so these sources never spell the survey path
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const HOST_RE = new RegExp(`\\b((?:[a-z0-9-]+\\.)+(?:${H.tlds.join("|")}))\\b`, "gi");
-const HOSTING_RES = H.hostingShapes.map((s) => new RegExp(`[a-z0-9-]+(?:\\.[a-z0-9-]+)*${s.replace(/\$$/, "")}`, "gi"));
+// One anchored pass per file: a host starts after a character that cannot be part of a host name.
+const HOSTING_RE = new RegExp(`(?<![a-z0-9.-])[a-z0-9-]+(?:\\.[a-z0-9-]+)*(?:${H.hostingShapes.map((s) => s.replace(/\$$/, "")).join("|")})`, "gi");
 const PRODUCT_RES = [
   /\(product name ([A-Z][A-Za-z0-9]+(?: [A-Z][A-Za-z0-9]+)?)\)/g,
   /^([A-Z][A-Za-z0-9]*(?: [A-Z][A-Za-z0-9]*){0,3})(?: \([^)]*\))?:/g,
@@ -79,7 +80,7 @@ export function buildDenylist(opts = {}) {
     for (const n of all(CITY_RE, one)) add("city", n);
   }
   for (const h of all(HOST_RE, report)) if (!isAllowedHost(h)) add("hostname", h.toLowerCase());
-  for (const file of mdFiles(survey)) for (const re of HOSTING_RES) for (const m of read(file).matchAll(re)) add("hostname", m[0].toLowerCase());
+  for (const file of mdFiles(survey)) for (const m of read(file).matchAll(HOSTING_RE)) add("hostname", m[0].toLowerCase());
   for (const f of [...(opts.extraFiles ?? [DEFAULT_EXTRA]), ...(process.env.FOUNDRY_DENYLIST_EXTRA ? [process.env.FOUNDRY_DENYLIST_EXTRA] : [])]) for (const c of parseExtra(read(f))) cands.push(c);
   return finish(cands);
 }
@@ -103,6 +104,19 @@ function finish(cands) {
   }).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.term.toLowerCase() < b.term.toLowerCase() ? -1 : 1));
   const counts = Object.fromEntries(KINDS.map((k) => [k, terms.filter((t) => t.kind === k).length]));
   return { version: 1, generator: "build-denylist", counts, droppedSecretShaped: dropped, terms };
+}
+
+const built = new Map();
+/**
+ * The denylist a scan uses: an explicit path, object, false (opted out) or null (none) as given; otherwise the
+ * generated file when present; otherwise one built in memory from the survey index (once per process and root);
+ * otherwise undefined, which the brand scanner reports as brand.denylist-missing.
+ */
+export function resolveDenylist(given, { root = FOUNDRY_ROOT, generated = DEFAULT_OUT } = {}) {
+  if (given !== undefined) return given;
+  if (existsSync(generated)) return generated;
+  if (!built.has(root)) { try { built.set(root, buildDenylist({ root })); } catch { built.set(root, undefined); } }
+  return built.get(root);
 }
 
 /** Write the denylist, refusing any path that git would commit. */

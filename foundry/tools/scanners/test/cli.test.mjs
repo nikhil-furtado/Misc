@@ -35,12 +35,12 @@ test("a single file can be scanned, and a copy set must be a directory", async (
 });
 
 test("--json reports ok, summary and findings; --strict makes warnings fail", async () => {
-  const warn = { "src/a.ts": `const s = process.env.${["SESSION", "SECRET"].join("_")} ?? "";\n` };
+  const warn = { "src/a.ts": "try { return await load(); } catch (e) { return NextResponse.json([]); }\n" };
   await withTree(warn, async (root) => {
     const plain = JSON.parse((await cli([root, "--json"])).stdout);
     assert.equal(plain.ok, true);
     assert.equal(plain.summary.warnings, 1);
-    assert.deepEqual(plain.summary.byRule, { "failopen.secret-empty-default": 1 });
+    assert.deepEqual(plain.summary.byRule, { "failopen.swallowed-empty": 1 });
     assert.equal((await cli([root, "--strict"])).code, 1);
   });
 });

@@ -1,11 +1,16 @@
 {
- "$comment": "Copy-set hygiene rules (C13). The to-do and fix-me markers are written with a character class so this file does not match its own rule.",
+ "$comment": "Copy-set hygiene rules (C13). The to-do and fix-me markers are written with a character class so this file does not match its own rule. A copy set skips only .git: build output, caches and dependency directories are scanned and reported.",
  "buildDirsAnywhere": [
   "dist",
   ".next",
   ".nuxt",
   ".output",
-  ".cache"
+  ".cache",
+  "coverage",
+  ".turbo",
+  "__pycache__",
+  ".pytest_cache",
+  ".verify"
  ],
  "buildDirsTop": [
   "build",
@@ -71,6 +76,26 @@
    }
   },
   {
+   "id": "copyset.dependency-dir",
+   "severity": "error",
+   "message": "An installed dependency directory is in the copy set.",
+   "hint": "Delete the directory; an app installs its own dependencies and add never copies them.",
+   "selfTest": {
+    "file": "node_modules/pkg/index.js",
+    "flag": [
+     [
+      ""
+     ]
+    ],
+    "clean": [
+     [
+      ""
+     ]
+    ],
+    "cleanFile": "src/index.js"
+   }
+  },
+  {
    "id": "hygiene.todo-no-issue",
    "severity": "error",
    "message": "A marker comment has no issue id.",
@@ -122,5 +147,11 @@
     ]
    }
   }
+ ],
+ "dependencyDirs": [
+  "node_modules",
+  ".venv",
+  "venv",
+  "site-packages"
  ]
 }

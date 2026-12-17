@@ -11,7 +11,7 @@ import { brandScanner } from "./brand.mjs";
 import { failopenScanner } from "./failopen.mjs";
 import { PACK_NAMES, contentScanner, loadConfig, selfTestRules } from "./content-guard.mjs";
 import { scanCopySet } from "./copy-set.mjs";
-import { buildDenylist } from "./build-denylist.mjs";
+import { buildDenylist, resolveDenylist } from "./build-denylist.mjs";
 import { selfTestAll } from "./selftest.mjs";
 
 const USAGE = `usage: guard.mjs [run] [paths...] [options]
@@ -19,9 +19,10 @@ const USAGE = `usage: guard.mjs [run] [paths...] [options]
   --scanners a,b          secrets,pii,brand,failopen,content (default: all but content)
   --config FILE           guard config: allow entries, content rules, packs
   --pack NAME             enable a rule pack (${PACK_NAMES.join(", ")}); repeatable
-  --denylist FILE         brand denylist (default: the generated one next to this script, when present)
-  --build-denylist        build the denylist in memory from the survey index (nothing is written)
-  --require-denylist      fail when no denylist is available
+  --denylist FILE         brand denylist (default: the generated file, else one built in memory from the survey index)
+  --build-denylist        always build the denylist in memory from the survey index (nothing is written)
+  --require-denylist      fail when no denylist is available (always on with --copy-set; otherwise a warning)
+  --no-denylist           scan without names, deliberately (an app that has no survey index)
   --layer L --kind K --module-id ID --dev-bypass-home ID
   --allow-empty           do not fail a scan that covers no files
   --strict                warnings fail the run
@@ -29,7 +30,7 @@ const USAGE = `usage: guard.mjs [run] [paths...] [options]
   --json                  machine-readable output`;
 
 const SCANNERS = { secrets: secretsScanner, pii: piiScanner, brand: brandScanner, failopen: failopenScanner };
-const BOOL_FLAGS = new Set(["--copy-set", "--build-denylist", "--require-denylist", "--allow-empty", "--strict", "--self-test", "--json", "--help"]);
+const BOOL_FLAGS = new Set(["--copy-set", "--build-denylist", "--require-denylist", "--no-denylist", "--allow-empty", "--strict", "--self-test", "--json", "--help"]);
 const VALUE_FLAGS = new Set(["--scanners", "--config", "--pack", "--denylist", "--layer", "--kind", "--module-id", "--dev-bypass-home"]);
 
 function parseArgs(argv) {
@@ -49,9 +50,10 @@ function parseArgs(argv) {
   return o;
 }
 
-async function fnd(code, detail, fix) {
+/** An FND error block from the schema's catalogue; plain static text when the catalogue is not installed (a copied guard). */
+export async function fnd(code, detail, fix, load = () => import("../schema/src/index.mjs")) {
   try {
-    const { formatFndError } = await import("../schema/src/index.mjs");
+    const { formatFndError } = await load();
     return formatFndError(code, { detail }).lines.join("\n");
   } catch {
     return `${code} ${detail}.\nFix: ${fix}`;
@@ -74,13 +76,14 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     const unproven = selfTestRules({ rules: config.rules ?? [], packs });
     if (unproven.length) { out.write(`${unproven.map((p) => `${p.rule}  ${p.problem}`).join("\n")}\nguard: ${unproven.length} configured rule(s) do not prove they find what they guard\n`); return 1; }
     for (const p of o.paths) if (!existsSync(p)) throw Object.assign(new ScannerError("a path to scan does not exist"), { env: true });
-    const denylist = o.denylist ? resolve(o.denylist) : o.flags.has("--build-denylist") ? buildDenylist() : undefined;
-    const shared = { allow: config.allow ?? [], denylist, requireDenylist: o.flags.has("--require-denylist"), allowEmpty: o.flags.has("--allow-empty"), layer: o.layer, kind: o.kind, moduleId: o.moduleId, devBypassHome: o.devBypassHome };
+    if (o.flags.has("--no-denylist") && (o.denylist || o.flags.has("--build-denylist") || o.flags.has("--require-denylist"))) throw new ScannerError("--no-denylist cannot be combined with another denylist option");
+    const denylist = o.denylist ? resolve(o.denylist) : o.flags.has("--build-denylist") ? buildDenylist() : o.flags.has("--no-denylist") ? false : resolveDenylist(undefined);
+    const shared = { allow: config.allow ?? [], denylist, requireDenylist: o.flags.has("--require-denylist") || o.flags.has("--copy-set"), allowEmpty: o.flags.has("--allow-empty"), layer: o.layer, kind: o.kind, moduleId: o.moduleId, devBypassHome: o.devBypassHome };
     const names = (o.scanners ?? "secrets,pii,brand,failopen").split(",");
     if (names.some((n) => !SCANNERS[n] && n !== "content")) throw new ScannerError("unknown scanner name");
     const content = { rules: config.rules ?? [], packs };
     const findings = [];
-    const stats = { files: 0, text: 0, binary: 0, skipped: 0, scanners: names };
+    const stats = { files: 0, text: 0, binary: 0, skipped: 0, skippedDirs: 0, scanners: names };
     for (const p of o.paths) {
       const root = resolve(p);
       const prefix = o.paths.length > 1 ? `${relative(process.cwd(), root).split("\\").join("/")}/` : "";
@@ -95,12 +98,12 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
         res = runScanners(scanners, { ...shared, root: single.files ? dirname(root) : root, ...single });
       }
       findings.push(...res.findings.map((f) => ({ ...f, file: prefix + f.file })));
-      for (const k of ["files", "text", "binary", "skipped"]) stats[k] += res.summary?.[k] ?? res.stats?.[k] ?? 0;
+      for (const k of ["files", "text", "binary", "skipped", "skippedDirs"]) stats[k] += (res.summary ?? res.stats)[k];
     }
     const summary = summarize(findings, stats);
     const failed = summary.errors > 0 || (o.flags.has("--strict") && summary.warnings > 0);
     if (o.flags.has("--json")) out.write(`${JSON.stringify({ ok: !failed, summary, findings }, null, 2)}\n`);
-    else out.write(`${findings.length ? `${formatText(findings)}\n` : ""}guard: ${summary.files} files scanned, ${summary.errors} errors, ${summary.warnings} warnings\n`);
+    else out.write(`${findings.length ? `${formatText(findings)}\n` : ""}guard: ${summary.files} files scanned, ${summary.errors} errors, ${summary.warnings} warnings, ${summary.skippedDirs} directories skipped\n`);
     return failed ? 1 : 0;
   } catch (e) {
     const known = e instanceof ScannerError;

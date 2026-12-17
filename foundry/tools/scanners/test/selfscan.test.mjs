@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { DEFAULT_DENYLIST } from "../brand.mjs";
 import { scanCopySet } from "../copy-set.mjs";
+import { buildDenylist } from "../build-denylist.mjs";
 import { UNIT, drop, tree } from "./helpers.mjs";
 
 const GENERATED = new Set(["denylist.json", "denylist.extra.txt"]);
@@ -17,7 +18,8 @@ function copyOfUnit() {
   cpSync(UNIT, root, { recursive: true, filter: (src) => !GENERATED.has(src.split("/").pop()) });
   return root;
 }
-const opts = () => ({ kind: "tool", layer: "tooling", denylist: existsSync(DEFAULT_DENYLIST) ? DEFAULT_DENYLIST : false });
+// The real names: the generated file when present, otherwise built in memory from the survey index. Never none.
+const opts = () => ({ kind: "tool", layer: "tooling", denylist: existsSync(DEFAULT_DENYLIST) ? DEFAULT_DENYLIST : buildDenylist() });
 const show = (r) => r.findings.map((f) => `${f.file}:${f.line} ${f.rule}`).join("\n");
 
 test("[INV-guard-scanners-19] the scanner unit passes its own copy-set scan, and a planted violation fails it", () => {
@@ -26,6 +28,7 @@ test("[INV-guard-scanners-19] the scanner unit passes its own copy-set scan, and
     const clean = scanCopySet(root, opts());
     assert.equal(clean.ok, true, `self-scan findings:\n${show(clean)}`);
     assert.ok(clean.summary.files > 25, "the whole unit was scanned");
+    assert.ok(!clean.findings.some((f) => f.rule === "brand.denylist-missing"), "the self-scan ran with names");
     const host = ["https://app-prod.", "client-site", ".com/x"].join("");
     writeFileSync(join(root, "planted.mjs"), `export const u = "${host}";\n`);
     writeFileSync(join(root, "planted2.mjs"), "export const id = () => Math.random();\n");

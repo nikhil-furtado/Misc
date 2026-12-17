@@ -53,11 +53,11 @@
    "id": "INV-guard-scanners-5",
    "class": "defect",
    "severity": "security",
-   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets.",
+   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY or HASH name is reported",
    "probe": {
     "file": "failopen.mjs",
-    "find": "const hits = tokens.filter((t) => SECRET_TOKENS.has(t));",
+    "find": "const hits = tokens.filter((t) => SECRET_TOKENS.has(t) || SECRET_SUFFIX.test(t));",
     "replace": "const hits = [];"
    }
   },
@@ -77,11 +77,11 @@
    "id": "INV-guard-scanners-7",
    "class": "defect",
    "severity": "security",
-   "rule": "A dev bypass flag, a fixed one-time code or a dummy login path fails everywhere except the one bootstrap module that owns dev bypasses behind assertNotProduction.",
+   "rule": "A dev bypass flag, a fixed one-time code or a dummy login path fails everywhere except the one bootstrap module that owns dev bypasses behind assertNotProduction; the home is the module id or a modules/auth-bootstrap path, never any directory of that name.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is reported outside auth-bootstrap only",
    "probe": {
     "file": "failopen.mjs",
-    "find": "return opts.moduleId === home || info.rel.split(\"/\").includes(home);",
+    "find": "return opts.moduleId === home || `/${info.rel}`.includes(`/modules/${home}/`);",
     "replace": "return true;"
    }
   },
@@ -89,7 +89,7 @@
    "id": "INV-guard-scanners-8",
    "class": "defect",
    "severity": "security",
-   "rule": "NODE_ENV alone is not a production guard: a check on it passes only next to APP_ENV, isProduction or assertNotProduction.",
+   "rule": "NODE_ENV alone is not a production guard: a check on it passes only next to APP_ENV or assertNotProduction, or next to a flag such as isProduction that the file defines from APP_ENV; the variable the comparison is assigned to never counts as context.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and assertNotProduction are",
    "probe": {
     "file": "failopen.mjs",
@@ -247,6 +247,49 @@
     "find": "if (secretShaped(term)) { dropped++; continue; }",
     "replace": "if (false) { dropped++; continue; }"
    }
+  },
+  {
+   "id": "INV-guard-scanners-22",
+   "class": "defect",
+   "severity": "security",
+   "rule": "An entry the scan cannot read (a file that cannot be opened, a directory that cannot be listed, a code or text file that reads as binary) is an error finding, never a silent skip.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-22] an entry the scan cannot read is an error, never a silent skip",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "try { data = readFileData(f); } catch { out.push(makeFinding(SCAN_RULES.unreadable, f.rel, 1)); continue; }",
+    "replace": "try { data = readFileData(f); } catch { continue; }"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-23",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set scan never runs without names: with no denylist given it uses the generated file or builds one in memory from the survey index, and with neither brand.denylist-missing is an error; only an explicit opt-out (--no-denylist, denylist false) scans without names, and a tree scan without names reports a warning.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-23] a copy-set scan never runs without names: no denylist file means one built in memory, and none at all is an error",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "requireDenylist: true, ...opts,",
+    "replace": "requireDenylist: false, ...opts,"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-24",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set scan enters every directory except .git, because add copies them: files under coverage, caches and installed dependency directories are scanned, build output and caches are hygiene.build-output and node_modules or .venv is copyset.dependency-dir; a tree scan counts the directories it skipped.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-24] a copy set skips only .git: build output, caches and installed dependencies are read and reported",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "const { files, skipped } = walk(root, { skip: COPY_SET_SKIP });",
+    "replace": "const { files, skipped } = walk(root);"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-25",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded and line numbers come from line starts computed once, so a 1 MB single-line file or a file of 60,000 hits scans in seconds, not hours.",
+   "test": "test/output.test.mjs::[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits scan in bounded time"
   }
  ]
 }

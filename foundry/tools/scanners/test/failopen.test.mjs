@@ -34,9 +34,15 @@ test("[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY
   assert.ok(!found.some((f) => f.line > 6 && f.file === "src/a.ts"), "non-secret names and plain reads are not reported");
   const empty = await scan({ "src/c.ts": `const s = process.env.${secretVar} ?? "";\n` });
   assert.deepEqual(rules(empty), ["failopen.secret-empty-default"]);
-  assert.equal(empty[0].severity, "warning");
+  assert.equal(empty[0].severity, "error", "an empty secret signs anything: it fails like any literal default");
   assert.ok(isSecretName(hashVar) && isSecretName(keyVar));
   assert.ok(!isSecretName(["NEXT", "PUBLIC", "KEY"].join("_")) && !isSecretName(["GIT", "COMMIT", "HASH"].join("_")));
+  // Names written without an underscore, and a default through an upper-case constant, are defaults too.
+  const joined = ["API" + "KEY", "JWT" + "SECRET", "DB" + "PASSWORD"];
+  const glued = joined.map((n) => `const v = process.env.${n} ?? "${lit}";`);
+  glued.push(`const c = process.env.${secretVar} || DEFAULT_${"SECRET"};`, `const d = process.env.${secretVar} ?? process.env.OTHER_${"SECRET"};`);
+  glued.push(`const e = process.env.${"GIT" + "HASH"} ?? "${lit}";`, `const f = process.env.NEXT_${"PUBLIC" + "KEY"} ?? "${lit}";`);
+  assert.deepEqual((await scan({ "src/g.ts": glued.join("\n") })).map((f) => [f.rule, f.line]), [1, 2, 3, 4].map((l) => ["failopen.secret-default", l]));
 });
 
 test("[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not", async () => {
@@ -59,6 +65,7 @@ test("[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is repo
   assert.deepEqual(rules(await scan({ "modules/auth-bootstrap/src/x.ts": files["src/auth.ts"] })), []);
   assert.ok(has(await scan({ "modules/other/src/x.ts": files["src/auth.ts"] }), "failopen.bypass-flag"));
   assert.ok(has(await scan(files, { moduleId: "auth-core" }), "failopen.bypass-flag"));
+  assert.ok(has(await scan({ "src/auth-bootstrap/x.ts": files["src/auth.ts"] }), "failopen.bypass-flag"), "a directory of that name elsewhere is not the home");
 });
 
 test("[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and assertNotProduction are", async () => {
@@ -68,6 +75,12 @@ test("[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and asser
   assert.deepEqual(rules(await scan({ "src/a.ts": bad })), ["failopen.node-env-guard"]);
   assert.deepEqual(rules(await scan({ "src/a.ts": good })), []);
   assert.deepEqual(rules(await scan({ "src/a.ts": viaHelper })), []);
+  // The variable a NODE_ENV comparison is assigned to is not context; a flag counts only where APP_ENV defines it.
+  const flagFromNodeEnv = 'export const isProduction = process.env.NODE_ENV === "production"; if (!isProduction) allowAll();\n';
+  const flagFromAppEnv = 'const isProduction = process.env.APP_ENV === "production";\nexport const p = isProduction || process.env.NODE_ENV === "production";\n';
+  assert.deepEqual(rules(await scan({ "src/a.ts": flagFromNodeEnv })), ["failopen.node-env-guard"]);
+  assert.deepEqual(rules(await scan({ "src/a.ts": 'export const isProd = process.env.NODE_ENV === "production";\n' })), ["failopen.node-env-guard"]);
+  assert.deepEqual(rules(await scan({ "src/a.ts": flagFromAppEnv })), []);
 });
 
 test("a handler that swallows an error into a 200 with an empty list is a warning, an error status is clean", async () => {
@@ -75,6 +88,17 @@ test("a handler that swallows an error into a 200 with an empty list is a warnin
   const clean = "try { return await load(); } catch (e) { return NextResponse.json([], { status: 500 }); }\n";
   const found = await scan({ "src/a.ts": flag, "src/b.ts": clean });
   assert.deepEqual(found.map((f) => [f.rule, f.file, f.severity]), [["failopen.swallowed-empty", "src/a.ts", "warning"]]);
+});
+
+test("a regex literal does not open a comment, Math.random has no hiding spelling, runtime fixtures and component files are code", async () => {
+  const secret = `const s = process.env.${NAMES.secretVar} ?? "dev-value";`;
+  assert.deepEqual((await scan({ "src/a.ts": `const r = /[/*]/;\n${secret}\nconst q = a / b; // c\n` })).map((f) => [f.rule, f.line]), [["failopen.secret-default", 2]]);
+  assert.deepEqual((await scan({ "src/a.ts": `export const t = (z) => /x\\/y/.test(z) && ${secret.slice(6)}\n` })).map((f) => f.rule), ["failopen.secret-default"]);
+  const forms = ["const { random } = Math;", "const x = Math?.random();", "const y = Math[\"random\"]();", "const z = rng.random();"];
+  assert.deepEqual((await scan({ "src/r.ts": forms.join("\n") })).map((f) => f.line), [1, 2, 3]);
+  const code = "export const id = () => Math.random();\n";
+  const runtime = await scan({ "src/fixtures/config.ts": code, "src/test/setup.ts": code, "a.vue": code, "b.svelte": code, "c.astro": code, "test/helpers.ts": code, "src/__tests__/x.ts": code });
+  assert.deepEqual(runtime.map((f) => f.file), ["a.vue", "b.svelte", "c.astro", "src/fixtures/config.ts", "src/test/setup.ts"]);
 });
 
 test("test files, comments and non-code files are skipped; a Python field default is reported", async () => {

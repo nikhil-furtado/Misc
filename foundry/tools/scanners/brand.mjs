@@ -33,6 +33,14 @@ const WEAK_TLD = new Set(H.weakTlds);
 /** ui.shell.app: three or more plain lower-case words ending in a word-like TLD read as an identifier unless a URL says otherwise; a two-label name stays a hostname. */
 const dottedIdentifier = (h) => WEAK_TLD.has(h.slice(h.lastIndexOf(".") + 1).toLowerCase()) && /^(?:[a-z]+\.){2,}[a-z]+$/.test(h);
 
+const ipv4 = (o) => ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0;
+/** Private, loopback, link-local, multicast, carrier-grade NAT and documentation ranges: never a real server. */
+const RESERVED_V4 = ["0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "224.0.0.0/3", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "192.0.0.0/24",
+  "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "100.64.0.0/10"].map((cidr) => {
+  const [ip, bits] = cidr.split("/");
+  const mask = (~0 << (32 - Number(bits))) >>> 0;
+  return [(ipv4(ip.split(".").map(Number)) & mask) >>> 0, mask];
+});
 const placeholderId = (d) => /^(\d)\1+$/.test(d) || "01234567890123456789".includes(d);
 
 export const VALIDATORS = {
@@ -41,10 +49,8 @@ export const VALIDATORS = {
   ipPublic(m) {
     const o = [m[1], m[2], m[3], m[4]].map(Number);
     if (o.some((n) => n > 255)) return false;
-    const [a, b, c] = o;
-    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
-      || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100)
-      || (a === 203 && b === 0 && c === 113) || (a === 100 && b >= 64 && b <= 127));
+    const v = ipv4(o);
+    return !RESERVED_V4.some(([net, mask]) => ((v & mask) >>> 0) === net);
   },
   realChatId: (m) => !placeholderId((m[1] ?? m[0]).replace(/^-100/, "").replace(/\D/g, "")),
 };
@@ -100,13 +106,16 @@ function denylistCommitted(opts, rel) {
 export const brandScanner = {
   id: "brand",
   prepare(opts) {
+    // denylist: a path or object to load; false = deliberately none (an app with no survey); null = none available;
+    // undefined = the generated file when present. With none and no opt-out, a scan cannot find names: say so.
     let deny = null;
     if (opts.denylist) deny = loadDenylist(opts.denylist);
-    else if (opts.denylist !== false) { try { deny = loadDenylist(DEFAULT_DENYLIST); } catch { deny = null; } }
+    else if (opts.denylist === undefined) { try { deny = loadDenylist(DEFAULT_DENYLIST); } catch { deny = null; } }
+    const missing = !deny && opts.denylist !== false;
     return {
       shape: compileRules(SHAPE_DEFS),
       names: compileRules(deny ? denylistDefs(deny) : []),
-      pending: !deny && opts.requireDenylist ? [makeFinding(CATALOGUE["brand.denylist-missing"], ".", 0)] : [],
+      pending: missing ? [{ ...makeFinding(CATALOGUE["brand.denylist-missing"], ".", 0), severity: opts.requireDenylist ? "error" : "warning" }] : [],
       listed: deny ? deny.terms.length : 0,
     };
   },

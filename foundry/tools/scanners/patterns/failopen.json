@@ -30,16 +30,15 @@
  ],
  "nodeEnvSafeContext": [
   "APP_ENV",
-  "assertNotProduction",
-  "isProduction"
+  "assertNotProduction"
  ],
  "patterns": {
-  "mathRandom": "\\bMath\\s*\\.\\s*random\\s*\\(|\\bMath\\s*\\[\\s*[\\\"']random[\\\"']\\s*\\]",
+  "mathRandom": "\\bMath\\s*(?:\\?\\.|\\.)\\s*random\\s*\\(|\\bMath\\s*(?:\\?\\.)?\\[\\s*[\\\"'`]random[\\\"'`]\\s*\\]|\\{[^{}=]{0,200}\\brandom\\b[^{}=]{0,200}\\}\\s*=\\s*Math\\b",
   "bypassFlag": "\\b(?:AUTH_DISABLED|DISABLE_AUTH|DISABLE_AUTHENTICATION|AUTH_DISABLE|AUTH_BYPASS|BYPASS_AUTH|SKIP_AUTH|NO_AUTH|AUTH_OFF|DEV_LOGIN|DEMO_LOGIN|DUMMY_LOGIN|FIXED_OTP|DEV_OTP|TEST_OTP|MASTER_OTP|OTP_BYPASS|BYPASS_OTP|authDisabled|disableAuth|skipAuth|bypassAuth|devLogin|demoLogin|dummyLogin|fixedOtp|otpBypass|bypassOtp)\\b",
-  "staticCode": "\\b(?:\\w*(?:otp|OTP|Otp)\\w*|pin|PIN|passcode|verificationCode|verification_code)\\s*(?:===?|!==?|==|!=|:|=)\\s*[\\\"'`]\\d{4,8}[\\\"'`]",
+  "staticCode": "\\b(?:\\w{0,40}(?:otp|OTP|Otp)\\w{0,40}|pin|PIN|passcode|verificationCode|verification_code)\\s*(?:===?|!==?|==|!=|:|=)\\s*[\\\"'`]\\d{4,8}[\\\"'`]",
   "fakeLoginPath": "[\\\"'`/](?:dev|dummy|demo|fake|backdoor|bypass)[-_/](?:login|signin|sign-in|auth)\\b",
   "nodeEnv": "\\bNODE_ENV\\b\\s*(?:===?|!==?|==|!=)\\s*[\\\"'`](?:production|development|test)[\\\"'`]|[\\\"'`](?:production|development|test)[\\\"'`]\\s*(?:===?|!==?|==|!=)\\s*(?:[\\w$.]+\\.)?NODE_ENV\\b",
-  "swallowedEmpty": "catch\\s*(?:\\([^)]*\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})"
+  "swallowedEmpty": "catch\\s*(?:\\([^)]{0,200}\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})"
  },
  "rules": [
   {
@@ -139,7 +138,7 @@
   },
   {
    "id": "failopen.secret-empty-default",
-   "severity": "warning",
+   "severity": "error",
    "message": "A secret falls back to an empty string.",
    "hint": "Remove the default; an empty secret signs and verifies anything.",
    "selfTest": {
@@ -295,5 +294,9 @@
     ]
    }
   }
+ ],
+ "suffixPattern": "(?:SECRET|PASSWORD|PASSWD|PASSPHRASE|TOKEN|APIKEY|KEY|HASH|SALT|CREDENTIALS?)$",
+ "nodeEnvSafeFlags": [
+  "isProduction"
  ]
 }

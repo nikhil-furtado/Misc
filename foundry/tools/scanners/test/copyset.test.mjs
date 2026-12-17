@@ -2,12 +2,13 @@
 // fails closed on an empty set, an oversized file and a symbolic link.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { copySet, scanCopySet } from "../copy-set.mjs";
-import { runScanners } from "../lib.mjs";
+import { FOUNDRY_ROOT, runScanners, walk } from "../lib.mjs";
 import { secretsScanner } from "../secrets.mjs";
-import { cli, drop, has, rules, tree, withTree } from "./helpers.mjs";
+import { brandScanner } from "../brand.mjs";
+import { cli, drop, fakeValue, has, rules, tree, withTree } from "./helpers.mjs";
 
 const repoName = ["zq", "sample", "repo"].join("-");
 const deny = { version: 1, terms: [{ term: repoName, kind: "repo", mode: "substring" }] };
@@ -58,6 +59,67 @@ test("[INV-guard-scanners-16] a scan that covers nothing, or cannot read a file,
   const big = await withTree({ "src/big.txt": "a".repeat(2_000_100) }, (root) => runScanners([secretsScanner], { root }));
   assert.deepEqual(rules(big.findings), ["scan.file-too-large"]);
   assert.equal((await cli(["/definitely/not/a/path"])).code, 4);
+  const gone = runScanners([secretsScanner], { files: [{ rel: "src/gone.ts", abs: "/nonexistent/x", size: 10 }], skipped: [], allowEmpty: true });
+  assert.deepEqual(gone.findings.map((f) => [f.rule, f.file, f.severity]), [["scan.unreadable", "src/gone.ts", "error"]], "a file that cannot be read fails");
+});
+
+test("[INV-guard-scanners-22] an entry the scan cannot read is an error, never a silent skip", () => {
+  const unopenable = runScanners([secretsScanner], { files: [{ rel: "src/gone.ts", abs: "/nonexistent/x", size: 10 }], skipped: [], allowEmpty: true });
+  assert.deepEqual(unopenable.findings.map((f) => [f.rule, f.severity]), [["scan.unreadable", "error"]]);
+  const listed = runScanners([secretsScanner], { files: [], skipped: [{ rel: "src/locked", reason: "unreadable" }], allowEmpty: true });
+  assert.deepEqual(listed.findings.map((f) => [f.rule, f.file, f.severity]), [["scan.unreadable", "src/locked", "error"]]);
+  assert.deepEqual(walk("/nonexistent/dir").skipped, [{ rel: ".", reason: "unreadable" }], "a directory that cannot be listed is recorded");
+  const dir = runScanners([secretsScanner], { root: "/nonexistent/dir", allowEmpty: true });
+  assert.deepEqual(dir.findings.map((f) => [f.rule, f.severity]), [["scan.unreadable", "error"]]);
+  const root = tree({ "src/a.ts": `/* x */\u0000const k = "${fakeValue()}";\n`, "img/logo.png": "\u0000\u0001png" });
+  try {
+    const r = runScanners([secretsScanner], { root });
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.file, f.severity]), [["scan.binary-text", "src/a.ts", "error"]], "a code file that reads as binary hides its lines; a real binary does not");
+  } finally { drop(root); }
+});
+
+const surveyRepo = () => {
+  const survey = join(FOUNDRY_ROOT, "docs", "portfolio");
+  return existsSync(survey) ? readdirSync(survey, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("_")).map((e) => e.name).sort((a, b) => b.length - a.length)[0] : undefined;
+};
+
+test("[INV-guard-scanners-23] a copy-set scan never runs without names: no denylist file means one built in memory, and none at all is an error", async (t) => {
+  const name = surveyRepo();
+  if (!name) { t.skip("the survey index is not present"); return; }
+  const files = { "PROVENANCE.md": `Sources: ${name}.\n`, "src/index.ts": `// from ${name}\nexport const a = 1;\n` };
+  await withTree(files, async (root) => {
+    const api = scanCopySet(root);
+    assert.equal(api.ok, false, "with no denylist given, names still fail");
+    assert.deepEqual(api.findings.map((f) => [f.rule, f.file, f.line]), [["brand.repo-name", "src/index.ts", 1]]);
+    const run = await cli([root, "--copy-set"]);
+    assert.equal(run.code, 1, "the documented copy-set command fails on a repository name");
+    assert.match(run.stdout, /brand\.repo-name/);
+    assert.ok(!run.stdout.includes(name) && !run.stderr.includes(name), "the name itself is never printed");
+    const none = scanCopySet(root, { denylist: null });
+    assert.equal(none.ok, false);
+    assert.deepEqual(none.findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "error"]], "a copy set with no denylist available fails");
+    assert.deepEqual(scanCopySet(root, { denylist: false }).findings, [], "only an explicit opt-out scans without names");
+    assert.equal((await cli([root, "--copy-set", "--no-denylist"])).code, 0);
+    const tree = runScanners([brandScanner], { root, denylist: null });
+    assert.deepEqual(tree.findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "warning"]], "a tree scan without names says so");
+  });
+});
+
+test("[INV-guard-scanners-24] a copy set skips only .git: build output, caches and installed dependencies are read and reported", async () => {
+  const key = ["AKIA", "Q3EGZ7XKW2", "PLM4N5"].join("");
+  const line = (v) => `const id = "${v}";\n`;
+  const files = { "src/a.ts": "export const a = 1;\n", "coverage/x.js": line(key), ".venv/lib/a.py": `ID = "${key}"\n`, "node_modules/a/index.js": line(key), ".turbo/log.txt": "ok\n", "__pycache__/m.pyc.txt": "ok\n", ".git/config": line(key) };
+  await withTree(files, async (root) => {
+    const r = scanCopySet(root, { denylist: false });
+    assert.equal(r.ok, false);
+    const got = r.findings.map((f) => `${f.rule} ${f.file}`);
+    for (const want of ["secret.aws-access-key coverage/x.js", "secret.aws-access-key .venv/lib/a.py", "secret.aws-access-key node_modules/a/index.js", "hygiene.build-output coverage/x.js", "hygiene.build-output .turbo/log.txt", "hygiene.build-output __pycache__/m.pyc.txt", "copyset.dependency-dir .venv/lib/a.py", "copyset.dependency-dir node_modules/a/index.js"]) assert.ok(got.includes(want), `${want} is reported`);
+    assert.ok(!got.some((g) => g.includes(".git/")), ".git is never part of a copy set");
+    assert.equal(r.summary.files, 6);
+    const plain = await cli([root, "--json", "--no-denylist"]);
+    assert.equal(JSON.parse(plain.stdout).summary.skippedDirs, 6, "a tree scan counts the directories it did not enter");
+    assert.match((await cli([root, "--no-denylist"])).stdout, /6 directories skipped/);
+  });
 });
 
 test("[INV-guard-scanners-17] symbolic links are never followed: a link to a secret outside the tree is not read", async () => {

@@ -10,6 +10,7 @@ import { piiScanner } from "../pii.mjs";
 import { brandScanner, loadDenylist } from "../brand.mjs";
 import { failopenScanner } from "../failopen.mjs";
 import { hygieneScanner, scanCopySet } from "../copy-set.mjs";
+import { main } from "../guard.mjs";
 import { cli, cliProcess, drop, seg, tree, withTree, fakeValue } from "./helpers.mjs";
 
 const SCANNERS = [secretsScanner, piiScanner, brandScanner, failopenScanner, hygieneScanner];
@@ -111,6 +112,44 @@ test("[INV-guard-scanners-3] errors about malformed input are static and never e
     const quoted = tree({ "d.json": `{"version": 1, "terms": [{"term": "${marker}", "kind": "nope", "mode": "substring"}]}` }, "guard-q-");
     try { assert.throws(() => loadDenylist(join(quoted, "d.json")), (e) => !String(e.message).includes(needle)); } finally { drop(quoted); }
   });
+  // An unexpected failure (not a ScannerError) is reported with static text only, never its own message.
+  let stderr = "";
+  const code = await main(["--help"], { write: () => { throw new Error(marker); } }, { write: (t) => { stderr += t; } });
+  assert.equal(code, 2);
+  assert.match(stderr, /unexpected failure/);
+  assert.ok(!stderr.includes(needle), "an unexpected error's message is never printed");
+});
+
+test("[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits scan in bounded time", async () => {
+  let s = 7;
+  const next = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const A = Array.from({ length: 62 }, (_, i) => String.fromCharCode(i < 26 ? 65 + i : i < 52 ? 71 + i : i - 4)).join("");
+  const blob = Array.from({ length: 1_000_000 }, () => A[Math.floor(next() * 62)]).join("");
+  const deny = { version: 1, terms: [{ term: ["zq", "sample", "repo"].join("-"), kind: "repo", mode: "substring" }] };
+  const timed = (text, budget, label) => withTree({ "src/a.ts": text }, (root) => {
+    const t0 = performance.now();
+    const r = scanCopySet(root, { denylist: deny });
+    const ms = performance.now() - t0;
+    assert.ok(ms < budget, `${label}: ${Math.round(ms)} ms, budget ${budget} ms`);
+    return r;
+  });
+  await timed(`export const b = ${blob};\n`, 2000, "a 1 MB identifier");
+  await timed(`export const b = "${blob}";\n`, 2000, "a 1 MB string");
+  await timed(`x${".a".repeat(500_000)}\n`, 2000, "a 1 MB dotted chain");
+  await timed("catch(".repeat(160_000), 2000, "an unclosed catch repeated");
+  await timed("otp".repeat(330_000), 2000, "a repeated code word");
+  const many = await timed("export const x = Math.random();\n".repeat(60_000), 8000, "60,000 hits in 1.9 MB");
+  assert.equal(many.findings.length, 60_000);
+  assert.equal(many.findings.at(-1).line, 60_000, "line numbers stay exact");
+});
+
+test("a secret that straddles a 20,000-character chunk boundary of a long line is found", async () => {
+  const key = ["AKIA", "Q3EGZ7XKW2", "PLM4N5"].join("");
+  for (const at of [19_990, 19_744 + 10, 39_480]) {
+    const line = `${"x ".repeat(at / 2)}${key}${" y".repeat(15_000)}\n`;
+    const r = await withTree({ "src/a.txt": line }, (root) => runScanners([secretsScanner], { root }));
+    assert.deepEqual(r.findings.map((f) => f.rule), ["secret.aws-access-key"], `key at offset ${at}`);
+  }
 });
 
 test("a finding line number is exact and the secret value is not in the report of a planted generic assignment", async () => {
