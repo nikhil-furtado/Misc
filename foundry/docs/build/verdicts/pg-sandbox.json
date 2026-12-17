@@ -1,0 +1,116 @@
+{
+  "unit": "pg-sandbox",
+  "round": 1,
+  "verdict": "fail",
+  "status_confirmed": "draft",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 3,
+  "acceptance_total": 3,
+  "acceptance_held": 3,
+  "acceptance": [
+    {
+      "item": "node tools/pg-sandbox/with-pg.mjs -- psql \"$FOUNDRY_PG_URL\" -c 'select 1' exits 0 as root and leaves no postgres process or data dir behind",
+      "holds": true,
+      "evidence": "Typed literally as root: prints 1, exit 0; /tmp/foundry-pg empty and no postgres or reaper.mjs process a second later. The AGENT.md wire lines also work: eval of start.mjs --owner-pid $$ then the script ending (the watcher removed the cluster), start.mjs then stop.mjs, start.mjs --check --json, and run-heavy node with-pg.mjs -- psql."
+    },
+    {
+      "item": "Two concurrent with-pg runs use different ports and data dirs and do not interfere",
+      "holds": true,
+      "evidence": "Three concurrent runs with the same --id, each creating its own table and listing public tables after 2 s: dirs same-K77rCh / same-jQ0bP7 / same-LN2eZR, ports 36175 / 43997 / 34707, each saw only its own table; nothing left afterwards. SIGKILL of with-pg at 0.05, 0.15, 0.3, 0.5, 0.8, 1.2 and 2 s into startup left no directory and no server in every case. Caveat: see the stale postmaster.pid finding (a teardown can signal another process, including another run's postmaster)."
+    },
+    {
+      "item": "On a machine without the binaries the fixture exits 4 (environment) with a Fix: line, and dependent modules report verified-partial instead of silently passing",
+      "holds": true,
+      "evidence": "FOUNDRY_PG_BINDIR=<empty dir> with-pg -- touch <marker>: exit 4, FND-E060 line and Fix: line, marker never created; start.mjs --check --json answers available false, exit 4; legStatus(4) = verified-partial. Holds as stated, but the mapping is not exclusive to the sandbox: a wrapped command's own exit 4 is also recorded verified-partial (major finding)."
+    }
+  ],
+  "invariants_attacked": 16,
+  "invariants_survived_attack": 11,
+  "prior_findings": {},
+  "commands_run": [
+    "python3 tools/unit_brief.py pg-sandbox --stdout",
+    "node bin/foundry.mjs verify pg-sandbox  -> FAIL (C05, C23)",
+    "node bin/foundry.mjs verify pg-sandbox --strict  -> exit 1, FAIL (C05, C23 plus the not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25)",
+    "tools/toolchain/run-heavy npx tsc -p tools/pg-sandbox  -> exit 0",
+    "npx eslint tools/pg-sandbox  -> exit 0",
+    "TZ=Asia/Kolkata tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs  -> exit 0, 35 tests, 33 pass, 2 skipped (consumers without drivers)",
+    "TZ=UTC tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs  -> exit 0, 33 pass, 2 skipped",
+    "node tools/scanners/guard.mjs tools/pg-sandbox --config tools/scanners/guard.config.json --build-denylist --require-denylist --strict  -> 0 errors, 0 warnings",
+    "copy in /tmp + npm install --no-save --no-package-lock --prefix <copy>/tools/pg-sandbox postgres@4.3.0; venv with psycopg==3.3.10 psycopg-binary==3.3.10 pytest==9.2.0; run-heavy --postgres node --test <copy>/test/consumers.test.mjs  -> 3/3 pass, 0 skipped (all removed afterwards)",
+    "node tools/pg-sandbox/with-pg.mjs -- psql \"$FOUNDRY_PG_URL\" -c 'select 1'  (acceptance 1)",
+    "3 x with-pg --id same -- <script creating a table and listing tables> in parallel  (acceptance 2)",
+    "FOUNDRY_PG_BINDIR=<empty> with-pg -- touch <marker>; start.mjs --check --json  (acceptance 3)",
+    "with-pg -- sh -c 'exit 4'  -> 4; with-pg -- python3 -m pytest <mistyped path>  -> 4",
+    "DATABASE_URL=... POSTGRES_URL=... DIRECT_URL=... with-pg -- sh -c 'env | grep ...'  -> all three reach the child",
+    "start.mjs; kill -9 postmaster; write a root 'sleep 300' pid into postmaster.pid; stop.mjs <dir>  -> exit 0 and the sleep was SIGKILLed",
+    "with-pg -- \"\"  -> uncaught ERR_INVALID_ARG_VALUE stack trace, exit 1, cluster removed only by the watcher",
+    "with-pg -- /nonexistent/cmd  -> FND-E001, exit 127, nothing left",
+    "FOUNDRY_PG_BINDIR=<real postgres + failing initdb> start.mjs  -> exit 4, no directory left",
+    "live run: stat of dir/data/log/socket, show listen_addresses, runuser -u nobody psql  -> 0700 postgres dir, socket-only, nobody refused",
+    "own mutations A-I on copies under /tmp (see findings), each followed by run-heavy --postgres node --test of env, guard, lifecycle, missing, concurrency tests",
+    "copy with chmodSync(dir, 0o755): runuser -u nobody -- psql  -> connects as superuser postgres",
+    "grep of the copy set for console.log, TODO, URLs, e-mails, source repo names and /home/user  -> none"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "tools/pg-sandbox/with-pg.mjs:96-98 (exit-code pass-through) and tools/pg-sandbox/lib.mjs:61-65 (legStatus)",
+      "what": "Exit code 4 is not exclusive to 'the sandbox could not start'. with-pg passes the wrapped command's own code through, and legStatus(4) answers verified-partial, so a broken real-Postgres leg is downgraded from fail to verified-partial. Reproduced: with-pg -- sh -c 'exit 4' exits 4; with-pg -- python3 -m pytest tools/toolchain/spike_py/test_dualdb_TYPO.py exits 4 (pytest's code for 'file or directory not found' and usage errors), which legStatus records as verified-partial although Postgres was up and the leg simply never ran. pytest is exactly the Python db_backend consumer this unit targets. INV-pg-sandbox-3's test only feeds legStatus constants and never a child exit of 4.",
+      "fix": "Reserve 4 for the sandbox: when the child exits 4 (or with-pg's own teardown fails), with-pg exits with a different non-zero code (e.g. 1) and says so on stderr, or emit an unambiguous signal the verifier must also see (a status line/file written only on FND-E060). Add a test: with-pg -- sh -c 'exit 4' must not map to verified-partial."
+    },
+    {
+      "severity": "major",
+      "where": "tools/pg-sandbox/lib.mjs:344-358 (childEnv)",
+      "what": "Only PG* variables are removed. An outer DATABASE_URL, *_DATABASE_URL, POSTGRES_URL or DIRECT_URL reaches the wrapped command unchanged (reproduced with all three). Postgres-backed modules and generated apps read DATABASE_URL (core-config-env owns it), so a leg or the e2e boot under with-pg can talk to whatever real database the outer shell names. This is precisely the stridez lesson the brief cites (assertTestDatabase refuses DATABASE_URL after an incident that truncated a dev DB); PROVENANCE.md claims the lesson is applied by removing PG*, which does not cover it. The toolchain's own pytest plugin already strips DATABASE_URL and every *_DATABASE_URL (tools/toolchain/py/tests/test_plugin_behaviour.py INV 26), so the framework is inconsistent.",
+      "fix": "In childEnv drop DATABASE_URL, every *_DATABASE_URL and the common aliases (POSTGRES_URL*, DIRECT_URL), and either set DATABASE_URL to the sandbox URL or document that callers map it explicitly; extend the INV-pg-sandbox-1 test and its probe to cover them."
+    },
+    {
+      "severity": "major",
+      "where": "tools/pg-sandbox/lib.mjs:205-245 (postmasterPid + teardown)",
+      "what": "teardown trusts the first line of data/postmaster.pid. If the postmaster died (crash, OOM, container restart with /tmp kept) and the pid was reused, pg_ctl stop signals the reused pid as postgres, then teardown waits 10 s and SIGKILLs it as root. Reproduced: start.mjs, kill -9 the postmaster, put a root 'sleep 300' pid in postmaster.pid, stop.mjs <dir>  -> exit 0 and the sleep was SIGKILLed. pid_max here is 32768, so reuse is realistic, and the reused pid can be another agent's process or another sandbox's postmaster (pg_ctl as postgres may stop it), which breaks the isolation claim. The watcher already verifies its pid by /proc cmdline; the postmaster does not.",
+      "fix": "Before pg_ctl stop or SIGKILL, confirm the pid is this cluster's postmaster (e.g. readlink /proc/<pid>/cwd equals the data dir, or /proc/<pid>/cmdline is <bindir>/postgres with -D <data>); if not, treat the server as gone and just remove the directory. Add a test with a planted unrelated pid."
+    },
+    {
+      "severity": "major",
+      "where": "tools/pg-sandbox/test/fixtures/pg-capabilities.mjs:3 (import postgres)",
+      "what": "foundry verify pg-sandbox fails C05.undeclared-package (postgres is not in the root package.json) and C23.licence (the pins evidence records postgres 4.3.0 as Unlicense, licence_ok false; the allowlist in tools/gates/arch-rules.json has no Unlicense and licenceExceptions is empty). Both findings are correct readings of the rules, not false positives: the unit introduced an import of a package outside the licence allowlist and filed neither a pins request nor a licence-exception request; its open_issues do not mention the licence. The root cause is framework policy: FRAMEWORK-SPEC requires the postgres-js driver (manifest example line 426, ERG-2, 10.4), so db-client and every Postgres module will hit the same C23 finding. The unit cannot reach verified until the owner decides.",
+      "fix": "Owner decision: add {package: 'postgres', reason: 'Unlicense public-domain dedication; postgres-js is the driver FRAMEWORK-SPEC requires'} to licenceExceptions in tools/gates/arch-rules.json (or add Unlicense to the allowlist), and either add postgres 4.3.0 to the root package.json devDependencies or teach C05/C23 the documented --no-save consumer-test pattern. The builder should record this in open_issues/pins_requests."
+    },
+    {
+      "severity": "major",
+      "where": "tools/pg-sandbox/lib.mjs:295 (chmodSync(dir, 0o700)); no test",
+      "what": "The cluster uses --auth=trust for the superuser, so the 0700 postgres-owned sandbox directory is the only control between any local user and a Postgres superuser (and through COPY ... PROGRAM, a shell as postgres). No test or invariant asserts the directory mode, owner or that another user is refused. Mutation H (0o700 -> 0o755) passes every test, and in that copy runuser -u nobody -- psql connected as superuser postgres. The behaviour of the current code is correct (dir 700 postgres:postgres, log 600, nobody refused); the guard is untested.",
+      "fix": "Add an invariant and test: the sandbox dir is 0700 and owned by the run-as user, and a connection as another user (runuser -u nobody when root) is refused; give it a mutation probe."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/pg-sandbox/lib.mjs:309-314 (startSandbox catch), with-pg.mjs:83-89 (spawn error), lib.mjs:333 (staleDirs watcher check), lib.mjs:161 (runAsOwner env)",
+      "what": "Four claimed behaviours have no test: removing teardown on a start failure (mutation A), cleanup on spawn error (B), --stale leaving a sandbox whose watcher is alive (F) and the rebuilt server environment (G) all pass the whole suite. Behaviour today is right (a failing initdb leaves no directory; ENOENT exits 127 with nothing left), but a regression would go unnoticed; for start.mjs without --owner-pid, A would leak forever.",
+      "fix": "Add tests: a FOUNDRY_PG_BINDIR whose initdb fails leaves no directory; with-pg -- /nonexistent leaves no directory before the watcher's poll; --stale keeps a dead-owner sandbox whose watcher is alive; an outer PGDATA/PGOPTIONS does not reach initdb/pg_ctl."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/pg-sandbox/with-pg.mjs:72-73",
+      "what": "spawn() throws synchronously for an empty program or an argument containing a NUL byte; with-pg -- \"\" dies with an uncaught ERR_INVALID_ARG_VALUE stack trace and exit 1, and the cluster is removed only by the watcher a moment later instead of by cleanup().",
+      "fix": "Wrap spawn in try/catch (or reject an empty program in parse) and run cleanup with the FND-E001 line."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/pg-sandbox/lib.mjs:326-335 (staleDirs) and lib.mjs:131-139 (sandboxRoot)",
+      "what": "A cluster from start.mjs without --owner-pid has owner_pid null and is never reaped by stop.mjs --stale even when its server is dead; a reused owner pid also hides a stale run. sandboxRoot accepts a pre-existing root-owned /tmp/foundry-pg of any mode (e.g. 0777 without sticky bit).",
+      "fix": "Let --stale also remove marked sandboxes whose postmaster is not running (verified as above); refuse a group/other-writable root."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/pg-sandbox/AGENT.md (Wire)",
+      "what": "Not every export of lib.mjs is named (EXIT, SandboxError, describeError, urlFor, assertSandboxDir, isAlive, checkId, freePort, sandboxRoot and the name constants are not). The rest of AGENT.md is accurate and usable by a stranger; every wire line ran as documented.",
+      "fix": "List the remaining exports or stop exporting the internal ones."
+    }
+  ],
+  "notes": [
+    "What holds: all three acceptance items; tsc, eslint, own tests (TZ=Asia/Kolkata and UTC) and guard-scanners are green; the 7 declared probes break their tests; my mutations C (no watcher stop), D (TCP listen), E (no marker check) and I (no FOUNDRY_REQUIRE_PG) were caught. Consumers ran for real with the pinned postgres-js 4.3.0 and psycopg 3.3.10 / pytest 9.2.0 in temporary installs (3/3 pass; a copy without the root conftest.py fails the db_backend test, which is my copy's gap, not the unit's). Teardown under SIGKILL at seven points of startup left nothing. Permissions in a live run: dir 0700 postgres, log 0600, socket-only, another user refused. No outer PG* variable reaches the child or the server. No secret, hostname, source path or console.log in the copy set.",
+    "Status: the builder's verified-partial was a fair Tier A bootstrap claim when tools/gates did not exist; now foundry verify pg-sandbox fails (C05, C23), so the confirmed status is draft.",
+    "Scope: tools/pg-sandbox arrived in a combined commit (b0c6ab7) with other units, so out-of-dest writes cannot be attributed from git; the working tree shows no change under tools/pg-sandbox and no stray node_modules. The open issue about toolchain-root still saying pg-sandbox is not installed is valid and belongs to toolchain-root.",
+    "Cleanup: every /tmp/fv-* copy, the temporary venv and node_modules were removed; no cluster, watcher or directory of mine is left in /tmp/foundry-pg. Only .verify/pg-sandbox.json (gitignored receipt) and this verdict were written in the repository."
+  ]
+}

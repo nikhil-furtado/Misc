@@ -32,3 +32,5 @@ The unit has no ledger lessons of its own. Invariants 1 to 20 (`lessons.json`, c
 - `foundry theme` is not implemented here; `add theme:<id>` installs a theme pack's theme.
 - A module's `files.scaffold` entries must start with `scaffold/`; the path after it is the app path.
 - tools/gates did not exist, so acceptance is the unit's own suite under both time zones, shuffled, plus tools/scanners over the directory.
+- Fix round 1: the error catalogue (tools/schema/errors.json, frozen) has no code for generated-file drift or for broken CLAUDE.md markers, and `describe()` in tools/cli cannot override a Fix line. `wire --check` keeps FND-E021 (exit 3, acceptance item 3) and prints a `fix:` line naming `foundry wire` above it; broken markers keep FND-E024 with the repair in the cause text. Two catalogue codes are requested in the report's open issues.
+- Fix round 1: a re-added module's scaffold file that the lock tracks with exactly the module file's bytes is kept as the app has it (edited or not) and written again only when missing, rather than skipped in every case as the verdict suggested; a deleted page coming back with the module is what a fresh add gives.

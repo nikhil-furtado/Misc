@@ -115,9 +115,10 @@ export function planInstall({ home, registry, appDir, lock, dest, ids, noTests =
 }
 
 /**
- * Scaffold files of the incoming modules: { rel, src, hash, module, action: "write" | "keep" }. A target the app owns
- * (on disk or tracked in another zone) is FND-E024. A target already tracked as scaffold (the module was added before,
- * removed, and is added again) is kept when present, whatever the app did to it, and written again when missing.
+ * Scaffold files of the incoming modules: { rel, src, hash, module, action: "write" | "keep" }. A file at the target that
+ * the lock does not track, or tracks with other bytes than this module's file (a template file, another module's), is
+ * the app's: FND-E024. A target tracked with exactly this file's bytes was scaffolded by an earlier add of the module
+ * (then removed): it is kept as the app has it now, edited or not, and written again only when it is missing.
  */
 function planScaffold(appDir, lock, copies) {
   const out = [];
@@ -127,11 +128,9 @@ function planScaffold(appDir, lock, copies) {
       const tracked = Object.hasOwn(lock.template_files, s.rel) ? lock.template_files[s.rel] : null;
       const abs = inside(appDir, s.rel);
       const present = existsSync(abs) || isLink(abs);
-      if (tracked !== null && tracked.zone !== "scaffold") fail("FND-E024", { path: `${s.rel} (a template file of the app)` });
-      if (tracked === null && present) fail("FND-E024", { path: s.rel });
-      const action = present ? "keep" : "write";
-      if (action === "write") checkTarget(appDir, s.rel);
-      out.push({ ...s, module: c.id, action });
+      if (present && (tracked === null || tracked.zone !== "scaffold" || tracked.sha256 !== s.hash)) fail("FND-E024", { path: s.rel });
+      if (!present) checkTarget(appDir, s.rel);
+      out.push({ ...s, module: c.id, action: present ? "keep" : "write" });
     }
   }
   return out;

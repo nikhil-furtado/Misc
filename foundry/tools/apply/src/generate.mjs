@@ -12,6 +12,7 @@ export const ENV_EXAMPLE = ".env.example";
 export const isGeneratedText = (text) => text.startsWith(TS_HEADER) || text.startsWith(ENV_HEADER);
 
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const SPEC_PATH = /^[A-Za-z0-9_./()[\]@-]+$/;
 const ROUTE = /^(?:\/[A-Za-z0-9_()[\]@-][A-Za-z0-9_.()[\]@-]*)+$/;
 const local = (id) => id.replace(/-/g, "_");
 const noExt = (file) => file.replace(/\.(ts|tsx|mjs|js)$/, "");
@@ -31,19 +32,26 @@ export function topoOrder(manifests) {
   return order;
 }
 
-/** A module path from its manifest (route file, middleware file, schema file): canonical and with a known extension. */
+/**
+ * A module path from its manifest (route file, middleware file, schema file) that becomes part of an import specifier:
+ * canonical, over [A-Za-z0-9_./()[\]@-] only (no quote, backslash, semicolon or white space) and with a known extension.
+ * The specifier is also written with JSON.stringify, so a path can never close the string it sits in.
+ */
 function modulePath(id, path, what) {
   relPath(path, `${what} of ${id}`);
+  if (!SPEC_PATH.test(path)) fail("FND-E020", { detail: `${what} of ${id} may use only letters, digits and _ . / ( ) [ ] @ -` });
   if (!/\.(ts|tsx|mjs|js)$/.test(path)) fail("FND-E020", { detail: `${what} of ${id} must name a .ts, .tsx, .mjs or .js file` });
   return path;
 }
+
+const from = (spec) => `from ${JSON.stringify(spec)};`;
 
 function renderEnv(root) {
   const withSpec = root.order.filter((id) => (root.manifests.get(id).env ?? []).length > 0 && root.files.get(id).has("src/env.ts"));
   const lines = [TS_HEADER, "// Every installed module's envSpec, composed once. composeEnv never throws: it collects problems for the boot check."];
   const hasCore = root.manifests.has("core-config-env") && root.files.get("core-config-env").has("src/index.ts");
-  if (hasCore) lines.push('import { composeEnv } from "../core-config-env/src/index";');
-  for (const id of withSpec) lines.push(`import { envSpec as ${local(id)} } from "../${id}/src/env";`);
+  if (hasCore) lines.push(`import { composeEnv } ${from("../core-config-env/src/index")}`);
+  for (const id of withSpec) lines.push(`import { envSpec as ${local(id)} } ${from(`../${id}/src/env`)}`);
   lines.push("", `export const envSpecs = [${withSpec.map(local).join(", ")}] as const;`);
   if (hasCore) lines.push("export const { env, envProblems } = composeEnv(envSpecs);");
   else lines.push("// core-config-env is not installed in this root: every boot check fails closed until it is added.", 'export const envProblems: readonly string[] = ["core-config-env is not installed"];');
@@ -53,7 +61,7 @@ function renderEnv(root) {
 function renderSchema(root) {
   const owners = root.order.filter((id) => root.manifests.get(id).db);
   const lines = [TS_HEADER, "// Tables owned by modules. drizzle-kit must never generate migrations for them: use tablesFilter in drizzle.config.ts."];
-  for (const id of owners) lines.push(`export * from "../${id}/${noExt(modulePath(id, root.manifests.get(id).db.schema, "db.schema"))}";`);
+  for (const id of owners) lines.push(`export * ${from(`../${id}/${noExt(modulePath(id, root.manifests.get(id).db.schema, "db.schema"))}`)}`);
   const prefixes = owners.map((id) => root.manifests.get(id).db.prefix);
   const tables = owners.flatMap((id) => root.manifests.get(id).db.tables);
   lines.push("", `export const moduleTablePrefixes = ${JSON.stringify(prefixes)} as const;`);
@@ -67,8 +75,9 @@ function renderMiddleware(root) {
   entries.sort((a, b) => a.slot - b.slot || a.rank - b.rank || (a.export < b.export ? -1 : a.export > b.export ? 1 : 0));
   const lines = [TS_HEADER, "// The middleware chain in slot order: 10 request context, 20 security headers, 30 rate limit, 40 route wall."];
   entries.forEach((m, i) => {
-    if (!IDENT.test(m.export)) fail("FND-E020", { detail: `middleware export of ${m.id} is not an identifier` });
-    lines.push(`import { ${m.export} as m${i} } from "../${m.id}/${noExt(modulePath(m.id, m.file, "middleware file"))}";`);
+    if (typeof m.export !== "string" || !IDENT.test(m.export)) fail("FND-E020", { detail: `middleware export of ${m.id} is not an identifier` });
+    if (![10, 20, 30, 40].includes(m.slot)) fail("FND-E020", { detail: `middleware slot of ${m.id} is not 10, 20, 30 or 40` });
+    lines.push(`import { ${m.export} as m${i} } ${from(`../${m.id}/${noExt(modulePath(m.id, m.file, "middleware file"))}`)}`);
   });
   lines.push("", "export const middlewareChain = [");
   entries.forEach((m, i) => lines.push(`  { slot: ${m.slot}, module: ${JSON.stringify(m.id)}, handler: m${i} },`));
@@ -79,10 +88,11 @@ function renderMiddleware(root) {
 /** Stub path and text for one route. Under src/ the import uses the @/* alias; any other root imports relatively. */
 function renderRoute(root, id, route) {
   if (typeof route.path !== "string" || !ROUTE.test(route.path)) fail("FND-E020", { detail: `a route path of ${id} is not a safe URL path` });
+  if (!Array.isArray(route.methods) || !route.methods.every((m) => /^[A-Z]{3,7}$/.test(m))) fail("FND-E020", { detail: `a route of ${id} has a method that is not an HTTP verb` });
   const stub = relPath(`src/app${route.path}/route.ts`, `route of ${id}`);
   const target = `${root.dest}/${id}/${noExt(modulePath(id, route.file, "route file"))}`;
   const spec = target.startsWith("src/") ? `@/${target.slice(4)}` : posix.relative(posix.dirname(stub), target);
-  const text = `${TS_HEADER}\n// ${route.methods.join(" ")} ${route.path} from ${id}\nexport * from ${JSON.stringify(spec.startsWith(".") || spec.startsWith("@") ? spec : `./${spec}`)};\n`;
+  const text = `${TS_HEADER}\n// ${route.methods.join(" ")} ${route.path} from ${id}\nexport * ${from(spec.startsWith(".") || spec.startsWith("@") ? spec : `./${spec}`)}\n`;
   return [stub, text];
 }
 

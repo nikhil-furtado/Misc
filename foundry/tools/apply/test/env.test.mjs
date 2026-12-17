@@ -21,6 +21,33 @@ test("[INV-foundry-cli-apply-2] env --prod lists exactly the required variables 
   const json = cli(s, ["env", "--prod", "--json"], { cwd: s.app, env: { SESSION_SECRET: planted } });
   assert.equal(json.out.includes(planted), false);
   assert.deepEqual(JSON.parse(json.stdout).missing.map((m) => m.name), ["APP_ENV", "DATABASE_URL"]);
+  const listJson = cli(s, ["env", "--json"], { cwd: s.app, env: { SESSION_SECRET: planted } });
+  assert.equal(listJson.code, 0, listJson.out);
+  assert.equal(listJson.out.includes(planted), false, "env --json never prints a value");
+  assert.equal(JSON.parse(listJson.stdout).variables.find((v) => v.name === "SESSION_SECRET").set, true);
+});
+
+test("[INV-foundry-cli-apply-28] env --json reports whether a variable is set as a boolean, never its value", async () => {
+  const s = await newApp(["--option", "profile=api"]);
+  const planted = `${secretOf(16)}-json`;
+  const r = await foundry(s, ["env", "--json"], { cwd: s.app, env: { SESSION_SECRET: planted, APP_URL: planted } });
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.out.includes(planted), false);
+  const vars = JSON.parse(r.stdout).variables;
+  assert.deepEqual(vars.map((v) => [v.name, v.set]), [["APP_ENV", false], ["DATABASE_URL", false], ["APP_URL", true], ["SESSION_SECRET", true]]);
+});
+
+test("[INV-foundry-cli-apply-4] env --prod counts an empty or blank value as unset and a lower-case placeholder as a placeholder", async () => {
+  const s = await newApp(["--option", "profile=api"]);
+  const env = { APP_ENV: "", DATABASE_URL: "change_me_database_url", SESSION_SECRET: " ".repeat(40) };
+  const r = await foundry(s, ["env", "--prod"], { cwd: s.app, env });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.stdout, /APP_ENV {2}unset/);
+  assert.match(r.stdout, /DATABASE_URL {2}placeholder/);
+  assert.match(r.stdout, /SESSION_SECRET {2}unset/);
+  const blank = await foundry(s, ["env", "--prod"], { cwd: s.app, env: { APP_ENV: "production", DATABASE_URL: "\t".repeat(20), SESSION_SECRET: secretOf(12) } });
+  assert.equal(blank.code, 1, blank.out);
+  assert.deepEqual(blank.stdout.trim().split("\n").map((l) => l.split("  ").slice(1, 3)), [["DATABASE_URL", "unset"]]);
 });
 
 test("[INV-foundry-cli-apply-4] env --prod fails closed: a placeholder or a short secret counts as missing", async () => {

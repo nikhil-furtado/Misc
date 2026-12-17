@@ -1,6 +1,7 @@
 // `foundry add <id...>`: resolve the closure, copy the new modules into the app, record hashes and base copies, merge
 // npm packages at their pins and the modules' scripts, regenerate the generated files, print the registry lines.
-// Every conflict is found before the first write; `add theme:<id>` copies one theme file.
+// Every refusal is found before the first write (themes are planned before any is copied); `add theme:<id>` copies one
+// theme file.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, assertId, fail, lookup, run as runProgram } from "../../cli/src/index.mjs";
@@ -8,7 +9,7 @@ import { npmCommand } from "../../cli/src/fsx.mjs";
 import { registerApp } from "./fleet.mjs";
 import { applyInstall, installLines, planInstall } from "./install.mjs";
 import { findApp, hashOf, readLock, writeLock } from "./lock.mjs";
-import { destPath, inside, writeInside } from "./safe.mjs";
+import { checkTarget, destPath, inside, writeInside } from "./safe.mjs";
 
 export const spec = {
   name: "add",
@@ -36,6 +37,7 @@ function planTheme(ctx, appDir, lock, theme) {
   if (!pack) fail("FND-E015", { theme, template: lock.template.id });
   const rel = `design/themes/${theme}.theme.json`;
   if (existsSync(inside(appDir, rel))) fail("FND-E024", { path: rel });
+  checkTarget(appDir, rel);
   return { theme, rel, pack: pack.id, bytes: readFileSync(join(pack.dir, "themes", `${theme}.theme.json`)) };
 }
 

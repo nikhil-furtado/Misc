@@ -112,7 +112,7 @@ export function installedManifest(appDir, dest, id) {
   try {
     doc = JSON.parse(readFileSync(inside(appDir, rel), "utf8"));
   } catch {
-    return fail("FND-E020", { detail: `${rel} is missing or not JSON` });
+    return fail("FND-E020", { detail: `${rel} is missing or not JSON; if the module was deleted, \`foundry remove ${id}\` drops it` });
   }
   const { valid, errors } = validateDocument("module", doc);
   if (!valid || doc.id !== id) fail("FND-E020", { detail: `${rel} is not a valid manifest (${valid ? "id differs" : formatErrors(errors)[0]})` });

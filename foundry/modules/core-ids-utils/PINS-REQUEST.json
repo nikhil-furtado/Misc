@@ -1,0 +1,7 @@
+[
+  {
+    "name": "jsqr",
+    "version": "1.4.0",
+    "reason": "Dev-only: decode round trip of 200 random QR payloads (the brief's verification item); Apache-2.0, no dependencies. test/qr-reference.test.ts skips that test until it is installed."
+  }
+]

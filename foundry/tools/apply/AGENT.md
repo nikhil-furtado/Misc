@@ -30,13 +30,14 @@ findApp(cwd) -> appDir                      # walks up to the lock; none is FND-
 readLock(appDir) / writeLock(appDir, lock)  # schema-checked both ways; written with sorted keys
 roots(lock) -> [{ key, dest, modules }]     # the main root and each workspace root
 findInstalled(lock, id) -> { root, entry } | null
-installedManifest(appDir, dest, id)         # the app copy's foundry.module.json, re-validated
+installedManifest(appDir, dest, id)         # the app copy's <dest>/<id>/module.json, re-validated against the schema
 hashOf(data) -> "sha256:<hex>"
 BASE_DIR, planModuleCopy, applyModuleCopy, moduleDrift(appDir, dest, id, lockFiles, onDisk) -> { edited, extra }
 renderAll(model) -> Map<rel, text>; renderEnvExample(model); topoOrder(manifests); TS_HEADER, ENV_HEADER
-appModel(appDir, lock, extra?); planWire(appDir, lock, model) -> { files, write, stale, keep }; applyWire; checkWire
+appModel(appDir, lock, extra?); planWire(appDir, lock, model, { forWrite, claudeLock }) -> { files, write, stale, keep, claude }
+applyWire(appDir, lock, plan)               # needs a forWrite plan; checkWire(appDir, lock, plan) -> [{ rel, why }]
 BEGIN, END, spliceBlock(text, body), renderBlock(lock)        # the CLAUDE.md marker block
-mergePackage(text, wanted, { scriptOwner }) -> text; addMembers(text, key, entries); removeMembers(text, key, names)
+mergePackage(text, wanted, { scriptOwner }) -> { text, added }; addMembers(text, key, entries); removeMembers(text, key, names)
 planInstall({ home, registry, appDir, lock, dest, ids, noTests, withOptional, addedBy }); applyInstall({ appDir, lock, plan })
 prodReport(model, env) -> [{ module, name, reason, doc }]; ensureEnvLocal(appDir, entries) -> names appended
 ```
@@ -45,14 +46,18 @@ prodReport(model, env) -> [{ module, name, reason, doc }]; ensureEnvLocal(appDir
 - One module, one install root (INV-21): requires are imported sibling-relatively, so a module's whole closure lives under one dest. Adding a module to a workspace whose dependency already sits in another root is FND-E022; install the module in that root instead.
 - Shared files are never rewritten whole (INV-22): CLAUDE.md changes only between `<!-- foundry:begin -->` and `<!-- foundry:end -->`; package.json gains or loses members of dependencies, devDependencies and scripts only, keeping its indentation, line endings and every other byte.
 - A script name already used by the app or another module is FND-E025 (exit 3) naming both owners. `remove` takes out only scripts it wrote and that are unchanged; npm dependencies stay (the report lists them).
-- `add` checks everything (scripts, pins, routes, capabilities, collisions) before the first write, then writes copies, lock, scaffold, package.json, the generated set, `.env.local` and the lock again.
+- `add` and `remove` are all-or-nothing (INV-16): every refusal (scripts, pins, routes, capabilities, collisions, broken CLAUDE.md markers, a link at any target, a lock that would not validate) is raised while planning; only then are copies, scaffold, package.json, the generated set, CLAUDE.md, `.env.local` and the lock written.
+- A CLAUDE.md that mentions `<!-- foundry:begin -->` or `<!-- foundry:end -->` outside the block is refused (FND-E024): reword the prose. A CLAUDE.md, package.json, .gitignore or .env.local that is not valid UTF-8 is refused, never rewritten.
+- Scaffold files are the app's once written (INV-23): `remove` leaves them, and adding the module again keeps them as they are (written again only when missing); a file there that the lock does not track as that module's scaffold is FND-E024.
+- A module whose directory was deleted by hand wedges every command with FND-E020; `foundry remove <id>` drops it from the lock and regenerates (INV-24).
 - The generated env.ts calls `composeEnv(envSpecs)` from `core-config-env/src/index` with each module's `envSpec`; without core-config-env it exports a fail-closed `envProblems`. That is the contract core-config-env must keep.
 - `new` and `add` append missing names to `.env.local` (secrets get fresh random values, mode 0600) and add `.env.local` to `.gitignore`. Existing lines are never changed.
-- `.env.example` and every listing print names only, never a value. `env --prod` fails closed on unset, `CHANGE_ME` and short values. APP_ENV decides the environment, never NODE_ENV.
+- `.env.example` and every listing print names only, never a value; `env --json` reports `set` as a boolean. `env --prod` fails closed on unset, empty or blank, `CHANGE_ME` (any case) and short values. APP_ENV decides the environment, never NODE_ENV.
 - Route stubs live under the app's `src/app`. A workspace root's stubs import the module relatively; `src/` stubs use the `@/` alias. A stale stub that was edited is kept and reported.
 - Owned modules keep a byte-identical copy in `.foundry/base/<id>` for three-way upgrades; managed modules keep none. The lock holds the sha256 of every file written.
 - `remove` refuses while another module requires the module (FND-E023), and refuses edited or extra files without `--force` (FND-E021). Tables are never dropped.
-- Nothing is written through a symbolic link or outside the app (FND-E024). The app name is limited to letters, digits, space, dot, dash and underscore.
+- Nothing is written through a symbolic link or outside the app (FND-E024). Generated imports are JSON strings over module paths limited to `[A-Za-z0-9_./()[\]@-]`, and middleware exports must be identifiers (INV-25, INV-26).
+- `wire --check` drift is FND-E021 whose catalogue Fix line speaks of eject; the right fix is the `fix:` line printed above it: run `foundry wire`. The app name is limited to letters, digits, space, dot, dash and underscore.
 - The default `test` and `typecheck` scripts exclude `<dest>/**/test` and `.foundry/`; `npm run verify` runs both. Module tests run through `foundry verify`.
 
 ## Verify

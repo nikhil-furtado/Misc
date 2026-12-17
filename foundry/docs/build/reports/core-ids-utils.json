@@ -1,0 +1,172 @@
+{
+  "unit": "core-ids-utils",
+  "dest": "modules/core-ids-utils",
+  "status": "draft",
+  "status_reason": "Every static check passes, but C23 fails while modules/core-ids-utils/PINS-REQUEST.json is open (jsqr@1.4.0, which the brief's jsQR decode round trip needs). The receipt therefore says draft. Without the request, the strict verify gave verified-partial: all static checks passed and only the runtime checks were not installed. After the integrator runs `foundry pins merge` and `foundry pins install core-ids-utils`, the expected status is verified-partial until the runtime gates land.",
+  "gates_available": [
+    "node bin/foundry.mjs verify core-ids-utils --strict (through tools/toolchain/run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 run; C14 not applicable (foundation); C07-C10, C15, C16, C18, C20-C22, C25 not installed",
+    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib",
+    "npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (run-heavy)",
+    "strict tsc --noEmit on the module including test/ and examples/ (scratch tsconfig extending tsconfig.base.json, run-heavy)",
+    "npx vitest run (run-heavy) under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=7 / 4242 and --sequence.shuffle",
+    "mutation probes for INV-9 and INV-13 applied by hand in a scratch copy",
+    "system redis-server 7.0.15 on a unix socket for the Redis leg"
+  ],
+  "verify": {
+    "command": "node bin/foundry.mjs verify core-ids-utils --strict",
+    "result": "FAIL, status draft",
+    "passed": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C11",
+      "C12",
+      "C13",
+      "C17",
+      "C19",
+      "C24"
+    ],
+    "failed": {
+      "C23": [
+        "PINS-REQUEST.json:1 C23.pins-request-open",
+        "module.json C23.unpinned jsqr (npm_dev, requested)"
+      ]
+    },
+    "not_applicable": [
+      "C14"
+    ],
+    "not_installed": [
+      "C07",
+      "C08",
+      "C09",
+      "C10",
+      "C15",
+      "C16",
+      "C18",
+      "C20",
+      "C21",
+      "C22",
+      "C25"
+    ],
+    "before_pins_request": "all static checks passed; status verified-partial (only runtime checks not installed)"
+  },
+  "scanners": "guard: 22 files scanned, 0 errors, 0 warnings (after node_modules was removed; see open_issues)",
+  "typecheck": "clean: root tsconfig 0 errors; module tsconfig including tests and example 0 errors",
+  "tests": {
+    "files": [
+      "test/ids.test.ts",
+      "test/ports.test.ts",
+      "test/cache.test.ts",
+      "test/cache-redis.test.ts",
+      "test/bus.test.ts",
+      "test/qr.test.ts",
+      "test/qr-reference.test.ts"
+    ],
+    "helpers": [
+      "test/port-contract.ts",
+      "test/qr-vectors.ts"
+    ],
+    "result": "71 passed, 1 skipped (jsQR round trip: jsqr not pinned), 0 failed; same under TZ=Asia/Kolkata and TZ=UTC, shuffled",
+    "redis_leg": "real redis-server on a unix socket in a temporary folder, ioredis 6.2.0; includes a killed-server outage test; no server left running",
+    "final_run": "run on a scratch copy outside the repository with the pinned zod 4.6.7, ioredis 6.2.0 and qrcode 1.5.4, because the module's node_modules was removed for C13"
+  },
+  "size": {
+    "src_lines": 1250,
+    "budget": 1500,
+    "largest_file": "src/qr.ts 329 lines",
+    "index_exports": 39,
+    "export_limit": 40
+  },
+  "capabilities": [
+    "id.generate",
+    "port.context",
+    "cache.ttl",
+    "event.bus",
+    "qr.encode"
+  ],
+  "env_owned": [
+    "AI_DRIVER (declared in module.json and src/env.ts as data; never read by this module)"
+  ],
+  "ports": [
+    {
+      "name": "CacheDriver",
+      "adapters": [
+        "memory",
+        "redis"
+      ],
+      "contract_test": "test/port-contract.ts"
+    }
+  ],
+  "invariants": {
+    "defect": [
+      "INV-core-ids-utils-1",
+      "INV-core-ids-utils-2",
+      "INV-core-ids-utils-3",
+      "INV-core-ids-utils-4",
+      "INV-core-ids-utils-5",
+      "INV-core-ids-utils-6",
+      "INV-core-ids-utils-7",
+      "INV-core-ids-utils-8",
+      "INV-core-ids-utils-9 (security)",
+      "INV-core-ids-utils-10",
+      "INV-core-ids-utils-11",
+      "INV-core-ids-utils-12",
+      "INV-core-ids-utils-13 (security)"
+    ],
+    "design": [
+      "INV-core-ids-utils-14 (L0488)",
+      "INV-core-ids-utils-15 (L0489)",
+      "INV-core-ids-utils-16 (L0495)",
+      "INV-core-ids-utils-17 (L0496)"
+    ],
+    "probes": {
+      "INV-core-ids-utils-9": "src/cache.ts: the tenant key replaced by a shared one; the cited test fails (1 failed, 8 passed)",
+      "INV-core-ids-utils-13": "src/qr.ts: the colour check disabled; the cited test fails (1 failed, 21 passed)"
+    }
+  },
+  "ported_tests": "13 rows from getfit src/modules/access/qr.test.ts (8 ported with new titles, 5 changed), plus new reference-encoder tests; see PROVENANCE.md 'Ported tests'",
+  "deviations": [
+    "encodeQr returns a QrCode record, not boolean[][]; qrToSvg replaces qrDrawing and validates its options",
+    "No QrImage React component (the foundation layer bans React); a UI module renders the SVG string",
+    "redisCacheDriver(client) instead of redisCache(url): no connections or URL reads in foundation",
+    "defineDriver(...).select(choice, settings) takes the driver name from the app; reads no env; AI_DRIVER declared, not read",
+    "An unknown driver name is an error, never the default",
+    "singleFlight<V>() returns (key, fn) instead of withSingleFlight(key, fn)",
+    "deterministicId frames parts by type and length before SHA-256 instead of joining them",
+    "deterministicUuid uses the RFC 9562 version 8 layout over SHA-256, not version 5",
+    "Redis leg against the system redis-server instead of ioredis-mock (not pinned)",
+    "jsQR round trip skipped until jsqr is pinned; 200 payloads and every mask are compared module for module with the pinned node qrcode instead. Its automatic mask choice disagrees with the ISO penalty, so automatic choice is checked as 'lowest ISO penalty'",
+    "4 source QR vectors that named a product and a place were replaced by neutral texts with matrices from the pinned node qrcode"
+  ],
+  "pins_requests": [
+    {
+      "name": "jsqr",
+      "version": "1.4.0",
+      "licence": "Apache-2.0",
+      "file": "modules/core-ids-utils/PINS-REQUEST.json",
+      "also_in": "module.json npm_dev"
+    }
+  ],
+  "installs": "zod 4.6.7, ioredis 6.2.0, qrcode 1.5.4 (pinned) via `foundry pins install` into the gitignored modules/core-ids-utils/node_modules, later removed; for the final test run, the same pinned versions went into a temporary folder outside the repository, which was then deleted. jsqr was not installed.",
+  "open_issues": [
+    "jsqr@1.4.0 pins request is open: the integrator runs `foundry pins merge`, then `foundry pins install core-ids-utils`; the jsQR test then runs instead of skipping",
+    "Tooling conflict: `foundry pins install` puts packages in modules/<id>/node_modules, and C13 (copyset.dependency-dir) and the guard scanner fail on that folder. It was removed so that static verify passes; the tests need it reinstalled. Owners of tools/gates or tools/scanners should exclude a gitignored node_modules from the copy-set scan, or install elsewhere",
+    "Runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) are not installed until module-verify-runtime lands; the best status until then is verified-partial",
+    "No source repository was needed from rolo (not available)"
+  ],
+  "files_written": [
+    "modules/core-ids-utils/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md,PINS-REQUEST.json}",
+    "modules/core-ids-utils/src/{index,ids,ports,testing,cache,bus,qr,qr-codewords,env}.ts",
+    "modules/core-ids-utils/test/*",
+    "modules/core-ids-utils/examples/usage.ts",
+    "docs/build/briefs/core-ids-utils.md (generated by tools/unit_brief.py)",
+    "docs/build/reports/core-ids-utils.json",
+    ".verify/core-ids-utils.json (gitignored receipt)"
+  ],
+  "deleted": [
+    "modules/core-ids-utils/test/core-ids-utils.test.ts (stamped placeholder)"
+  ]
+}

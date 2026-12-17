@@ -1,0 +1,145 @@
+{
+  "unit": "core-errors",
+  "round": 1,
+  "verdict": "fail",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 11,
+  "acceptance_total": 11,
+  "acceptance_held": 11,
+  "acceptance": [
+    {
+      "item": "foundry verify core-errors --strict exits 0 once module-verify-runtime exists; until then accept on strict tsc, tests under TZ=Asia/Kolkata and UTC, guard-scanners",
+      "holds": true,
+      "evidence": "verify --strict: every installed static check passes (C01-C06, C11-C13, C17, C19, C23, C24); C14 not applicable; C07-C10, C15, C16, C18, C20-C22 and C25 not installed, so it exits 1 with receipt verified-partial. Bootstrap gates: tsc over tools/toolchain/tsconfig.root.json exits 0, vitest 136/136 under Asia/Kolkata (shuffle 5), UTC (shuffle 19) and America/Los_Angeles (shuffle 777), guard (bin/guard.mjs and the AGENT.md form guard.mjs --layer foundation --kind lib) 18 files, 0 findings."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); every candidate verification item maps to a test, lesson, gotcha or reason",
+      "holds": true,
+      "evidence": "C24 pass (41 scanned). Candidate verification items are mapped in PROVENANCE and in tests. Minor omissions noted in findings (two source tests that touch listed source files are not in the table)."
+    },
+    {
+      "item": "tsc --noEmit",
+      "holds": true,
+      "evidence": "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit exit 0, 0 lines mention core-errors. examples/usage.ts is in the program through test/smoke.test.ts."
+    },
+    {
+      "item": "vitest: each code maps to its status; AppError.message never appears in a response body",
+      "holds": true,
+      "evidence": "errors.test.ts per-code table and [INV-core-errors-1]; probes INV-1, INV-2 and my mutations M1 (details shown at 5xx), M2 (unknown message used as userMessage) each fail the test."
+    },
+    {
+      "item": "smoke: a route that throws returns a body with reference and the same reference appears",
+      "holds": true,
+      "evidence": "smoke.test.ts passes; mutation M20 (report gets another reference) fails 3 tests. Also checked with real Express 5.3.0 (pins.json version, installed in a /tmp prefix): body reference equals the reported reference for 400, 413, 409 and 500."
+    },
+    {
+      "item": "tsc --noEmit strict",
+      "holds": true,
+      "evidence": "tsconfig.base has strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes; exit 0."
+    },
+    {
+      "item": "vitest: nested async fns and Promise.all branches see the same context",
+      "holds": true,
+      "evidence": "[INV-core-errors-8] passes; mutation M7 (context read from a module-level fallback) fails it."
+    },
+    {
+      "item": "smoke: Express and Next route example echo x-request-id and a malformed inbound id is replaced",
+      "holds": true,
+      "evidence": "Suite passes (node:http with Express conventions, Next via Request/Response). Real Express 5.3.0: good id echoed in header and handler; 'bad id <script>' replaced by a UUID; malformed JSON 400, oversize JSON 413, both with requestId in the body. Mutation M14 (Next wrapper drops the header) fails 2 tests."
+    },
+    {
+      "item": "Vitest table tests for every classification; deterministic schedule with injected random; Retry-After parsing",
+      "holds": true,
+      "evidence": "classify.test.ts 66 tests (every kind, HTTP, SQLSTATE, network, cause depth); mutations M5, M6, M17, M26, M27 each fail."
+    },
+    {
+      "item": "Property test: delay is monotone non-decreasing until cap (no jitter)",
+      "holds": true,
+      "evidence": "retry.test.ts property test; mutation M24 (dip at attempt 3) fails 6 tests."
+    },
+    {
+      "item": "src line count is within the size budget for effort S",
+      "holds": true,
+      "evidence": "src/*.ts total 599 lines against 600 (C19 pass); no file over 400 lines."
+    }
+  ],
+  "invariants_attacked": 11,
+  "invariants_survived_attack": 1,
+  "prior_findings": {
+    "note": "Round 1. The root eslint error another verifier saw earlier in modules/core-errors/examples/usage.ts is gone: npx eslint modules/core-errors/examples/usage.ts exits 0 and a root npx eslint . reports nothing under modules/core-errors (the file is in the typed program because test/smoke.test.ts imports it)."
+  },
+  "commands_run": [
+    "Read /tmp/fgen/ver-ce.txt; python3 tools/unit_brief.py core-errors --stdout",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (gates-runtime absent)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-errors --strict",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit",
+    "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=5 / TZ=UTC FOUNDRY_TEST_SHUFFLE=19 / TZ=America/Los_Angeles FOUNDRY_TEST_SHUFFLE=777 run-heavy npx vitest run modules/core-errors",
+    "run-heavy npx eslint modules/core-errors; npx eslint modules/core-errors/examples/usage.ts; npx eslint . filtered for core-errors",
+    "node tools/scanners/bin/guard.mjs modules/core-errors --copy-set; node tools/scanners/guard.mjs modules/core-errors --copy-set --layer foundation --kind lib (AGENT.md Verify form)",
+    "Scratch app in /tmp/fv-core-errors-1: foundry add core-errors --no-register (exit 0, 14 files copied, PROVENANCE excluded), foundry wire --check (4 files match), copied tests run there 136/136",
+    "/tmp/fv-core-errors-2: 8 declared probes plus 33 own mutations, each run against its test file (python driver, restore after each, diff -r clean)",
+    "/tmp/fv-core-errors-2: ad hoc hostile-input test (consumed body, bogus content-length, 200k-deep JSON, body-parser error types, Retry-After edge values, XFF with ports and short chains, Infinity/NaN hints, throwing classifier, Response.error())",
+    "/tmp/fv-core-errors-3: npm install --save-exact vitest@5.1.2 @vitest/coverage-v8@5.1.2 express@5.3.0 (pins.json versions); vitest --coverage over src (99.64% statements, 98.71% branches, 98.24% functions, 100% lines); real Express 5.3.0 smoke with express.json and express.urlencoded",
+    "grep of the copy set for source repo names, console, TODO, hostnames, e-mails, paths (none)",
+    "git status --short; git show --stat b0c6ab7; git log -- modules/core-errors (no writes outside dest attributable to the unit)",
+    "rm -rf /tmp/fv-core-errors-1 /tmp/fv-core-errors-2 /tmp/fv-core-errors-3 and the probe scripts"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "modules/core-errors/test/context.test.ts:106 ([INV-core-errors-7])",
+      "what": "The edge-safety invariant test is vacuous against two realistic mutations. Adding `import \"node:crypto\";` or `import { randomUUID } from \"crypto\";` to src/context.ts (in the pure entry's closure) leaves the whole suite green, and foundry verify C05 would not catch it either (crypto and async_hooks are not in layers.json foundationBannedBuiltins). The regex only matches `from \"node:...\"`, `require(\"node:...\")` and the strings async_hooks / new AsyncLocalStorage; it misses bare side-effect imports, unprefixed builtin names and dynamic import(\"node:x\"), and the walk does not follow side-effect imports (`import \"./x\"`). This is the only guard for lesson L0994 in the pure entry.",
+      "fix": "Parse every import form: match /(?:import|export)\\s[^;]*?from\\s*[\"']([^\"']+)[\"']|import\\s*[\"']([^\"']+)[\"']|import\\(\\s*[\"']([^\"']+)[\"']\\)|require\\(\\s*[\"']([^\"']+)[\"']\\)/g; fail on any specifier that starts with node: or is in node:module builtinModules; follow every relative specifier. Add a mutation probe for INV-7 (insert `import \"crypto\";` into src/context.ts) so the hole cannot reopen."
+    },
+    {
+      "severity": "major",
+      "where": "modules/core-errors/module.json:22-24; src/server.ts:38-45; FRAMEWORK-SPEC.md:676; AGENT.md:44",
+      "what": "The manifest registers the Node, Express-signature requestContextMiddleware from src/server.ts as middleware slot 10. foundry add then generates src/foundry/_generated/middleware.ts with `import { requestContextMiddleware as m0 } from \"../core-errors/src/server\"` (reproduced in a scratch app). Per the spec that chain is run by the Next template's src/middleware.ts (Next 15.5 middleware, edge by default). There it cannot work: the export is an (opts) => (req, res, next) factory (Next middleware has no res or next), it pulls node:async_hooks into middleware, and an ALS context opened in middleware never reaches the route handler. This contradicts the module's own gotcha (\"Edge middleware must not import ./server\") and lesson L0994, and every Next app built from the kit would inherit it.",
+      "fix": "Either drop the middleware entry (Next opens the context per route with withRequestContext; Express users wire requestContextMiddleware by hand as AGENT.md shows), or point slot 10 at an edge-safe export from a pure file, e.g. requestIdMiddleware(request: Request): Headers that runs requestContextFromHeaders and returns request headers with the normalised x-request-id for NextResponse.next({ request: { headers } }), so withRequestContext keeps the same id. Add a test that the slot-10 file's import closure has no node: module."
+    },
+    {
+      "severity": "minor",
+      "where": "docs/build/reports/core-errors.json deviations; summary",
+      "what": "The report says Express and fast-check are 'not pinned' and that @vitest/coverage-v8 'is not in pins.json'. pins.json pins express 5.3.0, fast-check 4.11.0 and @vitest/coverage-v8 5.1.2 (PROVENANCE.md states this correctly). Coverage was therefore measurable: with the pinned provider in a /tmp prefix it is 99.64% statements, 98.71% branches, 100% lines.",
+      "fix": "Correct the report; measure coverage with the pinned provider in a temp prefix rather than recording it as impossible."
+    },
+    {
+      "severity": "minor",
+      "where": "src/http.ts:60-66 (bodyError), src/server.ts:54",
+      "what": "Only entity.parse.failed and entity.too.large are mapped. With real Express 5.3.0, express.urlencoded's parameters.too.many (an oversize body) and charset.unsupported / encoding.unsupported (415) all answer 500 internal and are logged as server faults, the failure mode lesson L0997 describes.",
+      "fix": "Map any body-parser error (string `type`, integer `status` 400-499, `expose === true`) to an AppError: 413 to payload_too_large, other statuses to validation with that status, never echoing err.message; add rows for these types to the smoke test."
+    },
+    {
+      "severity": "minor",
+      "where": "src/retry.ts:40-55, 92",
+      "what": "retryPolicy does not validate maxRetryAfterMs, and next() passes a non-finite hint through: maxRetryAfterMs Infinity with retryAfterMs Infinity gives {kind:'retry', delayMs:Infinity}, and a NaN hint gives delayMs NaN and retryAt NaN. withRetry then sleeps via setTimeout, which turns any delay of 2^31 ms or more (also a capMs above that, which validation accepts) into about 1 ms, so the call retries almost at once instead of waiting.",
+      "fix": "Require maxRetryAfterMs to be finite and >= 0; treat a non-finite or negative hint as absent, or as dead for Infinity; reject capMs above 2147483647, or sleep in chunks, in withRetry."
+    },
+    {
+      "severity": "minor",
+      "where": "src/http.ts:49-50",
+      "what": "Retry-After is String(Math.ceil(retryAfterSeconds)), so 1e21 becomes \"1e+21\" (not delta-seconds) and 0 is sent as \"0\". The harness source test (tests/runtime/api-problem.test.ts) requires a whole number of at least one second.",
+      "fix": "Clamp to an integer range (for example 1..86400*365) and format with Math.trunc, never exponent notation."
+    },
+    {
+      "severity": "minor",
+      "where": "src/context.ts:131-145 (IP_SHAPE, clientIp)",
+      "what": "The IP check is only a character class: an X-Forwarded-For entry with a port (\"1.2.3.4:5555\", which some load balancers append) or a non-address such as \"1.2.3.4.5.6\" is returned as the client IP, which pollutes audit rows and rate-limit keys.",
+      "fix": "Parse properly in pure code: an IPv4 dotted quad or IPv6 (brackets and a port stripped), else null; add table rows."
+    },
+    {
+      "severity": "minor",
+      "where": "src/next.ts:84-97; src/http.ts:76",
+      "what": "Two thrown paths bypass the safe answer. A handler that returns Response.error() (status 0) makes the re-wrap throw a RangeError outside the try, so there is no x-request-id and no JSON body. readJsonBody on an already-consumed body throws a raw TypeError (getReader sits outside the try), which becomes a 500.",
+      "fix": "Pass status-0 or opaque responses through untouched; move getReader inside the try and map a locked or used body to an internal AppError with a clear message."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-errors/PROVENANCE.md (Ported tests)",
+      "what": "Two source tests that exercise listed source files are not in the table: harness tests/runtime/api-problem.test.ts (HttpError from server/engine/errors.ts; Retry-After whole seconds >= 1; details capped and redacted) and stridez tests/shell/query-provider.test.ts (retry decisions on AppError codes). C24 passes because the brief names no test files.",
+      "fix": "Add both rows (ported or not portable, with the reason)."
+    }
+  ],
+  "notes": "Verdict fail on two majors; status_confirmed verified-partial (the runtime checks are not installed yet, Chrome and Next are not needed). Everything else is strong: all 11 acceptance items hold, gates are green, all 8 declared probes break their cited tests, and 31 of 33 own mutations were caught (details at 5xx, unknown message as userMessage, unanchored and widened id pattern, XFF with 0 hops and short chains, unclassified-as-retryable, fatal retried in settleAttempt, missing handler fatal, context leak, both readJsonBody caps, headersSent, Next header drop, hasOwn, jitter bands, Retry-After date sign, Retry-After header, reference length and identity, no-store, Zod message leak, errorSummary message, monotonicity, off-by-one attempts, SQLSTATE 40001, cause depth). The two survivors (`import \"node:crypto\"` and `from \"crypto\"` in src/context.ts) are both the INV-7 regex hole. Real Express 5.3.0 behaves as claimed for the main paths. foundry add works in a scratch app; PROVENANCE is excluded and the copied tests pass there. AGENT.md is 61 lines with the fixed headings and names every export of the three entries (server and next type aliases aside). No scope escape: the unit wrote only modules/core-errors. The earlier root eslint error in examples/usage.ts is resolved. Nothing was installed into the repository; the pinned packages went into /tmp/fv-core-errors-3, which is deleted. Memory: nothing new."
+}

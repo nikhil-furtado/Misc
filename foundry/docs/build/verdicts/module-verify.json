@@ -1,0 +1,171 @@
+{
+  "unit": "module-verify",
+  "round": 1,
+  "verdict": "fail",
+  "status_claimed": "verified-partial",
+  "status_confirmed": "draft",
+  "acceptance_checked": 9,
+  "acceptance_total": 9,
+  "acceptance_held": 7,
+  "acceptance": [
+    {
+      "item": "node --test tools/gates/test passes",
+      "holds": false,
+      "evidence": "The command as written exits 1 on Node 22.23.5: 'Cannot find module .../tools/gates/test' (1 test, 1 fail). Node 22 resolves a directory argument as a module, and tools/gates/test has no index.js (tools/scanners/test has one for exactly this reason). The glob form node --test \"tools/gates/test/*.test.mjs\" passes 59/59 under TZ=Asia/Kolkata and TZ=UTC through run-heavy."
+    },
+    {
+      "item": "foundry verify <good-fixture> --strict exits 0 and writes a receipt; an unchanged re-run with --changed is skipped; without module-verify-runtime the runtime checks are not-installed and --strict fails",
+      "holds": true,
+      "evidence": "Temp home with the real gates, cli and schema linked and the 11 runtime checks stubbed: bin/foundry.mjs verify <home>/modules/test-one --strict exit 0, .verify/test-one.json written; same with --changed: 'unchanged ... skipped', exit 0; bare --changed --strict also skipped it. After removing tools/gates-runtime, --changed --strict re-ran and exited 1 with C07..C25 not-installed. The real repo: verify module-verify --strict exit 1 (verified-partial, 11 not-installed), non-strict exit 0."
+    },
+    {
+      "item": "Each static check (C01..C06, C11..C14, C17, C19, C23, C24) fails on its bad fixture and passes on the good one",
+      "holds": true,
+      "evidence": "checks.test.mjs: the good fixture passes every static check; one bad fixture per check (13 + the C14 adapter test in acceptance.test.mjs); the guard-the-guard test asserts every static id has one. All pass in both TZ runs."
+    },
+    {
+      "item": "C12 reports a planted secret default, Math.random in foundation/platform code and a dev bypass flag outside devBypassHome",
+      "holds": true,
+      "evidence": "acceptance.test INV-9 passes; my own variants: ||, template-literal default, destructuring default, ternary default, AUTH_DISABLED, fixed OTP, dummy login route and Math.random are all reported. Gap: a computed key process.env[\"DB_PASS\" + \"WORD\"] ?? \"x\" is reported by neither C12 nor C06 (major finding)."
+    },
+    {
+      "item": "C06 reports env read outside src/env.ts, an undeclared variable, a secret with a default, and a variable owned twice in one composition (owner table exceptions)",
+      "holds": true,
+      "evidence": "acceptance.test INV-10 (both tests) passes; my variants confirm env-outside-spec and undeclared for dotted, bracketed and destructured reads. Same computed-key gap as above."
+    },
+    {
+      "item": "C14 runs design-lint's rules.json when present; before design-lint exists it records skipped: design-lint-absent and the kit re-run must show zero skips",
+      "holds": false,
+      "evidence": "The skip is recorded and rules.json is applied once modules/design-lint exists. But a skip is invisible to the result: a ui module with C14 skipped gets receipt status 'verified' and passes --strict, and after design-lint lands `--changed --strict` still skips it as unchanged (verify_key does not cover modules/design-lint) while a full run fails C14. A kit re-run through --changed would therefore never apply design-lint (blocker B2/B3)."
+    },
+    {
+      "item": "G8 static half: an import outside the declared requires closure is reported by C05",
+      "holds": true,
+      "evidence": "Relative, dynamic template, TS import-equals-require, export-star, import type and prettier multi-line forms into a sibling module not in requires all give C05.outside-closure; bare and unpinned packages give C05.undeclared-package. Gap: `from` and the specifier on separate lines is missed (minor)."
+    },
+    {
+      "item": "Layering rules stated per layer (FRAMEWORK-SPEC 4.4)",
+      "holds": true,
+      "evidence": "layers.json states direction and file roles; data.test checks it against the schema's layers; react and next/headers in a platform src/index.ts give C05.framework-in-pure."
+    },
+    {
+      "item": "Never calls the network and never writes outside .verify/ and the temp sandbox",
+      "holds": true,
+      "evidence": "engine.test INV-11 runs verifyTargets under a preload that refuses net/tls/dns and diffs listings of the home and tools/gates; passes. Caveat (minor): a path target writes its receipt to <dirname(fixture root)>/.verify/<id>.json, which can be inside the checkout and collide with a real module's receipt."
+    }
+  ],
+  "invariants_attacked": 19,
+  "invariants_survived_attack": 6,
+  "probes": "All 7 declared probes (INV-1, -2, -5, -8, -9, -10, -11) are applied by probes.test.mjs to scratch copies and make their cited tests fail; I ran it in both TZ runs. I ran 12 mutations of my own in /tmp/fv-module-verify-2 against the cited test files: 7 killed (statusOf ignoring not-installed, --changed ignoring strictness, heavy child without timeout, pass-on-rerun reported as pass, --fast writing a receipt, verify_key without the requires closure, receipt path). 5 survive: (M8) FAILED = {fail} only, so a crashed check (status error) is a pass and the receipt says verified; (M9) a crash mapped to status pass; (M5) --strict no longer failing on blocked; (M6) verify_key without the toolchain hashes, so installing module-verify-runtime or changing scanners/gates would not re-verify under --changed; (M7) an escape hatch matching on any line of the file instead of its own or the previous line. M13 (Math.random reported in every layer) also survives but is the stricter direction. Separately, 6 behavioural attacks on the engine show fail-open paths that no test covers (blockers B1, B3 and majors M1, M3, M4, M6).",
+  "commands_run": [
+    "python3 tools/unit_brief.py module-verify --stdout (226 lines, read in full)",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates-runtime absent)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify --strict (exit 1, FAIL on 11 not-installed runtime checks, status verified-partial; every static check pass, C14 not-applicable)",
+    "node bin/foundry.mjs verify module-verify (exit 0, PASS, verified-partial)",
+    "TZ=Asia/Kolkata and TZ=UTC tools/toolchain/run-heavy node --test tools/gates/test (exit 1 each: directory argument resolved as a module, 0 tests ran)",
+    "TZ=Asia/Kolkata and TZ=UTC tools/toolchain/run-heavy node --test \"tools/gates/test/*.test.mjs\" (59/59 each)",
+    "tools/toolchain/run-heavy npx eslint tools/gates (exit 0)",
+    "node tools/scanners/guard.mjs --copy-set tools/gates (36 files, 0 errors); node tools/scanners/guard.mjs tools/gates --config tools/scanners/guard.config.json (37 files, 0 errors)",
+    "git show --stat b0c6ab7 and git status --short (module-verify wrote only tools/gates and docs/build files; current modifications under tools/apply and tools/scanners belong to other agents)",
+    "node /tmp/fv-module-verify-1/exp1.mjs (--changed after breaking PROVENANCE.md; ui module with design-lint absent then present)",
+    "node /tmp/fv-module-verify-1/exp2.mjs heavy-exit|heavy-timeout|self-skip|self-na|garbage|bad-sev|all-drop|syntax",
+    "FOUNDRY_HOME=<temp home> node bin/foundry.mjs verify <fixture> --strict and node tools/gates/verify.mjs <fixture> --strict with a never-settling check (exit 13 vs exit 0, no output)",
+    "FOUNDRY_HOME=<temp home> node bin/foundry.mjs verify <fixture> --strict / --strict --changed / --changed --strict / after removing tools/gates-runtime (acceptance 2)",
+    "node /tmp/fv-module-verify-1/exp3.mjs (9 C12/C06 plants), exp4.mjs (13 C05 import shapes and layering), exp5.mjs (--app A05 without status, A02 fallback)",
+    "python3 /tmp/fv-module-verify-1/mut.py (12 own mutations in /tmp/fv-module-verify-2, cited test file per mutation)",
+    "node bin/foundry.mjs verify module-verify --check C05,C06 and --fast --changed (AGENT.md wire lines: partial run, no receipt)"
+  ],
+  "findings": [
+    {
+      "severity": "blocker",
+      "where": "tools/gates/verify.mjs:53-60 (runChild)",
+      "what": "A heavy check's child exit status and timeout are ignored: the parent parses the LAST stdout line as the result. A heavy check that prints a JSON line of its own (e.g. a JSON reporter) and then times out, or calls process.exit(1) before child.mjs prints, is read as that line. Reproduced with stub C07 {heavy:true, timeoutSec:3} printing {\"findings\":[],\"scanned\":3} then sleeping 60 s: killed after 3 s, C07 'pass', receipt 'verified', --strict ok. Same with process.exit(1). A timed-out or crashed check counts as a pass.",
+      "fix": "Treat r.status !== 0, r.error (ETIMEDOUT) or a signal as status 'error' with reason 'timed out after Ns' / 'child exited N' before parsing; have child.mjs print its result behind a per-run nonce marker (e.g. FOUNDRY_RESULT:<nonce> {...}) and parse only that line. Add engine tests for timeout and early exit with check-printed JSON."
+    },
+    {
+      "severity": "blocker",
+      "where": "tools/gates/receipt.mjs:15-42 (contentHash, toolchain, verifyKey) and tools/cli/src/fsx.mjs copySet",
+      "what": "--changed skips stale receipts because verify_key does not cover what the checks read. The module hash is the copy set, which excludes PROVENANCE.md, PINS-REQUEST.json and manifest files.exclude, yet C11/C24 read PROVENANCE.md and C05/C06/C12 read every file. The toolchain omits modules/design-lint (C14), CATALOG.md (C17), docs/synthesis/BACKLOG.json and recipes (C04), docs/synthesis/clusters and the survey root (C24), the pins resolution evidence and node_modules licences (C23), the root package.json (C05) and tools/cli (walk, copySet, closure). Reproduced: a passing module whose PROVENANCE.md is then gutted is skipped by --changed --strict ('unchanged ... verified') while a full run fails C24; a ui module verified with C14 skipped is still skipped after modules/design-lint lands, while a full run fails C14.",
+      "fix": "Key the receipt on the full tree of the subject (walk(dir), not the copy set) plus a hash of every external input a check reads (modules/design-lint, CATALOG.md, BACKLOG.json, clusters, pins evidence, package.json, tools/cli); keep content_hash as the index formula separately. Add tests: editing PROVENANCE.md, an excluded file, and adding modules/design-lint each defeat --changed."
+    },
+    {
+      "severity": "blocker",
+      "where": "tools/gates/verify.mjs:67 and 93-99 (attempt, statusOf)",
+      "what": "A 'skipped' result is clean: statusOf ignores it, so a check that did not run yields receipt status 'verified' and passes --strict (C14 design-lint-absent on a ui module gives 'verified'). The engine also trusts a check-declared status over its findings: a check returning {status:'skipped'} or {status:'not-applicable'} together with error findings is reported skipped/not-applicable, its findings dropped, receipt 'verified', strict ok (reproduced with stub C08). A check that was skipped is a check that is missing.",
+      "fix": "Count 'skipped' like 'not-installed' (status at most verified-partial; --strict fails on it, or at least on skipped C14 for ui/design/template layers); make any error finding win over a declared skipped/not-applicable/partial status; test both."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/lib/findings.mjs:48-51 (normalise) and verify.mjs:66",
+      "what": "Malformed check results pass. Only severity === 'error' counts, so a finding with no severity, 'ERROR' or 'critical' is not a failure; a non-object result (return 42) or findings as a string (spread into characters) is a pass when the check has no minScanned (no runtime check declares one). Reproduced with stubs C08-C10: all 'pass', receipt verified.",
+      "fix": "In normalise, reject a result that is not an object with an array of findings (status 'error', reason 'malformed result'); treat any severity other than 'warning' or 'info' as 'error'. Test each shape."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/test/ (no index.js) and tools/gates/AGENT.md Verify section",
+      "what": "The acceptance command `node --test tools/gates/test` and the two Verify lines of AGENT.md fail on Node 22 (exit 1, 'Cannot find module .../tools/gates/test', zero tests run). The builder's report claims this command passed.",
+      "fix": "Add tools/gates/test/index.js like tools/scanners/test/index.js (imports every *.test.mjs, honours FOUNDRY_TEST_SHUFFLE), or change the documented command to the glob form and say so."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/verify.mjs:183-186 and 62-77",
+      "what": "`node tools/gates/verify.mjs <target> --strict`, documented as the same command as foundry verify, exits 0 with no output when a check returns a promise that never settles (the event loop drains and .then never runs). bin/foundry.mjs exits 13 for the same case. In-process checks have no timeout at all, so a hung static or non-heavy runtime check also hangs or silently ends the run.",
+      "fix": "Set process.exitCode = EXIT.env (or 1) before calling main and overwrite it with the result; add a per-check deadline (meta.timeoutSec) for in-process checks that yields status 'error'. Test the never-settling check through both entry points."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/lib/context.mjs:84-88 (allTargets)",
+      "what": "--all and --changed (with no ids) silently leave out a directory under modules/ that has no module.json or a name outside [a-z][a-z0-9-]*, and a built tooling unit without lessons.json, although the comment says 'valid or not'. Reproduced: modules/test-two with only src/index.ts containing a secret default is not listed by verify --all --strict, which exits ok.",
+      "fix": "List every directory under modules/ (and every plan unit whose dest exists) and let C01/C02 fail it; a module directory without a manifest must be a failing target, never an absent one. Test it."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/test/engine.test.mjs, tools/gates/test/acceptance.test.mjs",
+      "what": "Vacuous parts of security invariants (mutations that survive the cited tests): M8 FAILED without 'error' and M9 crash mapped to pass (a crashing check counts as a pass; no test asserts a crash fails), M5 --strict not failing on blocked, M6 verify_key without the toolchain hashes (INV-2), M7 an escape hatch honoured on any line of the file (INV-8 says its own or the next line).",
+      "fix": "Add tests: a throwing check is status error, receipt draft, run not ok; a blocked check fails --strict; a toolchain change (e.g. adding tools/gates-runtime or editing tools/scanners) defeats --changed; a hatch two lines above the finding does not suppress it. Declare probes for them."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/lib/app.mjs:69-70",
+      "what": "--app: the runtime app check's result is spread as-is and failure is judged only by its status, so a result with error findings and no status is a pass (reproduced: A05 with one error finding and no status, verifyApp --strict ok true). The A05 contract is not documented in AGENT.md.",
+      "fix": "Normalise A05 like a check (errors -> fail, malformed -> error, exceptions caught as error) and document its contract; test it."
+    },
+    {
+      "severity": "major",
+      "where": "tools/gates/lib/source.mjs:180 (envReadsOf)",
+      "what": "A computed-key env read such as process.env[\"DB_PASS\" + \"WORD\"] ?? \"x\" or process.env[`${P}_KEY`] is not an env read: the bare-process.env pattern's lookahead excludes any '[' followed by a quote, and the literal pattern needs the closing quote and ']'. C06 (outside src/env.ts, undeclared) and the secret-default rule both stay silent.",
+      "fix": "Make the bare pattern exclude only the complete literal forms, e.g. (?!\\s*(?:\\.[A-Za-z_]|\\[\\s*([\"'`])[A-Za-z_][A-Za-z0-9_]*\\1\\s*\\])), so every other bracket access is a read with an unknown name; add the case to INV-10."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/gates/lib/source.mjs (importsOf)",
+      "what": "An import whose `from` and specifier are on separate lines (import {\\n greet,\\n} from\\n \"../../x/src\") is not seen by C05. The prettier-style form is seen.",
+      "fix": "Allow \\s* (including newlines) between from and the specifier; add the case to INV-6."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/gates/lib/app.mjs:40",
+      "what": "A02 falls back to join(app, rel): a managed module file deleted from the module's dest passes when a file with the same relative path and content exists at the app root. A lock with no managed files passes with 0 scanned.",
+      "fix": "Look only under dest/id (or the lock's recorded path); count A02 as vacuous when it scans nothing while the lock lists managed modules."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/gates/lib/context.mjs:49 and receipt.mjs:52",
+      "what": "A path target writes .verify/<id>.json under dirname(fixture root), which may be inside the checkout (e.g. tests/kit/.verify) and, when dirname(root) is the home, overwrites the receipt of the real module with the same id.",
+      "fix": "Write path-target receipts under the home's .verify with a path-derived name (e.g. .verify/paths/<sha of dir>.json) or require --receipt-dir."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/gates/verify.mjs:34-47 and 84",
+      "what": "One runtime check file with a syntax error, a wrong meta id or an applies() that throws aborts the whole run for every target (SyntaxError / FND-E090) instead of being that check's 'error'. Fail-closed, but against 'never stop at the first failure'.",
+      "fix": "Catch per check file and per applies() call and record status 'error' for that check only."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/gates/checks/C17.mjs:24, 37-58",
+      "what": "C17 has no minScanned: a module whose AGENT.md has an unclosed or misspelled generated marker, or no env block although it declares env vars, passes with 0 scanned. The deviation (only existing blocks compared) is declared, but a dangling opening marker should not be silent.",
+      "fix": "Report an opening marker without its closing one, and a module with env entries but no env block, as findings."
+    }
+  ],
+  "notes": "The verdict is fail on 3 blockers and 7 majors, and the status is confirmed as draft, lower than the claimed verified-partial. The static checks themselves are solid: all 14 pass the good fixture and fail their bad fixtures, C05 sees every common import shape including aliases and layering of index.ts, C12 catches the planted defaults, bypass flags and Math.random, all 7 declared probes kill, eslint and both guard-scanners runs are clean, AGENT.md is 65 lines with the required headings and names every export of index.mjs, PROVENANCE.md maps every source and test, and the builder wrote nothing outside tools/gates. Acceptance 2 (strict, receipt, --changed skip, not-installed fails strict) holds through the real CLI. The failures are in the engine's fail-closed guarantees that the caller asked about: a heavy check that times out or exits early can be a pass (B1); --changed keys on the copy set and misses PROVENANCE.md, excluded files, design-lint and other inputs, so it skips stale receipts (B2); a skipped check is clean and a check can drop its own error findings by declaring itself skipped or not-applicable (B3); malformed results, unsettled promises, manifest-less module directories under --all and status-less --app results also fail open, and five mutations of these guarantees survive the suite. The literal acceptance command `node --test tools/gates/test` fails on Node 22; the glob form passes 59/59 in both time zones. Not run: tsc (the unit is plain .mjs), module-verify-runtime (absent), design-lint (absent; C14 exercised with a fixture rules.json), Chrome (not installed). The rolo source is not on this machine; C24 treats a missing survey repo as a warning. Scratch copies /tmp/fv-module-verify-1 and -2 and every temp home I created were deleted; receipts written under .verify/ by my runs are gitignored."
+}

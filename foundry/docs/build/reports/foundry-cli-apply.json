@@ -3,19 +3,18 @@
   "status": "verified-partial",
   "verify_command": "cd /home/user/Misc/foundry && TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/apply/test && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy node --test tools/apply/test",
   "verify_exit": 0,
-  "summary": "App-side Foundry commands, dependency-free Node 22 ESM in tools/apply/src (16 files, 1377 lines, largest 163). The commands are new, add (modules and theme:<id>), remove [--force], wire [--check], env [--check|--prod] and tokens build. tools/cli dispatches them by path. They own the app's foundry.lock.json (schema-checked on read and write, sorted keys, per-file sha256, workspaces) and a byte-identical .foundry/base/<id> for owned modules. They generate the five files: <dest>/_generated/env.ts, schema.ts and middleware.ts, src/app<path>/route.ts stubs, and .env.example with CHANGE_ME placeholders and names only. They maintain the CLAUDE.md marker block, touching only text between the markers, and merge package.json member by member (dependencies, devDependencies and scripts only, keeping indentation and line endings). A script clash exits 3 naming both owners. new builds in a staging directory with default typecheck, test and verify scripts that exclude <dest>/**/test and .foundry/. add finds every conflict before the first write. remove refuses dependants (FND-E023) and hand-edited files without --force (FND-E021). Nothing is written through a symlink or outside the app. All 10 acceptance items are shown by tests, including a real npm run verify in a generated app through run-heavy with a negative control. Status is verified-partial because tools/gates and foundry verify do not exist; the interim Tier A acceptance ran instead.",
-  "files_written": 122,
-  "src_lines": 1377,
-  "invariants": 22,
-  "probes": 16,
-  "tests": "76 node:test tests in 11 files, 0 fail, under TZ=Asia/Kolkata and TZ=UTC, plain and shuffled (FOUNDRY_TEST_SHUFFLE 1, 3, 7, 11), through tools/toolchain/run-heavy. The 16 mutation probes run inside the suite (test/probes.test.mjs): each cited test passes on a clean scratch copy and fails after its find/replace. 10 are security probes (INV-2, 3, 4, 8, 10, 12, 13, 14, 15, 20) and 6 are correctness probes (INV-1, 5, 6, 7, 11, 17). The INV-13 probe was first vacuous because the schema's route pattern already refused the cases; schema-valid unsafe paths (/api/* and /api/:id) were added so it kills the mutant. test/verify-app.test.mjs generates an app, adds an owned module and runs npm run verify (tsc plus vitest, 1 file passed) with the root toolchain. Its control, plain vitest run, fails on the fixture modules' deliberately failing travelling tests. test/structure.test.mjs checks each file is under 400 lines, the src total is at most 2500, imports are only node:, sibling or tools/cli/src, the six dispatched commands export run and a matching spec, and every public export is named in AGENT.md.",
-  "gates_available": "tools/gates, foundry verify and module-verify do not exist, so the interim Tier A acceptance applied. Ran: node --test tools/apply/test through tools/toolchain/run-heavy under TZ=Asia/Kolkata and TZ=UTC, plain and with FOUNDRY_TEST_SHUFFLE 1, 3, 7 and 11 (76/76 each time). Ran node tools/scanners/guard.mjs tools/apply (default scanners, then all five including content, then --strict --require-denylist), each 120 files, 0 errors, 0 warnings. Ran guard.mjs --copy-set over every fixture module and template under tools/apply/test/fixtures/home: 74 files, 0 errors. The brand scan of an installed copy runs inside add.test.mjs through tools/scanners scanCopySet: 0 findings. Ran root eslint over tools/apply (exit 0, after replacing two control-character regexes with a hasControl helper). tsc and vitest ran only inside the generated app (verify-app test); the unit itself has no TypeScript. Postgres was not needed. Note: tools/scanners was being changed by another agent during this run, so the scanner results reflect its working tree at that time.",
+  "summary": "Fix round 1 of the app-side Foundry commands (tools/apply/src, 15 files, 1516 lines, largest 181; dependency-free Node 22 ESM): new, add, remove, wire, env and tokens build. All four majors are fixed at the root with tests that fail on the round-1 source. (1) add and remove are all-or-nothing: planWire(..., { forWrite, claudeLock }) computes the CLAUDE.md splice from the lock as it will be written and preflights every write and deletion target (checkTarget in safe.mjs: no link, nothing outside the app); .env.local and .gitignore are planned by planEnvLocal; planInstall validates the projected lock; remove plans the package.json edit, the regeneration and all targets before deleting. remove also drops a locked module whose directory is already gone (scripts and tables from the registry manifest of the same version), and the FND-E020 for a missing module.json names that command. (2) A module with scaffold files can be added again after remove: a scaffold target the lock tracks with exactly the module file's bytes is kept as the app has it (edited or not) and written again only when missing; any other file there is still FND-E024. (3) INV-13 is closed: every generated import specifier is written with JSON.stringify, module paths in specifiers are limited to [A-Za-z0-9_./()[\\]@-], and middleware slots and route methods are checked; new tests and probes pin the path check (INV-25), the middleware export identifier check (INV-26) and manifest re-validation (INV-27), which the verifier's two mutations now fail. (4) The INV-2 test runs plain env --json with a planted value, and INV-28 with its own probe pins set as a boolean. Minors: env --prod treats empty or blank values as unset and matches change_me in any case; a stale-file wire --check test; a fix: line naming foundry wire before FND-E021 and a repair hint in the broken-marker cause (the frozen catalogue has no better code); CLAUDE.md, package.json, .gitignore and .env.local that are not valid UTF-8 are refused instead of rewritten; AGENT.md signatures corrected; a remove test that asserts the exact set of changed paths. The full static gate (foundry verify --strict) passes every installed check; the runtime checks are not installed yet, so the status stays verified-partial.",
+  "files_written": 18,
+  "src_lines": 1516,
+  "invariants": 28,
+  "probes": 20,
+  "tests": "93 node:test tests in 12 files (new test/atomic.test.mjs), 0 fail, 0 skipped, through tools/toolchain/run-heavy under TZ=Asia/Kolkata (plain and FOUNDRY_TEST_SHUFFLE=3) and TZ=UTC (FOUNDRY_TEST_SHUFFLE 5 and 7). The 20 mutation probes run inside the suite: 14 security (INV-2, 3, 4, 8, 10, 12, 13, 14, 15, 20, 25, 26, 27, 28) and 6 correctness. New tests run against the round-1 source (scratch copy of src from commit b0c6ab7) fail as intended: the four atomic tests, INV-23, INV-24, INV-25, the INV-11 stale test and the INV-4 blank-value test; INV-26, INV-27 and INV-28 guard behaviour that was already correct and are proven by their probes (each fails its test after the find/replace). Line coverage of tools/apply/src 98.6 percent, branches 87.7.",
+  "gates_available": "tools/gates now exists: ran tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-apply --strict. Every installed check passes (C01-C06, C11-C13, C17, C19, C23, C24; C14 not applicable; one C05 warning: add.test.mjs imports tools/scanners and skips when it is absent). C07-C10, C15, C16, C18, C20-C22 and C25 are runtime checks that module-verify-runtime does not provide yet (not-installed), so the command exits 1 with FND-E050 and the gate records verified-partial (receipt .verify/foundry-cli-apply.json, written by the gate). Also ran: node --test tools/apply/test as above (93/93 each run), npx eslint tools/apply (exit 0), node tools/scanners/guard.mjs tools/apply with default scanners and with secrets,pii,brand,failopen,content --strict --require-denylist (121 files, 0 errors, 0 warnings), coverage with --experimental-test-coverage, and a real bin/foundry.mjs child-process run of the verifier's reproductions (broken markers: add and remove exit 3 with the app unchanged; remove then add ui-panels exit 0; a deleted module directory: env exits 2 naming foundry remove, remove exits 0, wire --check exits 0). No Postgres or browser was needed.",
   "deviations": [
     "Spec 4.3 wins over the acceptance wording 'byte-identical minus dev_only': the copy is the module minus PROVENANCE.md, PINS-REQUEST.json and the manifest's files.exclude (the copySet of tools/cli), so README and specimens travel unless excluded.",
     "new and add append missing names to .env.local (fresh random secrets of at least 32 bytes or min_length, mode 0600, existing lines never changed) and add .env.local to .gitignore; the brief names neither file.",
     "The package.json merge is limited to dependencies, devDependencies and scripts (acceptance item 5), so workspace roots are not added to a workspaces key, and a workspace module's npm dependencies and scripts go to the app's root package.json.",
     "The default verify script is 'npm run typecheck && npm run test'. It does not include foundry wire --check, because that needs FOUNDRY_HOME inside the app.",
-    "wire --check reports drift as FND-E021 (exit 3), the catalogue's hand-edit conflict; the brief names only the exit code.",
     "Route stubs are always written under the app's src/app whatever the dest. Under src/ they import through the @/ alias; a workspace root outside src imports relatively.",
     "template_files tracks only template files matching the template's scaffold globs (zone scaffold); package.json and CLAUDE.md are shared files and are never tracked as whole files.",
     "Managed modules keep no .foundry/base copy; only owned modules do (spec 6.1).",
@@ -23,17 +22,107 @@
     "foundry theme list|check|derive is not implemented (not a row of the command table); add theme:<id> installs a theme from a theme pack.",
     "A module's files.scaffold entries must start with scaffold/; the rest is the app path.",
     "A module whose dependency is installed in a different install root is refused with FND-E022 (one module, one install root, INV-21), because requires are imported sibling-relatively.",
-    "Acceptance item 1 (node --test tools/apply/test) relies on test/index.js, copied from tools/cli, which imports every *.test.mjs, because Node 22 resolves a directory argument to its index file."
+    "Acceptance item 1 (node --test tools/apply/test) relies on test/index.js, copied from tools/cli, which imports every *.test.mjs, because Node 22 resolves a directory argument to its index file.",
+    "wire --check reports drift as FND-E021 (exit 3, acceptance item 3). The frozen catalogue has no generated-drift code and describe() in tools/cli cannot override a Fix line, so the catalogue's Fix line still mentions eject; wire --check now prints 'fix: run `foundry wire` to regenerate them' above the error. Broken CLAUDE.md markers stay FND-E024 with the repair in the cause text ('keep one foundry:begin line before one foundry:end line and reword any other mention').",
+    "Re-adding a module whose scaffold file the lock tracks with exactly the module file's bytes keeps the file as the app has it, edited or not, and writes it again only when it is missing (the verdict suggested skipping in both cases); a file tracked with other bytes, or untracked, is still FND-E024.",
+    "The atomic guarantee covers every refusal Foundry raises (conflicts, links, paths outside the app, broken markers, non-UTF-8 shared files, an invalid projected lock). An operating-system failure in the middle of the writes (disk full, permission change) can still leave a partial install; remove can then finish a half-removed module."
   ],
   "open_issues": [
-    "Run foundry verify foundry-cli-apply --strict once tools/gates and module-verify exist; the unit stays verified-partial until then.",
+    "foundry verify foundry-cli-apply --strict passes every installed check; rerun it when module-verify-runtime provides C07-C10, C15, C16, C18, C20-C22 and C25.",
     "core-config-env must export composeEnv(readonly EnvSpec[]) returning { env, envProblems } from src/index, and each module with env must export envSpec from src/env.ts; the generated env.ts depends on both. This was tested only against the fixture, not the real module.",
     "design-tokens-build must ship bin/tokens.mjs with the build argument contract above; it is tested only against a fixture.",
     "The five TypeScript generated files are produced for every app, including a Python-track template; the python track needs its own renderer or a template flag.",
     "foundry-cli-lifecycle (status, upgrade, verify) must read the lock shape written here: modules.<id>.files sha256 map, template_files zones, generated list, workspaces, and .foundry/base/<id> for owned modules.",
     "remove leaves the module's npm dependencies in package.json (reported, not removed) because another module or the app may use them; a later prune command could decide.",
     "Fleet registration writes $XDG_CONFIG_HOME/foundry/apps.json (else ~/.config); a failure only warns. The fleet reader is another unit's job.",
-    "The scanners were being changed concurrently; re-run tools/scanners over tools/apply once guard-scanners is verified."
+    "Catalogue request for the foundry-schemas owner: a code for generated-file drift (exit 3, Fix 'run foundry wire') and one for broken CLAUDE.md markers (exit 3, Fix 'keep one begin and one end marker'); tools/apply would switch to them. tools/schema is frozen, so they are not added here.",
+    "Part of this round's edits was committed mid-round by the integrator's periodic checkpoint (122a466); the working tree holds the finished round."
   ],
-  "pins_requests": []
+  "pins_requests": [],
+  "findings_addressed": [
+    {
+      "severity": "major",
+      "finding": "add/remove not all-or-nothing (CLAUDE.md markers, .env.local/.gitignore links) and a wedged half-removed app",
+      "fix": "planWire forWrite + claudeLock, checkTarget preflight of every target, planEnvLocal, projected lock validated in planInstall, remove plans before deleting and drops a module whose directory is gone",
+      "tests": [
+        "test/atomic.test.mjs (three [INV-foundry-cli-apply-16] tests)",
+        "test/remove.test.mjs::[INV-foundry-cli-apply-24] remove finishes a half-removed module whose directory is already gone"
+      ]
+    },
+    {
+      "severity": "major",
+      "finding": "a module with files.scaffold could not be re-added after remove",
+      "fix": "planScaffold keeps a target tracked with the module's bytes and rewrites it when missing",
+      "tests": [
+        "test/remove.test.mjs::[INV-foundry-cli-apply-23] a module with scaffold files can be removed and added again"
+      ]
+    },
+    {
+      "severity": "major",
+      "finding": "INV-13: middleware and db.schema paths interpolated unescaped; re-validation and IDENT mutants survived",
+      "fix": "JSON.stringify for every specifier, SPEC_PATH charset in modulePath, slot and method checks",
+      "tests": [
+        "[INV-foundry-cli-apply-25]",
+        "[INV-foundry-cli-apply-26]",
+        "[INV-foundry-cli-apply-27] (each with a probe)"
+      ]
+    },
+    {
+      "severity": "major",
+      "finding": "INV-2 did not cover plain env --json",
+      "fix": "env --json with a planted value added to the INV-2 test; INV-28 with its own probe",
+      "tests": [
+        "[INV-foundry-cli-apply-2]",
+        "[INV-foundry-cli-apply-28]"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "blank values and lower-case placeholders passed env --prod",
+      "fix": "trim and case-insensitive placeholder",
+      "tests": [
+        "[INV-foundry-cli-apply-4] env --prod counts an empty or blank value as unset and a lower-case placeholder as a placeholder"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "INV-11 stale loop untested",
+      "fix": "test only",
+      "tests": [
+        "[INV-foundry-cli-apply-11] wire --check exits 3 on a stale generated file, edited or not, and wire deletes only the unedited one"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "misleading Fix lines",
+      "fix": "fix: line before FND-E021; repair hint in the marker cause (see deviations)",
+      "tests": [
+        "the INV-11 stale test and the atomic marker test match the new text"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "invalid UTF-8 rewritten to U+FFFD",
+      "fix": "readShared refuses non-UTF-8 CLAUDE.md, package.json, .gitignore, .env.local (FND-E024)",
+      "tests": [
+        "test/atomic.test.mjs: a CLAUDE.md or package.json that is not valid UTF-8 is refused"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "AGENT.md signatures and file count",
+      "fix": "installedManifest reads <dest>/<id>/module.json; mergePackage returns { text, added }; planWire/applyWire documented; 15 src files",
+      "tests": [
+        "test/structure.test.mjs"
+      ]
+    },
+    {
+      "severity": "minor",
+      "finding": "no exact-change-set test for a successful remove",
+      "fix": "test only",
+      "tests": [
+        "test/remove.test.mjs: a successful remove changes only the module, its base copy, its scripts, its generated files, CLAUDE.md and the lock"
+      ]
+    }
+  ]
 }

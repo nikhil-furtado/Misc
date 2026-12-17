@@ -34,7 +34,7 @@ test("one definition per rule id: entries that share an id are pattern variants 
   }
   const secretDefault = defs.filter(({ def }) => def.id === "failopen.secret-default");
   assert.equal(secretDefault.length, 1);
-  assert.deepEqual(secretDefault[0].def.selfTest.also.map((g) => g.file), ["src/x.py", "deploy/compose.yml", "start.sh"], "other file kinds are fixture groups of the one rule");
+  assert.deepEqual(secretDefault[0].def.selfTest.also.map((g) => g.file), ["src/x.py", "deploy/compose.yml", "start.sh", "Dockerfile"], "other file kinds are fixture groups of the one rule");
 });
 
 test("a rule whose fixture it cannot find is reported: runFixture finds nothing for unrelated text", () => {
