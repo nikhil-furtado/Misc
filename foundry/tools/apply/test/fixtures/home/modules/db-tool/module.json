@@ -1,0 +1,41 @@
+{
+  "id": "db-tool",
+  "title": "Fixture db-tool",
+  "summary": "Fixture module db-tool for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "db-tool"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  },
+  "scripts": {
+    "db": "node bin/db.mjs migrate"
+  }
+}

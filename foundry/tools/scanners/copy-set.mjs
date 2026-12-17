@@ -11,7 +11,6 @@ import { brandScanner } from "./brand.mjs";
 import { failopenScanner } from "./failopen.mjs";
 import { contentScanner } from "./content-guard.mjs";
 import { resolveDenylist } from "./build-denylist.mjs";
-
 const P = loadPatterns("copyset");
 export const RULE_DEFS = P.rules;
 const DEF = Object.fromEntries(P.rules.map((r) => [r.id, r]));
@@ -19,16 +18,12 @@ const LINE_RULES = compileRules(P.rules);
 const BUILD_ANYWHERE = new Set(P.buildDirsAnywhere);
 const BUILD_TOP = new Set(P.buildDirsTop);
 const DEPENDENCY = new Set(P.dependencyDirs);
-
 /** Files add never copies, by exact path or basename (fsx.mjs copySet adds the manifest's files.exclude to these). */
 export const ALWAYS_EXCLUDED = Object.freeze(["PROVENANCE.md", "PINS-REQUEST.json"]);
-/**
- * add matches an exclusion only as an exact relative path or a basename, never as a glob, so an entry with a glob
- * character (or one that is not a canonical relative path) would hide nothing from add while a glob reading of it would
- * hide files from this scan. Such an entry is copyset.manifest-invalid and excludes nothing here either.
- */
+// add matches an exclusion only as an exact relative path or a basename, never as a glob, so an entry with a glob
+// character (or one that is not a canonical relative path) would hide nothing from add while a glob reading of it would
+// hide files from this scan. Such an entry is copyset.manifest-invalid and excludes nothing here either.
 const unsafeExclude = (g) => typeof g !== "string" || g === "" || /[*?[\]{}!\\]/.test(g) || /^\/|\/$|\/\/|(?:^|\/)\.{1,2}(?:\/|$)/.test(g);
-
 /** The files `add` copies, exactly: the rule of tools/cli/src/fsx.mjs copySet, mirrored (test/copyset.test.mjs keeps the two equal). */
 export function copySet(dir) {
   const root = resolve(dir);
@@ -68,13 +63,10 @@ export const hygieneScanner = {
     return [...out, ...scanLines(file.text, file.info, rules)];
   },
 };
-
-/**
- * Scan a module or template directory as its copy set. Every scanner runs; findings carry rule, file and line only.
- * A denylist is always required: opts.denylist, else one built in memory from the survey index (merged with the
- * generated file when present), else the generated file; with none, or with one that holds no terms,
- * brand.denylist-missing is an error whatever opts.requireDenylist says. denylist: false (an app with no survey) is the one opt-out.
- */
+// Scan a module or template directory as its copy set. Every scanner runs; findings carry rule, file and line only.
+// A denylist is always required: opts.denylist, else one built in memory from the survey index (merged with the
+// generated file when present), else the generated file; with none, or with one that holds no terms,
+// brand.denylist-missing is an error whatever opts.requireDenylist says. denylist: false (an app with no survey) is the one opt-out.
 export function scanCopySet(dir, opts = {}) {
   const set = copySet(dir);
   const scanners = [secretsScanner, piiScanner, brandScanner, failopenScanner, hygieneScanner];

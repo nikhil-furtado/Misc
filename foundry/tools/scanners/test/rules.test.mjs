@@ -25,6 +25,18 @@ test("every built-in rule has both fixture lists, a catalogue id, a message and 
   }
 });
 
+test("one definition per rule id: entries that share an id are pattern variants with one message, hint and severity", () => {
+  const byId = new Map();
+  for (const { def } of defs) byId.set(def.id, [...(byId.get(def.id) ?? []), def]);
+  for (const [id, list] of byId) {
+    assert.equal(new Set(list.map((d) => `${d.message}|${d.hint}|${d.severity}`)).size, 1, id);
+    if (list.length > 1) assert.ok(list.every((d) => d.regex || d.nameRegex), `${id}: only pattern variants may repeat an id`);
+  }
+  const secretDefault = defs.filter(({ def }) => def.id === "failopen.secret-default");
+  assert.equal(secretDefault.length, 1);
+  assert.deepEqual(secretDefault[0].def.selfTest.also.map((g) => g.file), ["src/x.py", "deploy/compose.yml", "start.sh"], "other file kinds are fixture groups of the one rule");
+});
+
 test("a rule whose fixture it cannot find is reported: runFixture finds nothing for unrelated text", () => {
   for (const { builtin, def } of defs.filter(({ def }) => def.regex && !def.selfTest.external)) {
     assert.equal(runFixture(builtin, def, "// nothing to see here\n", def.selfTest.file ?? "src/fixture.ts").length, 0, def.id);
@@ -43,7 +55,7 @@ test("every pattern file is valid JSON and every regex compiles", () => {
 });
 
 test("fixtures are stored as segment lists so no committed pattern file holds a whole secret-shaped value", () => {
-  for (const { def } of defs) for (const f of [...def.selfTest.flag, ...def.selfTest.clean]) assert.ok(Array.isArray(f) || typeof f === "string", def.id);
+  for (const { def } of defs) for (const g of [def.selfTest, ...(def.selfTest.also ?? [])]) for (const f of [...g.flag, ...g.clean]) assert.ok(Array.isArray(f) || typeof f === "string", def.id);
   assert.ok(defs.some(({ def }) => def.selfTest.flag.some((f) => Array.isArray(f) && f.length > 1)));
   assert.equal(seg(["a", "b"]), "ab");
 });

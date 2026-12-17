@@ -1,0 +1,111 @@
+{
+  "id": "auth-sessions",
+  "title": "Fixture auth-sessions",
+  "summary": "Fixture module auth-sessions for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1",
+    "core-config-env@1"
+  ],
+  "exports": {
+    ".": "src/index.ts",
+    "./next": "src/next.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "auth-sessions"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  },
+  "provides": [
+    "auth.session"
+  ],
+  "exclusive": [
+    "auth.session"
+  ],
+  "npm": {
+    "drizzle-orm": "pin",
+    "postgres": "pin"
+  },
+  "npm_dev": {
+    "fixture-dev-tool": "pin"
+  },
+  "uses_env": [
+    "DATABASE_URL"
+  ],
+  "env": [
+    {
+      "name": "SESSION_SECRET",
+      "required": true,
+      "secret": true,
+      "min_length": 32,
+      "dev_default": null,
+      "doc": "Signs the session cookie."
+    }
+  ],
+  "db": {
+    "prefix": "auth_",
+    "tables": [
+      "auth_sessions",
+      "auth_reset_tokens"
+    ],
+    "schema": "src/schema.ts",
+    "migrations": "migrations"
+  },
+  "routes": [
+    {
+      "path": "/api/session",
+      "file": "routes/session.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ]
+    }
+  ],
+  "middleware": [
+    {
+      "slot": 20,
+      "file": "src/next.ts",
+      "export": "sessionMiddleware"
+    }
+  ],
+  "scripts": {
+    "sessions:purge": "node bin/purge.mjs --older-than 30"
+  },
+  "contributes": {
+    "jobs": [
+      {
+        "name": "auth.purge-expired-sessions",
+        "schedule": "17 3 * * *",
+        "export": "purgeExpired"
+      }
+    ],
+    "permissions": [
+      {
+        "id": "sessions.revoke"
+      }
+    ]
+  }
+}

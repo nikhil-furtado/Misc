@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scanFailOpen, isSecretName } from "../failopen.mjs";
+import { lexCode } from "../lib.mjs";
 import { NAMES, has, rules, withTree } from "./helpers.mjs";
 
 const scan = (files, opts = {}) => withTree(files, (root) => scanFailOpen(root, opts).findings);
@@ -52,6 +53,20 @@ test("[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY
   // A setting about a secret, a data-structure key, a working directory and an ordinary word are not secrets.
   for (const n of ["PWD", "SALT_ROUNDS", "PASSWORD_MIN_LENGTH", "HASH_ALGORITHM", "TOKEN_URL", "CACHE_KEY", "SORT_KEY", "PRIMARY_KEY", "STRIPE_PUBLISHABLE_KEY", "MONKEY", "WHISKEY", "HOCKEY_TEAM"]) assert.equal(isSecretName(n), false, n);
   for (const n of ["SESSION_SECRET", "APIKEY", "JWTSECRET", "DBPASSWORD", "SIGNING_KEY", "PASSWORD_HASH", "ACCESS_TOKEN"]) assert.equal(isSecretName(n), true, n);
+  // Code the comment lexer once read as a comment: a nested template, a regex after ")", a Python f-string with a nested quote.
+  const read = `process.env.${secretVar} ?? "${lit}"`;
+  const lexed = {
+    "src/t.ts": `export const u = \`\${secure ? \`https://\` : ""}\${host}\`; export const s = ${read};\n`,
+    "src/g.ts": `export const g = \`\${all ? \`\${dir}/*.ts\` : dir}\`;\nexport const s = ${read};\n/* a note */\n`,
+    "src/r.ts": `if (ok) /a\\/*b/.test(s);\nexport const s = ${read}; /* a note */\n`,
+    "src/f.py": `x = f"{opts["#"]}"; KEY = os.environ.get("${secretVar}", "${lit}")\n`,
+  };
+  assert.deepEqual((await scan(lexed)).map((f) => [f.rule, f.file, f.line]), [["src/f.py", 1], ["src/g.ts", 2], ["src/r.ts", 2], ["src/t.ts", 1]].map(([f, l]) => ["failopen.secret-default", f, l]));
+  // A shell or compose default on a secret fails too; ${NAME:?}, an empty default, a reference and a comment do not.
+  const compose = `services:\n  app:\n    environment:\n      ${secretVar}: \${${secretVar}:-${lit}}\n      PORT: \${PORT:-3000}\n      ${tokenVar}: \${${tokenVar}:?set it}\n      ${keyVar}: \${${keyVar}:-}\n`;
+  const sh = `export ${secretVar}="\${${secretVar}:-${lit}}"\n# export ${tokenVar}=\${${tokenVar}:-${lit}}\nexport ${keyVar}=\${${keyVar}:-\${OLD_${keyVar}}}\n${tokenVar}=\${${tokenVar}='${lit}'}\n`;
+  const shell = await scan({ "deploy/compose.yml": compose, "start.sh": sh, "Dockerfile": `ENV ${secretVar}=\${${secretVar}-${lit}}\n`, "src/a.test.sh": sh });
+  assert.deepEqual(shell.map((f) => [f.rule, f.file, f.line]), [["Dockerfile", 1], ["deploy/compose.yml", 4], ["start.sh", 1], ["start.sh", 4]].map(([f, l]) => ["failopen.secret-default", f, l]));
 });
 
 test("[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not", async () => {
@@ -63,6 +78,12 @@ test("[INV-guard-scanners-6] Math.random in platform code is reported, comments 
   // A reference that is called later, and Python's random module, are the same predictable source.
   assert.deepEqual(rules(await scan({ "src/r.ts": "const rnd = Math.random;\nexport const id = () => rnd();\n" })), ["failopen.math-random"]);
   assert.deepEqual((await scan({ "src/c.py": "import random\ncode = random.randint(100000, 999999)\nnum = secrets.randbelow(10)\n" })).map((f) => [f.rule, f.line]), [["failopen.math-random", 2]]);
+  // A trigger the comment lexer once misread does not hide a later call.
+  const after = { "src/t.ts": 'export const u = `${secure ? `https://` : ""}`; export const id = Math.random();\n', "src/g.ts": "export const g = `${all ? `${dir}/*.ts` : dir}`;\nexport const id = Math.random();\n", "src/r.ts": "if (ok) /a\\/*b/.test(s);\nexport const id = Math.random(); /* c */\n", "src/f.py": 'x = f"{opts["#"]}"; code = random.randint(1, 9)\n' };
+  assert.deepEqual((await scan(after)).map((f) => [f.file, f.line]), [["src/f.py", 1], ["src/g.ts", 2], ["src/r.ts", 2], ["src/t.ts", 1]]);
+  // Text in a plain string only names the call; a call inside a template expression is a call.
+  const named = 'export const MSG = "Math.random is not allowed here";\nexport const t = `id-${Math.random()}`;\nexport const q = \'Math["random"]\' + Math["random"]();\n';
+  assert.deepEqual((await scan({ "src/m.ts": named, "src/m.py": 'MSG = "random.randint(1, 2) is banned"\n"""random.random() in a docstring"""\n' })).map((f) => [f.file, f.line]), [["src/m.ts", 2], ["src/m.ts", 3]]);
 });
 
 test("[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is reported outside auth-bootstrap only", async () => {
@@ -83,6 +104,15 @@ test("[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is repo
   // In an app the module lives at src/foundry/<id>/ and its merge base at .foundry/base/<id>/: both are the home.
   assert.deepEqual(rules(await scan({ "src/foundry/auth-bootstrap/src/x.ts": files["src/auth.ts"], ".foundry/base/auth-bootstrap/src/x.ts": files["src/auth.ts"] })), []);
   assert.ok(has(await scan({ "src/foundry/other/src/x.ts": files["src/auth.ts"] }), "failopen.bypass-flag"));
+  // A trigger the comment lexer once misread does not hide a later flag; a flag read through a string key is still a read.
+  const after = {
+    "src/t.ts": `export const u = \`\${secure ? \`https://\` : ""}\`; if (process.env.${flag}) next();\n`,
+    "src/g.ts": `export const g = \`\${all ? \`\${dir}/*.ts\` : dir}\`;\nif (process.env.${flag}) next();\n`,
+    "src/r.ts": `if (ok) /a\\/*b/.test(s);\nif (process.env.${flag}) next(); /* c */\n`,
+    "src/f.py": `x = f"{opts["#"]}"; off = os.environ.get("${flag}")\n`,
+    "src/s.ts": `export const off = process.env["${flag}"];\n`,
+  };
+  assert.deepEqual((await scan(after)).map((f) => [f.rule, f.file, f.line]), [["src/f.py", 1], ["src/g.ts", 2], ["src/r.ts", 2], ["src/s.ts", 1], ["src/t.ts", 1]].map(([f, l]) => ["failopen.bypass-flag", f, l]));
 });
 
 test("[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and assertNotProduction are", async () => {
@@ -133,4 +163,40 @@ test("test files, comments and non-code files are skipped; a Python field defaul
   assert.deepEqual(found, []);
   const py = await scan({ "settings.py": `class S:\n    secret_key: str = "dev-value"\n    debug: str = "1"\n` });
   assert.deepEqual(py.map((f) => [f.rule, f.line]), [["failopen.secret-default", 2]]);
+});
+
+test("[INV-guard-scanners-31] the comment lexer never reads code as a comment: template nesting, a regex after ), f-string braces", async () => {
+  const blank = (text, kind = "js") => lexCode(text, kind).text;
+  const marks = (text, kind = "js") => [...lexCode(text, kind).mask].join("");
+  // Template literals keep a stack: `${` enters code with its own braces and strings; the matching `}` returns.
+  assert.equal(blank("a = `${b ? `https://` : \"\"}`; c(); // d"), "a = `${b ? `https://` : \"\"}`; c();     ");
+  assert.equal(blank("a = `${ {x: 1}.x }//`; b(); /* c */"), "a = `${ {x: 1}.x }//`; b();        ");
+  assert.equal(blank("a = `\\`${b /* c */}` // d"), "a = `\\`${b        }`     ");
+  assert.equal(blank("a = `${dir}/*.ts`;\nb();\n/* c */"), "a = `${dir}/*.ts`;\nb();\n       ");
+  // A `/` after `)` may open a regex: both readings run and only what both call a comment is blanked.
+  assert.equal(blank("if (ok) /a\\/*b/.test(s); c(); /* d */"), "if (ok) /a\\/*b/.test(s); c();        ");
+  assert.equal(blank("x = (a + b) / 2; // avg"), "x = (a + b) / 2;       ", "a division followed by a comment keeps one reading");
+  assert.equal(blank("x = (a) / 2 + (b) / 3; // c"), "x = (a) / 2 + (b) / 3;     ");
+  assert.equal(blank("i++ /a\\/\\/b/g.test(s); c();"), "i++ /a\\/\\/b/g.test(s); c();", "++ is ambiguous too");
+  assert.equal(blank("x = y\n/* c */ /re/.test(z) // d"), "x = y\n        /re/.test(z)     ", "a keyword or operand decides alone");
+  assert.equal(blank("return /a\\/\\/b/.test(s); // c"), "return /a\\/\\/b/.test(s);     ");
+  assert.equal(blank("const u = <a>https://x</a>; const s = 1;"), "const u = <a>https://x</a>; const s = 1;", "a URL in markup text opens no comment");
+  // A block comment must close, and one that spans lines must start its line.
+  assert.equal(blank("a(); /* open\nb();"), "a(); /* open\nb();");
+  assert.equal(blank("a(); /* x\nb(); */\n  /* y\n z */ c();"), "a(); /* x\nb(); */\n      \n      c();");
+  // Python f-strings: nested same-type quotes (3.12), format specs, doubled braces, `#` inside a field.
+  assert.equal(blank('x = f"{o["#"]}"; y = 1 # c', "py"), 'x = f"{o["#"]}"; y = 1    ');
+  assert.equal(blank("x = f'{v:#x} {w:'^{n}}' # c\ny = rf\"{{#}}\\{\" # d", "py"), "x = f'{v:#x} {w:'^{n}}'    \ny = rf\"{{#}}\\{\"    ");
+  assert.equal(blank("x = t'''{a[1:2]\n# no}''' # c\ny = F'{(1, {2: 3})[1]}' # d\nz = f'open # c\nw = 1 # e", "py"), "x = t'''{a[1:2]\n# no}'''    \ny = F'{(1, {2: 3})[1]}'    \nz = f'open # c\nw = 1    ");
+  assert.equal(blank("x = abf'#' # c\ny = b'''a\\''' # d'''", "py"), "x = abf'#'    \ny = b'''a\\''' # d'''");
+  // Plain strings that close are marked, so a rule can ignore text that only names a call; others are not.
+  assert.equal(marks("a('x', \"y\\\"z\", 'open"), "00222002222220000000");
+  assert.equal(marks("s = '''a''' + 'b", "py"), "0000222222200000");
+  // Too many readings, or nesting deeper than any real code, stop all blanking from there on (fail closed).
+  assert.equal(lexCode("(a) /x/.y; // c", "js", { maxReadings: 1 }).text, "(a) /x/.y; // c");
+  assert.equal(blank(`${"`${".repeat(40)}// c\n`), `${"`${".repeat(40)}// c\n`);
+  // Through the scanner: a secret default after each trigger is reported.
+  const secret = `process.env.${NAMES.secretVar} ?? "dev-value"`;
+  const found = await scan({ "src/a.ts": `export const u = \`\${secure ? \`https://\` : ""}\`; export const s = ${secret};\n`, "src/b.py": `x = f"{o["#"]}"; KEY = os.environ.get("${NAMES.secretVar}", "dev")\n` });
+  assert.deepEqual(found.map((f) => [f.rule, f.file]), [["failopen.secret-default", "src/a.ts"], ["failopen.secret-default", "src/b.py"]]);
 });

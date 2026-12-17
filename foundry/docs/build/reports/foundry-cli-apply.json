@@ -1,0 +1,39 @@
+{
+  "unit": "foundry-cli-apply",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/apply/test && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy node --test tools/apply/test",
+  "verify_exit": 0,
+  "summary": "App-side Foundry commands, dependency-free Node 22 ESM in tools/apply/src (16 files, 1377 lines, largest 163). The commands are new, add (modules and theme:<id>), remove [--force], wire [--check], env [--check|--prod] and tokens build. tools/cli dispatches them by path. They own the app's foundry.lock.json (schema-checked on read and write, sorted keys, per-file sha256, workspaces) and a byte-identical .foundry/base/<id> for owned modules. They generate the five files: <dest>/_generated/env.ts, schema.ts and middleware.ts, src/app<path>/route.ts stubs, and .env.example with CHANGE_ME placeholders and names only. They maintain the CLAUDE.md marker block, touching only text between the markers, and merge package.json member by member (dependencies, devDependencies and scripts only, keeping indentation and line endings). A script clash exits 3 naming both owners. new builds in a staging directory with default typecheck, test and verify scripts that exclude <dest>/**/test and .foundry/. add finds every conflict before the first write. remove refuses dependants (FND-E023) and hand-edited files without --force (FND-E021). Nothing is written through a symlink or outside the app. All 10 acceptance items are shown by tests, including a real npm run verify in a generated app through run-heavy with a negative control. Status is verified-partial because tools/gates and foundry verify do not exist; the interim Tier A acceptance ran instead.",
+  "files_written": 122,
+  "src_lines": 1377,
+  "invariants": 22,
+  "probes": 16,
+  "tests": "76 node:test tests in 11 files, 0 fail, under TZ=Asia/Kolkata and TZ=UTC, plain and shuffled (FOUNDRY_TEST_SHUFFLE 1, 3, 7, 11), through tools/toolchain/run-heavy. The 16 mutation probes run inside the suite (test/probes.test.mjs): each cited test passes on a clean scratch copy and fails after its find/replace. 10 are security probes (INV-2, 3, 4, 8, 10, 12, 13, 14, 15, 20) and 6 are correctness probes (INV-1, 5, 6, 7, 11, 17). The INV-13 probe was first vacuous because the schema's route pattern already refused the cases; schema-valid unsafe paths (/api/* and /api/:id) were added so it kills the mutant. test/verify-app.test.mjs generates an app, adds an owned module and runs npm run verify (tsc plus vitest, 1 file passed) with the root toolchain. Its control, plain vitest run, fails on the fixture modules' deliberately failing travelling tests. test/structure.test.mjs checks each file is under 400 lines, the src total is at most 2500, imports are only node:, sibling or tools/cli/src, the six dispatched commands export run and a matching spec, and every public export is named in AGENT.md.",
+  "gates_available": "tools/gates, foundry verify and module-verify do not exist, so the interim Tier A acceptance applied. Ran: node --test tools/apply/test through tools/toolchain/run-heavy under TZ=Asia/Kolkata and TZ=UTC, plain and with FOUNDRY_TEST_SHUFFLE 1, 3, 7 and 11 (76/76 each time). Ran node tools/scanners/guard.mjs tools/apply (default scanners, then all five including content, then --strict --require-denylist), each 120 files, 0 errors, 0 warnings. Ran guard.mjs --copy-set over every fixture module and template under tools/apply/test/fixtures/home: 74 files, 0 errors. The brand scan of an installed copy runs inside add.test.mjs through tools/scanners scanCopySet: 0 findings. Ran root eslint over tools/apply (exit 0, after replacing two control-character regexes with a hasControl helper). tsc and vitest ran only inside the generated app (verify-app test); the unit itself has no TypeScript. Postgres was not needed. Note: tools/scanners was being changed by another agent during this run, so the scanner results reflect its working tree at that time.",
+  "deviations": [
+    "Spec 4.3 wins over the acceptance wording 'byte-identical minus dev_only': the copy is the module minus PROVENANCE.md, PINS-REQUEST.json and the manifest's files.exclude (the copySet of tools/cli), so README and specimens travel unless excluded.",
+    "new and add append missing names to .env.local (fresh random secrets of at least 32 bytes or min_length, mode 0600, existing lines never changed) and add .env.local to .gitignore; the brief names neither file.",
+    "The package.json merge is limited to dependencies, devDependencies and scripts (acceptance item 5), so workspace roots are not added to a workspaces key, and a workspace module's npm dependencies and scripts go to the app's root package.json.",
+    "The default verify script is 'npm run typecheck && npm run test'. It does not include foundry wire --check, because that needs FOUNDRY_HOME inside the app.",
+    "wire --check reports drift as FND-E021 (exit 3), the catalogue's hand-edit conflict; the brief names only the exit code.",
+    "Route stubs are always written under the app's src/app whatever the dest. Under src/ they import through the @/ alias; a workspace root outside src imports relatively.",
+    "template_files tracks only template files matching the template's scaffold globs (zone scaffold); package.json and CLAUDE.md are shared files and are never tracked as whole files.",
+    "Managed modules keep no .foundry/base copy; only owned modules do (spec 6.1).",
+    "The tokens contract is design-tokens-build's bin/tokens.mjs, run as 'build --theme <id> --target <t> [--out P] [--json]' with shell off. The app's installed copy wins over the kit's. Exit codes 0 to 4 pass through; anything else becomes 1.",
+    "foundry theme list|check|derive is not implemented (not a row of the command table); add theme:<id> installs a theme from a theme pack.",
+    "A module's files.scaffold entries must start with scaffold/; the rest is the app path.",
+    "A module whose dependency is installed in a different install root is refused with FND-E022 (one module, one install root, INV-21), because requires are imported sibling-relatively.",
+    "Acceptance item 1 (node --test tools/apply/test) relies on test/index.js, copied from tools/cli, which imports every *.test.mjs, because Node 22 resolves a directory argument to its index file."
+  ],
+  "open_issues": [
+    "Run foundry verify foundry-cli-apply --strict once tools/gates and module-verify exist; the unit stays verified-partial until then.",
+    "core-config-env must export composeEnv(readonly EnvSpec[]) returning { env, envProblems } from src/index, and each module with env must export envSpec from src/env.ts; the generated env.ts depends on both. This was tested only against the fixture, not the real module.",
+    "design-tokens-build must ship bin/tokens.mjs with the build argument contract above; it is tested only against a fixture.",
+    "The five TypeScript generated files are produced for every app, including a Python-track template; the python track needs its own renderer or a template flag.",
+    "foundry-cli-lifecycle (status, upgrade, verify) must read the lock shape written here: modules.<id>.files sha256 map, template_files zones, generated list, workspaces, and .foundry/base/<id> for owned modules.",
+    "remove leaves the module's npm dependencies in package.json (reported, not removed) because another module or the app may use them; a later prune command could decide.",
+    "Fleet registration writes $XDG_CONFIG_HOME/foundry/apps.json (else ~/.config); a failure only warns. The fleet reader is another unit's job.",
+    "The scanners were being changed concurrently; re-run tools/scanners over tools/apply once guard-scanners is verified."
+  ],
+  "pins_requests": []
+}

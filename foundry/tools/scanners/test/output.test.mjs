@@ -126,7 +126,7 @@ test("[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits sc
   const A = Array.from({ length: 62 }, (_, i) => String.fromCharCode(i < 26 ? 65 + i : i < 52 ? 71 + i : i - 4)).join("");
   const blob = Array.from({ length: 1_000_000 }, () => A[Math.floor(next() * 62)]).join("");
   const deny = { version: 1, terms: [{ term: ["zq", "sample", "repo"].join("-"), kind: "repo", mode: "substring" }] };
-  const timed = (text, budget, label) => withTree({ "src/a.ts": text }, (root) => {
+  const timed = (text, budget, label, name = "src/a.ts") => withTree({ [name]: text }, (root) => {
     const t0 = performance.now();
     const r = scanCopySet(root, { denylist: deny });
     const ms = performance.now() - t0;
@@ -147,6 +147,12 @@ test("[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits sc
   await timed(mb("=/["), 2000, "a 1 MB line of unclosed regex classes");
   await timed(`const isProduction = process.env.APP_ENV === "production";\n${mb('x = isProduction || process.env.NODE_ENV === "production"; ')}\n`, 2000, "NODE_ENV checks next to isProduction on one line");
   await timed(`const isProduction = process.env.APP_ENV === "production";\n${'x = isProduction && process.env.NODE_ENV === "test";\n'.repeat(18_000)}`, 2000, "18,000 NODE_ENV checks next to isProduction");
+  // SQL rows are counted per statement in one forward pass, with no ';' anywhere.
+  await timed(mb("insert into t (email) values (1)\n"), 2000, "1 MB of personal INSERTs with no semicolon", "db/a.sql");
+  await timed(mb("insert into t (id) values (1), (2)\n"), 2000, "1 MB of other INSERTs with no semicolon", "db/a.sql");
+  // The comment lexer: forks that merge, forks that diverge, deep templates, f-string fields and unclosed comments.
+  for (const unit of ["(a)/x/.y; ", "(a) /`/.x; ", "`${", ")/", "/*", "x /* a\n", "'\"", "y = (c) / d / e; z = `q` + (f) /g/.h;\n"]) await timed(mb(unit), 2000, `a 1 MB run of ${JSON.stringify(unit)}`);
+  for (const unit of ['f"{', 'f"{a:{b}}" ', "'''a", "x = f'{o[\"#\"]}' # c\n"]) await timed(mb(unit), 2000, `a 1 MB run of ${JSON.stringify(unit)} in Python`, "src/a.py");
   const many = await timed("export const x = Math.random();\n".repeat(60_000), 8000, "60,000 hits in 1.9 MB");
   assert.equal(many.findings.length, 60_000);
   assert.equal(many.findings.at(-1).line, 60_000, "line numbers stay exact");

@@ -1,0 +1,38 @@
+{
+  "id": "themes-fixture",
+  "title": "Fixture themes-fixture",
+  "summary": "Fixture module themes-fixture for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "theme",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "themes/index.json"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "themes-fixture"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  }
+}

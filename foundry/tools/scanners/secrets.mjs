@@ -1,7 +1,6 @@
 // Secret-shape scanner (C11). It encodes shapes (prefixes, lengths, entropy), never values, and reports
 // rule, file and line only. A documented example key is allowed only in test files and only by its sha-256.
 import { charClasses, compileRules, entropy, isPlaceholder, loadPatterns, makeFinding, runScanners, scanLines, sha256 } from "./lib.mjs";
-
 const P = loadPatterns("secrets");
 export const RULE_DEFS = P.rules;
 const RULES = compileRules(P.rules);
@@ -12,7 +11,6 @@ const TAIL_NOT_SECRET = new Set(P.keyTailsNotSecret);
 const LOOPBACK = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal)$/i;
 const WORDY = /^-{0,2}(?:[a-z]+|[A-Z][a-z]+|\d{1,4})(?:[-_./:](?:[a-z]+|[A-Z][a-z]+|\d{1,4}))+$/; // a slug or token name such as color-text-primary, not a random value
 const TESTY = /(?:^|[^a-z])(?:test|dummy|fake|example|sample|mock|placeholder|insecure|not[-_ ]?(?:a[-_ ])?(?:real|secret))(?:[^a-z]|$)/i;
-
 function genericSecret(m, _line, info) {
   const key = m[1];
   const val = m[2];
@@ -49,5 +47,4 @@ export const secretsScanner = {
     return out;
   },
 };
-
 export const scanSecrets = (root, opts = {}) => runScanners([secretsScanner], { root, ...opts });

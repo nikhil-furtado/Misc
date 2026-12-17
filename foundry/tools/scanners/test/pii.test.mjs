@@ -93,3 +93,22 @@ test("US social security and employer numbers and a bank account number are foun
   const found = await withTree({ "src/p.ts": `${text}\n` }, (root) => scanPii(root).findings);
   assert.deepEqual(found.map((f) => [f.rule, f.line]), [["pii.us-ssn", 1], ["pii.us-ein", 3], ["pii.bank-account", 5]]);
 });
+
+test("[INV-guard-scanners-32] SQL rows count per statement in one forward pass: a statement ends at its ';' or the next INSERT, and a 1 MB file without ';' scans fast", async () => {
+  const tuples = (n) => Array.from({ length: n }, (_, i) => `(${i})`).join(", ");
+  const rows = (files) => scan(files).then((found) => found.filter((f) => f.rule === "pii.csv-columns").map((f) => f.file));
+  // No semicolons: the rows of the lookup table that follows are not rows of the personal one.
+  const files = {
+    "db/a.sql": `insert into people (email) values (1)\ninsert into lookup (id) values ${tuples(6)}\n`,
+    "db/b.sql": `insert into lookup (id) values ${tuples(6)}\ninsert into people (email) values (1)\n`,
+    "db/c.sql": `insert into people (email) values ${tuples(2)}\ninsert into lookup (id) values (1);\ninsert into people (phone) values ${tuples(2)}\n`,
+    "db/d.sql": `insert into people (email) values ${tuples(3)}; select 1 from x where a in ((1), (2));\n`,
+  };
+  assert.deepEqual(await rows(files), ["db/c.sql"], "2 + 2 personal rows are over three; another table's rows never count");
+  // Linear: a megabyte of one-row statements with no ';', and one statement with a megabyte of rows.
+  for (const text of ["insert into t (email) values (1)\n".repeat(31_000), `insert into t (email) values ${tuples(150_000)}\n`, "insert into t (id) values (1)\n".repeat(34_000)]) {
+    const t0 = performance.now();
+    await rows({ "db/big.sql": text });
+    assert.ok(performance.now() - t0 < 2000, `${Math.round(performance.now() - t0)} ms`);
+  }
+});

@@ -6,7 +6,7 @@ import { closeSync, fstatSync, lstatSync, openSync, readdirSync, readFileSync, r
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
+export { STR, blankComments, lexCode } from "./lexer.mjs";
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const FOUNDRY_ROOT = join(HERE, "..", "..");
 export const MAX_TEXT_BYTES = 2_000_000;
@@ -20,26 +20,13 @@ export const COPY_SET_SKIP = new Set([".git", "node_modules", ".verify"]);
 const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".vue", ".svelte", ".astro"]);
 const TEXT_EXT = new Set([...CODE_EXT, ".json", ".md", ".mdx", ".yml", ".yaml", ".toml", ".env", ".txt", ".html", ".css", ".scss", ".sql", ".csv", ".tsv", ".sh", ".ini", ".xml", ".svg"]);
 const LOCK_RE = /^(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|uv\.lock|Cargo\.lock|foundry\.lock\.json)$/;
-
 /** An error whose message is static text: it never echoes file, config or denylist content. */
-export class ScannerError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "ScannerError";
-  }
-}
-
+export class ScannerError extends Error { constructor(message) { super(message); this.name = "ScannerError"; } }
 export const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-
 export function loadPatterns(name) {
-  try {
-    return JSON.parse(readFileSync(join(HERE, "patterns", `${name}.json`), "utf8"));
-  } catch {
-    throw new ScannerError(`pattern file ${name}.json is missing or is not valid JSON`);
-  }
+  try { return JSON.parse(readFileSync(join(HERE, "patterns", `${name}.json`), "utf8")); } catch { throw new ScannerError(`pattern file ${name}.json is missing or is not valid JSON`); }
 }
-
 /** Shannon entropy in bits per character. */
 export function entropy(s) {
   const counts = new Map();
@@ -48,19 +35,13 @@ export function entropy(s) {
   for (const n of counts.values()) h -= (n / s.length) * Math.log2(n / s.length);
   return h;
 }
-
-export function charClasses(s) {
-  return Number(/[a-z]/.test(s)) + Number(/[A-Z]/.test(s)) + Number(/\d/.test(s)) + Number(/[^A-Za-z0-9]/.test(s));
-}
-
+export const charClasses = (s) => Number(/[a-z]/.test(s)) + Number(/[A-Z]/.test(s)) + Number(/\d/.test(s)) + Number(/[^A-Za-z0-9]/.test(s));
 // A value that is plainly a placeholder or a reference, never a credential.
 const PLACEHOLDER = /^(?:\$\{?[A-Za-z_]\w*\}?|\{\{.*\}\}|<[^>]*>|%[sd]|%\(\w+\)s|x{3,}|\*{3,}|\.{3,}|(?:change[-_ ]?me|your[-_ ]|example|placeholder|replace|todo|dummy|fake|sample|not[-_ ]?a[-_ ]?secret|redacted)[\w .-]*)$/i;
 /** A string that repeats a block of 16 characters or fewer (0123456789abcdef0123...) is a filler, never a random credential. */
 const periodic = (v) => v.length >= 12 && Array.from({ length: 15 }, (_, i) => i + 2).some((p) => p <= v.length / 2 && [...v].every((c, i) => i < p || c === v[i - p]));
 export const isPlaceholder = (v) => PLACEHOLDER.test(v.trim()) || /process\.env|os\.environ|getenv\(/.test(v) || periodic(v.trim());
-
 // ---- findings ------------------------------------------------------------------------------------------------
-
 export function makeFinding(def, file, line) {
   return { rule: def.id, file, line, message: `${def.message} Fix: ${def.hint}`, severity: def.severity ?? "error" };
 }
@@ -72,10 +53,9 @@ export const SCAN_RULES = {
   unreadable: { id: "scan.unreadable", message: "A file or directory could not be read.", hint: "Fix the permissions or remove the entry; an unread file is a hole in the scan." },
   binaryText: { id: "scan.binary-text", message: "A file with a code or text extension holds NUL bytes, so its lines were not scanned.", hint: "Remove the NUL bytes or the file; a text file that reads as binary hides its content from every rule." },
 };
-
 // ---- globs and the allow list ----------------------------------------------------------------------------------
-
-export function globToRegExp(glob) {
+/** A glob with no slash matches a basename at any depth, unless anchored (allow paths are always anchored at the root). */
+export function globToRegExp(glob, anchored = false) {
   let re = "";
   for (let i = 0; i < glob.length; ) {
     const c = glob[i];
@@ -89,14 +69,13 @@ export function globToRegExp(glob) {
       i = j + 1;
     } else { re += escapeRe(c); i++; }
   }
-  return new RegExp(glob.includes("/") ? `^${re}$` : `(?:^|/)${re}$`);
+  return new RegExp(anchored || glob.includes("/") ? `^${re}$` : `(?:^|/)${re}$`);
 }
 const globCache = new Map();
 export function globTest(glob, rel) {
   if (!globCache.has(glob)) globCache.set(glob, globToRegExp(glob));
   return globCache.get(glob).test(rel);
 }
-
 const SAMPLE_PATHS = ["README.md", "src/index.ts", "a/b/c.json", ".env"];
 export const coversWholeTree = (glob) => SAMPLE_PATHS.every((p) => globToRegExp(glob).test(p));
 /** A wildcard path with fewer than two literal directories in front of it is too broad to be an exception. */
@@ -116,15 +95,12 @@ export function validateAllow(allow) {
 
 /** Findings about the scan itself (it covered nothing, read nothing, had no names, or the manifest is unsafe) are never allowed away. */
 export const isMetaRule = (rule) => /^(?:scan|copyset)\./.test(rule) || ["brand.denylist-missing", "brand.denylist-committed"].includes(rule);
-
 export function applyAllow(findings, allow) {
   if (!allow.length) return findings;
-  const entries = allow.map((a) => ({ rule: a.rule.endsWith(".*") ? a.rule.slice(0, -1) : a.rule, prefix: a.rule.endsWith(".*"), re: globToRegExp(a.path) }));
+  const entries = allow.map((a) => ({ rule: a.rule.endsWith(".*") ? a.rule.slice(0, -1) : a.rule, prefix: a.rule.endsWith(".*"), re: globToRegExp(a.path, true) }));
   return findings.filter((f) => f.file === "." || isMetaRule(f.rule) || !entries.some((e) => (e.prefix ? f.rule.startsWith(e.rule) : f.rule === e.rule) && e.re.test(f.file)));
 }
-
 // ---- files -----------------------------------------------------------------------------------------------------
-
 const SOURCE_ROOTS = new Set(["src", "lib", "app", "server", "pages"]);
 export function fileInfo(rel) {
   const base = rel.slice(rel.lastIndexOf("/") + 1);
@@ -141,9 +117,7 @@ export function fileInfo(rel) {
 
 /** Walk a directory; symbolic links are recorded and never followed; `skip` names directories not entered (listed in skippedDirs). */
 export function walk(root, { skip = SKIP_DIRS } = {}) {
-  const files = [];
-  const skipped = [];
-  const skippedDirs = [];
+  const [files, skipped, skippedDirs] = [[], [], []];
   const visit = (abs, rel) => {
     let entries;
     try { entries = readdirSync(abs, { withFileTypes: true }); } catch { skipped.push({ rel, reason: "unreadable" }); return; }
@@ -190,69 +164,6 @@ export function gitState(root, rel) {
   const ignored = tracked === null ? null : run(["check-ignore", "-q", "--", rel]);
   return ignored === null ? "nogit" : ignored === 0 ? "ignored" : "untracked";
 }
-
-// ---- comments --------------------------------------------------------------------------------------------------
-
-const REGEX_BEFORE = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
-const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|void|in|of|yield|await|delete|throw|new|else|do)\s*$/;
-
-/**
- * Where a JS regex literal scan that starts at k ends: closing slash index, or -1 (a newline or the end first), for
- * each k and both class states, computed once right to left. A literal ends at the first unescaped slash outside a
- * character class on its line, so a line of thousands of unclosed slashes costs one pass, not one scan per slash.
- */
-function regexEnds(text) {
-  const n = text.length;
-  const out = new Int32Array(n + 2).fill(-1);
-  const inside = new Int32Array(n + 2).fill(-1);
-  for (let k = n - 1; k >= 0; k--) {
-    const c = text.charCodeAt(k);
-    if (c === 10) continue; // newline: both stay -1
-    if (c === 92) { out[k] = out[k + 2]; inside[k] = inside[k + 2]; } // a backslash skips the next character
-    else if (c === 91) { out[k] = inside[k + 1]; inside[k] = inside[k + 1]; } // [ opens a class
-    else if (c === 93) { out[k] = out[k + 1]; inside[k] = out[k + 1]; } // ] closes it
-    else if (c === 47) { out[k] = k; inside[k] = inside[k + 1]; }
-    else { out[k] = out[k + 1]; inside[k] = inside[k + 1]; }
-  }
-  return out;
-}
-
-/** Replace comment characters with spaces, keeping every newline, so line numbers stay exact. kind: "js" or "py". Regex literals are skipped, not read as comments. */
-export function blankComments(text, kind) {
-  const s = text.split("");
-  const n = text.length;
-  let quote = null;
-  let last = -1; // index of the last significant character outside comments
-  const blankTo = (from, to) => { for (let k = from; k < to; k++) if (text[k] !== "\n") s[k] = " "; };
-  let ends = null; // computed on the first slash that may open a regex literal
-  const regexEnd = (i) => { ends ??= regexEnds(text); return ends[i + 1] < 0 ? -1 : ends[i + 1] + 1; };
-  for (let i = 0; i < n; ) {
-    const c = text[i];
-    if (quote) {
-      if (c === "\\") { i += 2; continue; }
-      if (text.startsWith(quote, i)) { i += quote.length; last = i - 1; quote = null; continue; }
-      if (c === "\n" && quote.length === 1 && quote !== "`") quote = null;
-      i++;
-      continue;
-    }
-    if (kind === "js" && c === "/" && text[i + 1] === "/") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
-    if (kind === "js" && c === "/" && text[i + 1] === "*") { const e = text.indexOf("*/", i + 2); const stop = e < 0 ? n : e + 2; blankTo(i, stop); i = stop; continue; }
-    if (kind === "js" && c === "/" && (last < 0 || REGEX_BEFORE.has(text[last]) || REGEX_KEYWORD.test(text.slice(Math.max(0, last - 11), last + 1)))) {
-      const e = regexEnd(i);
-      if (e > 0) { last = e - 1; i = e; continue; }
-    }
-    if (kind === "py" && c === "#") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
-    if (c === '"' || c === "'" || c === "`") {
-      quote = kind === "py" && text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
-      i += quote.length;
-      continue;
-    }
-    if (c !== " " && c !== "\t" && c !== "\n" && c !== "\r") last = i;
-    i++;
-  }
-  return s.join("");
-}
-
 let linesText = null;
 let lineStarts = [0];
 /** 1-based line of a character index. Line starts are computed once per text and searched in O(log n). */
@@ -267,9 +178,7 @@ export function lineOf(text, index) {
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lineStarts[mid] <= index) lo = mid; else hi = mid - 1; }
   return lo + 1;
 }
-
 // ---- the line rule engine --------------------------------------------------------------------------------------
-
 /** A context runs once over a whole line, so it may not hold an unbounded wildcard run: that is quadratic in the line. */
 function boundedContext(d) {
   if (/(?<!\\)\.(?:[*+]|\{\d+,\})/.test(d.context)) throw new Error("unbounded context");
@@ -330,13 +239,9 @@ export function scanLines(text, info, rules, validators = {}, opts = {}) {
   }
   return out;
 }
-
 // ---- running scanners ------------------------------------------------------------------------------------------
-
-/**
- * scanners: [{ id, prepare?(opts), scan(file, state, opts) -> findings }]; file = { info, text, head, binary, size }.
- * opts: { root | files+skipped, allow, allowEmpty, symlinkSeverity, ...scanner options }.
- */
+// scanners: [{ id, prepare?(opts), scan(file, state, opts) -> findings }]; file = { info, text, head, binary, size }.
+// opts: { root | files+skipped, allow, allowEmpty, symlinkSeverity, ...scanner options }.
 export function runScanners(scanners, opts) {
   const { files, skipped, skippedDirs } = opts.files ? { files: opts.files, skipped: opts.skipped ?? [], skippedDirs: opts.skippedDirs ?? [] } : walk(opts.root);
   validateAllow(opts.allow ?? []);
@@ -373,5 +278,4 @@ export function summarize(findings, stats) {
   const errors = findings.filter((f) => f.severity === "error").length;
   return { ...stats, findings: findings.length, errors, warnings: findings.length - errors, byRule };
 }
-
 export const formatText = (findings) => findings.map((f) => `${f.file}:${f.line}  ${f.rule}  ${f.message}`).join("\n");

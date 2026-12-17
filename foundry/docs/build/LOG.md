@@ -14,3 +14,4 @@ One line per periodic checkpoint (tools/autocheckpoint.sh, every 30 minutes).
 2026-12-17 20:29 UTC | done 2/129 (A 2/26, B 0/86, C 0/17) | failed: guard-scanners,toolchain-root | verifying: - | ready: guard-scanners,toolchain-root,foundry-cli-apply
 2026-12-17 20:57 UTC | done 2/129 (A 2/26, B 0/86, C 0/17) | failed: guard-scanners,toolchain-root | verifying: - | ready: guard-scanners,toolchain-root,foundry-cli-apply
 2026-12-17 20:59 UTC | done 2/129 (A 2/26, B 0/86, C 0/17) | failed: guard-scanners,toolchain-root | verifying: - | ready: guard-scanners,toolchain-root,foundry-cli-apply
+2026-12-17 21:11 UTC | done 3/129 (A 3/26, B 0/86, C 0/17) | failed: guard-scanners | verifying: foundry-cli-apply | ready: guard-scanners,core-errors,core-ids-utils,design-color-science,design-tokens-contract,foundry-cli-apply,module-verify,pg-sandbox

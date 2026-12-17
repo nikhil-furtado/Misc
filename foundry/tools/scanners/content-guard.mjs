@@ -4,14 +4,12 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { ScannerError, compileRules, escapeRe, fileInfo, globTest, globToRegExp, loadPatterns, makeFinding, runScanners, scanLines, validateAllow } from "./lib.mjs";
-
 const PACKS = loadPatterns("packs").packs;
 export const PACK_NAMES = Object.keys(PACKS);
 const RESERVED_PREFIX = /^(?:secret|pii|brand|failopen|scan|copyset|hygiene)\./;
 const ID_RE = /^[a-z][a-z-]*\.[a-z][a-z0-9-]*$/;
 const IMPORT_RE = /\bfrom\s*["']([^"'\n]+)["']|\bimport\s*\(?\s*["']([^"'\n]+)["']|\brequire\(\s*["']([^"'\n]+)["']\s*\)/g;
 const PY_IMPORT_RE = /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/;
-
 export const VALIDATORS = {
   hexColour(m, line) {
     const prev = line.charAt(m.index - 1);
@@ -58,9 +56,7 @@ function importsOf(text, info) {
   });
   return found;
 }
-
 const specMatches = (entry, candidate) => (/[*?{]/.test(entry) ? globTest(entry, candidate) : candidate === entry || candidate.startsWith(`${entry}/`));
-
 function boundaryFindings(rule, file) {
   const out = [];
   for (const [line, spec] of importsOf(file.text, file.info)) {
@@ -98,9 +94,7 @@ function scanCompiled(compiled, file) {
 export function contentScanner(config = {}) {
   return { id: "content", prepare: () => loadRules(config), scan: (file, compiled) => (file.text === null ? [] : scanCompiled(compiled, file)) };
 }
-
 export const scanContent = (root, config = {}, opts = {}) => runScanners([contentScanner(config)], { root, ...opts });
-
 /** Run the fixtures of every rule. Returns the problems found; an empty list means each rule proves it finds what it guards. */
 export function selfTestRules(config = {}) {
   const problems = [];

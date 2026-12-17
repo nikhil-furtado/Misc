@@ -28,11 +28,9 @@ const USAGE = `usage: guard.mjs [run] [paths...] [options]
   --strict                warnings fail the run
   --self-test             prove every built-in rule and every configured rule flags its fixture
   --json                  machine-readable output`;
-
 const SCANNERS = { secrets: secretsScanner, pii: piiScanner, brand: brandScanner, failopen: failopenScanner };
 const BOOL_FLAGS = new Set(["--copy-set", "--build-denylist", "--require-denylist", "--no-denylist", "--allow-empty", "--strict", "--self-test", "--json", "--help"]);
 const VALUE_FLAGS = new Set(["--scanners", "--config", "--pack", "--denylist", "--layer", "--kind", "--module-id", "--dev-bypass-home"]);
-
 function parseArgs(argv) {
   const o = { paths: [], packs: [], flags: new Set() };
   for (let i = 0; i < argv.length; i++) {

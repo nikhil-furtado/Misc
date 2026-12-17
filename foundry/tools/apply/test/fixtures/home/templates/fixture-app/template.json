@@ -1,0 +1,45 @@
+{
+  "id": "fixture-app",
+  "version": "0.2.0",
+  "track": "ts-next",
+  "title": "Fixture app template",
+  "options": {
+    "profile": {
+      "values": [
+        "web",
+        "api"
+      ],
+      "default": "web"
+    }
+  },
+  "compose": {
+    "always": [
+      "core-errors",
+      "core-config-env"
+    ],
+    "when": [
+      {
+        "option": "profile=api",
+        "add": [
+          "auth-sessions"
+        ]
+      }
+    ]
+  },
+  "themes": {
+    "default": "calm-blue",
+    "allowed": [
+      "calm-blue",
+      "warm-paper"
+    ]
+  },
+  "scaffold": [
+    "src/app/**",
+    "tests/**"
+  ],
+  "placeholders": [
+    "app_name",
+    "app_slug",
+    "default_theme"
+  ]
+}

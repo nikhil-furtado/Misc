@@ -52,7 +52,7 @@ writeDenylist(data, path?) -> void              # refuses a path git would commi
 ScannerError                                    # every thrown error; message is static, never file content
 ```
 
-`denylist` is a path, an object, `false` (deliberately none, an app without a survey) or omitted (built in memory from the survey index and merged with the generated file; without a survey, the file). A list with no terms counts as missing. A finding is `{rule, file, line, message, severity}`.
+`denylist` is a path, an object, `false` (deliberately none, an app without a survey) or omitted: every entry point (`scanCopySet`, `scanBrand`, `runScanners` with `brandScanner`, the CLI) then builds it in memory from the survey index merged with the generated file, or uses the file without a survey. A list with no terms counts as missing. A finding is `{rule, file, line, message, severity}`.
 
 ## Gotchas
 
@@ -63,7 +63,9 @@ ScannerError                                    # every thrown error; message is
 - The copy set is exactly what `add` copies (`tools/cli/src/fsx.mjs` copySet): `.git`, `node_modules` and `.verify` are skipped; `PROVENANCE.md`, `PINS-REQUEST.json` and each `files.exclude` entry match as an exact path or a basename, never as a glob. A glob in `files.exclude` is `copyset.manifest-invalid` and hides nothing. If the CLI rule changes, change `copySet` here too (a test compares the two).
 - Names in `src`, `docs` or a manifest that does not list `PROVENANCE.md` fail. A name or real hostname used as a file or directory name in a copy set fails too, at line 0.
 - A copy-set scan always requires names: `requireDenylist: false` cannot turn that off, an empty or repo-less list counts as missing, and a stale `denylist.json` is merged with the survey build, never preferred to it. Only `--no-denylist` / `denylist: false` opts out.
-- An allow entry names one rule, one path and a reason of at least 8 characters, and never a catch-all or a top-level directory. Findings about the scan itself (`scan.*`, `copyset.*`, `brand.denylist-missing`, `brand.denylist-committed`, anything on `.`) can never be allowed. Prefer fixing the file.
+- An allow entry names one rule, one path (anchored at the scan root: `index.ts` is the root file only) and a reason of at least 8 characters, and never a catch-all or a top-level directory. Findings about the scan itself (`scan.*`, `copyset.*`, `brand.denylist-missing`, `brand.denylist-committed`, anything on `.`) can never be allowed. Prefer fixing the file.
+- The fail-open rules read code with comments blanked by a lexer that errs toward not blanking: template and f-string nesting are tracked, a `/` after `)` is read both as a regex and as division, and only what every reading calls a comment is blanked. `Math.random` named inside a plain quoted string is not a finding (a call in `${...}` is); a bypass flag in a string still is (`env["X"]` is a read).
+- Shell, compose, `.env` and Dockerfile defaults on a secret (`${JWT_SECRET:-dev}`) are `failopen.secret-default`; write `${JWT_SECRET:?}` so an unset value stops the deploy.
 - Keep rules linear: a rule `context` may not hold an unbounded `.*` (use `contextOrder` pairs), and repetition inside a pattern is bounded.
 - Symbolic links are never followed (an error in a copy set). A scan of zero files, a file over the size cap or an unreadable file fails; use `--allow-empty` only for a deliberately empty tree.
 - Short names in the denylist match as whole tokens, two-letter names case-sensitively, ordinary-word names only next to `/`, `\` or `@`. Do not "fix" a miss by widening to substring.

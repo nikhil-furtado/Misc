@@ -8,7 +8,6 @@ import { pathToFileURL } from "node:url";
 import { FOUNDRY_ROOT, HERE, ScannerError, escapeRe, fileInfo, gitState, loadPatterns, sha256 } from "./lib.mjs";
 import { KINDS, isAllowedHost, loadDenylist } from "./brand.mjs";
 import { secretsScanner } from "./secrets.mjs";
-
 const A = loadPatterns("ambiguous");
 const H = loadPatterns("hosts");
 export const DEFAULT_OUT = join(HERE, "denylist.json");
@@ -28,7 +27,6 @@ const PRODUCT_RES = [
 ];
 const CITY_RE = /\b20\d\d \(([A-Z][a-z]+)\)/g;
 const STOP = new Set(A.genericTerms);
-
 const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
 const all = (re, text) => [...text.matchAll(re)].map((m) => m[1]);
 function mdFiles(dir) {
@@ -105,7 +103,6 @@ function finish(cands) {
   const counts = Object.fromEntries(KINDS.map((k) => [k, terms.filter((t) => t.kind === k).length]));
   return { version: 1, generator: "build-denylist", counts, droppedSecretShaped: dropped, terms };
 }
-
 const built = new Map();
 /** Every term of either list, once (by kind, mode and lower-case term): a stale file can add names, never remove them. */
 export function mergeDenylists(a, b) {
@@ -113,14 +110,11 @@ export function mergeDenylists(a, b) {
   for (const t of [...a.terms, ...b.terms]) { const key = `${t.kind}|${t.mode}|${t.term.toLowerCase()}`; if (!seen.has(key)) seen.set(key, t); }
   return { version: 1, generator: "build-denylist", terms: [...seen.values()] };
 }
-
-/**
- * The denylist a scan uses: an explicit path, object, false (opted out) or null (none) as given. Otherwise, when the
- * survey index is reachable, the list built from it in memory (once per process and root), merged with the generated
- * file when that exists, so an empty or stale file can never drop a name the survey holds (spec 13.4: rebuilt at verify
- * time); without the survey, the generated file; otherwise undefined, which the brand scanner reports as
- * brand.denylist-missing (as it does a list with no terms).
- */
+// The denylist a scan uses: an explicit path, object, false (opted out) or null (none) as given. Otherwise, when the
+// survey index is reachable, the list built from it in memory (once per process and root), merged with the generated
+// file when that exists, so an empty or stale file can never drop a name the survey holds (spec 13.4: rebuilt at verify
+// time); without the survey, the generated file; otherwise undefined, which the brand scanner reports as
+// brand.denylist-missing (as it does a list with no terms).
 export function resolveDenylist(given, { root = FOUNDRY_ROOT, generated = DEFAULT_OUT } = {}) {
   if (given !== undefined) return given;
   if (!built.has(root)) { try { built.set(root, buildDenylist({ root })); } catch { built.set(root, undefined); } }

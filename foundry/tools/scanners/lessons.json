@@ -53,7 +53,7 @@
    "id": "INV-guard-scanners-5",
    "class": "defect",
    "severity": "security",
-   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant. Python keyword defaults and pydantic Field defaults count; a trailing qualifier (SALT_ROUNDS, TOKEN_URL), a data-structure key (CACHE_KEY), PWD, a publishable key and an ordinary word ending in a secret word (MONKEY) do not.",
+   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant. Python keyword defaults and pydantic Field defaults count; a trailing qualifier (SALT_ROUNDS, TOKEN_URL), a data-structure key (CACHE_KEY), PWD, a publishable key and an ordinary word ending in a secret word (MONKEY) do not; a shell, compose, env or Dockerfile default (${NAME:-literal}, ${NAME-literal}, ${NAME:=literal}) on a secret name fails too, while ${NAME:?}, an empty default and a reference to another variable do not.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY or HASH name is reported",
    "probe": {
     "file": "failopen.mjs",
@@ -65,7 +65,7 @@
    "id": "INV-guard-scanners-6",
    "class": "defect",
    "severity": "security",
-   "rule": "Math.random in platform code fails, because a predictable value must never become an identifier, a token or a code; comments, tests and UI layers are exempt; a Math.random reference and Python's random module count the same.",
+   "rule": "Math.random in platform code fails, because a predictable value must never become an identifier, a token or a code; comments, tests and UI layers are exempt; a Math.random reference and Python's random module count the same; text inside a plain quoted string only names the call and is not a finding, while a call inside a template expression is.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not",
    "probe": {
     "file": "failopen.mjs",
@@ -125,7 +125,7 @@
    "id": "INV-guard-scanners-11",
    "class": "defect",
    "severity": "security",
-   "rule": "An allow entry names one rule, one path and a reason, and may not cover the whole tree or a whole top-level directory, so an exception cannot grow into a hole.",
+   "rule": "An allow entry names one rule, one path and a reason, and may not cover the whole tree or a whole top-level directory, so an exception cannot grow into a hole; an allow path is anchored at the scan root, so a bare file name names that one file and never every file of that name.",
    "test": "test/content-guard.test.mjs::[INV-guard-scanners-11] an allow entry needs a reason and may never cover the whole tree",
    "probe": {
     "file": "lib.mjs",
@@ -288,7 +288,7 @@
    "id": "INV-guard-scanners-25",
    "class": "defect",
    "severity": "correctness",
-   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded (a credential name is at most 64 characters on each side of its keyword), a rule context is two bounded searches rather than a wildcard run over the line, regex-literal ends are computed in one pass, NODE_ENV context is computed once per line and per file, and line numbers come from line starts computed once, so a 1 MB single-line file of 'token ', 'Bearer ', unclosed regex classes or NODE_ENV checks, or a file of 60,000 hits, scans in seconds.",
+   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded (a credential name is at most 64 characters on each side of its keyword), a rule context is two bounded searches rather than a wildcard run over the line, regex-literal ends are computed in one pass, NODE_ENV context is computed once per line and per file, and line numbers come from line starts computed once, so a 1 MB single-line file of 'token ', 'Bearer ', unclosed regex classes or NODE_ENV checks, or a file of 60,000 hits, scans in seconds; the same holds for .sql files (rows counted per statement in one forward pass) and for the comment lexer (forks that merge or diverge, deep templates, f-string fields, unclosed comments).",
    "test": "test/output.test.mjs::[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits scan in bounded time"
   },
   {
@@ -349,6 +349,30 @@
     "file": "lib.mjs",
     "find": "f.file === \".\" || isMetaRule(f.rule) || ",
     "replace": ""
+   }
+  },
+  {
+   "id": "INV-guard-scanners-31",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The comment lexer that feeds the fail-open scanner never reads code as a comment: template literals keep a stack with brace depth inside ${...}, Python f- and t-strings track {...} fields, format specs and nested same-type quotes, a '/' that may open a regex or divide is read both ways and blanked only where both readings agree, a '/*' that never closes is no comment and one spanning lines must start its line, '://' opens no line comment; past a bound on readings or nesting nothing more is blanked.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-31] the comment lexer never reads code as a comment: template nesting, a regex after ), f-string braces",
+   "probe": {
+    "file": "lexer.mjs",
+    "find": "fr.push({ t: CODE, d: 0, tpl: true });",
+    "replace": "void 0;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-32",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "SQL personal rows are counted per statement in one forward pass: a statement's rows end at its ';' or at the next INSERT, whichever comes first, and counting stops once the rows exceed the limit, so another table's rows never count and a file with no ';' scans in linear time.",
+   "test": "test/pii.test.mjs::[INV-guard-scanners-32] SQL rows count per statement in one forward pass: a statement ends at its ';' or the next INSERT, and a 1 MB file without ';' scans fast",
+   "probe": {
+    "file": "pii.mjs",
+    "find": "text.slice(from, Math.min(semi, to))",
+    "replace": "text.slice(from, semi)"
    }
   }
  ]

@@ -1,8 +1,7 @@
 // Fail-open scanner (C12). It finds the shapes that make an unconfigured deploy open: a literal default on a
 // secret, Math.random in runtime code, a dev bypass flag outside its one home, NODE_ENV used alone as a guard,
 // and a handler that turns an error into a 200 with an empty list. Test files are not runtime code and are skipped.
-import { blankComments, escapeRe, lineOf, loadPatterns, makeFinding, runScanners } from "./lib.mjs";
-
+import { STR, escapeRe, isPlaceholder, lexCode, lineOf, loadPatterns, makeFinding, runScanners } from "./lib.mjs";
 const P = loadPatterns("failopen");
 export const RULE_DEFS = P.rules;
 const DEF = Object.fromEntries(P.rules.map((r) => [r.id, r]));
@@ -15,7 +14,6 @@ const SUFFIX_WORDS = new Set(P.suffixExemptWords);
 const DATA_KEYS = new Set(P.dataKeyPrefixes);
 const SKIP_RANDOM_LAYERS = new Set(P.mathRandomSkipLayers);
 const RE = Object.fromEntries(Object.entries(P.patterns).map(([k, v]) => [k, new RegExp(v, k === "bypassFlag" ? P.bypassFlagFlags : "g")]));
-
 // Anchored: an env read starts where no identifier character or dot precedes it, so a long word run costs one try.
 const ENV = String.raw`(?<![\w$.])(?:[A-Za-z_$][\w$]*\.)*env\b`;
 const NAME = String.raw`(?:\.get\(\s*["'\`]([A-Za-z_]\w*)["'\`]\s*\)|\.([A-Za-z_]\w*)|\[\s*["'\`]([A-Za-z_]\w*)["'\`]\s*\])`;
@@ -27,14 +25,14 @@ const DESTRUCT_ENTRY = /^\s*([A-Za-z_$][\w$]*)\s*(?::\s*([A-Za-z_$][\w$]*))?\s*=
 const PY_GET = /\b(?:os\.environ\.get|os\.getenv|environ\.get|getenv|environ\.setdefault)\(\s*["']([A-Za-z_]\w*)["']\s*,\s*(?:default\s*=\s*)?(["'])(\2)?/g;
 const PY_OR = /\b(?:os\.environ\.get|os\.getenv|environ\.get|getenv)\(\s*["']([A-Za-z_]\w*)["']\s*\)\s*or\s*(["'])(\2)?/g;
 const PY_FIELD = /^[ \t]*([a-z_]\w*)\s*:\s*(?:str|SecretStr|Optional\[str\])\s*=\s*(?:Field\(\s*(?:default\s*=\s*)?)?(["'])(\2)?/gm;
-
 // A schema default on a secret key (zod: JWT_SECRET: z.string().default("dev")), and a default given in a second
 // statement to a variable read from the environment (let s = process.env.X; s ||= "dev" / if (!s) s = "dev").
 const ZOD_DEFAULT = /\b([A-Za-z_$][\w$]*)["'`]?\s*:\s*z\s*\.[^\n]{0,160}?\.default\(\s*(["'`])(\2)?/g;
 const LET_ENV = new RegExp(`\\b(?:let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=;\\n]{1,60})?=\\s*${ENV}${NAME}`, "g");
-
+// A shell or compose default on a secret: ${NAME:-literal}, ${NAME-literal}, ${NAME:=literal}; ${NAME:?} fails closed.
+const SHELL_FILE = /\.(?:sh|bash|zsh|ya?ml|env)$|^\.env|^Dockerfile|\.dockerfile$/i;
+const SHELL_DEFAULT = /\$\{([A-Za-z_]\w*):?[-=]([^}\n]{0,256})\}/g;
 const nameTokens = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
-
 /** Does a variable or env name denote a secret: SECRET, PASSWORD, TOKEN, KEY, HASH and kin, never a public key or a commit hash. */
 export function isSecretName(name) {
   const tokens = nameTokens(name);
@@ -105,17 +103,13 @@ function swallowed(text) {
   }
   return hits;
 }
-
 const SAFE_CONTEXT = new Set(P.nodeEnvSafeContext);
 const SAFE_WORD = new RegExp(`\\b(?:${[...P.nodeEnvSafeContext, ...P.nodeEnvSafeFlags].map(escapeRe).join("|")})\\b`, "g");
 const ASSIGNED = /([A-Za-z_$][\w$]*)\s*(?::[^=;\n]{1,60})?=(?![=>])[^=;\n]*$/;
 /** A flag such as isProduction counts as context only where the file defines it from APP_ENV (one bounded test per file and flag). */
 const flagFromAppEnv = (text, flag) => new RegExp(`\\b${escapeRe(flag)}\\s*(?::[^=;\\n]{1,60})?=(?![=>])[^;\\n]{0,200}\\bAPP_ENV\\b`).test(text);
-
-/**
- * NODE_ENV comparisons with no APP_ENV, assertNotProduction or APP_ENV-defined flag within three lines. Every per-line
- * and per-file fact is computed once, so many comparisons on one long line stay linear in the text.
- */
+// NODE_ENV comparisons with no APP_ENV, assertNotProduction or APP_ENV-defined flag within three lines. Every per-line
+// and per-file fact is computed once, so many comparisons on one long line stay linear in the text.
 function nodeEnvGuards(text) {
   if (!text.includes("NODE_ENV")) return [];
   const lines = text.split("\n");
@@ -143,17 +137,29 @@ function nodeEnvGuards(text) {
   return hits;
 }
 
+function shellDefaults(raw, rel) {
+  const text = raw.replace(/^[ \t]*#.*$/gm, "");
+  const lines = new Set();
+  for (const m of matches(SHELL_DEFAULT, text)) {
+    const value = m[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+    if (value && !isPlaceholder(value) && isSecretName(m[1])) lines.add(lineOf(text, m.index));
+  }
+  return [...lines].map((line) => makeFinding(DEF["failopen.secret-default"], rel, line));
+}
+
 export const failopenScanner = {
   id: "failopen",
   scan(file, _state, opts) {
     const { info } = file;
-    if (file.text === null || !info.isCode || info.isTest) return [];
+    if (file.text === null || info.isTest) return [];
+    if (!info.isCode) return SHELL_FILE.test(info.base) ? shellDefaults(file.text, info.rel) : [];
     const kind = info.ext === ".py" ? "py" : "js";
-    const text = blankComments(file.text, kind);
+    const { text, mask } = lexCode(file.text, kind);
     const out = new Map();
     const hit = (id, index) => { const line = lineOf(text, index); out.set(`${id}:${line}`, makeFinding(DEF[id], info.rel, line)); };
     for (const { index, empty } of secretDefaults(text, kind)) hit(`failopen.secret-${empty ? "empty-default" : "default"}`, index);
-    if (!SKIP_RANDOM_LAYERS.has(opts.layer)) for (const m of matches(kind === "py" ? RE.pyRandom : RE.mathRandom, text)) hit("failopen.math-random", m.index);
+    // Text inside a plain quoted string only names the call; a bypass flag in a string is still a read (env["X"]).
+    if (!SKIP_RANDOM_LAYERS.has(opts.layer)) for (const m of matches(kind === "py" ? RE.pyRandom : RE.mathRandom, text)) if (mask[m.index] !== STR) hit("failopen.math-random", m.index);
     if (!isBypassHome(info, opts)) {
       for (const m of matches(RE.bypassFlag, text)) hit("failopen.bypass-flag", m.index);
       for (const m of matches(RE.staticCode, text)) hit("failopen.fixed-otp", m.index);
@@ -164,5 +170,4 @@ export const failopenScanner = {
     return [...out.values()];
   },
 };
-
 export const scanFailOpen = (root, opts = {}) => runScanners([failopenScanner], { root, ...opts });

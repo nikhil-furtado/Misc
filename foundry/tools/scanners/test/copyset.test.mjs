@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { copySet, scanCopySet } from "../copy-set.mjs";
 import { FOUNDRY_ROOT, runScanners, walk } from "../lib.mjs";
 import { secretsScanner } from "../secrets.mjs";
-import { brandScanner } from "../brand.mjs";
+import { brandScanner, scanBrand } from "../brand.mjs";
 import { NAMES, UNIT, cli, drop, fakeValue, has, rules, scratchUnit, tree, withTree } from "./helpers.mjs";
 
 const repoName = ["zq", "sample", "repo"].join("-");
@@ -148,6 +148,10 @@ test("[INV-guard-scanners-23] a copy-set scan never runs without names: no denyl
     assert.match(built.stdout, /brand\.repo-name/);
     const tree = runScanners([brandScanner], { root, denylist: null });
     assert.deepEqual(tree.findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "warning"]], "a tree scan without names says so");
+    // A tree scan with no denylist given resolves names like the CLI: the survey build, merged with any generated file.
+    const named = [["brand.repo-name", "PROVENANCE.md"], ["brand.repo-name", "src/index.ts"]];
+    assert.deepEqual(scanBrand(root).findings.map((f) => [f.rule, f.file]), named);
+    assert.deepEqual(runScanners([brandScanner], { root }).findings.map((f) => [f.rule, f.file]), named);
   });
 });
 

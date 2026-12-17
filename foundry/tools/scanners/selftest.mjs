@@ -36,9 +36,12 @@ export function selfTestAll(builtins = BUILTINS) {
       const st = def.selfTest;
       if (!st || !Array.isArray(st.flag) || st.flag.length === 0 || !Array.isArray(st.clean)) { problems.push({ rule: def.id, problem: "needs flag and clean fixtures" }); continue; }
       if (st.external) continue;
-      const file = st.file ?? "src/fixture.ts";
-      for (const f of st.flag) if (runFixture(b, def, join(f), file).length === 0) problems.push({ rule: def.id, problem: "a flag fixture was not flagged" });
-      for (const c of st.clean) if (runFixture(b, def, join(c), st.cleanFile ?? file).length > 0) problems.push({ rule: def.id, problem: "a clean fixture was flagged" });
+      // `also` holds more fixture groups of the same rule in other file kinds (one definition per rule id).
+      for (const g of [st, ...(st.also ?? [])]) {
+        const file = g.file ?? "src/fixture.ts";
+        for (const f of g.flag) if (runFixture(b, def, join(f), file).length === 0) problems.push({ rule: def.id, problem: "a flag fixture was not flagged" });
+        for (const c of g.clean) if (runFixture(b, def, join(c), g.cleanFile ?? file).length > 0) problems.push({ rule: def.id, problem: "a clean fixture was flagged" });
+      }
     }
   }
   problems.push(...selfTestRules({ packs: PACK_NAMES }));

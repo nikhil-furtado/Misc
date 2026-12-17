@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERE, ScannerError, compileRules, escapeRe, gitState, loadPatterns, makeFinding, runScanners, scanLines } from "./lib.mjs";
-
+import { resolveDenylist } from "./build-denylist.mjs"; // a cycle used only at call time
 const P = loadPatterns("brand");
 const H = loadPatterns("hosts");
 export const RULE_DEFS = P.rules;
@@ -20,20 +20,16 @@ const RESERVED_TLD = new Set(H.reservedTlds);
 const HOSTING = H.hostingShapes.map((s) => new RegExp(s, "i"));
 const SHAPE_DEFS = P.rules.filter((r) => r.regex).map((r) => ({ ...r, regex: r.regex.replaceAll("{TLDS}", TLDS) }));
 const PATH_HOST = new RegExp(`^(?:[A-Za-z0-9-]+\\.)+${TLDS}$`, "i");
-
 function hostAllowed(host) {
   const h = host.toLowerCase().replace(/\.$/, "");
   if (HOSTING.some((re) => re.test(h))) return false;
   if (RESERVED_TLD.has(h.slice(h.lastIndexOf(".") + 1))) return true;
   return H.allowDomains.some((d) => h === d || h.endsWith(`.${d}`));
 }
-
 export const isAllowedHost = hostAllowed;
-
 const WEAK_TLD = new Set(H.weakTlds);
 /** ui.shell.app: three or more plain lower-case words ending in a word-like TLD read as an identifier unless a URL says otherwise; a two-label name stays a hostname. */
 const dottedIdentifier = (h) => WEAK_TLD.has(h.slice(h.lastIndexOf(".") + 1).toLowerCase()) && /^(?:[a-z]+\.){2,}[a-z]+$/.test(h);
-
 const ipv4 = (o) => ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0;
 /** Private, loopback, link-local, multicast, carrier-grade NAT and documentation ranges: never a real server. */
 const RESERVED_V4 = ["0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "224.0.0.0/3", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "192.0.0.0/24",
@@ -43,7 +39,6 @@ const RESERVED_V4 = ["0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "224.0.0.0/3", "1
   return [(ipv4(ip.split(".").map(Number)) & mask) >>> 0, mask];
 });
 const placeholderId = (d) => /^(\d)\1+$/.test(d) || "01234567890123456789".includes(d);
-
 export const VALIDATORS = {
   urlHost: (m) => !/^\d+(?:\.\d+){3}$/.test(m[1]) && !hostAllowed(m[1]),
   bareHost: (m) => !hostAllowed(m[1]) && !dottedIdentifier(m[1]),
@@ -81,11 +76,8 @@ export function loadDenylist(source) {
 
 /** A denylist with no terms, or a generated one with no repository names, names nothing: it counts as missing. */
 const namesSomething = (deny) => deny.terms.length > 0 && (deny.generator !== "build-denylist" || deny.terms.some((t) => t.kind === "repo"));
-
-/**
- * A copy-set path ships as a path (add copies src/<name>/index.ts verbatim), so the denylist names and the hostname
- * shape run over every path segment too. Reported at line 0, the path's own line; the finding never carries the segment.
- */
+// A copy-set path ships as a path (add copies src/<name>/index.ts verbatim), so the denylist names and the hostname
+// shape run over every path segment too. Reported at line 0, the path's own line; the finding never carries the segment.
 function pathFindings(rel, state, opts) {
   const names = scanLines(rel, { rel, base: rel, isTest: false, isLock: false }, state.names, VALIDATORS, opts).map((f) => ({ ...f, line: 0 }));
   const segments = rel.split("/");
@@ -124,10 +116,11 @@ export const brandScanner = {
   id: "brand",
   prepare(opts) {
     // denylist: a path or object to load; false = deliberately none (an app with no survey); null = none available;
-    // undefined = the generated file when present. With none and no opt-out, a scan cannot find names: say so.
+    // undefined = resolved like the CLI (the survey build merged with the generated file, or the file alone). With none
+    // and no opt-out, a scan cannot find names: say so.
     let deny = null;
     if (opts.denylist) deny = loadDenylist(opts.denylist);
-    else if (opts.denylist === undefined) { try { deny = loadDenylist(DEFAULT_DENYLIST); } catch { deny = null; } }
+    else if (opts.denylist === undefined) { try { deny = loadDenylist(resolveDenylist(undefined)); } catch { deny = null; } }
     if (deny && !namesSomething(deny)) deny = null;
     const missing = !deny && opts.denylist !== false;
     return {
@@ -151,5 +144,4 @@ export const brandScanner = {
     return out;
   },
 };
-
 export const scanBrand = (root, opts = {}) => runScanners([brandScanner], { root, ...opts });

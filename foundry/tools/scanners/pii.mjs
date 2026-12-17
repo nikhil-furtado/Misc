@@ -1,7 +1,6 @@
 // Personal-data scanner: e-mail, phone, local user paths, bank and tax identifiers, committed data files and
 // CSV files whose header names personal columns. Reports rule, file and line only.
 import { compileRules, loadPatterns, makeFinding, runScanners, scanLines, sha256 } from "./lib.mjs";
-
 const P = loadPatterns("pii");
 export const RULE_DEFS = P.rules;
 const RULES = compileRules(P.rules);
@@ -15,7 +14,6 @@ const GENERIC_USER = new RegExp(P.genericUser, "i");
 const ALLOWED_EMAIL = new Set(P.allowEmails);
 const ALLOWED_CARD = new Set(P.allowCardSha256);
 const COLUMN_RES = P.personalColumns.map((s) => new RegExp(s));
-
 function luhn(d) {
   let sum = 0;
   for (let i = d.length - 1, alt = false; i >= 0; i--, alt = !alt) {
@@ -33,9 +31,7 @@ function ibanOk(s) {
   for (const ch of t.slice(4) + t.slice(0, 4)) for (const c of /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55)) rem = (rem * 10 + Number(c)) % 97;
   return rem === 1;
 }
-
 const placeholderDigits = (d) => /^(\d)\1+$/.test(d) || "01234567890123456789".includes(d.slice(-10)) || "98765432109876543210".includes(d.slice(-10));
-
 export const VALIDATORS = {
   realEmail(m) {
     const domain = m[1].toLowerCase();
@@ -64,7 +60,6 @@ function splitRow(row, delim) {
   cells.push(cur);
   return cells;
 }
-
 const DELIMS = [",", ";", "\t", "|"];
 /** Header columns and the number of non-empty data records of a delimited text file. The header is the first of
  * the first five non-empty lines that is not a comment and holds a delimiter, so a title row cannot hide it. */
@@ -92,23 +87,29 @@ export function csvShape(text) {
   if (filled) records++;
   return { cols: splitRow(head, delim), records };
 }
-
 const personalColumn = (c) => COLUMN_RES.some((re) => re.test(c.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")));
 const INSERT = /\binsert\s+into\s+[\w."`[\]]+\s*\(([^)]{1,2000})\)\s*values\s*/gi;
-
-/** Rows a SQL file inserts into tables with personal columns (a dump of people, not reference data). */
-function sqlPersonalRows(text) {
+// Rows a SQL file inserts into tables with personal columns (a dump of people, not reference data), counted up to
+// limit + 1. One forward pass: a statement's rows end at its ';' or at the next INSERT, whichever comes first.
+function sqlPersonalRows(text, limit) {
   let rows = 0;
+  let open = -1; // where the rows of the current personal INSERT start
+  let semi = -1;
+  const count = (from, to) => {
+    if (semi < from) { semi = text.indexOf(";", from); if (semi < 0) semi = text.length; }
+    rows += 1 + (text.slice(from, Math.min(semi, to)).match(/\)\s*,\s*\(/g) ?? []).length;
+  };
   for (const m of text.matchAll(INSERT)) {
-    if (!m[1].split(",").some((c) => personalColumn(c.replace(/["`[\]]/g, "")))) continue;
-    const tail = text.slice(m.index + m[0].length, text.indexOf(";", m.index + m[0].length) >>> 0);
-    rows += 1 + (tail.match(/\)\s*,\s*\(/g) ?? []).length;
+    if (open >= 0) count(open, m.index);
+    if (rows > limit) return rows;
+    open = m[1].split(",").some((c) => personalColumn(c.replace(/["`[\]]/g, ""))) ? m.index + m[0].length : -1;
   }
+  if (open >= 0) count(open, text.length);
   return rows;
 }
 
 function csvFindings(file) {
-  if (file.info.ext === ".sql") return sqlPersonalRows(file.text) > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
+  if (file.info.ext === ".sql") return sqlPersonalRows(file.text, P.maxCsvRows) > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
   if (file.info.ext !== ".csv" && file.info.ext !== ".tsv") return [];
   const { cols, records } = csvShape(file.text);
   return cols.some(personalColumn) && records > P.maxCsvRows ? [makeFinding(CSV_RULE, file.info.rel, 1)] : [];
@@ -126,5 +127,4 @@ export const piiScanner = {
     return out;
   },
 };
-
 export const scanPii = (root, opts = {}) => runScanners([piiScanner], { root, ...opts });

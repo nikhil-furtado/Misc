@@ -98,6 +98,9 @@ test("[INV-guard-scanners-11] an allow entry needs a reason and may never cover 
   });
   assert.deepEqual(applyAllow([{ rule: "copy.x", file: "a/b.ts", line: 1 }, { rule: "copy.y", file: "a/b.ts", line: 1 }], [{ rule: "copy.*", path: "a/b.ts", reason: "a long enough reason" }]), []);
   assert.ok(globTest("src/**/*.ts", "src/a/b.ts") && !globTest("src/*.ts", "src/a/b.ts"));
+  // An allow path is anchored at the scan root: a bare file name names that one file, never every file of that name.
+  const same = [{ rule: "copy.x", file: "index.ts", line: 1 }, { rule: "copy.x", file: "src/index.ts", line: 1 }, { rule: "copy.x", file: "lib/deep/index.ts", line: 1 }];
+  assert.deepEqual(applyAllow(same, [{ rule: "copy.x", path: "index.ts", reason: "a long enough reason" }]).map((f) => f.file), ["src/index.ts", "lib/deep/index.ts"]);
 });
 
 test("[INV-guard-scanners-30] a finding about the scan itself can never be allowed away: meta rules are refused and never filtered", async () => {

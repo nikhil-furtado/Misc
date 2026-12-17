@@ -127,7 +127,7 @@
    "id": "failopen.secret-default",
    "severity": "error",
    "message": "A secret falls back to a literal default.",
-   "hint": "Remove the default; read the secret through the typed env spec so an unset value refuses to boot.",
+   "hint": "Remove the default; read the secret through the typed env spec or settings so an unset value refuses to boot (in shell and compose files, ${NAME:?}).",
    "selfTest": {
     "file": "src/x.ts",
     "flag": [
@@ -179,42 +179,97 @@
       "// const s = process.env.SESSION_",
       "SECRET ?? \"x\";"
      ]
-    ]
-   }
-  },
-  {
-   "id": "failopen.secret-default",
-   "severity": "error",
-   "message": "A secret falls back to a literal default.",
-   "hint": "Remove the default; read the secret through the typed settings so an unset value refuses to boot.",
-   "selfTest": {
-    "file": "src/x.py",
-    "flag": [
-     [
-      "SECRET_KEY = os.environ.get(\"SECRET_",
-      "KEY\", \"insecure\")"
-     ],
-     [
-      "tok = os.getenv('API_",
-      "TOKEN', 'abc')"
-     ],
-     [
-      "pw = os.environ.get('DB_PASS",
-      "WORD') or 'x'"
-     ],
-     [
-      "    session_",
-      "secret: str = \"dev\""
-     ]
     ],
-    "clean": [
-     [
-      "SECRET_KEY = os.environ[\"SECRET_",
-      "KEY\"]"
-     ],
-     [
-      "name = os.getenv('APP_NAME', 'app')"
-     ]
+    "also": [
+     {
+      "file": "src/x.py",
+      "flag": [
+       [
+        "SECRET_KEY = os.environ.get(\"SECRET_",
+        "KEY\", \"insecure\")"
+       ],
+       [
+        "tok = os.getenv('API_",
+        "TOKEN', 'abc')"
+       ],
+       [
+        "pw = os.environ.get('DB_PASS",
+        "WORD') or 'x'"
+       ],
+       [
+        "    session_",
+        "secret: str = \"dev\""
+       ]
+      ],
+      "clean": [
+       [
+        "SECRET_KEY = os.environ[\"SECRET_",
+        "KEY\"]"
+       ],
+       [
+        "name = os.getenv('APP_NAME', 'app')"
+       ]
+      ]
+     },
+     {
+      "file": "deploy/compose.yml",
+      "flag": [
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-dev",
+        "secret123}"
+       ],
+       [
+        "  - SESSION_",
+        "SECRET=${SESSION_SECRET-\"dev-value\"}"
+       ]
+      ],
+      "clean": [
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:?set it}"
+       ],
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-}"
+       ],
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-change-me}"
+       ],
+       [
+        "    PORT: ${PORT:-3000}"
+       ],
+       [
+        "#   JWT_",
+        "SECRET: ${JWT_SECRET:-dev",
+        "secret123}"
+       ]
+      ]
+     },
+     {
+      "file": "start.sh",
+      "flag": [
+       [
+        "export SESSION_",
+        "SECRET=\"${SESSION_SECRET:-dev",
+        "secret123}\""
+       ],
+       [
+        "API_",
+        "TOKEN=${API_TOKEN:=abc}"
+       ]
+      ],
+      "clean": [
+       [
+        "export SESSION_",
+        "SECRET=\"${SESSION_SECRET:-${OLD_SESSION_SECRET}}\""
+       ],
+       [
+        "export MODE=${MODE:-dev}"
+       ]
+      ]
+     }
     ]
    }
   },
