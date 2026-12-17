@@ -5,11 +5,11 @@
       "id": "INV-pg-sandbox-1",
       "class": "defect",
       "severity": "security",
-      "rule": "The command run by with-pg never sees an outer variable that names a database: libpq's PG* (PGHOST, PGHOSTADDR, PGSERVICE, PGPASSWORD, PGOPTIONS, ...), DATABASE_URL, every *_DATABASE_URL and DATABASE_URL_*, the hosting aliases POSTGRES_* and POSTGRESQL_* (POSTGRES_URL, POSTGRES_URL_NON_POOLING, POSTGRESQL_URL, ...), DB_URL / *_DB_URL and DIRECT_URL / *_DIRECT_URL, or an outer FOUNDRY_PG_URL; DATABASE_URL and FOUNDRY_PG_URL name the sandbox. Each would let a client, an app or psql \"\" reach a real database instead of the throwaway one (the lesson of a truncated development database).",
+      "rule": "The command run by with-pg never sees an outer variable that points at a database, judged by name AND by value. By name: libpq's PG* (PGHOST, PGHOSTADDR, PGSERVICE, PGPASSWORD, PGOPTIONS, ...), DATABASE_URL, DATABASE_URI, every *_DATABASE_URL, *_DATABASE_URI, DATABASE_URL_* and DATABASE_*_URL (DATABASE_PUBLIC_URL, DATABASE_PRIVATE_URL, ...), the hosting aliases POSTGRES_* and POSTGRESQL_*, DB_URL / *_DB_URL, DIRECT_URL / *_DIRECT_URL, or an outer FOUNDRY_PG_URL. By value, whatever the name (a name list never closes the class): any variable whose trimmed value starts with postgres:// or postgresql:// (any case), or reads as a libpq keyword conninfo (host= or hostaddr= together with dbname= or port=). DATABASE_URL, FOUNDRY_PG_URL and the PG* variables with-pg sets name the sandbox. Each outer one would let a client, an app or psql \"\" reach a real database instead of the throwaway one (the lesson of a truncated development database).",
       "test": "test/env.test.mjs::[INV-pg-sandbox-1] the child environment drops every outer variable that names a database and points the rest at the sandbox",
       "probe": {
         "file": "lib.mjs",
-        "find": "if (!namesADatabase(key)) env[key] = value;",
+        "find": "if (!namesADatabase(key) && !reachesADatabase(value)) env[key] = value;",
         "replace": "env[key] = value;"
       }
     },

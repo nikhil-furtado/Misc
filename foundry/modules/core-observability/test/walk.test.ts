@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { assertNoLeak, createRedactor, redactDeep } from "../src/index";
+
+const j = (...p: string[]): string => p.join("");
+const SK = j("sk-", "proj-", "Zx9Qw8Er7Ty6Ui5O");
+const TOKEN = j("Zx9Qw8", "Er7Ty6Ui5Op4As3Df2");
+
+describe("the structural walk", () => {
+  it("[INV-core-observability-5] an Error's message, stack, own properties and its whole cause chain are walked, AggregateError members too", () => {
+    const root = new Error(`socket closed after Bearer ${SK}`);
+    const mid = new Error("request failed", { cause: root });
+    const agg = new AggregateError([new Error(`retry 1 with ${TOKEN}`)], "all retries failed");
+    const top = Object.assign(new Error("wrapped", { cause: mid }), { config: { secretKey: "abc12345" }, agg });
+    const out = redactDeep(top) as { cause: { cause: { message: string; name: string } } };
+    assertNoLeak(out, [SK, TOKEN, "abc12345"]);
+    expect(out.cause.cause.name).toBe("Error");
+    expect(out.cause.cause.message).toContain("socket closed after Bearer [redacted:");
+    expect(JSON.stringify(out)).toContain("all retries failed");
+  });
+
+  it("[INV-core-observability-5] Map entries and Set members are walked; a Map key that names a credential forces its value", () => {
+    const m = new Map<unknown, unknown>([["password", "plain-pass"], ["note", `see ${TOKEN}`], [42, "answer"]]);
+    const out = redactDeep({ m, s: new Set([TOKEN, "ok"]) });
+    expect(out).toEqual({ m: { password: "[redacted:10chars]", note: `see [redacted:${TOKEN.length}chars]`, "42": "answer" }, s: [`[redacted:${TOKEN.length}chars]`, "ok"] });
+  });
+
+  it("[INV-core-observability-5] a cycle becomes [circular] without throwing; a shared but acyclic reference is walked twice, not mislabelled", () => {
+    const node: Record<string, unknown> = { token: TOKEN };
+    node["self"] = node;
+    const shared = { label: "same" };
+    const out = redactDeep({ node, a: shared, b: shared }) as { node: { self: string }; a: unknown; b: unknown };
+    expect(out.node.self).toBe("[circular]");
+    expect(out.a).toEqual({ label: "same" });
+    expect(out.b).toEqual({ label: "same" });
+    assertNoLeak(out, [TOKEN]);
+  });
+
+  it("[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable", () => {
+    expect(redactDeep({ credentials: { primary: "abcd1234", note: "rotate in June" } })).toEqual({ credentials: { primary: "[redacted:8chars]", note: "[redacted:14chars]" } });
+    expect(redactDeep({ model_key: { provider: "p", label: "Wide 4:5", unit_cost_minor: 240 } })).toEqual({ model_key: { provider: "p", label: "Wide 4:5", unit_cost_minor: 240 } });
+  });
+
+  it("a real key under an innocent name is still caught by its shape", () => {
+    const out = createRedactor().counted({ key: SK });
+    expect(out.redactions).toBe(1);
+    expect(JSON.stringify(out.value)).not.toContain("Zx9Qw8");
+  });
+
+  it("two different values of equal length under a data key stay distinguishable (audit diffs keep the change)", () => {
+    expect(redactDeep({ craft_key: "wide-crop" })).not.toEqual(redactDeep({ craft_key: "tall-crop" }));
+  });
+
+  it("a getter that throws costs only its own entry; a revoked proxy, functions, symbols, bigint, dates, binary and non-finite numbers do not throw", () => {
+    const hostile = Object.defineProperty({}, "boom", { enumerable: true, get() { throw new Error("no"); } });
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const out = redactDeep({ hostile, proxy, f: () => 1, sym: Symbol("x"), big: 10n, at: new Date(0), bad: new Date(Number.NaN), bin: new Uint8Array(3), n: Number.NaN, u: undefined });
+    expect(out).toEqual({ hostile: { boom: "[unreadable]" }, proxy: "[unreadable]", f: "[function]", sym: "[symbol]", big: "10", at: "1970-01-01T00:00:00.000Z", bad: "[invalid date]", bin: "[binary:3bytes]", n: "NaN", u: null });
+  });
+
+  it("a URL object is walked through its toJSON, so a credential in its query is caught", () => {
+    expect(redactDeep({ u: new URL(`https://h.test/cb?access_token=${TOKEN}`) })).toEqual({ u: `https://h.test/cb?access_token=[redacted:${TOKEN.length}chars]` });
+  });
+
+  it("depth, width and total work are bounded", () => {
+    let deep: unknown = "leaf";
+    for (let i = 0; i < 50; i++) deep = { d: deep };
+    expect(JSON.stringify(redactDeep(deep))).toContain("[depth-limit]");
+    const wide = createRedactor({ maxEntries: 3 }).deep({ list: [1, 2, 3, 4, 5], obj: { a: 1, b: 2, c: 3, d: 4 } });
+    expect(wide).toEqual({ list: [1, 2, 3, "[2 more]"], obj: { a: 1, b: 2, c: 3, "[more]": "1 more" } });
+    const budget = createRedactor({ maxNodes: 10 }).deep(Array.from({ length: 50 }, (_, i) => i));
+    expect((budget as unknown[]).filter((x) => x === "[budget]").length).toBeGreaterThan(0);
+  });
+
+  it("[INV-core-observability-8] a long string is redacted before it is cut, so a secret straddling the cut never leaves a recognisable half", () => {
+    const r = createRedactor({ maxStringLength: 40 });
+    const secret = j("Zx9Qw8Er7Ty6", "Ui5Op4As3Df2Gh1Jk0Lz");
+    const out = r.text(`${"x ".repeat(15)}${secret} tail`);
+    expect(out).not.toContain(secret.slice(0, 8));
+    expect(out).toMatch(/\.\.\.\[truncated:\d+chars\]$/);
+    expect(out).not.toMatch(/\[redacted:[^\]]*\.\.\./); // a placeholder is never cut in half
+  });
+
+  it("errors in summary mode keep name, code, status, reason and reference, never the message, and stack frames without the message line", () => {
+    const e = Object.assign(new Error(`db said password=${j("hunt", "er2xyz")}`), { code: "ECONNRESET", reference: "ab12cd34", body: { card: "4111" } });
+    const r = createRedactor({ errors: "summary", stacks: true });
+    const out = r.deep(e) as Record<string, unknown>;
+    expect(out["name"]).toBe("Error");
+    expect(out["code"]).toBe("ECONNRESET");
+    expect(out["reference"]).toBe("ab12cd34");
+    expect(out["message"]).toBeUndefined();
+    expect(out["body"]).toBeUndefined();
+    expect(String(out["stack"])).not.toContain("db said");
+    expect(String(out["stack"])).toMatch(/^\s+at /);
+    expect(createRedactor({ errors: "summary" }).deep(new Error("x", { cause: "a string cause with a secret" }))).toEqual({ name: "Error", cause: "string" });
+  });
+});

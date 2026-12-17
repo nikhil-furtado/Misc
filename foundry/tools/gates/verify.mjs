@@ -12,7 +12,7 @@ import { EXIT, FoundryError, describe, isFile, resolveHome, usage } from "../cli
 import { GATES_DIR, allSubjects, loadContext, resolveTargets } from "./lib/context.mjs";
 import { judge, resultLines, finding } from "./lib/findings.mjs";
 import { clearTextCache } from "./lib/source.mjs";
-import { contentHash, gitState, readReceipt, toolchain, unchanged, verifyKey, writeReceipt } from "./receipt.mjs";
+import { contentHash, gitState, prepareDenylistInput, readReceipt, toolchain, unchanged, verifyKey, writeReceipt } from "./receipt.mjs";
 
 export const STATIC_CHECKS = ["C01", "C02", "C03", "C04", "C05", "C06", "C11", "C12", "C13", "C14", "C17", "C19", "C23", "C24"];
 export const RUNTIME_CHECKS = ["C07", "C08", "C09", "C10", "C15", "C16", "C18", "C20", "C21", "C22", "C25"];
@@ -153,6 +153,7 @@ export function statusOf(results, manifest) {
 export async function verifySubject(subject, ctx, checks, opts) {
   const selected = [...checks.values()].filter((c) => (!opts.fast || c.meta.fast) && (!opts.only || opts.only.includes(c.id)));
   const tools = toolchain(ctx);
+  try { await prepareDenylistInput(ctx); } catch { /* the key is then null: --changed never skips */ }
   const hashed = (() => {
     try { const c = contentHash(ctx, subject); return { content: c, key: verifyKey(ctx, subject, c, tools) }; } catch { return { content: null, key: null }; }
   })();

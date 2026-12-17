@@ -169,8 +169,37 @@ export function exportsOf(fileAbs, seen = new Set()) {
   return [...names].sort();
 }
 
-// `process.env`, `process?.env`, `process["env"]` and a member chain split over lines (`process\n  .env`).
-const PROCESS_ENV = String.raw`\bprocess\s*(?:\?\.\s*env\b|\.\s*env\b|(?:\?\.)?\s*\[\s*(?<pq>["'\`])env\k<pq>\s*\])`;
+// What stands for the process object: `process`, `(process)`, `(process as T)`, `require("process")`,
+// `(await import("node:process"))`, and the local names a default or namespace import (or a `const p = require(...)`)
+// of the process module binds. A name bound to `env` itself (`import { env } from "node:process"`) is a whole read.
+const PROCESS_MODULE = String.raw`(?<mq>["'])(?:node:)?process\k<mq>`;
+const PROCESS_IDS = [String.raw`\bprocess\b`, String.raw`\(\s*process\s*(?:as\s+[^()]*?)?\)`, String.raw`\brequire\s*\(\s*(?<rq>["'\`])(?:node:)?process\k<rq>\s*\)`,
+  String.raw`\(\s*await\s+import\s*\(\s*(?<iq>["'\`])(?:node:)?process\k<iq>\s*\)\s*\)`];
+const ID = String.raw`[A-Za-z_$][\w$]*`;
+const escapeRe = (x) => x.replace(/[$]/g, "\\$&");
+
+/** Local names of the process module, and the positions where `env` itself is bound off it. */
+function processBindings(code) {
+  const aliases = new Set();
+  const envAt = [];
+  for (const m of code.matchAll(new RegExp(String.raw`\bimport\s+(?!type\b)(?:(?<def>${ID})\s*,?\s*)?(?:\*\s*as\s+(?<ns>${ID})|\{(?<named>[^}]*)\})?\s*from\s*${PROCESS_MODULE}`, "g"))) {
+    for (const a of [m.groups.def, m.groups.ns]) if (a) aliases.add(a);
+    for (const part of (m.groups.named ?? "").split(",")) {
+      const [orig, local] = part.trim().split(/\s+as\s+/);
+      if (orig === "default" && local) aliases.add(local.trim());
+      else if (orig === "env") envAt.push(m.index);
+    }
+  }
+  for (const m of code.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+(?<a>${ID})\s*(?::[^=;]+)?=\s*require\s*\(\s*${PROCESS_MODULE}\s*\)(?!\s*(?:\?\.|\.|\[))`, "g"))) aliases.add(m.groups.a);
+  aliases.delete("process");
+  return { aliases: [...aliases], envAt };
+}
+
+/** The process-env pattern for one file: `process.env`, `process?.env`, `process["env"]`, a chain split over lines. */
+const processEnv = (aliases) => {
+  const proc = [...PROCESS_IDS, ...aliases.map((a) => String.raw`(?<![\w$.])${escapeRe(a)}(?![\w$])`)].join("|");
+  return { proc, env: String.raw`(?:${proc})\s*(?:\?\.\s*env\b|\.\s*env\b|(?:\?\.)?\s*\[\s*(?<pq>["'\`])env\k<pq>\s*\])` };
+};
 
 /**
  * Env reads of a file: { name | null, line, computed? }. name null: the whole environment is touched (destructured or
@@ -183,6 +212,10 @@ export function envReadsOf(text, kind = "js") {
   const bare = stripComments(text, kind, { strings: true });
   const reads = [];
   const add = (name, index, computed = false) => { if (bare[index] !== " ") reads.push({ name, line: lineAt(code, index), ...(computed ? { computed: true } : {}) }); };
+  const bound = kind === "py" ? { aliases: [], envAt: [] } : processBindings(code);
+  const { proc, env: PROCESS_ENV } = processEnv(bound.aliases);
+  for (const at of bound.envAt) add(null, at);
+  const NOT_MEMBER = String.raw`(?!\s*(?:\?\.|\.|\[))`;
   const patterns = kind === "py"
     ? [
       [/\bos\.environ\.get\(\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*[,)]/g, 2], [/\bos\.environ\[\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*\]/g, 2], [/\bos\.getenv\(\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*[,)]/g, 2],
@@ -193,10 +226,12 @@ export function envReadsOf(text, kind = "js") {
       [new RegExp(`${PROCESS_ENV}(?:\\?\\.|\\s*\\.)\\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)`, "g"), "name"],
       [new RegExp(`${PROCESS_ENV}(?:\\?\\.)?\\s*\\[\\s*(?<q>["'\`])(?<name>[A-Za-z_][A-Za-z0-9_]*)\\k<q>\\s*\\]`, "g"), "name"],
       [new RegExp(`${PROCESS_ENV}(?:\\?\\.)?\\s*\\[(?!\\s*(?<q>["'\`])[A-Za-z_][A-Za-z0-9_]*\\k<q>\\s*\\])`, "g"), -1],
-      [new RegExp(`${PROCESS_ENV}(?!\\s*(?:\\?\\.|\\.|\\[))`, "g"), 0], [/\bimport\.meta\.env\b/g, 0], [/\bDeno\.env\b/g, 0],
-      // The environment taken off process whole: `Reflect.get(process, "env")`, `const { env } = process`, `{ ...rest } = process`.
+      [new RegExp(`${PROCESS_ENV}${NOT_MEMBER}`, "g"), 0], [/\bimport\.meta\.env\b/g, 0], [/\bDeno\.env\b/g, 0],
+      // The environment taken off process whole: `Reflect.get(process, "env")`, `const { env } = process`, `{ ...rest } = process`,
+      // and a nested pattern under the env key (`const { env: { NAME = "x" } } = process`).
       [/\bReflect\s*\.\s*get\s*\(\s*process\s*,\s*(?=(?<q>["'`])env\k<q>|[^\s"'`])/g, 0],
-      [/\{(?<names>[^{}]*)\}\s*(?::\s*[\w.]+\s*)?=\s*process\b(?!\s*(?:\?\.|\.|\[))/g, "destructure"],
+      [new RegExp(String.raw`\{(?<names>[^{}]*)\}\s*(?::\s*[\w.]+\s*)?=\s*(?:${proc})${NOT_MEMBER}`, "g"), "destructure"],
+      [new RegExp(String.raw`\{(?:[^{}]|\{[^{}]*\})*?\benv\s*:\s*\{[^{}]*\}(?:[^{}]|\{[^{}]*\})*\}\s*(?::\s*[\w.]+\s*)?=\s*(?:${proc})${NOT_MEMBER}`, "g"), 0],
     ];
   // "name" or group > 0: the literal name; 0: the whole environment; -1: a computed name; "destructure": a whole read
   // when the pattern takes env (or a rest element) off process.

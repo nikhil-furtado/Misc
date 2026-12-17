@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { SANDBOX_ROOT, URL_ENV, legStatus } from "../lib.mjs";
+import { SANDBOX_ROOT, URL_ENV, legStatus, startTime } from "../lib.mjs";
 import { FOUNDRY_ROOT, START, STOP, WITH_PG, cleanEnv, eventually, needsPg, processesUsing, runNode, withPgAsync } from "./helpers.mjs";
 
 const gate = needsPg();
@@ -34,16 +34,23 @@ test("[INV-pg-sandbox-6] the URL alone reaches a UTF8, socket-only cluster as th
   assert.equal(existsSync(dir), false);
 });
 
-test("[INV-pg-sandbox-1] an outer PG*, DATABASE_URL, *_DATABASE_URL, POSTGRES_URL, DIRECT_URL or FOUNDRY_PG_URL never reaches the command", gate, () => {
+test("[INV-pg-sandbox-1] an outer database variable never reaches the command, by name (PG*, *DATABASE_*URL/URI, POSTGRES_URL, DIRECT_URL, FOUNDRY_PG_URL) or by value", gate, () => {
   const elsewhere = "postgresql://app@192.0.2.1/main";
+  const fake = `postgresql://app@${["db", "invalid"].join(".")}:5432/main`;
   const env = {
     ...cleanEnv(), PGSERVICE: "elsewhere", PGHOSTADDR: "192.0.2.1", PGPASSWORD: ["x", "y"].join(""), FOUNDRY_PG_URL: elsewhere,
     DATABASE_URL: elsewhere, ORDERS_DATABASE_URL: elsewhere, POSTGRES_URL: elsewhere, POSTGRES_URL_NON_POOLING: elsewhere, DIRECT_URL: elsewhere,
+    DATABASE_PUBLIC_URL: fake, DATABASE_PRIVATE_URL: fake, SQLALCHEMY_DATABASE_URI: fake, MY_CONN: fake,
+    LEGACY_DSN: "host=db.invalid port=5432 dbname=main", KEEP_ME: "redis://localhost:6379/0",
   };
-  const show = "env | grep -E '^(PG|FOUNDRY_PG_URL|[A-Z_]*DATABASE_URL|POSTGRES_|DIRECT_URL)' | sort; psql -XAtc 'select 7'; psql \"$DATABASE_URL\" -XAtc 'select 8'";
+  const show = "env | grep -E '^(PG|FOUNDRY_PG_URL|[A-Z_]*DATABASE_|POSTGRES_|DIRECT_URL|MY_CONN|LEGACY_DSN|KEEP_ME)' | sort; psql -XAtc 'select 7'; psql \"$DATABASE_URL\" -XAtc 'select 8'";
   const out = runNode(WITH_PG, ["--", "sh", "-c", show], { env });
   assert.equal(out.status, 0, out.stderr);
   assert.doesNotMatch(out.stdout, /PGSERVICE|PGHOSTADDR|PGPASSWORD|ORDERS_DATABASE_URL|POSTGRES_URL|DIRECT_URL|192\.0\.2\.1/);
+  assert.doesNotMatch(out.stdout, /DATABASE_PUBLIC_URL|DATABASE_PRIVATE_URL|SQLALCHEMY_DATABASE_URI|MY_CONN|LEGACY_DSN|db\.invalid/);
+  assert.match(out.stdout, /^KEEP_ME=redis:/m, "a variable that does not point at Postgres is kept");
+  assert.match(out.stdout, /^PGHOST=\/tmp\/foundry-pg\//m, "the PG* variables with-pg sets reach the command");
+  assert.match(out.stdout, /^PGPORT=\d+$/m);
   assert.match(out.stdout, /^FOUNDRY_PG_URL=postgresql:\/\/postgres@\/postgres\?host=%2Ftmp%2Ffoundry-pg%2F/m);
   assert.match(out.stdout, /^DATABASE_URL=postgresql:\/\/postgres@\/postgres\?host=%2Ftmp%2Ffoundry-pg%2F/m);
   assert.match(out.stdout, /^7$/m, "psql with no arguments reaches the sandbox");
@@ -111,6 +118,13 @@ test("start.mjs prints shell lines a script can eval, and stop.mjs removes the c
     const dir = /FOUNDRY_PG_DIR='([^']+)'/.exec(started.stdout)?.[1] ?? "";
     const marker = JSON.parse(readFileSync(join(dir, "sandbox.json"), "utf8"));
     assert.equal(marker.owner_pid, owner.pid);
+    const ownerStart = startTime(owner.pid);
+    assert.ok(typeof ownerStart === "number", "the owner's start time can be read");
+    assert.equal(marker.owner_start, ownerStart, "the marker records the owner's start time");
+    assert.ok(Number.isSafeInteger(marker.starter_start), "the marker records the starting process's start time");
+    const watcherArgs = readFileSync(`/proc/${marker.watcher_pid}/cmdline`, "utf8").split("\0").filter(Boolean);
+    assert.ok(watcherArgs.at(-4)?.endsWith("reaper.mjs"), "the marker names the watcher");
+    assert.deepEqual(watcherArgs.slice(-3), [dir, String(owner.pid), String(ownerStart)], "the watcher carries the owner's pid and start time");
     const stopped = runNode(STOP, [dir], { env: cleanEnv() });
     assert.equal(stopped.status, 0, stopped.stderr);
     assert.equal(existsSync(dir), false);

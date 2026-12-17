@@ -1,0 +1,63 @@
+# core-observability
+
+## Use when
+Any server code that writes a log line. One JSON line per event (`ts`, `level`, `service`, `msg`, the request's `requestId`/`actorId`/`tenantId`, then `err` and `fields`), redacted at the emit boundary by credential field name, by credential shape and by the value of every secret the app loaded, so a provider error that echoes your headers cannot leak a key. Also: the same redaction engine for error reports, audit diffs and API answers, a problem ring for a pasteable diagnostics report, and process handlers that drain on SIGTERM.
+- If you need "log this, safely", use `createServerLogger` (Node) or `createLogger` (edge, tests).
+- If you need "scrub this payload before it leaves", use `redactDeep` / `createRedactor`.
+
+## Not for
+- Spans, traces, metrics (ops-observability). Error responses, references and request ids themselves (core-errors).
+- Audit trails of who changed what (sec-audit-log): it may call `redactDeep` on its diffs, it does not log through here.
+- Client-side analytics, or logging in the browser.
+
+## Install
+`foundry add core-observability` (requires `core-errors@1`). Env name declared in `src/env.ts` (`envSpec`, data only): `LOG_LEVEL` (optional: debug, info, warn, error; default info); the app reads it and passes the record to `logLevelFromEnv`, this module reads no environment variable.
+
+<!-- foundry:generated:env -->
+| Variable | Required | Secret | Dev default | Purpose |
+| --- | --- | --- | --- | --- |
+| `LOG_LEVEL` | no | no | `debug` | debug, info, warn or error (default info). Read by logLevelFromEnv(env) from the record the app passes; this module never reads the environment itself. |
+<!-- /foundry:generated:env -->
+
+## Wire
+```ts
+const log = createServerLogger({ service: "orders", level: logLevelFromEnv(process.env) }); // "./server"
+rememberSecretsFromEnv(process.env);                    // at boot: every secret-named variable, URL passwords too
+installProcessHandlers({ logger: log, server });        // "./server": fatal errors by name, SIGTERM drains (10 s)
+```
+Main entry (pure, no Node builtin; `envSpec` is the env name as data):
+- `createLogger({ service, level?, sink?, redact?: Redactor, context?: () => LogContext, now? }): Logger`; `LoggerOptions`, `LogContext`
+- `Logger`: `debug|info|warn(msg, fields?: LogFields)`, `error(msg, err?, fields?)` or `error(msg, fields)`, `child({ scope?, ...bound })`, `isLevelEnabled(level)`
+- `LogRecord` (what a `LogSink = (record) => void` receives); `LogLevel`, `LOG_LEVELS`; `logLevelFromEnv(env, fallback = "info")`
+- Tests: `captureLogs() -> { records, lines(), restore() }`, `setLogSink(sink | null)`, `assertNoLeak(output, secrets)` (raw, JSON, URL, base64 forms; names the index, never the value)
+- `createRedactor({ detectors?, extraKeys?, personal?, learned?, errors?: "full" | "summary", stacks?, maxDepth?, maxEntries?, maxStringLength?, maxNodes? }: RedactorOptions): Redactor` with `.text(s)`, `.deep(v): JsonValue`, `.counted(v) -> { value, redactions }`, `.isSensitiveKey(k)`
+- `redactText(s, opts?)`, `redactDeep(v, opts?): JsonValue`, `containsCredentialShape(v)`, `isSensitiveKey(key)`
+- `DEFAULT_DETECTORS: Detector[]` (`{ name, pattern, keepsLabel?, accept? }`): extend with `[...DEFAULT_DETECTORS, mine]`
+- `rememberSecret(value, { label? }): boolean`, `forgetSecret(value)`, `clearSecrets()`, `rememberSecretsFromEnv(env, { names? }): number`, `knownSecretLabels()` (labels and lengths only)
+- `createProblemRing({ max = 200 }): ProblemRing` with `.sink`, `.list(sinceIso?): Problem[]`, `.report()`, `.clear()`; `teeSink(...sinks)`
+- `requestFields(r: RequestLine)`, `logRequest(logger, { method, route?, path?, status, durationMs })`
+
+`./server` (Node): `stdoutSink`, `createServerLogger(opts)` (stamps core-errors' request context), `installProcessHandlers({ logger, server?, drainMs?, exitOnFatal?, signals?, onShutdown?, proc? }) -> uninstall`, `requestLogMiddleware({ logger })` (Express/Connect). `./next`: `withRequestLog(handler, { logger, route })`, wrapped inside core-errors' `withRequestContext`.
+
+## Gotchas
+- Never redact at call sites and never pass `redact` a no-op: the logger redacts every record itself. A redactor that throws yields `msg: "[unloggable]"`, never the raw line.
+- Shape matching misses secrets of unknown shape: call `rememberSecretsFromEnv(process.env)` at boot and `rememberSecret` for every secret read from a vault or database. Values under 8 characters are refused; the registry holds 256.
+- `log.error(msg, err)` writes the error's name, code, status, reason, reference and cause chain, never its message: an upstream message can carry a body, a path or a customer. Opt in with `redact: createRedactor({ errors: "full" })` only where messages are your own.
+- Placeholders are `[redacted:Nchars]` and redaction is idempotent; a transport that redacts again changes nothing.
+- A field name decides only when it says credential (`api_key`, `accessToken`, `password`, `session_id`, `cookie`). `gate_key`, `model_key`, `idempotency_key` stay readable; add your own words with `extraKeys`.
+- Identifiers with a run of 20+ letters and digits (ULID-like) are redacted as high-entropy inside fields. Carry request, actor and tenant ids in the context (written as they are) or use dashed UUIDs.
+- Caller fields always sit under `fields`; a field called `level` or `requestId` cannot forge the line.
+- Request lines: pass the route template (`/orders/:id`); a path is cut at `?` and `#`. Never log headers or bodies.
+- Edge runtimes have no stdout: `createLogger` there needs a `sink`. `./server` and `./next` are Node only.
+- `exitOnFatal: false` keeps a process alive after an uncaught exception: only for a supervisor that restarts it.
+- Keep-alive sockets are swept during the drain, so a SIGTERM exits as soon as in-flight requests finish; set `drainMs` below your platform's kill grace period.
+- Do not copy: a `\s*["']?\s*` separator (quadratic on a long run of spaces) or `[A-Za-z]?[a-z]+` repeated (exponential) in a detector; the ReDoS test feeds every detector adversarial input.
+
+## Verify
+```
+foundry verify core-observability --strict
+npx tsc -p tools/toolchain/tsconfig.root.json --noEmit
+TZ=Asia/Kolkata npx vitest run modules/core-observability && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 npx vitest run modules/core-observability
+node tools/scanners/guard.mjs modules/core-observability --copy-set --layer foundation --kind lib
+```
+Green: every command exits 0; the drain smoke starts a child Node process on a loopback ephemeral port and it exits.

@@ -1,220 +1,78 @@
 {
   "unit": "core-ids-utils",
-  "round": 2,
-  "verdict": "fail",
-  "status_confirmed": "draft",
+  "round": 3,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
   "acceptance_checked": 15,
   "acceptance_total": 15,
   "acceptance_held": 15,
   "acceptance": [
-    {
-      "item": "foundry verify core-ids-utils --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
-      "holds": true,
-      "evidence": "verify --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed, so the receipt is verified-partial. Strict tsc over src, test and examples in a scratch copy with zod 4.6.7, ioredis 6.2.0, qrcode 1.5.4 (pinned versions, temp prefix) and the root jsqr 1.4.0: exit 0. vitest 75/75 under Asia/Kolkata and UTC with shuffle seeds 7 and 99; guard --copy-set: 22 files, 0 findings."
-    },
-    {
-      "item": "PROVENANCE.md lists every source test as ported or not portable (C24); candidate verification items mapped",
-      "holds": true,
-      "evidence": "C24 pass (47 scanned). The stale jsQR text from round 1 is fixed: PROVENANCE says the round trip runs against jsqr 1.4.0, the skip label names foundry pins install, PINS-REQUEST.json is gone from files.exclude."
-    },
-    {
-      "item": "Vitest: 10k ids unique and ordered by time; deterministicId stable; prefix round-trip; clock injection",
-      "holds": true,
-      "evidence": "ids.test.ts passes; mutations (lone surrogate accepted, non-finite accepted, number framed as string, uuid key unframed) all fail [INV-core-ids-utils-1]."
-    },
-    {
-      "item": "Typecheck that Id<'usr'> is not assignable to Id<'inv'>",
-      "holds": true,
-      "evidence": "@ts-expect-error lines compile under strict tsc (exit 0)."
-    },
-    {
-      "item": "vitest: missing credentials yields configured=false and no throw",
-      "holds": true,
-      "evidence": "[INV-core-ids-utils-4] passes."
-    },
-    {
-      "item": "Contract-test harness against local and stub drivers",
-      "holds": true,
-      "evidence": "notifier contract runs against the local driver and StubAdapter; cache driver contract against memory and a real redis-server 7.0.15."
-    },
-    {
-      "item": "tsc strict; example app boots with zero env vars",
-      "holds": true,
-      "evidence": "'the example app boots with zero env vars on local drivers' passes; examples/usage.ts is in the strict tsc program."
-    },
-    {
-      "item": "Vitest: TTL expiry with fake timers, LRU eviction, single-flight, Redis down returns loader result",
-      "holds": true,
-      "evidence": "cache.test.ts and the Redis-down INV-7 test pass; raw-encodeURIComponent, lossy toWellFormed and key-try-removed mutations fail INV-7."
-    },
-    {
-      "item": "Integration test (ioredis-mock; here the Redis leg against the system redis-server)",
-      "holds": true,
-      "evidence": "cache-redis.test.ts ran (not skipped) on a unix socket with ioredis 6.2.0, including the killed-server outage. My own probe on a real redis-server: 'a\\uD800', 'a\\uFFFD' and '*' keys kept apart under a version holding glob characters, tenant a.clear() left tenant ab and the shared entry, clearAll emptied the server. No redis-server left running."
-    },
-    {
-      "item": "Vitest: invalid payload rejected, subscriber exception isolated, ring buffer eviction, since(seq) boundaries",
-      "holds": true,
-      "evidence": "bus.test.ts passes; mutations since(NaN) gap false, startSeq unchecked, seq before validation, deliveryTimeoutMs ignored, no clone all fail."
-    },
-    {
-      "item": "Typecheck: publish('unknown') fails; payload type inferred",
-      "holds": true,
-      "evidence": "@ts-expect-error lines in bus.test.ts compile with zod 4.6.7."
-    },
-    {
-      "item": "Port the 501-line reference-comparison test",
-      "holds": true,
-      "evidence": "qr-reference.test.ts: module-for-module against pinned node qrcode 1.5.4 at every mask, 200 seeded payloads; passes."
-    },
-    {
-      "item": "Decode round trip with jsQR for 200 random payloads",
-      "holds": true,
-      "evidence": "Verbose run shows '200 random payloads decode back to their text with jsQR' executed and passed."
-    },
-    {
-      "item": "tsc strict",
-      "holds": true,
-      "evidence": "tsconfig.base strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes; exit 0."
-    },
-    {
-      "item": "src line count within the size budget",
-      "holds": true,
-      "evidence": "C19 pass; src 1365 of 1500 lines, largest file qr.ts 345 lines."
-    }
+    {"item": "foundry verify core-ids-utils --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)", "holds": true, "evidence": "run-heavy node bin/foundry.mjs verify core-ids-utils --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime), so verified-partial and exit 1 for that reason only. Scratch copy with zod 4.6.7, ioredis 6.2.0, qrcode 1.5.4 (temp prefix) and root jsqr 1.4.0: strict tsc over src, test and examples exit 0; vitest 77/77 under Asia/Kolkata and UTC with shuffle seeds 7, 99 and 3; guard --copy-set 22 files, 0 findings."},
+    {"item": "PROVENANCE.md lists every source test as ported or not portable (C24); candidate verification items mapped", "holds": true, "evidence": "C24 pass (47 scanned); PROVENANCE records fix rounds 1 and 2 and the new lessons INV-18 to INV-21."},
+    {"item": "Vitest: 10k ids unique and ordered by time; deterministicId stable; prefix round-trip; clock injection", "holds": true, "evidence": "ids.test.ts passes in both time zones and shuffled."},
+    {"item": "Typecheck that Id<'usr'> is not assignable to Id<'inv'>", "holds": true, "evidence": "@ts-expect-error lines at ids.test.ts:77/79 compile under strict tsc (exit 0)."},
+    {"item": "vitest: missing credentials yields configured=false and no throw", "holds": true, "evidence": "[INV-core-ids-utils-4] passes."},
+    {"item": "Contract-test harness against local and stub drivers", "holds": true, "evidence": "notifier contract runs against local and StubAdapter; cache driver contract against memory and a real redis-server 7.0.15 (verbose run)."},
+    {"item": "tsc strict; example app boots with zero env vars", "holds": true, "evidence": "examples/usage.ts in the strict program; zero-env boot test passes; eslint (root typed config) over src, test and examples: 0 problems."},
+    {"item": "Vitest: TTL expiry with fake timers, LRU eviction, single-flight, Redis down returns loader result", "holds": true, "evidence": "cache.test.ts and cache-redis INV-7 (Redis down) pass; mutation 'no join of running flight' fails 3 tests."},
+    {"item": "Integration test (ioredis-mock; here the Redis leg against the system redis-server)", "holds": true, "evidence": "cache-redis.test.ts executed (not skipped) incl. the outage. My own real-redis probe: hashed 300-character keys and a 300-character version with glob characters, '\\uD800' vs '\\uFFFD' long keys, '*', '?', '[a]', '\\\\', '%hdead' kept apart per tenant; tenant a.clear() left tenant ab intact; clearAll emptied the server; stored keys bounded. No redis-server left running."},
+    {"item": "Vitest: invalid payload rejected, subscriber exception isolated, ring buffer eviction, since(seq) boundaries", "holds": true, "evidence": "bus.test.ts passes; shallow-freeze and no-clone mutations killed."},
+    {"item": "Typecheck: publish('unknown') fails; payload type inferred", "holds": true, "evidence": "@ts-expect-error lines at bus.test.ts:159-165 compile with zod 4.6.7."},
+    {"item": "Port the 501-line reference-comparison test", "holds": true, "evidence": "qr-reference.test.ts module-for-module against pinned qrcode 1.5.4 at every mask; passes."},
+    {"item": "Decode round trip with jsQR for 200 random payloads", "holds": true, "evidence": "verbose run: '200 random payloads decode back to their text with jsQR' executed and passed."},
+    {"item": "tsc strict", "holds": true, "evidence": "strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes; exit 0."},
+    {"item": "src line count within the size budget", "holds": true, "evidence": "C19 pass; src 1406 of 1500 lines, largest file qr.ts 345."}
   ],
-  "invariants_attacked": 15,
-  "invariants_survived_attack": 2,
+  "invariants_attacked": 21,
+  "invariants_survived_attack": 0,
   "prior_findings": {
     "majors": [
-      {
-        "finding": "cache not fail-open for lone-surrogate keys and versions",
-        "fixed": true,
-        "pinned": true,
-        "evidence": "keyPart never throws; INV-7 test covers lone-surrogate keys and versions, throwing toString, sync-throwing version(). Mutations raw encodeURIComponent, lossy toWellFormed and key-try-removed fail it. But the '%u' fallback's disjointness and injectivity are not pinned (new major below)."
-      },
-      {
-        "finding": "INV-9 test vacuous against the key-layout separator mutation",
-        "fixed": true,
-        "pinned": true,
-        "evidence": "Declared probes INV-9 (tenant builds '_') and INV-18 (root:version:tenant + raw key, the round 1 mutant) fail the test; so do my own: version before tenant with encoded key, no separator after the tenant, raw tenant id without 't.', tenant id allowing ':'."
-      },
-      {
-        "finding": "a tenant view's clear() wiped every tenant",
-        "fixed": true,
-        "pinned": true,
-        "evidence": "Layout name:tenant:version:key; tenant clear deletes name:t.<id>: only; RootCache has clearAll, the tenant view has neither forTenant nor clearAll. Mutations 'tenant clear deletes root prefix' and 'tenant view gets clearAll' fail the test; verified on real Redis too."
-      },
-      {
-        "finding": "INV-13 test vacuous against removing the margin integer check",
-        "fixed": true,
-        "pinned": true,
-        "evidence": "Declared probe INV-19 (margin integer removed) fails the test; so do px integer, px upper bound, margin upper bound, title escaping, title type, symbol check and symbol boolean mutations. But dropping the ^ anchor of the colour regex survives (new major below)."
-      }
+      {"finding": "INV-13 test vacuous against dropping the colour regex ^ anchor", "fixed": true, "pinned": true, "evidence": "Declared probes INV-13 and INV-20 (^ dropped) fail the cited test; so do my own: $ dropped, keyword class widened to [a-z\" =]{3,40}, /m flag added, bg left unchecked. Hostile probes ('red\\n', '\\nred', 'red\\u2028', 'transparent ', full-width RED, 'red;fill:url(javascript:1)', title '</title><script>') all refused or escaped on the real code."},
+      {"finding": "'%u' lone-surrogate key encoding not pinned", "fixed": true, "pinned": true, "evidence": "'%u' prefix dropped, '%u' -> '%25' and padStart dropped all fail [INV-9]/[INV-18]. padStart(4) -> padStart(2) still survives (minor below); '%u' -> '%h' survives but is equivalent (a %h-hashed segment and a %u segment of 16 code units would need a SHA-256 preimage)."},
+      {"finding": "global epoch let one tenant's invalidate or clear stop every tenant's loads from being shared or cached", "fixed": true, "pinned": true, "evidence": "Epoch replaced by per-flight retirement (key identity, namespace, stale flag, removed from the joinable map). Declared probe INV-21 (invalidate retires every load) fails the cited test; so do mine: clear retires every load, invalidate retires its namespace, root clear retiring every namespace (startsWith root), invalidate/clear/clearAll retire removed, stale check removed, retired flight left joinable, retire without the stale mark, flight identity including the version. My re-run of the round 2 reproduction (tenant b: 40 concurrent getOrLoad with a 50 ms loader while tenant a invalidates own keys, clears, and the root invalidates and clears every 3 ms): 1 loader call, value cached (was 29 loads, nothing cached)."}
     ],
     "minors": [
-      {
-        "finding": "qrToSvg interpolated an unchecked code.size",
-        "fixed": true,
-        "evidence": "assertSymbol; forged symbols refused in the INV-13 test."
-      },
-      {
-        "finding": "deterministicId accepted lone surrogates and non-finite numbers",
-        "fixed": true,
-        "evidence": "RangeError; both mutations fail INV-1."
-      },
-      {
-        "finding": "startSeq NaN and since(NaN) up to date",
-        "fixed": true,
-        "evidence": "both mutations fail bus.test.ts."
-      },
-      {
-        "finding": "publish waits forever on a hung subscriber; subscribers share one mutable event",
-        "fixed": "partly",
-        "evidence": "deliveryTimeoutMs works (mutation fails the test) and plain objects are frozen, but Date, Map and Set payloads are still mutable across subscribers and the ring, and deep (nested) freezing is not pinned (minor below)."
-      },
-      {
-        "finding": "invalidate during an in-flight load cached the stale value",
-        "fixed": true,
-        "evidence": "epoch guard; mutations epoch-guard-off, flight key without epoch and invalidate without bump fail the race test. The global epoch introduced a cross-tenant regression (major below)."
-      },
-      {
-        "finding": "encodeQr built the whole segment before the capacity check; lone surrogates encoded as U+FFFD",
-        "fixed": true,
-        "evidence": "both mutations fail the new test."
-      },
-      {
-        "finding": "stale jsQR text",
-        "fixed": true,
-        "evidence": "PROVENANCE, skip label and files.exclude updated."
-      },
-      {
-        "finding": "Redis client options only in a source comment",
-        "fixed": true,
-        "evidence": "AGENT.md gotcha names enableOfflineQueue false and maxRetriesPerRequest 0."
-      }
+      {"finding": "bus Date/Map/Set not deep-protected; nested mutation untested", "fixed": true, "evidence": "AGENT.md gotcha states only objects and arrays are protected and typed arrays are refused; nested mutation test added; shallow-freeze mutation killed."},
+      {"finding": "removing the epoch bump from clear/clearAll survived", "fixed": true, "evidence": "Race test covers invalidate, clear, clearAll on root and tenant and clearAll over a tenant; clear-retire and clearAll-retire removal both killed."},
+      {"finding": "keys had no length bound", "fixed": true, "evidence": "keyPart hashes text over 256 characters (before encoding) or whose encoding exceeds 256 as '%h' + SHA-256 of the UTF-16 code units; the bound applies to versions too (same keyPart). No collision with short keys: encodeURIComponent never emits '%h' ('%' is always followed by two upper-case hex digits) and the '%u' form starts '%u'; a key spelled '%h<hex>' encodes as '%25h...'. Mutations utf8 hashing, 'h' prefix, empty prefix, hash truncated to 16 hex, either bound removed, MAX_PART 4096: all killed. Lone surrogates survive utf16le hashing (x...\\uD800 vs x...\\uFFFD apart, also on real Redis)."},
+      {"finding": "forged consistent 25 x 25 version-1 symbol accepted by an integer-only size check", "fixed": true, "evidence": "Mutation 'size === 17 + 4 * version' -> integer check now fails the INV-19 test."}
     ]
   },
   "commands_run": [
-    "cat /tmp/fgen/ver-ids-2.txt; read docs/build/verdicts/core-ids-utils.json (round 1) and docs/build/reports/core-ids-utils.json",
+    "cat /tmp/fgen/ver-ids-3.txt; read docs/build/verdicts/core-ids-utils.json (round 2), docs/build/reports/core-ids-utils.json, module.json lessons and probes, src/cache.ts, src/bus.ts, src/qr.ts (qrToSvg), test/cache.test.ts, AGENT.md",
     "python3 tools/unit_brief.py core-ids-utils --stdout (15 acceptance items)",
-    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (gates-runtime absent)",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-ids-utils --strict: verified-partial (runtime checks not installed)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-ids-utils --strict: verified-partial (only not-installed runtime checks fail)",
     "npm install --ignore-scripts --save-exact zod@4.6.7 ioredis@6.2.0 qrcode@1.5.4 in /tmp/fv-core-ids-utils-pins (versions from pins.json)",
-    "scratch copy /tmp/fv-core-ids-utils-1 (module + root configs, node_modules = root entries + pinned temp prefix); run-heavy npx tsc -p tsconfig.mod.json --noEmit: exit 0",
-    "TZ=Asia/Kolkata and TZ=UTC, FOUNDRY_TEST_SHUFFLE 7 and 99: run-heavy npx vitest run modules/core-ids-utils: 75/75 each; verbose run confirms jsQR and Redis legs executed",
-    "run-heavy npx eslint modules/core-ids-utils/src modules/core-ids-utils/test (root typed config): 0 problems",
-    "47 distinct mutations (4 declared probes INV-9, INV-18, INV-13, INV-19 plus 43 own) applied one at a time with a script, each running the cited test (vitest -t) and, for every survivor, the whole module suite",
-    "hostile probes in the scratch copy: Date/Map/Uint8Array/nested payloads on the bus; one tenant invalidating while another loads (sequential and 40 concurrent requests); a 5M-character key with a lone surrogate; colour keywords; real redis-server probes for surrogate keys, glob characters, tenant clear and clearAll",
-    "demonstrated the two surviving security mutants end to end (colour regex without ^ emits <script>; '%u' prefix dropped makes key 'a\\uD800' read key '0061d800')",
-    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib: 22 files, 0 findings; grep copy set for console, TODO, names, hosts: clean",
-    "git status --short / git diff --stat 8b8cf33 HEAD (read-only): the fixer wrote only modules/core-ids-utils and its report",
-    "pgrep redis-server: none running; rm -rf /tmp/fv-core-ids-utils-*"
+    "scratch copy /tmp/fv-core-ids-utils-1 (module, root configs, tools/toolchain, node_modules = root entries + pinned prefix): run-heavy npx tsc -p tsconfig.mod.json --noEmit exit 0",
+    "TZ=Asia/Kolkata and TZ=UTC x FOUNDRY_TEST_SHUFFLE 7, 99, 3: run-heavy npx vitest run modules/core-ids-utils: 77/77 each; verbose run confirms jsQR and Redis legs executed",
+    "run-heavy npx eslint modules/core-ids-utils/{src,test,examples} (root typed config): 0 problems",
+    "45 mutations applied one at a time by a script (6 declared probes INV-9, 13, 18, 19, 20, 21 plus 39 own), each against the cited test or file and, for survivors, the whole module suite",
+    "scratch probe tests: overlapping flights with two invalidates; a load that rejects after being retired (joined callers get the rejection, next call loads and caches); invalidate during a loader's internal retry; the round 2 cross-tenant reproduction; 2000 invalidates over 20000 running loads (804 ms); hostile colours and title; real redis-server 7.0.15 probe on a unix socket in a temp dir (stopped and removed)",
+    "re-ran the two surviving single-flight ordering mutants against my probes: both cache a pre-write value after invalidate (killed by the probes, not by the module suite)",
+    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib: 22 files, 0 findings; grep copy set for console, TODO, paths, e-mail shapes: clean",
+    "git show --stat 070a71d / git status --short (read-only): fix round 2 wrote only modules/core-ids-utils and its report",
+    "pgrep redis-server: none; rm -rf /tmp/fv-core-ids-utils-*"
   ],
   "findings": [
     {
-      "severity": "major",
-      "where": "modules/core-ids-utils/src/qr.ts:300 (COLOUR) and test/qr.test.ts:127 ([INV-core-ids-utils-13], security)",
-      "what": "The INV-13 test is vacuous against realistic mutations of the colour regex: dropping its ^ anchor (`/(?:#...|[a-z]{3,20})$/`), or widening the keyword class to `[a-z\" =]{3,40}`, leaves the cited test and all 75 tests green, because every hostile colour it tries contains '(' or ')' or ends in ')' or '>'. With that mutant, qrToSvg(code, { fg: '\"/><script>alert(1)</script><x a=\"red' }) returns an SVG containing <script>alert(1)</script> (reproduced). Dropping an anchor is a classic regex regression and this is the module's XSS guard.",
-      "fix": "Add hostile colours that end in a valid keyword or hex to the INV-13 test, e.g. '\" onload=\"alert(1)\" x=\"red', '\"/><script>alert(1)</script><x a=\"#fff', and one that starts with a keyword ('red\" x=\"'), asserting RangeError for fg and bg; consider the anchor removal as the INV-13 probe (or a new lesson's probe, as done for INV-19)."
-    },
-    {
-      "severity": "major",
-      "where": "modules/core-ids-utils/src/cache.ts:140-147 (keyPart '%u' fallback) vs test/cache.test.ts:101-110 ([INV-core-ids-utils-7]) and the [INV-core-ids-utils-9]/[INV-core-ids-utils-18] test",
-      "what": "The '%u' encoding is correct as written (encodeURIComponent output never contains '%u', since '%' is always followed by two upper-case hex digits, and four hex digits per code unit is injective), but nothing pins it: dropping the '%u' prefix, replacing it with '%25', or dropping padStart(4) each leave all 75 tests green. With the prefix dropped, getOrLoad('0061d800') then get('a\\uD800') returns the other key's value (reproduced). INV-18, a security lesson, claims 'look-alike keys never share an entry'; the test's only look-alikes ('a\\uFFFD', '%ud800') cannot catch these regressions.",
-      "fix": "In the INV-7 (or INV-18) test, load distinct values under 'a\\uD800' and each of '0061d800', '%0061d800', '%u0061d800', 'u0061d800', and under '\\u0001\\u0023\\uD800' vs '\\u0012\\u0003\\uD800', and assert each reads its own value."
-    },
-    {
-      "severity": "major",
-      "where": "modules/core-ids-utils/src/cache.ts:200, 247, 250, 258, 263, 277 (one epoch per defineCache)",
-      "what": "The new invalidate guard is a single counter shared by every key, the root namespace and every tenant, and it is also part of the single-flight key. So any invalidate or clear, by any tenant on any key, stops every other tenant's in-flight loads from being cached and stops later callers from joining them. Reproduced: tenant b makes 40 concurrent getOrLoad('report') calls with a 50 ms loader: 1 loader call and the value cached; with tenant a calling invalidate('own-key') every 3 ms, 29 loader calls and nothing cached. A tenant that can trigger writes on its own data turns every other tenant's cache into a stampede on the database, which is the cross-tenant interference INV-9 and the AGENT.md gotcha ('it cannot reach another tenant') rule out, and a regression from round 1's single-flight behaviour.",
-      "fix": "Track generations per full key (a Map bumped by invalidate) plus one per namespace (bumped by that view's clear, and all of them by clearAll); compare the key's and its namespace's generation before the set and include them in the flight key. Add a test that tenant a's invalidate and clear do not stop tenant b's in-flight load from being cached or collapsed."
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/cache.ts:298-301 (invalidate: retire before delete) and :290 (finally: `if (flights.get(k) === f)`)",
+      "what": "Both orderings are correct and load-bearing but no module test pins them. Moving retire() after the delete, or making the finally delete unconditionally, leaves all 77 tests green, yet each lets a pre-write value be cached after an invalidate: (a) with a Redis-like del whose reply arrives later, a load that ends between the delete and the retire sets its stale value; (b) an old retired load's finally removes the newer load from the joinable map, so a second invalidate cannot retire it and it caches a value read before the second write. I reproduced both with probe tests that kill these mutants.",
+      "fix": "Add the two scenarios to the race test: invalidate with a driver whose del resolves after the entry is gone while the load finishes in between; and load1 running, invalidate, load2 starts, load1 ends, invalidate again, load2 ends -> get() must not return load2's value."
     },
     {
       "severity": "minor",
-      "where": "modules/core-ids-utils/src/bus.ts:56-62, :121 and AGENT.md gotcha 'Subscribers get a deep-frozen copy'",
-      "what": "Object.freeze does not protect Date, Map or Set contents: with z.date() a subscriber's e.payload.when.setTime(0) changes what the next subscriber and since() readers see (5000 became 0), and Map.set likewise (reproduced). A structured-cloneable Uint8Array payload is refused as 'not plain data' (freezing a non-empty typed array throws). Also, the bus test only mutates a top-level field, so replacing deepFreeze with a shallow freeze passes the whole bus suite.",
-      "fix": "Say in AGENT.md that Date, Map, Set and typed arrays are not protected (or deliver a structuredClone per subscriber for those), and add a nested-object payload mutation to the test."
+      "where": "modules/core-ids-utils/src/cache.ts:153 (padStart(4)) vs test/cache.test.ts look-alike list",
+      "what": "padStart(4) -> padStart(2) survives the whole suite and makes the '%u' form non-injective: '\\u1234\\uD800' and '\\u0012\\u0034\\uD800' both become '%u1234d800' and share an entry (same namespace only). The listed look-alikes catch dropping padStart entirely but not a shorter pad.",
+      "fix": "Add the pair '\\u1234\\uD800' / '\\u0012\\u0034\\uD800' to the look-alike list."
     },
     {
       "severity": "minor",
-      "where": "modules/core-ids-utils/src/cache.ts:263 and :277 (epoch bump in clear and clearAll)",
-      "what": "Removing the epoch bump from clear() or clearAll() leaves all 75 tests green, though the Cache doc and AGENT.md say clear keeps a running load from caching.",
-      "fix": "Extend the race test with clear() and clearAll() during a running load."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/core-ids-utils/src/cache.ts:140-147, :226",
-      "what": "Keys have no length bound: a 5,000,000-character key with a lone surrogate becomes a 20,000,014-character stored key (about 0.7 s of CPU) and is held in the memory LRU or sent to Redis. Keys built from request input amplify memory up to 4x.",
-      "fix": "Hash keys over a limit (e.g. more than 256 encoded characters becomes 'h' plus SHA-256 hex, which encodeURIComponent and '%u' outputs never start with) or refuse them fail-open."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/core-ids-utils/src/qr.ts:325 (assertSymbol) and test/qr.test.ts:141-149",
-      "what": "Replacing `size === 17 + 4 * version` with an integer check survives the whole suite: the forged {size: 22} case is caught only by the modules-length check. No breakout is possible (size stays an integer), so this is coverage only for the INV-19 rule text.",
-      "fix": "Add a forged symbol with version 1 and a consistent 25 x 25 grid."
+      "where": "modules/core-ids-utils/src/cache.ts:218-224 (retire scans the whole flights map)",
+      "what": "Every invalidate and clear walks every running load of every tenant: 2000 invalidates by tenant a over 20000 running loads of tenant b took 804 ms (about 0.4 ms each). No correctness or isolation effect, and negligible at realistic in-flight counts, but one tenant's write rate multiplies by the global number of running loads.",
+      "fix": "Index running loads by identity and by namespace (Map<id, Set<k>>, Map<ns, Set<k>>), or note the cost in the code comment."
     }
   ],
-  "notes": "Verdict fail on three majors; status_confirmed draft (the gates themselves give verified-partial as claimed, but the claim cannot stand with majors open). All four round 1 majors are fixed at the root and pinned: the four declared probes (INV-9, INV-18, INV-13, INV-19) each fail their cited test, and I re-applied the round 1 key-layout separator mutant and the margin integer check myself (both now killed), plus 13 more own mutations on the tenant layout, clear and the SVG bounds (all killed). The new RootCache/forTenant API holds on memory and on a real redis-server 7.0.15 (tenant clear is scoped, clearAll is root-only, glob characters in versions are safe). The '%u' lone-surrogate encoding is injective and disjoint from encodeURIComponent output as written, but no test pins either property (major 2). The colour regex anchor drop survives the INV-13 test with a real script injection (major 1). The epoch guard added for the round 1 race is global, so one tenant's invalidates defeat caching and single-flight for every other tenant (major 3). The bus freeze protects plain objects but not Date/Map/Set (minor). 47 distinct mutations run: 35 killed by the cited test, 3 equivalent or invalid (removing the payload freeze when the event freeze already covers it, a net-zero seq mutant, a mistyped first try at the raw-encode mutant, redone and killed), 9 surviving the whole suite (3 '%u' encoding variants, 2 epoch-in-clear/clearAll, 1 symbol-size relation, 2 colour-regex variants, 1 shallow freeze). Tooling, not counted: zod, ioredis and qrcode are pinned but not root devDependencies, so tsc, vitest and eslint ran in a scratch copy with those exact versions installed in a temp prefix outside the repository. Scope: the fixer wrote only modules/core-ids-utils and its report (other paths in git status belong to concurrent units). I wrote only this verdict and the gitignored .verify receipt; scratch folders /tmp/fv-core-ids-utils-* deleted; no redis-server left running."
+  "notes": "Verdict pass; status_confirmed verified-partial, as claimed (the strict verify receipt is verified-partial only because module-verify-runtime checks are not installed). All three round 2 majors are fixed at the root and pinned: every declared probe (INV-9, 13, 18, 19, 20, 21) fails its cited test, and I re-applied the round 2 mutants myself (colour ^ and $ dropped, keyword class widened, '%u' prefix dropped or replaced, padStart dropped, global retirement on invalidate or clear): all killed. All four round 2 minors are fixed. The new single-flight code holds under attack: retired loads are served but never cached or joined; a load that rejects after retirement leaves no record and its joined callers get the rejection; an invalidate during a loader's internal retry keeps the retry's value out; the map holds only running loads (retired ones are removed at retire time, settled ones in finally). Deviations checked and accepted: record-based retirement is semantically the per-key/per-namespace generation asked for, without unbounded counters; '%h' instead of 'h' is necessary (encodeURIComponent can emit 'h'+hex); Date/Map/Set mutability is documented in AGENT.md; the new security lessons 18-21 each carry a probe that kills its test; AGENT.md also documents that another process's running load is not retired (prefer version). Mutation tally: 45 run, 39 killed, 6 survived the whole suite: 2 equivalent ('%u' -> '%h'; removing the payload freeze when the event deep-freeze already covers it), 1 unreachable for string keys (invalidate with an unencodable key retiring every namespace), and 3 behind the minors above (two single-flight orderings, padStart(2)). Not a finding but worth knowing: a loader that never settles is joined forever (no load timeout; pre-existing). Remaining risk weighed for this final round: no cross-tenant read or poisoning, no SVG/attribute injection, no stale value after invalidate in the shipped code, no vacuous security test, so the open items are minor. Tooling: zod, ioredis and qrcode are pinned but not root devDependencies, so tsc, vitest and eslint ran in a scratch copy with those exact versions in a temp prefix outside the repository. I wrote only this verdict and the gitignored .verify receipt; scratch folders deleted; no redis-server left running."
 }

@@ -1,0 +1,278 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-observability",
+  "title": "Structured logging and secret redaction",
+  "summary": "JSON-line logger that redacts at the emit boundary by key, shape and learned secret value; request-aware, with a SIGTERM drain.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1"
+  ],
+  "provides": [
+    "log.structured",
+    "log.redaction"
+  ],
+  "env": [
+    {
+      "name": "LOG_LEVEL",
+      "required": false,
+      "secret": false,
+      "dev_default": "debug",
+      "doc": "debug, info, warn or error (default info). Read by logLevelFromEnv(env) from the record the app passes; this module never reads the environment itself."
+    }
+  ],
+  "exports": {
+    ".": "src/index.ts",
+    "./server": "src/server.ts",
+    "./next": "src/next.ts"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-core-observability-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every record is redacted at the emit boundary: secrets in the message, fields, nested objects and Error causes never reach a sink, whatever the call site passed.",
+      "test": "test/logger.test.ts::[INV-core-observability-1] secrets in the message, fields, nested objects and Error causes never reach the sink",
+      "probe": {
+        "file": "src/logger.ts",
+        "find": "const { value, redactions } = s.redactor.counted(payload);",
+        "replace": "const { value, redactions } = { value: payload as unknown as JsonValue, redactions: 0 };"
+      }
+    },
+    {
+      "id": "INV-core-observability-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A remembered secret is replaced by value wherever it appears (text, nested values, keys, its URL-encoded form), whatever its shape.",
+      "test": "test/learned.test.ts::[INV-core-observability-2] a remembered value of no known shape is replaced in text, in nested values, in keys and in its URL-encoded form",
+      "probe": {
+        "file": "src/text.ts",
+        "find": "let out = opts.learned ? replaceKnown(input, count) : input;",
+        "replace": "let out = input;"
+      }
+    },
+    {
+      "id": "INV-core-observability-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Redaction is idempotent: a second pass over redacted output changes nothing and counts nothing, across detectors and the learned registry.",
+      "test": "test/redact.test.ts::[INV-core-observability-3] is idempotent across detectors and across passes: a second pass changes nothing and counts nothing",
+      "probe": {
+        "file": "src/text.ts",
+        "find": "if (secret.length === 0 || secret.startsWith(PLACEHOLDER_PREFIX)) return match;",
+        "replace": "if (secret.length === 0) return match;"
+      }
+    },
+    {
+      "id": "INV-core-observability-4",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A value under a credential field name (word-based: api_key, accessToken, password, session_id) is replaced whole, and so is everything beneath it; ordinary *_key data fields are not.",
+      "test": "test/walk.test.ts::[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable",
+      "probe": {
+        "file": "src/walk.ts",
+        "find": "forced || st.o.isSensitiveKey(rawKey)",
+        "replace": "forced"
+      }
+    },
+    {
+      "id": "INV-core-observability-5",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The walker follows Error.cause chains (not enumerable), AggregateError members, Map entries and Set members, and survives cycles without throwing.",
+      "test": "test/walk.test.ts::[INV-core-observability-5] an Error's message, stack, own properties and its whole cause chain are walked, AggregateError members too",
+      "probe": {
+        "file": "src/walk.ts",
+        "find": "if (e.cause !== undefined) out[\"cause\"] = e.cause instanceof Error || st.o.errors === \"full\" ? e.cause : typeof e.cause;",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-observability-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The learned-secret registry refuses values shorter than 8 characters (they would redact common words) and is bounded in count and length.",
+      "test": "test/learned.test.ts::[INV-core-observability-6] short values are refused (they would redact common words), and the registry is bounded"
+    },
+    {
+      "id": "INV-core-observability-7",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every detector runs in linear time on adversarial input (no competing quantifiers), so a hostile log line cannot stall the process.",
+      "test": "test/redos.test.ts::[INV-core-observability-7] every detector runs in linear time on adversarial input",
+      "probe": {
+        "file": "src/detectors.ts",
+        "find": "[\"']?[ \\t]{0,8}[:=][ \\t]{0,8}[\"']?)(${LABELLED_VALUE})",
+        "replace": "\\s*[\"']?\\s*[:=]\\s*[\"']?)(${LABELLED_VALUE})"
+      }
+    },
+    {
+      "id": "INV-core-observability-8",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Long strings are redacted before they are cut, so a secret straddling the cut never leaves an unrecognisable half behind.",
+      "test": "test/walk.test.ts::[INV-core-observability-8] a long string is redacted before it is cut, so a secret straddling the cut never leaves a recognisable half",
+      "probe": {
+        "file": "src/walk.ts",
+        "find": "const out = redactStringInto(s, st.o, st.count);",
+        "replace": "const out = redactStringInto(s.slice(0, st.o.maxStringLength), st.o, st.count);"
+      }
+    },
+    {
+      "id": "INV-core-observability-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Caller fields live under `fields`: they can never overwrite ts, level, service, msg or the request id of a line.",
+      "test": "test/logger.test.ts::[INV-core-observability-9] caller fields can never overwrite ts, level, service, msg or the request id: they live under fields",
+      "probe": {
+        "file": "src/logger.ts",
+        "find": "if (fields && Object.keys(fields).length > 0) payload[\"fields\"] = fields;",
+        "replace": "if (fields) Object.assign(payload, fields);"
+      }
+    },
+    {
+      "id": "INV-core-observability-10",
+      "class": "defect",
+      "severity": "security",
+      "rule": "An arbitrary error is logged by name, code and reference (and its cause chain), never by its message, by default and in the fatal process handlers.",
+      "test": "test/logger.test.ts::[INV-core-observability-10] an arbitrary upstream error is logged by name, code and reference, never by its message",
+      "probe": {
+        "file": "src/logger.ts",
+        "find": "const summaryRedactor = createRedactor({ errors: \"summary\" });",
+        "replace": "const summaryRedactor = createRedactor({ errors: \"full\" });"
+      }
+    },
+    {
+      "id": "INV-core-observability-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Logging never throws into the caller: a throwing sink, clock or context provider is contained.",
+      "test": "test/logger.test.ts::[INV-core-observability-11] logging never throws into the caller: a throwing sink, clock or context provider is contained"
+    },
+    {
+      "id": "INV-core-observability-12",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A redactor that throws never lets the raw value through: the line carries only [unloggable] and redactionFailed.",
+      "test": "test/logger.test.ts::[INV-core-observability-12] a redactor that throws never lets the raw value through: the line says only that it was unloggable",
+      "probe": {
+        "file": "src/logger.ts",
+        "find": "record = { ...base, msg: \"[unloggable]\", redactions: 1, redactionFailed: true };",
+        "replace": "record = { ...base, msg: String(msg), redactions: 1, redactionFailed: true };"
+      }
+    },
+    {
+      "id": "INV-core-observability-13",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A request line carries method, route template (or bare path), status and duration, never the query string, fragment, headers or body.",
+      "test": "test/logger.test.ts::[INV-core-observability-13] a request line carries method, route, status and duration, never a query string or fragment",
+      "probe": {
+        "file": "src/http.ts",
+        "find": "if (cut >= 0) p = p.slice(0, cut);",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-observability-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "SIGTERM stops accepting connections, lets in-flight requests finish (idle keep-alive sockets are swept so they cannot hold the drain), runs shutdown hooks and exits 0; past the drain budget it exits 1.",
+      "test": "test/server.test.ts::[INV-core-observability-14] SIGTERM during an in-flight request: the request completes, new connections are refused, the process exits 0",
+      "probe": {
+        "file": "src/server.ts",
+        "find": "const sweep = setInterval(idle, IDLE_SWEEP_MS);",
+        "replace": "const sweep = setInterval(() => undefined, IDLE_SWEEP_MS);"
+      }
+    },
+    {
+      "id": "INV-core-observability-15",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Bearer, Basic/Key schemes, credential query parameters, URL passwords and labelled credentials lose their value and keep their label; prose after Basic or Key is left alone.",
+      "test": "test/redact.test.ts::[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label",
+      "probe": {
+        "file": "src/detectors.ts",
+        "find": "{ name: \"bearer\", pattern: /(\\bBearer\\s{1,8})([A-Za-z0-9._~+/=:-]{8,})/gi, keepsLabel: true },",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-observability-16",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Shape matching alone misses unknown shapes: load every secret into the learned registry at boot (rememberSecretsFromEnv, rememberSecret for vault reads).",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-observability-17",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Identifiers with a run of 20+ letters and digits are redacted as high-entropy when logged in fields; carry ids in the request context or use dashed UUIDs.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-observability-18",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Edge runtimes have no process stdout: a logger there needs an explicit sink, and the server entry (AsyncLocalStorage context, process handlers) is Node only.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "log.structured",
+      "log.redaction"
+    ],
+    "keywords": [
+      "log",
+      "logger",
+      "structured logging",
+      "json logs",
+      "LOG_LEVEL",
+      "redact",
+      "redaction",
+      "secret scrubbing",
+      "credential leak",
+      "request id in logs",
+      "SIGTERM",
+      "graceful shutdown",
+      "drain",
+      "uncaughtException",
+      "diagnostics report"
+    ],
+    "when_to_use": "Any server app: one JSON line per event with service, level, ts and request id, secrets scrubbed at the emit boundary, and a graceful SIGTERM drain.",
+    "not_for": [
+      "distributed tracing and spans (ops-observability)",
+      "error responses and request ids themselves (core-errors)",
+      "audit trails of who changed what (sec-audit-log)",
+      "client-side analytics"
+    ],
+    "suggests": [
+      "core-errors",
+      "ops-observability",
+      "sec-audit-log"
+    ]
+  }
+}

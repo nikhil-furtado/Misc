@@ -1,8 +1,10 @@
 // Pure behaviour: the child environment, error lines, ids, the URL shape and how a leg is recorded. No cluster needed.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EXIT, SandboxError, checkId, childEnv, commandExit, describeError, legStatus, namesADatabase, unavailable, urlFor } from "../lib.mjs";
+import { EXIT, SandboxError, checkId, childEnv, commandExit, describeError, legStatus, namesADatabase, reachesADatabase, unavailable, urlFor } from "../lib.mjs";
 
+/** The variables with-pg itself sets to the sandbox URL. */
+const URL_KEYS = ["FOUNDRY_PG_URL", "DATABASE_URL"];
 const SANDBOX = { dir: "/tmp/foundry-pg/unit-abc123", port: 41234, url: urlFor("/tmp/foundry-pg/unit-abc123", 41234) };
 
 test("[INV-pg-sandbox-1] the child environment drops every outer variable that names a database and points the rest at the sandbox", () => {
@@ -13,8 +15,20 @@ test("[INV-pg-sandbox-1] the child environment drops every outer variable that n
     HOME: "/root",
     APP_URL: "http://localhost:3000",
     DATABASE_POOL_SIZE: "5",
+    CACHE_URL: "redis://localhost:6379/0",
+    NOTE: "host=docs only",
+    WIKI_LINK: "see https://docs.invalid/postgres://not-a-prefix",
     DATABASE_URL: elsewhere,
     database_url: elsewhere,
+    DATABASE_PUBLIC_URL: elsewhere,
+    DATABASE_PRIVATE_URL: elsewhere,
+    DATABASE_URI: elsewhere,
+    SQLALCHEMY_DATABASE_URI: elsewhere,
+    MY_CONN: `postgresql://app@${["db", "invalid"].join(".")}:5432/main`,
+    DB_CONNECTION_STRING: `  POSTGRES://app@${remote}/main  `,
+    NEON_URL: `postgres://app@${remote}/main?sslmode=require`,
+    LEGACY_DSN: `host=${remote} port=5432 dbname=main user=app`,
+    OTHER_DSN: `hostaddr=192.0.2.10 dbname=main`,
     ORDERS_DATABASE_URL: elsewhere,
     DATABASE_URL_UNPOOLED: elsewhere,
     POSTGRES_URL: elsewhere,
@@ -53,6 +67,15 @@ test("[INV-pg-sandbox-1] the child environment drops every outer variable that n
   assert.equal(env.PATH, "/usr/bin");
   assert.equal(env.APP_URL, "http://localhost:3000", "unrelated variables are kept");
   assert.equal(env.DATABASE_POOL_SIZE, "5");
+  for (const key of ["DATABASE_PUBLIC_URL", "DATABASE_PRIVATE_URL", "DATABASE_URI", "SQLALCHEMY_DATABASE_URI", "MY_CONN", "DB_CONNECTION_STRING", "NEON_URL", "LEGACY_DSN", "OTHER_DSN"]) {
+    assert.equal(env[key], undefined, `${key} is dropped`);
+  }
+  assert.equal(env.CACHE_URL, "redis://localhost:6379/0", "a value that is not a Postgres URL or conninfo is kept");
+  assert.equal(env.NOTE, "host=docs only", "host= alone is not a conninfo");
+  assert.equal(env.WIKI_LINK, outer.WIKI_LINK, "postgres:// only counts at the start of the value");
+  const reaching = Object.entries(env).filter(([key, value]) => !URL_KEYS.includes(key) && reachesADatabase(value));
+  assert.deepEqual(reaching, [], "no value but the sandbox's own reaches a database");
+  assert.ok(!JSON.stringify(env).includes("db.invalid"), "no outer database host survives");
   assert.ok(!JSON.stringify(env).includes(remote), "no outer host survives anywhere in the environment");
   assert.equal(outer.PGSERVICE, "production", "the outer object is not modified");
 });
@@ -81,11 +104,23 @@ test("an error prints its code and cause on one line and a Fix: line, and nothin
 });
 
 test("namesADatabase matches the database variables and nothing near them", () => {
-  for (const key of ["PGHOST", "DATABASE_URL", "Database_Url", "X_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_PASSWORD", "DIRECT_URL", "DB_DIRECT_URL", "DB_URL", "db_url", "APP_DB_URL", "POSTGRESQL_URL", "postgresql_password"]) {
+  for (const key of ["PGHOST", "DATABASE_URL", "Database_Url", "X_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_PASSWORD", "DIRECT_URL", "DB_DIRECT_URL", "DB_URL", "db_url", "APP_DB_URL", "POSTGRESQL_URL", "postgresql_password", "DATABASE_PUBLIC_URL", "DATABASE_PRIVATE_URL", "database_replica_url", "DATABASE_URI", "SQLALCHEMY_DATABASE_URI"]) {
     assert.equal(namesADatabase(key), true, key);
   }
   for (const key of ["PATH", "APP_URL", "DATABASE_POOL_SIZE", "MY_DATABASE", "POSTGRESQL", "INDIRECT_URLS", "pghost", "DB_URLS", "MONGODB_URL", "HUB_URL"]) {
     assert.equal(namesADatabase(key), false, key);
+  }
+});
+
+test("reachesADatabase judges the value: a Postgres URL or a libpq conninfo, in any case and with spaces around it", () => {
+  const host = ["db", "invalid"].join(".");
+  for (const value of [`postgresql://app@${host}/main`, `postgres://${host}`, `  PostgreSQL://app@${host}/main\n`, `host=${host} dbname=main`,
+    `hostaddr=192.0.2.1 port=5432`, `user=app host = ${host} port = 5432`, `HOST=${host} DBNAME=main`]) {
+    assert.equal(reachesADatabase(value), true, value);
+  }
+  for (const value of [undefined, "", "5", "redis://localhost:6379", "mysql://app@localhost/main", `host=${host}`, "dbname=main port=5432",
+    "ghost=x dbname=y", `http://${host}/postgres://x`, "postgres:/missing-slash"]) {
+    assert.equal(reachesADatabase(value), false, String(value));
   }
 });
 

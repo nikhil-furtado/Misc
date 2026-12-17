@@ -4,9 +4,11 @@
 // it covers everything a check reads: the FULL tree of the subject and of its closure (PROVENANCE.md, excluded files
 // and dependency directories included, not only the copy set), every input outside the subject that a check reads
 // (design-lint, CATALOG.md, the plan, the backlog, recipes, clusters, pins evidence, package files, the survey heads,
-// every manifest) and the toolchain (Node, TypeScript, the gate code, the CLI, schema, scanners, gates-runtime).
+// every manifest, the brand denylist C13 applies) and the toolchain (Node, TypeScript, the gate code, the CLI, schema,
+// scanners, gates-runtime).
 import { join } from "node:path";
-import { readFileSync, readdirSync, readlinkSync } from "node:fs";
+import { readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { closure, copySet, isDir, isFile, readJsonIf, run, walk, writeJsonAtomic } from "../cli/src/index.mjs";
 import { fileHash, sha256 } from "../cli/src/fsx.mjs";
 import { GATES_DIR, moduleClosure, planClosure, surveyRepos } from "./lib/context.mjs";
@@ -70,6 +72,7 @@ const SYNTH = ["docs", "synthesis"];
 const INPUT_FILES = [["BUILD-PLAN.json"], ["CATALOG.md"], ["pins.json"], ["package.json"], ["package-lock.json"], ["node_modules", ".package-lock.json"], ["bin", "foundry.mjs"],
   [...SYNTH, "BACKLOG.json"], [...SYNTH, "ENV-OWNERS.json"], ["docs", "build", "reports", "foundry-schemas.pins-resolution.json"]];
 const INPUT_DIRS = [["modules", "design-lint"], ["recipes"], [...SYNTH, "clusters"]];
+const SURVEY = ["docs", "portfolio"]; // from segments, so this file never spells the survey path
 const fileOrAbsent = (path) => (isFile(path) ? fileHash(path) : "absent");
 
 /** The survey repositories as far as C24 can see them: present or not, and their checked-out commit. */
@@ -83,14 +86,49 @@ function surveyHeads(ctx) {
   return sha256(JSON.stringify({ root: ctx.surveyRoot, heads }));
 }
 
-/** Hashes of every input outside the subject that a check reads; computed once per run. */
+/** A denylist as C13 hands it to the scanners (a path, an object, false, null or none), reduced to a hash. */
+function denylistHash(d) {
+  if (typeof d === "string") return `file:${fileOrAbsent(d)}`;
+  if (d && typeof d === "object") return `terms:${sha256(JSON.stringify(d))}`;
+  return String(d);
+}
+
+/**
+ * The brand denylist C13 (and the brand scan) applies. With none passed, the scanners rebuild it at verify time from
+ * the survey index and FOUNDRY_DENYLIST_EXTRA (merged with the generated file): the key hashes exactly the list
+ * resolveDenylist(undefined) returns, so surveying one more repository re-verifies every module under --changed.
+ * Computed once per run; without that export the survey directory and the extra file are hashed instead.
+ */
+export async function prepareDenylistInput(ctx) {
+  if (ctx.denylistKey !== undefined) return ctx.denylistKey;
+  const given = ctx.opts?.denylist;
+  let value;
+  if (given !== undefined) value = `given:${denylistHash(given)}`;
+  else {
+    const scanners = join(ctx.home, "tools", "scanners");
+    const entry = join(scanners, "build-denylist.mjs");
+    if (!isFile(entry)) value = "scanners-absent";
+    else {
+      const mod = await import(pathToFileURL(entry).href);
+      if (typeof mod.resolveDenylist === "function") value = `resolved:${denylistHash(mod.resolveDenylist(undefined))}`;
+      else {
+        const extra = process.env.FOUNDRY_DENYLIST_EXTRA;
+        value = `survey:${fullTreeHash(join(realpathSync(scanners), "..", "..", ...SURVEY))}:${extra ? fileOrAbsent(extra) : "none"}`;
+      }
+    }
+  }
+  ctx.denylistKey = sha256(value);
+  return ctx.denylistKey;
+}
+/** Hashes of every input outside the subject that a check reads; computed once per run (after prepareDenylistInput). */
 export function externalInputs(ctx) {
+  if (ctx.denylistKey === undefined) throw new Error("the denylist input was not prepared");
   if (ctx.keyInputs) return ctx.keyInputs;
   const modules = join(ctx.home, "modules");
   const manifests = isDir(modules) ? readdirSync(modules).sort().map((n) => [n, fileOrAbsent(join(modules, n, "module.json"))]) : [];
   ctx.keyInputs = sha256(JSON.stringify({
     files: INPUT_FILES.map((f) => [f.join("/"), fileOrAbsent(join(ctx.home, ...f))]), dirs: INPUT_DIRS.map((d) => [d.join("/"), fullTreeHash(join(ctx.home, ...d))]),
-    manifests, survey: surveyHeads(ctx),
+    manifests, survey: surveyHeads(ctx), denylist: ctx.denylistKey,
   }));
   return ctx.keyInputs;
 }

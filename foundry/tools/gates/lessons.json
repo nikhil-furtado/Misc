@@ -440,6 +440,18 @@
         "find": "[\"gates-runtime\", \"scanners\", \"schema\",",
         "replace": "[\"gates-runtime\", \"schema\","
       }
+    },
+    {
+      "id": "INV-module-verify-46",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The verify key covers the brand denylist C13 applies: the list resolveDenylist(undefined) rebuilds from the survey index and FOUNDRY_DENYLIST_EXTRA when no denylist is passed (or the given one), hashed once per run, so surveying one more repository defeats --changed (extends INV-28).",
+      "test": "test/engine.test.mjs::[INV-module-verify-46] --changed re-runs when the brand denylist C13 applies changes: a newly surveyed repository or FOUNDRY_DENYLIST_EXTRA",
+      "probe": {
+        "file": "receipt.mjs",
+        "find": " denylist: ctx.denylistKey,",
+        "replace": ""
+      }
     }
   ]
 }

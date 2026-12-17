@@ -141,6 +141,44 @@ test("[INV-module-verify-45] --changed re-runs when tools/scanners changes or a 
   } finally { cleanup(); }
 });
 
+test("[INV-module-verify-46] --changed re-runs when the brand denylist C13 applies changes: a newly surveyed repository or FOUNDRY_DENYLIST_EXTRA", () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  const scratch = mkdtempSync(join(tmpdir(), "mv-deny-"));
+  try {
+    // The scanners build the denylist from the survey index next to them, once per process: copy them into the temp
+    // home (a real directory, never a link to the shared copy) and run each verify in its own process, as the CLI does.
+    rmSync(join(home, "tools", "scanners"));
+    cpSync(realpathSync(join(FOUNDRY, "tools", "scanners")), join(home, "tools", "scanners"), { recursive: true, dereference: true });
+    assert.equal(lstatSync(join(home, "tools", "scanners")).isSymbolicLink(), false);
+    const names = [["van", "torel"].join(""), ["quell", "mor"].join("")];
+    goodModule(home, "test-fxgood", { files: { "src/notes.ts": `// Reads ${names[0]} and ${names[1]} feeds.\nexport const NOTE = 1;\n` } });
+    const survey = join(home, "docs", "portfolio");
+    write(survey, { [`_index/${["secrets", "report"].join("-")}.md`]: "# Report\n\nNothing to report.\n", "_index/repos.md": "| Repo | Notes |\n|---|---|\n", "qx-first/notes.md": "# Notes\n" });
+    write(scratch, { "run.mjs": `const { verifyTargets } = await import(${JSON.stringify(join(GATES, "verify.mjs"))});\nconst r = await verifyTargets(process.argv[2], ["test-fxgood"], { strict: true, changed: process.argv[3] === "changed" });\nconst t = r.targets[0];\nprocess.stdout.write(JSON.stringify({ ok: r.ok, skipped: t.skipped ?? null, c13: (t.checks.find((c) => c.id === "C13") ?? {}).findings?.map((f) => f.rule) ?? null }));\n`, "extra.txt": `client: ${names[1]}\n` });
+    const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "NODE_TEST_CONTEXT" && k !== "FOUNDRY_DENYLIST_EXTRA"));
+    const verify = (mode, extra = {}) => {
+      const r = spawnSync(process.execPath, [join(scratch, "run.mjs"), home, mode], { encoding: "utf8", cwd: scratch, env: { ...base, ...extra }, timeout: 120_000 });
+      assert.equal(r.status, 0, r.stderr);
+      return JSON.parse(r.stdout);
+    };
+    const full = verify("full");
+    assert.equal(full.ok, true, JSON.stringify(full));
+    assert.deepEqual(full.c13, []);
+    assert.equal(verify("changed").skipped, "unchanged");
+    write(survey, { [`${names[0]}/notes.md`]: "# Notes\n" });
+    const after = verify("changed");
+    assert.equal(after.skipped, null, "a newly surveyed repository re-verifies under --changed");
+    assert.equal(after.ok, false);
+    assert.ok(after.c13.includes("brand.repo-name"), JSON.stringify(after.c13));
+    rmSync(join(survey, names[0]), { recursive: true });
+    assert.equal(verify("changed").ok, true);
+    assert.equal(verify("changed").skipped, "unchanged");
+    const withExtra = verify("changed", { FOUNDRY_DENYLIST_EXTRA: join(scratch, "extra.txt") });
+    assert.equal(withExtra.skipped, null, "a name added through FOUNDRY_DENYLIST_EXTRA re-verifies under --changed");
+    assert.ok(withExtra.c13.includes("brand.client-name"), JSON.stringify(withExtra.c13));
+  } finally { cleanup(); rmSync(scratch, { recursive: true, force: true }); }
+});
+
 test("[INV-module-verify-5] a check that scanned less than it must is a vacuous failure, not a pass", async () => {
   const { home, cleanup } = makeHome({ runtime: true });
   try {

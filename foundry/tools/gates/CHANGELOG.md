@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- The verify key covers the brand denylist C13 applies: with no denylist passed, the list the scanners' `resolveDenylist(undefined)` rebuilds from the survey index and `FOUNDRY_DENYLIST_EXTRA` is hashed once per run (a given denylist is hashed as given), so surveying one more repository re-verifies every subject under `--changed` (INV-46).
+- C06 sees the process module imported or required: `import { env } from "node:process"`, namespace and default imports, `require("process").env`, `const { env } = require("node:process")`, `const p = require("node:process")`, `(await import("node:process")).env`, `(process as T).env`, `(process).env` and a nested pattern under the env key (`const { env: { NAME = "x" } } = process`).
+
 ## 0.1.2
 
 - Fail closed (verifier round 2): only a rerun whose status is exactly `pass` becomes `pass-on-rerun`; a rerun that did not run keeps the first failure. A check id defined in both check directories (or a runtime id among the static checks) is that check's error and never replaces the static check.

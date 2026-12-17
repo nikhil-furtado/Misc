@@ -102,10 +102,8 @@ function postgresMajor(bindir) {
 /** @param {string} name */
 function idOf(name) {
   const out = spawnSync("id", [name], { encoding: "utf8" });
-  if (out.status !== 0) return null;
-  const uid = /uid=(\d+)/.exec(out.stdout)?.[1];
-  const gid = /gid=(\d+)/.exec(out.stdout)?.[1];
-  return uid && gid ? { uid: Number(uid), gid: Number(gid) } : null;
+  const ids = out.status === 0 ? /uid=(\d+)\S* gid=(\d+)/.exec(out.stdout) : null;
+  return ids ? { uid: Number(ids[1]), gid: Number(ids[2]) } : null;
 }
 
 /**
@@ -148,12 +146,12 @@ export function rootProblem(stat, uid) {
   return null;
 }
 
-/** The sandbox root: created if missing, refused when rootProblem names a problem. */
-export function sandboxRoot() {
-  mkdirSync(SANDBOX_ROOT, { recursive: true, mode: 0o755 });
-  const problem = rootProblem(lstatSync(SANDBOX_ROOT), process.getuid?.() ?? 0);
-  if (problem) throw unavailable(`${SANDBOX_ROOT} ${problem}`, `chmod 755 ${SANDBOX_ROOT} if it is a directory owned by this user or root, otherwise remove it; then rerun`);
-  return SANDBOX_ROOT;
+/** The sandbox root (SANDBOX_ROOT unless a test names another): created if missing, refused when rootProblem names a problem. */
+export function sandboxRoot(root = SANDBOX_ROOT) {
+  mkdirSync(root, { recursive: true, mode: 0o755 });
+  const problem = rootProblem(lstatSync(root), process.getuid?.() ?? 0);
+  if (problem) throw unavailable(`${root} ${problem}`, `chmod 755 ${root} if it is a directory owned by this user or root, otherwise remove it; then rerun`);
+  return root;
 }
 
 /** A free TCP port on the loopback: the socket file is named after it, so two runs never share a port. */
@@ -349,23 +347,34 @@ export function staleDirs() {
 }
 
 /**
- * Does an outer variable name a database a client could reach? libpq's PG*, DATABASE_URL and every *_DATABASE_URL or
- * DATABASE_URL_* (the variable apps and the Python modules read), the hosting aliases POSTGRES_* and POSTGRESQL_*
- * (POSTGRES_URL, POSTGRES_URL_NON_POOLING, POSTGRES_PRISMA_URL, POSTGRESQL_URL, ...), DB_URL / *_DB_URL and
- * DIRECT_URL / *_DIRECT_URL. Case-insensitive for everything but PG*, as the toolchain's Python test sandbox does.
- * @param {string} key
+ * Does an outer variable's name say it holds a database? PG*, DATABASE_URL/_URI, *_DATABASE_URL/_URI, DATABASE_URL_*,
+ * DATABASE_*_URL, POSTGRES_*, POSTGRESQL_*, [*_]DB_URL, [*_]DIRECT_URL; case-insensitive but for PG*. Names alone never
+ * close the class (every host invents one), so childEnv also judges the value (reachesADatabase). @param {string} key
  */
 export function namesADatabase(key) {
   if (key.startsWith("PG")) return true;
   const upper = key.toUpperCase();
   return upper === "DATABASE_URL" || upper.endsWith("_DATABASE_URL") || upper.startsWith("DATABASE_URL_")
+    || (upper.startsWith("DATABASE_") && upper.endsWith("_URL")) || upper === "DATABASE_URI" || upper.endsWith("_DATABASE_URI")
     || upper.startsWith("POSTGRES_") || upper.startsWith("POSTGRESQL_") || upper === "DB_URL" || upper.endsWith("_DB_URL")
     || upper === "DIRECT_URL" || upper.endsWith("_DIRECT_URL");
 }
 
 /**
- * The environment for a command run against the sandbox: every outer variable that names a database removed
- * (namesADatabase), so an outer DATABASE_URL, PGSERVICE or PGPASSWORD can never redirect a client to a real database;
+ * Does an outer variable's value reach a Postgres database, whatever its name? A URL whose trimmed value starts with
+ * postgres:// or postgresql:// (any case), or a libpq keyword conninfo: host= or hostaddr= together with dbname= or port=.
+ * @param {unknown} value
+ */
+export function reachesADatabase(value) {
+  if (typeof value !== "string") return false;
+  const text = value.trim().toLowerCase();
+  if (text.startsWith("postgres://") || text.startsWith("postgresql://")) return true;
+  return /(?:^|\s)(?:host|hostaddr)\s*=/.test(text) && /(?:^|\s)(?:dbname|port)\s*=/.test(text);
+}
+
+/**
+ * The environment for a command run against the sandbox: every outer variable whose name (namesADatabase) or value
+ * (reachesADatabase) points at a database removed, so no outer URL, PGSERVICE or PGPASSWORD can redirect a client;
  * FOUNDRY_PG_URL and DATABASE_URL set to the sandbox; the libpq variables set to the sandbox, so `psql ""` reaches it
  * too; FOUNDRY_REQUIRE_PG=1 unless the caller chose a value.
  * @param {NodeJS.ProcessEnv} outer
@@ -375,7 +384,7 @@ export function childEnv(outer, sandbox) {
   /** @type {NodeJS.ProcessEnv} */
   const env = {};
   for (const [key, value] of Object.entries(outer)) {
-    if (!namesADatabase(key)) env[key] = value;
+    if (!namesADatabase(key) && !reachesADatabase(value)) env[key] = value;
   }
   env[URL_ENV] = sandbox.url;
   env.DATABASE_URL = sandbox.url;

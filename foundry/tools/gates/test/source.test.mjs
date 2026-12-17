@@ -65,6 +65,16 @@ test("[INV-module-verify-10] a computed env name is a read with no name; only th
   ].join("\n");
   assert.deepEqual(envReadsOf(shapes).map((r) => `${r.name}@${r.line}${r.computed ? ":computed" : ""}`),
     ["DB_PASSWORD@1", "null@2", "null@4", "SECRET_KEY@5", "null@9", "null@10:computed", "null@11", "null@12"], "bracketed env, destructured env, Reflect.get and a split member chain are reads; argv is not");
+  const modern = [
+    'import { env } from "node:process";', "const a = env.API_KEY;", 'import * as proc from "node:process";', "const b = proc.env.NS_KEY;",
+    'const c = require("process").env.REQ_KEY;', 'const { env: e } = require("node:process");', "const d = (process as any).env.CAST_KEY;",
+    "const f = (process).env.PAREN_KEY;", 'const { env: { API_SECRET = "dev" } } = process;', 'import p from "process";', 'const g = p.env["DEF_KEY"];',
+    "const h = p.argv;", 'const r = require("node:process");', "const i = r.env.ALIAS_KEY;", 'const j = (await import("node:process")).env.DYN_KEY;',
+    "const k = other.proc.env;", 'import { argv } from "node:process";', 'const s = "require(\\"process\\").env.NOT_READ";',
+  ].join("\n");
+  assert.deepEqual(envReadsOf(modern).map((r) => `${r.name}@${r.line}`),
+    ["null@1", "NS_KEY@4", "REQ_KEY@5", "null@6", "CAST_KEY@7", "PAREN_KEY@8", "null@9", "DEF_KEY@11", "ALIAS_KEY@14", "DYN_KEY@15"],
+    "the process module imported or required (named env, namespace, default, alias), a cast or parenthesised process and a nested env pattern are reads; argv, another object's member and a string are not");
   const py = 'a = os.environ["DB_" + "PASS"]\nb = os.environ.get("DB" + "X", "d")\nc = os.getenv(name)\nd = os.getenv("D_ONE", "z")\ne = dict(os.environ)\n';
   assert.deepEqual(envReadsOf(py, "py").map((r) => `${r.name}${r.computed ? ":computed" : ""}`), ["null:computed", "null:computed", "null:computed", "D_ONE", "null"]);
 });

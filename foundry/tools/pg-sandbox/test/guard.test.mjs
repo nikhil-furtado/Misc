@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { MARKER, SANDBOX_ROOT, TOOL, isLeftOver, isSameProcess, rootProblem, sandboxRoot, startTime } from "../lib.mjs";
+import { MARKER, SANDBOX_ROOT, SandboxError, TOOL, isLeftOver, isSameProcess, rootProblem, sandboxRoot, startTime } from "../lib.mjs";
 import { STOP, cleanEnv, runNode } from "./helpers.mjs";
 
 const suffix = () => randomBytes(3).toString("hex");
@@ -96,6 +96,38 @@ test("the sandbox root must be a real directory of this user or root that no gro
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+test("sandboxRoot creates a missing root and refuses one that group or others can write, naming it, without changing it", () => {
+  const base = mkdtempSync(join(tmpdir(), "rootcheck-"));
+  try {
+    const fresh = join(base, "fresh");
+    assert.equal(sandboxRoot(fresh), fresh);
+    assert.equal(lstatSync(fresh).mode & 0o022, 0, "a created root is writable by its owner only");
+    const shared = join(base, "shared");
+    mkdirSync(shared);
+    chmodSync(shared, 0o777);
+    assert.throws(() => sandboxRoot(shared), (error) => error instanceof SandboxError && error.code === "FND-E060" && error.exit === 4
+      && error.message === `${shared} is writable by group or others (mode 777)` && error.fix.startsWith(`chmod 755 ${shared}`));
+    assert.equal(lstatSync(shared).mode & 0o7777, 0o777, "the refused root is left as it was");
+    const link = join(base, "link");
+    symlinkSync(fresh, link);
+    assert.throws(() => sandboxRoot(link), /not a directory owned/, "a link to a good directory is still refused");
+    chmodSync(shared, 0o755);
+    assert.equal(sandboxRoot(shared), shared, "the same directory at 755 is accepted");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a live pid whose start time cannot be read is kept (cannot tell), a dead one is not", () => {
+  const me = startTime(process.pid);
+  const unreadable = () => null;
+  assert.equal(isSameProcess(process.pid, me, unreadable), true, "alive, start time unreadable: keep");
+  assert.equal(isSameProcess(process.pid, 12345, unreadable), true);
+  assert.equal(isSameProcess(process.pid, me, () => me), true);
+  assert.equal(isSameProcess(process.pid, me, () => (me ?? 0) + 1), false, "a readable, different start time is a reused pid");
+  assert.equal(isSameProcess(0, me, unreadable), false, "a pid that is not alive is gone whatever the reader says");
 });
 
 test("a pid names the same process only with its start time, so a reused owner or starter pid keeps no sandbox", () => {

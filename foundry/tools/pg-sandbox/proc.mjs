@@ -51,12 +51,15 @@ export function startTime(pid) {
 
 /**
  * Is the process that was pid when started still running? With a recorded start time the pid must still carry it
- * (pids are reused); without one (a marker written before start times were recorded) liveness alone answers.
- * @param {unknown} pid @param {unknown} started
+ * (pids are reused); without one (a marker written before start times were recorded) liveness alone answers. A live
+ * pid whose start time cannot be read (hidepid, a read error) answers true: what cannot be identified is kept.
+ * @param {unknown} pid @param {unknown} started @param {(pid: unknown) => number | null} [readStart]
  */
-export function isSameProcess(pid, started) {
+export function isSameProcess(pid, started, readStart = startTime) {
   if (!isAlive(pid)) return false;
-  return typeof started !== "number" || startTime(pid) === started;
+  if (typeof started !== "number") return true;
+  const now = readStart(pid);
+  return now === null || now === started;
 }
 
 /** Is pid the live watcher of dir? Checked by its command line, because pids are reused. @param {unknown} pid @param {string} dir */

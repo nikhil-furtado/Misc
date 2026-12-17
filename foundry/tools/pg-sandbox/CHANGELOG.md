@@ -1,5 +1,16 @@
 # Changelog: pg-sandbox
 
+## 0.1.3
+
+- [security] The child environment judges each outer variable by its value as well as its name: any value that starts
+  with `postgres://` or `postgresql://` (trimmed, any case) or reads as a libpq conninfo (`host=`/`hostaddr=` with
+  `dbname=`/`port=`) is dropped whatever its name (`reachesADatabase`, INV-pg-sandbox-1). The name rule also covers
+  `DATABASE_URI`, `*_DATABASE_URI` and `DATABASE_*_URL` (`DATABASE_PUBLIC_URL`, `DATABASE_PRIVATE_URL`, ...).
+- [fix] `isSameProcess` keeps a live pid whose start time cannot be read (cannot tell, so nothing is removed).
+- [feat] `sandboxRoot(root?)` takes the root path, so its refusal of a group- or other-writable root is tested.
+- [test] A real-cluster test reads `sandbox.json` after `start.mjs --owner-pid` and checks the owner's and starter's
+  start times and the watcher's command line.
+
 ## 0.1.2
 
 - [security] New INV-pg-sandbox-11: a stale `postmaster.pid` naming another sandbox's live postmaster never makes
