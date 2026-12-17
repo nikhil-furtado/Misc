@@ -2,8 +2,9 @@
 // a data table (PAIR_RULES) reaches its minimum, by walking colours along OKLCH lightness against the WORST of several
 // backgrounds. Deterministic: no clock, no randomness.
 import { contrast, mixHex, ratioLabel } from "./contrast";
-import { clamp01, oklchToHex, toHex } from "./oklab";
-import { hexOf, hexToOklch, readColor, type ColorInput } from "./parse";
+import { clamp01, oklchToHex } from "./oklab";
+import { preferredSide, score, solveTargets, target, type Target } from "./toward";
+import { hexOf, hexToOklch, readColor, safeHex } from "./parse";
 
 /** The roles the solver fills, named after the token contract (`secondary*` is a solver extension). */
 export const ROLES = [
@@ -43,72 +44,6 @@ export const PAIR_RULES: readonly PairRule[] = Object.freeze([
 /** A hairline must be visible on the page; it is decoration, so it carries no WCAG minimum of its own. */
 const HAIRLINE = 1.2;
 
-/** The lowest contrast of `c` against every background (Infinity with none). */
-const worstOf = (c: string, bgs: readonly string[]): number => Math.min(...bgs.map((b) => contrast(c, b)));
-
-function byLightness(start: string, bgs: readonly string[], min: number, dir: -1 | 1): string | null {
-  const c = hexToOklch(start);
-  if (!c) return null;
-  let prev = c.l;
-  for (let i = 1; i <= 101; i++) {
-    const L = clamp01(c.l + dir * i * 0.01);
-    if (worstOf(oklchToHex(L, c.c, c.h), bgs) >= min) {
-      let lo = prev;
-      let hi = L;
-      for (let k = 0; k < 16; k++) {
-        const mid = (lo + hi) / 2;
-        if (worstOf(oklchToHex(mid, c.c, c.h), bgs) >= min) hi = mid;
-        else lo = mid;
-      }
-      return oklchToHex(hi, c.c, c.h);
-    }
-    if (L === 0 || L === 1) break;
-    prev = L;
-  }
-  return null;
-}
-
-function byMix(start: string, bgs: readonly string[], min: number, extreme: string): string | null {
-  const s = readColor(start);
-  const e = readColor(extreme);
-  if (!s || !e) return null;
-  const at = (t: number): string => toHex({ r: s.r + (e.r - s.r) * t, g: s.g + (e.g - s.g) * t, b: s.b + (e.b - s.b) * t });
-  if (worstOf(at(1), bgs) < min) return null;
-  let lo = 0;
-  let hi = 1;
-  for (let k = 0; k < 24; k++) {
-    const mid = (lo + hi) / 2;
-    if (worstOf(at(mid), bgs) >= min) hi = mid;
-    else lo = mid;
-  }
-  return at(hi);
-}
-
-/**
- * `color` moved until it reaches `minRatio` against the WORST of `backgrounds`, as '#RRGGBB'. With `preserveHue`
- * (default) it walks OKLCH lightness keeping hue and chroma (chroma gamut-mapped) and bisects to the smallest move;
- * with `preserveHue: false` it mixes toward black or white in sRGB (the smallest exact fix for one pair). The default
- * direction is the extreme that contrasts more with the backgrounds. Unchanged when it already passes; when nothing
- * reaches the target, the better of the extreme and the start (the caller checks). Unreadable backgrounds are ignored.
- */
-export function toward(
-  color: ColorInput,
-  backgrounds: readonly ColorInput[],
-  minRatio: number,
-  opts: { preserveHue?: boolean; direction?: -1 | 1 } = {},
-): string {
-  const bgs = backgrounds.map((b) => hexOf(b)).filter((h): h is string => h !== null);
-  const min = Number.isFinite(minRatio) ? Math.min(21, Math.max(1, minRatio)) : 21;
-  const dir = opts.direction ?? (worstOf("#000000", bgs) >= worstOf("#FFFFFF", bgs) ? -1 : 1);
-  const extreme = dir < 0 ? "#000000" : "#FFFFFF";
-  const start = hexOf(color);
-  if (start === null) return extreme;
-  if (worstOf(start, bgs) >= min) return start;
-  const found = opts.preserveHue === false ? byMix(start, bgs, min, extreme) : byLightness(start, bgs, min, dir);
-  if (found !== null) return found;
-  return worstOf(extreme, bgs) >= worstOf(start, bgs) ? extreme : start;
-}
-
 type Mode = "light" | "dark";
 
 /** One checked pair: the raw ratio decides `ok`; `label` is the floored reading. */
@@ -125,12 +60,34 @@ export interface ContrastRow {
   purpose: string;
 }
 
-/** Every rule of the table measured on a role set: the QA rows and the solver's constraints are the same list. */
+const isRole = (v: unknown): v is Role => typeof v === "string" && (ROLES as readonly string[]).includes(v);
+
+/** A pair rule as the table needs it: two known roles and a numeric minimum (NaN is kept: it fails every check). */
+const isRule = (q: unknown): q is PairRule =>
+  typeof q === "object" && q !== null && isRole((q as PairRule).fg) && isRole((q as PairRule).bg) &&
+  typeof (q as PairRule).min === "number" && typeof (q as PairRule).purpose === "string";
+
+/** The rules argument as a list: the default table when absent or not a list. */
+const rulesOf = (x: unknown): readonly unknown[] => (Array.isArray(x) ? x : PAIR_RULES);
+
+/** A role's colour in a role set: own string properties only, "" otherwise (which measures NaN and fails). */
+const roleHex = (roles: unknown, role: Role): string => {
+  if (typeof roles !== "object" || roles === null || !Object.hasOwn(roles, role)) return "";
+  const v = (roles as Record<string, unknown>)[role];
+  return typeof v === "string" ? v : "";
+};
+
+/**
+ * Every rule of the table measured on a role set: the QA rows and the solver's constraints are the same list. A role
+ * that is missing or not a colour measures NaN and fails; an entry of `rules` that is not a pair rule is skipped
+ * (solvePalette warns about it).
+ */
 export function contrastMatrix(roles: RoleSet, opts: { mode?: Mode; rules?: readonly PairRule[] } = {}): ContrastRow[] {
-  const mode = opts.mode ?? "light";
-  return (opts.rules ?? PAIR_RULES).map((r) => {
-    const fgHex = roles[r.fg] ?? "";
-    const bgHex = roles[r.bg] ?? "";
+  const o: { mode?: unknown; rules?: unknown } = typeof opts === "object" && opts !== null ? opts : {};
+  const mode: Mode = o.mode === "dark" ? "dark" : "light";
+  return rulesOf(o.rules).filter(isRule).map((r) => {
+    const fgHex = roleHex(roles, r.fg);
+    const bgHex = roleHex(roles, r.bg);
     const ratio = contrast(fgHex, bgHex);
     return { mode, fg: r.fg, bg: r.bg, fgHex, bgHex, ratio, label: ratioLabel(ratio), min: r.min, ok: ratio >= r.min, purpose: r.purpose };
   });
@@ -174,25 +131,32 @@ function solveMode(x: ModeInput): RoleSet {
   const note = (role: Role, from: string, to: string, why: string): void => {
     if (from !== to) x.notes.push(`${x.mode} ${role} ${from} -> ${to}: ${why}`);
   };
-  const need = (fg: Role, fallback?: { bgs: string[]; min: number }): { bgs: string[]; min: number } | undefined => {
-    const own = x.rules.filter((q) => q.fg === fg);
-    if (!own.length) return fallback;
-    return { bgs: own.map((q) => r[q.bg]).filter((h): h is string => h !== undefined), min: Math.max(...own.map((q) => q.min)) };
-  };
-  const solve = (fg: Role, from: string, fallback?: { bgs: string[]; min: number }): string => {
-    const n = need(fg, fallback);
-    return n && n.bgs.length ? toward(from, n.bgs, n.min) : from;
+  // A role's targets: every rule on it whose background already exists, each with its own minimum.
+  const targetsOf = (fg: Role): Target[] =>
+    x.rules.flatMap((q) => {
+      const bg = q.fg === fg ? r[q.bg] : undefined;
+      return bg === undefined ? [] : [target(bg, Number.isFinite(q.min) ? Math.min(21, Math.max(1, q.min)) : 21)];
+    });
+  const solve = (fg: Role, from: string, fallback?: Target[]): string => {
+    const own = x.rules.some((q) => q.fg === fg) ? targetsOf(fg) : (fallback ?? []);
+    return own.length ? solveTargets(from, own, [preferredSide(own), preferredSide(own) === -1 ? 1 : -1], true) : from;
   };
   const passes = (fg: Role, c: string): boolean => {
-    const n = need(fg);
-    return !n || worstOf(c, n.bgs) >= n.min;
+    const own = targetsOf(fg);
+    return !own.length || score(c, own) >= 1;
   };
 
   const inkSeed = oklchToHex(dark ? 0.95 : 0.2, Math.min(dark ? 0.012 : 0.02, b.c), b.h);
+  // Every background role (page, surfaces, inverse band; the signal and secondary are given) exists before any
+  // foreground role is solved, so a rule on any of them is a constraint of that solve, not only a check afterwards.
   const setCanvas = (c: string): void => {
     r.canvas = c;
     r["surface-1"] = mixHex(c, inkSeed, 0.05) ?? c;
     r["surface-2"] = mixHex(c, inkSeed, 0.1) ?? c;
+    const cv = hexToOklch(c) ?? { l: 0.5, c: 0, h: 0 };
+    r["surface-inverse"] = dark
+      ? oklchToHex(Math.max(0.05, cv.l * 0.6), Math.min(cv.c, 0.03), cv.h)
+      : oklchToHex(0.2, Math.min(b.c, 0.03), b.h);
   };
   const canvas0 = x.paper ?? oklchToHex(dark ? 0.18 : 0.985, Math.min(dark ? 0.015 : 0.008, b.c), b.h);
   setCanvas(canvas0);
@@ -215,13 +179,9 @@ function solveMode(x: ModeInput): RoleSet {
     if (!moved) setCanvas(canvas0);
   }
   const canvas = r.canvas ?? canvas0;
-  const cv = hexToOklch(canvas) ?? { l: 0.5, c: 0, h: 0 };
-  r["surface-inverse"] = dark
-    ? oklchToHex(Math.max(0.05, cv.l * 0.6), Math.min(cv.c, 0.03), cv.h)
-    : oklchToHex(0.2, Math.min(b.c, 0.03), b.h);
   r["ink-1"] = ink;
   r["ink-2"] = solve("ink-2", mixHex(ink, canvas, 0.4) ?? ink);
-  r["line-1"] = solve("line-1", mixHex(canvas, ink, 0.2) ?? ink, { bgs: [canvas], min: HAIRLINE });
+  r["line-1"] = solve("line-1", mixHex(canvas, ink, 0.2) ?? ink, [target(canvas, HAIRLINE)]);
   r["line-3"] = solve("line-3", mixHex(canvas, ink, 0.55) ?? ink);
   // the focus ring is the body ink, so it inherits that contrast on every surface it sits on
   r.ring = solve("ring", ink);
@@ -241,15 +201,30 @@ function solveMode(x: ModeInput): RoleSet {
 const describe = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v.slice(0, 40)) : typeof v);
 
 /**
- * A complete role set for a NEW theme from a seed, per mode. Every rule of `rules` (default PAIR_RULES) whose
- * background is a background role (canvas, surfaces, inverse band, signal, secondary) is met by construction; every
- * failure and every unusable input is a warning and makes `ok` false, never a silent pass. Never throws.
+ * A complete role set for a NEW theme from a seed, per mode. What is SOLVED: every rule of `rules` (default
+ * PAIR_RULES) whose foreground is a solved role (ink-1, ink-2, line-1, line-3, ring, on-inverse, on-signal,
+ * signal-ink, secondary-ink) and whose background is a background role (canvas, surface-1, surface-2,
+ * surface-inverse, signal, secondary): all of a role's rules are met together, each with its own minimum, searching
+ * darker and lighter along the role's lightness line, whenever a colour on that line meets them all. What is only
+ * CHECKED: rules whose foreground is a background role (the signal and secondary are kept, the page and surfaces are
+ * derived) and rules whose background is another foreground role. Every failure and every unusable input (including
+ * a translucent seed and an entry of `rules` that is not a pair rule) is a warning and makes `ok` false, never a
+ * silent pass. Never throws.
  */
 export function solvePalette(seed: PaletteSeed, opts: { rules?: readonly PairRule[] } = {}): SolvedPalette {
   const notes: string[] = [];
   const warnings: string[] = [];
   const s: Partial<Record<keyof PaletteSeed, unknown>> = typeof seed === "object" && seed !== null ? seed : {};
-  const rules = opts.rules ?? PAIR_RULES;
+  const o: { rules?: unknown } = typeof opts === "object" && opts !== null ? opts : {};
+  const given = rulesOf(o.rules);
+  const rules = given.filter(isRule);
+  given.forEach((q, i) => {
+    if (!isRule(q)) warnings.push(`rule ${i} is not a pair rule ({ fg, bg, min, purpose } with two known roles); it is not checked`);
+  });
+  for (const k of ["brand", "secondary", "paper"] as const) {
+    const a = readColor(s[k])?.a ?? 1;
+    if (a < 1) warnings.push(`${k} ${describe(s[k])} is translucent (alpha ${Number(a.toFixed(3))}); it is used as opaque`);
+  }
   let brand = hexOf(s.brand);
   if (brand === null) {
     warnings.push(`brand ${describe(s.brand)} is not a colour; a neutral grey stands in`);
@@ -300,13 +275,18 @@ const TONE_ROLES: Readonly<Record<Tone, Readonly<Record<Slot, Role>>>> = {
 };
 
 /**
- * The colours a section switches with `data-tone`: bg, fg, fg2, line, pop, poptext, ctl, focus. A renderer reads these
- * slots and never names a role, so it cannot pick a pair the matrix did not check.
+ * The colours a section switches with `data-tone`: bg, fg, fg2, line, pop, poptext, ctl, focus, each as '#RRGGBB'
+ * (safe for an inline style). A renderer reads these slots and never names a role, so it cannot pick a pair the
+ * matrix did not check. An unknown tone reads as canvas; null when a slot's role is not a #RGB or #RRGGBB colour.
  */
-export function toneVars(roles: RoleSet, tone: Tone): Record<Slot, string> {
-  const map = TONE_ROLES[tone] ?? TONE_ROLES.canvas;
+export function toneVars(roles: RoleSet, tone: Tone): Record<Slot, string> | null {
+  const map = Object.hasOwn(TONE_ROLES, tone) ? TONE_ROLES[tone] : TONE_ROLES.canvas;
   const out = {} as Record<Slot, string>;
-  for (const [slot, role] of Object.entries(map) as [Slot, Role][]) out[slot] = roles[role];
+  for (const [slot, role] of Object.entries(map) as [Slot, Role][]) {
+    const hex = safeHex(roleHex(roles, role));
+    if (hex === null) return null;
+    out[slot] = hex;
+  }
   return out;
 }
 
@@ -317,7 +297,7 @@ export function toneVars(roles: RoleSet, tone: Tone): Record<Slot, string> {
 export function toDtcg(roles: RoleSet): { color: Record<Role, { $type: "color"; $value: string }> } | null {
   const color = {} as Record<Role, { $type: "color"; $value: string }>;
   for (const role of ROLES) {
-    const hex = hexOf(roles[role]);
+    const hex = hexOf(roleHex(roles, role));
     if (hex === null) return null;
     color[role] = { $type: "color", $value: hex };
   }

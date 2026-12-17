@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { AppError, REQUEST_ID_HEADER, requestContextFromHeaders, requestIdMiddleware, type RequestContext } from "../src/index";
 import { REQUEST_ID_PATTERN, USER_AGENT_MAX, acceptRequestId, clientIp, normalizeIp } from "../src/context";
-import { currentRequestContext, getRequestId, requireRequestContext, runWithRequestContext, setActor } from "../src/server";
+import { currentRequestContext, getRequestId, requestContextMiddleware, requireRequestContext, runWithRequestContext, setActor } from "../src/server";
+import { withRequestContext, type WithRequestContextOptions } from "../src/next";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ctx = (requestId: string): RequestContext => ({ requestId, ip: null, userAgent: null, actorId: null, tenantId: null });
@@ -34,7 +36,7 @@ describe("request id", () => {
 });
 
 describe("client ip and user agent", () => {
-  it("[INV-core-errors-4] the client IP comes from X-Forwarded-For only behind trusted hops, counted from the right; a spoofed left-most entry is never chosen", () => {
+  it("[INV-core-errors-4] [INV-core-errors-14] [INV-core-errors-15] the client IP comes from X-Forwarded-For only behind trusted hops, counted from the right; a spoofed left-most entry is never chosen, in both adapters too", async () => {
     const xff = "198.51.100.66, 203.0.113.7, 10.0.0.2";
     expect(clientIp(xff, "10.0.0.1", 0)).toBe("10.0.0.1");
     expect(clientIp(xff, "10.0.0.1", 1)).toBe("10.0.0.2");
@@ -48,6 +50,21 @@ describe("client ip and user agent", () => {
     const headers = new Headers({ "x-forwarded-for": xff });
     expect(requestContextFromHeaders(headers, { remoteAddress: "10.0.0.1" }).ip).toBe("10.0.0.1");
     expect(requestContextFromHeaders(headers, { trustedProxyHops: 2, remoteAddress: "10.0.0.1" }).ip).toBe("203.0.113.7");
+    // The adapters apps wire: with no hops configured the header is ignored (the socket address, or null in a route handler).
+    const viaExpress = (opts: { trustedProxyHops?: number } | undefined, forwarded: string, socket: { remoteAddress?: string } | null = { remoteAddress: "10.0.0.1" }) => {
+      let ip: string | null | undefined = "next() not called";
+      const res = { statusCode: 200, headersSent: false, setHeader: () => undefined, end: () => undefined };
+      requestContextMiddleware(opts)({ headers: { "x-forwarded-for": forwarded }, socket }, res, () => { ip = currentRequestContext()?.ip; });
+      return ip;
+    };
+    expect([viaExpress(undefined, "198.51.100.66"), viaExpress({ trustedProxyHops: 1 }, "198.51.100.66"), viaExpress({ trustedProxyHops: 0 }, "198.51.100.66"),
+      viaExpress({ trustedProxyHops: 1 }, "198.51.100.66, 203.0.113.7"), viaExpress(undefined, "198.51.100.66", null)]).toEqual(["10.0.0.1", "198.51.100.66", "10.0.0.1", "203.0.113.7", null]);
+    const viaNext = async (opts: WithRequestContextOptions | undefined, forwarded: string): Promise<unknown> => {
+      const route = withRequestContext(() => Response.json({ ip: currentRequestContext() === undefined ? "no context" : currentRequestContext()?.ip }), opts);
+      return ((await (await route(new Request("https://app.test/", { headers: { "x-forwarded-for": forwarded } }))).json()) as { ip: unknown }).ip;
+    };
+    expect([await viaNext(undefined, "198.51.100.66"), await viaNext({ trustedProxyHops: 1 }, "198.51.100.66"), await viaNext({ trustedProxyHops: 0 }, "198.51.100.66"),
+      await viaNext({ trustedProxyHops: 1 }, "198.51.100.66, 203.0.113.7")]).toEqual([null, "198.51.100.66", null, "203.0.113.7"]);
   });
 
   it("an address is an IPv4 dotted quad or an IPv6 address, with brackets and a port stripped; anything else is null", () => {
@@ -109,9 +126,10 @@ describe("AsyncLocalStorage context (Node runtime)", () => {
   });
 });
 
-/** Every import form: static (incl. type and re-export), bare side effect, dynamic import() and require(). */
-const IMPORT_FORMS = /(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|require\(\s*["']([^"']+)["']\s*\)/g;
-const specifiers = (text: string): string[] => [...text.matchAll(IMPORT_FORMS)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? "");
+/** Every import form, as the TypeScript scanner reads them: static (incl. type and re-export), bare side effect, dynamic import() and require(). */
+const specifiers = (text: string): string[] => ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+/** Node globals that reach a builtin without an import (the edge runtime has none of them). */
+const NODE_GLOBALS = /\b(?:Buffer|getBuiltinModule|__dirname|__filename)\b/g;
 const isBuiltin = (spec: string): boolean => spec.startsWith("node:") || builtinModules.includes(spec);
 const MODULE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -124,6 +142,7 @@ function builtinsInClosure(entry: string, read: (file: string) => string = (f) =
     seen.add(file);
     const text = read(file);
     if (/new AsyncLocalStorage|async_hooks/.test(text)) builtins.push(`${file}: AsyncLocalStorage`);
+    for (const g of new Set(text.match(NODE_GLOBALS))) builtins.push(`${file}: ${g}`);
     for (const spec of specifiers(text)) {
       if (isBuiltin(spec)) builtins.push(`${file}: ${spec}`);
       else if (spec.startsWith(".")) visit(posix.join(posix.dirname(file), spec).replace(/(\.ts)?$/, ".ts"));
@@ -142,9 +161,12 @@ describe("edge safety", () => {
     // The scan itself: every import form and unprefixed builtin names are caught, and side-effect imports are followed.
     const files: Record<string, string> = {
       "a.ts": 'import "./b";\nexport * from "./c";\nconst lazy = () => import("./d");',
-      "b.ts": 'import "crypto";', "c.ts": "import {\n  readFile,\n} from 'fs/promises';", "d.ts": 'await import( "node:net" ); require("os");',
+      "b.ts": 'import "crypto";\nexport { x } from "./e";', "c.ts": "import {\n  readFile,\n} from 'fs/promises';", "d.ts": 'await import( "node:net" ); require("os");',
+      "e.ts": 'import{randomUUID}from"crypto";\nconst f = () => import(`node:fs`);\nexport const x = Buffer.from("a");',
+      "f.ts": 'const c = process.getBuiltinModule("node:crypto"); const here = [__dirname, __filename];',
     };
-    expect(builtinsInClosure("a.ts", (f) => files[f] ?? "").builtins).toEqual(["b.ts: crypto", "c.ts: fs/promises", "d.ts: node:net", "d.ts: os"]);
+    expect(builtinsInClosure("a.ts", (f) => files[f] ?? "").builtins).toEqual(["b.ts: crypto", "e.ts: Buffer", "e.ts: crypto", "e.ts: node:fs", "c.ts: fs/promises", "d.ts: node:net", "d.ts: os"]);
+    expect(builtinsInClosure("f.ts", (f) => files[f] ?? "").builtins).toEqual(["f.ts: getBuiltinModule", "f.ts: __dirname", "f.ts: __filename"]);
     expect(specifiers('import { randomUUID } from "crypto"; import type { X } from "node:http";')).toEqual(["crypto", "node:http"]);
   });
 

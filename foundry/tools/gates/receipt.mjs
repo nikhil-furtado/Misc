@@ -10,6 +10,7 @@ import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { closure, copySet, isDir, isFile, readJsonIf, run, walk, writeJsonAtomic } from "../cli/src/index.mjs";
 import { fileHash, sha256 } from "../cli/src/fsx.mjs";
 import { GATES_DIR, moduleClosure, planClosure, surveyRepos } from "./lib/context.mjs";
+import { ignoredInstall } from "./lib/install.mjs";
 
 const fileText = (path) => (isFile(path) ? readFileSync(path, "utf8") : "");
 const treeHash = (dir, files) => sha256(files.map((f) => `${f}\0${fileHash(join(dir, f))}`).join("\n"));
@@ -34,7 +35,11 @@ const codeHash = (dir) => (isDir(dir) ? treeHash(dir, walk(dir).filter((f) => !/
 // Directories recorded by presence only: their contents are installs or caches, but whether they exist matters (C13).
 const PRESENCE_ONLY = new Set(["node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"]);
 
-/** Hash of every entry of a directory (files by content, links by target, cache directories by presence); not .git or .verify. */
+/**
+ * Hash of every entry of a directory (files by content, links by target, cache directories by presence); not .git or
+ * .verify. A node_modules also records C13's git answer (ignored and untracked, lib/install.mjs), because C13's
+ * result depends on it: committing the directory or dropping its ignore rule changes the key.
+ */
 export function fullTreeHash(dir) {
   if (!isDir(dir)) return "absent";
   const out = [];
@@ -44,7 +49,7 @@ export function fullTreeHash(dir) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       const full = join(abs, e.name);
       if (e.isSymbolicLink()) out.push(`${r}\0link\0${readlinkSync(full)}`);
-      else if (e.isDirectory()) { if (PRESENCE_ONLY.has(e.name)) out.push(`${r}\0dir`); else visit(full, r); }
+      else if (e.isDirectory()) { if (PRESENCE_ONLY.has(e.name)) out.push(`${r}\0dir\0${ignoredInstall(dir, r) ? "install" : "kept"}`); else visit(full, r); }
       else if (e.isFile()) out.push(`${r}\0${fileHash(full)}`);
     }
   };

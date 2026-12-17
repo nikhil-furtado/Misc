@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  contrast, contrastMatrix, hexToOklch, oklchToHex, PAIR_RULES, ROLES, solvePalette, toDtcg, toneVars, toward,
+  contrast, contrastMatrix, hexToOklch, mixHex, oklchToHex, PAIR_RULES, ROLES, solvePalette, toDtcg, toneVars, toward,
   type PairRule, type RoleSet, type Tone,
 } from "../src/index";
 import { GOLDEN_SEEDS } from "./golden-seeds";
@@ -90,7 +90,8 @@ describe("tones", () => {
     for (const brand of ["#E8441A", "#F2A007", "#1B2A55", "#777777"])
       for (const roles of both(brand))
         for (const tone of TONES) {
-          const v = toneVars(roles, tone);
+          const v = toneVars(roles, tone)!;
+          expect(roles.ring, brand).toBe(roles["ink-1"]); // with the default rules the ring IS the body ink
           expect(v.focus, `${brand} ${tone}`).toBe(v.fg);
           expect(contrast(v.focus, v.bg)).toBeGreaterThanOrEqual(3);
           expect(contrast(v.fg, v.bg)).toBeGreaterThanOrEqual(4.5);
@@ -139,15 +140,22 @@ describe("the signal is kept", () => {
 
   it("[INV-design-color-science-13] the signal's text twin keeps the signal's hue within the documented tolerance", () => {
     const rng = mulberry32(13);
+    let saturated = 0;
     for (let i = 0; i < 150; i++) {
       const brand = seedHex(rng, 4);
       const b = hexToOklch(brand)!;
-      if (b.c < 0.06) continue;
       for (const r of both(brand)) {
         const t = hexToOklch(r["signal-ink"])!;
-        if (t.c >= 0.04) expect(hueGap(t.h, b.h), `${brand} -> ${r["signal-ink"]}`).toBeLessThanOrEqual(12);
+        // chroma: at least 90% of what sRGB can show at the twin's lightness and the signal's hue, capped by the
+        // signal's own, less one 8-bit rounding step (0.0025) that only matters for a near-grey
+        const room = hexToOklch(oklchToHex(t.l, b.c, b.h))!.c;
+        expect(t.c, `${brand} -> ${r["signal-ink"]} chroma (room ${room.toFixed(4)})`).toBeGreaterThanOrEqual(0.9 * room - 0.0025);
+        if (b.c < 0.06) continue;
+        saturated++;
+        expect(hueGap(t.h, b.h), `${brand} -> ${r["signal-ink"]}`).toBeLessThanOrEqual(12);
       }
     }
+    expect(saturated).toBeGreaterThan(100);
   });
 });
 
@@ -186,6 +194,14 @@ describe("polarity and pages", () => {
 
   it("the hairline is visible on the page", () => {
     for (const roles of both("#FAFAFA")) expect(contrast(roles["line-1"], roles.canvas)).toBeGreaterThanOrEqual(1.2);
+    // a light body ink on a light page (the only rule asks 7:1 on the dark band) leaves the first hairline mix
+    // invisible, so the 1.2:1 fallback has to move it
+    const rules: PairRule[] = [{ fg: "ink-1", bg: "surface-inverse", min: 7, purpose: "text on the band" }];
+    for (const brand of ["#E8441A", "#1B2A55", "#FAFAFA"]) {
+      const r = solvePalette({ brand, mode: "light" }, { rules }).roles.light!;
+      expect(contrast(mixHex(r.canvas, r["ink-1"], 0.2)!, r.canvas), brand).toBeLessThan(1.2);
+      expect(contrast(r["line-1"], r.canvas), brand).toBeGreaterThanOrEqual(1.2);
+    }
   });
 });
 
@@ -218,6 +234,62 @@ describe("by construction", () => {
     const tight = PAIR_RULES.map((r) => (r.fg === "ink-2" ? { ...r, min: 7 } : r));
     const r = solvePalette({ brand: "#E8441A", mode: "light" }, { rules: tight }).roles.light!;
     for (const bg of ["canvas", "surface-1", "surface-2"] as const) expect(contrast(r["ink-2"], r[bg])).toBeGreaterThanOrEqual(7);
+  });
+
+  it("rules that pull a role toward a dark AND a light background are solved together, each with its own minimum", () => {
+    // a ring around a dark signal button, a ring on the inverse band, a control edge on the secondary fill, and
+    // metadata text on the band: each needs a colour between the light surfaces and the dark fill
+    const extra: PairRule[] = [
+      { fg: "ring", bg: "signal", min: 3, purpose: "focus ring around a signal button" },
+      { fg: "ring", bg: "surface-inverse", min: 3, purpose: "focus ring on the band" },
+      { fg: "line-3", bg: "secondary", min: 3, purpose: "control edge on the secondary fill" },
+      { fg: "ink-2", bg: "surface-inverse", min: 3, purpose: "metadata on the band" },
+    ];
+    for (const added of [...extra.map((e) => [e]), extra])
+      for (const mode of ["light", "dark"] as const) {
+        const rules = [...PAIR_RULES, ...added];
+        const p = solvePalette({ brand: "#1B2A55", mode }, { rules });
+        expect(p.ok, `${mode} ${added.map((e) => e.purpose).join(", ")}: ${p.warnings.join("; ")}`).toBe(true);
+        const r = p.roles[mode]!;
+        for (const rule of rules) expect(contrast(r[rule.fg], r[rule.bg]), `${mode} ${rule.fg}/${rule.bg}`).toBeGreaterThanOrEqual(rule.min);
+      }
+    // toward itself: a mid band between a light and a dark background, from either side
+    for (const start of ["#111111", "#EEEEEE"]) {
+      const out = toward(start, ["#FFFFFF", "#1B2A55"], 3);
+      expect(Math.min(contrast(out, "#FFFFFF"), contrast(out, "#1B2A55")), start).toBeGreaterThanOrEqual(3);
+    }
+    expect(toward("#111111", ["#FFFFFF", "#1B2A55"], 3, { direction: -1 })).toBe("#000000"); // one side only: best there
+  });
+
+  it("a translucent seed is a warning and ok is false, never silently used as opaque", () => {
+    for (const seed of [{ brand: "transparent" }, { brand: "rgb(255 0 0 / 0.05)" }, { brand: "#E8441A", secondary: "#1F77B480" }, { brand: "#E8441A", paper: "rgba(250, 250, 250, 0.5)" }]) {
+      const p = solvePalette(seed);
+      expect(p.ok, JSON.stringify(seed)).toBe(false);
+      expect(p.warnings.some((w) => w.includes("translucent")), JSON.stringify(seed)).toBe(true);
+    }
+    expect(solvePalette({ brand: "#E8441AFF" }).ok).toBe(true);
+  });
+
+  it("untyped bad arguments never throw: null options, prototype keys, junk rules and role sets", () => {
+    const good = solvePalette({ brand: "#E8441A", mode: "light" }).roles.light!;
+    const bad: unknown[] = [null, undefined, 7, "x", "__proto__", "constructor", [], {}, { rules: null }, { rules: "x" }];
+    const call = (f: () => unknown): void => expect(f).not.toThrow();
+    for (const v of bad) {
+      call(() => solvePalette({ brand: "#E8441A" }, v as never));
+      call(() => contrastMatrix(v as never));
+      call(() => contrastMatrix(good, v as never));
+      call(() => toward("#777777", v as never, 4.5));
+      call(() => toward("#777777", ["#FFFFFF"], 4.5, v as never));
+      call(() => toneVars(v as never, "canvas"));
+      call(() => toneVars(good, v as never));
+      call(() => toDtcg(v as never));
+    }
+    expect(contrastMatrix(null as never).every((r) => !r.ok)).toBe(true);
+    expect(toneVars(good, "__proto__" as never)).toEqual(toneVars(good, "canvas"));
+    expect(toneVars({ ...good, "ink-1": "red;}body{x" }, "canvas")).toBeNull();
+    const junk = solvePalette({ brand: "#E8441A", mode: "light" }, { rules: [...PAIR_RULES, null, { fg: "__proto__", bg: "canvas", min: 3 }] as never });
+    expect(junk.ok).toBe(false);
+    expect(junk.warnings.filter((w) => w.includes("not a pair rule"))).toHaveLength(2);
   });
 
   it("[INV-design-color-science-2] 400 hostile seeds never throw, give only #RRGGBB roles and warn", () => {

@@ -340,11 +340,11 @@
       "id": "INV-module-verify-36",
       "class": "defect",
       "severity": "security",
-      "rule": "C13 drops copyset.dependency-dir only for a node_modules directory that git ignores and that holds no tracked file (a `foundry pins install`); an un-ignored or committed one, or any outside a git checkout, stays a finding.",
+      "rule": "C13 drops copyset.dependency-dir only for a node_modules directory that git ignores and that holds no tracked file (a `foundry pins install`; the rule is lib/install.mjs); an un-ignored or committed one, or any outside a git checkout, stays a finding.",
       "test": "test/checks.test.mjs::[INV-module-verify-36] C13 lets a git-ignored, untracked node_modules (foundry pins install) pass; an un-ignored or committed one is a finding",
       "probe": {
-        "file": "checks/C13.mjs",
-        "find": "if (git([\"check-ignore\", \"-q\", \"--\", rel]).status !== 0) return false;",
+        "file": "lib/install.mjs",
+        "find": "if (git([\"check-ignore\", \"-q\", \"--\", path]).status !== 0) return false;",
         "replace": ""
       }
     },
@@ -368,6 +368,78 @@
       "severity": "correctness",
       "rule": "A check file that does not load, exports the wrong meta, or whose applies() throws is that check's error; the run goes on with every other check and target (L0384).",
       "test": "test/failclosed.test.mjs::[INV-module-verify-39] a check file that does not load, or whose applies() throws, is that check's error; the other checks still run"
+    },
+    {
+      "id": "INV-module-verify-40",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A failure is cleared only by a rerun whose status is exactly pass (then pass-on-rerun, INV-4); a rerun that did not run (partial, skipped, not-applicable, offline, blocked) keeps the first failure, with the rerun's status noted, so a retry that could not get its service never becomes a silent pass (spec 10.4; extends INV-4 and INV-30).",
+      "test": "test/failclosed.test.mjs::[INV-module-verify-40] a failure whose rerun did not run (partial, skipped, not-applicable, offline) stays a failure, never pass-on-rerun",
+      "probe": {
+        "file": "verify.mjs",
+        "find": "if (second.status === \"pass\") return { ...base, ...second, status: \"pass-on-rerun\",",
+        "replace": "if (!FAILED.has(second.status)) return { ...base, ...second, status: \"pass-on-rerun\","
+      }
+    },
+    {
+      "id": "INV-module-verify-41",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The verify key records, for every node_modules of the subject, C13's git answer (ignored and untracked, lib/install.mjs), so --changed re-runs after a `git add -f` under it or an edited .gitignore (extends INV-27 and INV-36).",
+      "test": "test/failclosed.test.mjs::[INV-module-verify-41] --changed re-runs when C13's git answer changes: a git add -f under node_modules, or its ignore rule dropped",
+      "probe": {
+        "file": "receipt.mjs",
+        "find": "${ignoredInstall(dir, r) ? \"install\" : \"kept\"}",
+        "replace": "kept"
+      }
+    },
+    {
+      "id": "INV-module-verify-42",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A check id defined in both tools/gates/checks and tools/gates-runtime/checks, or a runtime id among the static checks, is that check's error; one directory never silently replaces the other's check (a stray runtime C12.mjs cannot switch the fail-open scan off).",
+      "test": "test/failclosed.test.mjs::[INV-module-verify-42] a check id defined in both check directories is that check's error and never replaces the static check",
+      "probe": {
+        "file": "verify.mjs",
+        "find": "if (prior) {",
+        "replace": "if (false) {"
+      }
+    },
+    {
+      "id": "INV-module-verify-43",
+      "class": "defect",
+      "severity": "security",
+      "rule": "C13 hands git a path, never a pathspec: check-ignore gets ./<rel>, ls-files runs with --literal-pathspecs, and a directory whose name starts with ':' is never an install, so pathspec magic in a directory name cannot drop a committed, un-ignored node_modules (extends INV-36).",
+      "test": "test/checks.test.mjs::[INV-module-verify-43] C13 hands git a path, never a pathspec: a directory named with pathspec magic cannot drop a committed node_modules",
+      "probe": {
+        "file": "lib/install.mjs",
+        "find": "const [path, literal] = rel.startsWith(\":\") ? [null, []] : [`./${rel}`, [\"--literal-pathspecs\"]];",
+        "replace": "const [path, literal] = [rel, []];"
+      }
+    },
+    {
+      "id": "INV-module-verify-44",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A check that declares partial makes the receipt verified-partial, never verified (spec 4.6, 10.4).",
+      "test": "test/engine.test.mjs::[INV-module-verify-44] a check that declares partial makes the receipt verified-partial, never verified",
+      "probe": {
+        "file": "verify.mjs",
+        "find": "r.status === \"partial\" || NOT_RUN.includes(r.status)",
+        "replace": "NOT_RUN.includes(r.status)"
+      }
+    },
+    {
+      "id": "INV-module-verify-45",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The verify key covers tools/scanners (C11-C13 run its code) and the checked-out commit of every survey repository (C24 reads them): changing either defeats --changed (extends INV-28 and INV-29).",
+      "test": "test/engine.test.mjs::[INV-module-verify-45] --changed re-runs when tools/scanners changes or a survey repository's checked-out commit moves",
+      "probe": {
+        "file": "receipt.mjs",
+        "find": "[\"gates-runtime\", \"scanners\", \"schema\",",
+        "replace": "[\"gates-runtime\", \"schema\","
+      }
     }
   ]
 }

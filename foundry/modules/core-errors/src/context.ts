@@ -62,7 +62,6 @@ export function requestContextFromHeaders(headers: HeaderSource, opts: FromHeade
     requestId: acceptRequestId(header(headers, REQUEST_ID_HEADER)),
     ip: clientIp(header(headers, "x-forwarded-for"), opts.remoteAddress, opts.trustedProxyHops ?? 0),
     userAgent: ua ? Array.from(ua).slice(0, USER_AGENT_MAX).join("") : null,
-    actorId: null,
-    tenantId: null,
+    actorId: null, tenantId: null,
   };
 }

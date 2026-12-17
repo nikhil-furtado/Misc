@@ -29,7 +29,9 @@ Never copied into apps (`files.exclude`).
 | L0995 | design | INV-core-errors-13 -> AGENT.md#gotchas; `setActor` test in `test/context.test.ts` |
 | L0163 | design | INV-core-errors-12 -> AGENT.md#gotchas; `RETRY_PRESETS` with explicit attempts; the eight-racers test |
 | L0164 | defect | INV-core-errors-6 |
-| L0165 | defect | INV-core-errors-5 (unknown throwables classify fatal) |
+| L0165 | defect | INV-core-errors-5 (unknown throwables classify fatal; a throwing classifier is fatal too, reason `classifier_failed`) |
+
+INV-core-errors-14 and INV-core-errors-15 (security, probes) are not ledger lessons: they pin INV-core-errors-4's fail-closed default in the two adapters (`withRequestContext`, `requestContextMiddleware`), cited by the same test, because the manifest schema allows one probe per lesson.
 
 Candidate verification items: tsc strict (C07 command in AGENT.md Verify); "each code maps to its status; AppError.message never appears in a response body" -> `test/errors.test.ts` (per-code table) and INV-1; "a route that throws returns a body with reference and the same reference appears" -> `test/smoke.test.ts` (node:http and Next legs); "nested async fns and Promise.all branches see the same context" -> INV-8; "Express and Next route example echo x-request-id and a malformed inbound id is replaced" -> `test/smoke.test.ts`; "table tests for every classification; deterministic schedule with injected random; Retry-After parsing" -> `test/classify.test.ts`, `test/retry.test.ts`; "delay is monotone non-decreasing until cap (no jitter)" -> the property test in `test/retry.test.ts`.
 

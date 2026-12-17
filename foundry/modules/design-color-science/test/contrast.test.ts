@@ -67,6 +67,12 @@ describe("ratioLabel and grade", () => {
 });
 
 describe("bestInk, blendOver, mixHex", () => {
+  it("null or junk options and candidate lists never throw", () => {
+    for (const o of [null, 7, "x"]) expect(grade(5, o as never)).toBe("AA");
+    expect(bestInk("#FFFFFF", null as never)).toBeNull();
+    expect(bestInk("#FFFFFF", "#000" as never)).toBeNull();
+  });
+
   it("bestInk measures rather than cutting at a luminance, ties go to the first candidate", () => {
     expect(bestInk("#FFFF00")).toBe("#000000");
     expect(bestInk("#1B2A55")).toBe("#FFFFFF");

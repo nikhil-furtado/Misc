@@ -78,12 +78,33 @@ describe("colour-vision deficiency (Machado 2009)", () => {
 
   it("confusablePairs finds the red/green pair a deuteranope cannot tell apart, closest first", () => {
     const palette = ["#D62728", "#2CA02C", "#1F77B4", "not a colour"];
-    const pairs = confusablePairs(palette, { minDeltaE: 15, visions: ["deutan", "protan"] });
+    const pairs = confusablePairs(palette, { minDeltaE: 15, visions: ["deutan", "protan"] })!;
     expect(pairs.length).toBeGreaterThan(0);
     expect(pairs.some((p) => p.vision === "deutan" && [p.a, p.b].sort().join() === "#2CA02C,#D62728")).toBe(true);
     for (let i = 1; i < pairs.length; i++) expect(pairs[i]!.deltaE).toBeGreaterThanOrEqual(pairs[i - 1]!.deltaE);
     expect(confusablePairs(palette, { minDeltaE: 15, visions: ["normal"] })).toEqual([]);
-    expect(confusablePairs(["#000000", "#010101"], { minDeltaE: 2 }).map((p) => p.vision)).toContain("normal");
+    expect(confusablePairs(["#000000", "#010101"], { minDeltaE: 2 })!.map((p) => p.vision)).toContain("normal");
+  });
+
+  it("confusablePairs fails closed: a threshold that is not a finite positive number, or an unknown vision, is null", () => {
+    const palette = ["#D62728", "#2CA02C"];
+    for (const minDeltaE of [Number.NaN, Infinity, -Infinity, 0, -5, "10", null, undefined])
+      expect(confusablePairs(palette, { minDeltaE } as never), String(minDeltaE)).toBeNull();
+    for (const opts of [null, undefined, 7, {}]) expect(confusablePairs(palette, opts as never)).toBeNull();
+    expect(confusablePairs(palette, { minDeltaE: 15, visions: ["deutan", "__proto__"] as never })).toBeNull();
+    expect(confusablePairs(palette, { minDeltaE: 15, visions: "deutan" as never })).toBeNull();
+    expect(confusablePairs(null as never, { minDeltaE: 15 })).toBeNull();
+    expect(confusablePairs(palette, { minDeltaE: 15, visions: [] })).toEqual([]);
+  });
+
+  it("an untyped vision, harmony or weight never throws and never reads the prototype", () => {
+    for (const k of ["__proto__", "constructor", "toString", "hasOwnProperty", "xyz"]) {
+      expect(() => simulateCvd("#E8441A", k as never)).not.toThrow();
+      expect(simulateCvd("#E8441A", k as never), k).toBeNull();
+      expect(() => harmony("#E8441A", k as never)).not.toThrow();
+      expect(harmony("#E8441A", k as never), k).toBeNull();
+    }
+    for (const w of [null, 7, "x"]) expect(deltaE2000("#000000", "#FFFFFF", w as never)).toBeCloseTo(100, 0);
   });
 });
 

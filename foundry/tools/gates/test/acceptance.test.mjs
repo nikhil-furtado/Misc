@@ -80,6 +80,21 @@ test("C14 records skipped: design-lint-absent until design-lint exists, then app
   } finally { cleanup(); }
 });
 
+test("C14 refuses a malformed lintTree result from design-lint (a broken linter never reads as a clean lint)", async () => {
+  const cases = { "return undefined;": "error", "return {};": "error", 'return { findings: "x" };': "error", "return { findings: [7] };": "error",
+    'return { findings: [{ rule: "design.raw-hex", file: "src/colours.ts", line: 1, message: "raw" }] };': "fail", "return { findings: [] };": "pass" };
+  for (const [body, status] of Object.entries(cases)) {
+    const { home, cleanup } = makeHome();
+    try {
+      goodModule(home, "test-fxpanel", { over: { layer: "design", kind: "lib" }, files: { "src/colours.ts": 'export const accent = "#ff0000";\n' } });
+      write(home, { "modules/design-lint/src/index.mjs": `export async function lintTree() { ${body} }\n` });
+      const c14 = resultOf(await run(home, ["test-fxpanel"], ["C14"]), "test-fxpanel", "C14");
+      assert.equal(c14.status, status, body);
+      if (status === "error") assert.equal(c14.reason, "design-lint lintTree returned a malformed result");
+    } finally { cleanup(); }
+  }
+});
+
 test("[INV-module-verify-8] an escape hatch needs a reason, only works for allowable rules, and a hatch that allows nothing is stale", async () => {
   const { home, cleanup } = makeHome();
   try {

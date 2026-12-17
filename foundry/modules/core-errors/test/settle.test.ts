@@ -65,6 +65,16 @@ describe("settleAttempt (queue and outbox rows)", () => {
     expect(tooLong).toMatchObject({ status: "dead", reason: "retry_after_too_long" });
   });
 
+  it("a classifier that throws settles the row dead with reason classifier_failed, never an unsettled rejection", async () => {
+    const row = { topic: "t", payload: { n: 1 }, attemptsMade: 1 };
+    const reset = (): Promise<void> => Promise.reject(Object.assign(new Error("reset"), { code: "ECONNRESET" }));
+    const s = await settleAttempt({ t: reset }, row, policy, { classify: () => { throw new Error("rule bug"); } });
+    expect(s).toEqual({ status: "dead", attempts: 2, reason: "classifier_failed", error: "Error ECONNRESET" });
+    // A hostile error whose getters throw, through the default rules: still a settlement.
+    const hostile = Object.defineProperties(new Error("x"), { code: { get: () => { throw new Error("getter"); } }, status: { get: () => { throw new Error("getter"); } } });
+    expect(await settleAttempt({ t: () => Promise.reject(hostile) }, row, policy)).toEqual({ status: "dead", attempts: 2, reason: "classifier_failed", error: "unreadable error" });
+  });
+
   it("stored error text is a name and code, never the exception message", async () => {
     const secret = ["guest", "note", "text"].join(" ");
     const s = await settleAttempt(

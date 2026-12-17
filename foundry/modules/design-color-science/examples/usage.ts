@@ -17,12 +17,12 @@ export function runExample(brandInput: unknown = "#E8441A") {
   const brand = safeHex(brandInput) ?? "#E8441A"; // never splice an unchecked string into a style
   const palette = solvePalette({ brand, mode: "both" });
   const light = palette.roles.light!;
-  const card = toneVars(light, "surface");
+  const card = toneVars(light, "surface"); // null only when a role is not a colour
   const failing = contrastMatrix(light).filter((row) => !row.ok);
-  const body = contrast(card.fg, card.bg);
-  const chart = confusablePairs([light.signal, light.secondary, "#2CA02C", "#D62728"], { minDeltaE: 10 });
+  const body = card ? contrast(card.fg, card.bg) : Number.NaN;
+  const chart = confusablePairs([light.signal, light.secondary, "#2CA02C", "#D62728"], { minDeltaE: 10 }) ?? [];
   return {
-    ok: palette.ok && failing.length === 0,
+    ok: palette.ok && failing.length === 0 && card !== null,
     warnings: palette.warnings,
     bodyOnCard: `${ratioLabel(body)}:1 ${grade(body)}`,
     labelOnSignal: bestInk(light.signal),

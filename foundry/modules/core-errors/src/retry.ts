@@ -73,6 +73,11 @@ export async function sleepMs(ms: number): Promise<void> {
   for (let left = ms; left > 0; left -= 2_147_483_647) await new Promise<void>((resolve) => setTimeout(resolve, Math.min(left, 2_147_483_647)));
 }
 
+/** A classifier that throws makes the failure fatal ("classifier_failed"): the original error is never lost or left unsettled. */
+const CLASSIFIER_FAILED: Classification = { kind: "fatal", reason: "classifier_failed" };
+function classifyOf(rt: RetryRuntime, err: unknown, nowMs: number): Classification {
+  try { return (rt.classify ?? defaultClassify)(err, nowMs); } catch { return CLASSIFIER_FAILED; }
+}
 function nextStep(policy: RetryPolicy, attempt: number, nowMs: number, rt: RetryRuntime, cls: Classification): RetryStep {
   const o = { ...(rt.random ? { random: rt.random } : {}), ...(cls.retryAfterMs === undefined ? {} : { retryAfterMs: cls.retryAfterMs }) };
   return policy.next(attempt, nowMs, o);
@@ -85,7 +90,7 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, policy: 
     try {
       return await fn(attempt);
     } catch (err) {
-      const cls = (rt.classify ?? defaultClassify)(err, now());
+      const cls = classifyOf(rt, err, now());
       if (cls.kind === "fatal" || cls.kind === "human") throw err;
       const step = nextStep(policy, attempt, now(), rt, cls);
       if (step.kind === "dead") throw err;
@@ -98,7 +103,7 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, policy: 
 export type Settlement =
   | { readonly status: "done"; readonly attempts: number }
   | { readonly status: "retry"; readonly attempts: number; readonly retryAt: number; readonly delayMs: number; readonly error: string }
-  | { readonly status: "dead"; readonly attempts: number; readonly reason: "fatal" | "human" | "exhausted" | "retry_after_too_long"; readonly error: string };
+  | { readonly status: "dead"; readonly attempts: number; readonly reason: "fatal" | "human" | "classifier_failed" | "exhausted" | "retry_after_too_long"; readonly error: string };
 
 /**
  * One attempt of a queue or outbox entry. A topic with no handler is a failed attempt (backs off, dies after
@@ -119,8 +124,8 @@ export async function settleAttempt<P>(
     return { status: "done", attempts };
   } catch (err) {
     const error = errorSummary(err);
-    const cls = (rt.classify ?? defaultClassify)(err, now);
-    if (cls.kind === "fatal" || cls.kind === "human") return { status: "dead", attempts, reason: cls.kind, error };
+    const cls = classifyOf(rt, err, now);
+    if (cls.kind === "fatal" || cls.kind === "human") return { status: "dead", attempts, reason: cls === CLASSIFIER_FAILED ? "classifier_failed" : cls.kind, error };
     const step = nextStep(policy, attempts, now, rt, cls);
     if (step.kind === "dead") return { status: "dead", attempts, reason: step.reason, error };
     return { status: "retry", attempts, retryAt: step.retryAt, delayMs: step.delayMs, error };

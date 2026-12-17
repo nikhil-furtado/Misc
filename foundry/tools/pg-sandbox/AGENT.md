@@ -34,7 +34,7 @@ node tools/pg-sandbox/start.mjs --check [--json]                              # 
   user and database all in the URL, so it survives a test sandbox that removes `PG*`), `DATABASE_URL` set to the same
   URL (what apps and `core-config-env` read), `FOUNDRY_PG_DIR`, and libpq's `PGHOST`, `PGPORT`, `PGUSER`,
   `PGDATABASE`. Every outer variable that names a database is removed first: `PG*`, `DATABASE_URL`,
-  `*_DATABASE_URL`, `DATABASE_URL_*`, `POSTGRES_*` (`POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, ...), `DIRECT_URL`,
+  `*_DATABASE_URL`, `DATABASE_URL_*`, `POSTGRES_*`, `POSTGRESQL_*`, `DB_URL`, `*_DB_URL`, `DIRECT_URL`,
   `*_DIRECT_URL` (`namesADatabase(key)`). A second database variable is mapped by the caller inside the command:
   `with-pg -- sh -c 'ORDERS_DATABASE_URL="$FOUNDRY_PG_URL" npm test'`.
 - It also gets `FOUNDRY_REQUIRE_PG=1` unless the caller set a value, so the Python `db_backend` leg fails instead of
@@ -44,11 +44,11 @@ node tools/pg-sandbox/start.mjs --check [--json]                              # 
   `4` (pytest: usage error, missing file) and a passing command whose cluster could not be removed exit `1`, with a
   `with-pg:` note on stderr; `127` when the command cannot be started.
 - A verifier maps the exit code with `legStatus(code)` from `lib.mjs`: `0` pass, `4` verified-partial, else fail.
-- `lib.mjs` exports for tooling in Node: `startSandbox`, `teardown`, `staleDirs`, `preflight`, `childEnv`,
-  `namesADatabase`, `legStatus`, `commandExit` (exit-code rule), `urlFor`, `assertSandboxDir` (the stop guard),
-  `sandboxRoot`, `freePort`, `checkId`, `isAlive`, `SandboxError`, `unavailable`, `usage`, `describeError`, `EXIT`
-  and the name constants (`SANDBOX_ROOT`, `DEFAULT_BINDIR`, `MARKER`, `TOOL`, `*_ENV`).
-- Each run lives in `/tmp/foundry-pg/<id>-<6 chars>/` (data, socket, `postgres.log`, `sandbox.json`).
+- `lib.mjs` exports: `startSandbox`, `teardown`, `staleDirs`, `isLeftOver`, `preflight`, `childEnv`, `namesADatabase`,
+  `legStatus`, `commandExit` (exit-code rule), `urlFor`, `assertSandboxDir` (the stop guard), `sandboxRoot`,
+  `rootProblem`, `freePort`, `checkId`, `isAlive`, `isSameProcess`, `startTime`, `SandboxError`, `unavailable`,
+  `usage`, `describeError`, `EXIT`, constants (`SANDBOX_ROOT`, `MARKER`, `*_ENV`, ...). A run lives in
+  `/tmp/foundry-pg/<id>-<6 chars>/` (data, socket, `postgres.log`, `sandbox.json`).
 
 ## Gotchas
 
@@ -66,12 +66,13 @@ node tools/pg-sandbox/start.mjs --check [--json]                              # 
   cluster when that process ends. With `eval "$(...)"`, pass `$$` (the script), not the subshell.
 - A run killed with SIGKILL is cleaned by its watcher within seconds; if the watcher died too, `stop.mjs --stale`
   removes every sandbox whose owner is gone or whose server is not running (never one a live watcher or a still
-  starting process holds). `stop.mjs` touches only marked directories directly under the root, and signals the pid in
-  `postmaster.pid` only when `/proc` shows it is that cluster's postmaster (a stale pid file is never trusted).
+  starting process holds; owner and starter are matched by pid and start time, so a reused pid holds nothing).
+  `--stale` acts on the whole shared `/tmp/foundry-pg`: it also removes other agents' leftovers, never a live run.
+  `stop.mjs` touches only marked directories directly under the root, and signals the pid in `postmaster.pid` only
+  when `/proc` shows it is that cluster's postmaster (exe and data-directory cwd: a stale pid file is never trusted).
 - Access control is the 0700 sandbox directory (owned by `postgres` when root) and a 0700 socket: the cluster trusts
   local connections as the superuser. Connect as the run-as user or root; another local user is refused.
-- `fsync`, `full_page_writes` and `synchronous_commit` are off: fast and disposable, never a durability test.
-- The cluster is `UTF8` with `C.UTF-8` collation; do not assert locale-specific sort orders.
+- `fsync`, `full_page_writes`, `synchronous_commit` are off (never a durability test); `UTF8` with `C.UTF-8` collation.
 - Units that need this fixture are in `REQUIRED-BY.md` (kept equal to `BUILD-PLAN.json` by a test).
 
 ## Verify

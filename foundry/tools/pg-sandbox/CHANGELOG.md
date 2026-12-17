@@ -1,5 +1,15 @@
 # Changelog: pg-sandbox
 
+## 0.1.2
+
+- [security] New INV-pg-sandbox-11: a stale `postmaster.pid` naming another sandbox's live postmaster never makes
+  teardown stop it (the data-directory cwd check), pinned by the INV-pg-sandbox-9 test and a probe.
+- [security] `namesADatabase` also drops `DB_URL`, `*_DB_URL` and `POSTGRESQL_*` (case-insensitive).
+- [fix] The marker records the owner's and starter's start time; `stop.mjs --stale` and the watcher compare pid and
+  start time (`isSameProcess`, `isLeftOver`), so a reused pid keeps no sandbox alive.
+- [test] The socket's 0700 mode, `--stale` during a slow start, a watcher whose owner pid was reused, and the root
+  check (`rootProblem`, now a pure function) each have a test.
+
 ## 0.1.1
 
 - [security] Exit 4 is reserved for "the sandbox could not start": a wrapped command's own 4 (pytest's usage or

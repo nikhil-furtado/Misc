@@ -50,7 +50,7 @@
       "class": "defect",
       "severity": "security",
       "rule": "safeHex accepts only an anchored #RGB or #RRGGBB and returns a normalised #RRGGBB; anything else (CSS functions, trailing declarations, markup) is null, because the result is spliced into inline styles. The solver only ever emits #RRGGBB.",
-      "test": "test/convert.test.ts::[INV-design-color-science-2] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style",
+      "test": "test/convert.test.ts::[INV-design-color-science-2] [INV-design-color-science-16] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style",
       "probe": {
         "file": "src/parse.ts",
         "find": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;",
@@ -73,12 +73,12 @@
       "id": "INV-design-color-science-4",
       "class": "defect",
       "severity": "correctness",
-      "rule": "toward() solves against the lowest contrast over all the given backgrounds, so the same ink passes on the page, cards and stripes.",
+      "rule": "toward() and the solver solve against the lowest contrast over all the given backgrounds (each with its own minimum), so the same ink passes on the page, cards and stripes.",
       "test": "test/solver.test.ts::[INV-design-color-science-4] satisfies the WORST of several backgrounds and keeps the hue",
       "probe": {
-        "file": "src/solver.ts",
-        "find": "const worstOf = (c: string, bgs: readonly string[]): number => Math.min(...bgs.map((b) => contrast(c, b)));",
-        "replace": "const worstOf = (c: string, bgs: readonly string[]): number => Math.max(...bgs.map((b) => contrast(c, b)));"
+        "file": "src/toward.ts",
+        "find": "return Math.min(...targets.map((x) => (Math.max(y, x.lum) + 0.05) / (Math.min(y, x.lum) + 0.05) / x.min));",
+        "replace": "return Math.max(...targets.map((x) => (Math.max(y, x.lum) + 0.05) / (Math.min(y, x.lum) + 0.05) / x.min));"
       }
     },
     {
@@ -141,7 +141,7 @@
       "id": "INV-design-color-science-13",
       "class": "defect",
       "severity": "ux",
-      "rule": "Moving along OKLCH lightness keeps hue and chroma; the text twin of a saturated signal stays within 12 degrees of its hue (the gamut can still cut chroma).",
+      "rule": "Moving along OKLCH lightness keeps hue and chroma: the text twin keeps at least 90% of the chroma sRGB can show at its lightness and the signal's hue (capped by the signal's own, less one 8-bit rounding step), and a saturated signal's twin stays within 12 degrees of its hue.",
       "test": "test/solver.test.ts::[INV-design-color-science-13] the signal's text twin keeps the signal's hue within the documented tolerance"
     },
     {
@@ -157,6 +157,18 @@
       "severity": "correctness",
       "rule": "luminance, contrast and deltaE2000 return NaN for an unreadable colour; NaN fails every minimum and grades fail, so bad input fails closed.",
       "test": "test/contrast.test.ts::[INV-design-color-science-15] an unreadable colour gives NaN contrast, which fails every minimum and grades fail"
+    },
+    {
+      "id": "INV-design-color-science-16",
+      "class": "defect",
+      "severity": "security",
+      "rule": "safeHex is a single-line match: a value with an interior line break or line separator (\\n, \\r, U+2028, U+2029) before or after the hex is null, so a line-oriented (multi-line) pattern can never let a declaration after the break into an inline style; every non-null answer is exactly #RRGGBB.",
+      "test": "test/convert.test.ts::[INV-design-color-science-2] [INV-design-color-science-16] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style",
+      "probe": {
+        "file": "src/parse.ts",
+        "find": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;",
+        "replace": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/im;"
+      }
     }
   ],
   "discover": {

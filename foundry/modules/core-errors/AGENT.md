@@ -35,7 +35,7 @@ Main entry (pure, edge-safe):
 - `backoffMs(failedAttempt, { baseMs, capMs, factor?, jitter? }, random?)`; `retryPolicy(opts: RetryPolicyOptions): RetryPolicy` with `.next(failedAttempt, nowMs, { random?, retryAfterMs? })`
 - `RETRY_PRESETS.dbSerialization | webhookDelivery | paymentDebit | aiProvider`
 - `withRetry(fn(attempt), policy, rt?: RetryRuntime { sleep?, random?, now?, classify?, onRetry? })`
-- `settleAttempt(handlers, { topic, payload, attemptsMade }, policy, rt?) -> Settlement` (done | retry with retryAt | dead with reason)
+- `settleAttempt(handlers, { topic, payload, attemptsMade }, policy, rt?) -> Settlement` (done | retry with retryAt | dead with reason: fatal, human, classifier_failed, exhausted, retry_after_too_long)
 - `requestContextFromHeaders(headers, { trustedProxyHops?, remoteAddress? }): RequestContext`; `REQUEST_ID_HEADER` = "x-request-id"
 - `requestIdMiddleware(request: Request): Headers` (middleware slot 10): the request headers with a well-formed x-request-id
 
@@ -50,7 +50,7 @@ Main entry (pure, edge-safe):
 - Call `setActor` right after authentication resolves; jobs and scripts run without a context (`currentRequestContext()` is undefined), so audit code must accept that.
 - `trustedProxyHops` is the number of proxies you run, never "trust everything"; with 0 the forwarding header is ignored. Next route handlers get no socket address, so the IP is null unless hops are set.
 - `maxAttempts` has no default on purpose: pick it per use or spread a preset. A burst of N writers on one row can need N rounds (three tries were not enough); `dbSerialization` allows 8.
-- Unknown throwables classify as fatal: a retry would burn quota and hide the bug. Add a `ClassifyRule` for a provider's own transient error instead of retrying everything.
+- Unknown throwables classify as fatal: a retry would burn quota and hide the bug. Add a `ClassifyRule` for a provider's own transient error instead of retrying everything. A rule that throws makes the failure fatal (`classifier_failed`); `withRetry` rethrows the original error.
 - A Retry-After longer than `maxRetryAfterMs` (default 15 minutes, must be finite) gives up rather than holding a request; park the job instead. A NaN or negative hint is ignored.
 - Client IPs are parsed (IPv4 dotted quad or IPv6, port and brackets stripped); anything else is null, never a raw header value.
 - Queue workers: call `settleAttempt` for every row, including topics with no handler, and store `error` (name and code), never the exception text.

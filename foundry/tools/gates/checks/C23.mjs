@@ -12,9 +12,16 @@ export const meta = { id: "C23", title: "Dependencies and licences", fast: true 
 const RANGE = /^(?:[\^~<>=*]|.*(?:\s-\s|\|\||\bx\b|\.x$|\.\*$)|latest$|next$)/;
 const packageOf = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
 
-/** Is an SPDX expression allowed by the allowlist (OR: any side; AND: every side; BSD-* matches BSD)? */
-export function licenceAllowed(expr, allow, exceptions = [], name = "") {
-  if (exceptions.some((e) => e.package === name && (e.licence === undefined || e.licence === expr))) return true;
+/**
+ * Does an owner exception cover this package? Only one that names the ecosystem, the package and the exact licence it
+ * was accepted under, and gives a reason; an exception missing any of them covers nothing.
+ */
+const exceptionCovers = (e, expr, name, eco) => e?.ecosystem === eco && e.package === name && typeof e.licence === "string" && e.licence !== "" && e.licence === expr
+  && typeof e.reason === "string" && e.reason.trim() !== "";
+
+/** Is an SPDX expression allowed by the allowlist (OR: any side; AND: every side; BSD-* matches BSD), or by an exception for (eco, name)? */
+export function licenceAllowed(expr, allow, exceptions = [], name = "", eco = "npm") {
+  if ((exceptions ?? []).some((e) => exceptionCovers(e, expr, name, eco))) return true;
   if (typeof expr !== "string" || expr.trim() === "") return false;
   const ok = (id) => allow.includes(id) || (id.startsWith("BSD-") && allow.includes("BSD"));
   const atoms = (s) => s.replace(/[()]/g, " ").trim();
@@ -26,14 +33,15 @@ function licenceFinding(ctx, eco, name, file, line) {
   if (ev?.deprecated) return finding("C23.deprecated", file, line, `${name} is pinned to a deprecated release`);
   const pkg = eco === "npm" ? readJsonIf(join(ctx.home, "node_modules", name, "package.json"), ctx.home) : null;
   const installed = typeof pkg?.license === "string" ? pkg.license : null;
-  // An owner exception (arch-rules.json licenceExceptions) names the package and the licence it was accepted under; it
+  // An owner exception (arch-rules.json licenceExceptions) names the ecosystem, the package, the licence it was accepted
+  // under and a reason; it
   // holds only while the recorded licence (evidence first, else the installed package) is still that one.
   const recorded = typeof ev?.licence === "string" ? ev.licence : installed;
-  if (recorded && licenceAllowed(recorded, [], ctx.rules.licenceExceptions, name)) return null;
+  if (recorded && licenceAllowed(recorded, [], ctx.rules.licenceExceptions, name, eco)) return null;
   if (ev && ev.licence_ok === false) return finding("C23.licence", file, line, `${name} has a licence outside the allowlist`);
   if (ev?.licence_ok) return null;
   const lic = installed;
-  if (lic && licenceAllowed(lic, ctx.rules.licenceAllowlist, ctx.rules.licenceExceptions, name)) return null;
+  if (lic && licenceAllowed(lic, ctx.rules.licenceAllowlist, ctx.rules.licenceExceptions, name, eco)) return null;
   if (lic) return finding("C23.licence", file, line, `${name} has a licence outside the allowlist`);
   return finding("C23.licence-unknown", file, line, `the licence of ${name} is not recorded in the pins evidence`, "warning");
 }

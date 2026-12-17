@@ -11,7 +11,7 @@ the developer provides, and none starts a cluster. The tool itself is new code w
 |---|---|---|
 | edubuddy `vitest.config.mts` (20 lines) | vitest-pglite-kit | Tests get their own database location by configuration, never the development one; one exclusive owner per data directory. Here: every run gets its own `mkdtemp` directory and port, and the URL is set by the wrapper, overriding whatever the outer shell holds. |
 | evntx `packages/db/test/rls.test.ts` (414 lines), `packages/db/test` (4 files) | test-rls-golden-acceptance | What a real-Postgres leg must be able to prove: forced row-level security for a non-superuser, non-bypass role, zero rows of the other tenant, refused cross-tenant inserts, all through the postgres-js driver inside `sql.begin`. `test/fixtures/pg-capabilities.mjs` checks the sandbox supports exactly that. |
-| stridez `tests/helpers/db.ts` (160 lines), `vitest.config.ts` (42 lines) | vitest-pglite-kit | The refusal to touch a database that is not a test one (born from a truncated development database): here the wrapper removes every outer variable that names a database (`PG*`, `DATABASE_URL`, `*_DATABASE_URL`, `POSTGRES_*`, `DIRECT_URL`; the same rule as the toolchain's Python test sandbox) and points `DATABASE_URL` and `FOUNDRY_PG_URL` at the sandbox (INV-pg-sandbox-1), and `stop.mjs` removes only marked sandbox directories (INV-pg-sandbox-2). |
+| stridez `tests/helpers/db.ts` (160 lines), `vitest.config.ts` (42 lines) | vitest-pglite-kit | The refusal to touch a database that is not a test one (born from a truncated development database): here the wrapper removes every outer variable that names a database (`PG*`, `DATABASE_URL`, `*_DATABASE_URL`, `POSTGRES_*`, `POSTGRESQL_*`, `DB_URL`, `*_DB_URL`, `DIRECT_URL`; the same rule as the toolchain's Python test sandbox) and points `DATABASE_URL` and `FOUNDRY_PG_URL` at the sandbox (INV-pg-sandbox-1), and `stop.mjs` removes only marked sandbox directories (INV-pg-sandbox-2). |
 | vep `packages/db/src/testing.ts` (35 lines) | vitest-pglite-kit | The same committed migrations on the test database as in production: the reason the end-to-end and `db-migrate` legs run on this real cluster and not only on PGlite. |
 
 The note behind the postgres-js test (a first managed-Postgres deploy failed with `UNSAFE_TRANSACTION`, a driver path
@@ -80,3 +80,9 @@ and helpers with no tests.
 10. Teardown identifies the postmaster by `/proc/<pid>/exe` (the `postgres` binary) and `/proc/<pid>/cwd` (the data
    directory). Where `/proc` cannot be read the pid is never signalled and the directory is removed; on Linux (the only
    platform this tool targets) `/proc` is always there.
+11. Fix round 2: the cross-sandbox case of the stale pid file is pinned by the INV-pg-sandbox-9 test, which also plants
+   a second sandbox's live postmaster pid and checks that sandbox still answers; its working-directory guard is its
+   own security lesson, INV-pg-sandbox-11, cited by the same test (one probe per lesson). Owner and starter are now
+   recorded by pid and start time (`/proc/<pid>/stat` field 22) and compared by `--stale` and the watcher; markers
+   written before this round (no start time) fall back to liveness. The root check is the pure `rootProblem(stat,
+   uid)`, tested on a temporary directory; `sandboxRoot` itself still acts on the shared `/tmp/foundry-pg`.

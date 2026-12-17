@@ -138,6 +138,9 @@ describe("conversions", () => {
     expect([out.status, out.body.error.code]).toEqual([400, "validation"]);
     expect(JSON.stringify(out.body)).not.toContain(MARK);
     expect([fromZodError({ name: "ZodError" }), fromZodError(new Error("x"))]).toEqual([null, null]);
+    const many = { name: "ZodError", issues: Array.from({ length: 60 }, (_, i) => ({ path: [`key${i}`], code: "custom" })) };
+    const fields = (fromZodError(many)?.details as { fields: { path: string }[] }).fields;
+    expect([fields.length, fields[0]?.path, fields[49]?.path]).toEqual([50, "key0", "key49"]); // client-chosen keys stay bounded in a 4xx body
   });
 
   it("codeOf reads only string codes", () => {

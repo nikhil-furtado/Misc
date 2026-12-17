@@ -58,6 +58,13 @@ test("[INV-module-verify-10] a computed env name is a read with no name; only th
     "const d = process.env?.OPT;", 'const e = process.env?.["OPT_TWO"];', "const f = process.env[`PLAIN`];", "const { G } = process.env;",
   ].join("\n");
   assert.deepEqual(envReadsOf(js).map((r) => `${r.name}@${r.line}${r.computed ? ":computed" : ""}`), ["null@1:computed", "null@2:computed", "null@3:computed", "OPT@4", "OPT_TWO@5", "PLAIN@6", "null@7"]);
+  const shapes = [
+    'const a = process["env"].DB_PASSWORD ?? "x";', "const { env } = process;", 'const y = env.API_KEY ?? "y";', 'const t = Reflect.get(process, "env").TOKEN;',
+    "const s = process", "  .env.SECRET_KEY;", "const { argv } = process;", 'const r = Reflect.get(process, "argv");', "const { ...rest } = process;",
+    'const q = process?.["env"][k];', "const u = Reflect.get(process, key);", "const { env: e }: NodeJS.Process = process;",
+  ].join("\n");
+  assert.deepEqual(envReadsOf(shapes).map((r) => `${r.name}@${r.line}${r.computed ? ":computed" : ""}`),
+    ["DB_PASSWORD@1", "null@2", "null@4", "SECRET_KEY@5", "null@9", "null@10:computed", "null@11", "null@12"], "bracketed env, destructured env, Reflect.get and a split member chain are reads; argv is not");
   const py = 'a = os.environ["DB_" + "PASS"]\nb = os.environ.get("DB" + "X", "d")\nc = os.getenv(name)\nd = os.getenv("D_ONE", "z")\ne = dict(os.environ)\n';
   assert.deepEqual(envReadsOf(py, "py").map((r) => `${r.name}${r.computed ? ":computed" : ""}`), ["null:computed", "null:computed", "null:computed", "D_ONE", "null"]);
 });
@@ -86,8 +93,13 @@ test("licence expressions: OR takes any side, AND needs every side, BSD-n matche
   assert.ok(!licenceAllowed("MIT AND GPL-3.0", allow));
   assert.ok(!licenceAllowed("Unlicense", allow));
   assert.ok(!licenceAllowed("", allow));
-  assert.ok(licenceAllowed("Unlicense", allow, [{ package: "x", reason: "reviewed" }], "x"));
-  assert.ok(licenceAllowed("Unlicense", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "x"));
-  assert.ok(!licenceAllowed("GPL-3.0", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "x"), "an exception holds only for the licence it accepted");
-  assert.ok(!licenceAllowed("Unlicense", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "y"));
+  const ex = { ecosystem: "npm", package: "x", licence: "Unlicense", reason: "reviewed" };
+  assert.ok(licenceAllowed("Unlicense", allow, [ex], "x", "npm"));
+  assert.ok(!licenceAllowed("Unlicense", allow, [{ ...ex, licence: undefined }], "x", "npm"), "an exception without a licence covers nothing, not every licence");
+  assert.ok(!licenceAllowed("Unlicense", allow, [{ ...ex, reason: undefined }], "x", "npm"), "an exception without a reason covers nothing");
+  assert.ok(!licenceAllowed("Unlicense", allow, [{ ...ex, reason: "  " }], "x", "npm"), "a blank reason is no reason");
+  assert.ok(!licenceAllowed("Unlicense", allow, [{ ...ex, ecosystem: undefined }], "x", "npm"), "an exception without an ecosystem covers nothing");
+  assert.ok(!licenceAllowed("Unlicense", allow, [ex], "x", "pip"), "an npm exception never covers a pip package of the same name");
+  assert.ok(!licenceAllowed("GPL-3.0", allow, [ex], "x", "npm"), "an exception holds only for the licence it accepted");
+  assert.ok(!licenceAllowed("Unlicense", allow, [ex], "y", "npm"));
 });

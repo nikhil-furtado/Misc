@@ -9,6 +9,7 @@ export {
   ramp,
   RAMP_STEPS,
   simulateCvd,
+  type ConfusablePair,
   type Harmony,
   type Lab,
   type Vision,
@@ -20,7 +21,6 @@ export {
   solvePalette,
   toDtcg,
   toneVars,
-  toward,
   type ContrastRow,
   type PairRule,
   type PaletteSeed,
@@ -29,3 +29,4 @@ export {
   type SolvedPalette,
   type Tone,
 } from "./solver";
+export { toward } from "./toward";

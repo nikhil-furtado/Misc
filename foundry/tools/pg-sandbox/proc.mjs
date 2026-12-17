@@ -32,6 +32,33 @@ export function isPostmasterOf(pid, dataDir) {
   }
 }
 
+/**
+ * When the process started, in clock ticks since boot (/proc/<pid>/stat field 22), or null when it cannot be read.
+ * A pid and its start time together name one process: a reused pid has a later start time.
+ * @param {unknown} pid
+ */
+export function startTime(pid) {
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    // the command name (field 2) may hold spaces and parentheses: the fields after it start past the last ')'
+    const value = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]);
+    return Number.isSafeInteger(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is the process that was pid when started still running? With a recorded start time the pid must still carry it
+ * (pids are reused); without one (a marker written before start times were recorded) liveness alone answers.
+ * @param {unknown} pid @param {unknown} started
+ */
+export function isSameProcess(pid, started) {
+  if (!isAlive(pid)) return false;
+  return typeof started !== "number" || startTime(pid) === started;
+}
+
 /** Is pid the live watcher of dir? Checked by its command line, because pids are reused. @param {unknown} pid @param {string} dir */
 export function isWatcherOf(pid, dir) {
   if (!isAlive(pid)) return false;
@@ -48,4 +75,16 @@ export function waitUntilGone(check, ms) {
   const until = Date.now() + ms;
   while (check() && Date.now() < until) spawnSync("sleep", ["0.1"]);
   return !check();
+}
+
+/**
+ * Is a marked sandbox left over by a killed or crashed run? Never while its watcher or the process that is starting it
+ * runs (a sandbox mid-initdb has no server yet); otherwise when its owner process is gone or its server is not
+ * running. Owner and starter are compared by pid and start time, so a reused pid keeps nothing alive.
+ * @param {Record<string, unknown>} marker @param {string} dir @param {() => boolean} serverRunning
+ */
+export function isLeftOver(marker, dir, serverRunning) {
+  if (isWatcherOf(marker.watcher_pid, dir) || isSameProcess(marker.starter_pid, marker.starter_start)) return false;
+  const ownerGone = Number.isInteger(marker.owner_pid) && !isSameProcess(marker.owner_pid, marker.owner_start);
+  return ownerGone || !serverRunning();
 }

@@ -42,7 +42,7 @@ test("lessons.json is well formed: ids in order, cited titles that exist, a prob
     assert.ok(["security", "correctness", "ux"].includes(lesson.severity));
     if (shape) assert.match(lesson.test, new RegExp(shape.test.pattern), lesson.id);
     const [file = "", title = ""] = lesson.test.split("::");
-    assert.ok(title.startsWith(`[${lesson.id}] `));
+    assert.ok(/^\[INV-pg-sandbox-\d+\] /.test(title) && title.includes(`[${lesson.id}]`), `${lesson.id}: the cited title cites it`);
     assert.ok(readFileSync(join(TOOL_DIR, file), "utf8").includes(title), `${lesson.id}: the cited title is in ${file}`);
     const probe = lesson.probe;
     assert.ok(probe, `${lesson.id} has a probe`);

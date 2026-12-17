@@ -6,6 +6,7 @@ import { rmSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { STATIC_CHECKS, verifyTargets } from "../verify.mjs";
+import { ignoredInstall } from "../checks/C13.mjs";
 import { DENYLIST, PROVENANCE, goodModule, makeHome, manifest, resultOf, rules, write } from "./helpers.mjs";
 
 const key = () => ["AK", "IA"].join("") + ["QZ7XW3PL", "2MN8R5TB"].join("");
@@ -84,6 +85,23 @@ test("[INV-module-verify-36] C13 lets a git-ignored, untracked node_modules (fou
   } finally { cleanup(); }
 });
 
+test("[INV-module-verify-43] C13 hands git a path, never a pathspec: a directory named with pathspec magic cannot drop a committed node_modules", async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    const dir = goodModule(home, "test-fxdeps");
+    write(dir, { ":(top)x/node_modules/zz-pkg/index.js": "module.exports = 1;\n" });
+    const c13 = async () => rules(resultOf(await verifyTargets(home, ["test-fxdeps"], { denylist: DENYLIST, only: ["C13"] }), "test-fxdeps", "C13"));
+    git(home, "init", "-q");
+    // The top-level x/node_modules is ignored and holds nothing tracked; the module's own directory is neither.
+    write(home, { ".gitignore": "/x/node_modules\n", "x/node_modules/zz-pkg/index.js": "module.exports = 2;\n" });
+    git(home, "add", "-f", "--", "modules/test-fxdeps/:(top)x/node_modules/zz-pkg/index.js");
+    assert.deepEqual(await c13(), ["copyset.dependency-dir"], "committed and not ignored: a finding, whatever the directory is called");
+    write(home, { ".gitignore": "node_modules/\n" });
+    assert.deepEqual(await c13(), ["copyset.dependency-dir"], "ignored but committed: still a finding");
+    assert.equal(ignoredInstall(dir, ":(top)x/node_modules"), false);
+  } finally { cleanup(); }
+});
+
 test("[INV-module-verify-38] C17 reports a generated-block marker without its partner or a misspelled one; quoted markers are prose", async () => {
   const { home, cleanup } = makeHome();
   try {
@@ -100,17 +118,19 @@ test("[INV-module-verify-38] C17 reports a generated-block marker without its pa
   } finally { cleanup(); }
 });
 
-test("C23 honours an owner licence exception only for the package and licence it names", async () => {
+test("C23 honours an owner licence exception only for the ecosystem, package and licence it names", async () => {
   const { home, cleanup } = makeHome();
   try {
     write(home, {
-      "pins.json": { npm: { postgres: "4.3.0", "zz-free": "1.0.0" }, pip: {}, pub: {} },
-      "docs/build/reports/foundry-schemas.pins-resolution.json": { evidence: { npm: { postgres: { licence: "Unlicense", licence_ok: false }, "zz-free": { licence: "Unlicense", licence_ok: false } }, pip: {}, pub: {} } },
+      "pins.json": { npm: { postgres: "4.3.0", "zz-free": "1.0.0" }, pip: { postgres: "1.0.0" }, pub: {} },
+      "docs/build/reports/foundry-schemas.pins-resolution.json": { evidence: { npm: { postgres: { licence: "Unlicense", licence_ok: false }, "zz-free": { licence: "Unlicense", licence_ok: false } }, pip: { postgres: { licence: "Unlicense", licence_ok: false } }, pub: {} } },
     });
     goodModule(home, "test-fxpg", { over: { npm: { postgres: "pin" } } });
     goodModule(home, "test-fxfree", { over: { npm: { "zz-free": "pin" } } });
-    const r = await verifyTargets(home, ["test-fxpg", "test-fxfree"], { denylist: DENYLIST, only: ["C23"] });
+    goodModule(home, "test-fxpip", { over: { pip: { postgres: "pin" } } });
+    const r = await verifyTargets(home, ["test-fxpg", "test-fxfree", "test-fxpip"], { denylist: DENYLIST, only: ["C23"] });
     assert.equal(resultOf(r, "test-fxpg", "C23").status, "pass", JSON.stringify(resultOf(r, "test-fxpg", "C23").findings));
     assert.deepEqual(rules(resultOf(r, "test-fxfree", "C23")), ["C23.licence"]);
+    assert.deepEqual(rules(resultOf(r, "test-fxpip", "C23")), ["C23.licence"], "the npm postgres exception does not cover a pip package named postgres");
   } finally { cleanup(); }
 });

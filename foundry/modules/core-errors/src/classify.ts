@@ -96,7 +96,9 @@ export const classify = classifier();
 
 /** Log- and column-safe: the error's name and code, never its message (which can echo user data). */
 export function errorSummary(err: unknown): string {
-  if (!(err instanceof Error)) return "non-error value";
-  const code = err instanceof AppError ? err.code : codeOf(err);
-  return code === undefined ? err.name.slice(0, 80) : `${err.name.slice(0, 80)} ${code.slice(0, 40)}`;
+  try {
+    if (!(err instanceof Error)) return "non-error value";
+    const code = err instanceof AppError ? err.code : codeOf(err);
+    return code === undefined ? String(err.name).slice(0, 80) : `${String(err.name).slice(0, 80)} ${code.slice(0, 40)}`;
+  } catch { return "unreadable error"; } // a getter that throws, or a revoked proxy
 }

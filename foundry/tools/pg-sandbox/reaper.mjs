@@ -1,11 +1,13 @@
 // Watcher started detached by startSandbox: when the owner process is gone (finished, crashed or SIGKILLed), stop the
-// cluster and remove its directory. Exits on its own once the directory is gone. Usage: reaper.mjs <dir> <owner-pid>
+// cluster and remove its directory. Exits on its own once the directory is gone.
+// Usage: reaper.mjs <dir> <owner-pid> [<owner-start>]   (start time from /proc/<pid>/stat: a reused pid is not the owner)
 import { existsSync } from "node:fs";
-import { isAlive, teardown } from "./lib.mjs";
+import { isSameProcess, teardown } from "./lib.mjs";
 
-const [dir, ownerText] = process.argv.slice(2);
+const [dir, ownerText, startText] = process.argv.slice(2);
 const owner = Number(ownerText);
-if (!dir || !Number.isInteger(owner) || owner <= 0) process.exit(2);
+const ownerStart = startText === undefined ? null : Number(startText);
+if (!dir || !Number.isInteger(owner) || owner <= 0 || (ownerStart !== null && !Number.isSafeInteger(ownerStart))) process.exit(2);
 
 process.on("SIGTERM", () => process.exit(0));
 const timer = setInterval(() => {
@@ -13,7 +15,7 @@ const timer = setInterval(() => {
     clearInterval(timer);
     return;
   }
-  if (isAlive(owner)) return;
+  if (isSameProcess(owner, ownerStart)) return;
   clearInterval(timer);
   try {
     teardown(dir);

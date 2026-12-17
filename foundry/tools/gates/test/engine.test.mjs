@@ -2,7 +2,7 @@
 // may touch (no network, no writes outside .verify/).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -99,6 +99,45 @@ test("[INV-module-verify-4] a check that passes only on its rerun is pass-on-rer
     assert.deepEqual(receiptOf(home, "test-fxgood").flaky, ["C20"]);
     const text = targetLines(r.targets[0]).at(-1);
     assert.match(text, /PASS-ON-RERUN \(C20\): not a clean pass/);
+  } finally { cleanup(); }
+});
+
+test("[INV-module-verify-44] a check that declares partial makes the receipt verified-partial, never verified", async () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  try {
+    goodModule(home, "test-fxgood");
+    stubRuntime(home, { C09: 'export const meta = { id: "C09", title: "partial stub" };\nexport function check() { return { status: "partial", reason: "one of two suites ran", findings: [], scanned: 1 }; }' });
+    const r = await verifyTargets(home, ["test-fxgood"], opts());
+    assert.equal(resultOf(r, "test-fxgood", "C09").status, "partial");
+    assert.equal(r.targets[0].status, "verified-partial");
+    assert.equal(receiptOf(home, "test-fxgood").status, "verified-partial");
+  } finally { cleanup(); }
+});
+
+test("[INV-module-verify-45] --changed re-runs when tools/scanners changes or a survey repository's checked-out commit moves", async () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  try {
+    goodModule(home, "test-fxgood");
+    // A private copy of the scanners (the shared one is linked read-only; in a probe scratch copy FOUNDRY/tools/scanners
+    // is itself a link, so dereference it), and a survey root with one repository. The edit below must never reach
+    // the real scanners: refuse to go on unless the copy is a real directory of the temp home.
+    rmSync(join(home, "tools", "scanners"));
+    cpSync(realpathSync(join(FOUNDRY, "tools", "scanners")), join(home, "tools", "scanners"), { recursive: true, dereference: true });
+    assert.equal(lstatSync(join(home, "tools", "scanners")).isSymbolicLink(), false);
+    assert.equal(realpathSync(join(home, "tools", "scanners")), join(realpathSync(home), "tools", "scanners"));
+    const survey = join(home, "survey");
+    write(home, { "BUILD-PLAN.json": { units: [{ id: "test-tool", dest: "tools/test-tool", layer: "tooling", kind: "tool", track: "node", depends_on: [], sources: [{ repo: "Zz-Repo" }] }] } });
+    write(survey, { "zz-repo/.git/HEAD": "ref: refs/heads/main\n", "zz-repo/.git/refs/heads/main": `${"a".repeat(40)}\n` });
+    const env = { ...process.env, FOUNDRY_SURVEY_ROOT: survey };
+    const changed = async () => (await verifyTargets(home, ["test-fxgood"], opts({ changed: true, env }))).targets[0].skipped;
+    await verifyTargets(home, ["test-fxgood"], opts({ env }));
+    assert.equal(await changed(), "unchanged");
+    write(home, { "tools/scanners/NOTE.md": "A local note.\n" });
+    assert.equal(await changed(), undefined, "a scanners edit is a toolchain change");
+    assert.equal(await changed(), "unchanged");
+    write(survey, { "zz-repo/.git/refs/heads/main": `${"b".repeat(40)}\n` });
+    assert.equal(await changed(), undefined, "a survey repository moving to another commit re-verifies (C24 reads it)");
+    assert.equal(await changed(), "unchanged");
   } finally { cleanup(); }
 });
 

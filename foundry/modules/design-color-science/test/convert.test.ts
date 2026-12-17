@@ -6,16 +6,33 @@ const HEX6 = /^#[0-9A-F]{6}$/;
 const hueDiff = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
 describe("safeHex", () => {
-  it("[INV-design-color-science-2] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style", () => {
+  it("[INV-design-color-science-2] [INV-design-color-science-16] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style", () => {
     expect(safeHex("#fff")).toBe("#FFFFFF");
     expect(safeHex("#0a1B2c")).toBe("#0A1B2C");
     expect(safeHex("  #abc  ")).toBe("#AABBCC");
+    expect(safeHex("\n#abc\n")).toBe("#AABBCC"); // surrounding whitespace is trimmed, never kept
     const refused: unknown[] = [
       "#fff;background:url(x)", "#ffffff;}body{display:none", "#fff\"><script>", "red", "fff", "ffffff", "#ffff",
       "#ffffffff", "#ff", "#fffffff", "rgb(0,0,0)", "#ggg", "#fff ff", "expression(1)", "", "#", "#\u0660\u0661\u0662",
+      // an interior line terminator: a multi-line pattern would let the declaration after it into the style
+      "#fff\n;}body{x}", "#abc\r\nx", "#ffffff\u2028x", "#ffffff\u2029x", "#fff\n" + "red", "#fff\rred", "#000000\n}",
+      "red\n#fff", "x\r\n#abcdef", "#fff\n#fff",
       42, null, undefined, { r: 1, g: 2, b: 3 }, ["#fff"],
     ];
-    for (const v of refused) expect(safeHex(v), String(v)).toBeNull();
+    for (const v of refused) expect(safeHex(v), JSON.stringify(v)).toBeNull();
+    // whatever it is handed, the answer is null or exactly '#RRGGBB'
+    const rng = mulberry32(16);
+    const alphabet = [..."#0123456789abcdefABCDEFgx;:{}()\"'<> \t\n\r\u2028\u2029"];
+    let accepted = 0;
+    for (let i = 0; i < 3000; i++) {
+      const len = 1 + Math.floor(rng() * 10);
+      const s = (rng() < 0.5 ? "#" : "") + Array.from({ length: len }, () => alphabet[Math.floor(rng() * alphabet.length)]).join("");
+      const out = safeHex(s);
+      if (out === null) continue;
+      accepted++;
+      expect(out, JSON.stringify(s)).toMatch(HEX6);
+    }
+    expect(accepted).toBeGreaterThan(0);
   });
 });
 
@@ -131,10 +148,25 @@ describe("OKLab and OKLCH", () => {
       const L = Math.min(1, Math.max(0, l));
       if (L >= 0.1) expect(Math.abs(o.l - L), `${l} ${c} ${h}`).toBeLessThan(0.01);
       if (L >= 0.1 && o.c > 0.03) expect(hueDiff(o.h, h), `${l} ${c} ${h} -> ${hex}`).toBeLessThan(8);
-      if (o.c < c - 0.01) reduced++;
+      if (o.c < c - 0.01) {
+        reduced++;
+        // on the gamut edge, not inside it: asking for a little more chroma gives no more (no collapse, no coarse cut)
+        if (L >= 0.1 && L <= 0.97) {
+          const more = hexToOklch(oklchToHex(l, o.c + 0.02, h))!;
+          expect(more.c, `${l} ${c} ${h} -> ${hex}`).toBeLessThan(o.c + 0.01);
+        }
+      }
     }
     expect(reduced).toBeGreaterThan(1000); // the mapping really ran, it was not all in gamut
     for (const bad of [NaN, Infinity, -Infinity]) expect(oklchToHex(bad, bad, bad)).toMatch(HEX6);
+  });
+
+  it("20,000 gamut-mapped OKLCH conversions finish well under half a second", () => {
+    const rng = mulberry32(20);
+    const asks = Array.from({ length: 20000 }, () => [rng(), 0.2 + rng() * 0.3, rng() * 360] as const);
+    const t0 = performance.now();
+    for (const [l, c, h] of asks) oklchToHex(l, c, h);
+    expect(performance.now() - t0).toBeLessThan(500);
   });
 
   it("toHex rounds, clamps and upper-cases, and maps non-finite channels to 0", () => {

@@ -5,22 +5,16 @@
 // One exception to its dependency-directory rule: `foundry pins install <id>` puts a module's pinned test packages in
 // modules/<id>/node_modules. add never copies a node_modules directory (tools/cli copySet walks past it), so one that
 // git ignores and that holds no tracked file is an install, not part of the module; a committed or un-ignored one (or
-// any outside a git checkout, where nothing can be told) stays a finding.
-import { run as runProgram } from "../../cli/src/index.mjs";
+// any outside a git checkout, where nothing can be told) stays a finding. The rule is lib/install.mjs; the verify key
+// records its answer for every node_modules of the subject, so --changed notices a `git add -f` or an edited .gitignore.
 import { checkMain } from "../lib/findings.mjs";
 import { scannersOf } from "../lib/context.mjs";
+import { ignoredInstall } from "../lib/install.mjs";
+
+export { ignoredInstall };
 
 export const meta = { id: "C13", title: "Copy-set hygiene", fast: true, minScanned: 1 };
 const MINE = /^(?:brand|copyset|hygiene|scan)\./;
-
-/** Is rel (a directory of the subject) a git-ignored node_modules with no tracked file? Read-only git; any doubt is no. */
-export function ignoredInstall(dir, rel) {
-  if (rel.split("/").pop() !== "node_modules") return false;
-  const git = (args) => runProgram("git", ["--no-optional-locks", "-C", dir, ...args], { timeout: 20000 });
-  if (git(["check-ignore", "-q", "--", rel]).status !== 0) return false;
-  const tracked = git(["ls-files", "--", rel]);
-  return tracked.status === 0 && tracked.stdout.trim() === "";
-}
 
 export async function check(subject, ctx) {
   const s = await scannersOf(ctx);

@@ -38,11 +38,8 @@ export function errorResponse(err: unknown, opts: ErrorResponseOptions = {}): { 
   const retry = e.retryAfterSeconds;
   // Whole delta-seconds from 1 up to a year: never "0", a fraction or exponent notation.
   if (retry !== undefined && Number.isFinite(retry) && retry >= 0) headers["retry-after"] = String(Math.min(31_536_000, Math.max(1, Math.ceil(retry))));
-  try {
-    opts.report?.({ reference, requestId, status: e.status, code: e.code, error: err });
-  } catch {
-    // A failing log sink must not turn an error answer into a crash.
-  }
+  // A failing log sink must not turn an error answer into a crash.
+  try { opts.report?.({ reference, requestId, status: e.status, code: e.code, error: err }); } catch { /* ignored */ }
   return { status: e.status, body, headers, reference };
 }
 
@@ -66,8 +63,7 @@ export async function readJsonBody(request: Request, limitBytes = 256 * 1024): P
   if (Number(request.headers.get("content-length") ?? "0") > limitBytes) throw tooLarge;
   if (request.bodyUsed || request.body?.locked) throw new AppError("internal", "readJsonBody: the request body was already read");
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  let total = 0;
-  let text = "";
+  let [total, text] = [0, ""];
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
     reader = request.body?.getReader();

@@ -62,7 +62,7 @@ export type Grade = "AAA" | "AA" | "AA-large" | "fail";
  */
 export function grade(ratio: number, opts: { large?: boolean } = {}): Grade {
   if (!Number.isFinite(ratio)) return "fail";
-  if (opts.large === true) return ratio >= 4.5 ? "AAA" : ratio >= 3 ? "AA" : "fail";
+  if (typeof opts === "object" && opts !== null && opts.large === true) return ratio >= 4.5 ? "AAA" : ratio >= 3 ? "AA" : "fail";
   return ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : ratio >= 3 ? "AA-large" : "fail";
 }
 
@@ -72,7 +72,7 @@ export function grade(ratio: number, opts: { large?: boolean } = {}): Grade {
  */
 export function bestInk(bg: ColorInput, candidates: readonly ColorInput[] = ["#000000", "#FFFFFF"]): string | null {
   let best: { hex: string; ratio: number } | null = null;
-  for (const c of candidates) {
+  for (const c of Array.isArray(candidates) ? (candidates as readonly unknown[]) : []) {
     const rgb = readColor(c);
     if (!rgb) continue;
     const ratio = contrast(toHex(rgb), bg);

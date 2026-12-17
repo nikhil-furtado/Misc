@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Fail closed (verifier round 2): only a rerun whose status is exactly `pass` becomes `pass-on-rerun`; a rerun that did not run keeps the first failure. A check id defined in both check directories (or a runtime id among the static checks) is that check's error and never replaces the static check.
+- C13's git rule moved to `lib/install.mjs`: git gets `./<dir>` and `--literal-pathspecs` for ls-files, and a directory whose name starts with `:` is never an install; the verify key records its answer for every `node_modules`, so `--changed` re-runs after `git add -f` or an edited `.gitignore`.
+- C23 licence exceptions must name the ecosystem, the package, the exact licence and a reason (the postgres entry is bound to npm). C14 refuses a malformed `lintTree` result. C06 sees `process["env"]`, split member chains, destructured `env` and `Reflect.get(process, "env")`.
+- New tests: declared partial gives verified-partial; editing tools/scanners or moving a survey repository's commit defeats `--changed`.
+
 ## 0.1.1
 
 - Fail closed (verifier round 1): a heavy check's result is only the nonce-marked line of a child that exited 0 in time; an in-process check has a deadline; a check that throws, returns a malformed result, or whose file does not load is `error`; any error finding wins over a declared status; any severity but warning/info is an error; `skipped` (and `blocked`) counts as not run: at most verified-partial, and `--strict` fails on it.

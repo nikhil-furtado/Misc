@@ -3,10 +3,11 @@
 // changed; --all never leaves a broken module directory out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { verifyTargets } from "../verify.mjs";
+import { discoverChecks, verifyTargets } from "../verify.mjs";
 import { DENYLIST, FOUNDRY, GATES, PROVENANCE, goodModule, makeHome, resultOf, stubRuntime, write } from "./helpers.mjs";
 
 const opts = (extra = {}) => ({ denylist: DENYLIST, env: process.env, ...extra });
@@ -236,4 +237,85 @@ test("[INV-module-verify-37] a path target's receipt goes to .verify/paths/ and 
     assert.match(r.targets[0].receipt, /^\.verify\/paths\/test-fxgood-[0-9a-f]{16}\.json$/);
     assert.equal(readFileSync(join(home, ".verify", "test-fxgood.json"), "utf8"), real, "the real module's receipt is untouched");
   } finally { cleanup(); }
+});
+
+test("[INV-module-verify-40] a failure whose rerun did not run (partial, skipped, not-applicable, offline) stays a failure, never pass-on-rerun", async () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  try {
+    goodModule(home, "test-fxgood");
+    const later = { C20: "partial", C21: "skipped", C22: "not-applicable", C25: "offline" };
+    // Each stub fails on its first attempt and on its rerun reports that it could not run (spec 10.4: never a silent pass).
+    stubRuntime(home, Object.fromEntries(Object.entries(later).map(([id, status]) => [id, stub(id, [
+      'import { existsSync, writeFileSync } from "node:fs";',
+      `export function check(s, ctx) { const f = \`\${ctx.home}/${id}-tried\`; if (!existsSync(f)) { writeFileSync(f, "1"); return { findings: [${errorFinding}], scanned: 1 }; }`,
+      `  return { status: "${status}", reason: "service unavailable", findings: [], scanned: 0 }; }`,
+    ].join("\n"), ", rerunOnFail: true")])));
+    for (const strict of [false, true]) {
+      for (const id of Object.keys(later)) rmSync(join(home, `${id}-tried`), { force: true });
+      const r = await verifyTargets(home, ["test-fxgood"], opts({ strict }));
+      for (const [id, status] of Object.entries(later)) {
+        const c = resultOf(r, "test-fxgood", id);
+        assert.equal(c.status, "fail", `${id} rerun ${status}`);
+        assert.equal(c.rerun, status);
+        assert.match(c.reason, /its rerun did not run/);
+        assert.equal(c.findings.length, 1, `${id} keeps the first attempt's finding`);
+      }
+      assert.equal(r.ok, false);
+      assert.deepEqual(r.targets[0].failed, ["C20", "C21", "C22", "C25"]);
+      assert.equal(receiptOf(home, "test-fxgood").status, "draft");
+      assert.deepEqual(receiptOf(home, "test-fxgood").flaky, []);
+    }
+  } finally { cleanup(); }
+});
+
+const gitIn = (cwd, ...args) => { const r = spawnSync("git", args, { cwd, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); };
+
+test("[INV-module-verify-41] --changed re-runs when C13's git answer changes: a git add -f under node_modules, or its ignore rule dropped", async () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  try {
+    const dir = goodModule(home, "test-fxdeps");
+    write(dir, { "node_modules/zz-pkg/index.js": "module.exports = 1;\n" });
+    gitIn(home, "init", "-q");
+    write(home, { ".gitignore": "modules/*/node_modules/\n" });
+    const full = async () => (await verifyTargets(home, ["test-fxdeps"], opts({ strict: true }))).targets[0];
+    const changed = async () => (await verifyTargets(home, ["test-fxdeps"], opts({ strict: true, changed: true }))).targets[0];
+    assert.equal((await full()).ok, true, "an ignored, untracked install passes");
+    assert.equal((await changed()).skipped, "unchanged");
+    write(home, { ".gitignore": "" });
+    const unignored = await changed();
+    assert.equal(unignored.skipped, undefined, "dropping the ignore rule re-verifies");
+    assert.ok(unignored.failed.includes("C13"), "and C13 now fails");
+    write(home, { ".gitignore": "modules/*/node_modules/\n" });
+    assert.equal((await full()).ok, true);
+    assert.equal((await changed()).skipped, "unchanged");
+    gitIn(home, "add", "-f", "modules/test-fxdeps/node_modules/zz-pkg/index.js");
+    const committed = await changed();
+    assert.equal(committed.skipped, undefined, "committing the dependency directory re-verifies");
+    assert.ok(committed.failed.includes("C13"), "and C13 now fails");
+  } finally { cleanup(); }
+});
+
+test("[INV-module-verify-42] a check id defined in both check directories is that check's error and never replaces the static check", async () => {
+  const { home, cleanup } = makeHome({ runtime: true });
+  const dirs = mkdtempSync(join(tmpdir(), "mv-dirs-"));
+  try {
+    goodModule(home, "test-fxgood", { over: { env: [{ name: "FX_TOKEN", required: true, secret: true, min_length: 16, dev_default: null, doc: "Token." }] },
+      files: { "src/env.ts": 'export const token = (): string => process.env.FX_TOKEN ?? "dev-token-literal-value";\n', "src/index.ts": 'import { token } from "./env";\n\nexport const MODULE_ID = "fixture";\n\nexport function greet(name: string): string {\n  return token() ? `Hello ${name}` : name;\n}\n' } });
+    write(home, { "tools/gates-runtime/checks/C12.mjs": stub("C12", "export function check() { return { findings: [], scanned: 9 }; }") });
+    for (const strict of [false, true]) {
+      const r = await verifyTargets(home, ["test-fxgood"], opts({ strict }));
+      const c12 = resultOf(r, "test-fxgood", "C12");
+      assert.equal(`${c12.status}: ${c12.reason}`, "error: C12 is defined in both tools/gates/checks and tools/gates-runtime/checks");
+      assert.equal(c12.group, "static", "the static check keeps its place");
+      assert.equal(r.ok, false);
+    }
+    // The other direction: a runtime id among the static checks, alone or also in the runtime directory.
+    write(dirs, { "static/C07.mjs": stub("C07", "export function check() { return { findings: [], scanned: 1 }; }"), "runtime/C08.mjs": stub("C08", "export function check() { return { findings: [], scanned: 1 }; }") });
+    const alone = await discoverChecks(home, { staticDir: join(dirs, "static"), runtimeDir: join(dirs, "runtime") });
+    assert.match(alone.get("C07").broken, /C07 is a runtime check: it belongs in tools\/gates-runtime\/checks/);
+    assert.equal(alone.get("C08").broken, undefined);
+    write(dirs, { "runtime/C07.mjs": stub("C07", "export function check() { return { findings: [], scanned: 1 }; }") });
+    const both = await discoverChecks(home, { staticDir: join(dirs, "static"), runtimeDir: join(dirs, "runtime") });
+    assert.match(both.get("C07").broken, /defined in both/);
+  } finally { cleanup(); rmSync(dirs, { recursive: true, force: true }); }
 });

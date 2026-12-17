@@ -36,13 +36,26 @@ export const spec = {
   },
 };
 
-/** Check files: static ones next to this engine, runtime ones under <home>/tools/gates-runtime/checks. */
-export async function discoverChecks(home, { runtimeDir = join(home, "tools", "gates-runtime", "checks") } = {}) {
+/**
+ * Check files: static ones next to this engine, runtime ones under <home>/tools/gates-runtime/checks. An id defined in
+ * both directories, or a runtime id defined among the static checks, is that check's error: one directory never
+ * silently replaces the other's check (a stray runtime C12.mjs must not switch the fail-open scan off).
+ */
+export async function discoverChecks(home, { runtimeDir = join(home, "tools", "gates-runtime", "checks"), staticDir = join(GATES_DIR, "checks") } = {}) {
   const found = new Map();
-  for (const [group, dir, expected] of [["static", join(GATES_DIR, "checks"), STATIC_CHECKS], ["runtime", runtimeDir, RUNTIME_CHECKS]]) {
+  for (const [group, dir, expected] of [["static", staticDir, STATIC_CHECKS], ["runtime", runtimeDir, RUNTIME_CHECKS]]) {
     const files = (() => { try { return readdirSync(dir).filter((f) => /^C\d\d\.mjs$/.test(f)); } catch { return []; } })();
     for (const id of new Set([...expected, ...files.map((f) => f.slice(0, 3))])) {
       const file = join(dir, `${id}.mjs`);
+      const prior = found.get(id);
+      if (prior) {
+        if (isFile(file)) found.set(id, { ...prior, missing: false, broken: `${id} is defined in both tools/gates/checks and tools/gates-runtime/checks` });
+        continue;
+      }
+      if (group === "static" && RUNTIME_CHECKS.includes(id)) {
+        found.set(id, { id, group, file, broken: `${id} is a runtime check: it belongs in tools/gates-runtime/checks, not tools/gates/checks`, meta: { id, title: "runtime check", fast: false } });
+        continue;
+      }
       if (!isFile(file)) { found.set(id, { id, group, missing: true, meta: { id, title: group === "runtime" ? "runtime check" : "static check", fast: false } }); continue; }
       // The modification time keys the import, so a long-lived process sees a check file that changed on disk. A file
       // that does not load or lacks meta/check is that check's error, never the end of the whole run.
@@ -120,7 +133,11 @@ export async function runCheck(entry, subject, ctx, { inProcess = false, rerun =
   const first = await attempt(entry, subject, ctx, inProcess);
   if (!rerun || !FAILED.has(first.status) || !(entry.meta.rerunOnFail ?? Boolean(entry.meta.heavy))) return { ...base, ...first };
   const second = await attempt(entry, subject, ctx, inProcess);
-  return { ...base, ...(FAILED.has(second.status) ? second : { ...second, status: "pass-on-rerun", first: first.findings.length }) };
+  // Only a second attempt that really passed clears the failure. A rerun that did not run (partial, skipped,
+  // not-applicable, offline, blocked) proves nothing: the first failure stands, with the rerun's status noted.
+  if (second.status === "pass") return { ...base, ...second, status: "pass-on-rerun", first: first.findings.length };
+  if (FAILED.has(second.status)) return { ...base, ...second };
+  return { ...base, ...first, rerun: second.status, reason: `${first.reason ? `${first.reason}; ` : ""}its rerun did not run (${second.status}${second.reason ? `: ${String(second.reason).slice(0, 120)}` : ""})` };
 }
 
 /** Receipt status of a full run (FRAMEWORK-SPEC 4.6). */

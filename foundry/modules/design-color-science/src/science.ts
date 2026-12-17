@@ -49,7 +49,8 @@ export function harmony(color: ColorInput, kind: Harmony): string[] | null {
   if (!lch) return null;
   if (kind === "monochrome")
     return [0.25, 0.45, 0.65, 0.85].map((L) => oklchToHex(L, lch.c * (0.6 + 0.4 * (1 - Math.abs(L - 0.55))), lch.h));
-  const turns = HARMONY_TURNS[kind] as readonly number[] | undefined;
+  // own keys only: "constructor" or "__proto__" is not a harmony
+  const turns = Object.hasOwn(HARMONY_TURNS, kind) ? HARMONY_TURNS[kind] : undefined;
   return turns ? turns.map((d) => oklchToHex(lch.l, lch.c, (lch.h + d + 360) % 360)) : null;
 }
 
@@ -128,7 +129,8 @@ export function deltaE2000(a: ColorInput | Lab, b: ColorInput | Lab, w: { kL?: n
   const p = lab(a);
   const q = lab(b);
   if (!p || !q) return Number.NaN;
-  return ciede2000(p, q, w.kL ?? 1, w.kC ?? 1, w.kH ?? 1);
+  const k = typeof w === "object" && w !== null ? w : {};
+  return ciede2000(p, q, k.kL ?? 1, k.kC ?? 1, k.kH ?? 1);
 }
 
 // ───────────────────────────── colour-vision deficiency ─────────────────────────────
@@ -142,15 +144,18 @@ const MACHADO: Readonly<Record<Exclude<Vision, "normal">, readonly number[]>> = 
   tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039],
 };
 
+const isVision = (v: unknown): v is Vision => v === "normal" || (typeof v === "string" && Object.hasOwn(MACHADO, v));
+
 /**
  * The colour as someone with this deficiency sees it, '#RRGGBB'. Severity 0..1 (default 1) blends the identity with
- * the published severity-1 matrix linearly: exact at 0 and 1, an approximation between. Null when not a colour.
+ * the published severity-1 matrix linearly: exact at 0 and 1, an approximation between. Null when not a colour or
+ * not one of the four visions.
  */
 export function simulateCvd(color: ColorInput, vision: Vision, severity = 1): string | null {
   const c = readColor(color);
-  if (!c) return null;
-  const m = vision === "normal" ? undefined : MACHADO[vision];
-  if (!m) return toHex(c);
+  if (!c || !isVision(vision)) return null;
+  if (vision === "normal") return toHex(c);
+  const m = MACHADO[vision];
   const s = Number.isFinite(severity) ? Math.min(1, Math.max(0, severity)) : 1;
   const lin = [srgbToLinear(c.r / 255), srgbToLinear(c.g / 255), srgbToLinear(c.b / 255)];
   const row = (i: number): number => {
@@ -170,21 +175,27 @@ export interface ConfusablePair {
 
 /**
  * Pairs of a palette that fall under `minDeltaE` (CIEDE2000) for any of `visions` (default: normal sight and the three
- * dichromacies), closest first. Unreadable entries are skipped. Use it on chart slots and status colours.
+ * dichromacies), closest first. Unreadable entries are skipped. Use it on chart slots and status colours. Null (never
+ * "nothing is confusable") when `minDeltaE` is not a finite positive number, a vision is unknown or the palette is
+ * not a list: a QA check with a bad threshold fails closed.
  */
 export function confusablePairs(
   palette: readonly ColorInput[],
   opts: { minDeltaE: number; visions?: readonly Vision[] },
-): ConfusablePair[] {
-  const visions = opts.visions ?? (["normal", "protan", "deutan", "tritan"] as const);
-  const hexes = palette.map((c) => readColor(c)).filter((c) => c !== null).map((c) => toHex(c));
+): ConfusablePair[] | null {
+  const o: { minDeltaE?: unknown; visions?: unknown } = typeof opts === "object" && opts !== null ? opts : {};
+  const min = o.minDeltaE;
+  if (typeof min !== "number" || !Number.isFinite(min) || min <= 0 || !Array.isArray(palette)) return null;
+  const visions: readonly unknown[] = o.visions === undefined ? ["normal", "protan", "deutan", "tritan"] : Array.isArray(o.visions) ? o.visions : [null];
+  if (!visions.every(isVision)) return null;
+  const hexes = (palette as readonly unknown[]).map((c) => readColor(c)).filter((c) => c !== null).map((c) => toHex(c));
   const out: ConfusablePair[] = [];
   for (const vision of visions) {
     const sim = hexes.map((h) => simulateCvd(h, vision) ?? h);
     for (let i = 0; i < hexes.length; i++)
       for (let j = i + 1; j < hexes.length; j++) {
         const d = deltaE2000(sim[i] ?? "", sim[j] ?? "");
-        if (d < opts.minDeltaE) out.push({ a: hexes[i] ?? "", b: hexes[j] ?? "", vision, deltaE: d });
+        if (d < min) out.push({ a: hexes[i] ?? "", b: hexes[j] ?? "", vision, deltaE: d });
       }
   }
   return out.sort((x, y) => x.deltaE - y.deltaE || (x.a < y.a ? -1 : x.a > y.a ? 1 : 0));

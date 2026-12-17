@@ -1,5 +1,5 @@
 {
-  "$comment": "Architecture rules of the static gate (FRAMEWORK-SPEC 4.4, 4.5, 10.1). devBypassHome is the one module where dev bypass flags may live (C12). allowable lists the rules an inline `// <rule>-allow: <reason>` may silence; nothing security-related is on it. licenceExceptions lets the owner accept a pinned package outside the licence allowlist, with a reason (C23).",
+  "$comment": "Architecture rules of the static gate (FRAMEWORK-SPEC 4.4, 4.5, 10.1). devBypassHome is the one module where dev bypass flags may live (C12). allowable lists the rules an inline `// <rule>-allow: <reason>` may silence; nothing security-related is on it. licenceExceptions lets the owner accept a pinned package outside the licence allowlist: each entry names the ecosystem, the package, the exact licence and a reason, or it covers nothing (C23).",
   "devBypassHome": "auth-bootstrap",
   "mathRandomLayers": ["foundation", "platform"],
   "allowable": ["C05.deep-import", "C05.undeclared-package", "C06.env-outside-spec"],
@@ -7,7 +7,7 @@
   "testCiteUnknownSeverity": "error",
   "licenceAllowlist": ["MIT", "Apache-2.0", "BSD", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC", "OFL-1.1"],
   "licenceExceptions": [
-    { "package": "postgres", "licence": "Unlicense", "reason": "Owner decision: postgres-js 4.3.0 is a public-domain dedication (Unlicense) and the Postgres driver FRAMEWORK-SPEC requires." }
+    { "ecosystem": "npm", "package": "postgres", "licence": "Unlicense", "reason": "Owner decision: postgres-js 4.3.0 is a public-domain dedication (Unlicense) and the Postgres driver FRAMEWORK-SPEC requires." }
   ],
   "sizeLimits": { "fileLines": 400, "exports": 40 },
   "requiredHeadings": ["Use when", "Not for", "Install", "Wire", "Gotchas", "Verify"],

@@ -8,9 +8,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isAlive, isPostmasterOf, isWatcherOf, waitUntilGone } from "./proc.mjs";
+import { isLeftOver, isPostmasterOf, isWatcherOf, startTime, waitUntilGone } from "./proc.mjs";
 
-export { isAlive } from "./proc.mjs";
+export { isAlive, isLeftOver, isSameProcess, startTime } from "./proc.mjs";
 
 export const SANDBOX_ROOT = "/tmp/foundry-pg";
 export const DEFAULT_BINDIR = "/usr/lib/postgresql/16/bin";
@@ -137,17 +137,22 @@ export function preflight(env = process.env) {
   return { bindir, runAs };
 }
 
-/** The sandbox root: created if missing, refused if it is a link, belongs to another user or is group/other-writable. */
+/**
+ * Why a directory may not serve as the sandbox root, or null: it must be a real directory (lstat, not a link) owned by
+ * uid or root and writable by nobody else, or another user could plant or swap sandbox directories under it.
+ * @param {import("node:fs").Stats} stat @param {number} uid
+ */
+export function rootProblem(stat, uid) {
+  if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.uid !== uid && stat.uid !== 0)) return "is not a directory owned by this user or root";
+  if ((stat.mode & 0o022) !== 0) return `is writable by group or others (mode ${(stat.mode & 0o7777).toString(8)})`;
+  return null;
+}
+
+/** The sandbox root: created if missing, refused when rootProblem names a problem. */
 export function sandboxRoot() {
   mkdirSync(SANDBOX_ROOT, { recursive: true, mode: 0o755 });
-  const stat = lstatSync(SANDBOX_ROOT);
-  const uid = process.getuid?.() ?? 0;
-  if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.uid !== uid && stat.uid !== 0)) {
-    throw unavailable(`${SANDBOX_ROOT} is not a directory owned by this user or root`, `remove ${SANDBOX_ROOT} and rerun`);
-  }
-  if ((stat.mode & 0o022) !== 0) {
-    throw unavailable(`${SANDBOX_ROOT} is writable by group or others (mode ${(stat.mode & 0o777).toString(8)})`, `chmod 755 ${SANDBOX_ROOT} (or remove it) and rerun`);
-  }
+  const problem = rootProblem(lstatSync(SANDBOX_ROOT), process.getuid?.() ?? 0);
+  if (problem) throw unavailable(`${SANDBOX_ROOT} ${problem}`, `chmod 755 ${SANDBOX_ROOT} if it is a directory owned by this user or root, otherwise remove it; then rerun`);
   return SANDBOX_ROOT;
 }
 
@@ -288,13 +293,17 @@ export function startSandbox(options = {}) {
   const dir = mkdtempSync(join(root, `${id}-`));
   const url = urlFor(dir, port);
   const ownerPid = options.ownerPid ?? null;
-  const marker = { tool: TOOL, version: 1, id, dir, port, owner_pid: ownerPid, starter_pid: process.pid, watcher_pid: /** @type {number | null} */ (null), created_at: new Date().toISOString(), url };
+  // owner and starter are recorded by pid and start time, so a reused pid is never taken for them (isLeftOver)
+  const marker = {
+    tool: TOOL, version: 1, id, dir, port, owner_pid: ownerPid, owner_start: startTime(ownerPid), starter_pid: process.pid,
+    starter_start: startTime(process.pid), watcher_pid: /** @type {number | null} */ (null), created_at: new Date().toISOString(), url,
+  };
   const writeMarker = () => writeFileSync(join(dir, MARKER), `${JSON.stringify(marker, null, 2)}\n`);
   writeMarker();
   chmodSync(dir, 0o700);
   if (host.runAs) chownSync(dir, host.runAs.uid, host.runAs.gid);
   try {
-    const watcherPid = ownerPid === null ? null : spawnWatcher(dir, ownerPid);
+    const watcherPid = ownerPid === null ? null : spawnWatcher(dir, ownerPid, marker.owner_start);
     marker.watcher_pid = watcherPid;
     writeMarker();
     const data = join(dir, "data");
@@ -313,17 +322,19 @@ export function startSandbox(options = {}) {
   }
 }
 
-/** @param {string} dir @param {number} ownerPid */
-function spawnWatcher(dir, ownerPid) {
-  const child = spawn(process.execPath, [join(HERE, "reaper.mjs"), dir, String(ownerPid)], { detached: true, stdio: "ignore" });
+/** @param {string} dir @param {number} ownerPid @param {number | null} ownerStart */
+function spawnWatcher(dir, ownerPid, ownerStart) {
+  const args = [join(HERE, "reaper.mjs"), dir, String(ownerPid), ...(ownerStart === null ? [] : [String(ownerStart)])];
+  const child = spawn(process.execPath, args, { detached: true, stdio: "ignore" });
   child.unref();
   return child.pid ?? null;
 }
 
 /**
- * What a killed or crashed run left behind: marked sandboxes whose owner process is gone, or whose server is not
- * running (a crash, or start.mjs without --owner-pid and a dead server). A sandbox whose watcher is alive is left to
- * it, so --stale never races a watcher's own teardown, and one whose starting process is alive may still be starting.
+ * What a killed or crashed run left behind (isLeftOver): marked sandboxes whose owner process is gone, or whose server
+ * is not running (a crash, or start.mjs without --owner-pid and a dead server). A sandbox whose watcher is alive is left
+ * to it, so --stale never races a watcher's own teardown, and one whose starting process is alive may still be starting.
+ * It covers the whole shared root: every agent's leftovers, not only this caller's.
  */
 export function staleDirs() {
   if (!existsSync(SANDBOX_ROOT)) return [];
@@ -332,25 +343,24 @@ export function staleDirs() {
     .map((name) => join(SANDBOX_ROOT, name))
     .filter((dir) => {
       const marker = readMarker(dir);
-      if (marker === null || isWatcherOf(marker.watcher_pid, dir) || isAlive(marker.starter_pid)) return false;
-      const ownerGone = Number.isInteger(marker.owner_pid) && !isAlive(marker.owner_pid);
       const data = join(dir, "data");
-      return ownerGone || !isPostmasterOf(postmasterPid(data), data);
+      return marker !== null && isLeftOver(marker, dir, () => isPostmasterOf(postmasterPid(data), data));
     });
 }
 
 /**
  * Does an outer variable name a database a client could reach? libpq's PG*, DATABASE_URL and every *_DATABASE_URL or
- * DATABASE_URL_* (the variable apps and the Python modules read), the hosting aliases POSTGRES_* (POSTGRES_URL,
- * POSTGRES_URL_NON_POOLING, POSTGRES_PRISMA_URL, POSTGRES_HOST, ...) and DIRECT_URL / *_DIRECT_URL. Case-insensitive
- * for everything but PG*, as the toolchain's Python test sandbox does.
+ * DATABASE_URL_* (the variable apps and the Python modules read), the hosting aliases POSTGRES_* and POSTGRESQL_*
+ * (POSTGRES_URL, POSTGRES_URL_NON_POOLING, POSTGRES_PRISMA_URL, POSTGRESQL_URL, ...), DB_URL / *_DB_URL and
+ * DIRECT_URL / *_DIRECT_URL. Case-insensitive for everything but PG*, as the toolchain's Python test sandbox does.
  * @param {string} key
  */
 export function namesADatabase(key) {
   if (key.startsWith("PG")) return true;
   const upper = key.toUpperCase();
   return upper === "DATABASE_URL" || upper.endsWith("_DATABASE_URL") || upper.startsWith("DATABASE_URL_")
-    || upper.startsWith("POSTGRES_") || upper === "DIRECT_URL" || upper.endsWith("_DIRECT_URL");
+    || upper.startsWith("POSTGRES_") || upper.startsWith("POSTGRESQL_") || upper === "DB_URL" || upper.endsWith("_DB_URL")
+    || upper === "DIRECT_URL" || upper.endsWith("_DIRECT_URL");
 }
 
 /**

@@ -5,7 +5,7 @@
       "id": "INV-pg-sandbox-1",
       "class": "defect",
       "severity": "security",
-      "rule": "The command run by with-pg never sees an outer variable that names a database: libpq's PG* (PGHOST, PGHOSTADDR, PGSERVICE, PGPASSWORD, PGOPTIONS, ...), DATABASE_URL, every *_DATABASE_URL and DATABASE_URL_*, the hosting aliases POSTGRES_* (POSTGRES_URL, POSTGRES_URL_NON_POOLING, ...) and DIRECT_URL / *_DIRECT_URL, or an outer FOUNDRY_PG_URL; DATABASE_URL and FOUNDRY_PG_URL name the sandbox. Each would let a client, an app or psql \"\" reach a real database instead of the throwaway one (the lesson of a truncated development database).",
+      "rule": "The command run by with-pg never sees an outer variable that names a database: libpq's PG* (PGHOST, PGHOSTADDR, PGSERVICE, PGPASSWORD, PGOPTIONS, ...), DATABASE_URL, every *_DATABASE_URL and DATABASE_URL_*, the hosting aliases POSTGRES_* and POSTGRESQL_* (POSTGRES_URL, POSTGRES_URL_NON_POOLING, POSTGRESQL_URL, ...), DB_URL / *_DB_URL and DIRECT_URL / *_DIRECT_URL, or an outer FOUNDRY_PG_URL; DATABASE_URL and FOUNDRY_PG_URL name the sandbox. Each would let a client, an app or psql \"\" reach a real database instead of the throwaway one (the lesson of a truncated development database).",
       "test": "test/env.test.mjs::[INV-pg-sandbox-1] the child environment drops every outer variable that names a database and points the rest at the sandbox",
       "probe": {
         "file": "lib.mjs",
@@ -53,11 +53,11 @@
       "id": "INV-pg-sandbox-5",
       "class": "defect",
       "severity": "correctness",
-      "rule": "A detached watcher removes the cluster within seconds when its owner process is gone, so a SIGKILLed with-pg (or a script that never called stop) leaves no server and no data directory behind.",
+      "rule": "A detached watcher removes the cluster within seconds when its owner process is gone, so a SIGKILLed with-pg (or a script that never called stop) leaves no server and no data directory behind. The owner is compared by pid and start time (/proc/<pid>/stat), so a reused pid does not keep the cluster alive.",
       "test": "test/lifecycle.test.mjs::[INV-pg-sandbox-5] when with-pg itself is SIGKILLed, the watcher removes the cluster within seconds",
       "probe": {
         "file": "reaper.mjs",
-        "find": "if (isAlive(owner)) return;",
+        "find": "if (isSameProcess(owner, ownerStart)) return;",
         "replace": "return;"
       }
     },
@@ -101,12 +101,12 @@
       "id": "INV-pg-sandbox-9",
       "class": "defect",
       "severity": "security",
-      "rule": "Teardown (root, pg_ctl as postgres, then SIGKILL) signals the pid in postmaster.pid only while /proc shows it is this cluster's postmaster (the postgres binary with the data directory as its working directory). A stale pid file after a crash, whose pid now belongs to an unrelated process or to another sandbox's server, is treated as a stopped server: the directory is removed and nothing is signalled.",
-      "test": "test/teardown.test.mjs::[INV-pg-sandbox-9] teardown never signals a process a stale postmaster.pid names when it is not this cluster's server",
+      "rule": "Teardown (root, pg_ctl as postgres, then SIGKILL) signals the pid in postmaster.pid only while /proc shows it is this cluster's postmaster, never merely because the pid is alive. A stale pid file after a crash, whose pid now belongs to an unrelated process, is treated as a stopped server: the directory is removed and nothing is signalled.",
+      "test": "test/teardown.test.mjs::[INV-pg-sandbox-9] [INV-pg-sandbox-11] teardown never signals a process a stale postmaster.pid names: not an unrelated process, not another sandbox's live server",
       "probe": {
         "file": "lib.mjs",
         "find": "const ours = () => isPostmasterOf(pid, data);",
-        "replace": "const ours = () => isAlive(pid);"
+        "replace": "const ours = () => pid !== null && existsSync(`/proc/${pid}`);"
       }
     },
     {
@@ -119,6 +119,18 @@
         "file": "lib.mjs",
         "find": "chmodSync(dir, 0o700);",
         "replace": "chmodSync(dir, 0o755);"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-11",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A postmaster is this cluster's only when it runs with this cluster's data directory as its working directory, not merely because it is a live postgres process: when a stale postmaster.pid names another sandbox's live server (pid reuse after a crash; both run as postgres, so pg_ctl could stop it), teardown removes the directory and that other cluster keeps serving.",
+      "test": "test/teardown.test.mjs::[INV-pg-sandbox-9] [INV-pg-sandbox-11] teardown never signals a process a stale postmaster.pid names: not an unrelated process, not another sandbox's live server",
+      "probe": {
+        "file": "proc.mjs",
+        "find": "return realpathSync(`/proc/${pid}/cwd`) === realpathSync(dataDir);",
+        "replace": "return true;"
       }
     }
   ]

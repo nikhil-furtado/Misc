@@ -125,6 +125,7 @@ describe("policy.next", () => {
     const p = retryPolicy({ maxAttempts: 5, baseMs: 100, capMs: 1_000, jitter: "none", maxRetryAfterMs: 60_000 });
     expect(p.next(1, NOW, { retryAfterMs: 30_000 })).toEqual({ kind: "retry", delayMs: 30_000, retryAt: NOW + 30_000 });
     expect(p.next(1, NOW, { retryAfterMs: 10 })).toMatchObject({ delayMs: 100 });
+    expect(p.next(1, NOW, { retryAfterMs: 60_000 })).toEqual({ kind: "retry", delayMs: 60_000, retryAt: NOW + 60_000 }); // the limit itself still waits
     expect(p.next(1, NOW, { retryAfterMs: 60_001 })).toEqual({ kind: "dead", reason: "retry_after_too_long" });
     expect(retryPolicy({ maxAttempts: 2, baseMs: 1, capMs: 2 }).maxRetryAfterMs).toBe(900_000);
   });
@@ -179,6 +180,15 @@ describe("withRetry", () => {
       await expect(withRetry(() => { calls++; return Promise.reject(err); }, db, { sleep })).rejects.toBe(err);
       expect([calls, waits]).toEqual([1, []]);
     }
+  });
+
+  it("a classifier that throws makes the failure fatal: the original error reaches the caller, not the classifier's", async () => {
+    const original = Object.assign(new Error("upstream reset"), { code: "ECONNRESET" });
+    const { waits, sleep } = recorder();
+    let calls = 0;
+    const classify = (): never => { throw new Error("rule bug"); };
+    await expect(withRetry(() => { calls++; return Promise.reject(original); }, db, { sleep, classify })).rejects.toBe(original);
+    expect([calls, waits]).toEqual([1, []]);
   });
 
   it("a failure that keeps happening stops after the allowed tries with the last error, no wait after the last", async () => {

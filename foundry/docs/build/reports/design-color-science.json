@@ -7,58 +7,45 @@
     "design-color-science (module)",
     "  C01 Manifest schema: pass, 2 scanned",
     "  C02 Required files and layout: pass, 11 scanned",
-    "  C03 AGENT.md lint: pass, 85 scanned",
-    "  C04 Invariant linkage: pass, 22 scanned",
-    "  C05 Import graph: pass, 14 scanned",
-    "  C06 Env discipline: pass, 6 scanned",
-    "  C07 runtime check: not-installed (module-verify-runtime has no C07)",
-    "  C08 runtime check: not-installed (module-verify-runtime has no C08)",
-    "  C09 runtime check: not-installed (module-verify-runtime has no C09)",
-    "  C10 runtime check: not-installed (module-verify-runtime has no C10)",
-    "  C11 Secrets and personal data: pass, 19 scanned",
-    "  C12 Fail-closed: pass, 19 scanned",
-    "  C13 Copy-set hygiene: pass, 18 scanned",
+    "  C03 AGENT.md lint: pass, 90 scanned",
+    "  C04 Invariant linkage: pass, 23 scanned",
+    "  C05 Import graph: pass, 15 scanned",
+    "  C06 Env discipline: pass, 7 scanned",
+    "  C07-C10, C15, C16, C18, C20-C22, C25: not-installed (module-verify-runtime has no such check)",
+    "  C11 Secrets and personal data: pass, 20 scanned",
+    "  C12 Fail-closed: pass, 20 scanned",
+    "  C13 Copy-set hygiene: pass, 19 scanned",
     "  C14 Design lint: skipped (design-lint-absent)",
-    "  C15 runtime check: not-installed (module-verify-runtime has no C15)",
-    "  C16 runtime check: not-installed (module-verify-runtime has no C16)",
     "  C17 Docs in sync: pass",
-    "  C18 runtime check: not-installed (module-verify-runtime has no C18)",
-    "  C19 Size budget: pass, 20 scanned",
-    "  C20 runtime check: not-installed (module-verify-runtime has no C20)",
-    "  C21 runtime check: not-installed (module-verify-runtime has no C21)",
-    "  C22 runtime check: not-installed (module-verify-runtime has no C22)",
+    "  C19 Size budget: pass, 22 scanned",
     "  C23 Dependencies and licences: pass",
-    "  C24 Provenance and aliases: pass, 80 scanned",
-    "  C25 runtime check: not-installed (module-verify-runtime has no C25)",
+    "  C24 Provenance and aliases: pass, 102 scanned",
     "design-color-science: FAIL (C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/design-color-science.json",
-    "1 target(s), 1 failed, 0 unchanged",
-    "FND-E050 Verification of design-color-science failed check C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25.",
-    "Fix: Fix the findings printed above, then rerun `foundry verify design-color-science --strict`."
+    "FND-E050 Verification of design-color-science failed check C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25."
   ],
-  "summary": "Built design-color-science: a dependency-free colour module (parse, OKLab/OKLCH with chroma-bisection gamut mapping, WCAG contrast with a floored label, grades, best ink, blend and mix, ramps, harmony, CIEDE2000, Machado 2009 CVD simulation, confusable pairs) and a contrast-by-construction solver (solvePalette for light and dark role sets of a NEW theme, toward against the worst of several backgrounds, injectable PAIR_RULES checked on every surface, contrastMatrix, toneVars, toDtcg). Every static check passes; the runtime checks are not installed and C14 is skipped (design-lint not built yet), so the status is verified-partial.",
+  "summary": "Fix round 1 of design-color-science. The three majors are fixed at the root: (1) the INV-2 test now refuses values with an interior line break or separator ('#fff\\n;}body{x}', '#abc\\r\\nx', '#ffffff\\u2028x', '#fff\\n'+'red' and more) and fuzzes 3000 strings asserting every non-null answer is exactly #RRGGBB; the m-flag mutation is the probe of a new security lesson INV-16 cited by the same test (INV-2 keeps its unanchored-pattern probe); (2) INV-13 asserts chroma retention against what sRGB can show at the twin's lightness and the signal's hue (>= 90%, less one 8-bit step for near-greys) for every seed, and the hue bound for every saturated seed without the t.c >= 0.04 skip; (3) toward now searches both directions (scan in 0.0025 lightness steps, nearest passing colour, bisected back toward the start) with a minimum per background, and the solver builds every background role (the inverse band moved into the page step) before any foreground, so the four rules from the verdict, alone and together, in both modes, solve to ok (new test); JSDocs and AGENT.md state exactly which rules are solved and which are only checked. Minors: ring === ink-1 asserted, the hairline fallback exercised (killed the 1.2 -> 1 mutation), gamut-edge chroma pinned in INV-9, harness tests/brain/color.test.ts listed (15 rows) with the 20,000-map performance guard ported, Object.hasOwn lookups and null-safe options everywhere (new tests), confusablePairs null on a bad threshold or vision, translucent seeds and malformed rules warn with ok false, toneVars returns #RRGGBB slots or null, the Wire snippet has its import line and ConfusablePair is exported. The search moved to src/toward.ts to keep solver.ts under 400 lines. Every installed static check passes; runtime checks are not installed and C14 is skipped, so the status stays verified-partial.",
   "files_written": [
     "modules/design-color-science/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md}",
-    "modules/design-color-science/src/{index,oklab,parse,contrast,science,solver}.ts",
-    "modules/design-color-science/test/{convert,contrast,science,solver,smoke}.test.ts",
-    "modules/design-color-science/test/{rng,golden-seeds}.ts",
-    "modules/design-color-science/test/fixtures/solver-golden.json",
-    "modules/design-color-science/examples/usage.ts",
-    "docs/build/briefs/design-color-science.md (generated by tools/unit_brief.py)",
+    "modules/design-color-science/src/{index,contrast,science,solver}.ts (changed), src/toward.ts (new: the two-sided search split out of solver.ts)",
+    "modules/design-color-science/test/{convert,contrast,science,solver}.test.ts (changed)",
+    "modules/design-color-science/test/fixtures/solver-golden.json (regenerated: 11 grey values moved by one 8-bit step, see deviations)",
+    "modules/design-color-science/examples/usage.ts (toneVars and confusablePairs now return null on bad input)",
     "docs/build/reports/design-color-science.json",
     ".verify/design-color-science.json (gitignored receipt)"
   ],
   "src_lines": {
-    "total": 929,
+    "total": 1044,
     "budget": 1500,
     "files": {
       "src/contrast.ts": 94,
-      "src/index.ts": 31,
+      "src/index.ts": 32,
       "src/oklab.ts": 125,
       "src/parse.ts": 163,
-      "src/science.ts": 191,
-      "src/solver.ts": 325
+      "src/science.ts": 202,
+      "src/solver.ts": 305,
+      "src/toward.ts": 123
     },
-    "exports": 39
+    "exports": 40
   },
   "tests": {
     "files": [
@@ -73,32 +60,33 @@
       "test/golden-seeds.ts",
       "test/fixtures/solver-golden.json (generated once by a scratch script; the test compares with deepEqual and never writes)"
     ],
-    "result": "51 passed, 0 failed, 0 skipped; same under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE 1, 7 and 11"
+    "result": "58 passed, 0 failed, 0 skipped under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=11"
   },
   "acceptance": {
-    "verify_strict_or_tier_a_bootstrap": "verify --strict: every installed static check passes (C01-C06, C11-C13, C17, C19, C23, C24); C14 skipped (design-lint absent); runtime checks not installed. Bootstrap checks: strict tsc 0 errors in this module, tests green in both time zones shuffled, guard scanners 0 errors 0 warnings, eslint 0 problems",
-    "provenance_ported_tests": "C24 pass: every test of the harness, cohost and picasso source test files cited is a row (ported, changed, merged or not portable with a reason), plus new rows",
+    "verify_strict_or_tier_a_bootstrap": "verify --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); runtime checks not installed. Strict tsc (module incl. test/ and examples/, noUncheckedIndexedAccess, exactOptionalPropertyTypes) 0 errors; root tsc 0 errors in this module; vitest 58/58 in both time zones shuffled; eslint 0 problems; guard 19 files 0 errors 0 warnings",
+    "provenance_ported_tests": "C24 pass: harness tests/site/tokens.test.ts, harness tests/brain/color.test.ts (added this round: 15 rows, the 20,000-map performance guard ported), cohost and picasso test files, plus new rows",
     "published_vectors": "black/white 21, #777 on white 4.48 (contrast.test.ts); OKLab red/green/blue reference values to 4 decimals (convert.test.ts); all 34 Sharma CIEDE2000 pairs to 1e-4 both ways; Machado severity-1 matrices on the pure primaries (science.test.ts)",
-    "property_tests": "round trip within 1/255 over 3000 seeded colours; gamut mapping always valid #RRGGBB with hue kept (INV-9); ratioLabel(4.499) is '4.4' and no label exceeds its ratio (INV-1)",
+    "property_tests": "round trip within 1/255 over 3000 colours; INV-9 gamut mapping always valid #RRGGBB, hue kept, and mapped colours sit on the gamut edge (asking for 0.02 more chroma gives under 0.01 more); ratioLabel(4.499) is '4.4' (INV-1)",
     "parse_fuzz": "1000 malformed strings: null, never a throw (INV-8)",
-    "random_seeds": "200 seeded seeds across near-white, near-black, yellow, mid-tone and any, both modes, every PAIR_RULES pair recomputed with contrast() meets its minimum (INV-7)",
-    "golden": "12 fixed seeds compared to test/fixtures/solver-golden.json; deterministic in any order of seeds",
-    "size": "929 source lines of 1500; largest file 325 lines; 39 exports of 40"
+    "random_seeds": "INV-7: 200 seeded seeds in both modes, every PAIR_RULES pair recomputed meets its minimum; scratch attack of 2000 random seeds (a third with a secondary): 0 failures, 1.25 ms per both-mode solve",
+    "golden": "12 fixed seeds compared to test/fixtures/solver-golden.json with deepEqual; regenerated once this round (11 values of three grey seeds moved by one 8-bit step in one channel, every ok flag unchanged); deterministic in any order",
+    "size": "1044 source lines of 1500; largest file solver.ts 305 lines; 40 exports"
   },
   "invariants": {
     "defect": [
       "INV-design-color-science-1 (L0292, probe)",
-      "INV-design-color-science-2 (L0293, security, probe)",
+      "INV-design-color-science-2 (L0293, security, probe: unanchored pattern)",
       "INV-design-color-science-3 (L0294, probe)",
-      "INV-design-color-science-4 (L0295, probe)",
+      "INV-design-color-science-4 (L0295, probe now on score() in src/toward.ts)",
       "INV-design-color-science-6 (L0297)",
       "INV-design-color-science-7",
       "INV-design-color-science-8",
-      "INV-design-color-science-9",
+      "INV-design-color-science-9 (now pins gamut-edge chroma)",
       "INV-design-color-science-10",
       "INV-design-color-science-11",
-      "INV-design-color-science-13 (ux: hue drift tolerance, measured worst 1.33 degrees, bound 12)",
-      "INV-design-color-science-15"
+      "INV-design-color-science-13 (ux: hue within 12 degrees and chroma >= 90% of the room sRGB has, less one 8-bit step)",
+      "INV-design-color-science-15",
+      "INV-design-color-science-16 (new, security, probe: the m flag on SAFE_HEX; cited by the same test as INV-2)"
     ],
     "design": [
       "INV-design-color-science-5 (L0296) -> AGENT.md#gotchas, also tested",
@@ -106,37 +94,104 @@
       "INV-design-color-science-14 (NEW themes only) -> AGENT.md#gotchas"
     ]
   },
-  "probes": "Each probe in module.json was applied to a copy of the module outside the repository and its named test run: INV-1 (Math.floor -> Math.round), INV-2 (unanchored hex pattern), INV-3 (surfaces reduced to canvas), INV-4 (worst -> best background) were all killed; the unmutated copy passes the same targeted test",
+  "probes": "Every probe in module.json applied to a copy of the module in /tmp (node_modules symlinked) and its own test run with -t '<id>\\]': INV-1 (floor -> round), INV-2 (unanchored), INV-3 (surfaces = canvas), INV-4 (min -> max in score), INV-16 (m flag) all killed; the unmutated copy passes. Extra mutations from the verdict, now killed by their cited tests: ring solved from the brand (INV-5 test), hairline 1.2 -> 1 (hairline test), twin walked at chroma 0 or 30% (INV-13), chroma collapsed to 0 or 3- and 6-step bisection in gamut mapping (INV-9), one-sided toward or one-sided solver search and a single max minimum per role (two-sided rules test), alpha warning disabled (translucent seed test), confusablePairs finiteness check removed (fail-closed test)",
   "gates_available": [
-    "node bin/foundry.mjs verify design-color-science --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 run and pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not installed",
-    "node tools/scanners/guard.mjs modules/design-color-science --copy-set --layer design --kind lib: 18 files, 0 errors, 0 warnings",
-    "strict tsc --noEmit on the module including test/ and examples/ (scratch tsconfig in /tmp extending tsconfig.base.json): 0 errors",
-    "npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (run-heavy): exit 2, 0 errors in this module; the 4 errors are in modules/core-ids-utils tests (zod and ioredis not installed at the root)",
-    "npx vitest run modules/design-color-science under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE (run-heavy): 51 passed",
+    "node bin/foundry.mjs verify design-color-science --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not installed",
+    "node tools/scanners/guard.mjs modules/design-color-science --copy-set --layer design --kind lib: 19 files, 0 errors, 0 warnings",
+    "strict tsc --noEmit on the module including test/ and examples/ (scratch tsconfig in /tmp extending tsconfig.base.json, noUncheckedIndexedAccess, exactOptionalPropertyTypes; run-heavy): 0 errors",
+    "npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (run-heavy): exit 2, 0 errors in this module; the 4 errors are in modules/core-ids-utils tests",
+    "npx vitest run modules/design-color-science under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=11 (run-heavy): 58 passed",
     "npx eslint modules/design-color-science (run-heavy): 0 problems",
-    "npx tsx modules/design-color-science/examples/usage.ts: smoke ok",
+    "npx tsx modules/design-color-science/examples/usage.ts: smoke ok: body on card 15.4:1 AAA",
+    "AGENT.md Wire snippet copied into a scratch app layout (src/foundry/design-color-science) and type-checked strictly and run with tsx: ok",
     "mutation probes run by hand on a copy outside the repository (C25 itself is not installed)"
   ],
-  "ported_tests": "See PROVENANCE.md Ported tests: harness tests/site/tokens.test.ts (42 tests: 10 ported, 9 changed, 3 merged, 20 not portable: brandLook site-spec mapping, stylesheet generation, shape and type tokens, CSS variable lint, stylesheet read-back and the Chromium test), cohost tests/unit/public-color.test.ts (13: 1 ported, 2 changed, 5 merged, 5 not portable as product helpers or product colours), picasso tests/unit/gates/ciede2000.test.ts (5: 2 ported, 1 merged, 2 not portable: nearest-approved-colour lookup), and 5 new rows",
+  "ported_tests": "See PROVENANCE.md Ported tests: harness tests/site/tokens.test.ts (42 rows), harness tests/brain/color.test.ts (15 rows added this round: 6 ported incl. the 20,000-conversion performance guard, 4 merged or changed, 5 not portable: approved pairs, square kit matrix, role inference, usage shares and names are product features), cohost tests/unit/public-color.test.ts (13), picasso tests/unit/gates/ciede2000.test.ts (5), and new rows",
   "deviations": [
     "solvePalette returns roles per mode ({ light?, dark? }) instead of a flat roles record, because mode 'both' must return both sets; matrix rows carry their mode.",
     "The seed has no tone (tone is the argument of toneVars(roles, tone)); the seed gains an optional paper.",
     "Roles follow the token contract names (canvas, surface-1/2, surface-inverse, on-inverse, ink-1/2, line-1/3, ring, signal, on-signal, signal-ink) plus secondary and secondary-ink as an extension.",
-    "confusablePairs takes visions (including normal sight by default) instead of types, and minDeltaE is required.",
     "simulateCvd severity below 1 interpolates linearly to the severity-1 Machado matrix (only severity 1 is checked against published values).",
     "toDtcg works on one mode's role set and returns null for a role that is not a colour.",
     "The inverse and signal tones use their single label colour for every text, line and control slot.",
     "No APCA helper although the brief summary mentions APCA-style helpers: the brief's own risk puts APCA out of scope for the gate (INV-12, AGENT.md gotcha).",
     "Gamut mapping keeps the hue within about 7 degrees for L >= 0.1; below that 8-bit rounding of near-blacks can move the hue further, so INV-9 asserts the bound only there.",
-    "No src/server.ts or src/next.ts: nothing needs a framework API."
+    "No src/server.ts or src/next.ts: nothing needs a framework API.",
+    "confusablePairs takes visions (including normal sight by default) instead of types, minDeltaE is required, and it returns null (not []) for a threshold that is not a finite positive number, an unknown vision or a palette that is not a list.",
+    "toneVars returns its slots normalised to #RRGGBB and null when a slot's role is not a #RGB/#RRGGBB colour (an unknown tone reads as canvas); the example handles null.",
+    "toward searches both directions in 0.0025 lightness steps and returns the passing colour nearest the start (the source walked one direction in 0.01 steps); the solver gives each rule its own minimum and builds every background role before any foreground. Rules whose fg is a background role or whose bg is another foreground role are only checked (documented in the JSDoc and AGENT.md).",
+    "The golden fixture was regenerated this round: 11 values of the grey seeds #777777, #FAFAFA and #050505 moved by one 8-bit step in one channel (e.g. ink-2 #636363 -> #646363, the nearer passing colour of the finer search); all other values and every ok flag are unchanged.",
+    "INV-13 allows one 8-bit rounding step (0.0025) of chroma below 90% of the room, which only matters for near-grey seeds (a #FFFDFC seed's twin has 0.0025 chroma against 0.0030 room).",
+    "The m-flag probe is carried by a new security lesson INV-16 (one probe per lesson) whose test is the same test as INV-2; its title cites both ids.",
+    "The scan and bisection moved from src/solver.ts to src/toward.ts to keep every source file under 400 lines; toward is still exported from src/index.ts."
   ],
   "open_issues": [
-    "Runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) are not installed yet, so the status is at most verified-partial; C25 should confirm the four probes when it lands.",
+    "Runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) are not installed yet, so the status is at most verified-partial; C25 should confirm the five probes when it lands.",
     "C14 Design lint was skipped because design-lint is not built yet.",
-    "The root type-check (tools/toolchain/tsconfig.root.json) exits 2 because of modules/core-ids-utils tests (zod and ioredis missing at the root); not this unit's files.",
-    "examples/usage.ts is outside the root tsconfig include; it is type-checked through test/smoke.test.ts, which imports it, and by the scratch strict tsc.",
+    "The root type-check (tools/toolchain/tsconfig.root.json) exits 2 because of modules/core-ids-utils tests (not this unit's files).",
+    "modules/design-tokens-contract (built alongside) reports that the solver's `secondary` and `secondary-ink` are not contract roles, and that the contract's shadcn alias `secondary` means surface-2. Roles were not renamed in this round (not trivial: the role set, PAIR_RULES, golden fixture and toDtcg output all carry the names); the integrator should decide whether the contract gains a second spot colour or the solver renames these two roles (e.g. accent-2 / accent-2-ink) before design-tokens-build reads toDtcg output.",
+    "examples/usage.ts is outside the root tsconfig include; it is type-checked through test/smoke.test.ts and by the scratch strict tsc.",
     "Source repository rolo is not available here (not needed by this unit). Chrome is not installed, so the source's browser test was recorded as not portable."
   ],
   "pins_requests": [],
-  "notes": "No packages installed; vitest, typescript and tsx came from the root node_modules. No git commands that change the repository were run."
+  "notes": "No packages installed; vitest, typescript and tsx came from the root node_modules. No git commands that change the repository were run. Scratch dirs under /tmp were removed except /tmp/dcs-scratch (probe and attack scripts, outside the repository).",
+  "round": 1,
+  "fix_round": 1,
+  "findings_addressed": [
+    {
+      "severity": "major",
+      "where": "test/convert.test.ts INV-2",
+      "fix": "line-terminator inputs refused, 3000-string fuzz asserts null or #RRGGBB, m-flag probe on new security lesson INV-16 (killed)"
+    },
+    {
+      "severity": "major",
+      "where": "test/solver.test.ts INV-13",
+      "fix": "chroma retention asserted for every seed against hexToOklch(oklchToHex(t.l, b.c, b.h)).c, hue bound for every saturated seed with no t.c skip; chroma 0 and 30% mutations killed"
+    },
+    {
+      "severity": "major",
+      "where": "src/solver.ts toward and solvePalette",
+      "fix": "two-sided search with per-background minimums, background roles built first, JSDoc and AGENT.md state solved vs checked; test injects the four rules alone and together in both modes and expects ok"
+    },
+    {
+      "severity": "minor",
+      "where": "ring === ink-1",
+      "fix": "asserted in the INV-5 test (ring-from-brand mutation killed)"
+    },
+    {
+      "severity": "minor",
+      "where": "hairline fallback",
+      "fix": "test with a light body ink where the first mix is under 1.2:1 (1.2 -> 1 mutation killed)"
+    },
+    {
+      "severity": "minor",
+      "where": "INV-9",
+      "fix": "mapped colours pinned to the gamut edge (collapse and 3- and 6-step bisection killed)"
+    },
+    {
+      "severity": "minor",
+      "where": "PROVENANCE.md",
+      "fix": "harness tests/brain/color.test.ts listed title by title; performance guard ported"
+    },
+    {
+      "severity": "minor",
+      "where": "untyped bad arguments",
+      "fix": "Object.hasOwn lookups (harmony, simulateCvd, toneVars, role reads), null-safe options (grade, bestInk, deltaE2000, toward, contrastMatrix, solvePalette, confusablePairs), tested"
+    },
+    {
+      "severity": "minor",
+      "where": "confusablePairs threshold",
+      "fix": "null for a non-finite or non-positive threshold, an unknown vision or a non-list palette, tested"
+    },
+    {
+      "severity": "minor",
+      "where": "translucent seed",
+      "fix": "warning and ok false for brand, secondary or paper with alpha < 1, tested"
+    },
+    {
+      "severity": "minor",
+      "where": "AGENT.md Wire / ConfusablePair",
+      "fix": "import line added (snippet type-checked and run in a scratch app layout); type ConfusablePair exported"
+    }
+  ]
 }

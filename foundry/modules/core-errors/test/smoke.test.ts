@@ -171,6 +171,7 @@ describe("smoke: Next route handler", () => {
     expect((await post("{oops")).status).toBe(400);
     expect((await post("")).status).toBe(400);
     expect((await post(new Uint8Array([0xff, 0xfe]))).status).toBe(400);
+    expect((await post(new Uint8Array([0x22, 0xff, 0x22]))).status).toBe(400); // invalid UTF-8 inside a JSON string: refused, not read as U+FFFD
     expect((await post(JSON.stringify({ a: "b".repeat(100) }))).status).toBe(413);
     expect((await post("{}", { "content-length": "999999" })).status).toBe(413);
     const stream = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < 10; i++) c.enqueue(new TextEncoder().encode("[1,2,3,4,5]")); c.close(); } });

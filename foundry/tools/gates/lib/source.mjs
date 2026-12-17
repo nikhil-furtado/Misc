@@ -169,10 +169,14 @@ export function exportsOf(fileAbs, seen = new Set()) {
   return [...names].sort();
 }
 
+// `process.env`, `process?.env`, `process["env"]` and a member chain split over lines (`process\n  .env`).
+const PROCESS_ENV = String.raw`\bprocess\s*(?:\?\.\s*env\b|\.\s*env\b|(?:\?\.)?\s*\[\s*(?<pq>["'\`])env\k<pq>\s*\])`;
+
 /**
  * Env reads of a file: { name | null, line, computed? }. name null: the whole environment is touched (destructured or
  * passed on), or the name is computed (`process.env[prefix + "_KEY"]`, a template with a substitution: computed true).
  * Only the complete literal forms (`.NAME`, `["NAME"]`, `get("NAME")`) give a name; every other access is a read too.
+ * Regexes, not a parser: an alias of process itself (`const p = process; p.env`) is not followed.
  */
 export function envReadsOf(text, kind = "js") {
   const code = stripComments(text, kind);
@@ -186,11 +190,21 @@ export function envReadsOf(text, kind = "js") {
       [/\bos\.environ\s*(?:\[|\.get\()(?!\s*(["'])[A-Z_][A-Z0-9_]*\1\s*[,)\]])/g, -1], [/\bos\.getenv\((?!\s*(["'])[A-Z_][A-Z0-9_]*\1\s*[,)])/g, -1],
     ]
     : [
-      [/\bprocess\.env(?:\?\.|\s*\.)\s*([A-Za-z_][A-Za-z0-9_]*)/g, 1], [/\bprocess\.env(?:\?\.)?\s*\[\s*(["'`])([A-Za-z_][A-Za-z0-9_]*)\1\s*\]/g, 2],
-      [/\bprocess\.env(?:\?\.)?\s*\[(?!\s*(["'`])[A-Za-z_][A-Za-z0-9_]*\1\s*\])/g, -1],
-      [/\bprocess\.env\b(?!\s*(?:\?\.|\.|\[))/g, 0], [/\bimport\.meta\.env\b/g, 0], [/\bDeno\.env\b/g, 0],
+      [new RegExp(`${PROCESS_ENV}(?:\\?\\.|\\s*\\.)\\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)`, "g"), "name"],
+      [new RegExp(`${PROCESS_ENV}(?:\\?\\.)?\\s*\\[\\s*(?<q>["'\`])(?<name>[A-Za-z_][A-Za-z0-9_]*)\\k<q>\\s*\\]`, "g"), "name"],
+      [new RegExp(`${PROCESS_ENV}(?:\\?\\.)?\\s*\\[(?!\\s*(?<q>["'\`])[A-Za-z_][A-Za-z0-9_]*\\k<q>\\s*\\])`, "g"), -1],
+      [new RegExp(`${PROCESS_ENV}(?!\\s*(?:\\?\\.|\\.|\\[))`, "g"), 0], [/\bimport\.meta\.env\b/g, 0], [/\bDeno\.env\b/g, 0],
+      // The environment taken off process whole: `Reflect.get(process, "env")`, `const { env } = process`, `{ ...rest } = process`.
+      [/\bReflect\s*\.\s*get\s*\(\s*process\s*,\s*(?=(?<q>["'`])env\k<q>|[^\s"'`])/g, 0],
+      [/\{(?<names>[^{}]*)\}\s*(?::\s*[\w.]+\s*)?=\s*process\b(?!\s*(?:\?\.|\.|\[))/g, "destructure"],
     ];
-  // group > 0: the literal name; 0: the whole environment; -1: a computed name.
-  for (const [re, group] of patterns) for (const m of code.matchAll(re)) add(group > 0 ? m[group] : null, m.index, group === -1);
+  // "name" or group > 0: the literal name; 0: the whole environment; -1: a computed name; "destructure": a whole read
+  // when the pattern takes env (or a rest element) off process.
+  for (const [re, group] of patterns) {
+    for (const m of code.matchAll(re)) {
+      if (group === "destructure") { if (/(?:^|[\s,{])(?:env\b|\.\.\.)/.test(m.groups.names)) add(null, m.index); continue; }
+      add(group === "name" ? m.groups.name : group > 0 ? m[group] : null, m.index, group === -1);
+    }
+  }
   return reads.sort((a, b) => a.line - b.line);
 }

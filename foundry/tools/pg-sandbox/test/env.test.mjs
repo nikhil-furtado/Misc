@@ -23,6 +23,11 @@ test("[INV-pg-sandbox-1] the child environment drops every outer variable that n
     POSTGRES_HOST: remote,
     DIRECT_URL: elsewhere,
     APP_DIRECT_URL: elsewhere,
+    DB_URL: elsewhere,
+    db_url: elsewhere,
+    APP_DB_URL: elsewhere,
+    POSTGRESQL_URL: elsewhere,
+    postgresql_host: remote,
     PGHOSTADDR: "192.0.2.10",
     PGSERVICE: "production",
     PGSERVICEFILE: "/etc/pg_service.conf",
@@ -43,7 +48,7 @@ test("[INV-pg-sandbox-1] the child environment drops every outer variable that n
   assert.equal(env.FOUNDRY_PG_URL, SANDBOX.url);
   assert.equal(env.FOUNDRY_PG_DIR, SANDBOX.dir);
   assert.equal(env.DATABASE_URL, SANDBOX.url, "DATABASE_URL, the variable apps read, names the sandbox");
-  const databaseKeys = Object.keys(env).filter((key) => /database_url|^postgres_|direct_url/i.test(key)).sort();
+  const databaseKeys = Object.keys(env).filter((key) => /database_url|^postgres_|^postgresql_|direct_url|db_url/i.test(key)).sort();
   assert.deepEqual(databaseKeys, ["DATABASE_URL"]);
   assert.equal(env.PATH, "/usr/bin");
   assert.equal(env.APP_URL, "http://localhost:3000", "unrelated variables are kept");
@@ -76,10 +81,10 @@ test("an error prints its code and cause on one line and a Fix: line, and nothin
 });
 
 test("namesADatabase matches the database variables and nothing near them", () => {
-  for (const key of ["PGHOST", "DATABASE_URL", "Database_Url", "X_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_PASSWORD", "DIRECT_URL", "DB_DIRECT_URL"]) {
+  for (const key of ["PGHOST", "DATABASE_URL", "Database_Url", "X_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_PASSWORD", "DIRECT_URL", "DB_DIRECT_URL", "DB_URL", "db_url", "APP_DB_URL", "POSTGRESQL_URL", "postgresql_password"]) {
     assert.equal(namesADatabase(key), true, key);
   }
-  for (const key of ["PATH", "APP_URL", "DATABASE_POOL_SIZE", "MY_DATABASE", "POSTGRESQL_BIN", "INDIRECT_URLS", "pghost"]) {
+  for (const key of ["PATH", "APP_URL", "DATABASE_POOL_SIZE", "MY_DATABASE", "POSTGRESQL", "INDIRECT_URLS", "pghost", "DB_URLS", "MONGODB_URL", "HUB_URL"]) {
     assert.equal(namesADatabase(key), false, key);
   }
 });

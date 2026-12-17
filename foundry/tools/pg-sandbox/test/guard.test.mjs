@@ -1,11 +1,11 @@
 // stop.mjs runs as root and removes directories: it must only ever touch a marked sandbox directly under the root.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { MARKER, SANDBOX_ROOT, TOOL, sandboxRoot } from "../lib.mjs";
+import { MARKER, SANDBOX_ROOT, TOOL, isLeftOver, isSameProcess, rootProblem, sandboxRoot, startTime } from "../lib.mjs";
 import { STOP, cleanEnv, runNode } from "./helpers.mjs";
 
 const suffix = () => randomBytes(3).toString("hex");
@@ -65,4 +65,53 @@ test("stop with no directory and no FOUNDRY_PG_DIR is a usage error", () => {
   const out = runNode(STOP, [], { env: cleanEnv() });
   assert.equal(out.status, 2);
   assert.match(out.stderr, /^Fix: /m);
+});
+
+test("the sandbox root must be a real directory of this user or root that no group or other user can write", () => {
+  const base = mkdtempSync(join(tmpdir(), "rootcheck-"));
+  const uid = process.getuid?.() ?? 0;
+  /** @param {number} mode */
+  const withMode = (mode) => {
+    chmodSync(base, mode);
+    return rootProblem(lstatSync(base), uid);
+  };
+  try {
+    assert.equal(withMode(0o755), null);
+    assert.equal(withMode(0o700), null);
+    assert.match(withMode(0o777) ?? "", /writable by group or others \(mode 777\)/);
+    assert.match(withMode(0o1777) ?? "", /writable by group or others \(mode 1777\)/, "the sticky bit does not make a shared root safe");
+    assert.match(withMode(0o775) ?? "", /writable by group or others/);
+    assert.match(withMode(0o757) ?? "", /writable by group or others/);
+    chmodSync(base, 0o755);
+    const link = join(base, "link");
+    symlinkSync(base, link);
+    assert.match(rootProblem(lstatSync(link), uid) ?? "", /not a directory owned/, "a link is refused");
+    const file = join(base, "file");
+    writeFileSync(file, "");
+    assert.match(rootProblem(lstatSync(file), uid) ?? "", /not a directory owned/, "a file is refused");
+    const foreign = join(base, "foreign");
+    mkdirSync(foreign, { mode: 0o755 });
+    if (uid === 0) chownSync(foreign, 65534, 65534);
+    assert.match(rootProblem(lstatSync(foreign), uid === 0 ? 0 : uid + 1) ?? "", /not a directory owned/, "another user's directory is refused");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a pid names the same process only with its start time, so a reused owner or starter pid keeps no sandbox", () => {
+  const me = startTime(process.pid);
+  assert.ok(typeof me === "number" && Number.isSafeInteger(me), "the start time is read from /proc/<pid>/stat");
+  assert.equal(isSameProcess(process.pid, me), true);
+  assert.equal(isSameProcess(process.pid, me + 1), false, "the same pid with another start time is a reused pid");
+  assert.equal(isSameProcess(process.pid, null), true, "a marker without start times falls back to liveness");
+  assert.equal(isSameProcess(0, null), false);
+  const dir = join(SANDBOX_ROOT, "none-abcdef");
+  const noServer = () => false;
+  const server = () => true;
+  assert.equal(isLeftOver({ owner_pid: null, starter_pid: process.pid, starter_start: me }, dir, noServer), false, "its starting process still runs");
+  assert.equal(isLeftOver({ owner_pid: null, starter_pid: process.pid, starter_start: me + 1 }, dir, noServer), true, "a reused starter pid");
+  assert.equal(isLeftOver({ owner_pid: process.pid, owner_start: me }, dir, server), false, "its owner still runs");
+  assert.equal(isLeftOver({ owner_pid: process.pid, owner_start: me + 1 }, dir, server), true, "a reused owner pid");
+  assert.equal(isLeftOver({ owner_pid: null }, dir, server), false, "an ownerless sandbox lives while its server runs");
+  assert.equal(isLeftOver({ owner_pid: null }, dir, noServer), true, "an ownerless sandbox whose server is dead is left over");
 });

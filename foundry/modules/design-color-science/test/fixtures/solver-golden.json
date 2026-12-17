@@ -96,15 +96,15 @@
         "surface-inverse": "#161616",
         "on-inverse": "#FAFAFA",
         "ink-1": "#161616",
-        "ink-2": "#636363",
+        "ink-2": "#646363",
         "line-1": "#C7C7C7",
         "line-3": "#727272",
         "ring": "#161616",
         "signal": "#777777",
-        "on-signal": "#060606",
-        "signal-ink": "#636363",
+        "on-signal": "#070606",
+        "signal-ink": "#646363",
         "secondary": "#777777",
-        "secondary-ink": "#636363"
+        "secondary-ink": "#646363"
       },
       "dark": {
         "canvas": "#121212",
@@ -118,10 +118,10 @@
         "line-3": "#818181",
         "ring": "#EEEEEE",
         "signal": "#777777",
-        "on-signal": "#060606",
-        "signal-ink": "#8B8B8B",
+        "on-signal": "#070606",
+        "signal-ink": "#8B8A8A",
         "secondary": "#777777",
-        "secondary-ink": "#8B8B8B"
+        "secondary-ink": "#8B8A8A"
       }
     }
   },
@@ -222,15 +222,15 @@
         "surface-inverse": "#161616",
         "on-inverse": "#FAFAFA",
         "ink-1": "#161616",
-        "ink-2": "#636363",
+        "ink-2": "#646363",
         "line-1": "#C7C7C7",
         "line-3": "#727272",
         "ring": "#161616",
         "signal": "#FAFAFA",
         "on-signal": "#161616",
-        "signal-ink": "#646363",
+        "signal-ink": "#646364",
         "secondary": "#FAFAFA",
-        "secondary-ink": "#646363"
+        "secondary-ink": "#646364"
       },
       "dark": {
         "canvas": "#121212",
@@ -264,7 +264,7 @@
         "surface-inverse": "#161616",
         "on-inverse": "#FAFAFA",
         "ink-1": "#161616",
-        "ink-2": "#636363",
+        "ink-2": "#646363",
         "line-1": "#C7C7C7",
         "line-3": "#727272",
         "ring": "#161616",

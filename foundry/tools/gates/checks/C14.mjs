@@ -33,7 +33,11 @@ export async function check(subject, ctx) {
     const mod = await import(pathToFileURL(api).href);
     if (typeof mod.lintTree === "function") {
       const r = await mod.lintTree(subject.dir, { layer: subject.layer, kind: subject.kind });
-      return { findings: (r?.findings ?? []).map((f) => finding(f.rule, f.file, f.line, f.message ?? f.rule, f.severity === "warning" ? "warning" : "error")), scanned: files.length };
+      // A broken design-lint must never read as a clean lint: anything but {findings: [objects]} is an error.
+      if (!r || typeof r !== "object" || !Array.isArray(r.findings) || r.findings.some((f) => !f || typeof f !== "object")) {
+        return { status: "error", reason: "design-lint lintTree returned a malformed result", findings: [], scanned: 0 };
+      }
+      return { findings: r.findings.map((f) => finding(f.rule, f.file, f.line, f.message ?? f.rule, f.severity === "warning" ? "warning" : "error")), scanned: files.length };
     }
   }
   if (!isFile(join(home, "rules.json"))) return { status: "error", reason: "design-lint has neither lintTree() nor rules.json", findings: [], scanned: 0 };
