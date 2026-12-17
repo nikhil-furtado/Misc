@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { cli, cliProcess, fakeValue, withTree } from "./helpers.mjs";
+import { NAMES, cli, cliProcess, fakeValue, withTree } from "./helpers.mjs";
 
 const clean = { "src/a.ts": "export const a = 1;\n" };
 const dirty = { "src/a.ts": `const config = { apiKey: '${fakeValue(3)}' };\n` };
@@ -76,5 +76,17 @@ test("--copy-set scans what an app would receive; a --pack flag enables a rule p
     assert.equal((await cli([root, "--pack", "raw-colour"])).code, 1);
     assert.equal((await cli([root])).code, 0);
     assert.equal((await cli([root, "--pack", "unknown-pack"])).code, 2);
+  });
+});
+
+test("hyphenated value options reach the scanners: --module-id and --dev-bypass-home name the bypass home", async () => {
+  const files = { "src/auth.ts": `export const off = process.env.${NAMES.bypassFlag} === "1";\n` };
+  await withTree(files, async (root) => {
+    const args = [root, "--scanners", "failopen", "--json"];
+    assert.equal((await cli(args)).code, 1, "a bypass flag outside its home fails");
+    assert.equal((await cli([...args, "--module-id", "auth-bootstrap"])).code, 0, "the default home");
+    const moved = await cli([...args, "--module-id", "login-dev", "--dev-bypass-home", "login-dev"]);
+    assert.equal(moved.code, 0, "a home named on the command line");
+    assert.equal((await cli([...args, "--module-id", "auth-bootstrap", "--dev-bypass-home", "login-dev"])).code, 1);
   });
 });

@@ -48,3 +48,11 @@ test("the changelog opens with 0.1.0 and the unit's guard config allows only the
   assert.deepEqual(config.allow.map((a) => [a.rule, a.path]), [["brand.*", "PROVENANCE.md"]]);
   assert.deepEqual([config.rules, config.packs], [[], []]);
 });
+
+test("every export of index.mjs is named in the AGENT.md Wire section, and the surface stays small", async () => {
+  const surface = Object.keys(await import("../index.mjs"));
+  const text = read("AGENT.md");
+  const wire = text.slice(text.indexOf("## Wire"), text.indexOf("## Gotchas"));
+  for (const name of surface) assert.match(wire, new RegExp(`\\b${name}\\b`), `${name} is documented under Wire`);
+  assert.ok(surface.length <= 40, "at most 40 exports");
+});

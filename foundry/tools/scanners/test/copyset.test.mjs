@@ -100,6 +100,9 @@ test("[INV-guard-scanners-23] a copy-set scan never runs without names: no denyl
     assert.deepEqual(none.findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "error"]], "a copy set with no denylist available fails");
     assert.deepEqual(scanCopySet(root, { denylist: false }).findings, [], "only an explicit opt-out scans without names");
     assert.equal((await cli([root, "--copy-set", "--no-denylist"])).code, 0);
+    const built = await cli([join(root, "src"), "--scanners", "brand", "--build-denylist"]);
+    assert.equal(built.code, 1, "a tree scan with a denylist built in memory finds the name");
+    assert.match(built.stdout, /brand\.repo-name/);
     const tree = runScanners([brandScanner], { root, denylist: null });
     assert.deepEqual(tree.findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "warning"]], "a tree scan without names says so");
   });

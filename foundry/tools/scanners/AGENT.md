@@ -34,6 +34,26 @@ node tools/scanners/guard.mjs --self-test              # every rule flags its fi
 - Extra denylist names that no survey file holds (clients, people, cities): one `kind:term` per line in `denylist.extra.txt` (or a file named by `FOUNDRY_DENYLIST_EXTRA`). A bare line is a client.
 - Layers: `--layer ui|design` skips the `Math.random` rule; `--kind tool` or a tooling layer allows console output; `--module-id auth-bootstrap` is the one home of dev bypass flags.
 
+From code, `import { ... } from "tools/scanners/index.mjs"` (every export; `opts` keys are all optional unless named):
+
+```
+scanCopySet(dir, {denylist, requireDenylist=true, rules, packs, layer, kind, moduleId, allow}) -> {ok, findings, summary}
+scanSecrets|scanPii|scanBrand|scanFailOpen(root, opts) -> {findings, stats}     # one scanner over a tree
+scanContent(root, {rules, packs}, opts) -> {findings, stats}                    # config rules and packs only
+runScanners(scanners, {root | files+skipped, allow, allowEmpty, denylist, requireDenylist, layer, kind, moduleId, devBypassHome}) -> {findings, stats}
+secretsScanner, piiScanner, brandScanner, failopenScanner                        # {id, prepare?(opts), scan(file, state, opts)}
+contentScanner({rules, packs}) -> scanner;  PACK_NAMES: string[]
+summarize(findings, stats) -> {files, text, binary, skipped, skippedDirs, scanners, findings, errors, warnings, byRule}
+formatText(findings) -> "file:line  rule  message" lines
+loadConfig(path) -> {allow, rules, packs}       # validated; throws ScannerError with static text
+selfTestAll() / selfTestRules({rules, packs}) -> [{rule, problem}]   # empty list = every rule proves itself
+buildDenylist({root, extraFiles}) -> {version, counts, terms}   # in memory, from the survey index; throws when absent
+writeDenylist(data, path?) -> void              # refuses a path git would commit
+ScannerError                                    # every thrown error; message is static, never file content
+```
+
+`denylist` is a path, an object, `false` (deliberately none, an app without a survey) or omitted (generated file, else built in memory). A finding is `{rule, file, line, message, severity}`.
+
 ## Gotchas
 
 - Run guards first, they are cheap: make the guard command the first verify step, ahead of tests and builds, so a leaked name or key fails in seconds.

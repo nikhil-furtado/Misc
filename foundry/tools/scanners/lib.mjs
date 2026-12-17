@@ -140,7 +140,7 @@ export function walk(root, { skip = SKIP_DIRS } = {}) {
   const visit = (abs, rel) => {
     let entries;
     try { entries = readdirSync(abs, { withFileTypes: true }); } catch { skipped.push({ rel, reason: "unreadable" }); return; }
-    entries.sort((a, b) => (a.name < b.name ? -1 : 1)); // names in one directory are unique
+    entries.sort((a, b) => Number(a.name > b.name) - Number(a.name < b.name)); // byte order, independent of locale
     for (const e of entries) {
       const r = rel === "." ? e.name : `${rel}/${e.name}`;
       const p = join(abs, e.name);
