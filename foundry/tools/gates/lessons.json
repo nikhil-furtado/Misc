@@ -1,0 +1,208 @@
+{
+ "$comment": "Invariants of the module-verify tooling unit (tools/gates). Defect lessons cite a node:test title; security ones carry a mutation probe; design lessons map to an AGENT.md section.",
+ "lessons": [
+  {
+   "id": "INV-module-verify-1",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A runtime check that is not installed is reported not-installed, never as a pass: --strict fails on it and the receipt status is at most verified-partial (bootstrap order of the plan).",
+   "test": "test/engine.test.mjs::[INV-module-verify-1] a missing runtime check is not-installed: strict fails, the receipt says verified-partial",
+   "probe": {
+    "file": "verify.mjs",
+    "find": "if (entry.missing) return { ...base, status: \"not-installed\",",
+    "replace": "if (entry.missing) return { ...base, status: \"pass\","
+   }
+  },
+  {
+   "id": "INV-module-verify-2",
+   "class": "defect",
+   "severity": "security",
+   "rule": "--changed skips a target only when its receipt key is unchanged and its last run was full, passed and at least as strict; a failed, partial or less strict receipt is always re-run.",
+   "test": "test/engine.test.mjs::[INV-module-verify-2] --changed never skips a target whose last run failed, was partial, or was less strict",
+   "probe": {
+    "file": "receipt.mjs",
+    "find": "receipt.ok === true && receipt.full === true && ",
+    "replace": ""
+   }
+  },
+  {
+   "id": "INV-module-verify-3",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "One run never stops at the first failure: every check of every target runs and the output lists every failing check (L0384).",
+   "test": "test/engine.test.mjs::[INV-module-verify-3] one run lists every failing check of every target and never stops at the first failure"
+  },
+  {
+   "id": "INV-module-verify-4",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "A check that fails and then passes on its single rerun is reported pass-on-rerun (PASS-ON-RERUN: not a clean pass) and listed as flaky in the receipt, never as a plain pass (L0385).",
+   "test": "test/engine.test.mjs::[INV-module-verify-4] a check that passes only on its rerun is pass-on-rerun, never a plain pass"
+  },
+  {
+   "id": "INV-module-verify-5",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A check that scanned fewer items than its declared minimum fails as vacuous: a guard that finds nothing to guard proves nothing (L1086).",
+   "test": "test/engine.test.mjs::[INV-module-verify-5] a check that scanned less than it must is a vacuous failure, not a pass",
+   "probe": {
+    "file": "verify.mjs",
+    "find": "if (status === \"pass\" && r.scanned < (entry.meta.minScanned ?? 0)) {",
+    "replace": "if (false) {"
+   }
+  },
+  {
+   "id": "INV-module-verify-6",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Imports are read in all five shapes (static, side-effect, re-export, dynamic, require) after comments are blanked; an import written inside a string or template is text, not code (L0378).",
+   "test": "test/source.test.mjs::[INV-module-verify-6] imports are found in all five shapes; commented-out imports and imports inside strings are ignored"
+  },
+  {
+   "id": "INV-module-verify-7",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Path-alias imports of app code and imports against the layer direction are judged like relative ones; an alias never bypasses the import graph (L0381).",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-7] an alias import of app code and an import against the layer direction are reported, not bypassed"
+  },
+  {
+   "id": "INV-module-verify-8",
+   "class": "defect",
+   "severity": "security",
+   "rule": "An inline escape hatch (// <rule>-allow: <reason>) suppresses only an allowable rule on its own or the next line, needs a reason of at least 8 characters, and a hatch that suppresses nothing is a stale finding (L0377, L0379).",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-8] an escape hatch needs a reason, only works for allowable rules, and a hatch that allows nothing is stale",
+   "probe": {
+    "file": "lib/findings.mjs",
+    "find": "if (!hatch || hatch.reason.length < 8 || !allowable.includes(f.rule)) return true;",
+    "replace": "if (!hatch) return true;"
+   }
+  },
+  {
+   "id": "INV-module-verify-9",
+   "class": "defect",
+   "severity": "security",
+   "rule": "C12 reports a secret read with a literal default, Math.random in foundation or platform code, and a dev bypass flag anywhere but the one bypass home that arch-rules.json names (auth-bootstrap).",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-9] C12 reports a secret read with a literal default, Math.random in platform code and a bypass flag outside the bypass home",
+   "probe": {
+    "file": "checks/C12.mjs",
+    "find": "moduleId: subject.id, devBypassHome });",
+    "replace": "moduleId: subject.id, devBypassHome: subject.id });"
+   }
+  },
+  {
+   "id": "INV-module-verify-10",
+   "class": "defect",
+   "severity": "security",
+   "rule": "C06 reports an env read outside the env file, a name the manifest does not declare, a secret with a default, and a name owned by two modules of one composition unless the owner table lists both.",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-10] C06 reports an env read outside src/env.ts, an undeclared variable and a secret with a default",
+   "probe": {
+    "file": "checks/C06.mjs",
+    "find": "if (e.secret && e.dev_default !== null && e.dev_default !== undefined)",
+    "replace": "if (false)"
+   }
+  },
+  {
+   "id": "INV-module-verify-11",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A verify run opens no network socket and writes nothing outside .verify/ (the receipt directory).",
+   "test": "test/engine.test.mjs::[INV-module-verify-11] a run opens no network socket and writes nothing outside .verify/",
+   "probe": {
+    "file": "receipt.mjs",
+    "find": "export const receiptPath = (subject) => join(subject.receiptDir, `${subject.id}.json`);",
+    "replace": "export const receiptPath = (subject) => join(subject.receiptDir, \"..\", `${subject.id}.json`);"
+   }
+  },
+  {
+   "id": "INV-module-verify-12",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "The receipt's content_hash is computed exactly as foundry index computes a module's content_hash, so the index can record verified_hash.",
+   "test": "test/engine.test.mjs::[INV-module-verify-12] the receipt's content hash is the one foundry index computes, so the index can record it"
+  },
+  {
+   "id": "INV-module-verify-13",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Every static check passes the good fixture and fails a deliberately bad fixture made for it (check the checks).",
+   "test": "test/checks.test.mjs::[INV-module-verify-13] the good fixture passes every static check (C14 is not applicable to its layer)"
+  },
+  {
+   "id": "INV-module-verify-14",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Findings carry rule, file and line only; a matched secret never reaches stdout or stderr, as text or as JSON.",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-14] a finding names rule, file and line; the matched secret never reaches stdout or stderr"
+  },
+  {
+   "id": "INV-module-verify-15",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Heavy checks run in a child process under tools/toolchain/run-heavy with their weight and a timeout; no gate file kills processes by name (L0387).",
+   "test": "test/engine.test.mjs::[INV-module-verify-15] a heavy check runs in a child under run-heavy with its weight and a timeout; no gate file kills by name"
+  },
+  {
+   "id": "INV-module-verify-16",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Every receipt records the toolchain hashes, the node version, the commit and the dirty flag, so a local receipt is evidence on its own when hosted CI is dark (L0383).",
+   "test": "test/engine.test.mjs::[INV-module-verify-16] a receipt records the toolchain, the node version, the commit and whether the tree was dirty"
+  },
+  {
+   "id": "INV-module-verify-17",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "A security lesson's probe must name text that occurs exactly once in an existing file, so a rule cannot keep passing after the symbol it names was renamed (L0376).",
+   "test": "test/acceptance.test.mjs::[INV-module-verify-17] a security lesson's probe must name text that occurs exactly once in an existing file"
+  },
+  {
+   "id": "INV-module-verify-18",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "--app checks the lock against its schema and reports a managed file edited after add as drift.",
+   "test": "test/app.test.mjs::[INV-module-verify-18] --app passes an untouched managed file and reports one edited after add as drift"
+  },
+  {
+   "id": "INV-module-verify-19",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "A check run on real code reports how much it scanned, and the unit's own tests assert those counts (L1086).",
+   "test": "test/data.test.mjs::[INV-module-verify-19] a check run on real code finds the code it guards (sanity counts, never an empty pass)"
+  },
+  {
+   "id": "INV-module-verify-20",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "Vocabulary and design rules match string literals and JSX text after comments are blanked, not identifiers; regex rules have documented limits against an AST (L0380).",
+   "mapped_to": "AGENT.md#gotchas"
+  },
+  {
+   "id": "INV-module-verify-21",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "Rules are data with tests (arch-rules.json, layers.json, areas.json), never prose only, so a rule cannot drift from its enforcement (L0382).",
+   "mapped_to": "AGENT.md#gotchas"
+  },
+  {
+   "id": "INV-module-verify-22",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "Counts are generated (the receipt's checks summary, scanned counts, the CLI summary line), never typed into documents (L0386).",
+   "mapped_to": "AGENT.md#gotchas"
+  },
+  {
+   "id": "INV-module-verify-23",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "The unit's own suite runs under TZ=Asia/Kolkata and TZ=UTC; the TZ variants of module suites belong to C20 in module-verify-runtime (L0388).",
+   "mapped_to": "AGENT.md#verify"
+  },
+  {
+   "id": "INV-module-verify-24",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "Exceptions only shrink: a hatch that no longer suppresses anything is a finding, so the allowance ratchets down (L1087); detecting dead hosted CI belongs to release-gates and doctor (L0383).",
+   "mapped_to": "AGENT.md#gotchas"
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+// The source reader every static check stands on: comment stripping, import shapes, env reads and exports.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { envReadsOf, exportsOf, importsOf, isTestFile, stripComments } from "../lib/source.mjs";
+import { licenceAllowed } from "../checks/C23.mjs";
+import { write } from "./helpers.mjs";
+
+test("[INV-module-verify-6] imports are found in all five shapes; commented-out imports and imports inside strings are ignored", () => {
+  const text = [
+    'import a from "./a.js";',
+    'import "./side.css";',
+    'export { b } from "./b";',
+    'const c = await import("./c");',
+    'const d = require("pkg-d");',
+    "// import e from \"./commented\";",
+    "/* import f from \"./block\"; */",
+    'const g = `import h from "./in-template";`;',
+    "const i = \"require('./in-string')\";",
+    'const j = /import k from "q"/;',
+    'import type { T } from "./types";',
+  ].join("\n");
+  const found = importsOf(text).map((i) => `${i.shape}:${i.spec}${i.typeOnly ? ":type" : ""}`);
+  assert.deepEqual(found.sort(), ["dynamic:./c", "re-export:./b", "require:pkg-d", "side-effect:./side.css", "static:./a.js", "static:./types:type"].sort());
+  assert.equal(importsOf(text).find((i) => i.spec === "./c").line, 4);
+});
+
+test("stripComments keeps every newline and every string, and blanks only comments", () => {
+  const text = 'const url = "http://x.test/a"; // tail\n/* one\ntwo */ const re = /\\/*x/; const t = `a${"//"}b`;';
+  const out = stripComments(text);
+  assert.equal(out.length, text.length);
+  assert.equal(out.split("\n").length, text.split("\n").length);
+  assert.ok(out.includes('"http://x.test/a"'));
+  assert.ok(!out.includes("tail") && !out.includes("two"));
+  assert.ok(out.includes("/\\/*x/") && out.includes('`a${"//"}b`'));
+  const bare = stripComments(text, "js", { strings: true });
+  assert.ok(!bare.includes("x.test") && bare.includes("const url"));
+});
+
+test("Python imports are read, and an import inside a string is not", () => {
+  assert.deepEqual(importsOf('from os import path\nx = "import json"\nimport sys, re\n', "py").map((i) => i.spec), ["os", "sys", "re"]);
+});
+
+test("env reads: dotted, bracketed and bare process.env, import.meta.env and Python os.environ, never inside strings or comments", () => {
+  const js = 'const a = process.env.A_ONE;\nconst b = process.env["B_TWO"];\nconst all = process.env;\n// process.env.C_THREE\nconst s = "process.env.D_FOUR";\nconst m = import.meta.env;\n';
+  assert.deepEqual(envReadsOf(js).map((r) => `${r.name}@${r.line}`), ["A_ONE@1", "B_TWO@2", "null@3", "null@6"]);
+  const py = 'import os\na = os.environ.get("A_ONE")\nb = os.getenv("B_TWO", "x")\nc = os.environ["C_THREE"]\n# os.environ["D_FOUR"]\n';
+  assert.deepEqual(envReadsOf(py, "py").map((r) => r.name), ["A_ONE", "B_TWO", "C_THREE"]);
+});
+
+test("exports: declarations, lists, renames, star re-exports followed through relative files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mv-exports-"));
+  try {
+    write(dir, {
+      "index.ts": 'export function one() {}\nexport const two = 2;\nexport { three as four } from "./more";\nexport * from "./star";\nexport * as ns from "./star";\nexport type { Shape } from "./types";\n',
+      "star.ts": "export class Five {}\nexport interface Six {}\n",
+    });
+    assert.deepEqual(exportsOf(join(dir, "index.ts")), ["Five", "Shape", "Six", "four", "ns", "one", "two"].sort());
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("test files are recognised by folder and by name", () => {
+  for (const f of ["test/a.test.ts", "tests/b.ts", "src/c.spec.tsx", "py/test_d.py", "examples/usage.ts", "x/fixtures/y.ts"]) assert.ok(isTestFile(f), f);
+  for (const f of ["src/index.ts", "src/testing.ts", "lib/latest.mjs"]) assert.ok(!isTestFile(f), f);
+});
+
+test("licence expressions: OR takes any side, AND needs every side, BSD-n matches BSD, unknown is refused", () => {
+  const allow = ["MIT", "Apache-2.0", "BSD", "ISC"];
+  assert.ok(licenceAllowed("MIT", allow));
+  assert.ok(licenceAllowed("(MIT OR GPL-3.0)", allow));
+  assert.ok(licenceAllowed("BSD-3-Clause", allow));
+  assert.ok(!licenceAllowed("MIT AND GPL-3.0", allow));
+  assert.ok(!licenceAllowed("Unlicense", allow));
+  assert.ok(!licenceAllowed("", allow));
+  assert.ok(licenceAllowed("Unlicense", allow, [{ package: "x", reason: "reviewed" }], "x"));
+});

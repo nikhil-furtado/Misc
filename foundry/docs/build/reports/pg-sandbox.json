@@ -1,0 +1,30 @@
+{
+  "unit": "pg-sandbox",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R npx tsc -p tools/pg-sandbox && npx eslint tools/pg-sandbox && TZ=Asia/Kolkata $R --postgres node --test tools/pg-sandbox/test/*.test.mjs && TZ=UTC $R --postgres node --test tools/pg-sandbox/test/*.test.mjs && node tools/scanners/guard.mjs tools/pg-sandbox --config tools/scanners/guard.config.json --build-denylist --require-denylist --strict  (full consumer coverage also needs: npm install --no-save --no-package-lock --prefix tools/pg-sandbox postgres@4.3.0, and python3 on PATH with psycopg 3.3.10 + psycopg-binary 3.3.10 + pytest 9.2.0)",
+  "verify_exit": 0,
+  "summary": "tools/pg-sandbox delivers with-pg.mjs, start.mjs, stop.mjs (plus lib.mjs and a detached watcher reaper.mjs), zero dependencies. Each run makes /tmp/foundry-pg/<id>-<6 chars>/ (mkdtemp, chowned to postgres, 0700), runs initdb (UTF8, C.UTF-8, trust) and pg_ctl through runuser -u postgres when root, on a free port and listening on its unix socket only, and exports FOUNDRY_PG_URL=postgresql://postgres@/postgres?host=<dir>&port=<port> plus PGHOST/PGPORT/PGUSER/PGDATABASE after removing every outer PG* variable; FOUNDRY_REQUIRE_PG=1 is set unless the caller chose a value. Teardown on success, failure, signal kill and interrupted with-pg; a watcher removes the cluster within seconds when the owner (with-pg or --owner-pid) is SIGKILLed; stop.mjs --stale handles a dead owner and dead watcher. Without the binaries (or wrong major, no postgres user, no port) the tools exit 4 with FND-E060 and a Fix: line and with-pg does not run the command; legStatus(code) maps 0/4/other to pass/verified-partial/fail for verifiers. All three acceptance items demonstrated: the literal acceptance line exits 0 as root with no process or directory left (the outer shell expands \"$FOUNDRY_PG_URL\" to an empty string; psql \"\" connects through the PG* variables with-pg sets); two concurrent runs (same --id) get different ports and dirs and cannot see each other's tables; FOUNDRY_PG_BINDIR pointed at an empty dir gives exit 4 + Fix: and the wrapped command never runs. Consumers checked for real: the toolchain's Python db_backend spike ran its Postgres leg against with-pg (6 passed, no skip, psycopg 3.3.10 in a temp venv), run-heavy gives with-pg two slots by name, and postgres-js 4.3.0 over FOUNDRY_PG_URL showed advisory-lock exclusion, SKIP LOCKED, forced RLS for a nosuperuser role and the UNSAFE_TRANSACTION refusal of a raw BEGIN on a pool.",
+  "files_written": 23,
+  "src_lines": 572,
+  "tests": "35 node:test tests (8 files), 35 pass, 0 skipped, under TZ=Asia/Kolkata and TZ=UTC through run-heavy --postgres, run twice in parallel and once serially in a shuffled file order; includes 7 mutation-probe runs (each probe applied to a scratch copy breaks its cited test, which passes unmodified). Without postgres-js or psycopg the two consumer tests skip with the install command; without the binaries 16 real-cluster tests skip with the reason, and FOUNDRY_REQUIRE_PG=1 turns that into a failure.",
+  "invariants": 7,
+  "probes": 7,
+  "gates_available": "tools/gates (foundry verify) is not installed, so the Tier A bootstrap rule was applied: strict tsc (tools/pg-sandbox/tsconfig.json: checkJs with the root's strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes) exit 0; eslint (root flat config) exit 0; own tests green under both time zones and in shuffled serial order; guard-scanners over tools/pg-sandbox with an in-memory denylist (--build-denylist --require-denylist --strict) 0 findings, and --copy-set 0 findings once the temporary node_modules was out of the tree. module-verify / module-verify-runtime checks not run (not installed), hence verified-partial.",
+  "deviations": [
+    "The cluster listens on its unix socket only (listen_addresses=''); the free port names the socket and is unique per run. FOUNDRY_PG_URL uses libpq's empty-host form with host= and port= parameters; WHATWG new URL() refuses it, drivers (libpq, psycopg, postgres-js, node-postgres) read it.",
+    "with-pg also sets PGHOST/PGPORT/PGUSER/PGDATABASE for the child so the acceptance line works exactly as typed (the outer shell expands \"$FOUNDRY_PG_URL\" to empty before with-pg runs).",
+    "with-pg sets FOUNDRY_REQUIRE_PG=1 for the child unless the caller set a value.",
+    "Extras needed by the acceptance: reaper.mjs watcher, stop.mjs --stale, start.mjs --check, FOUNDRY_PG_BINDIR override, legStatus() exit-code mapping.",
+    "REQUIRED-BY.md lists all 26 needs:postgres16 units from BUILD-PLAN.json plus e2e-generated-apps (the brief names 8); a test keeps it equal to the plan.",
+    "'Dependent modules report verified-partial' is shown through exit 4 + command not run + legStatus(4) = verified-partial and the toolchain db_backend skip/require behaviour; no dependent module exists yet (first is wave 5).",
+    "Deliverables are .mjs, type-checked with checkJs under the root's strict options; fsync/full_page_writes/synchronous_commit off and shared_buffers 32MB for disposable clusters."
+  ],
+  "open_issues": [
+    "foundry verify pg-sandbox --strict cannot run (tools/gates not installed): status is at most verified-partial until kit-conformance re-verifies Tier A.",
+    "toolchain-root still says pg-sandbox is not installed: foundry_dualdb.py NO_PG_SANDBOX text, tools/toolchain/AGENT.md and TOOLCHAIN.md should now point at node tools/pg-sandbox/with-pg.mjs (owner: toolchain-root; not edited here).",
+    "module-verify-runtime check C21 should map with-pg's exit code with legStatus() from tools/pg-sandbox/lib.mjs (4 -> verified-partial).",
+    "postgres (postgres-js) 4.3.0 and psycopg are not installed in the root environment; the consumer tests ran with postgres-js installed temporarily into tools/pg-sandbox/node_modules and psycopg in a temporary venv, both removed afterwards. Without them those two tests skip with the install command.",
+    "Source repository rolo was not needed and is not available; no source for this unit was missing."
+  ],
+  "pins_requests": []
+}

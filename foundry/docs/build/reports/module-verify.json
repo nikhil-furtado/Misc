@@ -1,0 +1,117 @@
+{
+  "unit": "module-verify",
+  "status": "verified-partial",
+  "verify_command": "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify --strict",
+  "verify_exit": 1,
+  "summary": "Built tools/gates: the verify engine (check discovery from tools/gates/checks and tools/gates-runtime/checks, heavy checks in a child under run-heavy, one rerun with pass-on-rerun reported as not a clean pass, vacuous-pass guard via minScanned, --fast/--check/--changed/--strict/--all/--app), receipts in .verify/<id>.json with content_hash (index formula) plus verify_key, and the 14 static checks C01-C06, C11-C14, C17, C19, C23, C24. C11-C13 call guard-scanners through its documented API. The strict verify of module-verify exits 1 with status verified-partial: every static check passes, C14 is not applicable (tooling layer), and the 11 runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) report not-installed because module-verify-runtime does not exist yet. The non-strict run exits 0 (PASS, verified-partial). 59 tests pass under TZ=Asia/Kolkata and TZ=UTC, in reversed and two seeded shuffled file orders. All 7 security probes make their cited tests fail.",
+  "files_written": [
+    "tools/gates/AGENT.md",
+    "tools/gates/CHANGELOG.md",
+    "tools/gates/PROVENANCE.md",
+    "tools/gates/lessons.json",
+    "tools/gates/arch-rules.json",
+    "tools/gates/areas.json",
+    "tools/gates/layers.json",
+    "tools/gates/index.mjs",
+    "tools/gates/verify.mjs",
+    "tools/gates/receipt.mjs",
+    "tools/gates/lib/app.mjs",
+    "tools/gates/lib/child.mjs",
+    "tools/gates/lib/context.mjs",
+    "tools/gates/lib/findings.mjs",
+    "tools/gates/lib/source.mjs",
+    "tools/gates/checks/C01.mjs",
+    "tools/gates/checks/C02.mjs",
+    "tools/gates/checks/C03.mjs",
+    "tools/gates/checks/C04.mjs",
+    "tools/gates/checks/C05.mjs",
+    "tools/gates/checks/C06.mjs",
+    "tools/gates/checks/C11.mjs",
+    "tools/gates/checks/C12.mjs",
+    "tools/gates/checks/C13.mjs",
+    "tools/gates/checks/C14.mjs",
+    "tools/gates/checks/C17.mjs",
+    "tools/gates/checks/C19.mjs",
+    "tools/gates/checks/C23.mjs",
+    "tools/gates/checks/C24.mjs",
+    "tools/gates/test/helpers.mjs",
+    "tools/gates/test/engine.test.mjs",
+    "tools/gates/test/checks.test.mjs",
+    "tools/gates/test/acceptance.test.mjs",
+    "tools/gates/test/source.test.mjs",
+    "tools/gates/test/app.test.mjs",
+    "tools/gates/test/data.test.mjs",
+    "tools/gates/test/probes.test.mjs",
+    "docs/build/briefs/module-verify.md",
+    "docs/build/reports/module-verify.json",
+    ".verify/module-verify.json (receipt written by the verify command; .verify/ is gitignored)"
+  ],
+  "src_lines": {
+    "source": 1658,
+    "tests": 736,
+    "budget": 2500,
+    "largest_file": "tools/gates/verify.mjs (185 lines)",
+    "files_over_400_lines": 0,
+    "public_exports": 17
+  },
+  "invariants": {
+    "total": 24,
+    "defect": 19,
+    "design": 5,
+    "security": [
+      "INV-module-verify-1 a missing check is not-installed, never pass",
+      "INV-module-verify-2 --changed never skips a failed, partial or less strict receipt",
+      "INV-module-verify-5 a pass that scanned fewer than minScanned items is not a pass",
+      "INV-module-verify-8 an allow hatch needs a reason of 8+ characters and an allowable rule",
+      "INV-module-verify-9 fail-open scan uses the subject's module id for the dev-bypass home",
+      "INV-module-verify-10 a secret env var with a dev default is a finding",
+      "INV-module-verify-11 receipt paths cannot leave the receipt directory"
+    ],
+    "design_lessons_documented_in": "tools/gates/AGENT.md (#gotchas, #verify)"
+  },
+  "probes": {
+    "count": 7,
+    "all_make_cited_test_fail": true,
+    "harness": "tools/gates/test/probes.test.mjs (copies tools/gates to a scratch home, applies each probe, runs only the cited test by exact name)",
+    "fixed_this_round": "the INV-2 test now fails its receipt through a flag file outside the module, so the failed and the retried run share one verify_key and the probe is caught"
+  },
+  "tests": {
+    "count": 59,
+    "files": {
+      "engine": 11,
+      "checks": 15,
+      "acceptance": 8,
+      "source": 7,
+      "app": 4,
+      "data": 5,
+      "probes": 9
+    },
+    "runs": [
+      "TZ=Asia/Kolkata: 59/59",
+      "TZ=UTC: 59/59",
+      "TZ=UTC reversed file order, concurrency 1: 59/59",
+      "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 and 1234 (seeded shuffled file order, concurrency 1): 59/59 each"
+    ],
+    "note": "Node 22's test runner has no in-file shuffle option; FOUNDRY_TEST_SHUFFLE only orders Vitest, so file order was shuffled with a seed instead."
+  },
+  "gates_available": "Ran: node bin/foundry.mjs verify module-verify --strict through run-heavy (exit 1, verified-partial; runtime checks not installed) and without --strict (exit 0, PASS, verified-partial); node --test tools/gates/test through run-heavy under both time zones and in shuffled orders; npx eslint tools/gates through run-heavy (exit 0, after fixing one no-useless-assignment in verify.mjs); node tools/scanners/guard.mjs --copy-set tools/gates (36 files, 0 errors); guard.mjs tools/gates --config tools/scanners/guard.config.json (37 files, 0 errors) and the same with all five scanners and --strict (0 errors). Without the config, the plain guard run flags the 7 source-name lines in PROVENANCE.md (brand.repo-name), which are allowed there by design. Line counts checked with wc. Not available: module-verify-runtime (tools/gates-runtime), design-lint (C14 adapter tested with a fixture only), tsc (plain .mjs).",
+  "deviations": [
+    "guard-scanners is not in this unit's plan closure but C11-C13 are its scans: they import tools/scanners/index.mjs at run time by a computed path and report not-installed when it is absent.",
+    "Tooling units have no module.json: they are verified from their BUILD-PLAN record plus lessons.json; C03 is not applicable to a unit that has only a README.md.",
+    "The licence allowlist (SPDX OR/AND) is matched in C23 (licenceAllowed), because the CLI's pins merge does not export one; pins resolution evidence is preferred when present.",
+    "C14 runs before design-lint exists, so this unit sets its contract: lintTree(dir, {layer, kind}) or a rules.json; it is skipped (design-lint-absent) until that module exists.",
+    "C17 defines the generated-block markers and the env table renderer; foundry index does not write AGENT.md blocks yet, so only blocks that exist are compared.",
+    "Receipts carry verify_key (content hash + toolchain hashes) beside content_hash; --changed skips only on an equal key, ok, full and at least as strict.",
+    "--app runs foundry-cli-apply's wire --check and env --check in a child process, and runtime app checks from tools/gates-runtime/app.mjs (not-installed while absent).",
+    "Calibration against other units: app-prefixed imports are not judged for tooling units; an import outside the closure in a test file is a warning; C23 skips package.json files in test fixtures; C24 accepts bullet and table formats; C04 accepts Python inv(N, ...) markers."
+  ],
+  "open_issues": [
+    "Strict verify cannot pass for any unit until module-verify-runtime supplies C07-C10, C15, C16, C18, C20-C22 and C25 in tools/gates-runtime/checks.",
+    "Static checks of other units (verify --all --check of the 14 static checks): core-errors, foundry-cli-apply, foundry-cli-core, toolchain-root and module-verify pass.",
+    "foundry-schemas fails C02 (no CHANGELOG.md, no PROVENANCE.md), C24 (PROVENANCE.md missing) and C13 (23 findings: brand.provenance-ref in README.md, aliases.json, externals-map.json and src/externals.mjs; hygiene.todo-no-issue in test/pins.test.mjs, README.md, lessons.json and src/externals.mjs; brand.ip-address in test/identifiers.test.mjs:58; brand.hostname in PINS-TODO.md:25).",
+    "guard-scanners fails C24.test-unlisted at PROVENANCE.md:16: its Ported tests table names a source test file (content-guard.test.ts) by test titles, not by path or file name.",
+    "pg-sandbox fails C05.undeclared-package and C23.licence at test/fixtures/pg-capabilities.mjs:3: the postgres package is not declared in the root package.json and its licence is not on the allowlist (it is still being built).",
+    ".verify/module-verify.json is written at the Foundry root by the verify command itself (gitignored), outside tools/gates."
+  ],
+  "pins_requests": []
+}
