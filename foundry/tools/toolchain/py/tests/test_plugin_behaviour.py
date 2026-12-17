@@ -138,17 +138,20 @@ def test_the_value_during_a_test_is_a_file_in_this_tests_own_folder(tmp_data_dir
     assert not Path(record.read_text()).exists(), "the run folder must be removed when the run ends"
 
 
-@inv(26, "DATABASE_URL and every *_DATABASE_URL from the outer environment are gone before any test module is imported")
-def test_database_urls_from_the_outer_shell_never_reach_a_test(_inv, run_pytest):
+@inv(26, "DATABASE_URL, every *_DATABASE_URL and the libpq PG* variables from the outer environment are gone before any test module is imported")
+def test_database_urls_and_libpq_variables_from_the_outer_shell_never_reach_a_test(_inv, run_pytest):
     files = {
         "test_dburl.py": '''
 import os
 
 AT_IMPORT = {k: v for k, v in os.environ.items() if k.upper() == "DATABASE_URL" or k.upper().endswith("_DATABASE_URL")}
+LIBPQ = ("PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGPASSFILE", "PGSERVICE", "PGSERVICEFILE")
+LIBPQ_AT_IMPORT = sorted(k for k in LIBPQ if k in os.environ)
 
 
 def test_no_database_url_was_inherited():
     assert set(AT_IMPORT) == {"REPORTS_DATABASE_URL"}, sorted(AT_IMPORT)
+    assert LIBPQ_AT_IMPORT == [], LIBPQ_AT_IMPORT
     run_dir = os.path.dirname(os.environ["TMPDIR"])
     assert AT_IMPORT["REPORTS_DATABASE_URL"] == "sqlite:///" + run_dir + "/reports.db"
     assert "DATABASE_URL" not in os.environ and "ORDERS_DATABASE_URL" not in os.environ
@@ -156,6 +159,8 @@ def test_no_database_url_was_inherited():
     }
     never = "postgresql" + "://" + "never-touch" + "/dev"
     outer = {"DATABASE_URL": never, "ORDERS_DATABASE_URL": never, "REPORTS_DATABASE_URL": never, "database_url": never}
+    libpq = ("PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGPASSFILE", "PGSERVICE", "PGSERVICEFILE")
+    outer.update({name: "never-touch" for name in libpq})  # libpq would read these for psycopg.connect("") or dbname=x
     run = run_pytest(files, ini="foundry_force_env =\n    REPORTS_DATABASE_URL=sqlite:///{run_dir}/reports.db\n", env=outer)
     assert run.code == 0 and run.outcomes["passed"] == 1, run.out
 

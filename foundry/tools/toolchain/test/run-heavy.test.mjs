@@ -86,11 +86,11 @@ test("[INV-toolchain-root-12] a job started inside a governed job runs at once i
 });
 
 /** A script that starts `count` nested run-heavy jobs at once (each logging S/E lines) and waits for all of them. */
-function nestedScript(dir, count, flags = "") {
+function nestedScript(dir, count, flags = "", { name = "nest.sh", fresh = true } = {}) {
   const log = join(dir, "events.log");
-  writeFileSync(log, "");
+  if (fresh) writeFileSync(log, "");
   const job = `echo "S n 1 $(date +%s%N)" >> ${log}; sleep 0.3; echo "E n 1 $(date +%s%N)" >> ${log}`;
-  const script = join(dir, "nest.sh");
+  const script = join(dir, name);
   writeFileSync(script, `for i in $(seq ${count}); do ${RUN_HEAVY} ${flags} --wait 30 bash -c '${job}' 2>/dev/null & done; wait\n`);
   return { log, script };
 }
@@ -111,9 +111,54 @@ test("[INV-toolchain-root-24] six concurrent jobs nested in a governed job never
   const viaNode = `require("node:child_process").spawnSync("bash", [${JSON.stringify(script)}], { stdio: "inherit" })`;
   assert.equal((await runAsync(RUN_HEAVY, ["node", "-e", viaNode], { env })).status, 0);
   assert.equal(peaks(log).jobs, 1);
-  const escalate = await runAsync(RUN_HEAVY, ["bash", "-c", `${RUN_HEAVY} --postgres true`], { env });
+  // --wait 2: were the refusal gone, the nested job would wait for two slots in a one-slot pool; fail in seconds.
+  const escalate = await runAsync(RUN_HEAVY, ["bash", "-c", `${RUN_HEAVY} --postgres --wait 2 true`], { env });
   assert.equal(escalate.status, 64, escalate.out);
   assert.match(escalate.stderr, /needs 2 slot\(s\) but the governed job around it holds 1: start the outer job with --slots 2/);
+});
+
+test("[INV-toolchain-root-24] the children of two governed parents running together each use their own parent's slots", async (t) => {
+  const dir = scratch(t);
+  const env = cleanEnv({ FOUNDRY_HEAVY_DIR: dir });
+  const { log, script: one } = nestedScript(dir, 5, "", { name: "one.sh" });
+  const { script: two } = nestedScript(dir, 5, "", { name: "two.sh", fresh: false });
+  const parents = await Promise.all([
+    runAsync(RUN_HEAVY, ["--wait", "30", "bash", one], { env }),
+    runAsync(RUN_HEAVY, ["--slots", "2", "--wait", "30", "bash", two], { env }),
+  ]);
+  assert.deepEqual(parents.map((p) => p.status), [0, 0], parents.map((p) => p.out).join("\n"));
+  const peak = peaks(log);
+  assert.equal(peak.starts, 10, "every nested job ran");
+  assert.equal(peak.jobs, 3, `one pool per parent (1 + 2 slots), not one shared child pool: ${JSON.stringify(peak)}`);
+});
+
+/** Run `inner` inside a bash that opens the named slot files (without locking them) and claims them in the marker. */
+function forgedParent(env, pool, weight, slots, inner) {
+  const opens = slots.map((s, i) => `exec ${7 + i}>>"${pool}.${s}.lock";`).join(" ");
+  const marker = `$$|${weight}|${pool}|${slots.join(",")}`;
+  return run("bash", ["-c", `${opens} FOUNDRY_HEAVY_HELD="${marker}" ${RUN_HEAVY} --wait 5 ${inner}; exit $?`], { env });
+}
+
+test("[INV-toolchain-root-25] an ancestor that has slot files open without their locks, or claims more slots than it holds, governs nothing", (t) => {
+  const dir = scratch(t);
+  const env = cleanEnv({ FOUNDRY_HEAVY_DIR: dir });
+  const pool = join(dir, "foundry-heavy");
+  assert.equal(run(RUN_HEAVY, ["true"], { env }).status, 0); // creates the slot files
+  const show = `bash -c 'echo "$FOUNDRY_HEAVY_HELD"'`;
+  for (const [weight, slots] of [[1, [1]], [2, [1, 2]]]) {
+    const out = forgedParent(env, pool, weight, slots, show);
+    assert.equal(out.status, 0, out.out);
+    assert.equal(out.stdout.trim().split("|")[2], pool, `open but unlocked slot files must not count: ${out.stdout}`);
+  }
+  // A real weight-1 job whose marker is rewritten to weight 3 (with its one slot, or with slots it does not hold) or
+  // to list one slot twice gets no wider budget:
+  // its children queue in the top-level pool (where the cap of three still holds) instead of a pool of their own.
+  const rewrite = (claim) => `IFS="|" read -r a w b s <<<"$FOUNDRY_HEAVY_HELD"; export FOUNDRY_HEAVY_HELD="$a|${claim}"; `;
+  for (const [prefix, expected] of [["", `${pool}.1`], [rewrite('3|$b|$s'), pool], [rewrite('3|$b|1,2,3'), pool], [rewrite('2|$b|1,1'), pool]]) {
+    const outer = run(RUN_HEAVY, ["--wait", "30", "bash", "-c", `${prefix}${RUN_HEAVY} --wait 5 ${show}; exit $?`], { env });
+    assert.equal(outer.status, 0, outer.out);
+    assert.equal(outer.stdout.trim().split("|")[2], expected, `${prefix || "unchanged marker"}: ${outer.stdout}`);
+  }
 });
 
 test("[INV-toolchain-root-25] a nesting marker that does not name a live ancestor holding a slot is ignored and the job queues", async (t) => {

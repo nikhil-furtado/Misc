@@ -98,7 +98,9 @@ REMOTE = "postgresql" + "://" + "user" + ":" + SECRET_LIKE + "@" + "192.0.2.1:54
 @inv(27, "a FOUNDRY_PG_URL that is not on this machine is refused before any connection is opened")
 def test_a_postgres_url_off_this_machine_is_refused_before_connecting(_inv, run_pytest, stub, tmp_path):
     spy = stub("spy")
-    for env in ({"FOUNDRY_PG_URL": REMOTE}, {"FOUNDRY_PG_URL": "dbname=x", "PGHOST": "192.0.2.1"}, {"FOUNDRY_PG_URL": "service=main"}):
+    hidden = "postgresql" + "://" + "localhost#" + ":" + SECRET_LIKE + "@" + "192.0.2.1:5432/postgres"  # libpq's host: 192.0.2.1
+    outer = ({"FOUNDRY_PG_URL": REMOTE}, {"FOUNDRY_PG_URL": hidden}, {"FOUNDRY_PG_URL": "dbname=x", "PGHOST": "192.0.2.1"})
+    for env in (*outer, {"FOUNDRY_PG_URL": "service=main"}, {"FOUNDRY_PG_URL": "dbname=x", "PGSERVICE": "main"}):
         run = run_pytest({"test_db.py": BACKEND_TEST}, env=env, extra_path=[spy])
         assert run.code == 1 and run.outcomes["error"] == 1 and run.outcomes["passed"] == 1, run.out
         assert "refused: FOUNDRY_PG_URL" in run.out and "FOUNDRY_PG_ALLOW_REMOTE" in run.out, run.out
@@ -111,20 +113,49 @@ def test_a_postgres_url_off_this_machine_is_refused_before_connecting(_inv, run_
     assert (tmp_path / "connected").exists(), "with a reasoned opt-in the fixture does connect"
 
 
-@pytest.mark.parametrize(
-    ("conninfo", "env", "refused"),
-    [
-        ("postgresql://u@127.0.0.1:5/db", {}, False), ("postgresql://u@[::1]:5/db", {}, False),
-        ("postgresql://u@localhost/db", {}, False), ("postgresql:///db?host=/tmp/pg-run", {}, False),
-        ("postgresql://%2Ftmp%2Fpg-run/db", {}, False), ("host=/tmp/pg-run port=5 dbname=x", {}, False),
-        ("postgresql:///db", {}, False), ("postgresql://u@192.0.2.1/db", {}, True),
-        ("host=db.example.invalid dbname=x", {}, True), ("postgresql://u@127.0.0.1:1,192.0.2.1:2/db", {}, True),
-        ("postgresql://u@localhost/db?hostaddr=192.0.2.1", {}, True), ("postgresql:///db", {"PGHOST": "192.0.2.1"}, True),
-        ("dbname=x", {"PGHOSTADDR": "192.0.2.1"}, True), ("service=main", {}, True), ("postgresql:///db", {"PGSERVICE": "main"}, True),
-        ("postgresql://u@192.0.2.1/db", {"FOUNDRY_PG_ALLOW_REMOTE": "short"}, True),
-    ],
-)
-def test_which_postgres_targets_count_as_this_machine(conninfo, env, refused):
-    from foundry_dualdb import _remote_refusal
+BYPASS = "192.0.2.1"  # a host off this machine, hidden behind userinfo that holds '#' or '?' (libpq reads up to the first '@')
+TARGET_TABLE = [
+    ("postgresql://u@127.0.0.1:5/db", {}, False), ("postgresql://u@[::1]:5/db", {}, False),
+    ("postgresql://u@localhost/db", {}, False), ("postgresql:///db?host=/tmp/pg-run", {}, False),
+    ("postgresql://%2Ftmp%2Fpg-run/db", {}, False), ("host=/tmp/pg-run port=5 dbname=x", {}, False),
+    ("postgresql:///db", {}, False), ("postgresql://u@localhost/db#part", {}, False), ("postgresql://u@192.0.2.1/db", {}, True),
+    ("host=db.example.invalid dbname=x", {}, True), ("postgresql://u@127.0.0.1:1,192.0.2.1:2/db", {}, True),
+    ("postgresql://u@localhost/db?hostaddr=192.0.2.1", {}, True), ("postgresql:///db", {"PGHOST": "192.0.2.1"}, True),
+    ("dbname=x", {"PGHOSTADDR": "192.0.2.1"}, True), ("service=main", {}, True), ("postgresql:///db", {"PGSERVICE": "main"}, True),
+    ("postgresql://u@192.0.2.1/db", {"FOUNDRY_PG_ALLOW_REMOTE": "short"}, True),
+    (f"postgresql://localhost#@{BYPASS}:5432/postgres", {}, True), (f"postgresql://127.0.0.1?x@{BYPASS}/postgres", {}, True),
+    ("postgresql://" + "[::1]#@db.example.invalid/db", {}, True), ("postgresql://" + ":pa#" + "ss@db.example.invalid/app", {}, True),
+    (f"postgresql://u@127.0.0.1#,{BYPASS}/db", {}, True), (f"postgresql://u@localhost%2C{BYPASS}/db", {}, True),
+    (f"postgresql://u@localhost/db#part?host={BYPASS}", {}, True), (f"host=/tmp/pg-run\\ hostaddr={BYPASS}", {}, False),
+    ("postgresql://u@[::1/db", {}, True), ("postgresql://u@localhost/db?host", {}, True), ("host='/tmp/pg-run", {}, True),
+]
+PARSERS = {"default": None, "port": "parse_conninfo_fallback"}
 
-    assert (_remote_refusal(conninfo, env) is not None) is refused
+
+@pytest.mark.parametrize("parser", sorted(PARSERS))
+@pytest.mark.parametrize(("conninfo", "env", "refused"), TARGET_TABLE)
+def test_which_postgres_targets_count_as_this_machine(conninfo, env, refused, parser):
+    import foundry_dualdb
+
+    parse = getattr(foundry_dualdb, PARSERS[parser]) if PARSERS[parser] else foundry_dualdb.parse_conninfo
+    assert (foundry_dualdb._remote_refusal(conninfo, env, parse) is not None) is refused
+
+
+def test_the_fallback_parser_reads_host_hostaddr_and_service_as_libpq_does():
+    """The port is used only when psycopg is missing; where psycopg is installed it must agree with libpq exactly."""
+    conninfo_to_dict = pytest.importorskip("psycopg.conninfo", reason="psycopg not installed: libpq not available").conninfo_to_dict
+    from foundry_dualdb import _Unparseable, parse_conninfo_fallback
+
+    extra = ["postgres://u@[::1]:5,[::2]/db?sslmode=disable&", "postgresql://u@/db", "postgresql://", "host = x  port=5",
+             "postgresql://h/db?host=a+b", "postgresql://,h/db", "postgresql://u@h/db?a=b=c", "postgresql://u@[]/db",
+             "postgresql://u@h/db?host=%zz", "dbname='a\\'b' host=y", "host=x\\", "host", "postgresql://u@h/db?&"]
+    for conninfo in [row[0] for row in TARGET_TABLE] + extra:
+        try:
+            libpq = {k: v for k, v in conninfo_to_dict(conninfo).items() if k in ("host", "hostaddr", "service")}
+        except Exception:
+            libpq = None
+        try:
+            port = {k: v for k, v in parse_conninfo_fallback(conninfo).items() if k in ("host", "hostaddr", "service")}
+        except _Unparseable:
+            port = None
+        assert port == libpq, conninfo

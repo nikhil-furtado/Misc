@@ -95,7 +95,7 @@
       "severity": "correctness",
       "rule": "A job started inside a governed job does not queue for new slots behind its own parent: it runs inside the slots the parent holds, so nesting cannot deadlock.",
       "test": "test/run-heavy.test.mjs::[INV-toolchain-root-12] a job started inside a governed job runs at once instead of queueing behind its own parent",
-      "probe": {"file": "run-heavy", "find": "POOL=\"$p_pool.$p_first\"", "replace": "POOL=\"$POOL\""}
+      "probe": {"file": "run-heavy", "find": "POOL=\"$p_pool.${p_slots%%,*}\"", "replace": "POOL=\"$POOL\""}
     },
     {
       "id": "INV-toolchain-root-13",
@@ -109,8 +109,8 @@
       "id": "INV-toolchain-root-14",
       "class": "defect",
       "severity": "security",
-      "rule": "Math.random is a lint error however it is spelled (direct, computed, aliased, through globalThis, destructured): tokens and ids come from node:crypto or a seeded generator.",
-      "test": "test/lint.test.mjs::[INV-toolchain-root-14] Math.random is a lint error however it is spelled",
+      "rule": "Math.random is a lint error in the spellings the rule set covers (direct, computed, aliased or assigned, through globalThis, destructured, Math destructured out of an object, Reflect.get or a property descriptor with Math and 'random', '.random' read off an expression holding Math): tokens and ids come from node:crypto or a seeded generator. A lint rule cannot see every spelling; the guard scanners and review are the backstop.",
+      "test": "test/lint.test.mjs::[INV-toolchain-root-14] Math.random is a lint error in every spelling the rule set covers",
       "probe": {"file": "eslint-rules.mjs", "find": "\"no-restricted-properties\": [\"error\", { object: \"Math\", property: \"random\", message: RANDOM_MESSAGE }],", "replace": "\"no-restricted-properties\": \"off\","}
     },
     {
@@ -192,23 +192,23 @@
       "id": "INV-toolchain-root-25",
       "class": "defect",
       "severity": "correctness",
-      "rule": "FOUNDRY_HEAVY_HELD counts only when the pid it names is an ancestor of the job and holds a locked slot: a value set in a shell, inherited by a process outside the job, or left over after the job ended does not switch the governor off.",
+      "rule": "FOUNDRY_HEAVY_HELD counts only when the pid it names is an ancestor of the job and it lists exactly its weight in distinct slots, each held open by that pid and locked: a value set in a shell, inherited by a process outside the job, left over after the job ended, naming a slot file that is open but not locked, or rewritten to claim more slots than the job holds does not switch the governor off or widen the budget.",
       "test": "test/run-heavy.test.mjs::[INV-toolchain-root-25] a nesting marker that does not name a live ancestor holding a slot is ignored and the job queues",
-      "probe": {"file": "run-heavy", "find": "is_ancestor \"$p_pid\" && holds_open", "replace": "holds_open"}
+      "probe": {"file": "run-heavy", "find": "is_ancestor \"$1\" || return 1", "replace": "true"}
     },
     {
       "id": "INV-toolchain-root-26",
       "class": "defect",
       "severity": "security",
-      "rule": "DATABASE_URL and every *_DATABASE_URL in the outer environment are removed before any test module is imported, so a shell that points at a development database cannot reach it through the variable the Python modules read (L1083); foundry_force_env may set one again inside the run folder.",
-      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-26] DATABASE_URL and every *_DATABASE_URL from the outer environment are gone before any test module is imported",
+      "rule": "DATABASE_URL, every *_DATABASE_URL and the libpq connection variables (PGHOST, PGHOSTADDR, PGPORT, PGDATABASE, PGUSER, PGPASSWORD, PGPASSFILE, PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGOPTIONS) in the outer environment are removed before any test module is imported, so a shell that points at a development database cannot reach it through the variable the Python modules read (L1083) or through libpq's own defaults; foundry_force_env may set one again inside the run folder.",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-26] DATABASE_URL, every *_DATABASE_URL and the libpq PG* variables from the outer environment are gone before any test module is imported",
       "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "for key in [k for k in environ if is_database_url_name(k)]:", "replace": "for key in []:"}
     },
     {
       "id": "INV-toolchain-root-27",
       "class": "defect",
       "severity": "security",
-      "rule": "db_backend refuses a FOUNDRY_PG_URL (or PGHOST, PGHOSTADDR, hostaddr, service) that does not name this machine, before psycopg connects: libpq opens its own sockets, which the network guard never sees, and the fixture creates and drops schemas with full rights. Only a reasoned FOUNDRY_PG_ALLOW_REMOTE lifts it.",
+      "rule": "db_backend refuses a FOUNDRY_PG_URL (or an outer PGHOST, PGHOSTADDR, a hostaddr, a service) that does not name this machine, before psycopg connects: libpq opens its own sockets, which the network guard never sees, and the fixture creates and drops schemas with full rights. The hosts are read by libpq's own parser (psycopg.conninfo.conninfo_to_dict) or, without psycopg, by a port of it that a test holds equal to libpq, so a host hidden behind '#' or '?' in the user name is still seen; a conninfo libpq would reject is refused. Only a reasoned FOUNDRY_PG_ALLOW_REMOTE lifts it.",
       "test": "py/tests/test_dualdb.py::[INV-toolchain-root-27] a FOUNDRY_PG_URL that is not on this machine is refused before any connection is opened",
       "probe": {"file": "py/foundry_dualdb.py", "find": "if not_local is not None:", "replace": "if False:"}
     },

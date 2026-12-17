@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- [fix] `db_backend` reads the Postgres target with libpq's own parser (`psycopg.conninfo.conninfo_to_dict`), or a tested port of it when psycopg is missing, so a URL that hides another host behind `#` or `?` in its user name is refused; a conninfo libpq would reject is refused too.
+- [fix] The test sandbox also removes libpq's `PG*` connection variables; an outer `PGHOST` that names another machine still makes `db_backend` refuse a host-less URL.
+- [fix] `run-heavy`: the nesting marker must list exactly its weight in distinct slots, each held open by the ancestor and locked.
+- [fix] The lint message no longer spells the restricted call literally; the rule covers three more spellings, and its text names the spellings it covers.
+
 ## 0.1.1
 
 - [fix] `run-heavy`: jobs nested in a governed job share the parent's slots and take turns (a pool the size of the parent's weight), instead of all running at once; a nested job that needs more slots than its parent is refused (64). The nesting marker `FOUNDRY_HEAVY_HELD` counts only for a live ancestor that holds a locked slot. Playwright and programs behind `env`, `npx` and `node` get the right weight; a lock path that is not a regular file is refused.

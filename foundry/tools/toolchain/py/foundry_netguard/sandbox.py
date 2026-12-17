@@ -1,6 +1,6 @@
 """One sandbox per test run: a temp folder removed when the run ends, and test configuration forced through the
-environment (DATABASE_URL and *_DATABASE_URL removed), so a development database or media folder can never be
-touched by a test run."""
+environment (DATABASE_URL, *_DATABASE_URL and libpq's PG* connection variables removed), so a development database
+or media folder can never be touched by a test run."""
 
 from __future__ import annotations
 
@@ -21,11 +21,25 @@ def is_database_url_name(name: str) -> bool:
     return upper == "DATABASE_URL" or upper.endswith("_DATABASE_URL")
 
 
+# What libpq reads from the environment to choose a server, log in or find a service entry. libpq opens its own
+# sockets, which the network guard never sees, so code under test that connects with an empty or partial conninfo
+# would otherwise reach the server the outer shell names. FOUNDRY_PG_URL has to say everything instead.
+LIBPQ_CONNECTION_VARS = (
+    "PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGPASSFILE", "PGSERVICE", "PGSERVICEFILE",
+    "PGSYSCONFDIR", "PGOPTIONS",
+)
+
+
+def is_removed_name(name: str) -> bool:
+    return is_database_url_name(name) or name in LIBPQ_CONNECTION_VARS
+
+
 class RunSandbox:
     def __init__(self, base: str | None = None) -> None:
         self.path = Path(tempfile.mkdtemp(prefix=PREFIX, dir=base)).resolve()
         (self.path / "tmp").mkdir()
         self.extra: dict[str, str] = {}
+        self.removed_libpq: dict[str, str] = {}  # the outer values, read by db_backend's refusal and never used to connect
 
     @property
     def db_path(self) -> Path:
@@ -39,8 +53,10 @@ class RunSandbox:
 
     def apply(self, environ: MutableMapping[str, str], extra: Mapping[str, str] | None = None) -> None:
         self.extra.update(extra or {})
-        for key in [k for k in environ if is_database_url_name(k)]:
-            del environ[key]  # DATABASE_URL and every *_DATABASE_URL from the outer shell: a test never inherits one
+        for key in [k for k in environ if is_removed_name(k)]:
+            if key in LIBPQ_CONNECTION_VARS:
+                self.removed_libpq[key] = environ[key]
+            del environ[key]  # DATABASE_URL, every *_DATABASE_URL and PGHOST & co. from the outer shell: never inherited
         environ.update(self.forced())
 
     def cleanup(self) -> None:
@@ -60,6 +76,11 @@ def force_test_env(extra: Mapping[str, str] | None = None) -> RunSandbox:
     _RUN.apply(os.environ, extra)
     tempfile.tempdir = os.environ["TMPDIR"]
     return _RUN
+
+
+def removed_libpq_env() -> dict[str, str]:
+    """The libpq connection variables the sandbox removed from the outer environment (empty before the first run)."""
+    return dict(_RUN.removed_libpq) if _RUN is not None else {}
 
 
 def release_run() -> None:

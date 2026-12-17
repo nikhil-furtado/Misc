@@ -15,3 +15,9 @@ export function viaAssignment(holder: { math?: typeof Math }): number {
   holder.math = Math;
   return holder.math.random();
 }
+const { Math: m } = globalThis;
+export const viaPattern = m.random();
+export const viaReflect = Reflect.get(Math, "random")();
+export const viaDescriptor = (Object.getOwnPropertyDescriptor(Math, "random")?.value as () => number)();
+export const viaArray = [Math][0]?.random();
+export const viaSequence = (0, Math).random();

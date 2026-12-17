@@ -148,8 +148,11 @@ tools/toolchain/run-heavy --status
   in a pool of the parent's own size (`foundry-heavy.<slot>.<n>.lock`). Six nested jobs under a one-slot parent run
   one at a time. A nested job that asks for more slots than its parent holds is refused (64) with the fix: start the
   outer job with that weight (`run-heavy --postgres node bin/foundry.mjs verify <id>` when verify starts Postgres).
-  The marker counts only when the pid it names is an ancestor that holds a locked slot; a value set in a shell or
-  left over from an ended job is ignored. `FOUNDRY_HEAVY_ACTIVE` is only informational (the slots the command holds).
+  The marker counts only when the pid it names is an ancestor and it lists exactly its weight in distinct slots,
+  each held open by that pid and locked; a value set in a shell, left over from an ended job, naming slot files that
+  are open but unlocked, or rewritten to claim more slots than the job holds is ignored (the job queues in the
+  top-level pool, where the cap of three still holds). Each governed parent has its own child pool, so the children
+  of two parents running at once each use their own parent's slots. `FOUNDRY_HEAVY_ACTIVE` is only informational (the slots the command holds).
 * `--wait SECONDS` (default 1800) gives up with exit 75. Exit 64 is a usage error. Otherwise the exit status is the
   command's.
 * `FOUNDRY_HEAVY_DIR` moves the lock files (the tests do). A lock file that is a symlink or not a regular file is
@@ -181,14 +184,21 @@ tools/toolchain/run-heavy --status
   exempt a test, and both refuse an empty reason.
 * **Forced test environment.** Before any test module is imported, `DB_PATH`, `APP_ENV=test`, `TMPDIR` and
   `FORCE_TEST_ENV=1` are assigned (never `setdefault`) inside a per-run folder that is removed when the run ends, and
-  `DATABASE_URL` and every `*_DATABASE_URL` from the outer shell are removed. More
+  `DATABASE_URL`, every `*_DATABASE_URL` and libpq's connection variables (`PGHOST`, `PGHOSTADDR`, `PGPORT`,
+  `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGPASSFILE`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR`, `PGOPTIONS`) from
+  the outer shell are removed, so `psycopg.connect("")` in code under test cannot reach the server the shell names. More
   can be forced from `pyproject.toml`: `foundry_force_env = ["IMAGE_QA=off", "MEDIA_DIR={run_dir}/media"]`. Each test
   also gets a fresh `tmp_data_dir` and a `DB_PATH` inside it.
 * **Dual database.** `db_backend` runs a test on SQLite and on Postgres. The Postgres leg needs `FOUNDRY_PG_URL` and
   psycopg, and a UTF8 cluster (an `SQL_ASCII` cluster hands text back as bytes, so it is refused). Without them the leg
   is skipped with a visible reason; `FOUNDRY_REQUIRE_PG=1` makes that a failure. The URL must name this machine
-  (loopback or a unix socket directory, also through `PGHOST`, `PGHOSTADDR` or `hostaddr`; a `service` entry is
-  refused): anything else fails before psycopg connects, unless `FOUNDRY_PG_ALLOW_REMOTE` gives a reason.
+  (loopback or a unix socket directory, also through an outer `PGHOST` or `PGHOSTADDR` or a `hostaddr`; a `service`
+  entry is refused): anything else fails before psycopg connects, unless `FOUNDRY_PG_ALLOW_REMOTE` gives a reason.
+  The hosts are read by libpq's own parser (`psycopg.conninfo.conninfo_to_dict`, which parses and never connects), or,
+  when psycopg is missing, by a port of it that a test holds equal to libpq; so a URL whose user name hides a host
+  behind `#` or `?` (libpq reads the user name up to the first `@`) is read as libpq reads it, and a conninfo libpq
+  would reject is refused. Because the sandbox removes `PGPORT`, `PGUSER` and the rest, the URL carries the socket
+  directory, port, user and database itself, as below.
   `tools/pg-sandbox` is a later unit; until it lands, a throwaway cluster is made by hand:
 
   ```
