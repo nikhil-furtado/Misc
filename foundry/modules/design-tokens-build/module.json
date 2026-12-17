@@ -1,0 +1,214 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "design-tokens-build",
+  "title": "Token build and contrast gate",
+  "summary": "Builds a theme into CSS, Tailwind, shadcn, hex, DTCG and Dart outputs, and gates contrast over the final cascade incl. overrides.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "design-tokens-contract@1",
+    "design-color-science@1"
+  ],
+  "provides": [
+    "design.tokens-build"
+  ],
+  "npm_dev": {
+    "postcss": "pin",
+    "vitest": "pin",
+    "tailwindcss": "pin"
+  },
+  "exports": {
+    ".": "src/index.ts",
+    "./server": "src/server.ts"
+  },
+  "size_budget": {
+    "src_lines": 2500
+  },
+  "lessons": [
+    {
+      "id": "INV-design-tokens-build-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The manifest is the source of the gate: a colour token declared in a scope that no pair names and no reasoned exemption explains fails the gate, so a new token cannot ship unmeasured.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-1] a colour token that no pair names fails the gate"
+    },
+    {
+      "id": "INV-design-tokens-build-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The gate catches the known regressions: muted text at 3.97:1 on white (fixed at #666a70), dark muted text near 4.18:1, a white label on a mid amber fill near 3.08:1, a warning badge just under 4:1, and an override that lowers contrast; ratios are floored, never rounded up into a pass.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-2] regressions the gate exists to catch"
+    },
+    {
+      "id": "INV-design-tokens-build-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Only an anchored colour literal (hex, rgb, hsl, oklch) that the colour reader can also read reaches an output, so no value can leave its CSS declaration or inject into Dart or TypeScript.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-3] only plain colour literals reach an output",
+      "probe": {
+        "file": "src/model.ts",
+        "find": "typeof value !== \"string\" || !COLOR_VALUE.test(value) || parseColor(value) === null",
+        "replace": "typeof value !== \"string\" || parseColor(value) === null"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-4",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A scope selector written into a stylesheet is a plain selector: braces, semicolons, comment markers and line breaks are refused, so a scope option cannot close the block.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-4] refuses a selector that could close the block or open a comment",
+      "probe": {
+        "file": "src/emit-css.ts",
+        "find": "if (!SAFE_SELECTOR.test(s) || /\\/\\*|\\*\\//.test(s))",
+        "replace": "if (/\\/\\*|\\*\\//.test(s))"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No extension takes a reserved name (a contract role, a library alias such as secondary, or a mode-scope variable); the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-5] an extension may not take a reserved name"
+    },
+    {
+      "id": "INV-design-tokens-build-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "DTCG aliases resolve per mode with typed errors: a cycle is alias-cycle, more than 8 hops alias-depth, a missing target alias-missing, a non-colour target bad-value.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-6] alias failures are typed errors, never a hang or a silent value"
+    },
+    {
+      "id": "INV-design-tokens-build-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "toDtcg then readDtcg returns the original theme: modes, every value as authored (oklch kept as oklch), extensions, pairs and fonts.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-7] round-trips the fixture theme: same modes, values as authored, extension and pairs"
+    },
+    {
+      "id": "INV-design-tokens-build-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, unlayered over layered, later layer over earlier, then specificity and order; media rules only when asked; var() chains with fallbacks and a depth guard.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-8] the final cascade decides the value the gate measures"
+    },
+    {
+      "id": "INV-design-tokens-build-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "What cannot be measured fails closed: an unreadable or undeclared token, a bad minimum, or a translucent background with no opaque canvas fails its pair (ok is ratio >= min, so NaN fails).",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-9] what cannot be measured fails closed",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "const ok = m.ratio >= p.min;",
+        "replace": "const ok = !(m.ratio < p.min);"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The Tailwind v4 bridge maps every role, alias and extension to its raw variable inside @theme inline reference, never to a value and never to itself.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-10] maps every role, alias and extension to its raw variable and never to a value or itself"
+    },
+    {
+      "id": "INV-design-tokens-build-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The hex module and tokens.json hold only opaque lower-case #rrggbb, translucent roles painted over the mode's canvas, so email, PDF and image code read the same tokens as the app.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-11] every value is opaque lower-case #rrggbb, translucent roles painted over the canvas"
+    },
+    {
+      "id": "INV-design-tokens-build-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The build gates its own output, and check mode reports every output that is missing or differs on disk, so a hand edit or a stale build fails CI.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-12] writes every file, then check mode reports a hand edit and a missing file as drift"
+    },
+    {
+      "id": "INV-design-tokens-build-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With focusRing on, the gate requires an unlayered, unconditional :focus-visible rule that sets the outline style to solid, which Tailwind v4 needs for outline-none plus a focus-visible outline.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-13] the focus ring rule must be unlayered and unconditional"
+    },
+    {
+      "id": "INV-design-tokens-build-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "colorReader adapts the colour-science reader (an object or null) to the contract's ColorReader tuple [r, g, b, a], so the contract's gate can read oklch, rgb and hsl themes.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-14] colorReader adapts design-color-science to the contract's tuple reader"
+    },
+    {
+      "id": "INV-design-tokens-build-15",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Every colour reaches every layer through the build: components, email, embed scripts and the web manifest read the generated tokens (tokens.css, tokens.hex.ts, emitThemeColors), never a literal brand hex.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-16",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Print, email, PDF and OG layers import the generated hex module, so they cannot drift into another palette or typeface.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-17",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "A PDF target needs embedded font files for the scripts it prints (the rupee sign, Devanagari): the hex module names the families but ships no font files.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-18",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The token gate proves pairs, not pages: run axe on rendered pages in both themes (the kitchen-sink app) as well, because a component can still put a token on the wrong surface.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "design.tokens-build"
+    ],
+    "keywords": [
+      "design tokens",
+      "dtcg",
+      "css variables",
+      "tailwind v4",
+      "shadcn",
+      "contrast gate",
+      "wcag",
+      "dark mode",
+      "flutter",
+      "email colours"
+    ],
+    "when_to_use": "An app that themes through the token contract and needs the theme built into CSS, Tailwind, hex for email and PDF, DTCG or Dart, with a CI gate that measures every colour pair over the final cascade including its overrides.",
+    "not_for": [
+      "defining roles, scales or the pairs table (design-tokens-contract)",
+      "deriving a new palette from a brand colour (design-color-science)",
+      "checking rendered pages in a browser (axe in the kitchen-sink app)"
+    ],
+    "suggests": [
+      "design-color-science"
+    ]
+  }
+}

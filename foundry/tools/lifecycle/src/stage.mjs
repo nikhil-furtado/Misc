@@ -58,17 +58,33 @@ export function codemodFor(kit, from, to, apiFrom, apiTo) {
   return null;
 }
 
+/** Relative paths of the symbolic links under dir (a link would let the codemod read outside it). */
+function linksUnder(dir, rel = "") {
+  const out = [];
+  for (const e of readdirSync(join(dir, rel), { withFileTypes: true })) {
+    const r = rel === "" ? e.name : `${rel}/${e.name}`;
+    if (e.isSymbolicLink()) out.push(r);
+    else if (e.isDirectory()) out.push(...linksUnder(dir, r));
+  }
+  return out;
+}
+
 /**
  * Run a codemod in a child process over { path: text }; returns the changed texts. The child runs under Node's
- * permission model (it may read only the runner and the module's own directory: no writes, no processes, no workers),
- * so it can only return text; a hang is ended with SIGKILL after 120 s. A failure is FND-E032.
+ * permission model: it may read only the runner and the module's own directory (a module directory holding a
+ * symbolic link is refused, since the permission model follows links), and it may not write, spawn a process or
+ * start a worker, so it can only return text. The permission model has no network control: a codemod can reach the
+ * network (review a release's codemod like any code). A hang is ended with SIGKILL after timeoutMs. Failure: FND-E032.
  */
-export function runCodemod(file, files, env, label, readDir = dirname(dirname(file))) {
+export function runCodemod(file, files, env, label, { readDir = dirname(dirname(file)), timeoutMs = 120_000 } = {}) {
+  const name = `codemod ${file.split("/").slice(-1)[0]}`;
+  const links = linksUnder(realpathSync(readDir));
+  if (links.length > 0) fail("FND-E032", { module: label, check: `${name}: the module directory contains a symbolic link (${links.slice(0, 3).join(", ")}), which the codemod could read through`, notree: NO_TREE });
   const args = ["--permission", `--allow-fs-read=${realpathSync(CODEMOD_RUNNER)}`, `--allow-fs-read=${realpathSync(readDir)}`, CODEMOD_RUNNER, file];
-  const r = spawnSync(process.execPath, args, { input: JSON.stringify({ files }), encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024, env: { PATH: env.PATH ?? "" }, shell: false });
+  const r = spawnSync(process.execPath, args, { input: JSON.stringify({ files }), encoding: "utf8", timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024, env: { PATH: env.PATH ?? "" }, shell: false });
   let out = null;
   try { out = r.status === 0 ? JSON.parse(r.stdout) : null; } catch { out = null; }
-  if (!out || typeof out.changed !== "object") fail("FND-E032", { module: label, check: `codemod ${file.split("/").slice(-1)[0]} (exit ${r.status ?? r.signal ?? r.error?.code ?? "?"})`, notree: NO_TREE });
+  if (!out || typeof out.changed !== "object") fail("FND-E032", { module: label, check: `${name} (exit ${r.status ?? r.signal ?? r.error?.code ?? "?"})`, notree: NO_TREE });
   return new Map(Object.entries(out.changed).filter(([path]) => Object.hasOwn(files, path)));
 }
 

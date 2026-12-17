@@ -1,9 +1,9 @@
 {
   "unit": "foundry-cli-lifecycle",
   "status": "verified-partial",
-  "verify_command": "cd /home/user/Misc/foundry && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=9 tools/toolchain/run-heavy node --test tools/lifecycle/test && TZ=UTC FOUNDRY_TEST_SHUFFLE=3 tools/toolchain/run-heavy node --test tools/lifecycle/test && tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict",
+  "verify_command": "cd /home/user/Misc/foundry && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=13 tools/toolchain/run-heavy node --test tools/lifecycle/test && TZ=UTC FOUNDRY_TEST_SHUFFLE=4 tools/toolchain/run-heavy node --test tools/lifecycle/test && tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict",
   "verify_exit": 1,
-  "summary": "Fix round 1 of the lifecycle commands (tools/lifecycle/src, 25 files, 2238 lines of the 2,500 budget, largest 240). All seven majors are fixed at the root, each with a test that fails without the fix: accept sees any marker line on its own, LF or CRLF, half-removed blocks and ||||||| included (INV-8); an edited overrides.css never enters a plan, the codemod's conflict path included, accept refuses one and gates a cascade change (INV-23); a conflict nothing could merge (no git, no base, added on both sides, deleted in the app) is staged as one whole-file marker block, and a binary one needs accept --take upstream|app (INV-25); advisories unite advisories/<id>.json with the CHANGELOG and a malformed file is an open advisory (INV-26, INV-27); doctor's secrets scan skips only .env.local, .env.*.local and env files the root .gitignore covers, and --ci fails when the scanner cannot load (INV-28); the contrast gate parses [data-mode], prefers-color-scheme and [data-theme] scoping (INV-12 cases); removed and renamed migrations are in the INV-3 test and pinned by a new probe (INV-24). The minors are fixed too: INV-10 with a [breaking]-only release, INV-1 with an added file, codemods under Node's permission model with SIGKILL on timeout (INV-29), fleet status --ci on an unreadable fleet file, DUMMY_*/MOCK_* bypass shapes and any value but an explicit off counting as on, a detached-module remedy with detach --undo, readRel/filesUnder refusing links out of the app, a note line for pre-rehearsal FND-E032, a usage error for backport --out outside the app, and a relative HOME refused by install-skills. 96 tests pass in both time zones, all 27 probes break their tests, and foundry verify --strict passes every installed check (runtime checks not installed, so verified-partial).",
+  "summary": "Fix round 2 of the lifecycle commands (tools/lifecycle/src, 25 files, 2407 lines of the 2,500 budget, largest 261). Both majors are fixed at the root. INV-12: the contrast gate is conservative. rules() keeps declarations before and after a nested rule in the parent, closes a block left open at the end and keeps nesting context; a [data-mode]/[data-theme] inside a functional pseudo-class (:not, :is, :where, :has, ...), with another attribute operator, or under any @-rule other than a bare (prefers-color-scheme: light|dark) makes the rule 'maybe' in every mode; base = the rules that surely apply (!important first, then order), and every rule that may apply is laid over base as its own layer (and each extra value a rule declares for a role), so every value a role can take in a mode must pass and a 'maybe' rule never repairs a theme value. INV-28/18: in a git work tree doctor asks git (rev-parse, ls-files, check-ignore with the caller's PATH and no user config): a tracked env file is always scanned whatever .gitignore says; outside git the .gitignore reader follows git (trailing-slash directory-only patterns, leading whitespace significant, trailing spaces dropped, escapes, **, negation, anchoring, no re-include under an ignored directory); a .git above the app with no working git skips nothing; a checkout without tools/scanners fails doctor --ci (warns otherwise). Minors: a codemod whose module directory holds a symbolic link is refused (FND-E032) and AGENT.md states the network limit; runCodemod takes { readDir, timeoutMs }; INV-29 tests write, spawn and Worker denial, the link refusal and a SIGTERM-ignoring codemod ended by SIGKILL at a 1.5 s timeout (detached driver, process group killed on a guard); upgrade gates contrast whenever it writes overrides.css or a theme copy (template:lc-app replacing a pristine overrides.css is FND-E032, tree unchanged); accept's FND-E030 names <file>:<first marker line> and adds a setext note when only '=======' lines are left; the detached remedy branches on install mode (managed: undo then upgrade, tested end to end); inverse-polarity switches (*_AUTH|CSRF|LOGIN|OTP_ENABLED|REQUIRED, REQUIRE_/VERIFY_/ENFORCE_ + those) set to false/0/off/no fail doctor --prod; tests pin a CRLF text whose only marker is '=======\\r\\n' (units and INV-8), the deleted-in-app INV-25 case (bare accept FND-E030, deleting the staged copy keeps it deleted), an ejected core-guard removing a released migration (INV-24); every install-skills test runs with process cwd and HOME inside its scratch directory, so a mutated relative-HOME check writes nowhere in the repository. Tests that relied on a kit without tools/scanners passing doctor --ci now link the scanners, and INV-17/26/27 assert the advisories FAIL line rather than the exit code alone.",
   "files_written": [
     ".verify/foundry-cli-lifecycle.json (gitignored receipt)",
     "docs/build/briefs/foundry-cli-lifecycle.md (generated by tools/unit_brief.py)",
@@ -94,11 +94,11 @@
     "tools/lifecycle/test/upgrade-managed.test.mjs",
     "tools/lifecycle/test/upgrade-owned.test.mjs"
   ],
-  "src_lines": 2238,
+  "src_lines": 2407,
   "invariants": 29,
   "probes": 27,
-  "tests": "96 node:test tests in 11 files, 0 fail, 0 skipped, through tools/toolchain/run-heavy under TZ=Asia/Kolkata (FOUNDRY_TEST_SHUFFLE 7 and 9) and TZ=UTC (FOUNDRY_TEST_SHUFFLE 5 and 3). The 27 mutation probes run inside the suite (each cited test passes unmodified and fails with its guard removed): every security invariant (1, 2, 3, 17-21, 24, 26-29) and correctness invariants 4-8, 10-15, 22, 23, 25. Own spot mutations outside the probes: status ignoring extra files in a managed module and needsMajor without the [breaking] tag both fail their cited tests (INV-1, INV-10). Real git is used for merges and git apply; INV-25 runs upgrade with no git on the PATH. node tools/scanners/guard.mjs tools/lifecycle: 85 files, 0 errors, 0 warnings.",
-  "gates_available": "tools/gates exists: ran tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict. Every installed check passes with no warnings (C01-C06, C11-C13, C17, C19, C23, C24; C14 not applicable). C07-C10, C15, C16, C18, C20-C22 and C25 are runtime checks module-verify-runtime does not provide yet (not-installed), so the receipt status is verified-partial and the command exits 1 with FND-E050 naming only those checks.",
+  "tests": "101 node:test tests in 11 files, 0 fail, 0 skipped, through tools/toolchain/run-heavy under TZ=Asia/Kolkata (FOUNDRY_TEST_SHUFFLE=13) and TZ=UTC (FOUNDRY_TEST_SHUFFLE=4). The 27 mutation probes run inside the suite; the INV-12 probe now removes the 'may apply' layers and the INV-28 probe removes the tracked-file check. Own mutations in /tmp copies, each against its cited test, all killed: INV-12 (variants dropped, pseudo-class 'unsure' dropped, nested-rule head dropped, non-scheme @-rule read as definite, open block not closed, !important ignored in base), INV-28 (negation, anchoring, directory-only, leading-space trim, missing-scanner info, tracked check), INV-29 (--allow-child-process --allow-worker added, killSignal dropped, link refusal dropped), INV-8 and units (hasMarkers '=======' LF only), INV-25 (deleted-in-app staged as plain upstream), INV-24 (planOwned checkMigrations removed), INV-14 (gate only for selected themes), INV-20 (inverse polarity ignored), detach remedy branch, FND-E030 line, INV-17 and INV-27 probes re-run, install-skills relative HOME (killed, nothing written under the repository).",
+  "gates_available": "tools/gates exists: ran tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict. Every installed check passes (C01-C06, C11-C13, C17, C19, C23, C24; C14 not applicable). C07-C10, C15, C16, C18, C20-C22 and C25 are runtime checks module-verify-runtime does not provide (not-installed), so the receipt status is verified-partial and the command exits 1 with FND-E050 naming only those checks. tools/scanners/guard.mjs tools/lifecycle: 85 files, 0 errors, 0 warnings.",
   "acceptance": {
     "1": "node --test tools/lifecycle/test passes (test/index.js imports every *.test.mjs, as tools/apply does, because Node 22 resolves a directory argument as a module).",
     "2": "upgrade-managed.test.mjs: managed upgrade replaces the files, lock hashes and CLAUDE.md block; INV-2: doctor exits 1 on a managed hash mismatch and upgrade refuses with FND-E021, tree unchanged.",
@@ -106,9 +106,9 @@
     "4": "INV-4 (--security-only takes [security] patch releases only) and INV-1 (status --ci exits 1 on an unapplied advisory or managed drift). Advisories unite the file with the CHANGELOG and a malformed file fails closed (INV-26, INV-27); INV-1 also covers a file added inside a managed module.",
     "5": "INV-15: backport writes modules/<id>/... paths; git apply --check and git apply succeed at the kit root.",
     "6": "INV-9: the lock holds no absolute path, the kit has no .git, and upgrade succeeds after the kit is moved (FOUNDRY_HOME).",
-    "7": "themes.test.mjs INV-13 and INV-23 (overrides.css byte-identical across theme, template and codemod steps, including a --major upgrade that stops on a conflict and the accept after it; accept refuses a staged edited overrides.css and gates a cascade change), INV-12 (gate over theme plus overrides with [data-mode], prefers-color-scheme and [data-theme] parsed: a dark-ops light block fails, a dark media block leaves light alone, another theme's block does not apply) and INV-14 (a failing cascade is FND-E032 before any write).",
+    "7": "themes.test.mjs INV-13 and INV-23 (overrides.css byte-identical across theme, template and codemod steps; accept refuses a staged edited copy and gates a cascade change); INV-12 (gate over theme plus overrides, conservative: :not([data-mode]), :is(), :not([data-theme]), another attribute operator, @media not, a compound query, a nested rule before or after the declaration, a nested @media, !important in and across rules, @media print in both orders, a more specific later rule and an unclosed block all fail; a 'maybe' rule cannot repair a theme; plain scoping, other-theme blocks, nested dark rules and a light/dark pair idiom pass); the doctor test runs the verifier's five shapes over the calm theme through the CLI (FAIL contrast, 2.32:1); INV-14 (a failing theme cascade, and a template upgrade replacing a pristine overrides.css with a failing one, are FND-E032 before any write).",
     "8": "install-skills.test.mjs INV-21 (no flag refuses, --print prints the exact text and writes nothing) and INV-22 (--user writes the skill and one pointer line, once); a missing SKILL.md is a clear FND-E090.",
-    "9": "breaking.test.mjs INV-10 (a [breaking] release needs --major and prints its MIGRATION text) and INV-11 (codemods/1.0.0-to-2.0.0.mjs runs before the merge over app files and the module's copies). INV-10 also covers a [breaking] entry with the same api; INV-29: the codemod child runs under Node's permission model and cannot write."
+    "9": "breaking.test.mjs INV-10 (a [breaking] release needs --major and prints its MIGRATION text) and INV-11 (codemods/1.0.0-to-2.0.0.mjs runs before the merge over app files and the module's copies). INV-10 also covers a [breaking] entry with the same api; INV-29: the codemod child runs under Node's permission model and cannot write. INV-29 now also denies spawn and Worker, refuses a module directory holding a symbolic link, and a SIGTERM-ignoring codemod is ended by SIGKILL at a parameterised timeout."
   },
   "deviations": [
     "--major is required for a new api major or any [breaking] entry; the codemod contract is a default export (text, { path }) => string, run in a child process over app-owned text files and the module's current and base copies; codemods/<from>-to-<to>.mjs by version, else <api>-to-<api>.mjs.",
@@ -124,10 +124,11 @@
     "Node 22 has no --test-shuffle; shuffling uses FOUNDRY_TEST_SHUFFLE in test/index.js as tools/apply does.",
     "Conflicts are staged in .foundry/upgrade/<id>/files/ (markers in the staged copy) with UPGRADE-REPORT.md at the app root; nothing in the app source, lock or base changes until foundry accept <id>. A conflict nothing could merge (no git, no base, added on both sides, deleted in the app) is staged as one whole-file marker block (app above, upstream below) instead of <file>.foundry-new, so accept cannot pass without a decision; a binary conflict is decided with accept --take upstream|app (or by deleting the staged copy to keep the app's).",
     "hasMarkers counts any line that is exactly ======= as a marker, so a Markdown setext underline of exactly seven = in a conflicted file blocks accept until it is lengthened (AGENT.md gotcha); this is the price of catching half-removed blocks.",
-    "The contrast gate applies rules in source order and does not weigh selector specificity; [data-mode], prefers-color-scheme and [data-theme] are parsed, other at-rules (min-width, supports) are treated as applying.",
     "A pre-rehearsal FND-E032 (refused migration, codemod, contrast gate, accept's gate) keeps the catalogue text, which speaks of a temporary tree, and prints a note: line saying none was made; the catalogue has no entry without that wording (tools/schema is frozen).",
-    "A detached module's advisory stays open (status --ci fails) until the fix is recorded: the printed remedy is to port it by hand, then foundry detach <id> --undo (new) and foundry upgrade <id> --security-only. The lock schema has no acknowledgement field.",
-    "The codemod child's SIGKILL on timeout (120 s) is set (spawnSync killSignal) but not exercised by a test, because the test would need the full 120 s; the permission model (no writes) is tested."
+    "A detached module's advisory stays open (status --ci fails) until an upgrade records the fix: for a managed module the printed remedy is foundry detach <id> --undo, then foundry upgrade <id> --security-only (no hand port, which upgrade would refuse as drift); for an owned module, port the fix by hand first, then the same two commands. The lock schema has no acknowledgement field.",
+    "The contrast gate over-approximates the cascade: a rule that may apply in a mode is checked there even when the browser would not pick it, so a light value written as :not([data-mode=\"dark\"]) is also gated in dark mode; AGENT.md says to scope it with a plain [data-mode=\"light\"]. A bare @media (prefers-color-scheme: dark) is still read as dark-only, as round 1 tested.",
+    "Node 22's permission model has no network control, so a codemod can reach the network (stated in AGENT.md and PROVENANCE.md); symbolic links are closed by refusing a module directory that holds one rather than following it.",
+    "Outside a git work tree only the app's root .gitignore is read (as git reads it); in a work tree git itself answers (nested .gitignore and info/exclude included). With a .git at or above the app but no working git, no env file is skipped."
   ],
   "open_issues": [
     "Rerun foundry verify foundry-cli-lifecycle --strict when module-verify-runtime provides C07-C10, C15, C16, C18, C20-C22 and C25.",
@@ -142,85 +143,66 @@
     "The upgrade rehearsal (npm run verify in a temp copy, --verify) and the token rebuild after a theme upgrade are tested only on their skip paths (no verify script; no design-tokens-build installed). Exercise both once modules/design-tokens-build and a real template exist.",
     "Catalogue request for foundry-schemas: an upgrade-refused entry (exit 1) whose cause and Fix do not mention a temporary tree, for a refused migration, a failing codemod and the contrast gate; today FND-E032 is used with a note: line after it.",
     "tools/apply's new/add/remove/wire do not take foundry.lock.json.lock, so add racing upgrade is not serialised; that is apply's own open item (tools/apply was not edited).",
-    "doctor's secrets scan loads tools/scanners/index.mjs from FOUNDRY_HOME at run time; without tools/scanners it is skipped with an INFO line, and a scanner that fails to load is a WARN (FAIL under --ci). Only .env.local, .env.*.local and env files the app's root .gitignore covers are skipped (nested .gitignore files are not read)."
+    "doctor's secrets scan loads tools/scanners/index.mjs from FOUNDRY_HOME at run time; without tools/scanners, or when it fails to load, the scan did not run: a WARN, and a FAIL under --ci. In a git work tree git decides which env files are committed (tracked ones are always scanned); outside git only the app's root .gitignore is read.",
+    "When the design-token pair table and gate are exported, the conservative 'every value a role may take' rule should move with it so doctor, upgrade and the token build judge overrides the same way."
   ],
   "pins_requests": [],
   "findings_addressed": [
     {
       "severity": "major",
-      "where": "tools/lifecycle/src/merge.mjs:55 (hasMarkers) used by tools/lifecycle/src/accept.mjs:31",
-      "resolution": "Fixed: hasMarkers matches any marker line on its own (<<<<<<<, |||||||, =======, >>>>>>>; \\r? allowed) and conflictHunks strips \\r. INV-8 test adds a CRLF conflict (git writes =======\\r\\n; accept refuses, tree unchanged) and two half-removed blocks; units test covers hasMarkers directly. Probe INV-8 still breaks it."
+      "where": "tools/lifecycle/src/contrast.mjs (rules, ruleModes, overridesByMode)",
+      "resolution": "Fixed: rules() keeps declarations around nested rules in the parent and closes open blocks; ruleScope rates each rule yes/maybe/no per mode (functional pseudo-classes, other attribute operators and every @-rule but a bare prefers-color-scheme are 'maybe' in every mode); overridesByMode returns a base of sure rules (!important first) plus one layer per possibly-applying rule (and per extra value); gateCascade keeps the worst ratio per pair over all layers. INV-12 cases for :not([data-mode]), @media not, nested rules, !important and @media print (both orders) plus repair-by-maybe; CLI doctor test over the calm theme. Probe INV-12 now removes the layers."
     },
     {
       "severity": "major",
-      "where": "tools/lifecycle/src/upgrade.mjs:64,74,160 and stage.mjs:76 (stageModule), accept.mjs:41",
-      "resolution": "Fixed: dropEditedOverrides (contrast.mjs) removes an edited overrides.css from the codemod's appWrites, from every module plan (so it is never staged) and from the merged change set; accept refuses a staged edited overrides.css (usage, restage) and runs the contrast gate over the final cascade when a staged change touches overrides.css or a theme copy. INV-23 test adds the --major conflict + accept case; a new test covers accept's refusal and gate. Probe INV-23 now removes the helper's delete."
-    },
-    {
-      "severity": "major",
-      "where": "tools/lifecycle/src/sync.mjs:82,87,90,91 (conflicts staged with the upstream bytes) and accept.mjs",
-      "resolution": "Fixed: unmerged() in sync.mjs stages whole-file markers (app above, upstream below) for text when there is no git, no base, an add on both sides or a deletion in the app, so a bare accept is FND-E030; binary conflicts keep the upstream bytes and accept needs --take upstream|app (or the staged copy deleted). New INV-25 test (no git on PATH; added text and binary on both sides) with a probe."
-    },
-    {
-      "severity": "major",
-      "where": "tools/lifecycle/src/advisories.mjs:20-23 (advisoriesFor)",
-      "resolution": "Fixed: advisoriesFor unites advisories/<id>.json with advisoriesOf(CHANGELOG), deduped by fixed_in+summary; a file that is not a list of valid advisories of the module adds an always-open malformed advisory with its own remedy. New INV-26 (stale [] and stale list) and INV-27 (object, wrong module, invalid JSON) tests, each with a probe; status --ci and doctor --ci both exit 1."
-    },
-    {
-      "severity": "major",
-      "where": "tools/lifecycle/src/doctor-checks.mjs:110-112 (secretFindings, the 'local' filter)",
-      "resolution": "Fixed: ignoredEnvFile skips only .env.local, .env.*.local and env files the root .gitignore covers (gitIgnored: globs, negation, anchoring, parent directories); a scanner that fails to load is FAIL under --ci (WARN otherwise). New INV-28 test: committed .env fails (token never printed), .env.local skipped, .env skipped once gitignored, broken scanner fails --ci; probe added."
-    },
-    {
-      "severity": "major",
-      "where": "tools/lifecycle/src/contrast.mjs:73-82 (overridesByMode)",
-      "resolution": "Fixed: overridesByMode parses rules with their @-rule context; ruleModes picks the mode from [data-mode] and prefers-color-scheme, scopes [data-theme] to the theme id (gateApp passes the lock's id), and other selectors set both modes. INV-12 test gains the dark-ops light block (fails), dark and light media blocks, another theme's block and a selector list."
-    },
-    {
-      "severity": "major",
-      "where": "tools/lifecycle/test/upgrade-managed.test.mjs:44 ([INV-foundry-cli-lifecycle-3], security severity)",
-      "resolution": "Fixed: INV-3 test adds a removal release and a rename (0001_init.sql -> 0001_init_renamed.sql); new INV-24 test with a probe that turns !upstream.has(rel) || into upstream.has(rel) &&. The message now says removed or renamed."
+      "where": "tools/lifecycle/src/doctor-checks.mjs (gitIgnored, ignoredEnvFile, missing scanner)",
+      "resolution": "Fixed: gitView asks git in a work tree; a tracked env file is never skipped; the fallback .gitignore reader follows git's rules (directory-only trailing slash, leading whitespace significant, negation, anchoring, **, no re-include under an ignored directory); unknown git state skips nothing; missing tools/scanners is FAIL under --ci. Tests: tracked-then-ignored (.env and .env.local, real git), '.env/', ' .env', '.env*' + '!.env.example', anchored '/config/.env', CLI doctor --ci for each. Probe INV-28 now removes the tracked check."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/test/breaking.test.mjs:17 (INV-10), test/status.test.mjs (INV-1)",
-      "resolution": "Fixed: INV-10 test adds a [breaking]-only core-guard release with the same api (FND-E031, held by --all); INV-1 test adds a file inside a managed module (DRIFT). Both own mutations now fail their tests."
+      "where": "tools/lifecycle/src/stage.mjs runCodemod, AGENT.md, test/breaking.test.mjs",
+      "resolution": "Fixed: module directory with a symbolic link refused (FND-E032); AGENT.md states the network limit; timeoutMs parameter; INV-29 test covers write, spawn, Worker and the link; a SIGKILL test with a 1.5 s timeout."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/stage.mjs:63 (runCodemod) and codemod-run.mjs",
-      "resolution": "Fixed: spawnSync uses killSignal SIGKILL; the child runs with --permission and read access to the runner and the module directory only (no writes, no child processes). New INV-29 test: a codemod that writes a file is FND-E032 with nothing written; probe drops the permission flags. The 120 s kill itself is not exercised by a test."
+      "where": "test/upgrade-owned.test.mjs INV-8, test/units.test.mjs",
+      "resolution": "Fixed: a CRLF text whose only marker is '=======\\r\\n' is pinned in both (the LF-only mutant is killed)."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/fleet.mjs:20,43",
-      "resolution": "Fixed: fleetRows marks an invalid apps.json unreadable and fleet status --ci exits 1 (plain fleet status still reports); tested."
+      "where": "test/upgrade-owned.test.mjs INV-25 deleted in the app",
+      "resolution": "Fixed: the INV-25 test deletes the file in the app, asserts a bare accept is FND-E030 with the tree unchanged, and that deleting the staged copy keeps it deleted."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/preflight.mjs:7-12 (TRUTHY, BYPASS)",
-      "resolution": "Fixed: BYPASS includes DUMMY_* and MOCK_* shapes; a flag is off only for an explicit false/0/off/no or an empty value. INV-20 test adds DUMMY_AUTH=1, MOCK_PAYMENTS=1, DEV_LOGIN=enabled and the five off values; probe updated."
+      "where": "src/sync.mjs planOwned checkMigrations, test INV-24",
+      "resolution": "Fixed: INV-24 adds an ejected core-guard whose release removes 0001_init.sql (FND-E032, note line, tree unchanged); removing planOwned's check is killed."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/status.mjs, doctor-checks.mjs:68 with detach.mjs",
-      "resolution": "Fixed: advisoryRemedy prints a detached-specific remedy (port by hand, then foundry detach <id> --undo and upgrade --security-only) in status and doctor; detach --undo is new. The detach test now records the fix and status --ci passes."
+      "where": "src/status.mjs advisoryRemedy, AGENT.md",
+      "resolution": "Fixed: managed: detach --undo then upgrade --security-only, no hand port; owned keeps the hand-port advice. A managed core-guard test follows the printed remedy to status --ci 0."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/lib.mjs:106-123 (readRel, filesUnder)",
-      "resolution": "Fixed: readRel and filesUnder resolve the real path and treat anything whose realpath leaves the app as absent. Tested: a module src directory linked out of the app contributes nothing to backport's output or patch."
+      "where": "src/upgrade.mjs contrast gating",
+      "resolution": "Fixed: the gate runs whenever the change set writes overrides.css or a theme copy, with the written texts; a template:lc-app upgrade with a failing overrides.css is FND-E032 and writes nothing."
     },
     {
       "severity": "minor",
-      "where": "catalogue texts used by upgrade.mjs, backport.mjs",
-      "resolution": "Fixed where the catalogue allows: pre-rehearsal FND-E032s (migration, codemod, contrast) are followed by a note: line saying no temporary tree was made (tested for migration and codemod); backport --out outside the app is a FND-E001 usage error naming the option (tested). A catalogue entry without the temporary-tree wording is an open issue for foundry-schemas."
+      "where": "src/preflight.mjs BYPASS",
+      "resolution": "Fixed: GUARD matches *_AUTH|CSRF|LOGIN|OTP_ENABLED|REQUIRED and REQUIRE_/VERIFY_/ENFORCE_ + those; an explicit false/0/off/no fails doctor --prod (FND-E043, '(switched off)'); true/1/yes/empty pass."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/install-skills.mjs:31",
-      "resolution": "Fixed: install-skills refuses a non-absolute HOME (or homedir()) with FND-E090 and writes nothing; tested."
+      "where": "src/accept.mjs FND-E030",
+      "resolution": "Fixed: FND-E030's report names <staged file>:<first marker line>; when only '=======' lines remain, a note names the lines and the setext remedy."
+    },
+    {
+      "severity": "minor",
+      "where": "test/install-skills.test.mjs (verifier note)",
+      "resolution": "Fixed: every install-skills test runs with process cwd and HOME in its scratch directory and checks nothing was written there; the relative-HOME mutant is killed and writes nothing under the repository."
     }
   ],
-  "round": 1
+  "round": 2
 }

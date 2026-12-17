@@ -131,12 +131,12 @@
       "id": "INV-foundry-cli-lifecycle-12",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The contrast gate judges the final cascade: the theme copy overlaid with overrides.css per mode, with [data-mode], prefers-color-scheme and [data-theme] scoping parsed (not guessed from substrings), var() references resolved and unreadable colours failing closed.",
+      "rule": "The contrast gate judges the final cascade conservatively: the theme copy overlaid with overrides.css per mode; plain [data-mode], [data-theme] and a bare prefers-color-scheme query scope a rule, anything else (a functional pseudo-class, another operator, another @-rule) may apply in every mode; every value a role can take in a mode must pass, so source order, specificity and !important cannot hide a bad value; nested rules keep their parent's declarations; var() references resolve and unreadable colours fail closed.",
       "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an override can break a pair, or repair one the theme breaks",
       "probe": {
         "file": "src/contrast.mjs",
-        "find": "  for (const [role, value] of overrides[mode]) roles.set(role, value);\n",
-        "replace": ""
+        "find": "for (const layer of [overrides[mode].base, ...overrides[mode].variants]) {",
+        "replace": "for (const layer of [overrides[mode].base]) {"
       }
     },
     {
@@ -222,7 +222,7 @@
       "id": "INV-foundry-cli-lifecycle-20",
       "class": "defect",
       "severity": "security",
-      "rule": "doctor --prod fails (FND-E043) when a development bypass flag is on: any DEV_*, DUMMY_* or MOCK_* flag, anything named with BYPASS, an auth, CSRF, login or OTP switch that is disabled, off or skipped; any value other than an explicit false, 0, off, no or empty counts as on.",
+      "rule": "doctor --prod fails (FND-E043) when a development bypass flag is on: any DEV_*, DUMMY_* or MOCK_* flag, anything named with BYPASS, an auth, CSRF, login or OTP switch that is disabled, off or skipped (any value other than an explicit false, 0, off, no or empty counts as on), and a protection switch of the inverse polarity (*_ENABLED/_REQUIRED, REQUIRE_/VERIFY_/ENFORCE_) set to an explicit false, 0, off or no.",
       "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-20] doctor --prod fails when a development bypass is on",
       "probe": {
         "file": "src/preflight.mjs",
@@ -318,19 +318,19 @@
       "id": "INV-foundry-cli-lifecycle-28",
       "class": "defect",
       "severity": "security",
-      "rule": "doctor's secrets scan skips only env files the app ignores (.env.local, .env.*.local, or one its .gitignore covers): a committed .env fails; a scanner that fails to load fails doctor --ci.",
+      "rule": "doctor's secrets scan skips only env files that are not committed: in a git work tree one git does not track that is local or ignored (a tracked file is scanned whatever .gitignore says); outside git a local one or one the root .gitignore covers as git reads it (directory-only patterns, leading whitespace, negation, anchoring); a missing or unloadable scanner fails doctor --ci.",
       "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-28] the secrets scan skips only env files the app ignores: a committed .env fails, and --ci fails when the scanner cannot load",
       "probe": {
         "file": "src/doctor-checks.mjs",
-        "find": "(/\\.local$/.test(rel) || gitIgnored(appDir, rel))",
-        "replace": "true"
+        "find": "if (view.tree) return !view.tracked(rel) && (local || view.ignored(rel));",
+        "replace": "if (view.tree) return local || view.ignored(rel);"
       }
     },
     {
       "id": "INV-foundry-cli-lifecycle-29",
       "class": "defect",
       "severity": "security",
-      "rule": "A release codemod runs in a child under Node's permission model (read access to the runner and the module only), killed with SIGKILL after 120 s, so it can only return text; a codemod that tries to write is FND-E032 and nothing is written.",
+      "rule": "A release codemod runs in a child under Node's permission model (read access to the runner and the module only; a module directory holding a symbolic link is refused; no writes, child processes or workers), killed with SIGKILL at its timeout (120 s by default), so it can only return text; a codemod that tries to write, spawn or start a worker is FND-E032 and nothing is written.",
       "test": "test/breaking.test.mjs::[INV-foundry-cli-lifecycle-29] a codemod runs under the permission model: it cannot write a file, and the upgrade stops with FND-E032",
       "probe": {
         "file": "src/stage.mjs",

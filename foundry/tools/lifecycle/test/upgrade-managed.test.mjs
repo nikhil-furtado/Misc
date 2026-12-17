@@ -74,6 +74,17 @@ test("[INV-foundry-cli-lifecycle-24] a release that removes or renames a release
   assert.match(r.stderr, /FND-E032[^\n]*migrations\/0001_init\.sql was removed or renamed upstream/);
   assert.deepEqual(snapshot(s.app), before);
   assert.equal(readJ(s.app, "foundry.lock.json").modules["core-guard"].version, "1.0.0");
+  // An ejected (owned) module's released migrations are just as append-only: its merge path refuses the removal too.
+  const o = await newApp();
+  assert.equal((await foundry(o, ["eject", "core-guard"])).code, 0);
+  release(o, "core-guard", "1.1.0", { files: { "migrations/0001_init.sql": null } });
+  const ownedBefore = snapshot(o.app);
+  const owned = await foundry(o, ["upgrade", "core-guard"]);
+  assert.equal(owned.code, 1, owned.out);
+  assert.match(owned.stderr, /FND-E032[^\n]*migrations\/0001_init\.sql was removed or renamed upstream/);
+  assert.match(owned.out, /note: no temporary tree was made/);
+  assert.deepEqual(snapshot(o.app), ownedBefore);
+  assert.equal(readJ(o.app, "foundry.lock.json").modules["core-guard"].install, "owned");
 });
 
 test("[INV-foundry-cli-lifecycle-4] upgrade --security-only applies only [security] patch releases", async () => {

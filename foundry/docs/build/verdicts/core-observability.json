@@ -1,0 +1,166 @@
+{
+ "unit": "core-observability",
+ "round": 1,
+ "verdict": "fail",
+ "status_confirmed": "draft",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 8,
+ "acceptance_total": 8,
+ "acceptance_held": 6,
+ "acceptance": [
+  {
+   "item": "foundry verify core-observability --strict (Tier A bootstrap: strict tsc, tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+   "holds": true,
+   "evidence": "run-heavy node bin/foundry.mjs verify core-observability --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed, exit 1, receipt verified-partial. Bootstrap gates green: strict tsc over the whole module (src, test, examples, fixtures; 23 module files listed) exit 0; vitest 68/68 under TZ=Asia/Kolkata (shuffle 7) and TZ=UTC; guard.mjs --copy-set --layer foundation --kind lib 28 files, 0 findings. But eslint fails with 11 errors (finding 5), so C22 will fail once runtime checks exist."
+  },
+  {
+   "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); candidate verification items mapped",
+   "holds": true,
+   "evidence": "C24 pass (44 scanned). Ported-tests table covers picasso redaction/observability tests, harness diagnostics and security-small-fixes, gmblr (no tests); every candidate verification item is mapped to a test."
+  },
+  {
+   "item": "tsc --noEmit",
+   "holds": true,
+   "evidence": "Temporary tsconfig extending tsconfig.base.json over modules/core-observability/**/*.ts: exit 0. Root tools/toolchain/tsconfig.root.json exits 2 with 4 errors only in modules/core-ids-utils tests (known root gap). A scratch file using every AGENT.md Wire call typechecks."
+  },
+  {
+   "item": "vitest: secrets in message, fields, nested objects and Error causes never reach the sink",
+   "holds": false,
+   "evidence": "The cited test passes and probe INV-1 kills it, but the property does not hold: a remembered secret wrapped in new String(...) under any field reaches the sink one character per key (finding 4); credentials in message text under prefixed labels (DB_PASSWORD=, AWS_SECRET_ACCESS_KEY=, JWT_SECRET=, \"dbPassword\":, Authorization: Token ..., Cookie: session=...) reach the sink (finding 2); fields named sessionid, accesstoken, clientsecret, PGPASSWORD, dbpassword, csrftoken, connect.sid are not treated as credentials (finding 3)."
+  },
+  {
+   "item": "smoke: node script sends SIGTERM to an http server with an in-flight request and asserts drain",
+   "holds": true,
+   "evidence": "test/server.test.ts drain smoke passes: in-flight request completes 200, new connection ECONNREFUSED after 'shutdown started', exit 0, forced exit 1 past drainMs; children killed in finally, no process left (ps checked). Own mutations (announce before closing the listener, force exit code 0, force timer x1000, skip awaiting close) are all killed. Minor gap: a never-settling shutdown hook exits 0 (finding 6)."
+  },
+  {
+   "item": "vitest: table-driven leak tests for each shape, nested Error.cause, Map/Set, circular refs",
+   "holds": true,
+   "evidence": "redact.test.ts it.each(shapes), walk.test.ts INV-5 (cause chain, AggregateError, Map/Set, cycles) pass; probes INV-4/5 and own mutations on Map entries and cycle detection are killed."
+  },
+  {
+   "item": "bench: ReDoS guard test passes on adversarial input",
+   "holds": false,
+   "evidence": "redos.test.ts passes, but the jwt detector (src/detectors.ts:63) is quadratic: 'eyJ-' repeated gives 16k chars 69 ms, 8k 16 ms; through logger.info fields: 32k 253 ms, 64k 1015 ms, 128k 4018 ms (a 1 MB value would block the event loop for minutes). The test's JWT input does not exercise it (finding 1)."
+  },
+  {
+   "item": "src line count is within the size budget for effort M",
+   "holds": true,
+   "evidence": "src is about 840 lines against src_lines 1500; C19 pass."
+  }
+ ],
+ "invariants_attacked": 15,
+ "invariants_survived_attack": 3,
+ "prior_findings": null,
+ "commands_run": [
+  "cat /tmp/fgen/ver-obs-1.txt; python3 tools/unit_brief.py core-observability --stdout",
+  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (gates-runtime absent)",
+  "tools/toolchain/run-heavy node bin/foundry.mjs verify core-observability --strict (exit 1, verified-partial, only not-installed checks fail)",
+  "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy npx vitest run modules/core-observability (68/68)",
+  "TZ=UTC tools/toolchain/run-heavy npx vitest run modules/core-observability (68/68)",
+  "tools/toolchain/run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (exit 2, 4 errors in modules/core-ids-utils only)",
+  "tools/toolchain/run-heavy npx tsc -p /tmp/fv-core-observability-1/tsconfig.json --noEmit (whole module, exit 0; --listFiles shows 23 module files)",
+  "node tools/scanners/guard.mjs modules/core-observability --copy-set --layer foundation --kind lib (28 files, 0 findings)",
+  "tools/toolchain/run-heavy npx eslint modules/core-observability (exit 1, 11 errors); npx eslint modules/core-errors (clean, for comparison)",
+  "python3 probe.py in /tmp/fv-core-observability-3: 13 declared probes applied in a copy (modules/core-observability + core-errors, root node_modules symlinked), cited test run with run-heavy vitest --reporter=json",
+  "python3 probe.py with 15 own mutations (registry min length and cap, context try, Map entries, URL-encoded form, force-exit code and timing, announce-before-close, summary message, subtree inheritance, cycle check, close await, scheme strip, placeholder cut guard, non-Error cause)",
+  "node --experimental-strip-types --import ts-hooks: leak battery (Map/Set keys, toJSON, getters, Proxies, Symbols, typed arrays, AggregateError, cause, URL creds, query strings, header objects, Headers, 30 key spellings, prose labels, boxed String, case, base64, encodings)",
+  "node strip-types: hostile throwables (revoked proxy, trapping proxy, throwing getters, child bindings, Symbol msg)",
+  "node strip-types: per-detector timing on 11 adversarial generators at 2k-16k chars (timeout 60 s each); logger timing on 32k-128k 'eyJ-' and on 1-32 MB benign strings",
+  "node strip-types: drain with a never-settling onShutdown hook (exit 0 at once)",
+  "node strip-types: lone-surrogate learned secret, invalid level, lowercase percent and form encoding, C1/U+2028 in a line, record size",
+  "node bin/foundry.mjs add core-observability in a scratch dir (FND-E020: no foundry.lock.json; no template exists to scaffold one)",
+  "git -C /home/user/Misc status --short; git log --stat for the unit (read-only)",
+  "grep the copy set for process./console./globalThis (only process.stdout in sinks; no environment read)",
+  "ps for leftover drain-server/vitest processes (none); rm -rf /tmp/fv-core-observability-1..4"
+ ],
+ "findings": [
+  {
+   "severity": "blocker",
+   "where": "src/detectors.ts:63 (jwt detector); test/redos.test.ts:21",
+   "what": "INV-7 (security) is false: /\\beyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{4,}/g is quadratic. '-' is inside the class but is a non-word character, so \\b holds before every 'eyJ' inside a run like 'eyJ-eyJ-eyJ-...'; each start consumes the rest of the run and backtracks looking for '.'. Measured through logger.info(msg, { body }): 32k chars 253 ms, 64k 1015 ms, 128k 4018 ms; the walk redacts the whole string before cutting (INV-8), so a 1 MB attacker-supplied value blocks the event loop for minutes. The ReDoS test's JWT row ('eyJ' + 'a'*n + '.' + 'b'*n) has one start and stays linear, so it cannot see this. Inherited from picasso crypto/redaction.ts:120; the report says super-linear source regexes were rewritten, this one was missed.",
+   "fix": "Replace \\beyJ with a lookbehind that refuses a start inside a token run: /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{4,}/g (measured: 1 MB of 'eyJ-' in 20 ms, a real JWT still matched). Audit every detector whose class contains a non-word character and has a required suffix the same way, and add 'eyJ-'.repeat(N/4) (and a generic 'prefix + class-including-separator' generator per detector) to the redos table."
+  },
+  {
+   "severity": "major",
+   "where": "src/logger.ts:116, 122, 126, 134-137",
+   "what": "INV-11 is false: logging throws into the caller. merge(bound, fields), isRecordLike(errOrFields) and the child() destructuring run outside emit's try. Reproduced: log.error('m', revokedProxy) throws 'Cannot perform getPrototypeOf on a proxy that has been revoked'; a proxy whose getPrototypeOf trap throws, ditto; log.child({ scope: 'c', a: 1 }).info('m', revokedProxy | {get x(){throw}} | proxy with throwing ownKeys) throws; child.error('m', throwingGetterObj) throws; log.child(revokedProxy) throws. installProcessHandlers' fatal handler calls logger.error(kind, reason), so an unhandled rejection with such a reason throws inside the handler. Also log.info('m', revokedProxy) silently drops the whole line instead of writing it with fields '[unreadable]'. The INV-11 test covers only sink, clock and context provider.",
+   "fix": "Move the merge and the error/fields classification inside emit's try (pass bound and the raw args to emit); wrap isRecordLike in try (treat a throwing value as err); make child() total (read scope in try, fall back to the parent scope and no bound fields); when Object.keys(fields) throws, write fields: '[unreadable]'. Add rows to the INV-11 test: revoked proxy as err and as fields, throwing getter fields on a child with bound fields, child(revokedProxy)."
+  },
+  {
+   "severity": "major",
+   "where": "src/detectors.ts:52 (labelled-credential), :17-21 (CREDENTIAL_LABEL), :45 (url-query-credential)",
+   "what": "Credentials in text under a compound or prefixed label are not redacted, because the label needs a word boundary before it and must be followed directly by the separator. Leaked by redactText and by log.info(msg): 'DB_PASSWORD=...', 'AWS_SECRET_ACCESS_KEY=<40-char AWS secret with slashes>', 'aws_secret_access_key = ...', '\"SecretAccessKey\": \"...\"', 'JWT_SECRET=...', 'SESSION_SECRET=...', 'SMTP_PASS=...', 'PGPASSWORD=...', 'db_password: ...', '\"dbPassword\":\"...\"', '\"userPassword\": \"...\"', '{\"access_key\":\"...\"}', 'pass=', 'pwd=', '?auth=', '?jwt=', '?sid=', 'Cookie: session=...; csrftoken=...', 'Authorization: Token ...' (labelled value 'Token' is vetoed as a scheme word and nothing else looks at the token). These are the env dumps, config dumps, stringified bodies and DRF-style headers a log line actually carries; values shorter than 20 characters or containing '/' escape the high-entropy fallback.",
+   "fix": "Allow a label to end a compound name: precede it with (?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-])* or simply drop \\b in favour of (?<![A-Za-z0-9]) plus an optional [A-Za-z0-9_.-]{0,40}? prefix bounded and non-competing (or match the whole NAME=VALUE token and decide with keyWords(name) via accept, reusing the field-name matcher, which keeps the regex linear). Add pass/pwd/auth/jwt/sid/cookie/session to the query and labelled vocabularies, handle 'Token'/'Digest' schemes like Bearer, and treat a Cookie/Set-Cookie header line as name=value pairs to redact. Add these rows to the INV-15 table."
+  },
+  {
+   "severity": "major",
+   "where": "src/keys.ts:6-47 (sensitiveKeyMatcher); src/learned.ts:69 (rememberSecretsFromEnv uses it)",
+   "what": "The word-based field-name matcher only splits on case changes and separators, so concatenated or abbreviated credential names are data: sessionid, accesstoken, authtoken, AUTHTOKEN, clientsecret, refreshtoken, secretkey, SECRETKEY, PGPASSWORD, dbpassword, userpassword, csrftoken, connect.sid, sid, privKey, pwd, pass. A value under them is logged unless it happens to match a shape (a 9-character password does not). rememberSecretsFromEnv inherits the gap: from { PGPASSWORD, MYSQL_PWD, DB_PASS, SMTP_PASS, GH_PAT, AUTHTOKEN, REDIS_PASSWORD, API_KEY } it learned only REDIS_PASSWORD and API_KEY, while AGENT.md promises 'every secret-named variable'. picasso's observability/redaction.ts:32 used a substring regex (password|passwd|secret|token|session[-_]?id|cookie...) that catches these; the port regressed it to keep *_key fields readable, which needed only the ambiguous words to be word-based.",
+   "fix": "Keep the word rule for the ambiguous words (key, sig, id, auth) but match the unambiguous ones as substrings of each word (password, passwd, passphrase, secret, token, cookie, credential, privatekey, apikey, sessionid) and add whole words pwd, pass, sid, csrf/xsrf; make rememberSecretsFromEnv also take *_PASS, *_PWD, *_PAT names. Add the spellings above to 'credential names are credentials' and to the env-loader test."
+  },
+  {
+   "severity": "major",
+   "where": "src/walk.ts:72, 100",
+   "what": "A boxed string is walked as an object: Object.keys(new String(v)) gives one key per character, so { v: new String(secret) } is written as {\"0\":\"h\",\"1\":\"u\",...}. Every character reaches the sink and neither the learned registry nor any detector can see it, a remembered secret included (reproduced through log.info). INV-1 says 'whatever the call site passed'.",
+   "fix": "Before the object branch, unwrap primitive wrappers: if (value instanceof String || value instanceof Number || value instanceof Boolean) walk(value.valueOf(), ...) (guarded by the existing try); add a boxed String row to the INV-1 test."
+  },
+  {
+   "severity": "major",
+   "where": "src/logger.ts:123, 160 (x2); src/server.ts:49, 108, 109, 112, 113; test/server.test.ts:143, 144, 211",
+   "what": "npx eslint modules/core-observability exits 1 with 11 errors under the kit flat config (no-unnecessary-type-assertion x7, no-base-to-string x1, no-unsafe-assignment x3). C22 (Lint) is a runtime check not installed yet, so verify passes now, but kit-conformance will fail this unit; core-errors lints clean under the same config.",
+   "fix": "Remove the unnecessary assertions, type clean['msg'] as string before String(), and type the JSON.parse results in server.test.ts; rerun eslint to 0."
+  },
+  {
+   "severity": "minor",
+   "where": "src/server.ts:103",
+   "what": "The forced-exit timer is unref'd, so it only fires while something else keeps the loop alive. With onShutdown: [() => new Promise(() => {})] (a hook awaiting something that holds no handle), the process exits 0 right after 'shutdown started': later hooks never run, 'shutdown complete' is never written and the exit code claims success.",
+   "fix": "Do not unref the force timer (it is cleared in finally once the drain ends); add a test with a never-settling hook expecting exit 1 at drainMs."
+  },
+  {
+   "severity": "minor",
+   "where": "src/logger.ts:158-160; src/learned.ts:23-26, 89-92",
+   "what": "When the top-level payload walk returns a string ('[unreadable]', e.g. an app detector whose accept throws, or a remembered secret with a lone surrogate making encodeURIComponent throw in knownPattern), the record spreads its characters: {\"0\":\"[\",\"1\":\"u\",...,\"msg\":\"\"} with no redactionFailed. With the lone-surrogate secret every later line of every logger is garbage until clearSecrets. No raw value leaks, but INV-12's 'only [unloggable] and redactionFailed' contract is bypassed.",
+   "fix": "In emit, take the redactionFailed branch unless value is a plain object; in rememberSecret refuse values that are not well-formed (String.prototype.isWellFormed) and compute forms() inside try."
+  },
+  {
+   "severity": "minor",
+   "where": "src/walk.ts:26-34, 94-100",
+   "what": "Work and output are bounded only per node: a whole string is redacted before the cut (32 MB benign string 654 ms in one log call), Sets, Maps and Object.keys are fully materialised before maxEntries is applied, and one record can be ~20,000 x 16 KB (a 1000 x 16 KB array produced a 16 MB line).",
+   "fix": "Pre-cut strings to maxStringLength plus a margin (e.g. 8 KB, longer than any bounded detector match) before redacting; iterate Set/Map/keys lazily up to maxEntries; cap total record characters."
+  },
+  {
+   "severity": "minor",
+   "where": "src/learned.ts:23-26",
+   "what": "Learned values are matched only raw and encodeURIComponent-encoded, case-sensitively: lowercase percent-encoding (%2f), form encoding (space as +, as URLSearchParams writes it), a different case and the base64 of a short secret all pass. Shapes catch some of these, not all.",
+   "fix": "Add the URLSearchParams form and a case-insensitive percent-encoding match (or normalise %XX case before matching), and optionally the base64 forms (three alignments) for secrets up to a length limit."
+  },
+  {
+   "severity": "minor",
+   "where": "src/logger.ts:106, 144",
+   "what": "An unknown level from a JS caller or a bad cast (level: 'silent' or 'trace') makes RANK[level] undefined and every record is written, debug included.",
+   "fix": "Validate opts.level against LOG_LEVELS and fall back to 'info'."
+  },
+  {
+   "severity": "minor",
+   "where": "src/server.ts:10; src/logger.ts:77",
+   "what": "JSON.stringify leaves C1 controls (U+0080-U+009F, including the 8-bit CSI U+009B), DEL and U+2028/U+2029 raw in the line; a terminal honouring C1 or a splitter treating U+2028 as a line break can be steered by a logged value. Newlines and ESC are escaped correctly.",
+   "fix": "In the stdout/default sinks replace /[\\u007f-\\u009f\\u2028\\u2029]/g with its \\uXXXX escape (still valid JSON)."
+  }
+ ],
+ "open_issues": [
+  "foundry add core-observability could not be exercised: no template exists yet to scaffold a scratch app with foundry.lock.json (FND-E020). The AGENT.md Wire lines were checked by typechecking a scratch file instead (exit 0).",
+  "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent); C22 will fail on the eslint errors above when it exists.",
+  "Root tsconfig.root.json has 4 errors in modules/core-ids-utils tests (zod, ioredis not installed at the root); not this unit's.",
+  "The labelled-credential \\b gap and the jwt pattern are inherited from picasso crypto/redaction.ts; the source repository has the same flaws."
+ ],
+ "mutation_summary": {
+  "declared_probes": 13,
+  "declared_probes_killed": 13,
+  "own_mutations": 15,
+  "own_killed": 15,
+  "survivors": [],
+  "note": "M15 (non-Error cause written raw in summary mode) survives its cited INV-1 test but is killed by 'errors in summary mode keep name, code, ...' in walk.test.ts. invariants_survived_attack counts invariants broken by adversarial input rather than by mutation: INV-1 (boxed String), INV-7 (quadratic jwt), INV-11 (throws into caller)."
+ },
+ "notes": "The unit is substantial and well tested: every declared probe and every own mutation is killed, the drain closes the listener before announcing shutdown and forces exit 1 past drainMs, request lines never carry a query string or fragment (path cut at ?/#, scheme and userinfo stripped), the logger reads no environment, nested Error causes, AggregateError, Map/Set keys, toJSON, getters, proxies, symbols and typed arrays are handled, and fields cannot forge record keys (newlines and ESC are escaped). It fails on one blocker (a quadratic detector reachable from any logged string) and four security/correctness majors (logging can throw; prefixed-label and concatenated-key credentials leak, including from the env loader; boxed strings leak character by character) plus lint errors that will fail C22. status_confirmed is draft until these are fixed; with them fixed the gates support verified-partial. Experiments ran in /tmp/fv-core-observability-1..4, all deleted; no process left running."
+}

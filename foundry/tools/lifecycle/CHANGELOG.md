@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- [security] The contrast gate judges the final cascade conservatively: a mode or theme test inside `:not()`/`:is()`/`:where()`/`:has()` or under any @-rule but a bare `prefers-color-scheme` may apply in every mode, every value a role can take must pass (order, specificity and `!important` cannot hide one), nested rules keep their parent's declarations and an open block is closed (INV-12).
+- [security] doctor's secrets scan asks git in a work tree: a tracked env file is scanned whatever .gitignore says; outside git, .gitignore is read as git reads it (directory-only patterns, leading whitespace, negation, anchoring); a checkout without tools/scanners fails `doctor --ci` (INV-18, INV-28).
+- [security] A codemod whose module directory holds a symbolic link is refused; the codemod timeout is a parameter, and spawn, worker and SIGKILL are tested (INV-29). `doctor --prod` flags protection switches set off (`AUTH_ENABLED=false`, `REQUIRE_AUTH=0`, ...) (INV-20).
+- [fix] upgrade gates contrast whenever it writes overrides.css or a theme copy (a template upgrade included); accept's FND-E030 names the first marker line and the setext case; a detached managed module's remedy is undo then upgrade; tests pin the lone CRLF middle marker, the deleted-in-app conflict, an ejected module's migrations, and run install-skills with cwd and HOME in a scratch directory.
+
 ## 0.1.1
 
 - [security] accept sees every conflict marker line, CRLF and half-removed blocks included; a conflict nothing could merge (no git, no base, added on both sides, deleted in the app) is staged as whole-file markers, and a binary one needs `accept --take upstream|app` (INV-8, INV-25).

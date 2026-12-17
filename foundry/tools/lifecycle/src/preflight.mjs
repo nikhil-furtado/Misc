@@ -12,6 +12,13 @@ const OFF = /^(?:|0|false|no|off)$/i;
  * followed by one of those.
  */
 export const BYPASS = /^(?:(?:DEV|DUMMY|MOCK)_[A-Z0-9_]+|[A-Z0-9_]*BYPASS[A-Z0-9_]*|(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:DISABLED?|OFF|SKIP)|(?:DISABLE|SKIP|NO)_(?:AUTH|CSRF|LOGIN|OTP)[A-Z0-9_]*|ALLOW_MOCK_[A-Z0-9_]+)$/;
+/**
+ * Protection switches of the inverse polarity, on when they protect: an AUTH, CSRF, LOGIN or OTP switch that is
+ * ENABLED or REQUIRED, and REQUIRE_, VERIFY_ or ENFORCE_ followed by one of those. Set to an explicit false, 0, off or
+ * no, the protection is off: a bypass.
+ */
+export const GUARD = /^(?:(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:ENABLED|REQUIRED)|(?:REQUIRE|VERIFY|ENFORCE)_(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)(?:_[A-Z0-9_]*)?)$/;
+const EXPLICIT_OFF = /^(?:0|false|no|off)$/i;
 const JOB_CALL = /\b(?:defineJob|registerJob)\s*\(/;
 
 /** True when the app-owned jobs registry (<dest>/registry/jobs.ts) lists at least one job. */
@@ -40,6 +47,9 @@ export function prodFindings(model, env, { installed, appTexts, jobsText = null 
   }
   for (const name of Object.keys(env).filter((n) => BYPASS.test(n)).sort()) {
     if (!OFF.test(String(env[name]).trim())) out.push(f("fail", "prod-bypass", formatFndError("FND-E043", { flag: name }).lines.join(" ")));
+  }
+  for (const name of Object.keys(env).filter((n) => GUARD.test(n) && !BYPASS.test(n)).sort()) {
+    if (EXPLICIT_OFF.test(String(env[name]).trim())) out.push(f("fail", "prod-bypass", formatFndError("FND-E043", { flag: `${name} (switched off)` }).lines.join(" ")));
   }
   if (installed.has("jobs-scheduler") && !jobsRegistered(jobsText) && !appTexts.some((t) => JOB_CALL.test(t))) {
     out.push(f("fail", "prod-jobs", "jobs-scheduler is installed but no job is registered (the jobs registry is empty): the scheduler tick would run nothing"));

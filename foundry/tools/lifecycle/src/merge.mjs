@@ -57,6 +57,9 @@ export function conflictHunks(text) {
  */
 export const hasMarkers = (text) => /^(?:<{7}|\|{7}|>{7})(?:[ \t][^\n]*)?\r?$|^={7}\r?$/m.test(text);
 
+/** The marker lines of a text: [{ line (1-based), marker }]; marker is the seven characters. */
+export const markerLines = (text) => text.split("\n").flatMap((l, i) => (/^(?:<{7}|\|{7}|>{7})(?:[ \t].*)?\r?$|^={7}\r?$/.test(l) ? [{ line: i + 1, marker: l.slice(0, 7) }] : []));
+
 /** A conflict with no merge (no git, no base, added on both sides, deleted in the app): the whole file as one block. */
 export function wholeFileMarkers(app, upstream, appLabel = "app") {
   const eol = /\r\n/.test(`${app}${upstream}`) ? "\r\n" : "\n";

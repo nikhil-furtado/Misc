@@ -1,14 +1,16 @@
 // The app diagnostics of `foundry doctor`: each check returns findings { level: fail|warn|info, check, text }.
 // Pure apart from reads; no value of an environment variable or a secret ever enters a finding.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appModel, checkWire, planWire } from "../../apply/src/index.mjs";
 import { checkReport } from "../../apply/src/env.mjs";
+import { run } from "../../cli/src/index.mjs";
 import { splitRef } from "../../cli/src/registry.mjs";
 import { ageDays, isStale, STALE_DAYS } from "./advisories.mjs";
 import { failLines, gateApp } from "./contrast.mjs";
 import { BASE_DIR, filesUnder, hashOf, readRel, textOf } from "./lib.mjs";
+import { gitEnv } from "./merge.mjs";
 import { SCAN_EXT, appTextFiles, pendingIds } from "./stage.mjs";
 import { advisoryRemedy, appStatus } from "./status.mjs";
 
@@ -97,30 +99,79 @@ export function reimplementedFindings(registry, installed, files) {
   return out;
 }
 
-/** True when the app's root .gitignore ignores rel or a directory above it (globs, negation, a leading slash). */
-export function gitIgnored(appDir, rel) {
-  const paths = rel.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"));
-  let ignored = false;
-  for (const raw of (textOf(readRel(appDir, ".gitignore")) ?? "").split(/\r?\n/)) {
-    let line = raw.trim();
-    if (line === "" || line.startsWith("#")) continue;
-    const negate = line.startsWith("!");
-    if (negate) line = line.slice(1);
-    const anchored = line.replace(/\/$/, "").includes("/");
-    const glob = line.replace(/^\//, "").replace(/\/$/, "");
-    const re = new RegExp(`^${[...glob].map((c) => (c === "*" ? "[^/]*" : c === "?" ? "[^/]" : c.replace(/[.+^${}()|[\]\\]/g, "\\$&"))).join("")}$`);
-    if (paths.some((p) => re.test(anchored ? p : p.split("/").pop()))) ignored = !negate;
+/** One .gitignore line as { negate, dirOnly, anchored, re }, or null. Leading whitespace is part of the pattern. */
+function ignoreLine(raw) {
+  let line = raw.replace(/(?<!\\) +$/, "");
+  if (line === "" || line.startsWith("#")) return null;
+  const negate = line.startsWith("!");
+  if (negate) line = line.slice(1);
+  const dirOnly = line.endsWith("/");
+  if (dirOnly) line = line.slice(0, -1);
+  if (line === "") return null;
+  let re = "";
+  const glob = line.replace(/^\//, "");
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    const end = c === "[" ? glob.indexOf("]", i + 2) : -1;
+    if (c === "\\" && i + 1 < glob.length) re += glob[++i].replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    else if (glob.startsWith("**/", i)) { re += "(?:.*/)?"; i += 2; }
+    else if (glob.startsWith("/**", i) && i + 3 === glob.length) { re += "/.*"; i += 2; }
+    else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else if (end > 0) { re += `[${glob.slice(i + 1, end).replace(/^!/, "^").replace(/\\/g, "\\\\")}]`; i = end; }
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
   }
-  return ignored;
+  return { negate, dirOnly, anchored: line.includes("/"), re: new RegExp(`^${re}$`) };
 }
 
-/** An env file the scan may skip: a local one (.env.local, .env.*.local) or one the app's .gitignore covers. */
-export const ignoredEnvFile = (appDir, rel) => /(^|\/)\.env(\.[^/]*)?$/.test(rel) && (/\.local$/.test(rel) || gitIgnored(appDir, rel));
+/**
+ * True when the app's root .gitignore ignores rel or a directory above it, as git reads it: globs and **, negation,
+ * a leading or middle slash anchors, a trailing slash matches directories only, a file under an ignored directory
+ * cannot be re-included. Used only when git itself cannot answer.
+ */
+export function gitIgnored(appDir, rel) {
+  const lines = (textOf(readRel(appDir, ".gitignore")) ?? "").split(/\r?\n/).map(ignoreLine).filter((x) => x !== null);
+  const state = (path, isDir) => {
+    let ignored = false;
+    for (const p of lines) if ((!p.dirOnly || isDir) && p.re.test(p.anchored ? path : path.split("/").pop())) ignored = !p.negate;
+    return ignored;
+  };
+  const parts = rel.split("/");
+  for (let i = 1; i < parts.length; i++) if (state(parts.slice(0, i).join("/"), true)) return true;
+  return state(rel, false);
+}
+
+/**
+ * What git says about the app's files: in a work tree { tree: true, tracked(rel), ignored(rel) }; outside one
+ * { tree: false }; { tree: null } when a .git is at or above the app but git cannot answer (then nothing is skipped).
+ */
+export function gitView(appDir, env = process.env) {
+  const git = (args) => run("git", ["-C", appDir, ...args], { env: gitEnv(env) });
+  const r = git(["rev-parse", "--is-inside-work-tree"]);
+  if (r.status === 0 && r.stdout.trim() === "true") {
+    return { tree: true, tracked: (rel) => { const x = git(["ls-files", "-z", "--", rel]); return x.status !== 0 || x.stdout !== ""; }, ignored: (rel) => git(["check-ignore", "-q", "--", rel]).status === 0 };
+  }
+  for (let d = resolve(appDir); ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return { tree: null };
+    if (dirname(d) === d) return { tree: false };
+  }
+}
+
+/**
+ * An env file the scan may skip. In a git work tree: one git does not track (a tracked file is committed whatever
+ * .gitignore says) that is local (.env.local, .env.*.local) or ignored. Outside git: local, or covered by .gitignore.
+ */
+export function ignoredEnvFile(appDir, rel, view = { tree: false }) {
+  if (!/(^|\/)\.env(\.[^/]*)?$/.test(rel) || view.tree === null) return false;
+  const local = /\.local$/.test(rel);
+  if (view.tree) return !view.tracked(rel) && (local || view.ignored(rel));
+  return local || gitIgnored(appDir, rel);
+}
 
 /** The secrets scanner over the app (tools/scanners, loaded at run time). Rule, file and line only; --ci fails without it. */
-export async function secretFindings(home, appDir, { ci = false } = {}) {
+export async function secretFindings(home, appDir, { ci = false, env = process.env } = {}) {
   const entry = join(home, "tools", "scanners", "index.mjs");
-  if (!existsSync(entry)) return [f("info", "secrets", "secrets scan skipped: this Foundry checkout has no tools/scanners")];
+  if (!existsSync(entry)) return [f(ci ? "fail" : "warn", "secrets", "secrets scan did not run: this Foundry checkout has no tools/scanners (doctor --ci fails without the scan)")];
   let scan;
   try {
     ({ scanSecrets: scan } = await import(pathToFileURL(entry).href));
@@ -129,7 +180,8 @@ export async function secretFindings(home, appDir, { ci = false } = {}) {
     return [f(ci ? "fail" : "warn", "secrets", "secrets scan did not run: tools/scanners failed to load (doctor --ci fails without the scan)")];
   }
   const { findings } = scan(appDir, { allowEmpty: true });
-  return findings.filter((x) => !ignoredEnvFile(appDir, x.file)).slice(0, 50)
+  const view = gitView(appDir, env);
+  return findings.filter((x) => !ignoredEnvFile(appDir, x.file, view)).slice(0, 50)
     .map((x) => f(x.severity === "error" ? "fail" : "warn", "secrets", `${x.file}:${x.line} ${x.rule}`));
 }
 
@@ -146,6 +198,6 @@ export async function appFindings(ctx, appDir, lock, { ci, now = Date.now() }) {
   return [
     ...lockFindings(appDir, lock, st), ...driftFindings(st), ...wireFindings(appDir, lock, model), ...envFindings(appDir, model),
     ...versionFindings(st, { ci, now }), ...unusedFindings(appDir, lock, model, textFiles.filter(([rel]) => rel !== "CLAUDE.md").map(([, t]) => t)),
-    ...reimplementedFindings(ctx.registry, installed, textFiles.filter(([rel]) => SCAN_EXT.test(rel))), ...(await secretFindings(ctx.home, appDir, { ci })), ...contrastFindings(appDir, lock),
+    ...reimplementedFindings(ctx.registry, installed, textFiles.filter(([rel]) => SCAN_EXT.test(rel))), ...(await secretFindings(ctx.home, appDir, { ci, env: ctx.env })), ...contrastFindings(appDir, lock),
   ];
 }

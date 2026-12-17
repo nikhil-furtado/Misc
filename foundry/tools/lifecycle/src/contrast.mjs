@@ -80,19 +80,41 @@ export function contrast(fg, bg) {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** Style rules in source order: [{ at: [enclosing @-rule preludes], selector, body }]; comments removed. */
-function rules(css) {
+const MODES = ["light", "dark"];
+const RANK = { no: 0, maybe: 1, yes: 2 };
+const lowest = (a, b) => (RANK[a] <= RANK[b] ? a : b);
+const highest = (a, b) => (RANK[a] >= RANK[b] ? a : b);
+
+/**
+ * Style rules in source order: [{ at: [enclosing @-rule preludes], selectors: [the style selector of each nesting
+ * level], body }]; comments removed. Declarations before and after a nested rule stay in the parent's body, and a
+ * block left open at the end is closed (as a browser does), so nothing a rule declares is dropped.
+ */
+export function rules(css) {
   const out = [];
   const stack = [];
   let buf = "";
-  for (const ch of String(css ?? "").replace(/\/\*[\s\S]*?\*\//g, "")) {
-    if (ch === "{") { stack.push(buf.split(";").pop().trim()); buf = ""; continue; }
-    if (ch !== "}") { buf += ch; continue; }
-    const prelude = stack.pop();
-    if (prelude !== undefined && !prelude.startsWith("@")) out.push({ at: stack.filter((p) => p.startsWith("@")), selector: prelude, body: buf });
+  let order = 0;
+  const close = () => {
+    const frame = stack.pop();
+    if (frame === undefined) return;
+    frame.body += buf;
     buf = "";
+    const chain = [...stack, frame];
+    const selectors = chain.filter((x) => !x.prelude.startsWith("@")).map((x) => x.prelude);
+    if (selectors.length > 0) out.push({ order: frame.order, at: chain.filter((x) => x.prelude.startsWith("@")).map((x) => x.prelude), selectors, body: frame.body });
+  };
+  for (const ch of String(css ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "")) {
+    if (ch === "{") {
+      const cut = buf.lastIndexOf(";");
+      if (stack.length > 0) stack[stack.length - 1].body += buf.slice(0, cut + 1);
+      stack.push({ prelude: buf.slice(cut + 1).trim(), body: "", order: order++ });
+      buf = "";
+    } else if (ch === "}") close();
+    else buf += ch;
   }
-  return out;
+  while (stack.length > 0) close();
+  return out.sort((a, b) => a.order - b.order).map((r) => ({ at: r.at, selectors: r.selectors, body: r.body }));
 }
 
 /** Split a selector list on top-level commas. */
@@ -108,38 +130,87 @@ function selectorList(selector) {
 }
 
 const attrValues = (sel, name) => [...sel.matchAll(new RegExp(`\\[\\s*${name}\\s*=\\s*(["']?)([^"'\\]\\s]+)\\1\\s*(?:i\\s*)?\\]`, "gi"))].map((m) => m[2]);
+const count = (text, re) => (text.match(re) ?? []).length;
 
 /**
- * The modes a rule sets for one theme: [data-mode="light|dark"] and @media (prefers-color-scheme: light|dark) pick a
- * mode, [data-theme="<id>"] scopes the rule to that theme (another id: not this theme), any other selector sets both.
+ * Whether one selector applies to this theme in each mode: "yes", "maybe" or "no". [data-mode="light|dark"] picks a
+ * mode and [data-theme="<id>"] a theme when written as plain attribute tests; inside a functional pseudo-class (:not,
+ * :is, :where, :has, ...) or with another operator they are not a scope, so the rule may apply in every mode.
  */
-export function ruleModes(rule, themeId) {
-  let modes = ["light", "dark"];
-  for (const at of rule.at) { const m = /prefers-color-scheme\s*:\s*(light|dark)/i.exec(at); if (m) modes = modes.filter((x) => x === m[1].toLowerCase()); }
-  const picked = new Set();
-  for (const sel of selectorList(rule.selector)) {
-    if (themeId && attrValues(sel, "data-theme").some((t) => t !== themeId)) continue;
-    const mode = [...new Set(attrValues(sel, "data-mode").map((v) => v.toLowerCase()))];
-    if (mode.length === 0) { picked.add("light"); picked.add("dark"); } else if (mode.length === 1) picked.add(mode[0]);
+function selectorScope(sel, themeId) {
+  let top = sel;
+  let unsure = false;
+  for (let m; (m = /:[\w-]+\(([^()]*)\)/.exec(top)) !== null;) {
+    if (/data-(?:mode|theme)/i.test(m[1])) unsure = true;
+    top = top.slice(0, m.index) + top.slice(m.index + m[0].length);
   }
-  return modes.filter((m) => picked.has(m));
+  if (/[()]/.test(top) && /data-(?:mode|theme)/i.test(sel)) unsure = true;
+  for (const name of ["data-mode", "data-theme"]) {
+    if (count(top, new RegExp(`\\[\\s*${name}\\b`, "gi")) !== attrValues(top, name).length + count(top, new RegExp(`\\[\\s*${name}\\s*\\]`, "gi"))) unsure = true;
+  }
+  const no = { light: "no", dark: "no" };
+  if (themeId && attrValues(top, "data-theme").some((t) => t !== themeId)) return no;
+  const modes = new Set(attrValues(top, "data-mode").map((v) => v.toLowerCase()));
+  if (modes.size > 1) return no;
+  return Object.fromEntries(MODES.map((m) => [m, modes.size === 1 && !modes.has(m) ? "no" : unsure ? "maybe" : "yes"]));
 }
 
-/** Custom properties of a stylesheet per mode for one theme: { light: Map, dark: Map }, later rules winning. */
+const SCHEME_ONLY = /^@media\s*(?:(?:only\s+)?(?:screen|all)\s+and\s*)?\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)$/i;
+
+/** An @-rule's scope: a bare (prefers-color-scheme: light|dark) picks a mode; any other (print, not, a width) is "maybe". */
+function atScope(prelude) {
+  const m = SCHEME_ONLY.exec(prelude.replace(/\s+/g, " ").trim());
+  return Object.fromEntries(MODES.map((mode) => [mode, m ? (m[1].toLowerCase() === mode ? "yes" : "no") : "maybe"]));
+}
+
+/** Where a rule applies for one theme: { light, dark } each "yes", "maybe" or "no" (every nesting level must apply). */
+export function ruleScope(rule, themeId) {
+  const levels = [...rule.at.map(atScope), ...rule.selectors.map((s) => selectorList(s).map((x) => selectorScope(x, themeId)).reduce((a, b) => ({ light: highest(a.light, b.light), dark: highest(a.dark, b.dark) }), { light: "no", dark: "no" }))];
+  return levels.reduce((a, b) => ({ light: lowest(a.light, b.light), dark: lowest(a.dark, b.dark) }), { light: "yes", dark: "yes" });
+}
+
+const declarations = (body) => [...body.matchAll(/--(?:color-)?([a-z0-9-]+)\s*:\s*([^;]+)/gi)].map((d) => {
+  const value = d[2].trim();
+  return { role: d[1].toLowerCase(), value: value.replace(/!\s*important\s*$/i, "").trim(), important: /!\s*important\s*$/i.test(value) };
+});
+
+/** A rule's role values as layers: its winning values, then each other value it declares for a role. */
+function ruleLayers(decls) {
+  const normal = new Map();
+  const important = new Map();
+  for (const d of decls) (d.important ? important : normal).set(d.role, d.value);
+  const main = new Map([...normal, ...important]);
+  return [main, ...decls.filter((d) => main.get(d.role) !== d.value).map((d) => new Map([...main, [d.role, d.value]]))];
+}
+
+/**
+ * Custom properties of a stylesheet per mode for one theme: { light: { base, variants }, dark: ... }. base is what
+ * the rules that surely apply set (!important first, then source order); variants holds every rule that may apply,
+ * each laid over base, so no value a role can take in that mode escapes the gate whatever order, specificity,
+ * !important or an @-rule decides.
+ */
 export function overridesByMode(css, themeId = null) {
-  const out = { light: new Map(), dark: new Map() };
-  for (const rule of rules(css)) {
-    const modes = ruleModes(rule, themeId);
-    for (const decl of rule.body.matchAll(/--(?:color-)?([a-z0-9-]+)\s*:\s*([^;]+)/gi)) for (const mode of modes) out[mode].set(decl[1].toLowerCase(), decl[2].replace(/!important/i, "").trim());
+  const list = rules(css).map((rule) => ({ scope: ruleScope(rule, themeId), decls: declarations(rule.body) })).filter((r) => r.decls.length > 0);
+  const out = {};
+  for (const mode of MODES) {
+    const sure = new Map();
+    const strong = new Map();
+    const variants = [];
+    for (const r of list.filter((x) => x.scope[mode] !== "no")) {
+      if (r.scope[mode] === "yes") for (const d of r.decls) (d.important ? strong : sure).set(d.role, d.value);
+      variants.push(...ruleLayers(r.decls));
+    }
+    const base = new Map([...sure, ...strong]);
+    out[mode] = { base, variants: variants.map((v) => new Map([...base, ...v])) };
   }
   return out;
 }
 
-/** The final role values of one mode: theme colours, then overrides, with var(--role) references resolved. */
-export function cascade(theme, overrides, mode) {
+/** The final role values of one mode: theme colours, then one layer of overrides, with var(--role) references resolved. */
+export function cascade(theme, layer, mode) {
   const roles = new Map();
   for (const [role, value] of Object.entries(theme?.color ?? {})) if (value && typeof value[mode] === "string") roles.set(role, value[mode]);
-  for (const [role, value] of overrides[mode]) roles.set(role, value);
+  for (const [role, value] of layer) roles.set(role, value);
   const resolve = (value, depth = 0) => {
     const ref = /^var\(\s*--(?:color-)?([a-z0-9-]+)\s*(?:,[^)]*)?\)$/i.exec(value);
     if (!ref) return value;
@@ -148,19 +219,28 @@ export function cascade(theme, overrides, mode) {
   return new Map([...roles].map(([role, value]) => [role, resolve(value)]));
 }
 
-/** Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }] }. Pairs with an absent role are skipped. */
+/**
+ * Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }] }, one row per pair and mode with
+ * the worst ratio over every layer the overrides can produce. Pairs with an absent role are skipped.
+ */
 export function gateCascade(theme, overridesCss, themeId = theme?.id ?? null) {
   const overrides = overridesByMode(overridesCss, themeId);
   const declared = Array.isArray(theme?.modes) ? theme.modes : Object.keys(theme?.modes ?? { light: {} });
-  const modes = declared.filter((m) => m === "light" || m === "dark");
   const rows = [];
-  for (const mode of modes) {
-    const roles = cascade(theme, overrides, mode);
-    for (const p of PAIRS) {
-      if (!roles.has(p.fg) || !roles.has(p.bg)) continue;
-      const ratio = contrast(roles.get(p.fg), roles.get(p.bg));
-      rows.push({ mode, fg: p.fg, bg: p.bg, ratio: Number.isFinite(ratio) ? Math.floor(ratio * 100) / 100 : null, min: p.min, pass: ratio >= p.min, purpose: p.purpose });
+  for (const mode of declared.filter((m) => MODES.includes(m))) {
+    const worst = new Map();
+    for (const layer of [overrides[mode].base, ...overrides[mode].variants]) {
+      const roles = cascade(theme, layer, mode);
+      for (const p of PAIRS) {
+        if (!roles.has(p.fg) || !roles.has(p.bg)) continue;
+        const ratio = contrast(roles.get(p.fg), roles.get(p.bg));
+        const score = Number.isFinite(ratio) ? ratio : -1;
+        const key = `${p.fg}/${p.bg}`;
+        if (worst.has(key) && worst.get(key).score <= score) continue;
+        worst.set(key, { score, row: { mode, fg: p.fg, bg: p.bg, ratio: Number.isFinite(ratio) ? Math.floor(ratio * 100) / 100 : null, min: p.min, pass: ratio >= p.min, purpose: p.purpose } });
+      }
     }
+    rows.push(...[...worst.values()].map((w) => w.row));
   }
   return { ok: rows.every((r) => r.pass), rows };
 }

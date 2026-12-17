@@ -1,7 +1,7 @@
 // status, outdated, fleet status, detach: read-only views of where an app stands against the local kit.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { foundry, isoDaysAgo, newApp, readJ, release, snapshot, write } from "./helpers.mjs";
+import { foundry, isoDaysAgo, newApp, read, readJ, release, snapshot, write } from "./helpers.mjs";
 
 test("status lists every module current right after new, and status --ci exits 0", async () => {
   const s = await newApp({ add: ["ui-cards"] });
@@ -36,14 +36,17 @@ test("[INV-foundry-cli-lifecycle-1] status --ci exits non-zero on an unapplied s
 });
 
 test("[INV-foundry-cli-lifecycle-26] a stale advisories file is united with the CHANGELOG, so a new [security] entry still fails status --ci and doctor --ci", async () => {
-  const s = await newApp();
+  const s = await newApp({ scanners: true });
   release(s, "core-guard", "1.0.1", { entries: ["- [security] fix token check"], date: isoDaysAgo(30) });
   for (const stale of [[], [{ module: "core-guard", fixed_in: "0.9.0", severity: "low", summary: "an older fix" }]]) {
     write(s.home, "advisories/core-guard.json", JSON.stringify(stale));
     const st = await foundry(s, ["status", "--ci"]);
     assert.equal(st.code, 1, st.out);
     assert.match(st.stdout, /SECURITY core-guard: fixed in 1\.0\.1 \(high\) fix token check/);
-    assert.equal((await foundry(s, ["doctor", "--ci"])).code, 1);
+    const doc = await foundry(s, ["doctor", "--ci"]);
+    assert.equal(doc.code, 1, doc.out);
+    assert.match(doc.stdout, /FAIL advisories: SECURITY core-guard/);
+    assert.doesNotMatch(doc.stdout, /FAIL secrets/);
   }
   write(s.home, "advisories/core-guard.json", JSON.stringify([{ module: "core-guard", fixed_in: "1.0.1", severity: "high", summary: "fix token check" }]));
   const once = await foundry(s, ["status"]);
@@ -51,15 +54,19 @@ test("[INV-foundry-cli-lifecycle-26] a stale advisories file is united with the 
 });
 
 test("[INV-foundry-cli-lifecycle-27] a malformed advisories file fails closed: status --ci and doctor --ci fail until it is regenerated", async () => {
-  const s = await newApp();
+  const s = await newApp({ scanners: true });
   assert.equal((await foundry(s, ["status", "--ci"])).code, 0);
+  assert.equal((await foundry(s, ["doctor", "--ci"])).code, 0);
   for (const bad of ['{"core-guard":[]}', "[{\"module\":\"other\",\"fixed_in\":\"1.0.1\",\"summary\":\"x\"}]", "not json"]) {
     write(s.home, "advisories/core-guard.json", bad);
     const st = await foundry(s, ["status", "--ci"]);
     assert.equal(st.code, 1, `${bad}: ${st.out}`);
     assert.match(st.stdout, /advisories\/core-guard\.json is malformed/);
     assert.match(st.stdout, /remedy: the Foundry checkout's advisories file is unreadable: rerun foundry index/);
-    assert.equal((await foundry(s, ["doctor", "--ci"])).code, 1);
+    const doc = await foundry(s, ["doctor", "--ci"]);
+    assert.equal(doc.code, 1, doc.out);
+    assert.match(doc.stdout, /FAIL advisories: SECURITY core-guard/);
+    assert.doesNotMatch(doc.stdout, /FAIL secrets/);
   }
 });
 
@@ -138,4 +145,16 @@ test("detach: upgrade --all skips the module, status and outdated still show its
   assert.equal((await foundry(s, ["upgrade", "ui-cards", "--security-only"])).code, 0);
   assert.equal(readJ(s.app, "foundry.lock.json").modules["ui-cards"].version, "1.0.1");
   assert.equal((await foundry(s, ["status", "--ci"])).code, 0, "the fixed version is recorded");
+  // A managed module: the remedy is undo, then upgrade (a hand port would be drift the upgrade refuses); following it works.
+  const m = await newApp();
+  assert.equal((await foundry(m, ["detach", "core-guard"])).code, 0);
+  release(m, "core-guard", "1.0.1", { entries: ["- [security] reject NUL"], files: { "src/index.ts": "export const fixed = true;\n" } });
+  const mst = await foundry(m, ["status"]);
+  assert.match(mst.stdout, /remedy: core-guard is detached, so upgrade will not take the fix: foundry detach core-guard --undo, then foundry upgrade core-guard --security-only/);
+  assert.doesNotMatch(mst.stdout, /core-guard is detached[^\n]*port it by hand \(/);
+  assert.equal((await foundry(m, ["detach", "core-guard", "--undo"])).code, 0);
+  const fixed = await foundry(m, ["upgrade", "core-guard", "--security-only"]);
+  assert.equal(fixed.code, 0, fixed.out);
+  assert.equal(read(m.app, "src/foundry/core-guard/src/index.ts"), "export const fixed = true;\n");
+  assert.equal((await foundry(m, ["status", "--ci"])).code, 0, "no SECURITY and no DRIFT left");
 });

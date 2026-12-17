@@ -29,6 +29,8 @@ Never copied into apps (`files.exclude`).
 
 INV-14 (generated counts, hand-typed counts flagged) and INV-15 (cheap allow-list workflow; unused entries are findings) are design lessons from the candidate's generalisation and risk notes, mapped to AGENT.md#gotchas; both also have tests ("status.json validates ... counts are parsed from output", "allow entries need a reason ...").
 
+Verification round 1 findings (verdict docs/build/verdicts/release-gates.json) became invariants: exit 0 with runner-reported failures and pipes without pipefail -> INV-release-gates-16; forged or garbled shard records and shards with different step lists -> INV-17; super-linear doc and log patterns and the unbounded read -> INV-18; allow entries that silence secrets -> INV-19 (config refusal) and INV-20 (applyAllow scoping). Minor findings are covered by tests in `test/hardening.test.mjs`, `test/counts.test.mjs` (last summary) and the INV-8 negation row.
+
 Candidate verification items:
 - "self-tests with passing, failing, flaky and unavailable steps" -> `test/gate.test.mjs` "status.json validates against schema/status.schema.json for every kind of step ..." and INV-1 to INV-4.
 - "run on example app" -> `test/gate.test.mjs` "run on an example app: package.json scripts become steps, the integrity check is the last step" (a generated app fixture in a temporary git repository; verdict PASS, exit 0).
@@ -60,3 +62,6 @@ Candidate verification items:
 - A shell exit of 126 or 127 is read as "could not run" (unavailable). A suite that itself exits 127 for a test failure would be misreported as unavailable; it still blocks the release.
 - An integrity check that cannot run exits 4 (environment), not 1, following the CLI exit-code convention; findings take precedence (exit 1).
 - git and gitleaks are system executables, not npm or pip packages, so there is no PINS-REQUEST.json; pins.json has no section for binaries (see open issues in the build report).
+- Linear-time patterns change three edge cases: a JWT or an assignment name directly after a `-` or `_` run is not a match start; an email local part over 64 characters, a URL user over 256 or password over 512 characters, and an assignment name over 128 characters are not matched. Real secrets and addresses are far shorter.
+- status@1 step records gained `firstCounts`, `rerunCounts` and `rerunCommand` (required); `gate merge` refuses records without them, so shard files from before this change must be regenerated.
+- Each step's process group is killed when the step exits: a step cannot leave a server running for a later step (start it inside the step that needs it).

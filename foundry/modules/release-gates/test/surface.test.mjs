@@ -43,8 +43,8 @@ test("status document helpers agree with the published schema and write both fil
   assert.deepEqual(STEP_STATUSES, s.properties.steps.items.properties.status.enum);
   assert.equal(REPORT_SCHEMA, schema("integrity.schema.json").properties.schema.const);
   const results = [
-    { id: "a", blocking: true, status: "pass", attempts: 1, exitCode: 0, reason: null, log: "a.log", counts: null, durationMs: 3 },
-    { id: "b", blocking: false, status: "fail", attempts: 2, exitCode: 2, reason: "exit 2", log: "b.log", counts: null, durationMs: 4 },
+    { id: "a", blocking: true, status: "pass", attempts: 1, exitCode: 0, reason: null, log: "a.log", counts: null, firstCounts: null, rerunCounts: null, rerunCommand: false, durationMs: 3 },
+    { id: "b", blocking: false, status: "fail", attempts: 2, exitCode: 2, reason: "exit 2", log: "b.log", counts: null, firstCounts: null, rerunCounts: null, rerunCommand: false, durationMs: 4 },
   ];
   const status = buildStatus(results, { selection: { only: null, shard: null, lastFailed: false }, startedAt: 0, durationMs: 7 });
   assert.deepEqual(validate(status, s), []);

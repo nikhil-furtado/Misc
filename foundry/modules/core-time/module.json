@@ -1,0 +1,215 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-time",
+  "title": "Date-only values, time zones and small text and statistics helpers",
+  "summary": "DateOnly calendar arithmetic, zone-correct today/start-of-day/quiet hours with an injectable clock, DST-safe, plus text and stats helpers.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-ids-utils@1"
+  ],
+  "provides": [
+    "time.calendar",
+    "time.zone"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [
+    {
+      "id": "INV-core-time-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every calendar field of an instant (date, hour, minute, weekday, offset) is read in a named zone through Intl, never with the server's local getters; swapping in Date.getHours/getDate fails at least five zone checks under every server zone.",
+      "test": "test/mutation.test.ts::[INV-core-time-1] swapping in Date.getHours/getDate fails at least five zone checks under every server zone",
+      "probe": {
+        "file": "src/zone.ts",
+        "find": "return fieldsOf(formatter(timeZone).formatToParts(t));",
+        "replace": "const l = new Date(t); return [l.getFullYear(), l.getMonth() + 1, l.getDate(), l.getHours(), l.getMinutes(), l.getSeconds()];"
+      }
+    },
+    {
+      "id": "INV-core-time-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A stay is a half-open range of DateOnly strings: the check-out day is exclusive (same-day turnover never overlaps) and night counts and overlaps never change with the server zone or a DST day.",
+      "test": "test/date-only.test.ts::[INV-core-time-2] check-out is exclusive (same-day turnover is free) and night counts ignore the server zone and DST",
+      "probe": {
+        "file": "src/date-only.ts",
+        "find": "return af < at && bf < bt && af < bt && bf < at;",
+        "replace": "return af < at && bf < bt && af <= bt && bf <= at;"
+      }
+    },
+    {
+      "id": "INV-core-time-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The zone checks pass with the process in UTC, India, a Gulf zone, New York, London and both extremes of the offset range, and the test proves the zone switch reached Date; test/tz-matrix.mjs runs the whole suite under four server zones.",
+      "test": "test/server-tz.test.ts::[INV-core-time-3] every zone check gives the same answer whatever zone the server runs in, and the zone switch is real"
+    },
+    {
+      "id": "INV-core-time-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Quiet hours whose start is after their end wrap midnight (21:00-07:00 is quiet at 23:00 and 06:59, not at 07:00); equal ends mean no quiet hours.",
+      "test": "test/zone.test.ts::[INV-core-time-4] a window that wraps midnight is quiet late at night and early in the morning, and only then",
+      "probe": {
+        "file": "src/zone.ts",
+        "find": "return from <= to ? now >= from && now < to : now >= from || now < to;",
+        "replace": "return now >= from && now < to;"
+      }
+    },
+    {
+      "id": "INV-core-time-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A wall time skipped by a spring-forward moves forward by the gap and a repeated one is the earlier instant, checked in New York, London, Lord Howe (half-hour shift) and India; DST days are 23, 23.5, 24.5 or 25 hours and contiguous.",
+      "test": "test/dst.test.ts::[INV-core-time-5] a skipped wall time moves forward by the gap and a repeated one is the earlier instant, in four zones"
+    },
+    {
+      "id": "INV-core-time-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An unknown, empty or non-string time zone is a RangeError everywhere; it never falls back to UTC or the server's zone.",
+      "test": "test/zone.test.ts::[INV-core-time-6] an unknown, empty or missing zone throws RangeError and never falls back to UTC or the server zone",
+      "probe": {
+        "file": "src/zone.ts",
+        "find": "if (typeof timeZone !== \"string\" || timeZone.trim() === \"\") throw new RangeError(\"a time zone name is required\");",
+        "replace": "if (typeof timeZone !== \"string\" || timeZone.trim() === \"\") timeZone = \"UTC\";"
+      }
+    },
+    {
+      "id": "INV-core-time-7",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A DateOnly is exactly YYYY-MM-DD for a real calendar day: a sign, a suffix, an impossible day (2026-02-31) or a non-string is refused, never rolled over or re-parsed with Date (a loose parse let a guest pay for one night and be booked for two months).",
+      "test": "test/date-only.test.ts::[INV-core-time-7] only a real YYYY-MM-DD date parses: signs, suffixes, impossible days and non-strings are refused",
+      "probe": {
+        "file": "src/date-only.ts",
+        "find": "d <= daysInMonth(y, m);",
+        "replace": "d <= 31;"
+      }
+    },
+    {
+      "id": "INV-core-time-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A bare datetime-local value is wall time in the caller's zone and round-trips through toZonedInputValue under any server zone; text with Z or an offset is taken as given (slicing toISOString for a form moved events by the zone offset on every save).",
+      "test": "test/zone.test.ts::[INV-core-time-8] a bare datetime-local value is read in the given zone and round-trips under any server zone"
+    },
+    {
+      "id": "INV-core-time-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "addMonths clamps the day to the target month (31 Jan + 1 = 28 Feb, 29 Feb + 12 = 28 Feb) and never rolls into the next month.",
+      "test": "test/date-only.test.ts::[INV-core-time-9] adding months clamps the day to the target month and never rolls into the next"
+    },
+    {
+      "id": "INV-core-time-10",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "percent is 0 for a zero total or a non-finite input, median and percentile are 0 for an empty list, and formatPercent never prints -0% or NaN%.",
+      "test": "test/text.test.ts::[INV-core-time-10] percentages and statistics are never NaN on empty input or a zero total, and never print -0%"
+    },
+    {
+      "id": "INV-core-time-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "jsonStore.read returns a fresh copy of the defaults on missing storage, a throwing getItem, corrupt JSON or a value that fails the guard; write answers false on a full quota or blocked storage and never throws.",
+      "test": "test/storage.test.ts::[INV-core-time-11] corrupt JSON, a wrong shape, a throwing or missing storage and a full quota all give the defaults"
+    },
+    {
+      "id": "INV-core-time-12",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "initials, truncateWords and maskIdentifier count code points, so a character outside the basic plane is never cut into a lone surrogate.",
+      "test": "test/text.test.ts::[INV-core-time-12] initials, truncation and masking never cut a character outside the basic plane in half"
+    },
+    {
+      "id": "INV-core-time-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "stableStringify sorts keys at every depth so equal data gives equal text whatever the key order, and a circular structure is a TypeError.",
+      "test": "test/text.test.ts::[INV-core-time-13] stableStringify gives equal text for equal data in any key order and refuses cycles"
+    },
+    {
+      "id": "INV-core-time-14",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Outside this module, app code does not call Date.getHours/getDate/getMonth/setHours or slice toISOString() for a calendar date; it asks this module with the tenant's zone.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-time-15",
+      "class": "design",
+      "severity": "ux",
+      "rule": "relativeLabel counts elapsed time ('yesterday' is 24-48 hours ago); a calendar 'Today' or 'Tomorrow' label is diffDays(todayIn(zone, clock), day).",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "time.calendar",
+      "time.zone"
+    ],
+    "keywords": [
+      "date only",
+      "calendar date",
+      "time zone",
+      "timezone",
+      "ist",
+      "utc",
+      "dst",
+      "today",
+      "start of day",
+      "quiet hours",
+      "fiscal year",
+      "academic year",
+      "iso week",
+      "booking nights",
+      "datetime-local",
+      "clock",
+      "percent",
+      "median",
+      "percentile",
+      "slugify",
+      "truncate",
+      "initials",
+      "mask",
+      "stable stringify",
+      "relative time",
+      "localStorage"
+    ],
+    "when_to_use": "Any app that stores calendar dates, decides what day or hour it is for a tenant whose zone differs from the server's, schedules by wall-clock time, or needs zero-safe stats and small text helpers.",
+    "not_for": [
+      "locale-aware display formatting of dates and money, phone formatting (core-money)",
+      "document and invoice numbering with a counter (db-integrity)",
+      "class-name merging (ui-scaffold), status tones (ui-atoms) and the display-preferences store (design-theme-runtime)",
+      "CSV export (data-csv) and recurring job schedules (jobs-scheduler)"
+    ],
+    "suggests": [
+      "core-money"
+    ]
+  }
+}

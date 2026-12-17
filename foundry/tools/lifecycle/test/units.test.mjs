@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { HAS_GIT, git, tmp, write, read } from "./helpers.mjs";
 import { behindKind, compareVersions, parseChangelog, sectionsBetween } from "../src/lib.mjs";
 import { unifiedDiff } from "../src/udiff.mjs";
-import { conflictHunks, hasMarkers, mergeText } from "../src/merge.mjs";
+import { conflictHunks, hasMarkers, markerLines, mergeText } from "../src/merge.mjs";
 import { ageDays, isStale } from "../src/advisories.mjs";
 
 test("versions order by semver with prereleases first; behindKind names the step", () => {
@@ -84,5 +84,7 @@ test("the merge runs with no user or system git configuration and no prompt", { 
 test("hasMarkers sees any marker line on its own, LF or CRLF, and nothing else", () => {
   for (const t of ["a\r\n<<<<<<< app\r\nx\r\n=======\r\ny\r\n>>>>>>> upstream\r\n", "a\n=======\nb\n", "a\n>>>>>>> upstream\n", "x\n||||||| base\n", "<<<<<<<\n"]) assert.equal(hasMarkers(t), true, JSON.stringify(t));
   for (const t of ["a == b\n", "x\n========\n", "// <<<<<<< in a comment\n", "Title\n===\n"]) assert.equal(hasMarkers(t), false, JSON.stringify(t));
+  assert.equal(hasMarkers("a\r\n=======\r\nb\r\n"), true, "a CRLF block with only its middle line left");
+  assert.deepEqual(markerLines("a\r\n=======\r\nb\r\n>>>>>>> upstream\r\n"), [{ line: 2, marker: "=======" }, { line: 4, marker: ">>>>>>>" }]);
   assert.deepEqual(conflictHunks("<<<<<<< app\r\na\r\n=======\r\nb\r\n>>>>>>> upstream\r\n"), [{ line: 1, app: ["a"], upstream: ["b"] }]);
 });

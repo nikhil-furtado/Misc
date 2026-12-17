@@ -1,0 +1,729 @@
+{
+  "theme": "fixture-theme",
+  "contract": 1,
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "required": [
+    "canvas",
+    "surface-1",
+    "surface-2",
+    "surface-3",
+    "surface-sunken",
+    "surface-inverse",
+    "on-inverse",
+    "scrim",
+    "ink-1",
+    "ink-2",
+    "ink-3",
+    "ink-4",
+    "line-1",
+    "line-2",
+    "line-3",
+    "line-ink",
+    "ring",
+    "signal",
+    "signal-hover",
+    "signal-press",
+    "signal-edge",
+    "on-signal",
+    "signal-ink",
+    "signal-wash",
+    "positive",
+    "positive-mark",
+    "positive-wash",
+    "positive-line",
+    "caution",
+    "caution-mark",
+    "caution-wash",
+    "caution-line",
+    "critical",
+    "critical-mark",
+    "critical-wash",
+    "critical-line",
+    "info",
+    "info-mark",
+    "info-wash",
+    "info-line",
+    "on-state",
+    "viz-1",
+    "viz-2",
+    "viz-3",
+    "viz-4",
+    "viz-5",
+    "viz-6",
+    "viz-7",
+    "viz-8",
+    "viz-seq-1",
+    "viz-seq-2",
+    "viz-seq-3",
+    "viz-seq-4",
+    "viz-div-neg",
+    "viz-div-mid",
+    "viz-div-pos",
+    "viz-grid",
+    "viz-axis",
+    "viz-context-1",
+    "viz-context-2"
+  ],
+  "tokens": [
+    "canvas",
+    "surface-1",
+    "surface-2",
+    "surface-3",
+    "surface-sunken",
+    "surface-inverse",
+    "on-inverse",
+    "scrim",
+    "ink-1",
+    "ink-2",
+    "ink-3",
+    "ink-4",
+    "line-1",
+    "line-2",
+    "line-3",
+    "line-ink",
+    "ring",
+    "signal",
+    "signal-hover",
+    "signal-press",
+    "signal-edge",
+    "on-signal",
+    "signal-ink",
+    "signal-wash",
+    "positive",
+    "positive-mark",
+    "positive-wash",
+    "positive-line",
+    "caution",
+    "caution-mark",
+    "caution-wash",
+    "caution-line",
+    "critical",
+    "critical-mark",
+    "critical-wash",
+    "critical-line",
+    "info",
+    "info-mark",
+    "info-wash",
+    "info-line",
+    "on-state",
+    "viz-1",
+    "viz-2",
+    "viz-3",
+    "viz-4",
+    "viz-5",
+    "viz-6",
+    "viz-7",
+    "viz-8",
+    "viz-seq-1",
+    "viz-seq-2",
+    "viz-seq-3",
+    "viz-seq-4",
+    "viz-div-neg",
+    "viz-div-mid",
+    "viz-div-pos",
+    "viz-grid",
+    "viz-axis",
+    "viz-context-1",
+    "viz-context-2",
+    "brand-tint"
+  ],
+  "pairs": [
+    [
+      "ink-1",
+      "canvas",
+      7,
+      "body text on canvas"
+    ],
+    [
+      "ink-2",
+      "canvas",
+      4.5,
+      "secondary text on canvas"
+    ],
+    [
+      "ink-3",
+      "canvas",
+      4.5,
+      "metadata on canvas"
+    ],
+    [
+      "ink-1",
+      "surface-1",
+      7,
+      "body text on surface-1"
+    ],
+    [
+      "ink-2",
+      "surface-1",
+      4.5,
+      "secondary text on surface-1"
+    ],
+    [
+      "ink-3",
+      "surface-1",
+      4.5,
+      "metadata on surface-1"
+    ],
+    [
+      "ink-1",
+      "surface-2",
+      7,
+      "body text on surface-2"
+    ],
+    [
+      "ink-2",
+      "surface-2",
+      4.5,
+      "secondary text on surface-2"
+    ],
+    [
+      "ink-3",
+      "surface-2",
+      4.5,
+      "metadata on surface-2"
+    ],
+    [
+      "ink-1",
+      "surface-3",
+      7,
+      "body text on surface-3"
+    ],
+    [
+      "ink-2",
+      "surface-3",
+      4.5,
+      "secondary text on surface-3"
+    ],
+    [
+      "ink-3",
+      "surface-3",
+      4.5,
+      "metadata on surface-3"
+    ],
+    [
+      "ink-1",
+      "surface-sunken",
+      7,
+      "body text on surface-sunken"
+    ],
+    [
+      "ink-2",
+      "surface-sunken",
+      4.5,
+      "secondary text on surface-sunken"
+    ],
+    [
+      "ink-3",
+      "surface-sunken",
+      4.5,
+      "metadata on surface-sunken"
+    ],
+    [
+      "ink-1",
+      "positive-wash",
+      4.5,
+      "text inside a positive row"
+    ],
+    [
+      "ink-3",
+      "positive-wash",
+      4.5,
+      "detail inside a positive row"
+    ],
+    [
+      "ink-1",
+      "caution-wash",
+      4.5,
+      "text inside a caution row"
+    ],
+    [
+      "ink-3",
+      "caution-wash",
+      4.5,
+      "detail inside a caution row"
+    ],
+    [
+      "ink-1",
+      "critical-wash",
+      4.5,
+      "text inside a critical row"
+    ],
+    [
+      "ink-3",
+      "critical-wash",
+      4.5,
+      "detail inside a critical row"
+    ],
+    [
+      "ink-1",
+      "info-wash",
+      4.5,
+      "text inside a info row"
+    ],
+    [
+      "ink-3",
+      "info-wash",
+      4.5,
+      "detail inside a info row"
+    ],
+    [
+      "signal-ink",
+      "canvas",
+      4.5,
+      "the signal as text (links) on canvas"
+    ],
+    [
+      "signal-ink",
+      "surface-1",
+      4.5,
+      "the signal as text (links) on surface-1"
+    ],
+    [
+      "signal-ink",
+      "surface-2",
+      4.5,
+      "the signal as text (links) on surface-2"
+    ],
+    [
+      "signal-ink",
+      "surface-3",
+      4.5,
+      "the signal as text (links) on surface-3"
+    ],
+    [
+      "signal-ink",
+      "signal-wash",
+      4.5,
+      "signal text on a selected wash"
+    ],
+    [
+      "ink-1",
+      "signal-wash",
+      7,
+      "body text on a selected wash or the atmosphere"
+    ],
+    [
+      "on-signal",
+      "signal",
+      4.5,
+      "primary button label"
+    ],
+    [
+      "on-signal",
+      "signal-hover",
+      4.5,
+      "primary button label on hover"
+    ],
+    [
+      "on-signal",
+      "signal-press",
+      4.5,
+      "primary button label while pressed"
+    ],
+    [
+      "signal",
+      "canvas",
+      3,
+      "primary fill against the page (1.4.11)"
+    ],
+    [
+      "signal-edge",
+      "canvas",
+      3,
+      "active tab or nav indicator"
+    ],
+    [
+      "signal-edge",
+      "surface-3",
+      3,
+      "selection bar on a selected row"
+    ],
+    [
+      "ring",
+      "canvas",
+      3,
+      "focus ring on the page"
+    ],
+    [
+      "ring",
+      "surface-1",
+      3,
+      "focus ring on a field or card"
+    ],
+    [
+      "ring",
+      "surface-2",
+      3,
+      "focus ring on a hovered row"
+    ],
+    [
+      "ring",
+      "surface-3",
+      3,
+      "focus ring on a selected or raised surface"
+    ],
+    [
+      "line-3",
+      "canvas",
+      3,
+      "control edge on the page (1.4.11)"
+    ],
+    [
+      "line-3",
+      "surface-1",
+      3,
+      "control edge on a field"
+    ],
+    [
+      "line-3",
+      "surface-2",
+      3,
+      "control edge on a hovered row"
+    ],
+    [
+      "line-ink",
+      "canvas",
+      3,
+      "datum rule and totals line"
+    ],
+    [
+      "on-inverse",
+      "surface-inverse",
+      7,
+      "toast and tooltip text"
+    ],
+    [
+      "positive",
+      "canvas",
+      4.5,
+      "positive text on the page"
+    ],
+    [
+      "positive",
+      "surface-1",
+      4.5,
+      "positive text on a card"
+    ],
+    [
+      "positive",
+      "positive-wash",
+      4.5,
+      "positive text on its wash"
+    ],
+    [
+      "positive-mark",
+      "canvas",
+      3,
+      "positive glyph or bar on the page"
+    ],
+    [
+      "positive-mark",
+      "surface-1",
+      3,
+      "positive glyph or bar on a card"
+    ],
+    [
+      "on-state",
+      "positive",
+      4.5,
+      "label on a filled positive control"
+    ],
+    [
+      "caution",
+      "canvas",
+      4.5,
+      "caution text on the page"
+    ],
+    [
+      "caution",
+      "surface-1",
+      4.5,
+      "caution text on a card"
+    ],
+    [
+      "caution",
+      "caution-wash",
+      4.5,
+      "caution text on its wash"
+    ],
+    [
+      "caution-mark",
+      "canvas",
+      3,
+      "caution glyph or bar on the page"
+    ],
+    [
+      "caution-mark",
+      "surface-1",
+      3,
+      "caution glyph or bar on a card"
+    ],
+    [
+      "on-state",
+      "caution",
+      4.5,
+      "label on a filled caution control"
+    ],
+    [
+      "critical",
+      "canvas",
+      4.5,
+      "critical text on the page"
+    ],
+    [
+      "critical",
+      "surface-1",
+      4.5,
+      "critical text on a card"
+    ],
+    [
+      "critical",
+      "critical-wash",
+      4.5,
+      "critical text on its wash"
+    ],
+    [
+      "critical-mark",
+      "canvas",
+      3,
+      "critical glyph or bar on the page"
+    ],
+    [
+      "critical-mark",
+      "surface-1",
+      3,
+      "critical glyph or bar on a card"
+    ],
+    [
+      "on-state",
+      "critical",
+      4.5,
+      "label on a filled critical control"
+    ],
+    [
+      "info",
+      "canvas",
+      4.5,
+      "info text on the page"
+    ],
+    [
+      "info",
+      "surface-1",
+      4.5,
+      "info text on a card"
+    ],
+    [
+      "info",
+      "info-wash",
+      4.5,
+      "info text on its wash"
+    ],
+    [
+      "info-mark",
+      "canvas",
+      3,
+      "info glyph or bar on the page"
+    ],
+    [
+      "info-mark",
+      "surface-1",
+      3,
+      "info glyph or bar on a card"
+    ],
+    [
+      "on-state",
+      "info",
+      4.5,
+      "label on a filled info control"
+    ],
+    [
+      "viz-1",
+      "canvas",
+      3,
+      "viz-1 mark on the page"
+    ],
+    [
+      "viz-1",
+      "surface-1",
+      3,
+      "viz-1 mark on a card"
+    ],
+    [
+      "viz-2",
+      "canvas",
+      3,
+      "viz-2 mark on the page"
+    ],
+    [
+      "viz-2",
+      "surface-1",
+      3,
+      "viz-2 mark on a card"
+    ],
+    [
+      "viz-3",
+      "canvas",
+      3,
+      "viz-3 mark on the page"
+    ],
+    [
+      "viz-3",
+      "surface-1",
+      3,
+      "viz-3 mark on a card"
+    ],
+    [
+      "viz-4",
+      "canvas",
+      3,
+      "viz-4 mark on the page"
+    ],
+    [
+      "viz-4",
+      "surface-1",
+      3,
+      "viz-4 mark on a card"
+    ],
+    [
+      "viz-5",
+      "canvas",
+      3,
+      "viz-5 mark on the page"
+    ],
+    [
+      "viz-5",
+      "surface-1",
+      3,
+      "viz-5 mark on a card"
+    ],
+    [
+      "viz-6",
+      "canvas",
+      3,
+      "viz-6 mark on the page"
+    ],
+    [
+      "viz-6",
+      "surface-1",
+      3,
+      "viz-6 mark on a card"
+    ],
+    [
+      "viz-7",
+      "canvas",
+      3,
+      "viz-7 mark on the page"
+    ],
+    [
+      "viz-7",
+      "surface-1",
+      3,
+      "viz-7 mark on a card"
+    ],
+    [
+      "viz-8",
+      "canvas",
+      3,
+      "viz-8 mark on the page"
+    ],
+    [
+      "viz-8",
+      "surface-1",
+      3,
+      "viz-8 mark on a card"
+    ],
+    [
+      "viz-axis",
+      "canvas",
+      3,
+      "chart baseline"
+    ],
+    [
+      "viz-div-neg",
+      "canvas",
+      3,
+      "diverging negative mark"
+    ],
+    [
+      "viz-div-pos",
+      "canvas",
+      3,
+      "diverging positive mark"
+    ],
+    [
+      "brand-tint",
+      "canvas",
+      4.5,
+      "brand tint as text on the page"
+    ]
+  ],
+  "exempt": [
+    {
+      "token": "scrim",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "ink-4",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "line-1",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "line-2",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "positive-line",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "caution-line",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "critical-line",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "info-line",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-seq-1",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-seq-2",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-seq-3",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-seq-4",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-div-mid",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-grid",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-context-1",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    },
+    {
+      "token": "viz-context-2",
+      "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
+    }
+  ]
+}

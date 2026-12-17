@@ -1,7 +1,7 @@
 // File listing for the integrity checks: git when the root is a work tree, a plain walk otherwise; and globs.
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 
@@ -61,15 +61,40 @@ export function listFiles(root, inGit) {
   return out.sort();
 }
 
-/** A text file's content, or null when it is missing, a directory, over maxBytes or binary (has a NUL byte). */
-export function readText(root, file, maxBytes = 4_000_000) {
+export const DEFAULT_MAX_FILE_BYTES = 2_000_000;
+
+/** True when `rel` is a plain relative path that stays inside the root (no absolute path, no `..` segment). */
+export const isInsideRel = (rel) => typeof rel === "string" && rel !== "" && !isAbsolute(rel) && !/^[A-Za-z]:/.test(rel) && !rel.split(/[\\/]/).includes("..");
+
+/** The real path of `root/file` when it resolves inside the real root (a tracked symlink may point anywhere), else null. */
+export function realInside(root, file) {
   try {
-    const abs = join(root, file);
-    const st = statSync(abs);
+    const base = realpathSync(root);
+    const real = realpathSync(join(root, file));
+    return real === base || real.startsWith(`${base}${sep}`) ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A text file's content, or null when it is missing, a directory, resolves outside the root (a symlink), is over
+ * maxBytes (the integrity config's maxFileBytes; such files are reported as large-file) or is binary (a NUL byte).
+ */
+export function readText(root, file, maxBytes = DEFAULT_MAX_FILE_BYTES) {
+  try {
+    const real = realInside(root, file);
+    if (real === null) return null;
+    const st = statSync(real);
     if (!st.isFile() || st.size > maxBytes) return null;
-    const text = readFileSync(abs, "utf8");
+    const text = readFileSync(real, "utf8");
     return text.includes("\0") ? null : text;
   } catch {
     return null;
   }
+}
+
+/** Size of a tracked entry itself (a symlink is not followed), or null when it is gone. */
+export function entrySize(root, file) {
+  try { return lstatSync(join(root, file)).size; } catch { return null; }
 }

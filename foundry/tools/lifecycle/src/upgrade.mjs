@@ -188,12 +188,15 @@ async function upgrade(ctx, appDir) {
     return EXIT.ok;
   }
   if (plans.length > 0 || themeTexts.size > 0 || sel.template) planShared(appDir, lock, newLock, plans, changes);
-  if (sel.themes.length > 0) {
-    const gate = gateApp(appDir, newLock, themeTexts);
+  // Gate whenever the cascade can change: a selected theme, or a write to overrides.css or to a theme copy (a template
+  // upgrade replacing a pristine overrides.css included), as accept does.
+  const copies = [...changes.writes].filter(([rel]) => /^design\/themes\/[^/]+\.theme\.json$/.test(rel)).map(([rel, b]) => [rel.slice(14, -11), textOf(b)]);
+  if (sel.themes.length > 0 || changes.writes.has(OVERRIDES_FILE) || copies.length > 0) {
+    const gate = gateApp(appDir, newLock, new Map([...copies, ...themeTexts]), textOf(changes.writes.get(OVERRIDES_FILE) ?? readRel(appDir, OVERRIDES_FILE)) ?? "");
     const failed = failLines(gate);
     if (failed.length > 0) {
       for (const l of failed) ctx.out.log(l);
-      fail("FND-E032", { module: sel.themes.map((id) => `theme:${id}`).join(", "), check: `contrast over the final cascade (theme + ${OVERRIDES_FILE}): ${failed.length} pair(s) below the minimum`, notree: NO_TREE });
+      fail("FND-E032", { module: sel.themes.length > 0 ? sel.themes.map((id) => `theme:${id}`).join(", ") : "the app", check: `contrast over the final cascade (theme + ${OVERRIDES_FILE}): ${failed.length} pair(s) below the minimum`, notree: NO_TREE });
     }
   }
   const lockText = `${JSON.stringify(assertLockValid(newLock), null, 2)}\n`;

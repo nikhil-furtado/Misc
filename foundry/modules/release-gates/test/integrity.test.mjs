@@ -55,8 +55,9 @@ test("[INV-release-gates-7] a machine-local absolute path in a committed doc or 
 });
 
 test("[INV-release-gates-8] an unanchored ignore rule that shadows a source directory is found even when its files are tracked", async (t) => {
-  const dir = gitRepo(t, { "src/lib/storage/index.ts": "export {};\n", "src/app.ts": "export {};\n" });
-  writeFileSync(join(dir, ".gitignore"), "storage/\n/build/\n__pycache__/\n");
+  const dir = gitRepo(t, { "src/lib/storage/index.ts": "export {};\n", "src/app.ts": "export {};\n", "src/lib/cache/keep.ts": "export {};\n" });
+  // Negation row: "cache/" would shadow src/lib/cache, but "!src/lib/cache/" re-includes it, so it is not reported.
+  writeFileSync(join(dir, ".gitignore"), "storage/\n/build/\n__pycache__/\ncache/\n!src/lib/cache/\n");
   writeTree(dir, { "src/lib/storage/new-file.ts": "export {};\n", "build/out.js": "1\n", "src/lib/__pycache__/x.pyc": "\n" });
   const findings = findShadowedSource(dir);
   // The tracked file is a live trap; the new file beside it is the one git skips in silence.
@@ -135,14 +136,14 @@ test("smoke: a clean fixture repository exits 0 and its --json output validates 
 
 test("allow entries need a reason, match by path, kind and line, and an unused one is itself a finding", async (t) => {
   const dir = gitRepo(t, { "docs/a.md": `/home/${"devbox"}/x\n`, "docs/b.md": "143 tests passing\n" });
-  writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ allow: [{ path: "docs/a.md", kind: "machine-*", reason: "historical log kept on purpose" }, { path: "docs/zzz.md", reason: "nothing matches this entry" }] }));
+  writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ allow: [{ path: "docs/a.md", kind: "machine-*", reason: "historical log kept on purpose" }, { path: "docs/zzz.md", kind: "machine-path", reason: "nothing matches this entry" }] }));
   const r = await cli(dir, ["--json"]);
   assert.deepEqual(kinds(r.json), ["docs/b.md:1:hand-typed-count", "integrity.config.json:0:unused-allow"]);
   writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ allow: [{ path: "docs/a.md" }] }));
   assert.equal((await cli(dir, [])).code, 2);
   writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ allowed: [] }));
   assert.equal((await cli(dir, [])).code, 2);
-  const { kept } = applyAllow([{ check: "scan", path: "docs/a.md", line: 3, kind: "pii:email", hint: "h" }], [{ path: "docs/*.md", line: 4, reason: "a different line entirely" }]);
+  const { kept } = applyAllow([{ check: "scan", path: "docs/a.md", line: 3, kind: "pii:email", hint: "h" }], [{ path: "docs/*.md", kind: "pii:email", line: 4, reason: "a different line entirely" }]);
   assert.equal(kept.length, 1, "a line-pinned entry does not cover another line");
 });
 
@@ -156,11 +157,20 @@ test("extra secret patterns from config are applied and still never echoed", asy
 });
 
 test("[INV-release-gates-13] --gitleaks delegates to gitleaks when installed and keeps only rule, file and line from its report", async (t) => {
-  const dir = gitRepo(t, { "docs/a.md": "# A\n" });
+  // An untracked local env file is on disk too: gitleaks must see tracked files only, so it is not a finding.
+  const dir = gitRepo(t, { "docs/a.md": "# A\n" }, { "notes/local.env": "X=1\n" });
   const bin = scratch(t);
   mkdirSync(bin, { recursive: true });
-  const report = JSON.stringify([{ RuleID: "generic-api-key", File: join(dir, "docs/a.md"), StartLine: 1, Secret: TOKEN_VALUE, Match: `key=${TOKEN_VALUE}` }]);
-  writeFileSync(join(bin, "gitleaks"), `#!/bin/sh\nwhile [ "$1" != "--report-path" ]; do shift; done\nprintf '%s' '${report}' > "$2"\n`);
+  const row = (file) => JSON.stringify({ RuleID: "generic-api-key", File: `SRC/${file}`, StartLine: 1, Secret: TOKEN_VALUE, Match: `key=${TOKEN_VALUE}` });
+  writeFileSync(join(bin, "gitleaks"), [
+    "#!/bin/sh",
+    'src=""; out=""',
+    'while [ $# -gt 0 ]; do case "$1" in --source) src="$2"; shift;; --report-path) out="$2"; shift;; esac; shift; done',
+    `rows='${row("docs/a.md")}'`,
+    `if [ -e "$src/notes/local.env" ]; then rows="$rows,"'${row("notes/local.env")}'; fi`,
+    'printf "[%s]" "$rows" | sed "s#SRC/#$src/#g" > "$out"',
+    "",
+  ].join("\n"));
   chmodSync(join(bin, "gitleaks"), 0o755);
   const { hasExecutable } = await import("../src/proc.mjs");
   const oldPath = process.env.PATH;

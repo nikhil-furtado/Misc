@@ -1,94 +1,56 @@
 {
   "unit": "module-verify",
-  "round": 3,
-  "verdict": "fail",
+  "round": 4,
+  "verdict": "pass",
   "status_claimed": "verified-partial",
-  "status_confirmed": "draft",
+  "status_confirmed": "verified-partial",
   "acceptance_checked": 9,
   "acceptance_total": 9,
   "acceptance_held": 9,
   "acceptance": [
-    {
-      "item": "node --test tools/gates/test passes",
-      "holds": true,
-      "evidence": "TZ=Asia/Kolkata and TZ=UTC tools/toolchain/run-heavy node --test tools/gates/test: 102/102 each, exit 0."
-    },
-    {
-      "item": "foundry verify <good-fixture> --strict exits 0 and writes a receipt; unchanged --changed re-run is skipped; without module-verify-runtime --strict fails",
-      "holds": true,
-      "evidence": "Real CLI on module-verify: --strict exit 1 (11 runtime checks not-installed, every static check pass with non-zero scanned counts, C14 not-applicable, status verified-partial, receipt written); non-strict exit 0 PASS verified-partial; --changed then 'unchanged ... skipped'; --changed --strict re-runs and exits 1. With stub runtime checks a fixture passes --strict and --changed skips it (my r1 A2 and engine.test)."
-    },
-    {
-      "item": "Each static check fails on its bad fixture and passes on the good one",
-      "holds": true,
-      "evidence": "checks.test / acceptance.test pass in both TZ runs; verify --all --check <14 static checks> passes every unit not under concurrent work (the failures are design-tokens-contract C04, foundry-cli-lifecycle C04 and release-gates C01/C02, all being fixed or built by other agents, and foundry-schemas' known C02/C13/C24)."
-    },
-    {
-      "item": "C12 reports a planted secret default, Math.random in foundation/platform code and a dev bypass flag outside devBypassHome",
-      "holds": true,
-      "evidence": "[INV-module-verify-9] passes; its probe kills it; a stray runtime C12.mjs can no longer shadow it (my r1 A4: C12 error 'defined in both', run not ok)."
-    },
-    {
-      "item": "C06 reports env read outside src/env.ts, an undeclared variable, a secret with a default, and a variable owned twice in one composition",
-      "holds": true,
-      "evidence": "[INV-module-verify-10] tests pass; process[\"env\"], process?.env, split chains, destructured env, Reflect.get now seen. Some further shapes still missed (minor F2)."
-    },
-    {
-      "item": "C14 runs design-lint's rules.json when present; before design-lint exists it records skipped: design-lint-absent",
-      "holds": true,
-      "evidence": "acceptance.test C14 tests pass; a malformed lintTree result (undefined, {}, string findings, non-object finding) is now error (round 2 F8 fixed, mutation killed)."
-    },
-    {
-      "item": "G8 static half: an import outside the declared requires closure is reported by C05",
-      "holds": true,
-      "evidence": "[INV-module-verify-7] and the C05 bad fixture pass."
-    },
-    {
-      "item": "Layering rules stated per layer (FRAMEWORK-SPEC 4.4)",
-      "holds": true,
-      "evidence": "layers.json + data.test 'layers.json covers exactly the layers of the module schema'."
-    },
-    {
-      "item": "Never calls the network and never writes outside .verify/ and the temp sandbox",
-      "holds": true,
-      "evidence": "[INV-module-verify-11] (socket-blocking preload + directory diff) passes. The NOTE.md incident is fixed: INV-45 now rmSync's the link, copies realpathSync(tools/scanners) with dereference and asserts the copy is a real directory inside the temp home before writing; no other test writes under tools/scanners (grep); git status --short --ignored tools/scanners is empty and no file there is newer than the start of my two full test runs."
-    }
+    {"item": "node --test tools/gates/test passes", "holds": true, "evidence": "TZ=Asia/Kolkata and TZ=UTC tools/toolchain/run-heavy node --test tools/gates/test: 104/104 each, exit 0 (the 25+ declared probes are applied by probes.test.mjs in both runs)."},
+    {"item": "foundry verify <good-fixture> --strict exits 0 and writes a receipt; unchanged --changed re-run is skipped; without module-verify-runtime --strict fails", "holds": true, "evidence": "Real CLI on module-verify: --strict exit 1, only the 11 runtime checks not-installed, every static check pass with non-zero scanned counts, C14 not-applicable, status verified-partial, receipt written. Non-strict exit 0 PASS verified-partial; --changed then 'unchanged ... skipped' exit 0; --changed --strict re-runs and exits 1 (left .verify/module-verify.json as a strict receipt). With stub runtime checks a fixture passes --strict and --changed skips it (my scratch home runs)."},
+    {"item": "Each static check fails on its bad fixture and passes on the good one", "holds": true, "evidence": "checks.test / acceptance.test pass in both TZ runs. verify --all --check <14 static checks>: 16 targets, the only failures are core-time and design-tokens-build (being built concurrently) and foundry-schemas' known C02/C13/C24."},
+    {"item": "C12 reports a planted secret default, Math.random in foundation/platform code and a dev bypass flag outside devBypassHome", "holds": true, "evidence": "[INV-module-verify-9] passes; its declared probe is killed by probes.test."},
+    {"item": "C06 reports env read outside src/env.ts, an undeclared variable, a secret with a default, and a variable owned twice in one composition", "holds": true, "evidence": "[INV-module-verify-10] passes. Every round 3 F2 shape is now a read (named/aliased env import, namespace, default, require direct/destructured/aliased, (await import()).env, (process as any).env, (process).env, nested env destructure); argv-only namespace imports, obj.proc.env and strings are not. verify --all --check C06: 16 targets pass, byte-identical to the round 3 reader (e04b032 source.mjs in a scratch copy). Further shapes still missed: minor m2."},
+    {"item": "C14 runs design-lint's rules.json when present; before design-lint exists it records skipped: design-lint-absent", "holds": true, "evidence": "acceptance.test C14 tests pass in both TZ runs."},
+    {"item": "G8 static half: an import outside the declared requires closure is reported by C05", "holds": true, "evidence": "[INV-module-verify-7] and the C05 bad fixture pass."},
+    {"item": "Layering rules stated per layer (FRAMEWORK-SPEC 4.4)", "holds": true, "evidence": "layers.json + data.test 'layers.json covers exactly the layers of the module schema' pass."},
+    {"item": "Never calls the network and never writes outside .verify/ and the temp sandbox", "holds": true, "evidence": "[INV-module-verify-11] passes; git status shows nothing under tools/gates, tools/scanners or docs/portfolio (ignored included) after two full test runs and my verify runs; the INV-46 test copies the scanners into its temp home (rmSync of the link, realpath copy with dereference)."}
   ],
-  "invariants_attacked": 13,
+  "invariants_attacked": 2,
   "invariants_survived_attack": 0,
-  "probes": "Re-applied every round 2 mutation and some of my own in /tmp/fv-module-verify-1 (a scratch copy of tools/gates with cli/schema/scanners/bin linked), each against its cited test: F1 (rerun '!FAILED' instead of '=== pass'; rerun returning the second result; rerun dropping the first findings) killed by INV-40; F2 (install marker constant; node_modules removed from PRESENCE_ONLY) killed by INV-41; F3 (prior branch disabled; 'broken' dropped from the collision entry; static-dir runtime-id refusal disabled) killed by INV-42; F4 ([rel, []]) killed by INV-43; F5 (ecosystem match dropped; reason requirement dropped) killed; F6 (Reflect pattern, destructure pattern, process[\"env\"] alternative, split-chain whitespace each removed) killed by source.test; F7 (partial ignored by statusOf; scanners dropped from the toolchain; survey heads dropped from the key) killed by INV-44/45; F8 (C14 validation reduced to !r) killed; C13 always dropping dependency-dir killed by INV-36. Four mutants survive and all are equivalent: dropping --literal-pathspecs from ls-files and the ':' refusal (check-ignore already answers 'not ignored' for a path with tracked files and the ./ prefix disables magic; checked in a scratch repo with x\\y, [ab] and q* directories), dropping the non-empty licence test (undefined never equals a recorded licence string), and ignoring ls-files' exit status. The 25 declared probes are applied by probes.test.mjs in both TZ runs.",
-  "commands_run": [
-    "cat /tmp/fgen/ver-mv-3.txt; read docs/build/verdicts/module-verify.json (round 2) and docs/build/reports/module-verify.json (fix 2)",
-    "python3 tools/unit_brief.py module-verify --stdout (acceptance items)",
-    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates-runtime absent)",
-    "git status --short --ignored tools/scanners tools/gates; find tools/scanners -name 'NOTE*' (clean, before and after the test runs)",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify --strict (exit 1, verified-partial; run again last to leave a strict receipt)",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify (exit 0); --changed (skipped, exit 0); --changed --strict (exit 1)",
-    "TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/gates/test (102/102); TZ=UTC same (102/102)",
-    "read tools/gates/lib/install.mjs, checks/C13.mjs, C14.mjs, C23.mjs, C06.mjs, receipt.mjs, verify.mjs, lib/findings.mjs, lib/child.mjs, lib/source.mjs (envReadsOf), lib/context.mjs, test INV-36/41-45 and the C14/C23 tests",
-    "node /tmp/fv-mv3-env.mjs: envReadsOf on 20 access shapes",
-    "tools/toolchain/run-heavy node mut.mjs: 24 mutations of a scratch tools/gates against their cited tests",
-    "git in /tmp/fv-module-verify-1/g: ls-files / check-ignore on tracked x\\y, [ab], q* node_modules with and without --literal-pathspecs",
-    "node r1.mjs: C13 answer via .git/info/exclude on a nested src/node_modules and --changed; heavy (child) check failing then skipped on rerun, strict and not; runtime C12.mjs that does not load and a runtime C05.mjs directory",
-    "node r2-setup.mjs + r2-run.mjs (separate processes): a new surveyed repository directory under docs/portfolio changes C13's answer while --changed --strict reports unchanged",
-    "node tools/scanners/guard.mjs --copy-set tools/gates (39 files, 0 errors); guard.mjs tools/gates --config tools/scanners/guard.config.json (40 files, 0 errors); npx eslint tools/gates (exit 0); grep console.log/TODO in sources (none); AGENT.md 70 lines, headings in order, every index.mjs export named",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify --all --check C01,...,C24 (no receipt)"
-  ],
+  "probes": "F1 (INV-46), in a scratch home with a real copy of the scanners, each verify in its own process: a new docs/portfolio/<name>/ (empty or with notes.md), a new _index/repos.md row, a new secrets-report heading, FOUNDRY_DENYLIST_EXTRA set, edited in place, pointed at another file, or given as a relative path from another cwd, a generated tools/scanners/denylist.json, and a given denylist (path edited in place, object changed, false -> none) all make --changed re-run and C13 fail (or re-verify green when reverted, then skip). Library caller verifying twice in one process: the second --changed skips AND a second full run passes, because guard-scanners caches the built list per process and the key uses the same list (consistent, documented deviation); a fresh process then re-runs and fails C13. Fallback path (scanners copy whose build-denylist exports resolveDenylist under another name): repos.md row and extra file edits re-run, but an EMPTY new survey directory is missed (m1). Mutations in /tmp/fv-module-verify-2 against INV-46: declared probe (denylist dropped from externalInputs), constant resolved hash, constant object hash, prepareDenylistInput replaced by a constant: all killed. F2 mutations against the INV-10 source test: alias alternatives dropped, envAt dropped, (process as T) dropped, require(...) dropped, (await import()) dropped, nested env destructure dropped, require-alias dropped: all killed; dropping the `{ default as x }` import branch survives (unpinned shape, part of m2).",
   "findings": [
-    {
-      "severity": "major",
-      "id": "F1",
-      "where": "tools/gates/receipt.mjs:68-96 (INPUT_FILES, INPUT_DIRS, externalInputs) against checks/C13.mjs and C11.mjs via tools/scanners/build-denylist.mjs resolveDenylist",
-      "what": "verify_key misses the input of the brand denylist that C13 (and C11) apply. With no denylist passed (every real CLI run), guard-scanners rebuilds the denylist at verify time from the survey index docs/portfolio (directory names, _index/repos.md, _index/secrets-report.md, hostnames in every .md) plus FOUNDRY_DENYLIST_EXTRA; none of that is in INPUT_FILES/INPUT_DIRS or the toolchain hash (only tools/scanners itself, which covers denylist.extra.txt). Reproduced (r2, separate processes, scratch home with a real copy of the scanners): a module whose source mentions a name is verified --strict (C13 pass); adding docs/portfolio/<that name>/notes.md (what surveying one more repository does, e.g. rolo once its access is granted) leaves verify --changed --strict reporting 'unchanged', ok true, twice, while a full run fails C13 brand.repo-name. The Stop hook's --changed therefore stays green on a module that now leaks a surveyed name. Pre-existing since round 1 (same class as round 2 F2), not introduced by this round.",
-      "fix": "Add [\"docs\", \"portfolio\"] to INPUT_DIRS (80 small .md files) and the FOUNDRY_DENYLIST_EXTRA file's hash (or, simplest and exact, hash the terms of resolveDenylist(undefined) from the scanners' build-denylist.mjs once per run when ctx.opts.denylist is undefined). Add an [INV-module-verify-28/45] case: verified --strict, then a new docs/portfolio/<name>/ directory -> --changed re-runs and C13 fails."
-    },
-    {
-      "severity": "minor",
-      "id": "F2",
-      "where": "tools/gates/lib/source.mjs:172-210 (envReadsOf, js)",
-      "what": "Shapes still invisible to C06 (all return no read): import { env } from \"node:process\" then env.API_KEY; import * as proc from \"node:process\" then proc.env.X; require(\"process\").env.X and const { env } = require(\"node:process\"); (process as any).env.X and (process).env.X; nested destructuring const { env: { API_SECRET = \"dev\" } } = process. The ESM named import is a normal modern Node idiom, so a platform module could read the environment outside src/env.ts without a finding. Same class as round 2 F6 (minor); the round 2 shapes are fixed and pinned.",
-      "fix": "Treat an import or require of `process` / `node:process` that binds `env` (named, namespace or default) as a whole-environment read, allow an optional closing parenthesis or `as T)` between `process` and `.env`, and let the destructure pattern match an `env:` key followed by a nested pattern. Add the shapes to the INV-10 source test."
-    }
+    {"severity": "minor", "id": "m1", "where": "tools/gates/receipt.mjs prepareDenylistInput, fallback branch (value = `survey:${fullTreeHash(...)}...`)", "what": "When tools/scanners/build-denylist.mjs lacks the resolveDenylist export, the key hashes the survey directory with fullTreeHash, which records no entry for an empty directory, while buildDenylist adds every directory name under the survey as a repository. Reproduced with a scanners copy that renames the export: verified --strict, `mkdir docs/portfolio/<name>` -> --changed --strict 'unchanged', skipped; a full run fails C13 brand.repo-name. Dead code today (the export exists) and a surveyed directory normally holds files, so minor.", "fix": "Fail closed when the export is missing (throw, so the key is null and --changed never skips), or record each directory (`${r}\\0dir`) in the fallback hash."},
+    {"severity": "minor", "id": "m2", "where": "tools/gates/lib/source.mjs envReadsOf / processBindings", "what": "Env reads still invisible to C06: `const { env } = await import(\"node:process\")`, `const p = await import(\"node:process\"); p.env.X`, `import(\"node:process\").then(({ env }) => ...)`, `process!.env.X`, `(<any>process).env.X`, `(process satisfies T).env.X`, `globalThis[\"process\"].env.X`, `let p; p = require(\"process\")`; and in Python `from os import environ` / `from os import getenv` / `import os as o` (7 python-track modules are planned). `import { default as p } from \"node:process\"` is handled but unpinned (mutation survives). Same heuristic class as round 3 F2, which is otherwise fixed.", "fix": "Bind `await import(<process>)` like require (destructure and alias), allow `!` and `satisfies T` before `.env`, and add Python `from os import environ|getenv` and `import os as <alias>`; add the shapes (and `{ default as p }`) to the INV-10 source test."},
+    {"severity": "minor", "id": "m3", "where": "tools/gates/verify.mjs verifySubject receipt / checks/C13.mjs (ctx.opts.denylist)", "what": "A library caller passing denylist: false (or null) gets C13 pass with the brand scan opted out and a full receipt (ok true, verified-partial or verified) that does not say the brand scan was skipped. The CLI cannot pass it and the key differs, so a CLI --changed re-runs; not a CLI hole.", "fix": "Record the denylist mode in the receipt and cap the status (or make C13 'partial') when the brand scan was opted out."},
+    {"severity": "minor", "id": "m4", "where": "tools/scanners/build-denylist.mjs resolveDenylist cache, as used by tools/gates", "what": "Within one process both C13 and the key see the first denylist built, so a long-lived library caller does not notice a survey change until a new process (documented in the builder's deviations; the receipt key matches what C13 checked, and a fresh CLI run re-verifies).", "fix": "None needed in tools/gates; guard-scanners could key its cache on the survey's state if long-lived callers appear."}
   ],
-  "notes": "Round 3 (final). Every round 2 major is fixed at the root and pinned. F1: runCheck clears a failure only when the rerun's status is exactly 'pass'; a not-run rerun keeps the first status, findings and a reason naming the rerun (also through the heavy child path: my r1 A3, fail then skipped -> fail, draft, not ok, strict or not). F2: fullTreeHash records ignoredInstall's answer for every node_modules, so a git add -f, an edited .gitignore or a dropped .git/info/exclude rule (my variant, nested src/node_modules) re-verifies under --changed. F3: a check id in both directories (or a runtime id in the static directory) is that check's error, a runtime C12.mjs that does not load cannot replace the static scan, and a directory named C05.mjs is ignored. F4: git gets ./<rel>; ls-files runs with --literal-pathspecs; ':' prefixes are refused (the last two are belt-and-braces: equivalent mutants, see probes). Minors fixed: the postgres exception binds ecosystem, package, exact licence and a non-blank reason (pip postgres refused); C06 sees the round 2 shapes; declared partial, tools/scanners edits and survey HEAD moves are pinned with probes; C14 refuses a malformed lintTree result. All mutations of these fixes are killed except four equivalent ones.\n\nThe tools/scanners incident: tools/scanners is clean (no NOTE.md, nothing untracked or ignored there, nothing modified during my two full test runs) and the INV-45 test can no longer write outside its temp home (it unlinks the symlink, copies the realpath with dereference and asserts the copy is a real directory under the temp home before writing; no other test writes under tools/scanners).\n\nGates: strict verify exits 1 only on the 11 not-installed runtime checks (verified-partial, as claimed); 102/102 tests in both time zones; eslint and both guard-scanners runs clean; AGENT.md (70 lines) reads correctly to a stranger.\n\nWhy fail: one major remains under the integrator's final-round rule ('a key miss of a change that alters a check's answer, on realistic input'): the brand denylist C13 applies is rebuilt from the survey index, which the verify key does not cover (F1, reproduced). It predates this round, is outside the four items under review, and is a few-line fix in receipt.mjs plus one test; the integrator may choose to accept it with a tracked follow-up, since a full (non --changed) verify still catches the leak. status_confirmed is draft because of that open major; the gate itself reports verified-partial. Not run: tsc (plain .mjs), module-verify-runtime (absent), design-lint (absent), Chrome (not installed). Nothing was installed. Scratch copies /tmp/fv-module-verify-1 and /tmp/fv-module-verify-2 and every temp home were deleted; my verify runs only rewrote the gitignored .verify/module-verify.json (left as a strict receipt)."
+  "gates_run": {
+    "tests_ist": "104/104 pass",
+    "tests_utc": "104/104 pass",
+    "strict_verify": "exit 1, verified-partial (11 runtime checks not-installed; every static check pass; C14 not-applicable)",
+    "nonstrict_verify": "exit 0 PASS verified-partial; --changed skipped",
+    "eslint": "npx eslint tools/gates exit 0",
+    "guard_scanners": "copy-set scan of tools/gates: 39 files, 0 errors; the plain scan's 7 brand findings are all in PROVENANCE.md (allowed)",
+    "c06_all": "node bin/foundry.mjs verify --all --check C06: 16 targets pass, identical to the round 3 reader"
+  },
+  "commands_run": [
+    "TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/gates/test",
+    "TZ=UTC tools/toolchain/run-heavy node --test tools/gates/test",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify --strict",
+    "node bin/foundry.mjs verify module-verify; ... --changed; ... --changed --strict",
+    "node bin/foundry.mjs verify --all --check C06",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify --all --check C01,C02,C03,C04,C05,C06,C11,C12,C13,C14,C17,C19,C23,C24",
+    "npx eslint tools/gates",
+    "node tools/scanners/bin/guard.mjs tools/gates [--copy-set]",
+    "scratch homes /tmp/fv-module-verify-1/home{,2}: verifyTargets per process over survey, FOUNDRY_DENYLIST_EXTRA, generated-file, given-denylist and fallback scenarios; one in-process double run",
+    "mutations in /tmp/fv-module-verify-2 (tools/gates copied, rest linked): 4 against INV-46, 8 against INV-10 source test",
+    "C06 old-vs-new comparison with e04b032's source.mjs in /tmp/fv-module-verify-3",
+    "git status --short (read-only)"
+  ],
+  "not_run": ["tsc (plain .mjs)", "module-verify-runtime (tools/gates-runtime absent)", "design-lint (absent)", "Chrome (not installed)"],
+  "installed": [],
+  "notes": "Round 4 (final). F1 (major) is fixed at the root and pinned: prepareDenylistInput hashes exactly the list resolveDenylist(undefined) hands C13 (survey index, FOUNDRY_DENYLIST_EXTRA and the generated file merged), or the given denylist by content; a failure there makes the key null so --changed never skips. Every route I tried to make --changed skip after a denylist change re-ran it (extra file edited in place, env var pointed elsewhere or relative, generated denylist.json, repos.md row, report heading, new survey directory, given path or object), except two that are not holes in practice: the fallback when the export is missing misses an empty new directory (m1, dead code today), and a library caller in one process sees guard-scanners' per-process list in both C13 and the key (m4, consistent, documented). F2 (minor) is fixed for every listed shape and C06's answer for all 16 units is unchanged; a few further shapes remain (m2). No major or blocker remains under the final-round rule. Status verified-partial is justified: strict verify fails only on the 11 not-installed runtime checks. Nothing was installed. Scratch copies /tmp/fv-module-verify-1..3 were deleted; I only rewrote the gitignored .verify/module-verify.json (left as a strict receipt) and this verdict."
 }

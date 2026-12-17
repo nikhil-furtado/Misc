@@ -31,4 +31,6 @@ The unit has no ledger lessons of its own. Invariants 1 to 23 (`lessons.json`, c
 - A template file that uses `{{app_name}}` is always offered as a proposal, because the lock does not record the app name.
 - tools/gates runs the static checks only; runtime checks are not installed on this host, so the status is capped at verified-partial.
 - An FND-E032 raised before the rehearsal (a refused migration, a codemod, the contrast gate) keeps the catalogue's text, which speaks of a temporary tree, and is followed by a `note:` line that says none was made; a catalogue entry without that wording is a request for foundry-schemas.
-- `detach <id> --undo` re-attaches a module so a hand-ported security fix can be recorded by `upgrade --security-only`; the lock schema has no field for acknowledging an advisory.
+- `detach <id> --undo` re-attaches a module so `upgrade --security-only` can record the fix (for an owned module after a hand port; a managed module takes the release's files); the lock schema has no field for acknowledging an advisory.
+- The contrast gate over-approximates: a rule that may apply in a mode is checked there even when the cascade would not pick it, so `:not([data-mode="dark"])` used for light values can fail a dark mode; scope such rules with a plain `[data-mode="light"]`.
+- Node's permission model has no network control, so a codemod can reach the network; a module directory holding a symbolic link is refused rather than followed.

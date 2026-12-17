@@ -4,29 +4,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { foundry, isoDaysAgo, newApp, read, release, write } from "./helpers.mjs";
+import { HAS_GIT, foundry, git, isoDaysAgo, newApp, read, release, write } from "./helpers.mjs";
+import { gitIgnored } from "../src/doctor-checks.mjs";
 import { jobsRegistered } from "../src/preflight.mjs";
 
 test("doctor on a fresh app passes with no warnings", async () => {
-  const s = await newApp({ add: ["ui-cards"] });
+  const s = await newApp({ add: ["ui-cards"], scanners: true });
   const r = await foundry(s, ["doctor", "--ci"]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.stdout, /doctor: 0 failure\(s\), 0 warning\(s\)/);
 });
 
 test("[INV-foundry-cli-lifecycle-17] doctor --ci fails on an advisory unapplied for over 14 days or undated, and only warns on a fresh one", async () => {
-  const s = await newApp();
+  const s = await newApp({ scanners: true });
   release(s, "core-guard", "1.0.1", { entries: ["- [security] fresh fix"], date: isoDaysAgo(3) });
   const fresh = await foundry(s, ["doctor", "--ci"]);
   assert.equal(fresh.code, 0, fresh.out);
   assert.match(fresh.stdout, /WARN advisories: SECURITY core-guard: fixed in 1\.0\.1 \(high, 3 day\(s\) old\)/);
-  const old = await newApp();
+  const old = await newApp({ scanners: true });
   release(old, "core-guard", "1.0.1", { entries: ["- [security] old fix"], date: isoDaysAgo(20) });
   const stale = await foundry(old, ["doctor", "--ci"]);
   assert.equal(stale.code, 1, stale.out);
   assert.match(stale.stdout, /FAIL advisories: SECURITY core-guard[^\n]*20 day\(s\) old/);
   assert.equal((await foundry(old, ["doctor"])).code, 0, "without --ci the advisory is a warning");
-  const undated = await newApp();
+  const undated = await newApp({ scanners: true });
   release(undated, "core-guard", "1.0.1", { entries: ["- [security] undated fix"], date: null });
   const u = await foundry(undated, ["doctor", "--ci"]);
   assert.equal(u.code, 1, u.out);
@@ -103,6 +104,59 @@ test("[INV-foundry-cli-lifecycle-28] the secrets scan skips only env files the a
   const ci = await foundry(t, ["doctor", "--ci"]);
   assert.equal(ci.code, 1, ci.out);
   assert.match(ci.stdout, /FAIL secrets: secrets scan did not run/);
+  const none = await newApp();
+  const bare = await foundry(none, ["doctor", "--ci"]);
+  assert.equal(bare.code, 1, `a kit without tools/scanners runs no scan, so --ci fails: ${bare.out}`);
+  assert.match(bare.stdout, /FAIL secrets: secrets scan did not run: this Foundry checkout has no tools\/scanners/);
+  assert.match((await foundry(none, ["doctor"])).stdout, /WARN secrets: secrets scan did not run/);
+});
+
+test("[INV-foundry-cli-lifecycle-28] .gitignore is read as git reads it: a directory-only pattern, leading space, negation and anchoring", async () => {
+  const s = await newApp({ scanners: true });
+  const ignored = (gitignore, rel) => { write(s.app, ".gitignore", gitignore); return gitIgnored(s.app, rel); };
+  assert.equal(ignored(".env/\n", ".env"), false, "a trailing slash matches directories only");
+  assert.equal(ignored(".env/\n", ".env/x"), true);
+  assert.equal(ignored(" .env\n", ".env"), false, "leading whitespace is part of the pattern");
+  assert.equal(ignored(".env \n", ".env"), true, "trailing spaces are dropped");
+  assert.equal(ignored(".env*\n!.env.example\n", ".env"), true);
+  assert.equal(ignored(".env*\n!.env.example\n", ".env.example"), false, "a negation re-includes");
+  assert.equal(ignored("/config/.env\n", "config/.env"), true);
+  assert.equal(ignored("/config/.env\n", "sub/config/.env"), false, "a leading slash anchors to the root");
+  assert.equal(ignored("/config/.env\n", ".env"), false);
+  assert.equal(ignored("config/\n!config/.env\n", "config/.env"), true, "a file under an ignored directory cannot be re-included");
+  assert.equal(ignored("**/.env\n", "a/b/.env"), true);
+  const token = ["gh", "p_", randomBytes(18).toString("hex").slice(0, 36)].join("");
+  write(s.app, ".env", `GITHUB_TOKEN=${token}\n`);
+  for (const pattern of [".env/", " .env"]) {
+    write(s.app, ".gitignore", `${pattern}\n`);
+    const r = await foundry(s, ["doctor", "--ci"]);
+    assert.equal(r.code, 1, `'${pattern}' does not cover the file .env: ${r.out}`);
+    assert.match(r.stdout, /FAIL secrets: \.env:1 /);
+  }
+  write(s.app, "config/.env", `GITHUB_TOKEN=${token}\n`);
+  write(s.app, ".gitignore", "/config/.env\n.env*\n!.env.example\n");
+  const anchored = await foundry(s, ["doctor"]);
+  assert.doesNotMatch(anchored.stdout, /FAIL secrets/, anchored.out);
+  write(s.app, ".env.example", `GITHUB_TOKEN=${token}\n`);
+  assert.match((await foundry(s, ["doctor"])).stdout, /FAIL secrets: \.env\.example:1 /, "the negated file is scanned");
+  assert.equal(JSON.stringify(await foundry(s, ["doctor", "--json"])).includes(token), false);
+});
+
+test("[INV-foundry-cli-lifecycle-28] in a git work tree a tracked env file is scanned whatever .gitignore says", { skip: !HAS_GIT && "git is not installed" }, async () => {
+  const s = await newApp({ scanners: true });
+  const token = ["gh", "p_", randomBytes(18).toString("hex").slice(0, 36)].join("");
+  assert.equal(git(["init", "-q", "."], s.app).status, 0);
+  write(s.app, ".env", `GITHUB_TOKEN=${token}\n`);
+  write(s.app, ".env.local", `GITHUB_TOKEN=${token}\n`);
+  write(s.app, ".gitignore", `${read(s.app, ".gitignore")}.env\n`);
+  const untracked = await foundry(s, ["doctor", "--ci"]);
+  assert.doesNotMatch(untracked.stdout, /FAIL secrets/, `untracked and ignored env files are skipped: ${untracked.out}`);
+  assert.equal(git(["add", "-f", ".env", ".env.local"], s.app).status, 0);
+  const tracked = await foundry(s, ["doctor", "--ci"]);
+  assert.equal(tracked.code, 1, tracked.out);
+  assert.match(tracked.stdout, /FAIL secrets: \.env:1 /, "committed, then listed in .gitignore: still committed");
+  assert.match(tracked.stdout, /FAIL secrets: \.env\.local:1 /, "a tracked local file is committed too");
+  assert.equal(tracked.out.includes(token), false);
 });
 
 test("[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variables and a wrong database URL, never printing a value", async () => {
@@ -129,6 +183,15 @@ test("[INV-foundry-cli-lifecycle-20] doctor --prod fails when a development bypa
     assert.match(r.stdout, new RegExp(`FND-E043 Development bypass ${name} is set while APP_ENV is production`));
   }
   for (const off of ["false", "0", "off", "no", ""]) assert.equal((await foundry(s, ["doctor", "--prod"], { env: { ...env, AUTH_DISABLED: off, DUMMY_AUTH: off } })).code, 0, off);
+  // The inverse polarity: a protection switch set explicitly off is a bypass; on, or unset, is not.
+  for (const name of ["CSRF_ENABLED", "AUTH_ENABLED", "LOGIN_REQUIRED", "EMAIL_OTP_REQUIRED", "REQUIRE_AUTH", "VERIFY_OTP", "ENFORCE_CSRF"]) {
+    for (const off of ["false", "0", "OFF", "no"]) {
+      const r = await foundry(s, ["doctor", "--prod"], { env: { ...env, [name]: off } });
+      assert.equal(r.code, 1, `${name}=${off}: ${r.out}`);
+      assert.match(r.stdout, new RegExp(`FND-E043 Development bypass ${name} \\(switched off\\)`));
+    }
+    for (const on of ["true", "1", "yes", ""]) assert.equal((await foundry(s, ["doctor", "--prod"], { env: { ...env, [name]: on } })).code, 0, `${name}=${on}`);
+  }
 });
 
 test("doctor --prod requires a registered job when the scheduler is installed", async () => {

@@ -2,7 +2,7 @@
 // module, write UPGRADE-REPORT.md, exit 3 and leave the app tree as it was; accept applies the resolution.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HAS_GIT, exists, foundry, newApp, read, readJ, release, snapshot, tmp, write } from "./helpers.mjs";
 
@@ -64,6 +64,8 @@ test("[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the a
   assert.match(markers.stderr, /FND-E030/);
   assert.deepEqual(snapshot(s.app), before);
   const staged = read(s.app, STAGED);
+  const first = staged.split("\n").findIndex((l) => l.startsWith("<<<<<<<")) + 1;
+  assert.ok(markers.stderr.includes(`${STAGED}:${first}`), `FND-E030 names the first marker line: ${markers.stderr}`);
   for (const half of [staged.replace(/^<<<<<<< app\n/m, "").replace(/^>>>>>>> upstream\n/m, ""), staged.replace(/^<<<<<<< app\n/m, "").replace(/^=======\n/m, "")]) {
     write(s.app, STAGED, half);
     const r = await foundry(s, ["accept", "ui-cards"]);
@@ -100,6 +102,16 @@ test("[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the a
   assert.equal(crlf.code, 3, crlf.out);
   assert.match(crlf.stderr, /FND-E030/);
   assert.deepEqual(snapshot(c.app), crlfBefore, "no CRLF marker reaches the app");
+  const onlyMiddle = read(c.app, STAGED).replace(/^<{7}[^\n]*\n/m, "").replace(/^>{7}[^\n]*\n/m, "");
+  assert.match(onlyMiddle, /^=======\r\n/m);
+  assert.doesNotMatch(onlyMiddle, /^(?:<{7}|>{7}|\|{7})/m, "the only marker left is the CRLF middle line");
+  write(c.app, STAGED, onlyMiddle);
+  const middleBefore = outsideStaging(c.app);
+  const middle = await foundry(c, ["accept", "ui-cards"]);
+  assert.equal(middle.code, 3, `a lone "=======\\r\\n" is still a marker: ${middle.out}`);
+  assert.match(middle.stderr, /FND-E030/);
+  assert.match(middle.out, /the only marker lines left are a bare "=======" \(line \d+\)/);
+  assert.deepEqual(outsideStaging(c.app), middleBefore, "the app is untouched");
 });
 
 test("[INV-foundry-cli-lifecycle-25] a conflict nothing could merge forces a decision: whole-file markers for text, --take for binary", async () => {
@@ -142,6 +154,23 @@ test("[INV-foundry-cli-lifecycle-25] a conflict nothing could merge forces a dec
   assert.equal((await foundry(t, ["accept", "ui-cards", "--take", "app"])).code, 0);
   assert.deepEqual(readFileSync(join(t.app, "src/foundry/ui-cards/logo.png")), png(1), "--take app keeps the app's bytes");
   assert.equal(read(t.app, "src/foundry/ui-cards/src/extra.ts"), "export const mine = 1;\nexport const theirs = 2;\n");
+
+  // Deleted in the app, changed upstream: a bare accept is refused; deleting the staged copy keeps the file deleted.
+  const d = await newApp({ add: ["ui-cards"] });
+  rmSync(join(d.app, SRC));
+  upstream(d);
+  assert.equal((await foundry(d, ["upgrade", "ui-cards"])).code, 3);
+  assert.match(read(d.app, STAGED), /^<<<<<<< app \(deleted in the app[^\n]*\n=======\n[\s\S]*cardShadow = "soft"[\s\S]*^>>>>>>> upstream\n$/m);
+  const deletedBefore = outsideStaging(d.app);
+  const bareDeleted = await foundry(d, ["accept", "ui-cards"]);
+  assert.equal(bareDeleted.code, 3, `a bare accept never restores a file the app deleted: ${bareDeleted.out}`);
+  assert.match(bareDeleted.stderr, /FND-E030/);
+  assert.deepEqual(outsideStaging(d.app), deletedBefore);
+  rmSync(join(d.app, STAGED));
+  const kept = await foundry(d, ["accept", "ui-cards"]);
+  assert.equal(kept.code, 0, kept.out);
+  assert.equal(exists(d.app, SRC), false, "the file stays deleted");
+  assert.equal(readJ(d.app, "foundry.lock.json").modules["ui-cards"].version, "1.1.0");
 });
 
 test("[INV-foundry-cli-lifecycle-9] upgrade needs neither Foundry's git history nor the path the app was made from", { skip: !HAS_GIT && "git is not installed" }, async () => {

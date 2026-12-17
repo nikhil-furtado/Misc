@@ -3,13 +3,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { mergeStatuses, runGate, writeStatus } from "./gate.mjs";
+import { printable } from "./finding.mjs";
 import { CHECKS, loadIntegrityConfig, runIntegrity } from "./integrity.mjs";
 import { loadGateConfig, parseShard, selectSteps, UsageError } from "./steps.mjs";
 
 const GATE_HELP = `usage: gate [--config file] [--out dir] [--only a,b] [--shard k/n] [--last-failed] [--list] [--json]
        gate merge <status.json>... [--out dir] [--json]
 Runs every step, never stops at a failure, reruns a failure once, writes <out>/status.json and status.txt.
-Exit 0 pass (or a partial run whose steps passed), 1 a blocking step failed or could not run, 2 usage.`;
+Exit 0 pass (or a partial run whose steps passed), 1 a blocking step failed or could not run, 2 usage.
+Release automation must read verdict PASS in status.json: exit 0 also means PARTIAL.`;
 const INTEGRITY_HELP = `usage: integrity [--root dir] [--only tree,scan,drift] [--config integrity.config.json] [--gitleaks] [--json]
 Exit 0 clean, 1 findings, 2 usage, 4 a check could not run. Findings name path, line and kind, never the value.`;
 
@@ -62,7 +64,7 @@ export async function gateMain(argv, io) {
     const only = opts.only ? list(opts.only) : null;
     const shard = opts.shard ? parseShard(opts.shard) : null;
     const selected = selectSteps(steps, { only, shard, lastFailed: opts["last-failed"] ? lastFailedIds(outDir) : null });
-    const onStep = opts.json ? null : (r) => io.out(`${r.id} -> ${r.status}${r.reason ? ` (${r.reason})` : ""}`);
+    const onStep = opts.json ? null : (r) => io.out(printable(`${r.id} -> ${r.status}${r.reason ? ` (${r.reason})` : ""}`));
     const status = await runGate(steps, { root: io.cwd, outDir, selected, now: io.now, onStep, selection: { only, shard: opts.shard ?? null, lastFailed: Boolean(opts["last-failed"]) } });
     report(status, opts.json, io);
     return status.verdict === "FAIL" ? 1 : 0;
@@ -77,7 +79,7 @@ function report(status, json, io) {
   if (json) { io.out(JSON.stringify(status, null, 2)); return; }
   const s = status.summary;
   io.out(`${status.verdict}${status.complete ? "" : " (not every step ran)"}: pass ${s.pass}, flaky ${s["pass-on-rerun"]}, fail ${s.fail}, unavailable ${s.unavailable}, not-run ${s["not-run"]}`);
-  if (status.flaky.length) io.out(`PASS-ON-RERUN is not a clean pass: ${status.flaky.join(", ")}`);
+  if (status.flaky.length) io.out(printable(`PASS-ON-RERUN is not a clean pass: ${status.flaky.join(", ")}`));
 }
 
 /** `integrity` entry point; same `io` contract as gateMain. */
@@ -95,9 +97,10 @@ export async function integrityMain(argv, io) {
     const result = runIntegrity(root, { only, config, configFile: file, gitleaks: Boolean(opts.gitleaks) });
     if (opts.json) io.out(JSON.stringify(result, null, 2));
     else {
-      for (const f of result.findings) io.out(`${f.path}${f.line ? `:${f.line}` : ""}  ${f.kind}  ${f.hint}`);
-      for (const [name, c] of Object.entries(result.checks)) io.out(`${name}: ${c.status}${c.reason ? ` (${c.reason})` : ""}${c.note ? ` (${c.note})` : ""}, ${c.scanned} scanned`);
-      io.out(result.ok ? "integrity: clean" : `integrity: ${result.findings.length} finding(s)${result.findings.length ? '; to accept one, add {"path", "kind", "reason"} to allow in integrity.config.json' : ""}`);
+      // Paths, patterns and hints come from the repository being checked: escape control characters before printing.
+      for (const f of result.findings) io.out(printable(`${f.path}${f.line ? `:${f.line}` : ""}  ${f.kind}  ${f.hint}`));
+      for (const [name, c] of Object.entries(result.checks)) io.out(printable(`${name}: ${c.status}${c.reason ? ` (${c.reason})` : ""}${c.note ? ` (${c.note})` : ""}, ${c.scanned} scanned`));
+      io.out(result.ok ? "integrity: clean" : `integrity: ${result.findings.length} finding(s)${result.findings.length ? '; to accept one, add {"path", "kind", "reason"} to allow in integrity.config.json (a secret also needs its exact path and line)' : ""}`);
     }
     if (result.findings.length) return 1;
     return result.ok ? 0 : 4;

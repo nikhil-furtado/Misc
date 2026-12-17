@@ -2,9 +2,12 @@
 // (codemods/<from>-to-<to>.mjs) runs over the app's files and the module's copies before the merge.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { HAS_GIT, foundry, newApp, read, readJ, release, snapshot, write } from "./helpers.mjs";
+import { pathToFileURL } from "node:url";
+import { HAS_GIT, LC_DIR, foundry, newApp, read, readJ, release, scratch, snapshot, write } from "./helpers.mjs";
 
 const SRC = "src/foundry/ui-cards/src/index.ts";
 const CODEMOD = `export default function transform(text) {\n  return text.replaceAll("cardTitle", "cardHeading");\n}\n`;
@@ -76,12 +79,55 @@ test("a breaking release without a codemod upgrades with --major and the merge d
 test("[INV-foundry-cli-lifecycle-29] a codemod runs under the permission model: it cannot write a file, and the upgrade stops with FND-E032", async () => {
   const s = await newApp({ add: ["ui-cards"] });
   const target = join(s.root, "codemod-wrote-this");
-  breaking(s, { codemod: `import { writeFileSync } from "node:fs";\nexport default function transform(text) {\n  writeFileSync(${JSON.stringify(target)}, "x");\n  return text;\n}\n` });
+  const writeFile = `require("node:fs").writeFileSync(${JSON.stringify(target)}, "x")`;
+  const attempts = {
+    write: `import { writeFileSync } from "node:fs";\nexport default function transform(text) {\n  writeFileSync(${JSON.stringify(target)}, "x");\n  return text;\n}\n`,
+    spawn: `import { spawnSync } from "node:child_process";\nexport default function transform(text) {\n  spawnSync(process.execPath, ["-e", ${JSON.stringify(writeFile)}]);\n  return text;\n}\n`,
+    worker: `import { Worker } from "node:worker_threads";\nexport default function transform(text) {\n  new Worker("", { eval: true }).terminate();\n  return text;\n}\n`,
+  };
+  for (const [what, codemod] of Object.entries(attempts)) {
+    breaking(s, { codemod });
+    const before = snapshot(s.app);
+    const r = await foundry(s, ["upgrade", "ui-cards", "--major"]);
+    assert.equal(r.code, 1, `${what}: ${r.out}`);
+    assert.match(r.stderr, /FND-E032[^\n]*codemod 1\.0\.0-to-2\.0\.0\.mjs/, what);
+    assert.match(r.out, /note: no temporary tree was made/);
+    assert.equal(existsSync(target), false, `${what}: the codemod could not write outside its text result`);
+    assert.deepEqual(snapshot(s.app), before, what);
+  }
+  // The permission model follows links, so a module directory that holds one is refused before the codemod runs.
+  breaking(s, { codemod: CODEMOD });
+  symlinkSync(s.root, join(s.home, "modules/ui-cards/outside"));
   const before = snapshot(s.app);
-  const r = await foundry(s, ["upgrade", "ui-cards", "--major"]);
-  assert.equal(r.code, 1, r.out);
-  assert.match(r.stderr, /FND-E032[^\n]*codemod 1\.0\.0-to-2\.0\.0\.mjs/);
-  assert.match(r.out, /note: no temporary tree was made/);
-  assert.equal(existsSync(target), false, "the codemod could not write outside its text result");
+  const linked = await foundry(s, ["upgrade", "ui-cards", "--major"]);
+  assert.equal(linked.code, 1, linked.out);
+  assert.match(linked.stderr, /FND-E032[^\n]*contains a symbolic link \(outside\)/);
   assert.deepEqual(snapshot(s.app), before);
+});
+
+test("[INV-foundry-cli-lifecycle-29] a codemod that ignores SIGTERM is ended with SIGKILL at its timeout", { skip: process.platform === "win32" && "POSIX signals" }, async () => {
+  const s = scratch();
+  const dir = join(s.root, "mod");
+  write(dir, "codemods/hang.mjs", "process.on(\"SIGTERM\", () => {});\nexport default function transform() {\n  for (;;) {}\n}\n");
+  write(s.root, "driver.mjs", `import { runCodemod } from ${JSON.stringify(pathToFileURL(join(LC_DIR, "src", "stage.mjs")).href)};
+const started = Date.now();
+try {
+  runCodemod(${JSON.stringify(join(dir, "codemods", "hang.mjs"))}, { "a.ts": "x" }, { PATH: process.env.PATH }, "probe", { timeoutMs: 1500 });
+  console.log(JSON.stringify({ code: "returned" }));
+} catch (err) {
+  console.log(JSON.stringify({ code: err.code, check: err.params?.check, ms: Date.now() - started }));
+}
+`);
+  const child = spawn(process.execPath, [join(s.root, "driver.mjs")], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { PATH: process.env.PATH } });
+  let out = "";
+  child.stdout.on("data", (d) => { out += d; });
+  const timer = setTimeout(() => process.kill(-child.pid, "SIGKILL"), 30_000);
+  const [code, signal] = await once(child, "exit");
+  clearTimeout(timer);
+  assert.equal(signal, null, "the driver ended by itself (a codemod surviving SIGTERM would hold it until the 30 s guard)");
+  assert.equal(code, 0);
+  const r = JSON.parse(out);
+  assert.equal(r.code, "FND-E032");
+  assert.match(r.check, /codemod hang\.mjs \(exit SIGKILL\)/);
+  assert.ok(r.ms < 15_000, `ended after ${r.ms} ms`);
 });

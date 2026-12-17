@@ -1,88 +1,59 @@
 {
   "unit": "pg-sandbox",
-  "round": 3,
-  "verdict": "fail",
+  "round": 4,
+  "verdict": "pass",
   "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
   "acceptance_checked": 3,
   "acceptance_total": 3,
   "acceptance_held": 3,
   "acceptance": [
-    {
-      "item": "node tools/pg-sandbox/with-pg.mjs -- psql \"$FOUNDRY_PG_URL\" -c 'select 1' exits 0 as root and leaves no postgres process or data dir behind",
-      "holds": true,
-      "evidence": "Typed literally as root through run-heavy: prints 1, exit 0; /tmp/foundry-pg empty and no postgres or reaper.mjs process afterwards."
-    },
-    {
-      "item": "Two concurrent with-pg runs use different ports and data dirs and do not interfere",
-      "holds": true,
-      "evidence": "Three concurrent with-pg --id same runs, each creating its own table and listing public tables after 2 s: dirs same-PTsa7D / same-bp8xr4 / same-ey8p4b, ports 44493 / 45329 / 42737, each saw only its own table; nothing left afterwards."
-    },
-    {
-      "item": "On a machine without the binaries the fixture exits 4 (environment) with a Fix: line, and dependent modules report verified-partial instead of silently passing",
-      "holds": true,
-      "evidence": "FOUNDRY_PG_BINDIR=<empty dir> with-pg -- touch <marker>: exit 4, FND-E060 line and Fix: line, marker never created; legStatus(0|1|4) = pass | fail | verified-partial. No dependent module exists yet (first is wave 5)."
-    }
+    "1 holds: run-heavy --postgres node tools/pg-sandbox/with-pg.mjs -- psql \"$FOUNDRY_PG_URL\" -c 'select 1' printed 1 row, exit 0, as root; afterwards no postgres or reaper.mjs process was running and /tmp/foundry-pg was empty (one [postgres] zombie briefly sat under PID 1, the container's init, which reaps late; it is not a running process and was gone moments later).",
+    "2 holds: two with-pg runs started together got different sockets/ports (/tmp/foundry-pg/run-PJnJsp:34483 and run-7H9mO2:37739), each created table t, inserted different rows, slept 2 s and counted only its own rows (1 and 2); both exited 0 and left nothing. The INV-7 concurrency test also passes.",
+    "3 holds: FOUNDRY_PG_BINDIR=<empty dir> with-pg -- true exits 4 with an FND-E060 line naming the missing initdb and a Fix: line ending 'until then the real-Postgres leg is verified-partial'; no directory created under /tmp/foundry-pg. legStatus(4) = verified-partial is tested in missing.test.mjs."
   ],
   "invariants_attacked": 11,
-  "invariants_survived_attack": 10,
+  "invariants_survived_attack": 11,
   "prior_findings": {
-    "major cross-sandbox half of INV-9 unpinned": "fixed and pinned. The INV-9/INV-11 test now plants a third sandbox's live postmaster pid into a second sandbox's stale postmaster.pid. Re-applied the INV-11 probe (proc.mjs cwd check -> return true) on a scratch copy: the cited test fails; my own weaker mutation (cwd merely under /tmp/foundry-pg/) also fails it; unmodified it passes. probes.test.mjs reports the INV-11 probe broken in the real suite. Not vacuous.",
-    "minor socket 0700 unasserted": "fixed: INV-10 asserts the .s.PGSQL.<port> socket is a socket with mode 0700; unix_socket_permissions=0777 on a scratch copy fails it.",
-    "minor starter guard untested; owner/starter liveness pid-only": "fixed in the decision code: isSameProcess/isLeftOver compare pid and /proc start time. Scratch-copy mutations each fail a test: starter guard removed (slow-start --stale test), starter compared by liveness only (pure test), owner compared by liveness only in isLeftOver (pure test), reaper ignoring the owner start (pid-reuse watcher test), isSameProcess ignoring start time (pure + watcher tests). The recording side is not pinned (minor below).",
-    "minor DB_URL, *_DB_URL, POSTGRESQL_* reach the child": "fixed for those names (mutations removing either clause fail the INV-1 and namesADatabase tests), but other standard names still pass (major below).",
-    "minor root check untested": "fixed: pure rootProblem(stat, uid) tested on a temp directory; removing the mode check fails the test. Its wiring in sandboxRoot is unpinned (disclosed deviation, minor below).",
-    "minor AGENT.md --stale line": "fixed: AGENT.md says --stale acts on the whole shared /tmp/foundry-pg (other agents' leftovers, never a live run) and lists the new exports; 90 lines."
+    "major outer database URLs under uncovered names reached the wrapped command": "fixed at the root and pinned. childEnv (lib.mjs:383-398) keeps an outer variable only if !namesADatabase(key) && !reachesADatabase(value); the sandbox's own FOUNDRY_PG_URL, DATABASE_URL, PGHOST/PGPORT/PGUSER/PGDATABASE are set after the filter. Real with-pg run with fake db.invalid values: DATABASE_PUBLIC_URL, DATABASE_PRIVATE_URL, SQLALCHEMY_DATABASE_URI, DATABASE_URI, NEON_URL, MY_CONN='   PostgreSQL://...', a tab- and a newline-prefixed postgres:// value, a conninfo 'dbname=h host=db.invalid' (keywords reversed), PGSERVICE, PGSERVICEFILE, PGPASSFILE: none reached the child; FOUNDRY_PG_URL set, DATABASE_URL equal to it, PGHOST=/tmp/foundry-pg/run-*, PGPORT/PGUSER/PGDATABASE the sandbox's. Mutations on a scratch copy, each failing its tests: value guard removed (pure INV-1 test and the real-cluster INV-1 test fail; this is the declared probe, also run by probes.test.mjs), name guard removed (real-cluster INV-1 fails), filter removed entirely, toLowerCase dropped, trim dropped, the postgres:// prefix dropped, the conninfo clause replaced by false, the conninfo clause loosened to /host=/ (the 'host=docs only' kept row fails), PG* prefix narrowed to PGHOST, own DATABASE_URL not set, own PGPORT not set. lessons.json INV-1 and AGENT.md state the value rule.",
+    "minor marker owner_start/starter_start recording unpinned": "fixed: lifecycle.test.mjs 'start.mjs prints shell lines...' reads sandbox.json after start.mjs --owner-pid and asserts owner_start === startTime(owner), starter_start an integer, and the watcher cmdline ending reaper.mjs <dir> <pid> <start>. owner_start: null, starter_start: null and dropping the start argument from spawnWatcher each fail it on a real cluster.",
+    "minor sandboxRoot wiring unpinned": "fixed: sandboxRoot(root) is tested on temporary directories; 'if (problem) throw' -> 'if (false) throw' fails the test (0777 accepted). The refused directory is left at 0777, a symlink is refused, 755 accepted.",
+    "minor isSameProcess treated an unreadable start time as gone": "fixed: alive + unreadable start time answers true (proc.mjs isSameProcess, injectable reader); mutating it to 'now === started' fails the pure test. Dead pid still answers false."
   },
   "commands_run": [
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify pg-sandbox --strict  -> exit 1 only on not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass (C04 20 scanned), C14 not-applicable; status verified-partial",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify pg-sandbox  -> exit 0, PASS, status verified-partial",
-    "tools/toolchain/run-heavy npx tsc -p tools/pg-sandbox  -> exit 0",
-    "npx eslint tools/pg-sandbox  -> exit 0",
-    "node tools/scanners/guard.mjs tools/pg-sandbox --config tools/scanners/guard.config.json --build-denylist --require-denylist --strict  -> 23 files, 0 errors, 0 warnings",
-    "TZ=Asia/Kolkata tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs  -> 54 tests, 53 pass, 1 skipped (Python consumer: psycopg/pytest not in the root environment), includes the 11 probe runs",
-    "TZ=UTC tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs  -> 54 tests, 53 pass, 1 skipped",
-    "acceptance 1: run-heavy node tools/pg-sandbox/with-pg.mjs -- psql \"$FOUNDRY_PG_URL\" -c 'select 1'",
-    "acceptance 2: 3 x run-heavy with-pg --id same -- sh <script creating a table and listing tables> in parallel",
-    "acceptance 3: FOUNDRY_PG_BINDIR=<empty> with-pg -- touch <marker>; legStatus(0|1|4)",
-    "scratch copies /tmp/fv-pg-sandbox-2..15 (one mutation each, cited tests run serially through run-heavy --postgres): M1 INV-11 probe -> INV-9/11 test fails; M2 cwd startsWith /tmp/foundry-pg/ -> fails; M3 unix_socket_permissions 0777 -> INV-10 fails; M4 isSameProcess ignores start -> pure + watcher pid-reuse tests fail; M5 starter guard removed -> slow-start --stale test fails; M5b starter by liveness -> pure test fails; M6 reaper ignores owner start -> watcher test fails; M6b owner by liveness in isLeftOver -> pure test fails; M7 marker owner_start: null -> guard, teardown, lifecycle all pass; M8 marker starter_start: null -> all pass; M9 no DB_URL clause -> INV-1 fails; M10 no POSTGRESQL_ clause -> INV-1 fails; M11 rootProblem mode check removed -> root test fails; M12 sandboxRoot ignores rootProblem -> guard and env tests pass",
-    "scratch copy /tmp/fv-pg-sandbox-20 with SANDBOX_ROOT moved to /tmp/fv-pg-sandbox-20/root (so --stale could only touch my sandboxes): old-format marker (no owner_start/starter_start, owner = my live sleep) kept by --stale, removed after the sleep ended; owner live with a wrong owner_start removed by --stale; 3 rounds of watcher teardown vs 12 parallel --stale (all skip, exit 0, watcher removes it); 4 rounds of 8 parallel --stale on a sandbox whose watcher and owner I killed (all exit 0, exactly-once removal, nothing left)",
-    "outer DATABASE_PUBLIC_URL, DATABASE_PRIVATE_URL, SQLALCHEMY_DATABASE_URI, DATABASE_URI, DB_CONNECTION_STRING, NEON_URL, database_url, Supabase_Db_Url, POSTGRESQL_URL, PGPASSFILE, PGSERVICEFILE, PSQLRC (fake postgres URLs to db.invalid) + run-heavy with-pg -- sh -c 'env | grep ...' (values masked)",
-    "git status --short (read-only); git log -- tools/pg-sandbox (read-only)",
-    "cleanup: /tmp/foundry-pg empty, no postgres/reaper processes, all /tmp/fv-pg-sandbox-* removed"
+    "python3 tools/unit_brief.py pg-sandbox --stdout | head -150",
+    "TZ=Asia/Kolkata tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs -> 57 tests, 56 pass, 1 skipped (Python consumer), 0 fail",
+    "TZ=UTC tools/toolchain/run-heavy --postgres node --test tools/pg-sandbox/test/*.test.mjs -> 57 tests, 56 pass, 1 skipped, 0 fail",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify pg-sandbox --strict -> C01-C06, C11-C13, C17, C19, C23, C24 pass, C14 not-applicable, C07-C10/C15/C16/C18/C20-C22/C25 not-installed; FAIL on not-installed only, status verified-partial",
+    "tools/toolchain/run-heavy npx tsc -p tools/pg-sandbox -> exit 0",
+    "npx eslint tools/pg-sandbox -> exit 0",
+    "node tools/scanners/guard.mjs tools/pg-sandbox --config tools/scanners/guard.config.json --build-denylist --require-denylist --strict -> 23 files, 0 errors, 0 warnings",
+    "python3 -m venv /tmp/fv-pg-sandbox-4/venv && pip install psycopg==3.3.10 psycopg-binary==3.3.10 pytest==9.2.0 (pins.json); TZ=UTC run-heavy --postgres node --test tools/pg-sandbox/test/consumers.test.mjs -> 3/3 pass (venv removed)",
+    "run-heavy --postgres with-pg -- node dump.mjs with 25 fake outer database shapes (db.invalid) -> see findings",
+    "HOME=<tmp with .pg_service.conf [outer] host=db.invalid> A_SVC=service=outer run-heavy --postgres with-pg -- psql \"$A_SVC\" / psql 'host=db.invalid user=u' -> both tried db.invalid",
+    "scratch-copy mutations in /tmp/fv-pg-sandbox-2 (17 runs, pure tests directly, real-cluster tests through run-heavy --postgres with FOUNDRY_REQUIRE_PG=1): all fail their tests",
+    "acceptance 1, 2 (two concurrent with-pg runs) and 3 (empty FOUNDRY_PG_BINDIR) run by hand",
+    "git status --short / git show --stat HEAD (read-only): the fix round wrote only tools/pg-sandbox and docs/build/reports/pg-sandbox.json",
+    "cleanup: /tmp/fv-pg-sandbox-1..4 removed; no postgres or reaper.mjs process, /tmp/foundry-pg empty, no probe/rootcheck temp dirs left"
   ],
   "findings": [
     {
-      "severity": "major",
-      "where": "tools/pg-sandbox/lib.mjs:358-364 (namesADatabase) and its use in childEnv (lib.mjs:377-379); lessons.json INV-pg-sandbox-1",
-      "what": "Database URLs in the caller's environment still reach the wrapped command under standard names the name list does not cover. Reproduced with fake values: DATABASE_PUBLIC_URL and DATABASE_PRIVATE_URL (the variables Railway's Postgres service provides; the projects here deploy on Railway), SQLALCHEMY_DATABASE_URI (Flask-SQLAlchemy's config name), DATABASE_URI, DB_CONNECTION_STRING and NEON_URL all arrive in the child unchanged (database_url, Supabase_Db_Url and POSTGRESQL_URL are now removed). A test or script under with-pg that reads any of them reaches the real database instead of the throwaway one, which is the truncated-development-database lesson INV-1 exists for. Each round has added names, so a name list cannot close the class.",
-      "fix": "Filter on the value as well as the name: in childEnv drop any outer variable whose trimmed value starts with postgres:// or postgresql:// (case-insensitive), or that reads as a libpq keyword conninfo (contains both host= or hostaddr= and dbname= or port=), besides the PG*/name rules; widen the name rule to *_DATABASE_URI / DATABASE_URI and DATABASE_*_URL. Add those rows (DATABASE_PUBLIC_URL, DATABASE_PRIVATE_URL, SQLALCHEMY_DATABASE_URI, an arbitrary MY_CONN=postgresql://...) to the pure INV-1 test and the real-cluster INV-1 test, and state the value rule in the INV-1 rule and AGENT.md."
+      "severity": "minor",
+      "where": "tools/pg-sandbox/lib.mjs:368-373 (reachesADatabase)",
+      "what": "The value rule matches only the bare postgres:// and postgresql:// schemes, so SQLAlchemy dialect+driver URLs reach the child under a name the name list does not cover: with-pg passed A_SQLA=postgresql+psycopg://u@db.invalid/i and A_ASYNC=postgresql+asyncpg://u@db.invalid/j through unchanged (likewise prisma+postgres://). SQLAlchemy and Alembic connect with these, and Foundry plans a py-sqlalchemy-db-kit; but every database name Foundry's plan uses (DATABASE_URL, APP_/MIGRATION_/TEST_APP_DATABASE_URL, DATABASE_OWNER_URL) and SQLALCHEMY_DATABASE_URI are removed by name, so it needs a host- or app-specific name such as SQLALCHEMY_URL. Minor.",
+      "fix": "Match the scheme as /^postgres(?:ql)?(?:\\+[a-z0-9_]+)?:\\/\\//, and also prisma+postgres://; add postgresql+psycopg:// and postgresql+asyncpg:// rows under an arbitrary name to the pure INV-1 test."
     },
     {
       "severity": "minor",
-      "where": "tools/pg-sandbox/lib.mjs:298-299 (marker owner_start / starter_start) and 306/327 (spawnWatcher passing owner_start)",
-      "what": "The new start-time decision code is pinned, but the recording is not: setting owner_start: null or starter_start: null in startSandbox passes the guard, teardown and lifecycle tests (every test feeds start times to isLeftOver or reaper.mjs by hand). Such a regression silently returns to pid-only liveness (a reused pid keeps a dead run's sandbox until that process ends): a leak, not a wrong signal.",
-      "fix": "In a real-cluster test, read sandbox.json after start.mjs --owner-pid <pid> and assert owner_start === startTime(pid) and starter_start is a number, and assert the watcher's /proc cmdline carries the owner start."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/pg-sandbox/lib.mjs:152-157 (sandboxRoot)",
-      "what": "sandboxRoot's use of rootProblem is unpinned: replacing 'if (problem) throw' with 'if (false) throw' passes the suite (disclosed deviation). The pure check is tested.",
-      "fix": "Let sandboxRoot take the root path as an optional argument (default SANDBOX_ROOT) and test it on a temp directory at mode 0777."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/pg-sandbox/proc.mjs:57-60 (isSameProcess)",
-      "what": "With a recorded start time, a pid whose /proc/<pid>/stat cannot be read (hidepid, a transient read error) is treated as gone, so the watcher or --stale would remove a sandbox whose owner may still run. It errs toward cleanup of the tool's own sandbox, never toward signalling another process; noted for completeness.",
-      "fix": "When isAlive is true but startTime is null, answer true (cannot tell, keep it), matching the 'never act on what cannot be identified' rule used for postmasters."
+      "where": "tools/pg-sandbox/lib.mjs:372 (the conninfo clause)",
+      "what": "A libpq conninfo kept by the value rule can still reach an outer database: 'host=db.invalid user=u' (host without dbname/port; libpq then uses the user name as the database), and 'service=outer' or 'service=outer dbname=l' under an arbitrary name. libpq applies the service file before environment defaults, so the sandbox's PGHOST does not win: inside with-pg, with a ~/.pg_service.conf defining [outer] host=db.invalid in HOME, psql \"service=outer\" tried db.invalid. PGSERVICE/PGSERVICEFILE/PGSYSCONFDIR are removed by name and .pgpass only supplies passwords, so this needs a service file in HOME plus a test that reads an oddly named variable: not a realistic setup for this unit's Node/Python consumers, hence minor.",
+      "fix": "Treat service= (at the start or after whitespace) as a conninfo on its own, and host=/hostaddr= together with user= or password= as well; add rows to the pure INV-1 test. Optionally mention in AGENT.md that a ~/.pg_service.conf service named in a connection string bypasses the sandbox's PG* variables."
     }
   ],
   "notes": [
-    "What holds: all three acceptance items; non-strict foundry verify PASS with status verified-partial, --strict failing only on the not-installed runtime checks (verified-partial is justified, not lower); strict tsc, eslint, guard-scanners; the suite (53 pass, 1 skip) under TZ=Asia/Kolkata and TZ=UTC.",
-    "The round 2 major is fixed at the root and pinned: the INV-9/INV-11 test is a real two-sandbox test, the INV-11 probe and my own weaker mutation both break it, and teardown never signalled a process outside my own clusters in any experiment.",
-    "Start-time code attacked: marker format (numeric clock ticks from /proc/<pid>/stat field 22, parsed after the last ')' so a comm with spaces or parentheses is safe), old markers without start times (fall back to liveness; kept while the owner lives, removed after), pid reuse (live pid with a wrong start time is treated as gone by --stale and by the watcher), and a watcher racing --stale (--stale skips while the watcher's cmdline matches; 12 parallel --stale runs during a watcher teardown and 8 parallel --stale runs on an unwatched dead sandbox all exited 0 with exactly one removal). No defect found there.",
-    "PSQLRC also passes through to the child (a caller's psqlrc could run a \\connect); not a URL variable and psql -X skips it, so not counted as a finding.",
-    "--stale was only run against a scratch copy whose SANDBOX_ROOT was moved under /tmp/fv-pg-sandbox-20, apart from the unit's own test suite, so no other agent's cluster was touched by my experiments.",
-    "The Python db_backend consumer test was skipped here (psycopg/pytest not installed in the root environment); round 2 ran it green in a pinned venv and the code path is unchanged."
+    "Shapes judged not realistic for this unit and left as notes only: jdbc:postgresql:// (no JVM track), Npgsql 'Host=...;Database=...' (no .NET track), pgsql://, a value with literal surrounding quotes, and a JSON blob containing a postgres:// URL. All of these reached the child in the real run; none is read by a Node or Python Postgres driver as-is.",
+    "Final-check weighting: no outer database is reachable from the wrapped command in a realistic Foundry setup (every planned database variable is removed by name, every bare postgres URL and host+dbname/port conninfo by value); no process the sandbox did not start is signalled (unchanged INV-9/INV-11 identity checks, probes pass); no cluster was left running after any run, including the concurrent and mutated ones; the security tests are not vacuous (11 declared probes break their tests in probes.test.mjs, plus 17 mutations of my own above). Remaining items are minor.",
+    "status verified-partial is justified: foundry verify --strict fails only on runtime checks module-verify-runtime does not provide yet (C07-C10, C15, C16, C18, C20-C22, C25). The Python consumer test is skipped in the root environment and passes 3/3 with the pinned psycopg 3.3.10 / psycopg-binary 3.3.10 / pytest 9.2.0 venv.",
+    "Orphaned watchers and postmasters become zombies under PID 1 (/process_api), which reaps them late; they are not running processes and are outside the unit's control."
   ]
 }

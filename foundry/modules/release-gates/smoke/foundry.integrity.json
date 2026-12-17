@@ -1,19 +1,245 @@
 {
-  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). Secrets are never allowed here; every entry names a kind.",
+  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). Secrets are never allowed here; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
+  "sourceDirs": [
+    "modules",
+    "tools",
+    "bin",
+    "docs"
+  ],
+  "ignoredOk": [
+    "**/node_modules/**",
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "**/.DS_Store",
+    "**/*.tsbuildinfo",
+    "**/.pytest_cache/**",
+    "**/.ruff_cache/**",
+    "**/next-env.d.ts"
+  ],
+  "maxFileBytes": 3000000,
   "allow": [
-    { "path": "docs/portfolio/**", "kind": "missing-path", "reason": "survey notes cite paths inside the surveyed repositories, not this one" },
-    { "path": "docs/portfolio/**", "kind": "machine-path", "reason": "survey notes record where each surveyed repository was read" },
-    { "path": "docs/portfolio/**", "kind": "pii:*", "reason": "survey record kept outside every copy set; the secrets report lists locations only" },
-    { "path": "docs/portfolio/**", "kind": "hand-typed-count", "reason": "survey notes quote the counts each repository claimed" },
-    { "path": "docs/portfolio/_index/modules.json", "kind": "large-file", "reason": "generated survey index, read by the plan generator" },
-    { "path": "docs/synthesis/**", "kind": "missing-path", "reason": "synthesis documents cite paths in the surveyed repositories" },
-    { "path": "docs/synthesis/**", "kind": "machine-path", "reason": "synthesis documents cite the surveyed repositories' locations" },
-    { "path": "docs/synthesis/**", "kind": "hand-typed-count", "reason": "synthesis documents quote counts from the survey" },
-    { "path": "docs/build/**", "kind": "machine-path", "reason": "build reports record the commands each builder ran on the build host" },
-    { "path": "docs/build/**", "kind": "missing-path", "reason": "build reports and briefs cite source paths and planned files" },
-    { "path": "docs/build/**", "kind": "hand-typed-count", "reason": "build reports quote the test counts of one run, by design" },
-    { "path": "docs/build/briefs/**", "kind": "local-only", "reason": "briefs are generated per builder run and committed by the integrator" },
-    { "path": "{FRAMEWORK-SPEC.md,BUILD-PLAN.json,tools/cli/README.md}", "kind": "missing-path", "reason": "the spec and plan describe the target tree; files land as units are built" },
-    { "path": "FRAMEWORK-SPEC.md", "kind": "machine-path", "reason": "the spec documents the build host layout on purpose" }
+    {
+      "path": "docs/portfolio/**",
+      "kind": "missing-path",
+      "reason": "survey notes cite paths inside the surveyed repositories, not this one"
+    },
+    {
+      "path": "docs/portfolio/**",
+      "kind": "machine-path",
+      "reason": "survey notes record where each surveyed repository was read"
+    },
+    {
+      "path": "docs/portfolio/**",
+      "kind": "hand-typed-count",
+      "reason": "survey notes quote the counts each repository claimed"
+    },
+    {
+      "path": "docs/synthesis/**",
+      "kind": "missing-path",
+      "reason": "synthesis documents cite paths in the surveyed repositories"
+    },
+    {
+      "path": "docs/synthesis/**",
+      "kind": "machine-path",
+      "reason": "synthesis documents cite the surveyed repositories' locations"
+    },
+    {
+      "path": "docs/synthesis/**",
+      "kind": "hand-typed-count",
+      "reason": "synthesis documents quote counts from the survey"
+    },
+    {
+      "path": "docs/build/**",
+      "kind": "machine-path",
+      "reason": "build reports record the commands each builder ran on the build host"
+    },
+    {
+      "path": "docs/build/**",
+      "kind": "missing-path",
+      "reason": "build reports and briefs cite source paths and planned files"
+    },
+    {
+      "path": "docs/build/**",
+      "kind": "hand-typed-count",
+      "reason": "build reports quote the test counts of one run, by design"
+    },
+    {
+      "path": "{FRAMEWORK-SPEC.md,BUILD-PLAN.json,tools/cli/README.md}",
+      "kind": "missing-path",
+      "reason": "the spec and plan describe the target tree; files land as units are built"
+    },
+    {
+      "path": "FRAMEWORK-SPEC.md",
+      "kind": "machine-path",
+      "reason": "the spec documents the build host layout on purpose"
+    },
+    {
+      "path": "docs/portfolio/_index/by-category.md",
+      "kind": "pii:email",
+      "line": 1135,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/categories/devops-deploy.md",
+      "kind": "pii:email",
+      "line": 416,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/categories/forms-validation.md",
+      "kind": "pii:email",
+      "line": 611,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/categories/messaging-notifications.md",
+      "kind": "pii:email",
+      "line": 37,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/categories/other.md",
+      "kind": "pii:phone",
+      "line": 188,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/modules.json",
+      "kind": "pii:email",
+      "line": 4104,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/modules.json",
+      "kind": "pii:email",
+      "line": 4612,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/modules.json",
+      "kind": "pii:email",
+      "line": 8299,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/_index/modules.json",
+      "kind": "pii:phone",
+      "line": 10369,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cc/platform.md",
+      "kind": "pii:email",
+      "line": 301,
+      "reason": "held for the integrator's review: may be a real work address; pinned to this line so any other personal data in the survey is still reported"
+    },
+    {
+      "path": "docs/portfolio/cc/platform.md",
+      "kind": "pii:email",
+      "line": 699,
+      "reason": "held for the integrator's review: may be a real work address; pinned to this line so any other personal data in the survey is still reported"
+    },
+    {
+      "path": "docs/portfolio/clinicos/experience.md",
+      "kind": "pii:email",
+      "line": 280,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/clinicos/experience.md",
+      "kind": "pii:phone",
+      "line": 289,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.json",
+      "kind": "pii:email",
+      "line": 433,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.json",
+      "kind": "pii:email",
+      "line": 887,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.md",
+      "kind": "pii:email",
+      "line": 105,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.md",
+      "kind": "pii:email",
+      "line": 467,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.md",
+      "kind": "pii:email",
+      "line": 697,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/cohost/platform.md",
+      "kind": "pii:email",
+      "line": 765,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/dd/experience.json",
+      "kind": "pii:email",
+      "line": 624,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/dd/experience.md",
+      "kind": "pii:email",
+      "line": 612,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/edubuddy/experience.json",
+      "kind": "pii:phone",
+      "line": 321,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/edubuddy/experience.md",
+      "kind": "pii:phone",
+      "line": 223,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/edubuddy/experience.md",
+      "kind": "pii:phone",
+      "line": 432,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/evntx/experience.md",
+      "kind": "pii:email",
+      "line": 262,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/isw/platform.md",
+      "kind": "pii:email",
+      "line": 88,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/rolo/experience.md",
+      "kind": "pii:phone",
+      "line": 310,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    },
+    {
+      "path": "docs/portfolio/rolo/platform.md",
+      "kind": "pii:email",
+      "line": 352,
+      "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
+    }
   ]
 }

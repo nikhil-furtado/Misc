@@ -53,6 +53,37 @@ test("[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an overr
   assert.equal(gateCascade(theme, ".darkened, .lightbox { --ink-2: #c8c8c8; }").ok, false, "other selectors set both modes");
 });
 
+test("[INV-foundry-cli-lifecycle-12] the gate is conservative: every value a role may take in a mode must pass, whatever order, specificity or an @-rule decides", () => {
+  const theme = { id: "calm", modes: { light: { default: true } }, color: { canvas: { light: "#ffffff" }, "ink-1": { light: "#111111" } } };
+  const fails = (css, why) => assert.deepEqual(gateCascade(theme, css).rows.filter((r) => !r.pass).map((r) => `${r.mode} ${r.fg}/${r.bg}`), ["light ink-1/canvas"], why);
+  fails(':root:not([data-mode="dark"]) { --ink-1: #aaaaaa; }', "a mode inside :not() is not a scope");
+  fails(":is([data-mode=dark], .x) { --ink-1: #aaaaaa; }", "nor inside :is()");
+  fails(':root:not([data-theme="calm"]) { --ink-1: #aaaaaa; }', "nor a theme inside :not()");
+  fails('[data-mode^="d"] { --ink-1: #aaaaaa; }', "another attribute operator is not a scope");
+  fails("@media not (prefers-color-scheme: dark) { :root { --ink-1: #aaaaaa; } }", "@media not is not a mode");
+  fails("@media (min-width: 40em) and (prefers-color-scheme: dark) { :root { --ink-1: #aaaaaa; } }", "a compound query may apply anywhere");
+  fails(":root { --ink-1: #aaaaaa; .x { color: red; } }", "declarations before a nested rule stay in the parent");
+  fails(":root { .x { color: red; } --ink-1: #aaaaaa; }", "and after it");
+  fails(":root { @media print { --ink-1: #aaaaaa; } }", "a nested @-rule's declarations count");
+  fails(":root { --ink-1: #aaaaaa !important; }\n:root { --ink-1: #111111; }", "!important wins over a later plain value");
+  fails(":root { --ink-1: #aaaaaa !important; --ink-1: #111111; }", "within one rule too");
+  fails(":root { --ink-1: #aaaaaa; }\n@media print { :root { --ink-1: #111111; } }", "a print block does not repair the screen");
+  fails(":root { --ink-1: #111111; }\n@media print { :root { --ink-1: #aaaaaa; } }", "a value under another @-rule is gated too");
+  fails(":root { --ink-1: #aaaaaa; }\n:root:root { --ink-1: #111111; }", "a later, more specific rule cannot hide a bad value");
+  fails(":root { --canvas: #000000 !important; --ink-1: #ffffff; }\n:root { --canvas: #ffffff; --ink-1: #000000; }", "!important picks each role's winner: black on black");
+  fails(":root { --ink-1: #aaaaaa", "a block left open at the end is closed, as a browser does");
+  fails("/* note */ :root { --ink-1: #aaaaaa; } /* unclosed", "comments are removed, an unclosed one too");
+  assert.equal(gateCascade(theme, '[data-theme="other"]:not([data-mode="dark"]) { --ink-1: #aaaaaa; }').ok, true, "a plain other-theme test still excludes the rule");
+  assert.equal(gateCascade(theme, '[data-mode="dark"] { :root & { --ink-1: #aaaaaa; } }').ok, true, "a nested rule keeps its parent's mode");
+  // A rule that only may apply cannot repair a pair the theme breaks; one that surely applies can.
+  const weak = { ...theme, color: { ...theme.color, "ink-1": { light: "#bdbdbd" } } };
+  assert.equal(gateCascade(weak, ":root { --ink-1: #202020; }").ok, true);
+  assert.equal(gateCascade(weak, ':root:not([data-mode="dark"]) { --ink-1: #202020; }').ok, false, "a :not() rule may not apply");
+  assert.equal(gateCascade(weak, "@media print { :root { --ink-1: #202020; } }").ok, false, "a print rule does not repair the screen");
+  const two = { ...theme, modes: ["light", "dark"], color: { canvas: { light: "#ffffff", dark: "#000000" }, "ink-1": { light: "#111111", dark: "#eeeeee" } } };
+  assert.equal(gateCascade(two, ':root { --canvas: #ffffff; --ink-1: #000000; }\n[data-mode="dark"] { --canvas: #000000; --ink-1: #ffffff; }').ok, true, "a rule that sets a pair together is judged together");
+});
+
 test("[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades", async () => {
   const s = await newApp();
   const mine = "/* App-owned overrides of the theme roles. */\n:root {\n  --signal: #1a4fa0;\n}\n";
@@ -97,6 +128,17 @@ test("[INV-foundry-cli-lifecycle-14] a theme upgrade whose final cascade fails c
   assert.equal((await foundry(s, ["upgrade", "theme:calm"])).code, 0, "the same theme passes once the override is gone");
 });
 
+test("[INV-foundry-cli-lifecycle-14] a template upgrade that replaces a pristine overrides.css with a failing cascade is refused too", async () => {
+  const s = await newApp();
+  retemplate(s, { "src/styles/foundry/overrides.css": "/* New default overrides. */\n:root {\n  --ink-1: #bbbbbb;\n}\n" });
+  const before = snapshot(s.app);
+  const r = await foundry(s, ["upgrade", "template:lc-app"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.stderr, /FND-E032[^\n]*contrast over the final cascade/);
+  assert.match(r.stderr, /theme:calm light: ink-1 on canvas is [\d.]+:1, needs 4\.5:1/);
+  assert.deepEqual(snapshot(s.app), before);
+});
+
 test("doctor fails on a contrast pair the overrides break", async () => {
   const s = await newApp();
   assert.equal((await foundry(s, ["doctor"])).code, 0);
@@ -104,6 +146,13 @@ test("doctor fails on a contrast pair the overrides break", async () => {
   const r = await foundry(s, ["doctor"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.stdout, /FAIL contrast: theme:calm light: ink-1 on canvas/);
+  for (const css of [':root:not([data-mode="dark"]) { --ink-1: #aaaaaa; }', "@media not (prefers-color-scheme: dark) { :root { --ink-1: #aaaaaa; } }", ":root { --ink-1: #aaaaaa; .x { color: red; } }",
+    ":root { --ink-1: #aaaaaa !important; }\n:root { --ink-1: #111111; }", ":root { --ink-1: #aaaaaa; }\n@media print { :root { --ink-1: #111111; } }"]) {
+    write(s.app, OVERRIDES, `${css}\n`);
+    const bad = await foundry(s, ["doctor"]);
+    assert.equal(bad.code, 1, `${css}: ${bad.out}`);
+    assert.match(bad.stdout, /FAIL contrast: theme:calm light: ink-1 on canvas is 2\.\d+:1/, css);
+  }
 });
 
 test("[INV-foundry-cli-lifecycle-23] a release codemod never rewrites the app's overrides.css", async () => {

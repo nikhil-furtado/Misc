@@ -1,58 +1,133 @@
 {
   "unit": "release-gates",
+  "round": "fix-1",
   "status": "verified-partial",
-  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R node bin/foundry.mjs verify release-gates --strict && TZ=Asia/Kolkata $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && TZ=UTC $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && $R node_modules/.bin/eslint modules/release-gates && node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool && node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R node bin/foundry.mjs verify release-gates --strict ; TZ=Asia/Kolkata $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && TZ=UTC $R node --test $(ls modules/release-gates/test/*.test.mjs | shuf) && $R node_modules/.bin/eslint modules/release-gates && node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool && node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json",
   "verify_exit": 1,
-  "summary": "Built release-gates (kind tool, layer tooling, capability process.release-gates), a dependency-free Node 22 module with two CLIs. bin/gate.mjs runs a project's verification steps (gate.config.json / gate.config.mjs, or the package.json scripts typecheck, lint, test, build plus the integrity check) one after another and never stops at the first failure; each failing step is retried once (optionally with a narrower rerun command) and reported PASS-ON-RERUN, so flakiness is visible, never hidden. A step whose executable is missing, whose cwd is missing, that cannot spawn or exits 126/127 is 'unavailable', and an unavailable blocking step blocks the release exactly like a failure (one definition, blocksRelease). Each step has a timeout that kills its process group; logs go to <outDir>/<id>.log; status.json (schema release-gates/status@1) and status.txt (ending with an ALL-DONE line) carry test counts parsed from the runner's own output (node:test, TAP, vitest, jest, pytest, mocha), never typed by hand. --only, --shard k/n and --last-failed select steps; 'gate merge' combines shard statuses, worst result wins, and a step no shard ran becomes unavailable. bin/integrity.mjs runs three checks and prints findings as {check, path, line, kind, hint} only: tree (git check-ignore --no-index over tracked source paths finds source shadowed by an unanchored .gitignore rule, ignored new source files, untracked local-only files), scan (secret shapes, machine-local paths, truncation markers, email/phone shapes in docs, committed artefacts and large files; a matched secret value is never printed, optional gitleaks run with --redact) and drift (backticked paths in docs that do not exist, env names read in code vs .env.example/README, hand-typed test counts). A check that cannot run (outside git, gitleaks missing when asked) is reported unavailable and the run is not clean (exit 4). An allow list needs a path and a reason, and unused entries are findings. foundry verify --strict: all static checks pass; runtime checks are not installed, so verified-partial and exit 1 for that reason alone.",
+  "summary": "Fix round 1 for the four majors and the minors of docs/build/verdicts/release-gates.json, each at the root with tests. (1) gate: an attempt fails when it times out, exits non-zero, or exits 0 while its runner's own last summary reports failures (reason 'exit 0 but the runner reported N failure(s)'), on the first run and on the rerun; shell-string steps run as 'bash -o pipefail -c' when bash exists (sh -c otherwise), so 'suite | tee' keeps the suite's code. Counts are parsed per attempt from the LAST summary; each step records counts, firstCounts, rerunCounts and rerunCommand, and status.txt says when a narrower rerun command produced the pass. (2) gate merge validates every shard record with stepRecordError (plain object, own keys only, every key present via Object.hasOwn, status by STEP_STATUSES membership, schema types, no pass that its own counts contradict, no duplicate ids); 'toString', '__proto__', 'constructor' and the like are usage errors (exit 2); a step some shard files do not list becomes unavailable; buildStatus refuses an unknown status so the summary always counts every step; blocking is OR-ed across shards. (3) Scanning is linear: every built-in secret, email, URL-credential, assignment, JWT, machine-path, truncation, hand-typed-count, ANSI and pytest pattern either starts only where its run starts and takes the run possessively ((?=(run))\\N) or has bounded quantifiers; lines over 16 KB are scanned in overlapping windows (no blind spot, no new finding kind) and skipped by the drift checks; readText reads at most maxFileBytes. Measured: every hostile generator at 256 KB per line in milliseconds (the verifier's 300 KB one-line doc case runs in well under a second through the CLI). (4) allow entries need a kind; wildcards that would cover secret kinds ('*', 's*', 'secret:*') are usage errors; a secret entry needs an exact path (no glob) and a line; applyAllow independently suppresses a secret only for an exact kind+path+line entry and an entry without a kind matches nothing. Minors: timeout test with a grandchild and reaping of a step's process group after the leader exits (no leaked background processes); tracked symlinks resolving outside the root are not read (realpath containment), findArtefacts uses lstat, envFiles/envDocs/sourceDirs must be relative paths inside the root, a root integrity.config.json resolving outside the root is refused, doc paths resolving outside the root are not probed; INV-8 test has a negation row; sourceDirs accept one-level globs (defaults add apps/*/src, apps/*/app, packages/*/src) and the scanned count uses the expanded dirs; printed paths, kinds, hints and step reasons escape control characters; rule sources from .git/info/exclude or a global excludes file are named without a machine path; --gitleaks scans a private copy of the tracked files only; AGENT.md says release automation must check verdict PASS, not only the exit code (also in the gate --help text). Smoke config: sourceDirs [modules, tools, bin, docs], ignoredOk adds the next-env.d.ts stub of the toolchain spike, maxFileBytes 3000000 so the 2.2 MB survey index is scanned, the docs/portfolio/** pii:* wildcard is replaced by 28 entries pinned to path, kind and line (values never printed or copied), and the briefs local-only allow was dropped (transient). Smoke on a scratch clone of the committed tree plus this module: 'integrity: clean', exit 0. Smoke on the working checkout: exit 1 with 56 local-only findings, every one an untracked file of work in progress (modules/core-time, modules/design-tokens-build, their briefs and report being built by other agents now, and this round's new test/hardening.test.mjs until the integrator commits it). foundry verify --strict: every installed static check passes (C01-C06, C11-C13, C17, C19, C23, C24; C14 not applicable); runtime checks not installed, so verified-partial and exit 1 for that reason only.",
+  "findings_addressed": [
+    {
+      "finding": "major: exit 0 with runner-reported failures / dash pipes",
+      "fix": "src/gate.mjs attemptFailed + why; src/proc.mjs shellArgv (bash -o pipefail)",
+      "test": "[INV-release-gates-16]",
+      "probe": "src/gate.mjs attemptFailed without the counts check"
+    },
+    {
+      "finding": "major: mergeStatuses prototype-key statuses, unvalidated records, shards with different step lists",
+      "fix": "src/gate.mjs stepRecordError, mergeStatuses listedBy, buildStatus unknown-status guard",
+      "test": "[INV-release-gates-17]",
+      "probe": "src/gate.mjs status membership line removed"
+    },
+    {
+      "finding": "major: quadratic regexes and unbounded reads",
+      "fix": "src/scan.mjs possessive/bounded rules, lineWindows/scanLine; src/drift.mjs bounded COUNT and 16 KB line limit; src/counts.mjs bounded ANSI and pytest; src/files.mjs readText capped at maxFileBytes",
+      "test": "[INV-release-gates-18] ascending sizes 4 KB to 256 KB per hostile line against a linear budget, plus the 300 KB one-line doc test",
+      "probe": "src/scan.mjs EMAIL replaced by the old pattern"
+    },
+    {
+      "finding": "major: allow entries silencing secrets; kind scoping untested",
+      "fix": "src/integrity.mjs allowError (kind required, no secret-covering wildcard, exact path+line for secrets) and applyAllow covers()",
+      "test": "[INV-release-gates-19] and [INV-release-gates-20]",
+      "probe": "INV-19: allowError result ignored; INV-20: secret branch of covers() removed"
+    },
+    {
+      "finding": "minor: first summary wins",
+      "fix": "src/counts.mjs lastMatch",
+      "test": "counts come from the runner's LAST summary ..."
+    },
+    {
+      "finding": "minor: rerun counts invisible",
+      "fix": "firstCounts, rerunCounts, rerunCommand in status@1 and status.txt",
+      "test": "a rerun command is visible ..."
+    },
+    {
+      "finding": "minor: timeout test without grandchild; leaked background processes",
+      "fix": "src/proc.mjs killGroup on close",
+      "test": "a timeout kills the step's grandchildren, and processes a step leaves behind are reaped when it exits"
+    },
+    {
+      "finding": "minor: symlinks and config paths outside the root",
+      "fix": "src/files.mjs realInside/readText, entrySize; resolveConfig PATH_KEYS; drift containment",
+      "test": "tracked symlinks that leave the root are not read ...; INV-19 test (envFiles ../)"
+    },
+    {
+      "finding": "minor: top-level sourceDirs only; smoke covered docs only",
+      "fix": "src/tree.mjs expandSourceDirs; smoke sourceDirs [modules, tools, bin, docs]",
+      "test": "ignore rules from .git/info/exclude ...; sourceDirs globs cover monorepo layouts"
+    },
+    {
+      "finding": "minor: negation untested",
+      "fix": "INV-8 test negation row",
+      "test": "[INV-release-gates-8]"
+    },
+    {
+      "finding": "minor: PARTIAL exits 0",
+      "fix": "AGENT.md and gate --help: release automation must check verdict PASS",
+      "test": "documentation"
+    },
+    {
+      "finding": "minor: raw control characters and machine paths in printed output",
+      "fix": "src/finding.mjs printable, src/cli.mjs, src/tree.mjs ruleSource",
+      "test": "tracked symlinks ... printed paths escape control characters; ignore rules from .git/info/exclude ..."
+    },
+    {
+      "finding": "minor: gitleaks over untracked files",
+      "fix": "src/integrity.mjs runGitleaks copies tracked files to a private temp dir",
+      "test": "[INV-release-gates-13] (untracked notes/local.env is not a finding)"
+    },
+    {
+      "finding": "open issue: docs/portfolio/** pii:* wildcard",
+      "fix": "smoke/foundry.integrity.json: 28 entries pinned to path, kind and line; the two docs/portfolio/cc/platform.md lines the verifier flagged are marked as held for the integrator's review",
+      "test": "smoke run"
+    }
+  ],
   "files_written": [
     "modules/release-gates/module.json",
     "modules/release-gates/AGENT.md",
     "modules/release-gates/CHANGELOG.md",
     "modules/release-gates/PROVENANCE.md",
-    "modules/release-gates/bin/gate.mjs",
-    "modules/release-gates/bin/integrity.mjs",
-    "modules/release-gates/src/index.mjs",
-    "modules/release-gates/src/cli.mjs",
     "modules/release-gates/src/gate.mjs",
-    "modules/release-gates/src/steps.mjs",
     "modules/release-gates/src/proc.mjs",
     "modules/release-gates/src/counts.mjs",
-    "modules/release-gates/src/integrity.mjs",
-    "modules/release-gates/src/tree.mjs",
     "modules/release-gates/src/scan.mjs",
     "modules/release-gates/src/drift.mjs",
     "modules/release-gates/src/files.mjs",
+    "modules/release-gates/src/tree.mjs",
+    "modules/release-gates/src/integrity.mjs",
+    "modules/release-gates/src/cli.mjs",
     "modules/release-gates/src/finding.mjs",
+    "modules/release-gates/src/index.mjs",
     "modules/release-gates/schema/status.schema.json",
-    "modules/release-gates/schema/integrity.schema.json",
     "modules/release-gates/smoke/foundry.integrity.json",
-    "modules/release-gates/test/helpers.mjs",
-    "modules/release-gates/test/gate.test.mjs",
+    "modules/release-gates/test/hardening.test.mjs (new)",
+    "modules/release-gates/test/gate.test.mjs (unchanged)",
     "modules/release-gates/test/integrity.test.mjs",
     "modules/release-gates/test/counts.test.mjs",
     "modules/release-gates/test/surface.test.mjs",
     "docs/build/reports/release-gates.json",
     ".verify/release-gates.json (receipt written by foundry verify; gitignored)"
   ],
-  "src_lines": "986 of 1500 in src (12 files, largest integrity.mjs ~165, every file under 400); 998 with the two bin shims. No runtime dependencies (node: built-ins only; git and optionally gitleaks invoked as executables).",
-  "invariants": 15,
-  "probes": 5,
-  "tests": "39 of 39 with node:test (Node 22) through run-heavy, file order shuffled, under TZ=Asia/Kolkata and TZ=UTC: gate.test.mjs 11 (INV-1..4, status.json against its schema, timeout kills the process group, rerun command, --last-failed, usage errors, merge CLI, an example app run end to end in a git repo), integrity.test.mjs 12 (INV-5..13, clean fixture against the integrity schema, allow list incl. unused entries, extra secret patterns, gitleaks via a fake executable on PATH), counts.test.mjs 8 (ported runner-output count tests), surface.test.mjs 8 (every secret rule on samples built from pieces at test time, truncation markers, status helpers, gate.config.mjs and default steps, config errors, artefacts, hand-typed counts, gitleaks unavailable). Earlier round: each test run alone in random order passed; coverage 99.39% lines, 84.89% branches, 98.57% functions (node --experimental-test-coverage, before the 8 surface tests were added).",
-  "gates_available": "Ran: (1) run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (101), C04 (19), C05 (19), C06 (14), C11 (26), C12 (26), C13 (24), C17, C19 (33), C23, C24 (21) pass; C14 not applicable (tooling layer); C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so FND-E050, exit 1, receipt status verified-partial. (2) node:test 39/39 in two time zones with shuffled file order. (3) run-heavy eslint modules/release-gates: exit 0 (after fixing no-control-regex in counts.mjs by building the ANSI pattern from character codes, and no-useless-assignment in scan.mjs). (4) node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool: 24 files, 0 errors, 0 warnings. (5) Mutation run on scratch copies (scripts in /tmp): all 5 declared probes killed (INV-2, 4, 5, 12, 13; each control passes) and 9 own mutations killed (INV-1, 2 cannot-run path, 3, 6, 7, 8, 9, 10, 11). (6) Smoke on the Foundry checkout: bin/integrity.mjs --root . --config smoke/foundry.integrity.json -> tree ran 335, scan ran 215, drift ran (env names not compared: no .env.example), 'integrity: clean', exit 0. Not run: tsc (the module is plain .mjs with JSDoc; no tsconfig covers it), runtime C-checks (not installed). No installs were needed.",
+  "src_lines": "1256 of 1500 in src (12 files, largest integrity.mjs 210, every file under 400); no runtime dependencies (node: built-ins; git, bash and optionally gitleaks invoked as executables).",
+  "invariants": 20,
+  "probes": 10,
+  "tests": "50 of 50 with node:test (Node 22) through run-heavy, file order shuffled, under TZ=Asia/Kolkata and TZ=UTC: gate.test.mjs 11, integrity.test.mjs 12 (INV-8 now with a negation row; INV-13 now proves untracked files are not given to gitleaks), counts.test.mjs 9 (+ last-summary test), surface.test.mjs 8, hardening.test.mjs 10 (INV-16..20, 300 KB one-line doc in windows and maxFileBytes cap, timeout with a grandchild and reaping of leftovers, rerun-command visibility, symlink out of root and control-character escaping, .git/info/exclude naming and sourceDirs globs). Mutation run on scratch copies: all 10 declared probes killed with passing controls (INV-2, 4, 5, 12, 13, 16, 17, 18, 19, 20; INV-5's probe now leaks the match into the kind instead of referencing an out-of-scope variable), and 27 of 29 own mutations killed: pipefail off, rerun counts unchecked, merge missing-step / own-keys / contradiction / types checks removed, old JWT / URL / assignment / COUNT / ANSI / pytest patterns restored, windows off, readText cap lifted, allow kind condition forced true, kind-less entry matching, reaping off, process group not detached, rerunCommand flag, symlink containment, printable, exclude-source naming, sourceDirs globs, negation skip, gitleaks over the whole dir, first-summary counts, envFiles containment. Survivors, both equivalent now: restoring the old placeholder pattern (the value it reads is already bounded to 512 characters) and killing only the leader on timeout (the group is reaped when the leader exits).",
+  "gates_available": "Ran: (1) run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (108), C04 (25), C05 (20), C06 (14), C11 (27), C12 (27), C13 (25), C17, C19 (34), C23, C24 (21) pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050, exit 1, receipt verified-partial. (2) node:test 50/50 in both time zones, shuffled. (3) run-heavy eslint modules/release-gates: exit 0. (4) node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool: 25 files, 0 findings. (5) Smoke: working checkout exit 1, 56 local-only findings, all untracked work in progress (see summary); scratch clone of HEAD with this module committed: clean, exit 0. (6) Mutation runs as listed under tests. Not run: tsc (plain .mjs, no tsconfig covers it), runtime C-checks (not installed). No installs were made. Leftover processes: a mutant run of the timeout test leaked its own 'sleep 60' children twice; they were found by their deleted rg-test-* working directory and killed by pid, and the test now kills its own sleepers by pid in t.after even when an assertion fails.",
   "deviations": [
-    "The interface sketch's verify.config.ts is gate.config.json or gate.config.mjs: the module has no dependencies and Node 22 does not load TypeScript without a flag.",
-    "The sketch's 'foundry verify [--only] [--shard]' is the module script 'npm run gate' (modules add npm scripts, not top-level foundry commands); inside Foundry, foundry verify --all stays the module-verify engine. The sketch's tools/integrity/check.mjs is bin/integrity.mjs ('npm run integrity') with the same flags and finding shape.",
-    "Hand-typed counts are flagged only when a number is followed by a pass word ('143 tests passing', '12/12 checks green'), not every number before 'tests' or 'modules', to keep false positives cheap; lines naming the status files are exempt.",
-    "A shell exit of 126 or 127 is read as 'could not run' (unavailable). A suite that itself exits 127 for a test failure would be reported unavailable; it still blocks the release.",
-    "An integrity check that cannot run exits 4 (environment), not 1, following the CLI exit-code convention; findings take precedence (exit 1).",
-    "git and gitleaks are system executables, not npm or pip packages, so there is no PINS-REQUEST.json."
+    "Over-long lines are scanned in overlapping 16 KB windows (1 KB overlap) rather than reported as a new 'long-line' kind: the patterns are linear anyway, windows keep secrets on minified lines visible, and no allow noise is added. A secret-shaped run longer than the overlap that straddles a window edge can be missed on a line over 16 KB; the drift checks skip such lines (minified text makes no doc claims).",
+    "Linear-time patterns change edge cases: a JWT or an assignment name directly after a '-' or '_' run is not a match start; email local parts over 64, URL users over 256, passwords over 512 and assignment names over 128 characters are not matched.",
+    "status@1 step records gain required firstCounts, rerunCounts and rerunCommand; gate merge refuses older shard files without them (regenerate the shards).",
+    "A step's process group is SIGKILLed when the step exits, so a step cannot leave a server running for a later step.",
+    "The smoke config raises maxFileBytes to 3000000 so docs/portfolio/_index/modules.json (2.2 MB, previously read up to the old 4 MB readText default although over the 2 MB large-file threshold) is still scanned now that readText honours maxFileBytes; its large-file allow was removed.",
+    "The PARTIAL exit code is unchanged (0); the verifier's suggestion is met by documentation (AGENT.md and gate --help) as the brief asked, not by a new flag.",
+    "Earlier deviations stand: gate.config.json/.mjs instead of verify.config.ts; npm scripts instead of top-level foundry commands; hand-typed counts only with a pass word; exit 126/127 read as unavailable; an integrity check that cannot run exits 4; git, bash and gitleaks are system executables (no PINS-REQUEST.json)."
   ],
   "open_issues": [
     "Runtime verify checks (C07-C10, C15, C16, C18, C20-C22, C25) must be re-run once module-verify-runtime lands before the unit can be promoted beyond verified-partial.",
-    "pins.json has no section for system binaries; git (required for the tree check) and gitleaks (optional) are found on PATH and reported unavailable when absent. The integrator may want a pinned gitleaks version recorded somewhere.",
-    "Running integrity on the Foundry checkout without the smoke config gives 1289 findings, almost all in docs/portfolio, docs/synthesis and docs/build (873 missing paths that refer to source repos, 370 machine-local paths, 21 email-shaped and 7 phone-shaped strings in docs/portfolio, 16 hand-typed counts, 1 large file docs/portfolio/_index/modules.json, 1 local-only file). smoke/foundry.integrity.json allows these by path and kind (never secret kinds); the email/phone shapes in docs/portfolio deserve a human look. The local-only allow for docs/build/briefs/** becomes an unused-allow finding once those briefs are committed.",
+    "The smoke run on the working checkout cannot exit 0 while other units are being built: their untracked files are true local-only findings. On a clean clone of the committed tree plus this module it is clean (exit 0). test/hardening.test.mjs is new and needs committing.",
+    "Pinned pii allows in the smoke config break when docs/portfolio lines move (the entry becomes unused-allow and the finding reappears); that is intended, so any change there is reviewed. docs/portfolio/cc/platform.md lines 301 and 699 are pinned but marked as held for the integrator's review (the verifier judged them likely real work addresses in a public repository).",
+    "pins.json has no section for system binaries; git (required), bash (used for pipefail when present) and gitleaks (optional) are found on PATH.",
     "No tsc run covers the module's .mjs files (JSDoc types are unchecked); a checkJs config is a root-config decision.",
-    "Source repository rolo was unavailable in this container; the brief did not rely on it for this unit."
+    "Source repository rolo was unavailable in this container; this unit did not rely on it."
   ],
   "pins_requests": [],
   "verify_note": "foundry verify release-gates --strict exits 1 only because the runtime checks are not installed (module-verify-runtime absent); every installed static check passes and the receipt records verified-partial."

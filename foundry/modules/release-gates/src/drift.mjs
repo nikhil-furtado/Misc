@@ -1,9 +1,14 @@
 // Docs-versus-code drift: backticked repository paths that do not exist, env names that README, .env.example,
 // manifests and code disagree on, and counts typed by hand into docs.
 import { existsSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { finding } from "./finding.mjs";
-import { readText } from "./files.mjs";
+import { DEFAULT_MAX_FILE_BYTES, readText } from "./files.mjs";
+
+/** Lines longer than this are not read for drift (minified or generated text makes no claims); the scan reads them. */
+export const DRIFT_MAX_LINE = 16_384;
+/** Each line of `text` at most `max` characters long, with its 1-based number. */
+const shortLines = (text, max) => text.split("\n").flatMap((line, i) => (line.length <= max ? [[line, i + 1]] : []));
 
 const SPAN = /`([^`\n]+)`/g;
 const exists = (p) => existsSync(p);
@@ -28,22 +33,25 @@ export function pathOfSpan(span) {
  * trailing slash) and one of its parent directories exists beside the doc or under the root, so a path into another
  * repository is left alone.
  */
-export function checkDocPaths(root, docFiles, { read = (f) => readText(root, f) } = {}) {
+export function checkDocPaths(root, docFiles, { maxBytes = DEFAULT_MAX_FILE_BYTES, read = (f) => readText(root, f, maxBytes), maxLine = DRIFT_MAX_LINE } = {}) {
   const out = [];
+  const top = resolve(root);
+  const inside = (p) => p === top || p.startsWith(`${top}${sep}`);
   for (const doc of docFiles) {
     const text = read(doc);
     if (text === null) continue;
-    const docDir = join(root, dirname(doc));
-    text.split("\n").forEach((line, i) => {
+    const docDir = join(top, dirname(doc));
+    for (const [line, at] of shortLines(text, maxLine)) {
       for (const m of line.matchAll(SPAN)) {
         const p = pathOfSpan(m[1]);
         if (!p) continue;
-        const bases = [root, docDir];
-        if (bases.some((b) => exists(join(b, p)))) continue;
+        // Only paths that stay inside the repository are looked up: nothing outside the root is probed.
+        const bases = [top, docDir].filter((b) => inside(resolve(b, p)));
+        if (bases.length === 0 || bases.some((b) => exists(join(b, p)))) continue;
         const anchored = bases.some((b) => anchoredIn(b, join(b, p)));
-        if (anchored) out.push(finding("drift", doc, i + 1, "missing-path", "this path does not exist; fix the reference or remove the claim"));
+        if (anchored) out.push(finding("drift", doc, at, "missing-path", "this path does not exist; fix the reference or remove the claim"));
       }
-    });
+    }
   }
   return out;
 }
@@ -62,9 +70,9 @@ function collect(files, read, scan) {
   for (const f of files) {
     const text = read(f);
     if (text === null) continue;
-    text.split("\n").forEach((line, i) => {
-      for (const name of scan(line)) if (!at.has(name)) at.set(name, { path: f, line: i + 1 });
-    });
+    for (const [line, n] of shortLines(text, DRIFT_MAX_LINE)) {
+      for (const name of scan(line)) if (!at.has(name)) at.set(name, { path: f, line: n });
+    }
   }
   return at;
 }
@@ -75,7 +83,7 @@ function collect(files, read, scan) {
  * declares), env-unused (an env file declares a name nothing reads or owns), env-doc-only (a doc names a variable
  * that exists nowhere else). `ignore` lists platform names (NODE_ENV, PATH...).
  */
-export function diffEnvNames(root, { codeFiles = [], envFiles = [], envDocs = [], manifests = [], ignore = DEFAULT_ENV_IGNORE, read = (f) => readText(root, f) } = {}) {
+export function diffEnvNames(root, { codeFiles = [], envFiles = [], envDocs = [], manifests = [], ignore = DEFAULT_ENV_IGNORE, maxBytes = DEFAULT_MAX_FILE_BYTES, read = (f) => readText(root, f, maxBytes) } = {}) {
   const code = collect(codeFiles, read, (l) => CODE_READS.flatMap((re) => [...l.matchAll(re)].map((m) => m[1])));
   const declared = collect(envFiles, read, (l) => { const m = /^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/.exec(l); return m ? [m[1]] : []; });
   const docs = collect(envDocs, read, (l) => [...l.matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`/g)].map((m) => m[1]));
@@ -93,17 +101,18 @@ export function diffEnvNames(root, { codeFiles = [], envFiles = [], envDocs = []
   return out;
 }
 
-const COUNT = /\b\d[\d,]*\s+(?:(?:unit|e2e|integration|end-to-end)\s+)?(?:tests?|specs?|suites?|test files|modules?|checks?)\s+(?:all\s+|now\s+)?(?:pass(?:ing|ed|es)?|green|ok)\b|\b\d+\s*\/\s*\d+\s+(?:tests?|checks?|specs?)\s+(?:pass(?:ing|ed)?|green)\b/i;
+// Every quantifier is bounded, so a line of "1,1,1,..." costs linear time.
+const COUNT = /\b\d[\d,]{0,15}\s{1,4}(?:(?:unit|e2e|integration|end-to-end)\s{1,4})?(?:tests?|specs?|suites?|test files|modules?|checks?)\s{1,4}(?:all\s{1,4}|now\s{1,4})?(?:pass(?:ing|ed|es)?|green|ok)\b|\b\d{1,9}\s{0,4}\/\s{0,4}\d{1,9}\s{1,4}(?:tests?|checks?|specs?)\s{1,4}(?:pass(?:ing|ed)?|green)\b/i;
 
 /** Lines in docs that type a pass count by hand ("143 tests passing"): such numbers drift; generate them instead. */
-export function findHandTypedCounts(root, docFiles, { read = (f) => readText(root, f) } = {}) {
+export function findHandTypedCounts(root, docFiles, { maxBytes = DEFAULT_MAX_FILE_BYTES, read = (f) => readText(root, f, maxBytes), maxLine = DRIFT_MAX_LINE } = {}) {
   const out = [];
   for (const doc of docFiles) {
     const text = read(doc);
     if (text === null) continue;
-    text.split("\n").forEach((line, i) => {
-      if (COUNT.test(line) && !/status\.(?:txt|json)/.test(line)) out.push(finding("drift", doc, i + 1, "hand-typed-count", "a typed pass count goes stale; point at .gate/status.txt, which the gate writes"));
-    });
+    for (const [line, at] of shortLines(text, maxLine)) {
+      if (COUNT.test(line) && !/status\.(?:txt|json)/.test(line)) out.push(finding("drift", doc, at, "hand-typed-count", "a typed pass count goes stale; point at .gate/status.txt, which the gate writes"));
+    }
   }
   return out;
 }

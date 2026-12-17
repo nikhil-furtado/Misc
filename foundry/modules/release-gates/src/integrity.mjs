@@ -1,17 +1,18 @@
 // The repository integrity check: tree (fresh-clone), scan (docs and artefacts), drift (paths, env names, counts).
-// Config is data (integrity.config.json); an allow entry needs a reason; a check that cannot run is reported as
-// unavailable, never as clean.
+// Config is data (integrity.config.json, supplied by the repository being checked, so it is not trusted): an allow
+// entry needs a kind and a reason, and can never cover secret findings wholesale; a check that cannot run is
+// reported as unavailable, never as clean.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checkDocPaths, DEFAULT_ENV_IGNORE, diffEnvNames, findHandTypedCounts } from "./drift.mjs";
-import { gitState, listFiles, matcher } from "./files.mjs";
+import { gitState, isInsideRel, listFiles, matcher, realInside } from "./files.mjs";
 import { byLocation, finding } from "./finding.mjs";
 import { hasExecutable } from "./proc.mjs";
 import { DEFAULT_ARTEFACT_OK, DEFAULT_ARTEFACTS, findArtefacts, scanDocs } from "./scan.mjs";
 import { UsageError } from "./steps.mjs";
-import { DEFAULT_IGNORED_OK, DEFAULT_SOURCE_DIRS, findLocalOnlyFiles, findShadowedSource } from "./tree.mjs";
+import { DEFAULT_IGNORED_OK, DEFAULT_SOURCE_DIRS, expandSourceDirs, findLocalOnlyFiles, findShadowedSource } from "./tree.mjs";
 
 export const REPORT_SCHEMA = "release-gates/integrity@1";
 export const CHECKS = ["tree", "scan", "drift"];
@@ -36,23 +37,45 @@ export const DEFAULTS = {
   allow: [],
 };
 const LIST_KEYS = ["sourceDirs", "ignoredOk", "docs", "docsExclude", "envFiles", "envDocs", "envIgnore", "code", "codeExclude", "artefacts", "artefactOk", "emailDomainsOk"];
+const PATH_KEYS = ["sourceDirs", "envFiles", "envDocs"];
+const ALLOW_KEYS = new Set(["path", "kind", "line", "reason"]);
+const KIND = /^[a-z][a-z0-9:._-]*\*?$/;
+const GLOB = /[*?{}[\]]/;
+const isSecretKind = (kind) => kind.startsWith("secret:");
+/** True when a kind pattern ending in "*" would also match secret kinds ("s*", "secret*", "secret:*"). */
+const wildcardCoversSecrets = (kind) => kind.endsWith("*") && (kind.startsWith("secret:") || "secret:".startsWith(kind.slice(0, -1)));
 
+/** Why allow entry `a` is refused, or null. A secret is allowed only by its exact kind, exact path and line. */
+function allowError(a, i) {
+  const at = `allow[${i}]`;
+  if (!a || typeof a !== "object" || Array.isArray(a)) return `${at} must be an object`;
+  const unknown = Object.keys(a).filter((k) => !ALLOW_KEYS.has(k));
+  if (unknown.length) return `${at} has unknown keys: ${unknown.join(", ")}`;
+  if (typeof a.path !== "string" || a.path === "" || typeof a.reason !== "string" || a.reason.trim().length < 8) return `${at} needs a path glob and a reason of at least 8 characters`;
+  if (typeof a.kind !== "string" || !KIND.test(a.kind)) return `${at} needs a kind (a finding kind such as "machine-path", or a prefix such as "pii:*"); an entry without one would silence every check`;
+  if (wildcardCoversSecrets(a.kind)) return `${at}.kind "${a.kind}" would cover secret findings; allow a secret only by its exact kind, path and line`;
+  if (a.line !== undefined && !(Number.isInteger(a.line) && a.line >= 0)) return `${at}.line must be a line number`;
+  if (isSecretKind(a.kind) && (GLOB.test(a.path) || !isInsideRel(a.path) || !Number.isInteger(a.line) || a.line < 1)) return `${at} allows a secret kind, so it needs the exact file path (no glob) and the line`;
+  return null;
+}
 /** Merge a config object over the defaults; unknown keys, bad types and allow entries without a reason are usage errors. */
 export function resolveConfig(raw = {}) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new UsageError("the integrity config must be a JSON object");
   const unknown = Object.keys(raw).filter((k) => k !== "$schema" && k !== "$comment" && !(k in DEFAULTS));
   if (unknown.length) throw new UsageError(`unknown integrity config keys: ${unknown.join(", ")}`);
   for (const k of LIST_KEYS) if (k in raw && !(Array.isArray(raw[k]) && raw[k].every((x) => typeof x === "string"))) throw new UsageError(`${k} must be a list of strings`);
+  for (const k of PATH_KEYS) for (const p of raw[k] ?? []) if (!isInsideRel(p)) throw new UsageError(`${k} entries must be relative paths inside the root, got "${p}"`);
+  if ((raw.sourceDirs ?? []).some((d) => d.includes("**"))) throw new UsageError("sourceDirs take one-level globs such as apps/*/src, not **");
   if ("maxFileBytes" in raw && !(Number.isInteger(raw.maxFileBytes) && raw.maxFileBytes > 0)) throw new UsageError("maxFileBytes must be a positive integer");
   if ("counts" in raw && typeof raw.counts !== "boolean") throw new UsageError("counts must be true or false");
   for (const [i, p] of (raw.secretPatterns ?? []).entries()) {
     if (!p || typeof p.id !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(p.id) || typeof p.regex !== "string") throw new UsageError(`secretPatterns[${i}] needs an id (lower-case) and a regex`);
     try { new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")); } catch { throw new UsageError(`secretPatterns[${i}].regex does not compile`); }
   }
+  if ("allow" in raw && !Array.isArray(raw.allow)) throw new UsageError("allow must be a list of entries");
   for (const [i, a] of (raw.allow ?? []).entries()) {
-    if (!a || typeof a.path !== "string" || typeof a.reason !== "string" || a.reason.trim().length < 8) throw new UsageError(`allow[${i}] needs a path glob and a reason of at least 8 characters`);
-    if (a.kind !== undefined && typeof a.kind !== "string") throw new UsageError(`allow[${i}].kind must be a string`);
-    if (a.line !== undefined && !(Number.isInteger(a.line) && a.line >= 0)) throw new UsageError(`allow[${i}].line must be a line number`);
+    const error = allowError(a, i);
+    if (error) throw new UsageError(error);
   }
   return { ...DEFAULTS, ...raw };
 }
@@ -64,17 +87,28 @@ export function loadIntegrityConfig(root, configPath) {
     if (configPath) throw new UsageError(`config file not found: ${configPath}`);
     return { config: resolveConfig({}), file: null };
   }
+  if (!configPath && realInside(root, "integrity.config.json") === null) throw new UsageError("integrity.config.json resolves outside the root");
   let raw;
   try { raw = JSON.parse(readFileSync(file, "utf8")); } catch { throw new UsageError(`${file} is not valid JSON`); }
   return { config: resolveConfig(raw), file };
 }
 
-/** An allow entry matches by path glob, optional kind (exact, or a prefix ending in "*") and optional line. */
+/**
+ * An allow entry matches by path glob, kind (exact, or a prefix ending in "*") and optional line. An entry without
+ * a kind matches nothing, and a secret finding is matched only by an entry naming its exact kind, path and line,
+ * whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in directly too).
+ */
 export function applyAllow(findings, allow) {
   const used = allow.map(() => false);
-  const rules = allow.map((a) => ({ path: matcher([a.path]), kind: a.kind ?? null, line: a.line ?? null }));
+  const rules = allow.map((a) => ({ glob: matcher([String(a?.path ?? "")]), path: a?.path, kind: typeof a?.kind === "string" ? a.kind : null, line: Number.isInteger(a?.line) ? a.line : null }));
+  const covers = (r, f) => {
+    if (r.kind === null) return false;
+    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;
+    const kindOk = r.kind.endsWith("*") ? f.kind.startsWith(r.kind.slice(0, -1)) : f.kind === r.kind;
+    return kindOk && r.glob(f.path) && (r.line === null || r.line === f.line);
+  };
   const kept = findings.filter((f) => {
-    const i = rules.findIndex((r) => r.path(f.path) && (r.kind === null || (r.kind.endsWith("*") ? f.kind.startsWith(r.kind.slice(0, -1)) : f.kind === r.kind)) && (r.line === null || r.line === f.line));
+    const i = rules.findIndex((r) => covers(r, f));
     if (i < 0) return true;
     used[i] = true;
     return false;
@@ -82,19 +116,30 @@ export function applyAllow(findings, allow) {
   return { kept, used };
 }
 
-/** Delegate to gitleaks when asked: its rule, file and line only (the report's Match and Secret fields are dropped). */
-export function runGitleaks(root) {
+/**
+ * Delegate to gitleaks when asked, over the tracked files only (`files`, copied into a private temporary directory,
+ * so a developer's untracked .env is not a finding): its rule, file and line only (Match and Secret are dropped).
+ */
+export function runGitleaks(root, files = listFiles(root, gitState(root).ok)) {
   if (!hasExecutable("gitleaks")) return { status: "unavailable", reason: "gitleaks is not installed", findings: [] };
   const dir = mkdtempSync(join(tmpdir(), "release-gates-"));
+  const tree = join(dir, "tree");
   const report = join(dir, "report.json");
   try {
-    const r = spawnSync("gitleaks", ["detect", "--source", root, "--no-git", "--no-banner", "--redact", "--exit-code", "0", "--report-format", "json", "--report-path", report], { stdio: "ignore" });
+    for (const f of files) {
+      const real = realInside(root, f);
+      if (real === null || !lstatSync(real).isFile()) continue;
+      mkdirSync(dirname(join(tree, f)), { recursive: true });
+      copyFileSync(real, join(tree, f));
+    }
+    mkdirSync(tree, { recursive: true });
+    const r = spawnSync("gitleaks", ["detect", "--source", tree, "--no-git", "--no-banner", "--redact", "--exit-code", "0", "--report-format", "json", "--report-path", report], { stdio: "ignore" });
     if (r.status !== 0 || !existsSync(report)) return { status: "unavailable", reason: `gitleaks exited ${r.status}`, findings: [] };
     const rows = JSON.parse(readFileSync(report, "utf8"));
     if (!Array.isArray(rows)) return { status: "unavailable", reason: "gitleaks report is not a list", findings: [] };
     const findings = rows.map((row) => {
       const file = String(row?.File ?? "");
-      const rel = isAbsolute(file) ? relative(root, file).split(sep).join("/") : file;
+      const rel = (isAbsolute(file) ? relative(tree, file) : relative(tree, resolve(tree, file))).split(sep).join("/");
       const rule = String(row?.RuleID ?? "unknown").toLowerCase().replace(/[^a-z0-9._-]/g, "");
       return finding("scan", rel, Number(row?.StartLine) || 0, `secret:gitleaks.${rule}`, "gitleaks found a secret shape; remove it, rotate it, and read it from the environment");
     });
@@ -124,16 +169,17 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     else {
       const opts = { sourceDirs: config.sourceDirs, ignoredOk: config.ignoredOk };
       findings.push(...findShadowedSource(root, opts), ...findLocalOnlyFiles(root, opts));
-      const scanned = files.filter((f) => config.sourceDirs.some((d) => f.startsWith(`${d}/`))).length;
+      const dirs = expandSourceDirs(root, config.sourceDirs);
+      const scanned = files.filter((f) => dirs.some((d) => f.startsWith(`${d}/`))).length;
       checks.tree = { status: "ran", scanned, ...(scanned ? {} : { note: `no tracked file under ${config.sourceDirs.join(", ")}` }) };
     }
   }
   if (only.includes("scan")) {
-    findings.push(...scanDocs(root, docs, { extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk }));
+    findings.push(...scanDocs(root, docs, { maxBytes: config.maxFileBytes, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk }));
     findings.push(...findArtefacts(root, files, config));
     checks.scan = { status: "ran", scanned: docs.length };
     if (gitleaks) {
-      const g = runGitleaks(root);
+      const g = runGitleaks(root, files);
       findings.push(...g.findings);
       checks.gitleaks = g.status === "ran" ? { status: "ran", scanned: files.length } : { status: "unavailable", reason: g.reason, scanned: 0 };
     }
@@ -142,11 +188,12 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     const isCode = matcher(config.code);
     const notCode = matcher(config.codeExclude);
     const envFiles = config.envFiles.filter((f) => existsSync(join(root, f)));
-    findings.push(...checkDocPaths(root, docs));
+    const maxBytes = config.maxFileBytes;
+    findings.push(...checkDocPaths(root, docs, { maxBytes }));
     if (envFiles.length) {
-      findings.push(...diffEnvNames(root, { codeFiles: files.filter((f) => isCode(f) && !notCode(f)), envFiles, envDocs: config.envDocs.filter((f) => existsSync(join(root, f))), manifests: files.filter((f) => /(?:^|\/)module\.json$/.test(f)), ignore: config.envIgnore }));
+      findings.push(...diffEnvNames(root, { maxBytes, codeFiles: files.filter((f) => isCode(f) && !notCode(f)), envFiles, envDocs: config.envDocs.filter((f) => existsSync(join(root, f))), manifests: files.filter((f) => /(?:^|\/)module\.json$/.test(f)), ignore: config.envIgnore }));
     }
-    if (config.counts) findings.push(...findHandTypedCounts(root, docs));
+    if (config.counts) findings.push(...findHandTypedCounts(root, docs, { maxBytes }));
     checks.drift = { status: "ran", scanned: docs.length, ...(envFiles.length ? {} : { note: `env names not compared: none of ${config.envFiles.join(", ")} exists` }) };
   }
   const seen = new Set();
@@ -155,7 +202,7 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
   findings = kept;
   if (configFile && only.length === CHECKS.length) {
     const rel = relative(root, configFile).split(sep).join("/");
-    config.allow.forEach((a, i) => { if (!used[i]) findings.push(finding("config", rel, 0, "unused-allow", `allow[${i}] (${a.path}) suppresses nothing; delete it so exceptions only shrink`)); });
+    config.allow.forEach((a, i) => { if (!used[i]) findings.push(finding("config", rel, 0, "unused-allow", `allow[${i}] (${a.path}, ${a.kind}) suppresses nothing; delete it so exceptions only shrink`)); });
   }
   findings.sort(byLocation);
   const ran = Object.values(checks).every((c) => c.status === "ran");

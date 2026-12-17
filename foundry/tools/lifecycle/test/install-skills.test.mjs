@@ -15,7 +15,24 @@ function withSkill() {
   mkdirSync(s.user);
   return s;
 }
-const run = (s, args) => foundry(s, ["install-skills", ...args], { cwd: s.root, env: { HOME: s.user } });
+/**
+ * Run with the process's working directory and HOME inside the scratch area too: the CLI runs in this process, so a
+ * relative path (a mutated HOME check, say) would otherwise resolve against the repository's working directory.
+ */
+async function inScratch(s, fn) {
+  const cwd = process.cwd();
+  const home = process.env.HOME;
+  process.chdir(s.root);
+  process.env.HOME = s.user ?? s.root;
+  try {
+    return await fn();
+  } finally {
+    process.chdir(cwd);
+    if (home === undefined) delete process.env.HOME;
+    else process.env.HOME = home;
+  }
+}
+const run = (s, args, env = { HOME: s.user }) => inScratch(s, () => foundry(s, ["install-skills", ...args], { cwd: s.root, env }));
 
 test("[INV-foundry-cli-lifecycle-21] install-skills --print shows exactly what --user would write and writes nothing; no flag refuses", async () => {
   const s = withSkill();
@@ -58,13 +75,13 @@ test("install-skills refuses to write through a symbolic link and reports a miss
   assert.match(r.stderr, /symbolic link/);
   assert.deepEqual(snapshot(elsewhere), []);
   const bare = scratch();
-  const missing = await foundry(bare, ["install-skills", "--print"], { cwd: bare.root });
+  const missing = await inScratch(bare, () => foundry(bare, ["install-skills", "--print"], { cwd: bare.root }));
   assert.equal(missing.code, 4, missing.out);
   assert.match(missing.stderr, /FND-E090[^\n]*tools\/entry\/skill\/SKILL\.md is not in this Foundry checkout/);
   const both = await run(s, ["--print", "--user"]);
   assert.equal(both.code, 2);
-  const relative = await foundry(s, ["install-skills", "--user"], { cwd: s.root, env: { HOME: "user" } });
+  const relative = await run(s, ["--user"], { HOME: "user" });
   assert.equal(relative.code, 4, relative.out);
   assert.match(relative.stderr, /HOME is not an absolute path/);
-  assert.equal(snapshot(join(s.root, "user")).some((l) => l.includes("SKILL.md")), false);
+  assert.equal(snapshot(s.root, { skip: ["kit"] }).some((l) => l.includes("SKILL.md")), false, "nothing was written relative to the working directory");
 });

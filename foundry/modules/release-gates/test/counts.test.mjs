@@ -49,3 +49,11 @@ test("stripAnsi removes colour and OSC sequences and leaves text", () => {
   assert.equal(stripAnsi("\u001b[31mred\u001b[0m"), "red");
   assert.equal(stripAnsi("\u001b]8;;link\u0007label\u001b]8;;\u0007"), "label");
 });
+
+test("counts come from the runner's LAST summary: a test's own '# pass 999' output and an earlier suite do not win", () => {
+  const tap = "TAP version 13\n# Subtest: prints\n# pass 999\n# fail 0\nok 1 - prints\n1..1\n# tests 3\n# suites 0\n# pass 1\n# fail 2\n";
+  assert.deepEqual(parseTestCounts(tap), c(1, 2, 0, 3, "node:test"));
+  const twoSuites = "Tests:       10 passed, 10 total\nTime: 1 s\nTests:       2 failed, 5 passed, 7 total\n";
+  assert.deepEqual(parseTestCounts(twoSuites), c(5, 2, 0, 7, "jest"));
+  assert.deepEqual(parseTestCounts("====\n1 passed in 0.1s\n====\n3 failed, 1 passed in 0.2s\n"), c(1, 3, 0, 4, "pytest"));
+});

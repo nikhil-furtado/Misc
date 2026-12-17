@@ -8,7 +8,7 @@ import { readLock, writeLock } from "../../apply/src/index.mjs";
 import { removeInside } from "../../apply/src/safe.mjs";
 import { OVERRIDES_FILE, failLines, gateApp, overridesEdited } from "./contrast.mjs";
 import { NO_TREE, STAGE_DIR, appContext, findRow, hashOf, readRel, textOf, withAppLock } from "./lib.mjs";
-import { hasMarkers } from "./merge.mjs";
+import { hasMarkers, markerLines } from "./merge.mjs";
 import { applyChanges, pendingIds, preflight, readPending, stagedFiles, stageRel, writeReport } from "./stage.mjs";
 import { planShared } from "./upgrade.mjs";
 
@@ -40,7 +40,11 @@ function accept(ctx, appDir, id) {
       else if (take !== "upstream") usage(`${c.rel} is a binary conflict and needs a decision: foundry accept ${id} --take upstream (the staged upstream copy) or --take app (the app's own)`);
       continue;
     }
-    if (text !== null && hasMarkers(text)) fail("FND-E030", { module: id, report: `${STAGE_DIR}/${id}/files/${c.rel}` });
+    if (text !== null && hasMarkers(text)) {
+      const marks = markerLines(text);
+      if (marks.every((m) => m.marker === "=======")) ctx.out.log(`note: the only marker lines left are a bare "=======" (line ${marks.map((m) => m.line).join(", ")}); if one is a Markdown setext underline, lengthen it to eight or more "=" and run accept again`);
+      fail("FND-E030", { module: id, report: `${STAGE_DIR}/${id}/files/${c.rel}:${marks[0]?.line ?? 1}` });
+    }
   }
   for (const rel of [...pending.writes, ...pending.removes]) {
     const b = readRel(appDir, rel);

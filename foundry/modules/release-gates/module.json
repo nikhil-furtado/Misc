@@ -13,72 +13,252 @@
   "install": "managed",
   "status": "draft",
   "requires": [],
-  "provides": ["process.release-gates"],
-  "exports": { ".": "src/index.mjs" },
+  "provides": [
+    "process.release-gates"
+  ],
+  "exports": {
+    ".": "src/index.mjs"
+  },
   "scripts": {
     "gate": "node bin/gate.mjs",
     "integrity": "node bin/integrity.mjs"
   },
-  "size_budget": { "src_lines": 1500 },
+  "size_budget": {
+    "src_lines": 1500
+  },
   "lessons": [
-    { "id": "INV-release-gates-1", "class": "defect", "severity": "correctness",
+    {
+      "id": "INV-release-gates-1",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "The gate never stops at the first failure: every selected step runs and is reported, and a failure is retried once unless the step says retry 0.",
-      "test": "test/gate.test.mjs::[INV-release-gates-1] a failing step does not stop the gate: every later step runs and is reported" },
-    { "id": "INV-release-gates-2", "class": "defect", "severity": "security",
+      "test": "test/gate.test.mjs::[INV-release-gates-1] a failing step does not stop the gate: every later step runs and is reported"
+    },
+    {
+      "id": "INV-release-gates-2",
+      "class": "defect",
+      "severity": "security",
       "rule": "A step that cannot run (missing command, missing prerequisite, missing directory) is unavailable and blocks the release; it is never a pass.",
       "test": "test/gate.test.mjs::[INV-release-gates-2] a step that cannot run is unavailable and blocks the release, never a pass",
-      "probe": { "file": "src/gate.mjs", "find": "(result.status === \"fail\" || result.status === \"unavailable\")", "replace": "result.status === \"fail\"" } },
-    { "id": "INV-release-gates-3", "class": "defect", "severity": "correctness",
+      "probe": {
+        "file": "src/gate.mjs",
+        "find": "(result.status === \"fail\" || result.status === \"unavailable\")",
+        "replace": "result.status === \"fail\""
+      }
+    },
+    {
+      "id": "INV-release-gates-3",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "A step that passes only on the rerun is reported as PASS-ON-RERUN and listed as flaky, never as a clean pass.",
-      "test": "test/gate.test.mjs::[INV-release-gates-3] a step that fails and then passes is reported as flaky, never as a clean pass" },
-    { "id": "INV-release-gates-4", "class": "defect", "severity": "security",
+      "test": "test/gate.test.mjs::[INV-release-gates-3] a step that fails and then passes is reported as flaky, never as a clean pass"
+    },
+    {
+      "id": "INV-release-gates-4",
+      "class": "defect",
+      "severity": "security",
       "rule": "A narrowed run (--only, --shard, --last-failed) reads PARTIAL, never PASS; merging shard results turns a step no shard ran into unavailable.",
       "test": "test/gate.test.mjs::[INV-release-gates-4] a narrowed run reads PARTIAL, and a merge with a missing shard fails",
-      "probe": { "file": "src/gate.mjs", "find": "return r.status === \"not-run\" ? { ...r, status: \"unavailable\", reason: \"no shard ran this step\" } : r;", "replace": "return r;" } },
-    { "id": "INV-release-gates-5", "class": "defect", "severity": "security",
+      "probe": {
+        "file": "src/gate.mjs",
+        "find": "return r.status === \"not-run\" ? { ...r, status: \"unavailable\", reason: \"no shard ran this step\" } : r;",
+        "replace": "return r;"
+      }
+    },
+    {
+      "id": "INV-release-gates-5",
+      "class": "defect",
+      "severity": "security",
       "rule": "A secret-shaped string is reported by path, line and kind only; the matched value never appears in text or JSON output.",
       "test": "test/integrity.test.mjs::[INV-release-gates-5] a secret-shaped string in a markdown file is reported by path, line and kind; the value never appears in text or JSON output",
-      "probe": { "file": "src/scan.mjs", "find": "\"secret-shaped value; remove it, rotate it, and read it from the environment\"", "replace": "`secret-shaped value ${m[0]}`" } },
-    { "id": "INV-release-gates-6", "class": "defect", "severity": "correctness",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "    if (hit) kinds.push(`secret:${rule.id}`);",
+        "replace": "    if (hit) kinds.push(`secret:${rule.id}:${hit[0]}`);"
+      }
+    },
+    {
+      "id": "INV-release-gates-6",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "A backticked repository path in a committed doc that does not exist is a finding with path and line, so documents cannot claim files that are not there.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-6] a backticked path in a doc that does not exist is a finding; existing paths, globs, URLs and prose are not" },
-    { "id": "INV-release-gates-7", "class": "defect", "severity": "correctness",
+      "test": "test/integrity.test.mjs::[INV-release-gates-6] a backticked path in a doc that does not exist is a finding; existing paths, globs, URLs and prose are not"
+    },
+    {
+      "id": "INV-release-gates-7",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "A machine-local absolute path (a home or user directory) in a committed doc or progress log is a finding.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-7] a machine-local absolute path in a committed doc or progress log is a finding" },
-    { "id": "INV-release-gates-8", "class": "defect", "severity": "correctness",
+      "test": "test/integrity.test.mjs::[INV-release-gates-7] a machine-local absolute path in a committed doc or progress log is a finding"
+    },
+    {
+      "id": "INV-release-gates-8",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "An ignore rule that matches a source path is found with git check-ignore --no-index, even when the file is tracked, and an ignored new file beside it is reported.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-8] an unanchored ignore rule that shadows a source directory is found even when its files are tracked" },
-    { "id": "INV-release-gates-9", "class": "defect", "severity": "correctness",
+      "test": "test/integrity.test.mjs::[INV-release-gates-8] an unanchored ignore rule that shadows a source directory is found even when its files are tracked"
+    },
+    {
+      "id": "INV-release-gates-9",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "A source file on disk that git does not track (and does not ignore) is reported, because a fresh clone would not have it.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-9] a source file that exists on disk but is not tracked is reported as local-only" },
-    { "id": "INV-release-gates-10", "class": "defect", "severity": "correctness",
+      "test": "test/integrity.test.mjs::[INV-release-gates-9] a source file that exists on disk but is not tracked is reported as local-only"
+    },
+    {
+      "id": "INV-release-gates-10",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "Committed artefacts (cache directories, diff dumps, env files, logs, oversized files) and personal-data shapes in docs are findings.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-10] committed artefacts (a cache directory, a diff dump, an env file) and personal data are findings" },
-    { "id": "INV-release-gates-11", "class": "defect", "severity": "correctness",
+      "test": "test/integrity.test.mjs::[INV-release-gates-10] committed artefacts (a cache directory, a diff dump, an env file) and personal data are findings"
+    },
+    {
+      "id": "INV-release-gates-11",
+      "class": "defect",
+      "severity": "correctness",
       "rule": "Env names read in code, declared in .env.example or module manifests, and named in README must agree; each disagreement is a finding.",
-      "test": "test/integrity.test.mjs::[INV-release-gates-11] env name drift between code, .env.example, manifests and README is reported" },
-    { "id": "INV-release-gates-12", "class": "defect", "severity": "security",
+      "test": "test/integrity.test.mjs::[INV-release-gates-11] env name drift between code, .env.example, manifests and README is reported"
+    },
+    {
+      "id": "INV-release-gates-12",
+      "class": "defect",
+      "severity": "security",
       "rule": "An integrity check that cannot run (no git, not a work tree, gitleaks asked for but absent) makes the report not ok and the CLI exit 4; it is never clean.",
       "test": "test/integrity.test.mjs::[INV-release-gates-12] a check that cannot run is not clean: outside a git work tree the tree check is unavailable and the CLI exits 4",
-      "probe": { "file": "src/integrity.mjs", "find": "const ran = Object.values(checks).every((c) => c.status === \"ran\");", "replace": "const ran = true;" } },
-    { "id": "INV-release-gates-13", "class": "defect", "severity": "security",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "const ran = Object.values(checks).every((c) => c.status === \"ran\");",
+        "replace": "const ran = true;"
+      }
+    },
+    {
+      "id": "INV-release-gates-13",
+      "class": "defect",
+      "severity": "security",
       "rule": "Findings delegated to gitleaks keep only rule, file and line; the report's Secret and Match fields never reach the output.",
       "test": "test/integrity.test.mjs::[INV-release-gates-13] --gitleaks delegates to gitleaks when installed and keeps only rule, file and line from its report",
-      "probe": { "file": "src/integrity.mjs", "find": "\"gitleaks found a secret shape; remove it, rotate it, and read it from the environment\"", "replace": "`gitleaks found ${row?.Match}`" } },
-    { "id": "INV-release-gates-14", "class": "design", "severity": "ux",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "\"gitleaks found a secret shape; remove it, rotate it, and read it from the environment\"",
+        "replace": "`gitleaks found ${row?.Match}`"
+      }
+    },
+    {
+      "id": "INV-release-gates-14",
+      "class": "design",
+      "severity": "ux",
       "rule": "Counts in docs are generated, not typed: step logs are parsed into status.json counts and hand-typed pass counts in docs are flagged.",
-      "mapped_to": "AGENT.md#gotchas" },
-    { "id": "INV-release-gates-15", "class": "design", "severity": "ux",
-      "rule": "Secret and personal-data heuristics have false positives; the allow list (path glob, kind, line, a reason) is the cheap workflow, and an unused entry is itself a finding.",
-      "mapped_to": "AGENT.md#gotchas" }
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-release-gates-15",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Secret and personal-data heuristics have false positives; the allow list (path glob, kind, line, a reason) is the cheap workflow, an entry needs a kind, and an unused entry is itself a finding.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-release-gates-16",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A blocking step that exits 0 while its runner's own summary reports failures is a failed attempt (first run and rerun alike), and shell-string steps run under bash -o pipefail when bash exists, so 'suite | tee out.txt' cannot turn a failing suite green.",
+      "test": "test/hardening.test.mjs::[INV-release-gates-16] a step that exits 0 while its runner reports failures is a failed attempt, on the first run and on the rerun; shell pipes keep the suite's exit code",
+      "probe": {
+        "file": "src/gate.mjs",
+        "find": "const attemptFailed = (r) => r.timedOut || r.code !== 0 || reportedFailures(r) > 0;",
+        "replace": "const attemptFailed = (r) => r.timedOut || r.code !== 0;"
+      }
+    },
+    {
+      "id": "INV-release-gates-17",
+      "class": "defect",
+      "severity": "security",
+      "rule": "gate merge validates every shard step record (own keys only, a known status by list membership, the status schema's types, no pass its own counts contradict); a garbled or forged record is a usage error, and a step some shard files do not list becomes unavailable, never PASS.",
+      "test": "test/hardening.test.mjs::[INV-release-gates-17] merge refuses garbled or forged step records (prototype-key statuses included), and a step some shard files do not list is not a pass",
+      "probe": {
+        "file": "src/gate.mjs",
+        "find": "  if (typeof r.status !== \"string\" || !STEP_STATUSES.includes(r.status)) return `step ${r.id} has an unknown status`;",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-release-gates-18",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every built-in doc and log pattern runs in linear time on hostile input (runs start only where they start and are taken possessively, other quantifiers are bounded), very long lines are read in windows, and no file over maxFileBytes is read.",
+      "test": "test/hardening.test.mjs::[INV-release-gates-18] scanning is linear on hostile lines: ascending sizes stay inside a linear budget and the first breach fails at once",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "const EMAIL = /(?<![A-Za-z0-9._%+-])(?=([A-Za-z0-9._%+-]{1,64}))\\1@(?=((?:[A-Za-z0-9-]{1,63}\\.){1,10}([A-Za-z]{2,24}))\\b)\\2/g;",
+        "replace": "const EMAIL = /\\b([A-Za-z0-9._%+-]+)@((?:[A-Za-z0-9-]+\\.)+([A-Za-z]{2,}))\\b/g;"
+      }
+    },
+    {
+      "id": "INV-release-gates-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "An allow entry needs a kind; a kind wildcard that would cover secret kinds ('*', 's*', 'secret:*') is refused, and an entry for a secret kind needs the exact file path and the line. The config comes from the repository being checked, so it cannot silence secrets wholesale.",
+      "test": "test/hardening.test.mjs::[INV-release-gates-19] allow entries need a kind; wildcards that cover secrets and secret entries without an exact path and line are usage errors",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "    if (error) throw new UsageError(error);",
+        "replace": "    void error;"
+      }
+    },
+    {
+      "id": "INV-release-gates-20",
+      "class": "defect",
+      "severity": "security",
+      "rule": "applyAllow suppresses a secret finding only for an entry naming its exact kind, path and line, and a kind-scoped entry never covers another kind on the same path.",
+      "test": "test/hardening.test.mjs::[INV-release-gates-20] a kind-scoped allow entry on the same path leaves secret and other-kind findings in place; forged entries passed directly cannot hide a secret",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;",
+        "replace": ""
+      }
+    }
   ],
-  "verify": { "fast": true },
-  "files": { "exclude": ["PROVENANCE.md", "smoke/foundry.integrity.json"], "scaffold": [] },
+  "verify": {
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "smoke/foundry.integrity.json"
+    ],
+    "scaffold": []
+  },
   "discover": {
-    "capabilities": ["process.release-gates"],
-    "keywords": ["release gate", "verify all", "ci", "local ci", "flaky test", "rerun", "shard", "status.txt", "fresh clone", "gitignore", "untracked files", "secret scan", "docs drift", "env drift", "gitleaks"],
+    "capabilities": [
+      "process.release-gates"
+    ],
+    "keywords": [
+      "release gate",
+      "verify all",
+      "ci",
+      "local ci",
+      "flaky test",
+      "rerun",
+      "shard",
+      "status.txt",
+      "fresh clone",
+      "gitignore",
+      "untracked files",
+      "secret scan",
+      "docs drift",
+      "env drift",
+      "gitleaks"
+    ],
     "when_to_use": "Before a release or merge, when CI is absent or untrusted: one local command runs every check, reports pass, fail, flaky and unavailable, and checks that a fresh clone and the docs match the code.",
-    "not_for": ["deploy preflight against a running service (foundry doctor --prod)", "per-module conformance inside Foundry (foundry verify)", "a full repository secret and brand scan (guard-scanners)", "history rewriting or secret rotation"],
-    "suggests": ["agent-docs-kit", "ops-deploy-kit"]
+    "not_for": [
+      "deploy preflight against a running service (foundry doctor --prod)",
+      "per-module conformance inside Foundry (foundry verify)",
+      "a full repository secret and brand scan (guard-scanners)",
+      "history rewriting or secret rotation"
+    ],
+    "suggests": [
+      "agent-docs-kit",
+      "ops-deploy-kit"
+    ]
   }
 }

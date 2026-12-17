@@ -65,10 +65,11 @@ export function appStatus(home, registry, appDir, lock) {
   };
 }
 
-/** What to do about one open advisory: regenerate a malformed file, hand-port a detached module's fix, else upgrade. */
+/** What to do about one open advisory: regenerate a malformed file; for a detached module undo the detach (an owned one ports the fix by hand first); else upgrade. */
 export function advisoryRemedy(m, a) {
   if (a.malformed) return "the Foundry checkout's advisories file is unreadable: rerun foundry index there (until then it counts as open)";
-  if (m.detached) return `${m.id} is detached, so upgrade will not take the fix: port it by hand (foundry outdated shows the release), then foundry detach ${m.id} --undo and foundry upgrade ${m.id} --security-only to record the fixed version`;
+  if (m.detached && m.install === "managed") return `${m.id} is detached, so upgrade will not take the fix: foundry detach ${m.id} --undo, then foundry upgrade ${m.id} --security-only (a managed upgrade writes the release's fixed files; do not port the fix by hand, or revert such a port first, since upgrade refuses an edited managed file)`;
+  if (m.detached) return `${m.id} is detached, so upgrade will not take the fix: port it by hand (foundry outdated shows the release), then foundry detach ${m.id} --undo and foundry upgrade ${m.id} --security-only to record the fixed version (the owned merge keeps your port)`;
   return `foundry upgrade ${m.id} --security-only`;
 }
 
