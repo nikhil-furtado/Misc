@@ -36,7 +36,7 @@ async function startRedis(): Promise<Running> {
   const server: ChildProcess = spawn(SERVER ?? "redis-server", ["--port", "0", "--unixsocket", socket, "--unixsocketperm", "700", "--save", "", "--appendonly", "no", "--dir", dir], { stdio: "ignore" });
   const exited = new Promise<void>((r) => server.once("exit", () => r()));
   const { Redis } = await import("ioredis");
-  await waitFor(async () => existsSync(socket), 5000);
+  await waitFor(() => Promise.resolve(existsSync(socket)), 5000);
   const client = new Redis({ path: socket, enableOfflineQueue: false, maxRetriesPerRequest: 0, retryStrategy: () => null, lazyConnect: true }) as unknown as Client;
   await client.connect();
   await waitFor(async () => (await client.ping()) === "PONG", 5000);
@@ -79,7 +79,7 @@ describe.skipIf(skip !== undefined)(`redis cache${skip ? ` (skipped: ${skip})` :
   it("expires by TTL in Redis and shares entries between two cache instances", async () => {
     const one = defineCache<{ n: number }>({ name: "shared", ttlMs: 150, driver: driver() });
     const two = defineCache<{ n: number }>({ name: "shared", ttlMs: 150, driver: driver() });
-    expect(await one.getOrLoad("k", async () => ({ n: 1 }))).toEqual({ n: 1 });
+    expect(await one.getOrLoad("k", () => Promise.resolve({ n: 1 }))).toEqual({ n: 1 });
     expect(await two.get("k")).toEqual({ n: 1 });
     await new Promise((r) => setTimeout(r, 400));
     expect(await two.get("k")).toBeUndefined();
@@ -88,10 +88,10 @@ describe.skipIf(skip !== undefined)(`redis cache${skip ? ` (skipped: ${skip})` :
   it("[INV-core-ids-utils-7] Redis down: getOrLoad returns the loader's result and get is a miss", async () => {
     const own = await startRedis(); // its own server, so stopping it cannot disturb the other tests in any order
     const cache = defineCache<string>({ name: "outage", ttlMs: 60_000, driver: redisCacheDriver(own.client), driverTimeoutMs: 500 });
-    expect(await cache.getOrLoad("k", async () => "before")).toBe("before");
+    expect(await cache.getOrLoad("k", () => Promise.resolve("before"))).toBe("before");
     expect(await cache.get("k")).toBe("before");
     await own.crash();
-    expect(await cache.getOrLoad("k", async () => "during outage")).toBe("during outage");
+    expect(await cache.getOrLoad("k", () => Promise.resolve("during outage"))).toBe("during outage");
     expect(await cache.get("k")).toBeUndefined();
     expect(cache.stats()["fail-open"]).toBeGreaterThanOrEqual(2);
   });

@@ -39,7 +39,11 @@ export class StubAdapter<I, O> {
     this.queued.push(err(error, retryable));
   }
 
-  async call(input: I, idempotencyKey?: string): Promise<Result<O>> {
+  call(input: I, idempotencyKey?: string): Promise<Result<O>> {
+    return Promise.resolve(this.answer(input, idempotencyKey));
+  }
+
+  private answer(input: I, idempotencyKey: string | undefined): Result<O> {
     this.calls.push({ input, key: idempotencyKey });
     if (this.down) return err("stub adapter is down", true);
     const queued = this.queued.shift();
@@ -61,10 +65,10 @@ export class StubAdapter<I, O> {
 export class RecordingSink<T> {
   down = false;
   readonly sent: T[] = [];
-  async send(item: T): Promise<Result<void>> {
-    if (this.down) return err("recording sink is down", true);
+  send(item: T): Promise<Result<void>> {
+    if (this.down) return Promise.resolve(err("recording sink is down", true));
     this.sent.push(item);
-    return ok(undefined);
+    return Promise.resolve(ok(undefined));
   }
   clear(): void {
     this.sent.length = 0;

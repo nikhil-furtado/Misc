@@ -121,15 +121,46 @@ describe("QR to SVG", () => {
     expect(qrToSvg(code, { margin: 0 })).toContain('viewBox="0 0 21 21"');
   });
 
-  it("[INV-core-ids-utils-13] qrToSvg refuses colour, size and margin values that could break out of an attribute", () => {
+  it("[INV-core-ids-utils-13] [INV-core-ids-utils-19] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title", () => {
     const code = encodeQr("HELLO WORLD");
+    const breakout = '1" onload="alert(1)';
     for (const fg of ['red" onload="alert(1)', "#000000'/><script>", "url(javascript:x)", "rgb(0,0,0)"]) {
       expect(() => qrToSvg(code, { fg })).toThrow(RangeError);
       expect(() => qrToSvg(code, { bg: fg })).toThrow(RangeError);
     }
-    expect(() => qrToSvg(code, { size: 0 })).toThrow(RangeError);
-    expect(() => qrToSvg(code, { size: 1.5 })).toThrow(RangeError);
-    expect(() => qrToSvg(code, { margin: -1 })).toThrow(RangeError);
+    const asNumber = (v: unknown): number => v as number;
+    for (const margin of [-1, 1.5, 65, Number.NaN, Number.POSITIVE_INFINITY, asNumber(breakout), asNumber("2")]) {
+      expect(() => qrToSvg(code, { size: 100, margin }), String(margin)).toThrow(RangeError);
+    }
+    for (const size of [0, 1.5, 8193, Number.NaN, Number.POSITIVE_INFINITY, asNumber(breakout), asNumber("100")]) {
+      expect(() => qrToSvg(code, { size }), String(size)).toThrow(RangeError);
+    }
+    expect(qrToSvg(code, { size: 8192, margin: 64 })).toContain('width="8192"');
+    expect(qrToSvg(code, { size: 1, margin: 0 })).toContain('viewBox="0 0 21 21"');
+    // A symbol that did not come from encodeQr (JSON, a cache, built by hand) is checked before rendering.
+    const forged: unknown[] = [
+      { ...code, size: breakout },
+      { ...code, size: 22 },
+      { ...code, version: 41, size: 181 },
+      { ...code, modules: code.modules.slice(1) },
+      { ...code, modules: code.modules.map((row, y) => (y === 3 ? [...row.slice(1), breakout] : row)) },
+      { ...code, modules: code.modules.map((row, y) => (y === 3 ? row.slice(1) : row)) },
+    ];
+    for (const bad of forged) expect(() => qrToSvg(bad as typeof code, { size: 100 })).toThrow(RangeError);
+    const titled = qrToSvg(code, { title: '<script>alert("x")</script> & co' });
+    expect(titled).toContain("<title>&lt;script&gt;alert(\"x\")&lt;/script&gt; &amp; co</title>");
+    expect(titled).not.toContain("<script>");
+    expect(() => qrToSvg(code, { title: 5 as unknown as string })).toThrow(RangeError);
     expect(qrToSvg(code, { fg: "#123", bg: "white" })).toMatch(/fill="#123"/);
+  });
+
+  it("refuses oversized or malformed text before building the symbol", () => {
+    const started = performance.now();
+    expect(() => encodeQr("7".repeat(2_000_000))).toThrow(QrCapacityError);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(() => encodeQr("7".repeat(7090), { ecc: "L" })).toThrow(QrCapacityError);
+    expect(encodeQr("7".repeat(7089), { ecc: "L" }).version).toBe(40);
+    for (const text of ["a\uD800", "\uDC00", "x\uDBFF\uDFFF\uDC00"]) expect(() => encodeQr(text)).toThrow(RangeError);
+    expect(encodeQr("pair \uD83D\uDE00").mode).toBe("byte"); // a whole surrogate pair is fine
   });
 });

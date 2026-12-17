@@ -1,6 +1,6 @@
 // Read-through cache: a CacheDriver port (memory LRU with TTL, or any Redis client), keys namespaced by cache name,
-// data version and tenant, single-flight loads, and fail-open everywhere: a broken or slow cache tier is a miss,
-// never an outage.
+// tenant and data version, single-flight loads, and fail-open everywhere: a broken or slow cache tier, or a key that
+// cannot be built, is a miss, never an outage.
 import { systemClock, type Clock } from "./ports";
 
 /** The cache port. Values are JSON-serialisable. A driver may throw; the cache treats that as a miss. */
@@ -19,15 +19,15 @@ export function memoryCacheDriver(options: { max?: number; clock?: Clock } = {})
   if (!Number.isInteger(max) || max < 1) throw new RangeError("max must be a positive integer");
   const store = new Map<string, { value: string; expiresAt: number }>();
   return {
-    async get(key) {
+    get(key) {
       const hit = store.get(key);
-      if (!hit) return undefined;
+      if (!hit) return Promise.resolve(undefined);
       store.delete(key);
-      if (hit.expiresAt <= clock.now().getTime()) return undefined;
+      if (hit.expiresAt <= clock.now().getTime()) return Promise.resolve(undefined);
       store.set(key, hit); // most recently used goes to the back
-      return hit.value;
+      return Promise.resolve(hit.value);
     },
-    async set(key, value, ttlMs) {
+    set(key, value, ttlMs) {
       store.delete(key);
       while (store.size >= max) {
         const oldest = store.keys().next();
@@ -35,12 +35,15 @@ export function memoryCacheDriver(options: { max?: number; clock?: Clock } = {})
         store.delete(oldest.value);
       }
       store.set(key, { value, expiresAt: clock.now().getTime() + ttlMs });
+      return Promise.resolve();
     },
-    async del(key) {
+    del(key) {
       store.delete(key);
+      return Promise.resolve();
     },
-    async delPrefix(prefix) {
+    delPrefix(prefix) {
       for (const key of [...store.keys()]) if (key.startsWith(prefix)) store.delete(key);
+      return Promise.resolve();
     },
   };
 }
@@ -53,7 +56,7 @@ export interface RedisLike {
   scan(cursor: string, match: "MATCH", pattern: string, count: "COUNT", n: number): Promise<[string, string[]]>;
 }
 
-/** A CacheDriver over a Redis client the app creates (with `enableOfflineQueue: false`, so an outage errors fast). */
+/** A CacheDriver over a Redis client the app creates (`enableOfflineQueue: false, maxRetriesPerRequest: 0`, so an outage errors fast). */
 export function redisCacheDriver(client: RedisLike): CacheDriver {
   const glob = (s: string): string => s.replace(/[*?[\]\\]/g, (c) => `\\${c}`);
   return {
@@ -106,24 +109,46 @@ export interface CacheOptions {
   /** A driver call slower than this is abandoned and counted as fail-open. Default 250 ms. */
   driverTimeoutMs?: number;
   /** Metrics hook: called with the event kind and the stage (never the key or the value). */
-  onEvent?: (kind: CacheEventKind, stage: "get" | "set" | "delete" | "version" | "load") => void;
+  onEvent?: (kind: CacheEventKind, stage: "get" | "set" | "delete" | "version" | "key" | "load") => void;
 }
 
+/** One namespace of a cache: the root cache's shared one, or one tenant's (forTenant). */
 export interface Cache<V> {
   get(key: string): Promise<V | undefined>;
   getOrLoad(key: string, loader: () => Promise<V>): Promise<V>;
+  /** Drops the key's current-version entry; a load already running for it is not cached afterwards. */
   invalidate(key: string): Promise<void>;
-  /** Drops every entry of this cache (all versions and tenants). */
+  /** Drops every entry of this namespace only (all versions): a tenant view never touches another tenant. */
   clear(): Promise<void>;
-  /** The same cache with keys namespaced by tenant: two tenants never read each other's entry. */
-  forTenant(tenantId: string): Cache<V>;
   stats(): Record<CacheEventKind, number>;
+}
+
+/** What defineCache returns: the shared namespace plus the tenant views and an all-tenant clear. */
+export interface RootCache<V> extends Cache<V> {
+  /** The same cache with keys namespaced by tenant: a tenant view never reads or clears another tenant's entry. */
+  forTenant(tenantId: string): Cache<V>;
+  /** Drops every entry of this cache: every tenant and version. Only the root cache has it. */
+  clearAll(): Promise<void>;
 }
 
 const PART = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** defineCache({ name, ttlMs, version: () => countRows() }) -> { get, getOrLoad, invalidate, clear, forTenant }. */
-export function defineCache<V>(options: CacheOptions): Cache<V> {
+/**
+ * A key segment that cannot throw and stays injective: encodeURIComponent (never emits ":" or "%u"), or, for text
+ * with a lone surrogate (where encodeURIComponent throws), "%u" and every UTF-16 code unit as four hex digits.
+ */
+function keyPart(text: string): string {
+  try {
+    return encodeURIComponent(text);
+  } catch {
+    let out = "%u";
+    for (let i = 0; i < text.length; i++) out += text.charCodeAt(i).toString(16).padStart(4, "0");
+    return out;
+  }
+}
+
+/** defineCache({ name, ttlMs, version: () => countRows() }) -> { get, getOrLoad, invalidate, clear, forTenant, clearAll }. */
+export function defineCache<V>(options: CacheOptions): RootCache<V> {
   if (!PART.test(options.name)) throw new RangeError("cache name must be 1-64 letters, digits, dot, dash or underscore");
   if (!(options.ttlMs > 0)) throw new RangeError("ttlMs must be positive");
   const clock = options.clock ?? systemClock;
@@ -156,19 +181,38 @@ export function defineCache<V>(options: CacheOptions): Cache<V> {
       if (timer !== undefined) clearTimeout(timer);
     }
   };
-  const NO_VERSION = Symbol("no-version");
-  const versionPart = async (): Promise<string | typeof NO_VERSION> => {
+  /** No usable key (the version is unknown or a key could not be built): serve fresh data and cache nothing. */
+  const NO_KEY = Symbol("no-key");
+  const versionPart = async (): Promise<string | typeof NO_KEY> => {
     const read = options.version;
     if (!read) return "-";
-    const v = await guarded<string | number | typeof NO_VERSION>("version", NO_VERSION, read);
-    return v === NO_VERSION ? NO_VERSION : encodeURIComponent(String(v));
+    const v = await guarded<string | number | typeof NO_KEY>("version", NO_KEY, read);
+    if (v === NO_KEY) return NO_KEY;
+    try {
+      return keyPart(String(v));
+    } catch {
+      note("fail-open", "version");
+      return NO_KEY;
+    }
   };
+  // Bumped by every invalidate and clear: a load that started before one is served but not cached, and a call
+  // after one never joins a load that started before it.
+  let epoch = 0;
 
+  const root = `${options.name}:`;
+  // Layout name:tenant:version:key. The tenant ("_" or "t.<id>") and the encoded version hold no ":", so the key
+  // is unambiguous and a tenant's entries share the prefix name:t.<id>: that its clear() removes.
   const build = (tenant: string): Cache<V> => {
-    const base = `${options.name}:`;
-    const fullKey = async (key: string): Promise<string | typeof NO_VERSION> => {
+    const base = `${root}${tenant}:`;
+    const fullKey = async (key: string): Promise<string | typeof NO_KEY> => {
       const v = await versionPart();
-      return v === NO_VERSION ? NO_VERSION : `${base}${v}:${tenant}:${encodeURIComponent(key)}`;
+      if (v === NO_KEY) return NO_KEY;
+      try {
+        return `${base}${v}:${keyPart(String(key))}`;
+      } catch {
+        note("fail-open", "key");
+        return NO_KEY;
+      }
     };
     const read = async (k: string): Promise<V | undefined> => {
       const raw = await guarded<string | undefined>("get", undefined, () => driver.get(k));
@@ -183,14 +227,14 @@ export function defineCache<V>(options: CacheOptions): Cache<V> {
     const cache: Cache<V> = {
       async get(key) {
         const k = await fullKey(key);
-        const v = k === NO_VERSION ? undefined : await read(k);
+        const v = k === NO_KEY ? undefined : await read(k);
         note(v === undefined ? "miss" : "hit", "get");
         return v;
       },
       async getOrLoad(key, loader) {
         const k = await fullKey(key);
-        if (k === NO_VERSION) {
-          note("load", "load"); // the version is unknown: serve fresh data and cache nothing
+        if (k === NO_KEY) {
+          note("load", "load");
           return loader();
         }
         const hit = await read(k);
@@ -199,28 +243,39 @@ export function defineCache<V>(options: CacheOptions): Cache<V> {
           return hit;
         }
         note("miss", "get");
-        return flight(k, async () => {
+        const started = epoch;
+        return flight(`${started}#${k}`, async () => {
           note("load", "load");
           const value = await loader();
-          if (value !== undefined) await guarded("set", undefined, () => driver.set(k, JSON.stringify({ v: value }), options.ttlMs));
+          if (value !== undefined && epoch === started) {
+            await guarded("set", undefined, () => driver.set(k, JSON.stringify({ v: value }), options.ttlMs));
+          }
           return value;
         });
       },
       async invalidate(key) {
         // The current version's entry; entries under older versions are unreachable and age out by TTL.
+        epoch++;
         const k = await fullKey(key);
-        if (k !== NO_VERSION) await guarded("delete", undefined, () => driver.del(k));
+        if (k !== NO_KEY) await guarded("delete", undefined, () => driver.del(k));
       },
       async clear() {
+        epoch++;
         await guarded("delete", undefined, () => driver.delPrefix(base));
-      },
-      forTenant(tenantId) {
-        if (!PART.test(tenantId)) throw new RangeError("tenant id must be 1-64 letters, digits, dot, dash or underscore");
-        return build(`t.${tenantId}`);
       },
       stats: () => ({ ...counts }),
     };
     return cache;
   };
-  return build("_");
+  return {
+    ...build("_"),
+    forTenant(tenantId) {
+      if (typeof tenantId !== "string" || !PART.test(tenantId)) throw new RangeError("tenant id must be 1-64 letters, digits, dot, dash or underscore");
+      return build(`t.${tenantId}`);
+    },
+    async clearAll() {
+      epoch++;
+      await guarded("delete", undefined, () => driver.delPrefix(root));
+    },
+  };
 }

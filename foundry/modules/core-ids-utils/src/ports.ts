@@ -124,7 +124,7 @@ export function createAppContext<S extends object>(
   services: S,
   options: { clock?: Clock; overrides?: Partial<S> } = {},
 ): AppContext<S> {
-  const merged = Object.freeze({ ...services, ...options.overrides }) as Readonly<S>;
+  const merged: Readonly<S> = Object.freeze({ ...services, ...options.overrides });
   return {
     clock: options.clock ?? systemClock,
     services: merged,

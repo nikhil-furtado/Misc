@@ -120,6 +120,14 @@ describe("deterministic ids", () => {
     const digest = createHash("sha256").update("key\u0000s1:x", "utf8").digest();
     expect(deterministicId("key", "x").slice(4, 5)).toBe("0123456789ABCDEFGHJKMNPQRSTVWXYZ".charAt((digest[0] ?? 0) % 8));
     expect(() => deterministicId("key")).toThrow(RangeError);
+    // Text that UTF-8 cannot carry, and numbers that are not numbers, would collide or mean nothing: refused.
+    for (const bad of ["\uD800", "a\uDC00", "\uDBFF\uDBFF"]) {
+      expect(() => deterministicId("key", bad)).toThrow(RangeError);
+      expect(() => deterministicUuid("ns", bad)).toThrow(RangeError);
+    }
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) expect(() => deterministicId("key", bad)).toThrow(RangeError);
+    expect(deterministicId("key", "\uFFFD")).toMatch(/^key_/);
+    expect(deterministicId("key", "\uD83D\uDE00")).not.toBe(deterministicId("key", "\uFFFD\uFFFD"));
   });
 
   it("deterministicUuid is a well-formed version 8 uuid that differs per namespace", () => {

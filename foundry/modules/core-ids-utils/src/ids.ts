@@ -110,8 +110,16 @@ export function newPublicCode(length = 12): string {
 
 /** The bytes hashed for a deterministic id: every part framed with its type and length, so no two lists collide. */
 function framed(parts: readonly (string | number)[]): string {
-  return parts.map((p) => (typeof p === "number" ? `n${String(p).length}:${p}` : `s${p.length}:${p}`)).join("|");
+  return parts
+    .map((p) => {
+      if (typeof p === "number" && Number.isFinite(p)) return `n${String(p).length}:${p}`;
+      // UTF-8 turns every lone surrogate into U+FFFD, so two different texts would hash alike: refuse them.
+      if (typeof p !== "string" || LONE_SURROGATE.test(p)) throw new RangeError("a deterministic id part is well-formed text or a finite number");
+      return `s${p.length}:${p}`;
+    })
+    .join("|");
 }
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /**
  * The same id for the same parts on every run (seeds, imports, idempotent upserts). SHA-256 of the framed parts;

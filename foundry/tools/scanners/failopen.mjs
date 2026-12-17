@@ -17,14 +17,14 @@ const RE = Object.fromEntries(Object.entries(P.patterns).map(([k, v]) => [k, new
 // Anchored: an env read starts where no identifier character or dot precedes it, so a long word run costs one try.
 const ENV = String.raw`(?<![\w$.])(?:[A-Za-z_$][\w$]*\.)*env\b`;
 const NAME = String.raw`(?:\.get\(\s*["'\`]([A-Za-z_]\w*)["'\`]\s*\)|\.([A-Za-z_]\w*)|\[\s*["'\`]([A-Za-z_]\w*)["'\`]\s*\])`;
-const ENV_DEFAULT = new RegExp(`${ENV}${NAME}(?:\\s*!|\\s+as\\s+[\\w.<>]+)?\\s*(?:\\?\\?=?|\\|\\|=?)\\s*(["'\`])(\\4)?`, "g");
+const ENV_DEFAULT = new RegExp(`${ENV}${NAME}(?:\\s*!|\\s+as\\s+[\\w.<>]+)?\\)?(?:\\?\\.\\w+\\(\\s*\\))?\\s*(?:\\?\\?=?|\\|\\|=?)\\s*(["'\`])(\\4)?`, "g");
 const ENV_IDENT_DEFAULT = new RegExp(`${ENV}${NAME}\\s*(?:\\?\\?=?|\\|\\|=?)\\s*([A-Z][A-Z0-9_]{2,})\\b(?!\\s*[.(\\[])`, "g");
 const ENV_TERNARY = new RegExp(`${ENV}${NAME}\\s*\\?\\s*[^:?\\n{}]{1,80}?\\s*:\\s*(["'\`])(\\4)?`, "g");
 const ENV_DESTRUCT = /\{([^{}]{1,600})\}\s*=\s*(?:[A-Za-z_$][\w$]*\.)*env\b/g;
 const DESTRUCT_ENTRY = /^\s*([A-Za-z_$][\w$]*)\s*(?::\s*([A-Za-z_$][\w$]*))?\s*=\s*(["'`])(\3)?/;
 const PY_GET = /\b(?:os\.environ\.get|os\.getenv|environ\.get|getenv|environ\.setdefault)\(\s*["']([A-Za-z_]\w*)["']\s*,\s*(?:default\s*=\s*)?(["'])(\2)?/g;
 const PY_OR = /\b(?:os\.environ\.get|os\.getenv|environ\.get|getenv)\(\s*["']([A-Za-z_]\w*)["']\s*\)\s*or\s*(["'])(\2)?/g;
-const PY_FIELD = /^[ \t]*([a-z_]\w*)\s*:\s*(?:str|SecretStr|Optional\[str\])\s*=\s*(?:Field\(\s*(?:default\s*=\s*)?)?(["'])(\2)?/gm;
+const PY_FIELD = /^[ \t]*([A-Za-z_]\w*)\s*:\s*(?:str|SecretStr|Optional\[str\])\s*=\s*(?:Field\(\s*(?:default\s*=\s*)?)?(["'])(\2)?/gm;
 // A schema default on a secret key (zod: JWT_SECRET: z.string().default("dev")), and a default given in a second
 // statement to a variable read from the environment (let s = process.env.X; s ||= "dev" / if (!s) s = "dev").
 const ZOD_DEFAULT = /\b([A-Za-z_$][\w$]*)["'`]?\s*:\s*z\s*\.[^\n]{0,160}?\.default\(\s*(["'`])(\2)?/g;
@@ -34,6 +34,25 @@ const SHELL_FILE = /\.(?:sh|bash|zsh|ya?ml|env)$|^\.env|^Dockerfile|\.dockerfile
 const SHELL_DEFAULT = /\$\{([A-Za-z_]\w*):?[-=]([^}\n]{0,256})\}/g;
 // A Dockerfile ARG or ENV with a literal value bakes a default into the image (ARG X=v, ENV X=v, ENV X v); ${...} is a reference.
 const DOCKER_DEFAULT = /^[ \t]*(?:ARG|ENV)[ \t]+([A-Za-z_]\w*)(?:=|[ \t]+)(?!["']?\$)([^\s\\]{1,256})/gim;
+// In markup only <script> bodies (and an Astro --- fence) are code: template text is never blanked, so a /* there hides
+// nothing. A tag that would not change state (a "<script>" string inside a script) is code text, not a boundary.
+const MARKUP = new Set([".vue", ".svelte", ".astro"]);
+const MARKUP_CODE = /<script\b[^>]{0,500}>|<\/script\s*>|^---[ \t]*$/gim;
+function lexFile(raw, ext) {
+  if (!MARKUP.has(ext)) return lexCode(raw, ext === ".py" ? "py" : "js");
+  const [mask, out] = [new Uint8Array(raw.length), []];
+  let [code, from] = [false, 0];
+  const take = (to, lex) => {
+    const lexed = lex ? lexCode(raw.slice(from, to), "js") : { text: raw.slice(from, to).replace(/\r(?!\n)/g, "\n"), mask: [] };
+    out.push(lexed.text); mask.set(lexed.mask, from); from = to;
+  };
+  for (const m of raw.matchAll(MARKUP_CODE)) {
+    const open = m[0][0] !== "-" ? m[0][1] !== "/" : ext === ".astro" ? !code : code;
+    if (open !== code) { take(m.index, code); take(m.index + m[0].length, false); code = open; }
+  }
+  take(raw.length, code);
+  return { text: out.join(""), mask };
+}
 const nameTokens = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
 /** Does a variable or env name denote a secret: SECRET, PASSWORD, TOKEN, KEY, HASH and kin, never a public key or a commit hash. */
 export function isSecretName(name) {
@@ -96,7 +115,6 @@ function secretDefaults(text, kind) {
   }
   return hits;
 }
-
 function swallowed(text) {
   const hits = [];
   for (const m of matches(RE.swallowedEmpty, text)) {
@@ -138,7 +156,6 @@ function nodeEnvGuards(text) {
   }
   return hits;
 }
-
 function shellDefaults(raw, rel) {
   const text = raw.replace(/^[ \t]*#.*$/gm, "");
   const lines = new Set();
@@ -149,7 +166,6 @@ function shellDefaults(raw, rel) {
   }
   return [...lines].map((line) => makeFinding(DEF["failopen.secret-default"], rel, line));
 }
-
 export const failopenScanner = {
   id: "failopen",
   scan(file, _state, opts) {
@@ -157,7 +173,7 @@ export const failopenScanner = {
     if (file.text === null || info.isTest) return [];
     if (!info.isCode) return SHELL_FILE.test(info.base) ? shellDefaults(file.text, info.rel) : [];
     const kind = info.ext === ".py" ? "py" : "js";
-    const { text, mask } = lexCode(file.text, kind);
+    const { text, mask } = lexFile(file.text, info.ext);
     const out = new Map();
     const hit = (id, index) => { const line = lineOf(text, index); out.set(`${id}:${line}`, makeFinding(DEF[id], info.rel, line)); };
     for (const { index, empty } of secretDefaults(text, kind)) hit(`failopen.secret-${empty ? "empty-default" : "default"}`, index);

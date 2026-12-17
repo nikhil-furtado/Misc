@@ -51,7 +51,7 @@
       "id": "INV-core-ids-utils-1",
       "class": "defect",
       "severity": "correctness",
-      "rule": "deterministicId and deterministicUuid hash type- and length-framed parts with SHA-256; no hand-rolled hash, no plain join (a 64-bit hash for idempotency keys collided).",
+      "rule": "deterministicId and deterministicUuid hash type- and length-framed parts with SHA-256; no hand-rolled hash, no plain join (a 64-bit hash for idempotency keys collided). A part that is not well-formed text (a lone surrogate would hash as U+FFFD) or a finite number is refused with RangeError.",
       "test": "test/ids.test.ts::[INV-core-ids-utils-1] deterministic ids are SHA-256 of framed parts: shifted separators, types and 100k near-identical seeds never collide"
     },
     {
@@ -93,8 +93,8 @@
       "id": "INV-core-ids-utils-7",
       "class": "defect",
       "severity": "correctness",
-      "rule": "A cache tier that throws, hangs past driverTimeoutMs or returns unreadable data is a miss: getOrLoad serves the loader's value (also checked against a stopped real Redis).",
-      "test": "test/cache-redis.test.ts::[INV-core-ids-utils-7] Redis down: getOrLoad returns the loader's result and get is a miss"
+      "rule": "A cache tier that throws, hangs past driverTimeoutMs or returns unreadable data, and a key or version that cannot be encoded (a lone UTF-16 surrogate, a value whose text conversion throws), is a miss: getOrLoad serves the loader's value and nothing throws (also checked against a stopped real Redis).",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-7] a cache tier that throws, hangs or returns garbage is a miss: the loader's result is served"
     },
     {
       "id": "INV-core-ids-utils-8",
@@ -107,8 +107,8 @@
       "id": "INV-core-ids-utils-9",
       "class": "defect",
       "severity": "security",
-      "rule": "Every key carries its tenant (forTenant), so one tenant never reads or invalidates another tenant's entry.",
-      "test": "test/cache.test.ts::[INV-core-ids-utils-9] keys are namespaced by tenant: one tenant never reads another tenant's entry",
+      "rule": "Every key carries its tenant (forTenant), so one tenant never reads or invalidates another tenant's entry: a tenant view's clear() drops only that tenant's entries, and the all-tenant clearAll() exists on the root cache only.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-9] [INV-core-ids-utils-18] keys are namespaced by tenant: one tenant never reads or clears another tenant's entry, at any key boundary",
       "probe": {
         "file": "src/cache.ts",
         "find": "return build(`t.${tenantId}`);",
@@ -140,12 +140,36 @@
       "id": "INV-core-ids-utils-13",
       "class": "defect",
       "severity": "security",
-      "rule": "qrToSvg accepts only hex colours, currentColor, transparent or a colour keyword, integer size 1-8192 and margin 0-64, and escapes the title, so no option can break out of an SVG attribute.",
-      "test": "test/qr.test.ts::[INV-core-ids-utils-13] qrToSvg refuses colour, size and margin values that could break out of an attribute",
+      "rule": "qrToSvg accepts only hex colours, currentColor, transparent or a colour keyword, and escapes the title (text only), so no colour or title can break out of an SVG attribute or element.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title",
       "probe": {
         "file": "src/qr.ts",
         "find": "if (!COLOUR.test(fg) || !COLOUR.test(bg)) throw",
         "replace": "if (false) throw"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-18",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The stored key is name:tenant:version:key, where the tenant and the encoded version hold no ':' and the key is encoded last, so the layout is injective: tenants that are prefixes of each other ('a', 'ab'), keys holding ':' or '%3A', and look-alike keys never share an entry.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-9] [INV-core-ids-utils-18] keys are namespaced by tenant: one tenant never reads or clears another tenant's entry, at any key boundary",
+      "probe": {
+        "file": "src/cache.ts",
+        "find": "return `${base}${v}:${keyPart(String(key))}`;",
+        "replace": "return `${root}${v}:${tenant}${String(key)}`;"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "qrToSvg interpolates only numbers it has checked: size an integer 1-8192, margin an integer 0-64, and a symbol whose version is 1-40, size 17 + 4 x version and modules a size x size grid of booleans; a string, fraction or out-of-range value is a RangeError.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title",
+      "probe": {
+        "file": "src/qr.ts",
+        "find": "!Number.isInteger(margin) || ",
+        "replace": ""
       }
     },
     {
@@ -186,8 +210,7 @@
   },
   "files": {
     "exclude": [
-      "PROVENANCE.md",
-      "PINS-REQUEST.json"
+      "PROVENANCE.md"
     ],
     "scaffold": []
   },

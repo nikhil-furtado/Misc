@@ -29,7 +29,7 @@ type Handler<E> = (event: E) => Promise<void> | void;
 type EventOf<E, K extends keyof E & string> = BusEvent<K, E[K]>;
 
 export interface EventBus<E extends Record<string, unknown>> {
-  /** Validates, assigns seq, delivers to every subscriber and adapter, and resolves once they settle. Throws TypeError on an invalid payload. */
+  /** Validates, assigns seq, delivers a frozen copy to every subscriber and adapter, and resolves once they settle. Throws TypeError on an invalid payload. */
   publish<K extends keyof E & string>(name: K, payload: E[K]): Promise<EventOf<E, K>>;
   subscribe<K extends keyof E & string>(name: K | "*", fn: Handler<EventOf<E, K>>): () => void;
   /** Buffered events after `seq`, oldest first. `gap` is true when some were evicted: the reader must resync. */
@@ -48,6 +48,17 @@ export interface EventsOptions<S> {
   startSeq?: number;
   /** Told about a subscriber or adapter that threw; the publisher and the other subscribers never are. */
   onError?: (error: unknown, context: { event: BusEvent; target: string }) => void;
+  /** A subscriber or adapter still running after this many ms is reported to onError and publish stops waiting for it. Default: wait. */
+  deliveryTimeoutMs?: number;
+}
+
+/** Freezes a value and everything it holds, so one subscriber cannot change what the others and later readers see. */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) deepFreeze((value as Record<PropertyKey, unknown>)[key]);
+  }
+  return value;
 }
 
 /** defineEvents({ "order.paid": z.object({...}) }) -> a bus whose publish only accepts those names and payloads. */
@@ -65,6 +76,9 @@ export function defineEvents<S extends Record<string, SchemaLike<unknown>>>(
   const handlers = new Map<string, Set<Handler<BusEvent>>>();
   const adapters = new Set<BusAdapter>();
   let seq = options.startSeq ?? 0;
+  if (!Number.isSafeInteger(seq) || seq < 0) throw new RangeError("startSeq must be a whole number from 0");
+  const deadline = options.deliveryTimeoutMs;
+  if (deadline !== undefined && !(Number.isFinite(deadline) && deadline > 0)) throw new RangeError("deliveryTimeoutMs must be a positive number");
   let evictedThrough = seq; // everything at or below this seq is no longer buffered
 
   const report = (error: unknown, event: BusEvent, target: string): void => {
@@ -75,12 +89,22 @@ export function defineEvents<S extends Record<string, SchemaLike<unknown>>>(
     }
   };
   const isolate = (event: BusEvent, target: string, run: () => Promise<void> | void): Promise<void> => {
+    let done: Promise<void>;
     try {
-      return Promise.resolve(run()).catch((e: unknown) => report(e, event, target));
+      done = Promise.resolve(run()).catch((e: unknown) => report(e, event, target));
     } catch (e) {
       report(e, event, target);
       return Promise.resolve();
     }
+    if (deadline === undefined) return done;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        report(new Error(`${target} did not settle within ${deadline} ms`), event, target);
+        resolve();
+      }, deadline);
+    });
+    return Promise.race([done, late]).finally(() => clearTimeout(timer));
   };
 
   return {
@@ -92,7 +116,13 @@ export function defineEvents<S extends Record<string, SchemaLike<unknown>>>(
       if (!schema) throw new TypeError(`unknown event ${String(name)}`);
       const parsed = schema.safeParse(payload);
       if (!parsed.success) throw new TypeError(`invalid payload for event ${name}`, { cause: parsed.error });
-      const event = { seq: ++seq, name, payload: parsed.data, at: clock.now().toISOString(), transient: transient.has(name) } as EventOf<E, typeof name>;
+      let data: unknown;
+      try {
+        data = deepFreeze(structuredClone(parsed.data)); // the publisher's object stays its own and unfrozen
+      } catch (e) {
+        throw new TypeError(`payload for event ${name} is not plain data`, { cause: e });
+      }
+      const event = deepFreeze({ seq: ++seq, name, payload: data, at: clock.now().toISOString(), transient: transient.has(name) }) as EventOf<E, typeof name>;
       const general = event as BusEvent;
       if (!general.transient) {
         ring.push(general);
@@ -113,7 +143,9 @@ export function defineEvents<S extends Record<string, SchemaLike<unknown>>>(
       return () => void set.delete(h);
     },
     since(after) {
-      return { events: ring.filter((e) => e.seq > after) as BusEvent<keyof E & string>[], gap: after < evictedThrough };
+      // A malformed cursor (NaN from a bad Last-Event-ID) is never "up to date": the reader must resync.
+      if (!Number.isSafeInteger(after)) return { events: [...ring], gap: true };
+      return { events: ring.filter((e) => e.seq > after), gap: after < evictedThrough };
     },
     use(adapter) {
       adapters.add(adapter);

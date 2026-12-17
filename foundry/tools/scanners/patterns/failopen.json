@@ -120,7 +120,7 @@
   "fakeLoginPath": "[\\\"'`/](?:dev|dummy|demo|fake|backdoor|bypass)[-_/](?:login|signin|sign-in|auth)\\b",
   "nodeEnv": "\\bNODE_ENV\\b(?:[\"'`]\\s*\\])?\\s*(?:===?|!==?)\\s*[\"'`](?:production|development|test)[\"'`]|[\"'`](?:production|development|test)[\"'`]\\s*(?:===?|!==?)\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\bswitch\\s*\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\.includes\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])",
   "swallowedEmpty": "catch\\s*(?:\\([^)]{0,200}\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})",
-  "pyRandom": "\\brandom\\s*\\.\\s*(?:random|randint|randrange|choice|choices|getrandbits|sample)\\s*\\("
+  "pyRandom": "\\brandom\\s*\\.\\s*(?:random|randint|randrange|choice|choices|getrandbits|sample|uniform|shuffle)\\s*\\(|\\bfrom\\s+random\\s+import\\b"
  },
  "rules": [
   {

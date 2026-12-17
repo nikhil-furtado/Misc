@@ -128,14 +128,17 @@ test("[INV-guard-scanners-23] a copy-set scan never runs without names: no denyl
       assert.deepEqual([plain.code, /0 errors, 1 warnings/.test(plain.stdout)], [0, true], "a tree scan without names warns");
     } finally { drop(bare.root); }
   });
-  // A corrupt generated denylist is refused by every entry point, a tree scan through the API too: never read as "no names".
-  const broken = scratchUnit({ survey: true });
-  try {
-    writeFileSync(join(broken.unit, "denylist.json"), "{ not json");
-    const code = `import { scanBrand } from ${JSON.stringify(pathToFileURL(join(broken.unit, "brand.mjs")).href)}; try { scanBrand(process.argv[1]); console.log("scanned"); } catch (e) { console.log(e.name); }`;
-    assert.equal(spawnSync(process.execPath, ["--input-type=module", "-e", code, broken.unit], { encoding: "utf8" }).stdout.trim(), "ScannerError");
-    assert.equal(broken.run([broken.unit]).code, 2, "the CLI refuses the same file");
-  } finally { drop(broken.root); }
+  // A corrupt generated denylist is refused by every entry point, a tree scan through the API too: never read as "no names",
+  // with the survey reachable (merged with it) and without one (an app reads the file alone).
+  for (const survey of [true, false]) {
+    const broken = scratchUnit({ survey });
+    try {
+      writeFileSync(join(broken.unit, "denylist.json"), "{ not json");
+      const code = `import { scanBrand } from ${JSON.stringify(pathToFileURL(join(broken.unit, "brand.mjs")).href)}; try { scanBrand(process.argv[1]); console.log("scanned"); } catch (e) { console.log(e.name); }`;
+      assert.equal(spawnSync(process.execPath, ["--input-type=module", "-e", code, broken.unit], { encoding: "utf8" }).stdout.trim(), "ScannerError", `survey: ${survey}`);
+      assert.equal(broken.run([broken.unit]).code, 2, `the CLI refuses the same file (survey: ${survey})`);
+    } finally { drop(broken.root); }
+  }
   const name = surveyRepo();
   if (!name) return; // the half below needs the survey index
   const files = { "PROVENANCE.md": `Sources: ${name}.\n`, "src/index.ts": `// from ${name}\nexport const a = 1;\n` };

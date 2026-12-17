@@ -4,14 +4,15 @@
 // same-type quotes). Where a `/` may open a regex or divide (after `)`, `]`, `}`, `!`, `++`, `--`) and a regex reading
 // is plausible, both readings run side by side; a character is a comment or a string only when every live reading
 // says so, and past MAX_READINGS readings or MAX_DEPTH frames nothing more is blanked. A `/*` that never closes is
-// no comment, and one spanning lines must start its line. Linear: readings move forward once, look-aheads are memoised.
+// no comment, and one spanning lines must start its line. A line comment ends at any line terminator (a lone CR, and in
+// JS U+2028/U+2029 too). Linear: readings move forward once, look-aheads are memoised.
 export const COMMENT = 1;
 export const STR = 2;
 export const MAX_READINGS = 8;
 export const MAX_DEPTH = 64; // nesting deeper than this is not real code: stop blanking rather than compare deep stacks
 const [CODE, TPL, FSTR, FEXPR] = [0, 1, 2, 3]; // frame kinds (CODE doubles as the plain-code class)
 const [OP, VAL, AMB] = [0, 1, 2]; // a `/` here opens a regex, divides, or may do either
-const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|void|in|of|yield|await|delete|throw|new|else|do)\s*$/;
+const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|void|in|of|yield|await|delete|throw|new|else|do|default|extends)\s*$/;
 const isWord = (c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36 || c >= 128;
 /** End (index after the closing slash) of a JS regex literal from each slash, or -1: one right-to-left pass. */
 function regexEnds(text) {
@@ -29,12 +30,12 @@ function regexEnds(text) {
   }
   return out;
 }
-function context(text) { // look-ahead shared by every reading, memoised for increasing positions
+function context(text, kind) { // look-ahead shared by every reading, memoised for increasing positions
   const n = text.length;
   let ends = null;
-  const nextOf = (needle) => { let from = -1; let to = -1; return (i) => { if (i < from || i > to) { from = i; to = text.indexOf(needle, i); if (to < 0) to = n; } return to; }; };
-  const nl = nextOf("\n");
-  const close = nextOf("*/");
+  const nextOf = (re) => { let from = -1; let to = -1; return (i) => { if (i < from || i > to) { from = i; re.lastIndex = i; to = re.exec(text)?.index ?? n; } return to; }; };
+  const nl = nextOf(kind === "py" ? /\n/g : /[\n\u2028\u2029]/g); // ECMAScript ends a line comment at U+2028/U+2029 too
+  const close = nextOf(/\*\//g);
   const cx = { text, n, lineHasCode: false, forks: [], nextNl: nl };
   cx.regexEnd = (i) => { ends ??= regexEnds(text); return ends[i + 1] < 0 ? -1 : ends[i + 1] + 1; };
   cx.blockEnd = (i) => { const e = close(i + 2); return e === n || (nl(i) < e && cx.lineHasCode) ? -1 : e + 2; };
@@ -132,10 +133,11 @@ function sameReading(a, b, p) {
   return a.fr.every((x, k) => { const y = b.fr[k]; return x.t === y.t && x.d === y.d && x.q === y.q && x.spec === y.spec && x.tpl === y.tpl; });
 }
 // Classify every character of source text (kind "js" or "py"): { text, mask } where text has comment characters
-// replaced by spaces (newlines kept, so line numbers stay exact) and mask[i] is COMMENT, STR or 0 where all agree.
-export function lexCode(text, kind, { maxReadings = MAX_READINGS } = {}) {
+// replaced by spaces (newlines kept and a lone CR made one, so line numbers stay exact) and mask[i] is COMMENT, STR or 0 where all agree.
+export function lexCode(raw, kind, { maxReadings = MAX_READINGS } = {}) {
+  const text = raw.replace(/\r(?!\n)/g, "\n"); // a lone CR ends a line (JS and Python): same length, so indices stay valid
   const mask = new Uint8Array(text.length);
-  const cx = context(text);
+  const cx = context(text, kind);
   const step = kind === "py" ? stepPy : stepJs;
   let readings = [{ fr: [{ t: CODE, d: 0, tpl: false }], prev: OP, last: -1, until: 0, cls: CODE }];
   for (let i = 0; i < text.length; i++) {

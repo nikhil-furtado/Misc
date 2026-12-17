@@ -245,6 +245,10 @@ export function encodeQr(text: string, options: QrOptions = {}): QrCode {
   if (options.mask !== undefined && !(Number.isInteger(options.mask) && options.mask >= 0 && options.mask <= 7)) {
     throw new RangeError(`a QR mask is 0 to 7; got ${options.mask}`);
   }
+  if (typeof text !== "string") throw new TypeError("encodeQr takes text");
+  // 7089 digits is the most any symbol holds: refuse longer text before building one array element per bit.
+  if (text.length > 7089) throw new QrCapacityError(text.length, ecc, maxVersion);
+  if (LONE_SURROGATE.test(text)) throw new RangeError("the text has a lone UTF-16 surrogate; it would not decode to the same string");
   const mode = modeFor(text);
   const segment = makeSegment(text, mode);
   let version = minVersion;
@@ -292,6 +296,7 @@ export interface QrSvgOptions {
   title?: string;
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const COLOUR = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|currentColor|transparent|[a-z]{3,20})$/;
 const xmlText = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -313,8 +318,18 @@ export function qrSvgPath(code: QrCode, margin = 4): string {
   return parts.join("");
 }
 
-/** A complete, standalone SVG document for a QR code. Every option is validated; nothing is interpolated raw. */
+/** Throws RangeError unless `code` is a well-formed symbol (it may not come from encodeQr: JSON, a cache, by hand). */
+function assertSymbol(code: QrCode): void {
+  const { version, size, modules } = code;
+  const ok =
+    Number.isInteger(version) && version >= 1 && version <= 40 && size === 17 + 4 * version && Array.isArray(modules) && modules.length === size &&
+    modules.every((row) => Array.isArray(row) && row.length === size && row.every((m) => typeof m === "boolean"));
+  if (!ok) throw new RangeError("not a QR symbol: version 1-40, size 17 + 4 x version, size x size booleans");
+}
+
+/** A complete, standalone SVG document for a QR code. The symbol and every option are validated; nothing is interpolated raw. */
 export function qrToSvg(code: QrCode, options: QrSvgOptions = {}): string {
+  assertSymbol(code);
   const margin = options.margin ?? 4;
   const fg = options.fg ?? "#000000";
   const bg = options.bg ?? "#ffffff";
@@ -323,6 +338,7 @@ export function qrToSvg(code: QrCode, options: QrSvgOptions = {}): string {
   const side = code.size + margin * 2;
   const px = options.size ?? side * 8;
   if (!Number.isInteger(px) || px < 1 || px > 8192) throw new RangeError("size must be an integer from 1 to 8192 pixels");
+  if (options.title !== undefined && typeof options.title !== "string") throw new RangeError("title must be text");
   const title = options.title === undefined ? "" : `<title>${xmlText(options.title)}</title>`;
   const fill = bg === "transparent" ? "" : `<rect width="${side}" height="${side}" fill="${bg}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img">${title}${fill}<path d="${qrSvgPath(code, margin)}" fill="${fg}"/></svg>`;

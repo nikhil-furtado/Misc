@@ -12,7 +12,13 @@ Any app that needs ids, swappable drivers for outside services, a cache, in-proc
 - Rendering the QR as a component: this module returns an SVG string; a UI module wraps it.
 
 ## Install
-`foundry add core-ids-utils`. Env name declared in `src/env.ts` (`envSpec`, data only): `AI_DRIVER` (optional, default `local`); the app's env layer reads it and passes it to `select`, this module reads no environment variable. No tables. Redis is optional: pass your own client.
+`foundry add core-ids-utils`. Env name declared in `src/env.ts` (`envSpec`, data only): `AI_DRIVER` (optional, default `local`); the app's env layer reads it and passes it to `select`, this module reads no environment variable. No tables. Redis is optional: pass your own client (see Gotchas for its options).
+
+<!-- foundry:generated:env -->
+| Variable | Required | Secret | Dev default | Purpose |
+| --- | --- | --- | --- | --- |
+| `AI_DRIVER` | no | no | `local` | Name of the AI driver the app selects; the app reads it and passes it to defineDriver(...).select(choice, settings). This module reads no environment variable. |
+<!-- /foundry:generated:env -->
 
 ## Wire
 ```ts
@@ -26,9 +32,9 @@ Ports: `defineDriver<P>(port, { default, drivers: { name: DriverSpec<P> { needs?
 
 Testing: `new TestClock(start?)` (`now`, `ms`, `advance`, `set`); `new StubAdapter<I, O>(respond)` (`down`, `failNext(error, retryable)`, `call(input, idempotencyKey?)`, `calls`); `new RecordingSink<T>()` (`send`, `sent`, `down`, `clear`).
 
-Cache: `defineCache<V>({ name, ttlMs, max?, version?, driver?, clock?, driverTimeoutMs = 250, onEvent? }) -> Cache<V> { get, getOrLoad, invalidate, clear, forTenant(id), stats }`; `memoryCacheDriver({ max?, clock? })`; `redisCacheDriver(client: RedisLike)` (an ioredis client fits); `singleFlight<V>()` -> `(key, fn)`; `type CacheDriver`.
+Cache: `defineCache<V>({ name, ttlMs, max?, version?, driver?, clock?, driverTimeoutMs = 250, onEvent? }) -> RootCache<V> { get, getOrLoad, invalidate, clear, stats, forTenant(id): Cache<V>, clearAll }`; `type Cache<V>` (one namespace: no `forTenant`, no `clearAll`); `memoryCacheDriver({ max?, clock? })`; `redisCacheDriver(client: RedisLike)` (an ioredis client fits); `singleFlight<V>()` -> `(key, fn)`; `type CacheDriver`.
 
-Events: `defineEvents(schemas, { transient?, ringSize = 300, clock?, startSeq?, onError? }) -> EventBus { publish, subscribe(name | "*", fn), since(seq) -> { events, gap }, use(adapter), lastSeq }`; `type SchemaLike<T>` (a zod schema fits), `BusEvent { seq, name, payload, at, transient }`, `BusAdapter { name, forward }`.
+Events: `defineEvents(schemas, { transient?, ringSize = 300, clock?, startSeq?, onError?, deliveryTimeoutMs? }) -> EventBus { publish, subscribe(name | "*", fn), since(seq) -> { events, gap }, use(adapter), lastSeq }`; `type SchemaLike<T>` (a zod schema fits), `BusEvent { seq, name, payload, at, transient }`, `BusAdapter { name, forward }`.
 
 QR: `encodeQr(text, { ecc = "M", minVersion?, maxVersion?, mask?, boostEcc? }) -> QrCode { version, ecc, mode, mask, size, modules }`; `qrToSvg(code, { size?, margin = 4, fg?, bg?, title? })`; `QrCapacityError` when the text does not fit; `type QrOptions`.
 
@@ -38,16 +44,19 @@ QR: `encodeQr(text, { ecc = "M", minVersion?, maxVersion?, mask?, boostEcc? }) -
 - Ports return `Result` with `retryable`; the queue decides on retries. Not configured is non-retryable, an outage is retryable.
 - Test outages with `StubAdapter.down` / `failNext` and `RecordingSink.down`; never assume the happy path.
 - A port that holds messages for later (outbox, held notifications) needs a scheduled runner; this module ships none, the jobs module owns it.
-- `deterministicId` frames each part with its type and length before SHA-256: `("a b", "c")` and `("a", "b c")` differ, and so do `1` and `"1"`. Never replace it with a hand-rolled hash or a joined string.
+- `deterministicId` frames each part with its type and length before SHA-256: `("a b", "c")` and `("a", "b c")` differ, and so do `1` and `"1"`. Never replace it with a hand-rolled hash or a joined string. Parts with a lone surrogate, `NaN` or `Infinity` are refused.
 - `newPublicCode` is random and carries no time; do not slice `Date.now()` for references.
-- The cache fails open: a driver that throws, hangs past `driverTimeoutMs` or returns garbage is a miss and the loader runs. It is never a dependency of the request.
+- The cache fails open: a driver that throws, hangs past `driverTimeoutMs` or returns garbage, or a key or version that cannot be encoded, is a miss and the loader runs. It is never a dependency of the request. Keys may hold any text, lone surrogates included.
+- Redis: create the client with `{ enableOfflineQueue: false, maxRetriesPerRequest: 0 }` so an outage errors at once and fails open; with ioredis defaults every call waits `driverTimeoutMs` while commands pile up in the offline queue.
 - For append-only data pass `version` (a cheap count or change stamp) instead of a short TTL; a failing version read loads fresh and caches nothing.
-- Use `forTenant(tenantId)` for any tenant data; the plain cache is one shared namespace. `invalidate` drops the current version's key; `clear` drops every version and tenant.
+- Use `forTenant(tenantId)` for any tenant data; the plain cache is one shared namespace. Hand tenant code the `Cache<V>` view only: its `clear` drops that tenant's entries, and it cannot reach another tenant. `clearAll` (root only) drops every tenant and version.
+- `invalidate` drops the current version's key and keeps any load already running from caching its value (any invalidate or clear in this process does; another process's load is not stopped, so prefer `version` for data that changes).
 - `since(seq)` with `gap: true` means events were evicted: resync the client from the source. Mark token deltas and progress ticks `transient`; they never reach the ring or adapters.
-- A subscriber or adapter that throws is reported to `onError` and never breaks `publish`.
+- A subscriber or adapter that throws is reported to `onError` and never breaks `publish`. `publish` waits for every one unless `deliveryTimeoutMs` is set; set it when a subscriber does I/O. Subscribers get a deep-frozen copy of the payload, so it must be plain data (no functions: TypeError).
+- A non-integer `since` cursor (a bad `Last-Event-ID` parsed with `Number`) answers `gap: true`: resync. `startSeq` must be a whole number.
 - The encoder is checked module-for-module against a reference encoder at every forced mask, not only by decoding; keep that check when changing it.
-- Keep QR payloads short (a signed token or id, not JSON) so the symbol stays at a low version and scans from a screen.
-- `qrToSvg` refuses colours other than hex, `currentColor`, `transparent` or a keyword, and non-integer size or margin; pass the title as text, it is escaped.
+- Keep QR payloads short (a signed token or id, not JSON) so the symbol stays at a low version and scans from a screen. Text over 7089 characters is refused before any work (`QrCapacityError`), text with a lone surrogate with RangeError.
+- `qrToSvg` refuses colours other than hex, `currentColor`, `transparent` or a keyword, non-integer or out-of-range size (1-8192) and margin (0-64), and a `QrCode` that is not a well-formed symbol (it may come from JSON or a cache); pass the title as text, it is escaped.
 
 ## Verify
 ```

@@ -30,7 +30,7 @@ describe("typed event bus", () => {
     bus.use({ name: "outbox", forward: (e) => void forwarded.push(e) });
     const bad = { orderId: "", amountMinor: 1.5 };
     await expect(bus.publish("order.paid", bad)).rejects.toThrow(TypeError);
-    await expect(bus.publish("order.paid", bad)).rejects.toMatchObject({ cause: expect.anything() });
+    await expect(bus.publish("order.paid", bad)).rejects.toMatchObject({ cause: expect.anything() as unknown });
     expect(got).toEqual([]);
     expect(forwarded).toEqual([]);
     expect(bus.since(0)).toEqual({ events: [], gap: false });
@@ -46,9 +46,7 @@ describe("typed event bus", () => {
     bus.subscribe("order.paid", () => {
       throw new Error("sync failure");
     });
-    bus.subscribe("order.paid", async () => {
-      throw new Error("async failure");
-    });
+    bus.subscribe("order.paid", () => Promise.reject(new Error("async failure")));
     bus.subscribe("order.paid", (e) => void got.push(e.seq));
     bus.use({ name: "broker", forward: () => Promise.reject(new Error("broker down")) });
     await expect(bus.publish("order.paid", { orderId: "o1", amountMinor: 1 })).resolves.toMatchObject({ seq: 1 });
@@ -89,6 +87,8 @@ describe("typed event bus", () => {
     expect(seqs(4)).toEqual([5]);
     expect(bus.since(5)).toEqual({ events: [], gap: false });
     expect(bus.since(99)).toEqual({ events: [], gap: false });
+    for (const bad of [Number.NaN, 2.5, Number.POSITIVE_INFINITY]) expect(bus.since(bad)).toMatchObject({ gap: true }); // never "up to date"
+    expect(seqs(Number.NaN)).toEqual([3, 4, 5]);
   });
 
   it("starts after a persisted seq, unsubscribes, detaches adapters and checks its options", async () => {
@@ -104,6 +104,8 @@ describe("typed event bus", () => {
     expect(got).toEqual([42, -42]);
     expect(bus.since(40).gap).toBe(true);
     expect(() => defineEvents(schemas, { ringSize: 0 })).toThrow(RangeError);
+    for (const startSeq of [Number.NaN, -1, 1.5]) expect(() => defineEvents(schemas, { startSeq })).toThrow(RangeError);
+    expect(() => defineEvents(schemas, { deliveryTimeoutMs: 0 })).toThrow(RangeError);
     expect(() => defineEvents(schemas, { transient: ["nope" as "run.progress"] })).toThrow(RangeError);
   });
 
@@ -112,6 +114,30 @@ describe("typed event bus", () => {
     expect((await bus.publish("trimmed", { name: "  a  " })).payload).toEqual({ name: "a" });
     const plain = defineEvents({ ping: { safeParse: (x: unknown) => (x === "pong" ? { success: true as const, data: "pong" as const } : { success: false as const, error: "no" }) } });
     expect((await plain.publish("ping", "pong")).payload).toBe("pong");
+  });
+
+  it("a subscriber cannot change what others and later readers see, and a hung one is cut off by deliveryTimeoutMs", async () => {
+    const errors: string[] = [];
+    const bus = defineEvents(schemas, { deliveryTimeoutMs: 30, onError: (_e, { target }) => void errors.push(target) });
+    const mine = { orderId: "o1", amountMinor: 5 };
+    bus.subscribe("order.paid", (e) => {
+      (e.payload as { amountMinor: number }).amountMinor = 999; // throws: the event is frozen
+    });
+    const seen: number[] = [];
+    bus.subscribe("order.paid", (e) => void seen.push(e.payload.amountMinor));
+    bus.subscribe("order.cancelled", () => new Promise<void>(() => undefined)); // never settles
+    await bus.publish("order.paid", mine);
+    expect(seen).toEqual([5]);
+    expect(bus.since(0).events[0]?.payload).toEqual({ orderId: "o1", amountMinor: 5 });
+    mine.amountMinor = 7; // the publisher's own object stays its own, unfrozen
+    expect(bus.since(0).events[0]?.payload).toEqual({ orderId: "o1", amountMinor: 5 });
+    const started = Date.now();
+    await bus.publish("order.cancelled", { orderId: "o1" });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(errors).toEqual(["subscriber 1 of order.paid", "subscriber 1 of order.cancelled"]);
+    const fns = defineEvents({ any: { safeParse: (x: unknown) => ({ success: true as const, data: x }) } });
+    await expect(fns.publish("any", { f: () => 1 })).rejects.toThrow(TypeError);
+    expect(fns.lastSeq).toBe(0);
   });
 
   it("types: publish of an unknown name fails, and the payload type is inferred from the schema", async () => {

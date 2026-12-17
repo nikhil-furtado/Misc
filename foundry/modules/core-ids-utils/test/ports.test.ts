@@ -18,7 +18,7 @@ describe("driver selection", () => {
     const handle = mail.select("smtp", { SMTP_HOST: "", SMTP_PASSWORD: undefined, SMTP_USER: secretish });
     let status: PortStatus | undefined;
     expect(() => (status = handle.status())).not.toThrow();
-    expect(status).toEqual({ port: "email", driver: "smtp", configured: false, missing: ["SMTP_HOST", "SMTP_PASSWORD"], detail: expect.stringContaining("SMTP_PASSWORD") });
+    expect(status).toEqual({ port: "email", driver: "smtp", configured: false, missing: ["SMTP_HOST", "SMTP_PASSWORD"], detail: expect.stringContaining("SMTP_PASSWORD") as string });
     const withValue = mail.select("smtp", { SMTP_HOST: "relay.internal", SMTP_PASSWORD: secretish });
     expect(withValue.status().configured).toBe(true);
     expect(JSON.stringify([status, withValue.status()])).not.toContain(secretish);
@@ -27,23 +27,23 @@ describe("driver selection", () => {
 
   it("[INV-core-ids-utils-5] an unconfigured port answers a non-retryable Result and a stub outage a retryable one; neither throws", async () => {
     const r = mail.select("smtp", {}).get();
-    expect(r).toEqual({ ok: false, error: expect.stringContaining("not configured"), retryable: false });
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("not configured") as string, retryable: false });
     const erp = new StubAdapter<{ n: number }, string>((input) => `ref-${input.n}`);
     erp.down = true;
-    await expect(erp.call({ n: 1 }, "k1")).resolves.toEqual({ ok: false, error: expect.any(String), retryable: true });
+    await expect(erp.call({ n: 1 }, "k1")).resolves.toEqual({ ok: false, error: expect.any(String) as string, retryable: true });
     erp.down = false;
     erp.failNext("rejected by provider", false);
     await expect(erp.call({ n: 1 }, "k1")).resolves.toEqual(err("rejected by provider", false));
     const boom = defineDriver<Mailer>("email", { default: "x", drivers: { x: { create: () => { throw new SyntaxError("bad host secret-value"); } } } });
     expect(() => boom.select(undefined).get()).not.toThrow();
-    expect(boom.select(undefined).status()).toMatchObject({ configured: false, detail: expect.stringContaining("SyntaxError") });
+    expect(boom.select(undefined).status()).toMatchObject({ configured: false, detail: expect.stringContaining("SyntaxError") as string });
     expect(boom.select(undefined).status().detail).not.toContain("secret-value");
   });
 
   it("[INV-core-ids-utils-6] an unknown driver name is reported as not configured, never replaced by the default", () => {
     const h = mail.select("smpt", { SMTP_HOST: "h", SMTP_PASSWORD: "p" });
     expect(h.driver).toBe("smpt");
-    expect(h.status()).toMatchObject({ configured: false, detail: expect.stringContaining("unknown driver") });
+    expect(h.status()).toMatchObject({ configured: false, detail: expect.stringContaining("unknown driver") as string });
     expect(h.get().ok).toBe(false);
     expect(mail.select("constructor").get().ok).toBe(false); // no prototype keys as drivers
   });

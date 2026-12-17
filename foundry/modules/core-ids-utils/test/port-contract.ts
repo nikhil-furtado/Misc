@@ -18,7 +18,7 @@ export function notifierContract(label: string, make: () => { port: NotifierPort
     it("an outage is a retryable Result, never a throw", async () => {
       const { port, setDown } = make();
       setDown(true);
-      await expect(port.send({ to: "someone", body: "hello" })).resolves.toEqual({ ok: false, error: expect.any(String), retryable: true });
+      await expect(port.send({ to: "someone", body: "hello" })).resolves.toEqual({ ok: false, error: expect.any(String) as string, retryable: true });
       setDown(false);
       expect((await port.send({ to: "someone", body: "again" })).ok).toBe(true);
     });

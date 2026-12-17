@@ -47,6 +47,13 @@ test("[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY
   // Python keyword defaults and a pydantic Field default on a secret field are defaults too.
   const py = [`A = os.environ.get("${tokenVar}", default="${lit}")`, "class S:", `    secret_key: str = Field(default="${lit}")`, `    api_token: SecretStr = Field("${lit}")`, `    mode: str = Field(default="${lit}")`].join("\n");
   assert.deepEqual((await scan({ "src/s.py": `${py}\n` })).map((f) => [f.rule, f.line]), [1, 3, 4].map((l) => ["failopen.secret-default", l]));
+  // A cast in parentheses, an optional call before the default, and an upper-case settings field are defaults too.
+  const shaped = { "src/v.ts": `const a = (process.env.${secretVar} as string) ?? "${lit}";
+const b = process.env.${tokenVar}?.trim() ?? "${lit}";
+`, "src/v.py": `class S:
+    ${"SECRET" + "_KEY"}: str = "${lit}"
+` };
+  assert.deepEqual((await scan(shaped)).map((f) => [f.rule, f.file, f.line]), [["src/v.py", 2], ["src/v.ts", 1], ["src/v.ts", 2]].map(([f, l]) => ["failopen.secret-default", f, l]));
   // A schema default on a secret key, and a default given in a second statement, are defaults too.
   const later = [`export const env = z.object({ ${secretVar}: z.string().min(1).default("${lit}"), PORT: z.string().default("3000") });`, `let s = process.env.${tokenVar};`, `s ||= "${lit}";`, `let k = process.env.${keyVar};`, `if (!k) k = "${lit}";`, "let p = process.env.PORT;", 'p ||= "3000";'];
   assert.deepEqual((await scan({ "src/z.ts": `${later.join("\n")}\n` })).map((f) => [f.rule, f.line]), [1, 2, 4].map((l) => ["failopen.secret-default", l]));
@@ -79,7 +86,7 @@ test("[INV-guard-scanners-6] Math.random in platform code is reported, comments 
   assert.deepEqual(rules(await scan({ "src/id.ts": code }, { layer: "tooling" })), ["failopen.math-random"]);
   // A reference that is called later, and Python's random module, are the same predictable source.
   assert.deepEqual(rules(await scan({ "src/r.ts": "const rnd = Math.random;\nexport const id = () => rnd();\n" })), ["failopen.math-random"]);
-  assert.deepEqual((await scan({ "src/c.py": "import random\ncode = random.randint(100000, 999999)\nnum = secrets.randbelow(10)\n" })).map((f) => [f.rule, f.line]), [["failopen.math-random", 2]]);
+  assert.deepEqual((await scan({ "src/c.py": "import random\ncode = random.randint(100000, 999999)\nnum = secrets.randbelow(10)\nx = random.uniform(0, 1)\nfrom random import randint\n" })).map((f) => [f.rule, f.line]), [2, 4, 5].map((l) => ["failopen.math-random", l]));
   // A trigger the comment lexer once misread does not hide a later call.
   const after = { "src/t.ts": 'export const u = `${secure ? `https://` : ""}`; export const id = Math.random();\n', "src/g.ts": "export const g = `${all ? `${dir}/*.ts` : dir}`;\nexport const id = Math.random();\n", "src/r.ts": "if (ok) /a\\/*b/.test(s);\nexport const id = Math.random(); /* c */\n", "src/f.py": 'x = f"{opts["#"]}"; code = random.randint(1, 9)\n' };
   assert.deepEqual((await scan(after)).map((f) => [f.file, f.line]), [["src/f.py", 1], ["src/g.ts", 2], ["src/r.ts", 2], ["src/t.ts", 1]]);
@@ -218,4 +225,28 @@ test("[INV-guard-scanners-31] the comment lexer never reads code as a comment: t
     ["failopen.secret-default", "src/agree.ts", 1], ["failopen.secret-default", "src/depth.ts", 1], ["failopen.secret-default", "src/keyword.ts", 1],
     ["failopen.secret-default", "src/m.vue", 7], ["failopen.secret-default", "src/unclosed.ts", 3],
   ]);
+  // The whole divide-or-regex trigger set, one input per trigger: `)`, `]`, `}`, `!`, `++`, `--` and a closed template.
+  // Read as an operator, the `/` after each opens a regex whose quote pairs into a "//" comment that hides the default.
+  const triggers = ["(a)", "a[0]", "{valueOf: () => 4}", "a!", "i++", "i--", "`8`"];
+  const set = Object.fromEntries(triggers.map((t, k) => [`src/t${k}.ts`, `let i = 1; const z = ${t} / 2 + '/' + '//' + b; export const s = ${secret};\n`]));
+  assert.deepEqual((await scan(set)).map((f) => [f.rule, f.file, f.line]), triggers.map((_, k) => ["failopen.secret-default", `src/t${k}.ts`, 1]));
+  // A regex after `default` or `extends` is a regex: its quote opens no string that pairs into a comment.
+  const keywords = { "src/d.ts": `export default /"/.test(t) ? "//" : t; export const s = ${secret};\n`, "src/e.ts": `class A extends /"/.constructor { m() { return "//"; } } export const s = ${secret};\n` };
+  assert.deepEqual((await scan(keywords)).map((f) => [f.file, f.line]), [["src/d.ts", 1], ["src/e.ts", 1]]);
+  // A line comment ends at every line terminator: a lone CR (JS and Python), and U+2028 and U+2029 in JS.
+  const crlf = await scan({
+    "src/cr.ts": `// header\rif (process.env.${NAMES.bypassFlag}) next();\rconst x = Math.random();\rexport const s = ${secret};\r`,
+    "src/cr.py": `# header\r${"SECRET" + "_KEY"} = os.environ.get("${NAMES.secretVar}", "insecure-dev")\r`,
+    "src/ls.ts": `// note\u2028export const s = ${secret};\n`, "src/ps.ts": `// note\u2029export const s = ${secret};\n`,
+  });
+  assert.deepEqual(crlf.map((f) => [f.rule, f.file, f.line]), [["failopen.secret-default", "src/cr.py", 2], ["failopen.bypass-flag", "src/cr.ts", 2], ["failopen.math-random", "src/cr.ts", 3], ["failopen.secret-default", "src/cr.ts", 4], ["failopen.secret-default", "src/ls.ts", 1], ["failopen.secret-default", "src/ps.ts", 1]]);
+  assert.equal(blank("a(); // b\u2028c(); // d\r\ne();"), "a();     \u2028c();      \ne();", "a comment ends before U+2028 and before the LF of a CRLF");
+  // In markup only <script> bodies and an Astro fence are code: a template `/*` never pairs with a later script `*/`.
+  const markup = await scan({
+    "src/two.vue": `<template>\n  <p>\n    /*.ts files are scanned\n  </p>\n</template>\n<script setup lang="ts">\nconst s = ${secret};\nconst h = "<script>"; const u = "//"; const v = ${secret};\n/* helper */\n// const t = ${secret};\n</script>\n`,
+    "src/page.astro": `---\nconst s = ${secret};\n// const t = ${secret};\n---\n/* a\r<p>{${secret}}</p>\r*/\r<script>/* c */ const u = ${secret};</script>\n`,
+    "src/after.svelte": `<script>\nlet a = 1;\n</script>\n/*.svelte files\n<p>{${secret}}</p>\n<p>*/</p>\n`,
+    "src/rule.vue": `<template>\n---\n/* a\n<p>{{ ${secret} }}</p>\n*/\n</template>\n`,
+  });
+  assert.deepEqual(markup.map((f) => [f.file, f.line]), [["src/after.svelte", 5], ["src/page.astro", 2], ["src/page.astro", 6], ["src/page.astro", 8], ["src/rule.vue", 4], ["src/two.vue", 7], ["src/two.vue", 8]]);
 });

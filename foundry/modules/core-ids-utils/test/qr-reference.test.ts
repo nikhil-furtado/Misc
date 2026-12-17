@@ -94,7 +94,7 @@ describe.skipIf(!reference)(`QR against the pinned reference encoder${reference 
   });
 });
 
-describe.skipIf(!jsQR)(`QR decode round trip${jsQR ? "" : " (skipped: jsqr is not in pins.json yet; see PINS-REQUEST.json)"}`, () => {
+describe.skipIf(!jsQR)(`QR decode round trip${jsQR ? "" : " (skipped: jsqr is not installed; run foundry pins install)"}`, () => {
   it("200 random payloads decode back to their text with jsQR", () => {
     for (const { text, ecc } of CASES) {
       const code = encodeQr(text, { ecc });
