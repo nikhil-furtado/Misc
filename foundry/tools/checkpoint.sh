@@ -16,10 +16,9 @@ fi
 if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
 git commit -q -m "$msg
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_014oKsJPFfkgLmcbv9vV39F2" || exit 1
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" || exit 1
 for i in 1 2 3 4; do
-  git push -q -u origin claude/happy-hamilton-1wvjsq 2>&1 && { echo "pushed: $msg"; exit 0; }
+  git -c push.negotiate=true push -q -u origin claude/happy-hamilton-1wvjsq 2>&1 && { echo "pushed: $msg"; exit 0; }
   sleep $((i*3))
 done
 echo "push failed after retries"; exit 1
