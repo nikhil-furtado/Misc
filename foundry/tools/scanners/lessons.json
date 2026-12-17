@@ -41,23 +41,23 @@
    "id": "INV-guard-scanners-4",
    "class": "defect",
    "severity": "security",
-   "rule": "Only the root PROVENANCE.md is outside the copy set: the same names in src, docs or a nested provenance file fail, and a manifest that forgets to exclude it is itself a finding.",
+   "rule": "PROVENANCE.md is outside the copy set and may name sources: the same names in src or docs fail, only the exact excluded name is dropped, and a manifest whose files.exclude does not list PROVENANCE.md is itself a finding.",
    "test": "test/copyset.test.mjs::[INV-guard-scanners-4] PROVENANCE.md may name sources and is excluded; the same names in src fail; a manifest that forgets to exclude it fails",
    "probe": {
     "file": "copy-set.mjs",
-    "find": "const provenanceKept = Boolean(manifest) && !exclude.includes(\"PROVENANCE.md\");",
-    "replace": "const provenanceKept = false;"
+    "find": "if (manifest && !exclude.includes(\"PROVENANCE.md\"))",
+    "replace": "if (false)"
    }
   },
   {
    "id": "INV-guard-scanners-5",
    "class": "defect",
    "severity": "security",
-   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant.",
+   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant. Python keyword defaults and pydantic Field defaults count; a trailing qualifier (SALT_ROUNDS, TOKEN_URL), a data-structure key (CACHE_KEY), PWD, a publishable key and an ordinary word ending in a secret word (MONKEY) do not.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY or HASH name is reported",
    "probe": {
     "file": "failopen.mjs",
-    "find": "const hits = tokens.filter((t) => SECRET_TOKENS.has(t) || SECRET_SUFFIX.test(t));",
+    "find": "const hits = tokens.filter((t, i) => (SECRET_TOKENS.has(t) || (SECRET_SUFFIX.test(t) && !SUFFIX_WORDS.has(t))) && !(t === \"KEY\" && DATA_KEYS.has(tokens[i - 1])));",
     "replace": "const hits = [];"
    }
   },
@@ -65,11 +65,11 @@
    "id": "INV-guard-scanners-6",
    "class": "defect",
    "severity": "security",
-   "rule": "Math.random in platform code fails, because a predictable value must never become an identifier, a token or a code; comments, tests and UI layers are exempt.",
+   "rule": "Math.random in platform code fails, because a predictable value must never become an identifier, a token or a code; comments, tests and UI layers are exempt; a Math.random reference and Python's random module count the same.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not",
    "probe": {
     "file": "failopen.mjs",
-    "find": "matches(RE.mathRandom, text)",
+    "find": "matches(kind === \"py\" ? RE.pyRandom : RE.mathRandom, text)",
     "replace": "[]"
    }
   },
@@ -77,11 +77,11 @@
    "id": "INV-guard-scanners-7",
    "class": "defect",
    "severity": "security",
-   "rule": "A dev bypass flag, a fixed one-time code or a dummy login path fails everywhere except the one bootstrap module that owns dev bypasses behind assertNotProduction; the home is the module id or a modules/auth-bootstrap path, never any directory of that name.",
+   "rule": "A dev bypass flag, a fixed one-time code or a dummy login path fails everywhere except the one bootstrap module that owns dev bypasses behind assertNotProduction; the home is the module id or that module's own directory (modules/, src/foundry/ or .foundry/base/ followed by its id), never any other directory of that name.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is reported outside auth-bootstrap only",
    "probe": {
     "file": "failopen.mjs",
-    "find": "return opts.moduleId === home || `/${info.rel}`.includes(`/modules/${home}/`);",
+    "find": "return opts.moduleId === home || [\"modules\", \"src/foundry\", \".foundry/base\"].some((at) => `/${info.rel}`.includes(`/${at}/${home}/`));",
     "replace": "return true;"
    }
   },
@@ -89,7 +89,7 @@
    "id": "INV-guard-scanners-8",
    "class": "defect",
    "severity": "security",
-   "rule": "NODE_ENV alone is not a production guard: a check on it passes only next to APP_ENV or assertNotProduction, or next to a flag such as isProduction that the file defines from APP_ENV; the variable the comparison is assigned to never counts as context.",
+   "rule": "NODE_ENV alone is not a production guard: a check on it passes only next to APP_ENV or assertNotProduction, or next to a flag such as isProduction that the file defines from APP_ENV; the variable the comparison is assigned to never counts as context. Bracket, switch and includes spellings are comparisons, and a flag later reassigned from NODE_ENV is not context on that line.",
    "test": "test/failopen.test.mjs::[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and assertNotProduction are",
    "probe": {
     "file": "failopen.mjs",
@@ -264,32 +264,92 @@
    "id": "INV-guard-scanners-23",
    "class": "defect",
    "severity": "security",
-   "rule": "A copy-set scan never runs without names: with no denylist given it uses the generated file or builds one in memory from the survey index, and with neither brand.denylist-missing is an error; only an explicit opt-out (--no-denylist, denylist false) scans without names, and a tree scan without names reports a warning.",
+   "rule": "A copy-set scan never runs without names: with no denylist given it builds one from the survey index (merged with the generated file) or uses the generated file, and with neither brand.denylist-missing is an error whatever requireDenylist a caller passes, in the API and in `guard.mjs <dir> --copy-set` of a checkout with no survey; only an explicit opt-out (--no-denylist, denylist false) scans without names, and a tree scan without names reports a warning.",
    "test": "test/copyset.test.mjs::[INV-guard-scanners-23] a copy-set scan never runs without names: no denylist file means one built in memory, and none at all is an error",
    "probe": {
     "file": "copy-set.mjs",
-    "find": "requireDenylist: true, ...opts,",
-    "replace": "requireDenylist: false, ...opts,"
+    "find": "...opts, requireDenylist: true,",
+    "replace": "requireDenylist: true, ...opts,"
    }
   },
   {
    "id": "INV-guard-scanners-24",
    "class": "defect",
    "severity": "security",
-   "rule": "A copy-set scan enters every directory except .git, because add copies them: files under coverage, caches and installed dependency directories are scanned, build output and caches are hygiene.build-output and node_modules or .venv is copyset.dependency-dir; a tree scan counts the directories it skipped.",
-   "test": "test/copyset.test.mjs::[INV-guard-scanners-24] a copy set skips only .git: build output, caches and installed dependencies are read and reported",
+   "rule": "A copy-set scan skips exactly the entries add never copies (.git, node_modules and .verify at any depth, as tools/cli/src/fsx.mjs walk does): files under coverage, caches and .venv are scanned, build output and caches are hygiene.build-output, .venv is copyset.dependency-dir, and a node_modules directory is reported as copyset.dependency-dir without being read; a tree scan counts the directories it skipped.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-24] a copy set skips exactly what add skips: build output, caches and .venv are read and reported, node_modules is reported unread",
    "probe": {
     "file": "copy-set.mjs",
-    "find": "const { files, skipped } = walk(root, { skip: COPY_SET_SKIP });",
-    "replace": "const { files, skipped } = walk(root);"
+    "find": "const { files, skipped, skippedDirs } = walk(root, { skip: COPY_SET_SKIP });",
+    "replace": "const { files, skipped, skippedDirs } = walk(root);"
    }
   },
   {
    "id": "INV-guard-scanners-25",
    "class": "defect",
    "severity": "correctness",
-   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded and line numbers come from line starts computed once, so a 1 MB single-line file or a file of 60,000 hits scans in seconds, not hours.",
+   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded (a credential name is at most 64 characters on each side of its keyword), a rule context is two bounded searches rather than a wildcard run over the line, regex-literal ends are computed in one pass, NODE_ENV context is computed once per line and per file, and line numbers come from line starts computed once, so a 1 MB single-line file of 'token ', 'Bearer ', unclosed regex classes or NODE_ENV checks, or a file of 60,000 hits, scans in seconds.",
    "test": "test/output.test.mjs::[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits scan in bounded time"
+  },
+  {
+   "id": "INV-guard-scanners-26",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The copy set the scanner reads is exactly the set add copies (tools/cli/src/fsx.mjs copySet): PROVENANCE.md, PINS-REQUEST.json and each files.exclude entry are matched as an exact relative path or a basename, never as a glob; an exclude entry with a glob character or that is not a canonical relative path is copyset.manifest-invalid and hides nothing, so src/** cannot hide src.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-26] the copy set is exactly what add copies: exclusions match by path or basename, and a glob exclusion hides nothing and is a finding",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "const kept = files.filter((f) => !out.has(f.rel) && !out.has(base(f.rel)) &&",
+    "replace": "const kept = files.filter((f) => !out.has(f.rel) &&"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-27",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A denylist that names nothing counts as missing: an empty term list, or a generated list with no repository names, raises brand.denylist-missing (an error in a copy set or with --require-denylist), in the API and through the CLI with an empty generated file.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-27] a denylist that names nothing counts as missing: an empty list, or a generated one with no repository names, never passes a name",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "if (deny && !namesSomething(deny)) deny = null;",
+    "replace": "if (false) deny = null;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-28",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A generated denylist never pre-empts the survey: when the survey index is reachable the list is built from it at scan time and merged with the generated file, so an empty or stale file can add names but never drop one the survey holds.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-28] a stale or empty generated denylist never drops a name the survey holds: the survey build is merged in",
+   "probe": {
+    "file": "build-denylist.mjs",
+    "find": "return fresh ? mergeDenylists(fresh, loadDenylist(generated)) : generated;",
+    "replace": "return generated;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-29",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set path ships verbatim, so the denylist names and the hostname shape run over every copy-set file's relative path (directory and file names) and report it at line 0 with the same rule id, never echoing the matched text.",
+   "test": "test/brand.test.mjs::[INV-guard-scanners-29] a listed name or a real hostname used as a file or directory name in a copy set is a finding that never echoes it",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "if (opts.copySet) out.push(...pathFindings(file.info.rel, state, opts));",
+    "replace": "if (false) out.push(...pathFindings(file.info.rel, state, opts));"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-30",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A finding about the scan itself (scan.*, copyset.*, brand.denylist-missing, brand.denylist-committed, or any finding on the scan root '.') can never be allowed away: validateAllow refuses such entries and applyAllow never filters such findings, even through a wildcard.",
+   "test": "test/content-guard.test.mjs::[INV-guard-scanners-30] a finding about the scan itself can never be allowed away: meta rules are refused and never filtered",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "f.file === \".\" || isMetaRule(f.rule) || ",
+    "replace": ""
+   }
   }
  ]
 }

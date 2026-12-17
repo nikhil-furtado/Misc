@@ -37,7 +37,7 @@ node tools/scanners/guard.mjs --self-test              # every rule flags its fi
 From code, `import { ... } from "tools/scanners/index.mjs"` (every export; `opts` keys are all optional unless named):
 
 ```
-scanCopySet(dir, {denylist, requireDenylist=true, rules, packs, layer, kind, moduleId, allow}) -> {ok, findings, summary}
+scanCopySet(dir, {denylist, rules, packs, layer, kind, moduleId, allow}) -> {ok, findings, summary}   # names always required
 scanSecrets|scanPii|scanBrand|scanFailOpen(root, opts) -> {findings, stats}     # one scanner over a tree
 scanContent(root, {rules, packs}, opts) -> {findings, stats}                    # config rules and packs only
 runScanners(scanners, {root | files+skipped, allow, allowEmpty, denylist, requireDenylist, layer, kind, moduleId, devBypassHome}) -> {findings, stats}
@@ -52,7 +52,7 @@ writeDenylist(data, path?) -> void              # refuses a path git would commi
 ScannerError                                    # every thrown error; message is static, never file content
 ```
 
-`denylist` is a path, an object, `false` (deliberately none, an app without a survey) or omitted (generated file, else built in memory). A finding is `{rule, file, line, message, severity}`.
+`denylist` is a path, an object, `false` (deliberately none, an app without a survey) or omitted (built in memory from the survey index and merged with the generated file; without a survey, the file). A list with no terms counts as missing. A finding is `{rule, file, line, message, severity}`.
 
 ## Gotchas
 
@@ -60,8 +60,11 @@ ScannerError                                    # every thrown error; message is
 - A scanner must prove it finds what it guards: every rule carries a flag fixture and a clean fixture. A configured rule without both is refused before any scan, and `--self-test` runs them all.
 - Output never contains matched text, a denylist term or a pattern. Do not add an excerpt "to help": the report is the leak.
 - Fixtures that need a secret-shaped, personal or identifying string build it at test time from segments. Never commit one whole, not even a fake.
-- Only the root `PROVENANCE.md` is outside a copy set. Names in `src`, `docs`, a nested provenance file or a manifest that forgets to exclude it all fail.
-- An allow entry names one rule, one path and a reason of at least 8 characters, and never a catch-all or a top-level directory. Prefer fixing the file.
+- The copy set is exactly what `add` copies (`tools/cli/src/fsx.mjs` copySet): `.git`, `node_modules` and `.verify` are skipped; `PROVENANCE.md`, `PINS-REQUEST.json` and each `files.exclude` entry match as an exact path or a basename, never as a glob. A glob in `files.exclude` is `copyset.manifest-invalid` and hides nothing. If the CLI rule changes, change `copySet` here too (a test compares the two).
+- Names in `src`, `docs` or a manifest that does not list `PROVENANCE.md` fail. A name or real hostname used as a file or directory name in a copy set fails too, at line 0.
+- A copy-set scan always requires names: `requireDenylist: false` cannot turn that off, an empty or repo-less list counts as missing, and a stale `denylist.json` is merged with the survey build, never preferred to it. Only `--no-denylist` / `denylist: false` opts out.
+- An allow entry names one rule, one path and a reason of at least 8 characters, and never a catch-all or a top-level directory. Findings about the scan itself (`scan.*`, `copyset.*`, `brand.denylist-missing`, `brand.denylist-committed`, anything on `.`) can never be allowed. Prefer fixing the file.
+- Keep rules linear: a rule `context` may not hold an unbounded `.*` (use `contextOrder` pairs), and repetition inside a pattern is bounded.
 - Symbolic links are never followed (an error in a copy set). A scan of zero files, a file over the size cap or an unreadable file fails; use `--allow-empty` only for a deliberately empty tree.
 - Short names in the denylist match as whole tokens, two-letter names case-sensitively, ordinary-word names only next to `/`, `\` or `@`. Do not "fix" a miss by widening to substring.
 - Never commit `denylist.json`: it names what must not leak, so the writer refuses a path git would commit and a committed copy is a finding.

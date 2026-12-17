@@ -3,25 +3,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { UNIT, readJson } from "./helpers.mjs";
+import { UNIT, readJson, scratchUnit } from "./helpers.mjs";
 
 const all = readJson(join(UNIT, "lessons.json")).lessons;
 const probed = all.filter((l) => l.probe);
-const GENERATED = new Set(["denylist.json", "denylist.extra.txt"]);
-
-function scratch() {
-  const root = mkdtempSync(join(tmpdir(), "guard-probe-"));
-  const unit = join(root, "tools", "scanners");
-  mkdirSync(unit, { recursive: true });
-  cpSync(UNIT, unit, { recursive: true, filter: (src) => !GENERATED.has(src.split("/").pop()) });
-  // The survey index (read-only) is linked in, so the copy builds its denylist in memory like a checkout does.
-  const survey = join(UNIT, "..", "..", "docs", "portfolio");
-  if (existsSync(survey)) { mkdirSync(join(root, "docs"), { recursive: true }); symlinkSync(survey, join(root, "docs", "portfolio")); }
-  return { root, unit };
-}
+// The survey index and the CLI sources (read-only) are linked in, so the copy builds its denylist in memory and
+// compares its copy set with the CLI's, like a checkout does.
+const scratch = () => scratchUnit({ survey: true, cli: true });
 
 function runCited(unit, lesson) {
   const [file] = lesson.test.split("::");

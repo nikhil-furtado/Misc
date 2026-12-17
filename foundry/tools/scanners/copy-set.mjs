@@ -1,9 +1,10 @@
-// Copy-set scanner: scans exactly what `add` would copy into an app (everything except the root PROVENANCE.md and
-// the manifest's own exclusions), so provenance may name repositories and nothing else may. Adds the hygiene rules
-// of C13: a to-do marker with no issue id, console output in library code, committed build output.
+// Copy-set scanner: scans exactly what `add` copies into an app (the rule of tools/cli/src/fsx.mjs copySet: every file
+// but .git, node_modules and .verify, PROVENANCE.md, PINS-REQUEST.json and the manifest's exclusions, each matched as an
+// exact path or a basename), so provenance may name repositories and nothing else may. Adds the hygiene rules of C13:
+// a to-do marker with no issue id, console output in library code, committed build output.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { COPY_SET_SKIP, compileRules, coversWholeTree, globTest, loadPatterns, makeFinding, runScanners, scanLines, summarize, walk } from "./lib.mjs";
+import { COPY_SET_SKIP, compileRules, loadPatterns, makeFinding, runScanners, scanLines, summarize, walk } from "./lib.mjs";
 import { secretsScanner } from "./secrets.mjs";
 import { piiScanner } from "./pii.mjs";
 import { brandScanner } from "./brand.mjs";
@@ -19,10 +20,19 @@ const BUILD_ANYWHERE = new Set(P.buildDirsAnywhere);
 const BUILD_TOP = new Set(P.buildDirsTop);
 const DEPENDENCY = new Set(P.dependencyDirs);
 
-/** The files `add` copies: everything but .git, the root PROVENANCE.md (unless the manifest forgot to exclude it) and manifest exclusions. */
+/** Files add never copies, by exact path or basename (fsx.mjs copySet adds the manifest's files.exclude to these). */
+export const ALWAYS_EXCLUDED = Object.freeze(["PROVENANCE.md", "PINS-REQUEST.json"]);
+/**
+ * add matches an exclusion only as an exact relative path or a basename, never as a glob, so an entry with a glob
+ * character (or one that is not a canonical relative path) would hide nothing from add while a glob reading of it would
+ * hide files from this scan. Such an entry is copyset.manifest-invalid and excludes nothing here either.
+ */
+const unsafeExclude = (g) => typeof g !== "string" || g === "" || /[*?[\]{}!\\]/.test(g) || /^\/|\/$|\/\/|(?:^|\/)\.{1,2}(?:\/|$)/.test(g);
+
+/** The files `add` copies, exactly: the rule of tools/cli/src/fsx.mjs copySet, mirrored (test/copyset.test.mjs keeps the two equal). */
 export function copySet(dir) {
   const root = resolve(dir);
-  const { files, skipped } = walk(root, { skip: COPY_SET_SKIP });
+  const { files, skipped, skippedDirs } = walk(root, { skip: COPY_SET_SKIP });
   const problems = [];
   let manifest = null;
   const manifestFile = files.find((f) => f.rel === "module.json");
@@ -30,12 +40,15 @@ export function copySet(dir) {
     try { manifest = JSON.parse(readFileSync(manifestFile.abs, "utf8")); } catch { problems.push(makeFinding(DEF["copyset.manifest-invalid"], "module.json", 1)); }
   }
   const raw = manifest?.files?.exclude;
-  const exclude = Array.isArray(raw) ? raw.filter((g) => typeof g === "string") : [];
-  if (manifest && (!Array.isArray(raw) || raw.some((g) => typeof g !== "string") || exclude.some((g) => g !== "PROVENANCE.md" && coversWholeTree(g)))) problems.push(makeFinding(DEF["copyset.manifest-invalid"], "module.json", 1));
-  const provenanceKept = Boolean(manifest) && !exclude.includes("PROVENANCE.md");
-  if (provenanceKept) problems.push(makeFinding(DEF["copyset.provenance-not-excluded"], "module.json", 1));
-  const kept = files.filter((f) => !(f.rel === "PROVENANCE.md" && !provenanceKept) && !exclude.some((g) => g !== "PROVENANCE.md" && !coversWholeTree(g) && globTest(g, f.rel)));
-  return { root, files: kept, skipped, problems, manifest, moduleId: manifest?.id, layer: manifest?.layer, kind: manifest?.kind };
+  const exclude = Array.isArray(raw) ? raw.filter((g) => !unsafeExclude(g)) : [];
+  if (manifest && (!Array.isArray(raw) || raw.some(unsafeExclude))) problems.push(makeFinding(DEF["copyset.manifest-invalid"], "module.json", 1));
+  if (manifest && !exclude.includes("PROVENANCE.md")) problems.push(makeFinding(DEF["copyset.provenance-not-excluded"], "module.json", 1));
+  const out = new Set([...ALWAYS_EXCLUDED, ...exclude]);
+  const base = (rel) => rel.slice(rel.lastIndexOf("/") + 1);
+  const kept = files.filter((f) => !out.has(f.rel) && !out.has(base(f.rel)) && !COPY_SET_SKIP.has(base(f.rel)));
+  // add drops an installed dependency directory, so its files are not part of the set; its presence is still a finding.
+  for (const d of skippedDirs) if (base(d) === "node_modules") problems.push(makeFinding(DEF["copyset.dependency-dir"], d, 1));
+  return { root, files: kept, skipped, skippedDirs, problems, manifest, moduleId: manifest?.id, layer: manifest?.layer, kind: manifest?.kind };
 }
 
 export const hygieneScanner = {
@@ -58,8 +71,9 @@ export const hygieneScanner = {
 
 /**
  * Scan a module or template directory as its copy set. Every scanner runs; findings carry rule, file and line only.
- * A denylist is required: opts.denylist, else the generated file, else one built in memory from the survey index;
- * with none, brand.denylist-missing is an error. Pass denylist: false only where no survey exists (an app).
+ * A denylist is always required: opts.denylist, else one built in memory from the survey index (merged with the
+ * generated file when present), else the generated file; with none, or with one that holds no terms,
+ * brand.denylist-missing is an error whatever opts.requireDenylist says. denylist: false (an app with no survey) is the one opt-out.
  */
 export function scanCopySet(dir, opts = {}) {
   const set = copySet(dir);
@@ -67,7 +81,7 @@ export function scanCopySet(dir, opts = {}) {
   const content = { rules: opts.rules ?? [], packs: opts.packs ?? [] };
   if (content.rules.length || content.packs.length) scanners.push(contentScanner(content));
   const { findings, stats } = runScanners(scanners, {
-    requireDenylist: true, ...opts, denylist: resolveDenylist(opts.denylist), root: set.root, files: set.files, skipped: set.skipped, extra: set.problems,
+    ...opts, requireDenylist: true, denylist: resolveDenylist(opts.denylist), root: set.root, files: set.files, skipped: set.skipped, skippedDirs: set.skippedDirs, extra: set.problems,
     copySet: true, symlinkSeverity: "error", layer: opts.layer ?? set.layer, kind: opts.kind ?? set.kind, moduleId: opts.moduleId ?? set.moduleId,
   });
   const summary = summarize(findings, stats);

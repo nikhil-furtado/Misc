@@ -239,6 +239,85 @@
    }
   },
   {
+   "id": "pii.us-ssn",
+   "severity": "error",
+   "message": "A US social security number is present.",
+   "hint": "Remove it; use a reserved fake value built at test time.",
+   "regex": "(?<![\\d-])(?!000|666|9\\d\\d)\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}(?![\\d-])",
+   "context": "\\bssn\\b|social[ _-]?security",
+   "selfTest": {
+    "flag": [
+     [
+      "const ssn = '",
+      "512",
+      "-48",
+      "-2391';"
+     ]
+    ],
+    "clean": [
+     [
+      "const ssn = '",
+      "000",
+      "-48",
+      "-2391';"
+     ],
+     [
+      "const id = '512",
+      "-48",
+      "-2391';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.us-ein",
+   "severity": "error",
+   "message": "A US employer identification number is present.",
+   "hint": "Remove it; tax identifiers never ship in a copied file.",
+   "regex": "(?<![\\d-])\\d{2}-\\d{7}(?![\\d-])",
+   "context": "\\bf?ein\\b|employer[ _-]?id|tax[ _-]?id\\b|\\btin\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "const ein = '",
+      "54",
+      "-2391047';"
+     ]
+    ],
+    "clean": [
+     [
+      "const ref = '",
+      "54",
+      "-2391047';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.bank-account",
+   "severity": "error",
+   "message": "A bank account number is present next to an account word.",
+   "hint": "Remove it; payout details come from the payment provider, never from a file.",
+   "regex": "(?<![\\d.])\\d{9,18}(?![\\d.])",
+   "context": "account[ _-]?(?:no|number|num)\\b|\\bacct\\b|\\ba/c\\b|routing|bank[ _-]?account",
+   "selfTest": {
+    "flag": [
+     [
+      "const bankAccount = '",
+      "50100",
+      "2391047';"
+     ]
+    ],
+    "clean": [
+     [
+      "const orderId = '",
+      "50100",
+      "2391047';"
+     ]
+    ]
+   }
+  },
+  {
    "id": "pii.card-number",
    "severity": "error",
    "message": "A payment card number is present.",

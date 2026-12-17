@@ -2,7 +2,7 @@
 // (id, static message, static hint) plus a path and a line number. Nothing read from a scanned file or from the
 // denylist can reach a finding, an error or a report.
 import { createHash } from "node:crypto";
-import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
+import { closeSync, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,12 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 export const FOUNDRY_ROOT = join(HERE, "..", "..");
 export const MAX_TEXT_BYTES = 2_000_000;
 const CHUNK = 20_000;
-/** Directories a tree scan does not enter (counted in the summary). A copy-set scan enters everything but .git. */
+/** Long lines are scanned in chunks that overlap by this much, so a match up to this length is never cut in two. */
+export const CHUNK_OVERLAP = 4096;
+/** Directories a tree scan does not enter (counted in the summary). */
 export const SKIP_DIRS = new Set([".git", "node_modules", ".verify", ".venv", "__pycache__", ".pytest_cache", "coverage", ".turbo"]);
-export const COPY_SET_SKIP = new Set([".git"]);
+/** The entry names add never copies (tools/cli/src/fsx.mjs walk): a copy-set scan skips exactly these, at any depth. */
+export const COPY_SET_SKIP = new Set([".git", "node_modules", ".verify"]);
 const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".vue", ".svelte", ".astro"]);
 const TEXT_EXT = new Set([...CODE_EXT, ".json", ".md", ".mdx", ".yml", ".yaml", ".toml", ".env", ".txt", ".html", ".css", ".scss", ".sql", ".csv", ".tsv", ".sh", ".ini", ".xml", ".svg"]);
 const LOCK_RE = /^(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|uv\.lock|Cargo\.lock|foundry\.lock\.json)$/;
@@ -106,14 +109,18 @@ export function validateAllow(allow) {
     const ok = entry && typeof entry === "object" && typeof entry.rule === "string" && /^[a-z][a-z-]*\.(?:\*|[a-z][a-z0-9-]*)$/.test(entry.rule)
       && typeof entry.path === "string" && entry.path.length > 0 && typeof entry.reason === "string" && entry.reason.trim().length >= 8;
     if (!ok) throw new ScannerError("an allow entry needs a rule id, a path pattern and a reason of at least 8 characters");
+    if (isMetaRule(entry.rule.replace(/\*$/, "x")) || entry.path === ".") throw new ScannerError("an allow entry may not name a rule about the scan itself (scan.*, copyset.*, brand.denylist-missing, brand.denylist-committed)");
     if (coversWholeTree(entry.path) || broadAllowPath(entry.path)) throw new ScannerError("an allow entry path may not cover the whole tree: name a file, or a glob under a directory at least two levels deep");
   }
 }
 
+/** Findings about the scan itself (it covered nothing, read nothing, had no names, or the manifest is unsafe) are never allowed away. */
+export const isMetaRule = (rule) => /^(?:scan|copyset)\./.test(rule) || ["brand.denylist-missing", "brand.denylist-committed"].includes(rule);
+
 export function applyAllow(findings, allow) {
   if (!allow.length) return findings;
   const entries = allow.map((a) => ({ rule: a.rule.endsWith(".*") ? a.rule.slice(0, -1) : a.rule, prefix: a.rule.endsWith(".*"), re: globToRegExp(a.path) }));
-  return findings.filter((f) => !entries.some((e) => (e.prefix ? f.rule.startsWith(e.rule) : f.rule === e.rule) && e.re.test(f.file)));
+  return findings.filter((f) => f.file === "." || isMetaRule(f.rule) || !entries.some((e) => (e.prefix ? f.rule.startsWith(e.rule) : f.rule === e.rule) && e.re.test(f.file)));
 }
 
 // ---- files -----------------------------------------------------------------------------------------------------
@@ -158,13 +165,16 @@ export function walk(root, { skip = SKIP_DIRS } = {}) {
 export function readFileData(f) {
   const fd = openSync(f.abs, "r");
   try {
-    const n = Math.min(f.size, MAX_TEXT_BYTES + 1);
+    // The size comes from the open file: a file that changed since the walk, or a size a caller understated, is never read in part.
+    const size = fstatSync(fd).size;
+    if (size !== f.size) throw new ScannerError("a file changed size while it was scanned");
+    const n = Math.min(size, MAX_TEXT_BYTES + 1);
     const buf = Buffer.alloc(n);
     const got = n ? readSync(fd, buf, 0, n, 0) : 0;
     const bytes = buf.subarray(0, got);
     const head = bytes.subarray(0, 16).toString("latin1");
     if (bytes.subarray(0, 8000).includes(0)) return { binary: true, head };
-    if (f.size > MAX_TEXT_BYTES) return { tooLarge: true, head };
+    if (size > MAX_TEXT_BYTES) return { tooLarge: true, head };
     return { text: bytes.toString("utf8").replace(/^\uFEFF/, ""), head };
   } finally {
     closeSync(fd);
@@ -186,18 +196,25 @@ export function gitState(root, rel) {
 const REGEX_BEFORE = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
 const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|void|in|of|yield|await|delete|throw|new|else|do)\s*$/;
 
-/** End of a JS regex literal that starts at i (the opening slash), or -1 when the slash is not one. */
-function regexEnd(text, i) {
-  let inClass = false;
-  for (let k = i + 1; k < text.length; k++) {
-    const c = text[k];
-    if (c === "\n") return -1;
-    if (c === "\\") { k++; continue; }
-    if (c === "[") inClass = true;
-    else if (c === "]") inClass = false;
-    else if (c === "/" && !inClass) return k + 1;
+/**
+ * Where a JS regex literal scan that starts at k ends: closing slash index, or -1 (a newline or the end first), for
+ * each k and both class states, computed once right to left. A literal ends at the first unescaped slash outside a
+ * character class on its line, so a line of thousands of unclosed slashes costs one pass, not one scan per slash.
+ */
+function regexEnds(text) {
+  const n = text.length;
+  const out = new Int32Array(n + 2).fill(-1);
+  const inside = new Int32Array(n + 2).fill(-1);
+  for (let k = n - 1; k >= 0; k--) {
+    const c = text.charCodeAt(k);
+    if (c === 10) continue; // newline: both stay -1
+    if (c === 92) { out[k] = out[k + 2]; inside[k] = inside[k + 2]; } // a backslash skips the next character
+    else if (c === 91) { out[k] = inside[k + 1]; inside[k] = inside[k + 1]; } // [ opens a class
+    else if (c === 93) { out[k] = out[k + 1]; inside[k] = out[k + 1]; } // ] closes it
+    else if (c === 47) { out[k] = k; inside[k] = inside[k + 1]; }
+    else { out[k] = out[k + 1]; inside[k] = inside[k + 1]; }
   }
-  return -1;
+  return out;
 }
 
 /** Replace comment characters with spaces, keeping every newline, so line numbers stay exact. kind: "js" or "py". Regex literals are skipped, not read as comments. */
@@ -207,6 +224,8 @@ export function blankComments(text, kind) {
   let quote = null;
   let last = -1; // index of the last significant character outside comments
   const blankTo = (from, to) => { for (let k = from; k < to; k++) if (text[k] !== "\n") s[k] = " "; };
+  let ends = null; // computed on the first slash that may open a regex literal
+  const regexEnd = (i) => { ends ??= regexEnds(text); return ends[i + 1] < 0 ? -1 : ends[i + 1] + 1; };
   for (let i = 0; i < n; ) {
     const c = text[i];
     if (quote) {
@@ -219,7 +238,7 @@ export function blankComments(text, kind) {
     if (kind === "js" && c === "/" && text[i + 1] === "/") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
     if (kind === "js" && c === "/" && text[i + 1] === "*") { const e = text.indexOf("*/", i + 2); const stop = e < 0 ? n : e + 2; blankTo(i, stop); i = stop; continue; }
     if (kind === "js" && c === "/" && (last < 0 || REGEX_BEFORE.has(text[last]) || REGEX_KEYWORD.test(text.slice(Math.max(0, last - 11), last + 1)))) {
-      const e = regexEnd(text, i);
+      const e = regexEnd(i);
       if (e > 0) { last = e - 1; i = e; continue; }
     }
     if (kind === "py" && c === "#") { const e = text.indexOf("\n", i); const stop = e < 0 ? n : e; blankTo(i, stop); i = stop; continue; }
@@ -251,6 +270,23 @@ export function lineOf(text, index) {
 
 // ---- the line rule engine --------------------------------------------------------------------------------------
 
+/** A context runs once over a whole line, so it may not hold an unbounded wildcard run: that is quadratic in the line. */
+function boundedContext(d) {
+  if (/(?<!\\)\.(?:[*+]|\{\d+,\})/.test(d.context)) throw new Error("unbounded context");
+  return d.context;
+}
+
+/** contextOrder: [[A, B], ...] holds when some B starts after the first A ends on the line: two bounded searches, linear in the line. */
+function orderHolds(pairs, line) {
+  return pairs.some(([a, b]) => {
+    a.lastIndex = 0;
+    const first = a.exec(line);
+    if (!first) return false;
+    b.lastIndex = first.index + first[0].length;
+    return b.exec(line) !== null;
+  });
+}
+
 /** Compile the rules of a pattern file that carry a regex. */
 export function compileRules(defs) {
   return defs.filter((d) => d.regex).map((d) => {
@@ -258,7 +294,8 @@ export function compileRules(defs) {
       return {
         ...d,
         re: new RegExp(d.regex, `${(d.flags ?? "").replace(/[gy]/g, "")}g`),
-        contextRe: d.context ? new RegExp(d.context, d.contextFlags ?? "i") : null,
+        contextRe: d.context ? new RegExp(boundedContext(d), d.contextFlags ?? "i") : null,
+        contextOrder: (d.contextOrder ?? []).map(([a, b]) => [new RegExp(a, "gi"), new RegExp(b, "gi")]),
         skipRes: (d.skipLine ?? []).map((s) => new RegExp(s, "i")),
         fileRes: (d.files ?? []).map(globToRegExp),
       };
@@ -277,9 +314,10 @@ export function scanLines(text, info, rules, validators = {}, opts = {}) {
     const line = lines[i];
     for (const rule of applicable) {
       if (rule.contextRe && !rule.contextRe.test(line)) continue;
+      if (rule.contextOrder.length && !orderHolds(rule.contextOrder, line)) continue;
       if (rule.skipRes.some((re) => re.test(line))) continue;
       let hit = false;
-      for (let at = 0; at < line.length && !hit; at += CHUNK - 256) {
+      for (let at = 0; at < line.length && !hit; at += CHUNK - CHUNK_OVERLAP) {
         const chunk = line.length > CHUNK ? line.slice(at, at + CHUNK) : line;
         rule.re.lastIndex = 0;
         for (let m = rule.re.exec(chunk); m; m = rule.re.exec(chunk)) {

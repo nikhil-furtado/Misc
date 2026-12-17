@@ -1,7 +1,9 @@
 {
  "unit": "toolchain-root",
+ "round": 2,
  "verdict": "fail",
  "status_confirmed": "draft",
+ "status_claimed": "verified-partial",
  "acceptance_checked": 4,
  "acceptance_total": 4,
  "acceptance_held": 4,
@@ -9,144 +11,114 @@
   {
    "item": "npm ci && npx tsc -p tools/toolchain/spike --noEmit && npx vitest run --root tools/toolchain/spike exits 0",
    "holds": true,
-   "evidence": "From a clean `git archive HEAD foundry` checkout and from a scratch copy of the root manifests: npm ci (153 packages) exit 0, tsc on the spike exit 0, Vitest 5 tests in 3 files pass under TZ=Asia/Kolkata (FOUNDRY_TEST_SHUFFLE=5 and 7) and TZ=UTC (seed 11 and unshuffled). next build of the spike through run-heavy succeeds and the spike tsconfig.json sha256 is unchanged. npm run typecheck exit 0 in the clean checkout and in the repository."
+   "evidence": "From a clean `git archive HEAD` checkout under /tmp: npm ci (153 packages) exit 0, run-heavy npx tsc -p tools/toolchain/spike --noEmit exit 0, Vitest 5 tests in 3 files pass (TZ=Asia/Kolkata, FOUNDRY_TEST_SHUFFLE=5). In the repository: tsc spike exit 0, Vitest 5/5 under TZ=UTC seed 7 and TZ=Asia/Kolkata seed 3. npm run typecheck exit 0 in both trees. No tsbuildinfo, .vite or node_modules is left inside tools/toolchain afterwards."
   },
   {
    "item": "python3 -m pytest tools/toolchain/spike_py -q and ruff check tools/toolchain/spike_py exit 0",
    "holds": true,
-   "evidence": "System Python: 7 passed, 3 skipped (Postgres leg, reason printed). Pinned venv (pytest 9.2.0, ruff 0.17.7, httpx, psycopg from check-pins --pip) with a throwaway Postgres 16 cluster and FOUNDRY_REQUIRE_PG=1: the whole Python suite, py/tests plus spike_py, 72 passed, 0 skipped, under both time zones, with no leftover schemas. Both ruff versions: tools/toolchain and conftest.py are clean."
+   "evidence": "System Python: py/tests plus spike_py 88 passed, 5 skipped (httpx and Postgres legs, reasons printed) under TZ=Asia/Kolkata and TZ=UTC. Pinned venv from check-pins --pip (pytest 9.2.0, ruff 0.17.7, requests 2.34.2, urllib3 2.8.0, httpx 0.29.0, psycopg 3.3.10) with a throwaway Postgres 16.15 UTF8 cluster (runuser -u postgres initdb, unix socket under /tmp/foundry-pg), FOUNDRY_REQUIRE_PG=1, through run-heavy --postgres: 93 passed, 0 skipped under both time zones; no t_ schema left. ruff check tools/toolchain/spike_py and ruff check . clean with system 0.16.9 and pinned 0.17.7."
   },
   {
    "item": "Launching 6 run-heavy jobs concurrently never runs more than 3 at once (test with sleep jobs)",
    "holds": true,
-   "evidence": "Six 1.5 s sleep jobs launched together from a shell on the real /tmp/foundry-heavy.*.lock files peaked at 3 and took about 3.2 s (two waves). Three --postgres jobs mixed with three one-slot jobs never exceeded the slot count. This holds only for jobs launched from outside a governed job. Six jobs launched from inside one governed job all ran at once (finding 1)."
+   "evidence": "Six 1.5 s sleep jobs launched together peaked at 3 (two waves, about 3 s); six --postgres jobs peaked at 1. Nesting, the round 1 gap, now holds: six weight-1 jobs inside a --postgres parent peak at 2; six --postgres jobs inside a --postgres parent peak at 1; --postgres jobs inside a weight-1 parent are refused with 64 and the fix; six jobs under a node parent (child_process.spawn) peak at 2 for --slots 2; three levels (--slots 3 outer, three --slots 2 middles, six weight-1 leaves each) peak at 2; a FOUNDRY_HEAVY_HELD naming a sibling that holds slot 1 is ignored (peak 2 with one slot taken)."
   },
   {
    "item": "pins.json (from foundry-schemas) is the only place versions appear; `npm ls` shows no version drift from it",
    "holds": true,
-   "evidence": "check-pins: no drift in the repository, in the scratch copy and after npm ci, with two extraneous optional wasm packages reported as notes. Real drift is caught: node_modules/typescript rewritten to 5.9.2 gives `drift: npm ls: invalid: typescript@5.9.2` and exit 1. A range, another version, an unpinned name, an override mismatch and a nested lock copy are each reported (INV-18 test plus my own mutations). The engines field holds a range (>=22.12 <23), which is not a package version."
+   "evidence": "node tools/toolchain/check-pins.mjs: no drift in the repository and after npm ci in the clean checkout (extraneous optional wasm packages reported as notes). Own mutations of the new checks (lock entry for a direct dependency, empty packages map, npm ls invalid/missing classification, unreadable npm ls report) each fail INV-18. pyproject.toml carries no version."
   }
  ],
- "invariants_attacked": 20,
- "invariants_survived_attack": 18,
+ "invariants_attacked": 25,
+ "invariants_survived_attack": 24,
+ "prior_findings": {
+  "major_fixed_and_pinned": [
+   "1 run-heavy nesting ungoverned: fixed (FOUNDRY_HEAVY_HELD checked against a live ancestor that holds the slot; per-parent child pools). INV-24/25 pass; own mutations killed: ancestor check removed, holds_open removed, child capacity set to 3, escalation refusal removed (the test then hangs, see finding 3).",
+   "2 exactOptionalPropertyTypes missing: fixed in tsconfig.base.json; INV-16 asserts the flag and a TS2375 compile failure; the second root probe in probes.test.mjs breaks it.",
+   "3 DATABASE_URL and remote FOUNDRY_PG_URL: DATABASE_URL and *_DATABASE_URL are removed (own mutations: deletion removed, suffix match removed: both killed by INV-26). The FOUNDRY_PG_URL refusal works for the ordinary forms and is mutation-tested, but its hand-written URL parser disagrees with libpq on some valid URLs (new finding 1).",
+   "4 collection phase unguarded: fixed with a pytest_make_collect_report wrapper; own mutations (not armed, report not failed, every File exempt) all killed by INV-28.",
+   "5 suite asserted host state: fixed; node suite 73/73 under both time zones; inventory.mjs reports every row holds; TOOLCHAIN.md says Chrome is absent."
+  ],
+  "minor_fixed": [
+   "ruff exclude list (tools/progress.py) with a guard test",
+   "Math.random alias/assignment/computed-globalThis/dynamic-key/destructure spellings (own removal of each new selector killed)",
+   "proxy variables set while armed are dropped on disarm (mutation killed)",
+   "Playwright and env/npx/node weight (mutations killed)",
+   "check-pins empty lock, missing lock entry, injectable npm ls (mutations killed)",
+   "netguard_exempt by rootdir path (basename mutation killed)",
+   "gates leave no build output in the copy set (verified in a clean checkout after every gate)",
+   "*.localhost no longer local (mutation killed)",
+   "pg-sandbox hint replaced by the runuser initdb recipe"
+  ],
+  "minor_open": [
+   "run-heavy symlink check-then-open race: documented as PROVENANCE deviation 14 and in TOOLCHAIN.md; FIFO now refused (finding 6)"
+  ]
+ },
  "commands_run": [
-  "python3 tools/unit_brief.py toolchain-root --stdout (152 lines, read whole)",
-  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates and tools/gates-runtime absent)",
-  "node bin/foundry.mjs verify toolchain-root --strict (FND-E090: module-verify not installed; the gate cannot run)",
-  "tools/toolchain/run-heavy npm run typecheck (exit 0)",
-  "node tools/toolchain/check-pins.mjs (no drift, 2 extraneous notes)",
-  "TZ=Asia/Kolkata node --test \"tools/toolchain/test/*.test.mjs\" (62 pass, 1 fail: inventory, Google Chrome row)",
-  "TZ=UTC node --test \"tools/toolchain/test/*.test.mjs\" (62 pass, 1 fail: the same test)",
-  "TZ=UTC python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q (system: 67 passed, 5 skipped)",
-  "python3 -m venv + pip install $(node tools/toolchain/check-pins.mjs --pip) into /tmp (pinned versions only)",
-  "TZ=Asia/Kolkata <venv>/python -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q (69 passed, 3 skipped)",
-  "initdb -E UTF8 --locale=C.UTF-8 as postgres under /tmp/foundry-pg/toolchain-root-verifier on a free port, then FOUNDRY_REQUIRE_PG=1 FOUNDRY_PG_URL=... pytest under TZ=Asia/Kolkata and UTC (72 passed, 0 skipped each); cluster stopped and removed",
-  "run-heavy npx tsc -p tools/toolchain/spike --noEmit (exit 0); TZ=UTC FOUNDRY_TEST_SHUFFLE=11 run-heavy npx vitest run --root tools/toolchain/spike (5 pass); TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=3 (5 pass)",
-  "ruff check tools/toolchain/spike_py; ruff check tools/toolchain conftest.py with system 0.16.9 and pinned 0.17.7 (clean)",
-  "<venv>/ruff check . (pinned) and ruff check . (system): 3 errors, all in tools/progress.py (finding 6)",
-  "run-heavy npx eslint . -f json (exit 0, no messages anywhere)",
-  "scratch /tmp/fv-toolchain-root-1: npm ci, tsc spike, vitest under both TZs, check-pins, run-heavy npx next build tools/toolchain/spike (tsconfig.json hash unchanged), node_modules/typescript set to 5.9.2 (check-pins exit 1, invalid reported)",
-  "git archive HEAD foundry into /tmp/fv-toolchain-root-6: npm ci, tsc spike, vitest shuffled, npm run typecheck, TZ=UTC node --test (62/1, inventory only), venv pytest at the root (69 passed, 3 skipped)",
-  "six concurrent run-heavy sleep jobs on the real /tmp locks (peak 3); mixed --postgres and one-slot jobs (within the slot count); six --postgres jobs launched inside one governed one-slot job (peak 6)",
-  "run-heavy --slots 08/09/010/0/4 and -- handling (all fail closed with 64, or run correctly)",
-  "own mutations in a scratch tree (13 node-side, 12 Python-side; see notes); the 20 declared probes ran inside test/probes.test.mjs in both time-zone runs and each broke its test",
-  "scratch pytest project with the plugin: import-time connect to 192.0.2.1, _socket and base-class connect, DATABASE_URL pass-through, FOUNDRY_PG_URL to 192.0.2.1 (libpq OperationalError, no netguard record)",
-  "eslint on extra Math.random spellings in a scratch fixture",
-  "tsc on a 3-line file with tsconfig.base.json, with and without exactOptionalPropertyTypes",
-  "node tools/scanners/bin/guard.mjs tools/toolchain --copy-set --build-denylist --require-denylist (only 7 errors, all git-ignored artifacts left by running the tests: __pycache__, spike/tsconfig.tsbuildinfo, spike/node_modules/.vite); root config files scanned as paths: 0 errors",
-  "grep of the copy set for console.log and TODO (console.log only in the check-pins CLI); git status --short and git diff --stat (no unit-owned change outside dest and also_writes; the other modified files belong to other agents)"
+  "cat /tmp/fgen/ver-tr-2.txt; docs/build/verdicts/toolchain-root.json (round 1); docs/build/reports/toolchain-root.json",
+  "python3 tools/unit_brief.py toolchain-root --stdout",
+  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain tools/pg-sandbox (gates, gates-runtime, pg-sandbox absent)",
+  "git show --stat 655c103; git log --stat -- tools/toolchain and the also_writes files (every unit change is inside dest and also_writes)",
+  "node bin/foundry.mjs verify toolchain-root --strict (FND-E090: tools/gates/verify.mjs not installed)",
+  "tools/toolchain/run-heavy npm run typecheck (exit 0); node tools/toolchain/check-pins.mjs (no drift, 2 notes)",
+  "TZ=Asia/Kolkata and TZ=UTC run-heavy --slots 2 node --test \"tools/toolchain/test/*.test.mjs\" (73 pass, 0 fail each; includes the 26 declared probe runs)",
+  "TZ=Asia/Kolkata and TZ=UTC python3 -m pytest tools/toolchain/py/tests tools/toolchain/spike_py -q (88 passed, 5 skipped each)",
+  "ruff check . and ruff check tools/toolchain/spike_py (system 0.16.9 and pinned 0.17.7: clean)",
+  "run-heavy npx tsc -p tools/toolchain/spike --noEmit; TZ=UTC FOUNDRY_TEST_SHUFFLE=7 and TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=3 run-heavy npx vitest run --root tools/toolchain/spike (5 pass each); run-heavy npx eslint . (exit 0)",
+  "python3 -m venv /tmp/fv-toolchain-root-venv && pip install $(node tools/toolchain/check-pins.mjs --pip) (exact pinned versions only)",
+  "runuser -u postgres initdb -E UTF8 --locale=C.UTF-8 under /tmp/foundry-pg/toolchain-root-v2, pg_ctl on a free port with a unix socket only; FOUNDRY_REQUIRE_PG=1 FOUNDRY_PG_URL=<socket URL> run-heavy --postgres <venv>/python -m pytest ... under both time zones (93 passed, 0 skipped); t_ schema check (none); cluster stopped and removed",
+  "run-heavy concurrency and nesting experiments with FOUNDRY_HEAVY_DIR under /tmp/fv-toolchain-root-1 (see acceptance 3)",
+  "python3 -I with psycopg.conninfo.conninfo_to_dict against foundry_dualdb._remote_refusal on 9 URLs; scratch pytest project with db_backend and FOUNDRY_PG_URL='postgresql://localhost#@192.0.2.1:5432/postgres' (not refused; the driver was called); psycopg.connect on the same URL (libpq connected to 192.0.2.1)",
+  "own mutations in scratch copies (/tmp/fv-toolchain-root-4-*): 13 Python-side, 8 run-heavy, 4 check-pins, 4 eslint-rules (see notes)",
+  "npx eslint on a scratch .mjs with ten further Math.random spellings",
+  "node tools/scanners/bin/guard.mjs tools/toolchain --copy-set with the working-tree scanner (2 errors: a __pycache__ that my own python -I probe wrote, which I removed, and failopen.math-random on eslint-rules.mjs:4) and with the committed scanner from git archive HEAD (0 errors, before and after running every gate in the clean checkout)",
+  "node tools/toolchain/inventory.mjs (every row holds)",
+  "git archive HEAD into /tmp/fv-toolchain-root-6: npm ci, tsc spike, vitest shuffled, npm run typecheck, check-pins, TZ=UTC run-heavy --slots 2 node --test (73 pass), root vitest run (5 pass), pytest (88 passed, 5 skipped), copy-set scan (0 errors)",
+  "git status --short (only other agents' files modified: tools/scanners/*, docs/build/reports/guard-scanners.json)"
  ],
  "findings": [
   {
    "severity": "major",
-   "where": "tools/toolchain/run-heavy:82 (`[[ -n ${FOUNDRY_HEAVY_ACTIVE:-} ]] && exec \"$@\"`) and :106 (export FOUNDRY_HEAVY_ACTIVE)",
-   "what": "Nested jobs are not governed at all, so the cap is defeated by the usage the spec prescribes. Spec 11.3 step 5 runs `foundry verify` through run-heavy, and verify will itself call run-heavy for tsc, vitest and Postgres. Every job started below a governed job runs at once with no limit and no extra slots, whatever its weight. Reproduced: `run-heavy nest.sh`, where nest.sh launches six `run-heavy --postgres sleep-job &`, ran all six at once (peak 6). That is twelve slot-equivalents against a cap of three. Any non-empty FOUNDRY_HEAVY_ACTIVE in the outer environment also switches the governor off.",
-   "fix": "Let a nested call reuse the parent's slots without letting siblings multiply them. For example, the parent exports the paths of the slots it holds (FOUNDRY_HEAVY_HELD), and a nested job runs only after it takes an exclusive flock on a per-parent child lock (or on one of those paths through a new descriptor), so children run one after another inside the parent's budget. A nested job that asks for more weight than the parent holds should wait for the difference or be refused. Add a test: six concurrent nested jobs never run more than the parent's weight at once. Treat FOUNDRY_HEAVY_ACTIVE as valid only when it matches a live parent, for example a pid that holds a slot."
-  },
-  {
-   "severity": "major",
-   "where": "tsconfig.base.json (compilerOptions); test/config.test.mjs:82 (INV-16 covers only noUncheckedIndexedAccess)",
-   "what": "The base config lacks exactOptionalPropertyTypes. Check C07 (FRAMEWORK-SPEC line 1085) fails a module on strict tsc with noUncheckedIndexedAccess and exactOptionalPropertyTypes. Every module and app extends this base, so code that passes the local typecheck will fail the gate later. Reproduced: `const o: { label?: string } = { label: value as string | undefined }` gives exit 0 with the base and TS2375 once exactOptionalPropertyTypes is on.",
-   "fix": "Add \"exactOptionalPropertyTypes\": true to tsconfig.base.json. Extend the INV-16 test so it asserts the flag and that an `{ x: undefined }` assignment to an optional property fails tsc. Add a matching root probe."
-  },
-  {
-   "severity": "major",
-   "where": "tools/toolchain/py/foundry_netguard/sandbox.py:28 (forced()), tools/toolchain/py/foundry_dualdb.py:52-97, AGENT.md:45",
-   "what": "L1083 is enforced only for DB_PATH. AGENT.md says a shell that points at a development database cannot reach it, and that is not true. (a) DATABASE_URL, the database variable of Foundry's Python modules (spec 4.5 and 4.7: py-* modules own DATABASE_URL), is neither forced nor removed. A scratch test run with DATABASE_URL set outside printed that value unchanged inside a guarded test. (b) db_backend connects to whatever FOUNDRY_PG_URL names and creates and drops a schema there with full rights. libpq opens its own sockets, so the network guard never sees the connection. A FOUNDRY_PG_URL at 192.0.2.1 produced a driver OperationalError and no netguard record. A dev or production URL that answers would be used.",
-   "fix": "In forced(), remove DATABASE_URL and every *_DATABASE_URL, or point them at the sandbox. The test shape is the INV-1 test with DATABASE_URL in `outer`. In db_backend, refuse a FOUNDRY_PG_URL whose host is not loopback or a unix socket directory, before connecting, unless there is an explicit, reasoned opt-in. Add a test for that refusal and correct the AGENT.md gotcha."
-  },
-  {
-   "severity": "major",
-   "where": "tools/toolchain/py/foundry_netguard/plugin.py:73-100 (only setup, call and teardown are armed)",
-   "what": "The collection phase is not guarded. Network use at import time in a test module or a conftest (module-level clients, discovery calls) runs with the guard disarmed. It is not recorded, and the run passes. Reproduced: a test module whose top level calls socket.create_connection(('192.0.2.1', 9)) collected and passed 5 of 5. The connection was attempted (ConnectionRefusedError from the network, not RealNetworkBlocked). The plugin docstring says 'every phase of every test', and L1082 says real network use is a failing test. The same gap is in the source, so this is faithful to it but still a fail-open of the security invariant INV-2.",
-   "fix": "Arm the guard around collection, for example with a hookwrapper on pytest_make_collect_report or pytest_collectstart/pytest_collectreport. Turn a violation into a failed collect report, or into a session failure with the summary listing it. Add a test that a scratch project with an import-time connect exits non-zero and names the collection phase."
-  },
-  {
-   "severity": "major",
-   "where": "tools/toolchain/test/inventory.test.mjs:31-46; TOOLCHAIN.md Inventory row 'Google Chrome | present'",
-   "what": "The unit's own node suite is red on this checkout: 62 pass and 1 fails under both TZ=Asia/Kolkata and TZ=UTC, in the repository and in a clean git archive. /usr/bin/google-chrome is not installed here, while TOOLCHAIN.md says it is present, and the test asserts the host's state. The builder's verify_command therefore does not exit 0 here, and the claimed verify_exit 0 is not reproducible. The test is honest about the drift, but tying the unit's pass or fail to the current host makes every re-verification depend on the machine, not on the code.",
-   "fix": "Correct the inventory for this host (Chrome absent, browser jobs verified-partial). Move the host-state assertions out of the unit's test suite into a separate check, for example `node tools/toolchain/check-pins.mjs --inventory` or an inventory script the integrator runs, which reports a row that changed. Keep the document-structure tests (absences listed, pins table) in the suite."
+   "where": "tools/toolchain/py/foundry_dualdb.py:64-87 (_conninfo_targets parses the URL with urlsplit), :99-108 (_remote_refusal)",
+   "what": "INV-27 can be bypassed by a valid libpq URL. The refusal re-implements libpq's URL parser, and the two disagree when the userinfo holds '#' or '?': libpq takes everything up to the first '@' as user and password, while urlsplit ends the authority at '#' or '?'. Reproduced with psycopg.conninfo.conninfo_to_dict: 'postgresql://localhost#@192.0.2.1:5432/postgres' gives libpq host 192.0.2.1 (user 'localhost#') and _remote_refusal returns None; the same for 'postgresql://127.0.0.1?x@192.0.2.1/postgres' and 'postgresql://[::1]#@evil.example/db'. An empty user with such a password ('postgresql://:pa#ss@db.example/app') parses to no host, which counts as the local socket. End to end: a scratch pytest project using db_backend with the first URL was not refused, the driver was called, and psycopg.connect on the same URL reported 'connection to server at \"192.0.2.1\", port 5432 failed'. A dev or production server reachable that way would get CREATE SCHEMA / DROP SCHEMA ... CASCADE and the test's writes. The test table (test_which_postgres_targets_count_as_this_machine) has no such row.",
+   "fix": "Decide the targets with libpq's own parser: when psycopg imports, use psycopg.conninfo.conninfo_to_dict(url) (it parses, it does not connect) and read host, hostaddr and service from it (plus PGHOST, PGHOSTADDR, PGSERVICE when absent); when psycopg is missing nothing can connect and the leg skips anyway. If a pure-Python parser is kept, refuse any URL whose text between '://' and the first '/' contains '@' after a '#' or '?', and treat an unparseable authority as remote. Add the three URLs above, and ':pa#ss@db.example', to the parametrised table as refused."
   },
   {
    "severity": "minor",
-   "where": "pyproject.toml [tool.ruff] extend-exclude",
-   "what": "The orchestrator scripts are excluded one by one, so the root `ruff check .` (part of the builder's verify_command and the `lint:py` script) now fails. tools/progress.py was added later and gives 3 errors (S603, S607, UP017) with both the system and the pinned ruff.",
-   "fix": "Move the orchestrator scripts under one folder (for example tools/orchestrator/) and exclude that folder, or exclude by an explicit list that a test compares with `ls tools/*.py`. Until then add tools/progress.py."
+   "where": "tools/toolchain/run-heavy:121-130",
+   "what": "The weight in FOUNDRY_HEAVY_HELD is trusted. Only the first listed slot is checked (held open by an ancestor and locked); p_weight is never compared with the number of slots listed or actually held. A script inside a weight-1 job that rewrites the marker to weight 3 gives its children a pool of capacity 3 while the parent holds one top-level slot. This needs deliberate tampering with the marker (read from the code; my live reproduction was stopped by a sandbox check on the command, not by run-heavy).",
+   "fix": "Require the slot list to have exactly p_weight entries and check every one (holds_open by p_pid and busy), or derive the capacity from the count of slots that pass the check."
   },
   {
    "severity": "minor",
-   "where": "tools/toolchain/eslint-rules.mjs:8-15; test/lint.test.mjs:16 (INV-14 'however it is spelled')",
-   "what": "Some spellings are not flagged: `const M = Math; M.random()`, `globalThis[\"Math\"].random()`, and `const k = \"random\"; Math[k]()`. `const { random: r } = globalThis.Math` is caught in .ts files only incidentally, by unbound-method, and not at all in .mjs files. Also, the destructuring selector is redundant: deleting it leaves the INV-14 test green, because no-restricted-properties already reports destructuring.",
-   "fix": "Add selectors for aliasing Math (`VariableDeclarator[init.name='Math']`, and an AssignmentExpression with right.name='Math'), for a computed 'Math' on globalThis (`MemberExpression[object.property.value='Math'][property.name='random']`), and for destructuring from globalThis.Math. Add these lines to the fixture, or narrow the claim in the rule text."
+   "where": "tools/toolchain/test/run-heavy.test.mjs:113-115 (INV-24 escalate call)",
+   "what": "The escalation assertion runs `run-heavy bash -c 'run-heavy --postgres true'` with no --wait. With the refusal removed (my mutation n5) the nested job waits for two slots in a one-slot pool for the default 1800 s, so the regression hangs the suite (my harness timed out after 600 s) instead of failing fast. The mutant is caught only eventually.",
+   "fix": "Pass --wait 2 to the inner run-heavy so a regression fails in seconds with 75 instead of 64."
   },
   {
    "severity": "minor",
-   "where": "tools/toolchain/py/foundry_netguard/guard.py:238-239 (disarm uses os.environ.setdefault)",
-   "what": "INV-4 says proxy variables are put back exactly. If the code under test sets HTTPS_PROXY while the guard is armed, disarm keeps the test's value and drops the original. Reproduced: original http://orig:1, set to http://evil:2 while armed, still http://evil:2 after disarm.",
-   "fix": "On disarm, remove every PROXY_VARS key set while armed and assign the saved values. Extend the INV-4 test with a variable set while armed."
+   "where": "tools/toolchain/run-heavy:125 (busy check), :128 (per-parent pool name); test/run-heavy.test.mjs",
+   "what": "Two own mutations survive. Removing `&& busy \"$p_pool.$p_first.lock\"` leaves INV-25 green: in practice holds_open already implies the lock, so the check is redundant and untested. Replacing the per-parent pool POOL=\"$p_pool.$p_first\" with one shared child pool also leaves INV-24 green, because no test runs the children of two governed parents at once (sharing only lowers concurrency, so the cap is not at risk, but the claimed per-parent budget is not pinned).",
+   "fix": "Drop the redundant busy check or add a case where an ancestor has the slot file open without the lock; add a test with two governed parents whose children run together and each reach their own parent's weight."
   },
   {
    "severity": "minor",
-   "where": "tools/toolchain/run-heavy:70-75 (weight detection)",
-   "what": "Playwright drives Chrome but takes one slot. `npx playwright test`, `playwright`, `env X=1 google-chrome` and `node .../with-pg.mjs` are all weight 1, because only the basename of the first word is matched. Spec 10.5 lists Playwright among the heavy jobs, and Chrome jobs take two slots.",
-   "fix": "Add playwright* to the two-slot case, look past env, npx and node to the real program, and add these cases to the 'Chrome, Postgres and --slots' test."
+   "where": "tools/toolchain/eslint-rules.mjs:8-20; lessons.json INV-toolchain-root-14 rule ('however it is spelled')",
+   "what": "Spellings still not flagged in a scratch .mjs: `const { Math: m } = globalThis; m.random()`, `Reflect.get(Math, \"random\")()`, `Object.getOwnPropertyDescriptor(Math, \"random\").value()`, `[Math][0].random()`, `(0, Math).random()`. Caught: optional chaining, .call, .bind, template-literal key, x ??= Math.",
+   "fix": "Narrow the rule text to the spellings the selectors cover (a lint rule cannot be complete), and add selectors for a destructured Math property from globalThis (ObjectPattern > Property[key.name='Math']) and for Math passed as an argument together with the literal 'random' (CallExpression:has(Identifier[name='Math']):has(Literal[value='random']))."
   },
   {
    "severity": "minor",
-   "where": "tools/toolchain/check-pins.mjs:56-65; test/config.test.mjs:70",
-   "what": "A lockfile with no `packages` map (an empty or lockfileVersion 1 lock) gives 'no drift', and the test asserts that as correct. A lock that is missing the entry of a pinned direct dependency is also silent. The npm ls branch that separates invalid and missing problems from extraneous ones has no unit test. Changing `findings.push` to `notes.push` there leaves INV-18 green.",
-   "fix": "Report a missing or empty packages map, and a pinned dependency absent from the lock, as drift. Inject the npm ls JSON (pass the parsed report in) and test that invalid and missing are drift and extraneous is a note."
+   "where": "tools/toolchain/py/foundry_netguard/sandbox.py:40-44",
+   "what": "Only DATABASE_URL and *_DATABASE_URL are removed. libpq reads PGHOST, PGHOSTADDR, PGPORT, PGDATABASE, PGUSER, PGPASSWORD, PGSERVICE and PGSERVICEFILE from the environment, and the network guard never sees libpq's sockets. Code under test that connects with an empty or partial conninfo (psycopg.connect(''), dbname only) goes to the server named by the outer shell.",
+   "fix": "Remove the libpq PG* connection variables in RunSandbox.apply (db_backend already reads FOUNDRY_PG_URL; keep its PGHOST handling working by reading the outer values before removal, or by refusing them as now), and extend the INV-26 test with PGHOST in the outer environment."
   },
   {
    "severity": "minor",
-   "where": "tools/toolchain/py/foundry_netguard/plugin.py:67-70 (_exempt by file basename)",
-   "what": "netguard_exempt matches Path(item.path).name. With --import-mode=importlib, several modules may each have test/test_client.py, and exempting one exempts all of them.",
-   "fix": "Match on the path relative to rootdir (or require one), and test two files that share a name."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/toolchain/spike/tsconfig.json (incremental), vitest cache, pytest bytecode",
-   "what": "Running the acceptance commands leaves build output inside the unit: spike/tsconfig.tsbuildinfo, spike/node_modules/.vite/vitest and __pycache__. `guard.mjs tools/toolchain --copy-set` afterwards reports 7 errors (hygiene.build-output, copyset.dependency-dir, brand.hostname in the Vite CACHEDIR.TAG). The files are git-ignored, so nothing is committed, but a verify that runs the runtime group before C13 on the same tree would fail C13. The AGENT.md gotcha only says to delete them by hand.",
-   "fix": "Point tsBuildInfoFile and the Vitest cacheDir to the root node_modules/.cache, and set sys.dont_write_bytecode (or PYTHONDONTWRITEBYTECODE in the test scripts), so running the gates leaves the copy set clean."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/toolchain/run-heavy:40-45, :86, :96",
-   "what": "The symlink refusal is check-then-open: `[[ -L $f ]]`, then `exec {fd}>>\"$f\"`, which follows a symlink planted in between. fs.protected_symlinks is 0 on this host. A FIFO planted at a lock path blocks the open forever. The host is single-user root, so the impact is low.",
-   "fix": "Open the lock files through a helper that uses O_NOFOLLOW (a short node or python call), or keep them in a private 0700 directory under /tmp that run-heavy creates and checks for ownership."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/toolchain/py/foundry_netguard/guard.py:73 (is_local_host: name.endswith('.localhost'))",
-   "what": "Any name ending in .localhost passes by name at the DNS and socket layers. The actual lookup is done by libc, which can send it to a real resolver, so name-based queries can leave the machine.",
-   "fix": "Allow only 'localhost' plus names that /etc/hosts maps to loopback, or resolve once with the real getaddrinfo while armed and check the resulting addresses."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/toolchain/py/foundry_dualdb.py:54, AGENT.md:7, TOOLCHAIN.md Postgres row",
-   "what": "The skip reason and the docs send the reader to tools/pg-sandbox/with-pg.mjs, which does not exist in this checkout (pg-sandbox is a later unit). A stranger following the printed hint finds nothing; the initdb recipe that does work here is only implied.",
-   "fix": "Until pg-sandbox lands, print the runuser/initdb -E UTF8 recipe, or say that pg-sandbox is not installed yet."
+   "where": "tools/toolchain/run-heavy:41-47",
+   "what": "Carried from round 1 (partial fix accepted as documented): the symlink and regular-file checks still run before the open, so a symlink planted in between is followed on a host with fs.protected_symlinks=0. FIFOs are now refused. Documented in PROVENANCE deviation 14 and TOOLCHAIN.md.",
+   "fix": "Open through a short helper with O_NOFOLLOW|O_NONBLOCK (node or python), or keep the locks in a 0700 directory that run-heavy creates and checks for ownership."
   }
  ],
- "notes": "Verdict fail on five majors. Status confirmed as draft, lower than the claimed verified-partial, because the unit's own suite is red here and three majors are design gaps against the spec or the lessons. What holds, re-confirmed independently: all four acceptance items, including from a clean git archive checkout with npm ci (Chrome-dependent rows aside). The pinned venv and a real Postgres 16.15 cluster (UTF8) give 72 passed, 0 skipped under both time zones, and the fixture leaves no schemas behind. The 20 declared probes each break their cited test (probes.test.mjs green in both time-zone runs). Of my own mutations, every one that removes real behaviour was killed: no wait for slots, queue lock released early, symlink check on the wrong path, misused-promises off, lockfile, range and unpinned checks off, the nested bypass removed, Postgres weight 1, call phase unguarded, requests layer unpatched, proxy never restored, netloc in the record, loopback check always true, driver message printed, wrong FOUNDRY_REQUIRE_PG value, ini reason not required, APP_ENV not forced, DNS layer unpatched, sendto unpatched. Survivors: the Math.random destructuring selector (redundant, behaviour unchanged), the root conftest's force_test_env call (redundant with the plugin's pytest_configure, so the root-conftest half of INV-1 has no test of its own), and the npm-ls classification (untested; finding 10). ESLint over the whole repository is clean. AGENT.md is 62 lines with the six headings in order, and its Install and Verify lines work as written (the pip line built the pinned venv). Guard scanners show no secret, PII or brand hit in the unit or the root config files; the only errors are the ignored test artifacts (finding 12). The Ported tests table matches the nine tests of the source class. Nothing was written outside dest and also_writes. Not verified: foundry verify --strict (module-verify absent, FND-E090), pg-sandbox (absent), and browser legs (no Chrome here). Running the gates refreshed ignored artifacts in the tree (__pycache__ from the system pytest 9.1.1, spike/node_modules/.vite, spike/tsconfig.tsbuildinfo). They are git-ignored; I left them in place because I may write only this verdict. All /tmp scratch copies, the venv and the Postgres cluster were removed."
+ "notes": "Verdict fail on one major: the FOUNDRY_PG_URL refusal (INV-27, a security invariant added to fix round 1 major 3) is bypassed by valid libpq URLs whose userinfo holds '#' or '?', because it parses the URL with urlsplit instead of libpq's rules; the fix is small (use psycopg.conninfo.conninfo_to_dict, or refuse ambiguous authorities). Status confirmed as draft, lower than the claimed verified-partial, until that is fixed and pinned. Everything else holds: all four acceptance items, all gates green in the repository and in a clean git archive checkout with npm ci, the four round 1 majors besides the parser gap are fixed at the root and pinned by tests, and nine of ten minors are fixed. All 26 declared probe runs break their tests (probes.test.mjs green in both time zones). Own mutations killed: Python 12 (DATABASE_URL deletion, *_DATABASE_URL suffix, refusal always None, PGHOST ignored, hostaddr ignored, ALLOW_REMOTE length 1, collection not armed, collect report not failed, every File exempt during collection, proxy pop on disarm, *.localhost local, exemption by basename); run-heavy 6 (ancestor check, holds_open check, child capacity 3, escalation refusal (hang), npx not skipped, playwright weight); check-pins 4; eslint-rules 4 (alias, assignment, computed globalThis, destructure from globalThis.Math). Survivors: the redundant busy check and the per-parent pool name (finding 4). AGENT.md is 63 lines, six headings in order, every export named; its Install pip line built the pinned venv and its Verify lines run as written. The network guard still cannot cover the rootdir conftest (loaded before any plugin), which AGENT.md and TOOLCHAIN.md say. Cross-unit, not counted against this unit: the guard-scanners working tree (being edited by another agent, uncommitted) now reports failopen.math-random on tools/toolchain/eslint-rules.mjs:4, which is the string literal of the lint message; the committed scanner reports 0 errors. If that scanner change lands, either the scanner must skip string literals or this message should avoid the literal text (for example \"Math\" + \".random\"). Hygiene: no unit-owned change outside dest and also_writes; no console.log or TODO outside the check-pins and inventory CLIs. My own python -I probe of foundry_dualdb wrote tools/toolchain/py/__pycache__ (git-ignored); I deleted that one directory to restore the tree. All /tmp scratch copies (fv-toolchain-root-1..6 and the mutation copies), the venv and the Postgres cluster were stopped and removed. Not verified: foundry verify --strict (module-verify absent, FND-E090), pg-sandbox (absent), browser legs (no Chrome here)."
 }

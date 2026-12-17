@@ -7,7 +7,8 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PACK_NAMES, loadConfig, loadRules, scanContent, selfTestRules } from "../content-guard.mjs";
 import { applyAllow, coversWholeTree, globTest, validateAllow } from "../lib.mjs";
-import { cli, drop, rules, tree, withTree } from "./helpers.mjs";
+import { scanCopySet } from "../copy-set.mjs";
+import { cli, drop, rules, scratchUnit, tree, withTree } from "./helpers.mjs";
 
 const fx = (flag, clean, file = "src/x.ts") => ({ file, flag, clean });
 const scan = (files, config, opts = {}) => withTree(files, (root) => scanContent(root, config, opts).findings);
@@ -99,6 +100,29 @@ test("[INV-guard-scanners-11] an allow entry needs a reason and may never cover 
   assert.ok(globTest("src/**/*.ts", "src/a/b.ts") && !globTest("src/*.ts", "src/a/b.ts"));
 });
 
+test("[INV-guard-scanners-30] a finding about the scan itself can never be allowed away: meta rules are refused and never filtered", async () => {
+  const reason = "a long enough reason";
+  for (const rule of ["scan.empty", "scan.*", "scan.file-too-large", "copyset.*", "copyset.manifest-invalid", "brand.denylist-missing", "brand.denylist-committed"]) {
+    assert.throws(() => validateAllow([{ rule, path: "src/wall/list.ts", reason }]), /about the scan itself/, rule);
+  }
+  assert.throws(() => validateAllow([{ rule: "copy.listed-brand", path: ".", reason }]), /about the scan itself/, "the scan root is not a file to allow");
+  const meta = [{ rule: "scan.empty", file: ".", line: 0 }, { rule: "brand.denylist-missing", file: ".", line: 0 }, { rule: "brand.denylist-committed", file: "conf/gen/denylist.json", line: 1 }, { rule: "copyset.dependency-dir", file: "conf/gen/node_modules", line: 1 }];
+  const wide = [{ rule: "scan.empty", path: ".", reason }, { rule: "brand.*", path: "conf/gen/denylist.json", reason }, { rule: "brand.*", path: ".", reason }, { rule: "copyset.*", path: "conf/gen/node_modules", reason }];
+  assert.deepEqual(applyAllow(meta, wide), meta, "even an entry that skipped validation filters no meta finding");
+  // A wildcard that validates still cannot silence the committed-denylist finding in a copy set.
+  await withTree({ "src/a.ts": "export const a = 1;\n", "conf/gen/denylist.json": "{}\n" }, (root) => {
+    const r = scanCopySet(root, { denylist: false, allow: [{ rule: "brand.*", path: "conf/gen/denylist.json", reason }] });
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.file]), [["brand.denylist-committed", "conf/gen/denylist.json"]]);
+  });
+  // The documented command with such a config, in a checkout with no survey: a usage error, never a pass.
+  const bare = scratchUnit();
+  const target = tree({ "src/index.ts": "export const a = 1;\n", "guard.json": JSON.stringify({ allow: [{ rule: "brand.denylist-missing", path: ".", reason }] }) });
+  try {
+    assert.equal(bare.run([join(target, "src"), "--copy-set", "--config", join(target, "guard.json")]).code, 2);
+    assert.equal(bare.run([join(target, "src"), "--copy-set"]).code, 1);
+  } finally { drop(bare.root); drop(target); }
+});
+
 test("money-no-float flags float arithmetic on money values, and integer minor units are clean", async () => {
   const bad = ["const a = parseFloat(price);", "const t = amount * 0.18;", "const s = total.toFixed(2);", "const c = Math.round(x * 100);"].join("\n");
   const found = await scan({ "src/pay.ts": `${bad}\n`, "src/ok.ts": "const n = parseInt(count, 10);\nconst r = ratio.toFixed(2);\nconst c = toMinor(x);\n" }, { packs: ["money-no-float"] });
@@ -127,5 +151,8 @@ test("loadConfig reads allow, rules and packs from JSON with static errors", asy
     assert.throws(() => loadConfig(join(root, "missing.json")), /not valid JSON/);
     writeFileSync(join(root, "arr.json"), "[]");
     assert.throws(() => loadConfig(join(root, "arr.json")), /must be an object/);
+    writeFileSync(join(root, "src.ts"), "export const a = 1;\n");
+    const twice = await cli([join(root, "src.ts"), "--config", join(root, "ok.json"), "--pack", "raw-colour", "--no-denylist"]);
+    assert.equal(twice.code, 0, "a pack named in the config and by --pack loads once");
   } finally { drop(root); }
 });

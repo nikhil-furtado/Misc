@@ -55,7 +55,7 @@ test("comment blanking keeps code after unterminated regex candidates, strings a
 test("a binary file is never a text finding for the name, hygiene or content scanners, but its name is still checked", async () => {
   const png = "\u0000\u0001\u0002png";
   const r = await withTree({ "assets/logo.png": png, "dist/blob.bin": png, "src/a.ts": "export const a = 1;\n" }, (root) => scanCopySet(root, { denylist: { version: 1, terms: [{ term: "logo", kind: "product", mode: "token" }] }, packs: ["raw-colour"] }));
-  assert.deepEqual(r.findings.map((f) => [f.rule, f.file]), [["hygiene.build-output", "dist/blob.bin"]]);
+  assert.deepEqual(r.findings.map((f) => [f.rule, f.file, f.line]), [["brand.product-name", "assets/logo.png", 0], ["hygiene.build-output", "dist/blob.bin", 1]], "a listed name in the path of a binary is found at line 0, never in its bytes");
   assert.equal(r.summary.binary, 2);
 });
 
@@ -127,4 +127,9 @@ test("CLI fallbacks: a copied guard prints static FND text, conflicting denylist
   const direct = spawnSync(process.execPath, [join(UNIT, "guard.mjs"), "--help"], { encoding: "utf8" });
   assert.equal(direct.status, 0);
   assert.match(direct.stdout, /--no-denylist/);
+});
+
+test("a rule context with an unbounded wildcard run is refused, because it would cost the square of the line", () => {
+  for (const context of ["token.*railway", "a.+b", "a.{2,}b"]) assert.throws(() => compileRules([{ id: "demo.ctx", regex: "x", context }]), (e) => e instanceof ScannerError && /invalid pattern/.test(e.message), context);
+  assert.doesNotThrow(() => compileRules([{ id: "demo.ctx", regex: "x", context: "a.{0,40}b|\\.\\*literal" }]));
 });

@@ -21,7 +21,7 @@ const USAGE = `usage: guard.mjs [run] [paths...] [options]
   --pack NAME             enable a rule pack (${PACK_NAMES.join(", ")}); repeatable
   --denylist FILE         brand denylist (default: the generated file, else one built in memory from the survey index)
   --build-denylist        always build the denylist in memory from the survey index (nothing is written)
-  --require-denylist      fail when no denylist is available (always on with --copy-set; otherwise a warning)
+  --require-denylist      fail when no denylist is available (a copy-set scan always requires one; otherwise a warning)
   --no-denylist           scan without names, deliberately (an app that has no survey index)
   --layer L --kind K --module-id ID --dev-bypass-home ID
   --allow-empty           do not fail a scan that covers no files
@@ -66,7 +66,7 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     o = parseArgs(argv);
     if (o.flags.has("--help")) { out.write(`${USAGE}\n`); return 0; }
     const config = o.config ? loadConfig(resolve(o.config)) : {};
-    const packs = [...(config.packs ?? []), ...o.packs];
+    const packs = [...new Set([...(config.packs ?? []), ...o.packs])]; // a pack named in the config and by --pack loads once
     if (o.flags.has("--self-test")) {
       const problems = [...selfTestAll(), ...selfTestRules({ rules: config.rules ?? [] })];
       out.write(problems.length ? `${problems.map((p) => `${p.rule}  ${p.problem}`).join("\n")}\nself-test: ${problems.length} problem(s)\n` : "self-test: every rule flags its fixtures and ignores its clean ones\n");
@@ -78,7 +78,7 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     for (const p of o.paths) if (!existsSync(p)) throw Object.assign(new ScannerError("a path to scan does not exist"), { env: true });
     if (o.flags.has("--no-denylist") && (o.denylist || o.flags.has("--build-denylist") || o.flags.has("--require-denylist"))) throw new ScannerError("--no-denylist cannot be combined with another denylist option");
     const denylist = o.denylist ? resolve(o.denylist) : o.flags.has("--build-denylist") ? buildDenylist() : o.flags.has("--no-denylist") ? false : resolveDenylist(undefined);
-    const shared = { allow: config.allow ?? [], denylist, requireDenylist: o.flags.has("--require-denylist") || o.flags.has("--copy-set"), allowEmpty: o.flags.has("--allow-empty"), layer: o.layer, kind: o.kind, moduleId: o.moduleId, devBypassHome: o.devBypassHome };
+    const shared = { allow: config.allow ?? [], denylist, requireDenylist: o.flags.has("--require-denylist"), allowEmpty: o.flags.has("--allow-empty"), layer: o.layer, kind: o.kind, moduleId: o.moduleId, devBypassHome: o.devBypassHome };
     const names = (o.scanners ?? "secrets,pii,brand,failopen").split(",");
     if (names.some((n) => !SCANNERS[n] && n !== "content")) throw new ScannerError("unknown scanner name");
     const content = { rules: config.rules ?? [], packs };

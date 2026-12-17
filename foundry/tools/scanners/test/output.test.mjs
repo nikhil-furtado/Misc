@@ -138,6 +138,15 @@ test("[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits sc
   await timed(`x${".a".repeat(500_000)}\n`, 2000, "a 1 MB dotted chain");
   await timed("catch(".repeat(160_000), 2000, "an unclosed catch repeated");
   await timed("otp".repeat(330_000), 2000, "a repeated code word");
+  // Context and credential-name words repeated over one line: a context is two bounded searches, a name is bounded.
+  const mb = (unit) => unit.repeat(Math.ceil(1_000_000 / unit.length));
+  await timed(mb("token "), 2000, "a 1 MB line of 'token '");
+  await timed(mb("Bearer "), 2000, "a 1 MB line of 'Bearer '");
+  await timed(mb("token"), 2000, "a 1 MB run of 'token'");
+  await timed(mb("render authorization railway "), 2000, "provider and credential words alternating");
+  await timed(mb("=/["), 2000, "a 1 MB line of unclosed regex classes");
+  await timed(`const isProduction = process.env.APP_ENV === "production";\n${mb('x = isProduction || process.env.NODE_ENV === "production"; ')}\n`, 2000, "NODE_ENV checks next to isProduction on one line");
+  await timed(`const isProduction = process.env.APP_ENV === "production";\n${'x = isProduction && process.env.NODE_ENV === "test";\n'.repeat(18_000)}`, 2000, "18,000 NODE_ENV checks next to isProduction");
   const many = await timed("export const x = Math.random();\n".repeat(60_000), 8000, "60,000 hits in 1.9 MB");
   assert.equal(many.findings.length, 60_000);
   assert.equal(many.findings.at(-1).line, 60_000, "line numbers stay exact");
@@ -149,6 +158,14 @@ test("a secret that straddles a 20,000-character chunk boundary of a long line i
     const line = `${"x ".repeat(at / 2)}${key}${" y".repeat(15_000)}\n`;
     const r = await withTree({ "src/a.txt": line }, (root) => runScanners([secretsScanner], { root }));
     assert.deepEqual(r.findings.map((f) => f.rule), ["secret.aws-access-key"], `key at offset ${at}`);
+  }
+  // A 469-character token: longer than a small overlap, so it is only found if chunks overlap by more than it.
+  const jwt = ["eyJ", "A".repeat(197), ".", "eyJ", "B".repeat(197), ".", "C".repeat(67)].join("");
+  assert.equal(jwt.length, 469);
+  for (const at of [100, 19_700, 19_900, 35_800]) {
+    const line = `${"x ".repeat(at / 2)}${jwt}${" y".repeat(15_000)}\n`;
+    const r = await withTree({ "src/a.txt": line }, (root) => runScanners([secretsScanner], { root }));
+    assert.deepEqual(r.findings.map((f) => f.rule), ["secret.jwt"], `token at offset ${at}`);
   }
 });
 

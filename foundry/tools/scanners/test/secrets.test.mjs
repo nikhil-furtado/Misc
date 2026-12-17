@@ -29,8 +29,8 @@ test("[INV-guard-scanners-9] every secret shape is found in a source file, and a
 });
 
 test("[INV-guard-scanners-10] a committed env file or key file is reported by name, examples and templates are not", async () => {
-  const real = [".env", ".env.local", ".env.production", "config/.env.staging", "deploy/id_rsa", ".pgpass", "certs/client.p12", "store.jks"];
-  const safe = [".env.example", ".env.sample", ".env.template", ".env.dist", "deploy/id_rsa.pub", "src/environment.ts", "certs/public.pem"];
+  const real = [".env", ".env.local", ".env.production", "config/.env.staging", "deploy/id_rsa", ".pgpass", "certs/client.p12", "store.jks", ".envrc", "certs/server.key", "tls/privkey.key"];
+  const safe = [".env.example", ".env.sample", ".env.template", ".env.dist", "deploy/id_rsa.pub", "src/environment.ts", "certs/public.pem", "slides/talk.key"];
   const files = {};
   for (const r of [...real, ...safe]) files[r] = "";
   const found = await scan(files);
@@ -85,4 +85,20 @@ test("slugs, UI attributes, loopback dev URLs and test fixtures are not secrets;
   assert.deepEqual((await scan({ "src/b.ts": loud })).map((f) => [f.rule, f.line]), [["secret.generic-assignment", 1], ["secret.generic-assignment", 2], ["secret.db-url-credentials", 3], ["secret.db-url-credentials", 4]]);
   const tests = [`const a = { password: 'Sup3rSecret!' };`, "const b = { AUTH_SECRET: 'test-secret-value-0123456789abcdef' };", `const c = { API_KEY: '${random}' };`].join("\n");
   assert.deepEqual((await scan({ "tests/a.test.ts": tests })).map((f) => [f.rule, f.line]), [["secret.generic-assignment", 3]], "in tests only a random-looking key remains a finding");
+});
+
+test("a hosting token needs a provider word and a credential word in order on its line; the generic name rule stays bounded", async () => {
+  const uuid = ["01234567", "89ab", "cdef", "0123", "456789abcdef"].join("-");
+  const lines = [
+    `const railwayToken = "${uuid}";`,
+    `headers.authorization = "Bearer ${uuid}"; // vercel`,
+    `const token = "${uuid}"; render(view);`,
+    `const id = "${uuid}"; // railway`,
+    `const renderer = load(); const ref = "${uuid}";`,
+  ];
+  const found = await scan({ "src/h.ts": `${lines.join("\n")}\n` });
+  assert.deepEqual(found.filter((f) => f.rule === "secret.hosting-token").map((f) => f.line), [1, 2], "provider before credential, or credential before a provider other than render");
+  const longName = `${"a".repeat(70)}_token`;
+  assert.deepEqual(await scan({ "src/n.ts": `const ${longName} = "${fakeValue(3)}";\n` }), [], "a credential name over 64 characters before its keyword is not a match");
+  assert.deepEqual(rules(await scan({ "src/n.ts": `const ${"a".repeat(60)}_token = "${fakeValue(3)}";\n` })), ["secret.generic-assignment"]);
 });

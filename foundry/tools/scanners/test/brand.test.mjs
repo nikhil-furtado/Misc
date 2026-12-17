@@ -7,6 +7,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brandScanner, isAllowedHost, loadDenylist, scanBrand, termSource } from "../brand.mjs";
 import { runScanners } from "../lib.mjs";
+import { scanCopySet } from "../copy-set.mjs";
 import { cli, drop, rules, tree, withTree } from "./helpers.mjs";
 
 const scan = (files, denylist = false, opts = {}) => withTree(files, (root) => scanBrand(root, { denylist, ...opts }).findings);
@@ -137,4 +138,41 @@ test("a denylist file is never scanned for the terms it lists", async () => {
     writeFileSync(join(root, "denylist.json"), JSON.stringify(list({ term, kind: "repo", mode: "substring" })));
     assert.deepEqual(runScanners([brandScanner], { root, denylist: join(root, "denylist.json") }).findings, []);
   } finally { drop(root); }
+});
+
+test("[INV-guard-scanners-29] a listed name or a real hostname used as a file or directory name in a copy set is a finding that never echoes it", async () => {
+  const repo = ["zq", "sample", "repo"].join("-");
+  const deny = list({ term: repo, kind: "repo", mode: "substring" }, { term: "Quuxly", kind: "product", mode: "token" });
+  const site = host("client-site", ".com");
+  const files = {
+    "src/index.ts": "export const a = 1;\n",
+    [`src/${repo}/index.ts`]: "export const b = 1;\n",
+    [`src/${repo}-adapter.ts`]: "export const c = 1;\n",
+    "docs/quuxly-notes.md": "notes\n",
+    [`config/${site}.json`]: "{}\n",
+    [`hosts/${site}/a.txt`]: "x\n",
+    [`bin/${repo}`]: "x\n",
+  };
+  await withTree(files, async (root) => {
+    const r = scanCopySet(root, { denylist: deny });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.file, f.line]), [
+      ["brand.repo-name", `bin/${repo}`, 0],
+      ["brand.hostname", `config/${site}.json`, 0],
+      ["brand.product-name", "docs/quuxly-notes.md", 0],
+      ["brand.hostname", `hosts/${site}/a.txt`, 0],
+      ["brand.repo-name", `src/${repo}-adapter.ts`, 0],
+      ["brand.repo-name", `src/${repo}/index.ts`, 0],
+    ]);
+    for (const f of r.findings) assert.ok(!f.message.includes(repo) && !f.message.toLowerCase().includes("quuxly") && !f.message.includes(site), "the message is static");
+    const holder = tree({ "list.json": JSON.stringify(deny) });
+    try {
+      const run = await cli([root, "--copy-set", "--denylist", join(holder, "list.json")]);
+      assert.equal(run.code, 1, "the documented copy-set command fails on a name in a path");
+      assert.equal(run.stdout.split("\n").filter((l) => l.includes(":0  brand.")).length, 6);
+    } finally { drop(holder); }
+  });
+  const clean = { "src/index.ts": "export const a = 1;\n", "src/example.com.ts": "x\n", "README.md": "x\n", "next.config.mjs": "x\n", "src/api.example.com/a.ts": "x\n" };
+  assert.deepEqual((await withTree(clean, (root) => scanCopySet(root, { denylist: deny }))).findings, [], "reserved hosts and ordinary file names are clean");
+  assert.deepEqual((await withTree({ [`src/${repo}/index.ts`]: "x\n" }, (root) => runScanners([brandScanner], { root, denylist: deny }))).findings, [], "a tree scan checks content only: paths are a copy-set rule");
 });

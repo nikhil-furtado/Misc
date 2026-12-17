@@ -1,9 +1,9 @@
 // Shared test helpers. Fixtures that need a secret-shaped, personal or identifying string build it here at test
 // time from segments; nothing in this directory commits such a string whole.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main } from "../guard.mjs";
 
@@ -28,6 +28,27 @@ export const drop = (root) => rmSync(root, { recursive: true, force: true });
 export async function withTree(files, fn) {
   const root = tree(files);
   try { return await fn(root); } finally { drop(root); }
+}
+
+const GENERATED = new Set(["denylist.json", "denylist.extra.txt"]);
+/**
+ * A scratch copy of this unit at <tmp>/tools/scanners, without any generated denylist. The read-only survey index and
+ * the CLI sources are linked in only when asked, so a test can run the guard of a checkout that has no survey.
+ * run(args) runs the copy's guard.mjs as a child process. Remove it with drop(root).
+ */
+export function scratchUnit({ survey = false, cli = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "guard-unit-"));
+  const unit = join(root, "tools", "scanners");
+  mkdirSync(unit, { recursive: true });
+  cpSync(UNIT, unit, { recursive: true, filter: (src) => !GENERATED.has(basename(src)) });
+  const link = (from, to) => { if (existsSync(from)) { mkdirSync(dirname(to), { recursive: true }); symlinkSync(realpathSync(from), to); } };
+  if (survey) link(join(UNIT, "..", "..", "docs", "portfolio"), join(root, "docs", "portfolio"));
+  if (cli) link(join(UNIT, "..", "cli"), join(root, "tools", "cli"));
+  const run = (args, options = {}) => {
+    const r = spawnSync(process.execPath, [join(unit, "guard.mjs"), ...args], { encoding: "utf8", timeout: 120_000, ...options });
+    return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+  };
+  return { root, unit, run };
 }
 
 /** Run the CLI in process with captured streams. */

@@ -19,6 +19,7 @@ const TLDS = `(?:${H.tlds.join("|")})`;
 const RESERVED_TLD = new Set(H.reservedTlds);
 const HOSTING = H.hostingShapes.map((s) => new RegExp(s, "i"));
 const SHAPE_DEFS = P.rules.filter((r) => r.regex).map((r) => ({ ...r, regex: r.regex.replaceAll("{TLDS}", TLDS) }));
+const PATH_HOST = new RegExp(`^(?:[A-Za-z0-9-]+\\.)+${TLDS}$`, "i");
 
 function hostAllowed(host) {
   const h = host.toLowerCase().replace(/\.$/, "");
@@ -78,6 +79,22 @@ export function loadDenylist(source) {
   return data;
 }
 
+/** A denylist with no terms, or a generated one with no repository names, names nothing: it counts as missing. */
+const namesSomething = (deny) => deny.terms.length > 0 && (deny.generator !== "build-denylist" || deny.terms.some((t) => t.kind === "repo"));
+
+/**
+ * A copy-set path ships as a path (add copies src/<name>/index.ts verbatim), so the denylist names and the hostname
+ * shape run over every path segment too. Reported at line 0, the path's own line; the finding never carries the segment.
+ */
+function pathFindings(rel, state, opts) {
+  const names = scanLines(rel, { rel, base: rel, isTest: false, isLock: false }, state.names, VALIDATORS, opts).map((f) => ({ ...f, line: 0 }));
+  const segments = rel.split("/");
+  const last = segments.at(-1);
+  const candidates = [...segments, last.includes(".") ? last.slice(0, last.lastIndexOf(".")) : last];
+  const host = candidates.some((c) => PATH_HOST.test(c) && VALIDATORS.bareHost([c, c]));
+  return host ? [...names, makeFinding(CATALOGUE["brand.hostname"], rel, 0)] : names;
+}
+
 function denylistDefs(deny) {
   const defs = [];
   const groups = new Map();
@@ -111,6 +128,7 @@ export const brandScanner = {
     let deny = null;
     if (opts.denylist) deny = loadDenylist(opts.denylist);
     else if (opts.denylist === undefined) { try { deny = loadDenylist(DEFAULT_DENYLIST); } catch { deny = null; } }
+    if (deny && !namesSomething(deny)) deny = null;
     const missing = !deny && opts.denylist !== false;
     return {
       shape: compileRules(SHAPE_DEFS),
@@ -125,6 +143,7 @@ export const brandScanner = {
       if (denylistCommitted(opts, file.info.rel)) out.push(makeFinding(CATALOGUE["brand.denylist-committed"], file.info.rel, 1));
       return out;
     }
+    if (opts.copySet) out.push(...pathFindings(file.info.rel, state, opts));
     if (file.text === null) return out;
     // A lock file names third parties on every line (funding and author links); only registry sources are of interest, names are checked everywhere.
     const shapeText = file.info.isLock ? file.text.split("\n").map((l) => (LOCK_SOURCE.test(l) ? l : "")).join("\n") : file.text;

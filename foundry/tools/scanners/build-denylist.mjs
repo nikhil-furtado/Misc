@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { FOUNDRY_ROOT, HERE, ScannerError, escapeRe, fileInfo, gitState, loadPatterns, sha256 } from "./lib.mjs";
-import { KINDS, isAllowedHost } from "./brand.mjs";
+import { KINDS, isAllowedHost, loadDenylist } from "./brand.mjs";
 import { secretsScanner } from "./secrets.mjs";
 
 const A = loadPatterns("ambiguous");
@@ -107,16 +107,26 @@ function finish(cands) {
 }
 
 const built = new Map();
+/** Every term of either list, once (by kind, mode and lower-case term): a stale file can add names, never remove them. */
+export function mergeDenylists(a, b) {
+  const seen = new Map();
+  for (const t of [...a.terms, ...b.terms]) { const key = `${t.kind}|${t.mode}|${t.term.toLowerCase()}`; if (!seen.has(key)) seen.set(key, t); }
+  return { version: 1, generator: "build-denylist", terms: [...seen.values()] };
+}
+
 /**
- * The denylist a scan uses: an explicit path, object, false (opted out) or null (none) as given; otherwise the
- * generated file when present; otherwise one built in memory from the survey index (once per process and root);
- * otherwise undefined, which the brand scanner reports as brand.denylist-missing.
+ * The denylist a scan uses: an explicit path, object, false (opted out) or null (none) as given. Otherwise, when the
+ * survey index is reachable, the list built from it in memory (once per process and root), merged with the generated
+ * file when that exists, so an empty or stale file can never drop a name the survey holds (spec 13.4: rebuilt at verify
+ * time); without the survey, the generated file; otherwise undefined, which the brand scanner reports as
+ * brand.denylist-missing (as it does a list with no terms).
  */
 export function resolveDenylist(given, { root = FOUNDRY_ROOT, generated = DEFAULT_OUT } = {}) {
   if (given !== undefined) return given;
-  if (existsSync(generated)) return generated;
   if (!built.has(root)) { try { built.set(root, buildDenylist({ root })); } catch { built.set(root, undefined); } }
-  return built.get(root);
+  const fresh = built.get(root);
+  if (!existsSync(generated)) return fresh;
+  return fresh ? mergeDenylists(fresh, loadDenylist(generated)) : generated;
 }
 
 /** Write the denylist, refusing any path that git would commit. */

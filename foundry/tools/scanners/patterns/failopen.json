@@ -5,7 +5,6 @@
   "SECRET",
   "PASSWORD",
   "PASSWD",
-  "PWD",
   "TOKEN",
   "KEY",
   "HASH",
@@ -24,6 +23,88 @@
   "VERSION",
   "RELEASE"
  ],
+ "publicTokens": [
+  "PUBLIC",
+  "PUBLISHABLE"
+ ],
+ "qualifierTokens": [
+  "ROUNDS",
+  "LENGTH",
+  "LEN",
+  "ALGORITHM",
+  "ALG",
+  "URL",
+  "URI",
+  "ENDPOINT",
+  "PREFIX",
+  "HEADER",
+  "TTL",
+  "EXPIRY",
+  "EXPIRES",
+  "LIFETIME",
+  "PATH",
+  "FILE",
+  "DIR",
+  "NAME",
+  "FIELD",
+  "PARAM",
+  "COOKIE",
+  "STRATEGY",
+  "TYPE",
+  "FORMAT",
+  "VERSION",
+  "MIN",
+  "MAX",
+  "SIZE",
+  "BYTES",
+  "BITS",
+  "COUNT",
+  "ENABLED"
+ ],
+ "suffixExemptWords": [
+  "MONKEY",
+  "WHISKEY",
+  "WHISKY",
+  "HOCKEY",
+  "TURKEY",
+  "DONKEY",
+  "JOCKEY",
+  "LACKEY",
+  "HOTKEY",
+  "BASALT",
+  "ASPHALT",
+  "SMASH",
+  "RASH"
+ ],
+ "dataKeyPrefixes": [
+  "CACHE",
+  "SORT",
+  "PRIMARY",
+  "FOREIGN",
+  "PARTITION",
+  "IDEMPOTENCY",
+  "STORAGE",
+  "LOCAL",
+  "QUERY",
+  "ROUTE",
+  "MAP",
+  "LOOKUP",
+  "UNIQUE",
+  "COMPOSITE",
+  "SHORTCUT",
+  "HOT",
+  "GROUP",
+  "DEDUPE",
+  "DEDUP",
+  "RATE",
+  "LIMIT",
+  "LOCK",
+  "QUEUE",
+  "EVENT",
+  "OBJECT",
+  "BUCKET",
+  "SESSION_STORE"
+ ],
  "mathRandomSkipLayers": [
   "ui",
   "design"
@@ -33,12 +114,13 @@
   "assertNotProduction"
  ],
  "patterns": {
-  "mathRandom": "\\bMath\\s*(?:\\?\\.|\\.)\\s*random\\s*\\(|\\bMath\\s*(?:\\?\\.)?\\[\\s*[\\\"'`]random[\\\"'`]\\s*\\]|\\{[^{}=]{0,200}\\brandom\\b[^{}=]{0,200}\\}\\s*=\\s*Math\\b",
+  "mathRandom": "\\bMath\\s*(?:\\?\\.|\\.)\\s*random\\b|\\bMath\\s*(?:\\?\\.)?\\[\\s*[\\\"'`]random[\\\"'`]\\s*\\]|\\{[^{}=]{0,200}\\brandom\\b[^{}=]{0,200}\\}\\s*=\\s*Math\\b",
   "bypassFlag": "\\b(?:AUTH_DISABLED|DISABLE_AUTH|DISABLE_AUTHENTICATION|AUTH_DISABLE|AUTH_BYPASS|BYPASS_AUTH|SKIP_AUTH|NO_AUTH|AUTH_OFF|DEV_LOGIN|DEMO_LOGIN|DUMMY_LOGIN|FIXED_OTP|DEV_OTP|TEST_OTP|MASTER_OTP|OTP_BYPASS|BYPASS_OTP|authDisabled|disableAuth|skipAuth|bypassAuth|devLogin|demoLogin|dummyLogin|fixedOtp|otpBypass|bypassOtp)\\b",
-  "staticCode": "\\b(?:\\w{0,40}(?:otp|OTP|Otp)\\w{0,40}|pin|PIN|passcode|verificationCode|verification_code)\\s*(?:===?|!==?|==|!=|:|=)\\s*[\\\"'`]\\d{4,8}[\\\"'`]",
+  "staticCode": "\\b(?:\\w{0,40}(?:otp|OTP|Otp)\\w{0,40}|pin|PIN|passcode|verificationCode|verification_code)\\s*(?:(?:===?|!==?|==|!=|:|=)\\s*[\"'`]\\d{4,8}[\"'`]|(?:===?|!==?)\\s*\\d{4,8}\\b)|\\b(?:code|Code)\\s*(?:===?|==)\\s*[\"'`]?(?:(\\d)\\1{3,7}|123456|1234)[\"'`]?(?!\\d)",
   "fakeLoginPath": "[\\\"'`/](?:dev|dummy|demo|fake|backdoor|bypass)[-_/](?:login|signin|sign-in|auth)\\b",
-  "nodeEnv": "\\bNODE_ENV\\b\\s*(?:===?|!==?|==|!=)\\s*[\\\"'`](?:production|development|test)[\\\"'`]|[\\\"'`](?:production|development|test)[\\\"'`]\\s*(?:===?|!==?|==|!=)\\s*(?:[\\w$.]+\\.)?NODE_ENV\\b",
-  "swallowedEmpty": "catch\\s*(?:\\([^)]{0,200}\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})"
+  "nodeEnv": "\\bNODE_ENV\\b(?:[\"'`]\\s*\\])?\\s*(?:===?|!==?)\\s*[\"'`](?:production|development|test)[\"'`]|[\"'`](?:production|development|test)[\"'`]\\s*(?:===?|!==?)\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\bswitch\\s*\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\.includes\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])",
+  "swallowedEmpty": "catch\\s*(?:\\([^)]{0,200}\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})",
+  "pyRandom": "\\brandom\\s*\\.\\s*(?:random|randint|randrange|choice|choices|getrandbits|sample)\\s*\\("
  },
  "rules": [
   {
@@ -168,6 +250,10 @@
      [
       "const id = Math.",
       "random().toString(36);"
+     ],
+     [
+      "const rnd = Math.",
+      "random;"
      ]
     ],
     "clean": [
@@ -196,6 +282,10 @@
      [
       "const skip = cfg.skip",
       "Auth;"
+     ],
+     [
+      "if (process.env.auth",
+      "_disabled) next();"
      ]
     ],
     "clean": [
@@ -220,6 +310,14 @@
      [
       "const devOtp = '4",
       "444';"
+     ],
+     [
+      "if (code === \"00",
+      "0000\") ok();"
+     ],
+     [
+      "if (otp == 12",
+      "3456) ok();"
      ]
     ],
     "clean": [
@@ -228,6 +326,10 @@
      ],
      [
       "const otp = randomCode();"
+     ],
+     [
+      "const otpExpiryMs = 30",
+      "0000;"
      ]
     ]
    }
@@ -298,5 +400,6 @@
  "suffixPattern": "(?:SECRET|PASSWORD|PASSWD|PASSPHRASE|TOKEN|APIKEY|KEY|HASH|SALT|CREDENTIALS?)$",
  "nodeEnvSafeFlags": [
   "isProduction"
- ]
+ ],
+ "bypassFlagFlags": "gi"
 }

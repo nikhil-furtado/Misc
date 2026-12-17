@@ -3,13 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FOUNDRY_ROOT, ScannerError, runScanners } from "../lib.mjs";
 import { brandScanner } from "../brand.mjs";
 import { secretsScanner } from "../secrets.mjs";
-import { buildDenylist, resolveDenylist, writeDenylist } from "../build-denylist.mjs";
-import { UNIT, drop, fakeValue, tree } from "./helpers.mjs";
+import { buildDenylist, mergeDenylists, resolveDenylist, writeDenylist } from "../build-denylist.mjs";
+import { scanCopySet } from "../copy-set.mjs";
+import { UNIT, drop, fakeValue, scratchUnit, tree, withTree } from "./helpers.mjs";
 
 delete process.env.FOUNDRY_DENYLIST_EXTRA;
 const GEN = join(UNIT, "build-denylist.mjs");
@@ -133,17 +134,19 @@ test("[INV-guard-scanners-20] the writer refuses a path git would commit and the
   } finally { drop(root); drop(dir); }
 });
 
-test("resolveDenylist: a given value wins, then the generated file, then an in-memory build, else undefined; short and stop-word terms are dropped", () => {
+test("resolveDenylist: a given value wins, then the survey build (merged with the generated file), then the file alone, else undefined; short and stop-word terms are dropped", () => {
   const { root, long } = synthetic();
   const extra = tree({ "x.txt": "client:z\nclient:zq-kept-client\n", "gen.json": "{}" }, "guard-extra-");
   try {
     assert.equal(resolveDenylist(false), false);
     assert.equal(resolveDenylist(null), null);
-    assert.equal(resolveDenylist(undefined, { generated: join(extra, "gen.json") }), join(extra, "gen.json"));
+    const noSurvey = join(extra, "no-survey");
+    assert.equal(resolveDenylist(undefined, { generated: join(extra, "gen.json"), root: noSurvey }), join(extra, "gen.json"), "without a survey the file is used as it is");
+    assert.throws(() => resolveDenylist(undefined, { generated: join(extra, "gen.json"), root }), (e) => e instanceof ScannerError && /denylist must be an object/.test(e.message), "a malformed file next to a survey is a static error");
     const built = resolveDenylist(undefined, { generated: join(extra, "none.json"), root });
     assert.ok(termsOf(built, "repo").includes(long));
     assert.equal(resolveDenylist(undefined, { generated: join(extra, "none.json"), root }), built, "built once per root");
-    assert.equal(resolveDenylist(undefined, { generated: join(extra, "none.json"), root: join(extra, "no-survey") }), undefined);
+    assert.equal(resolveDenylist(undefined, { generated: join(extra, "none.json"), root: noSurvey }), undefined);
     const data = buildDenylist({ root, extraFiles: [join(extra, "x.txt")] });
     assert.deepEqual(termsOf(data, "client"), ["zq-kept-client"], "a one-letter term is never listed");
   } finally { drop(root); drop(extra); }
@@ -181,4 +184,64 @@ test("the real survey builds a denylist with every repository, and no term is se
   assert.ok(termsOf(data, "repo").length >= 25, "at least the 25 surveyed repositories");
   assert.ok(termsOf(data, "hostname").length >= 1);
   assert.deepEqual(secretFindings(data), []);
+});
+
+const surveyName = () => {
+  const dir = join(FOUNDRY_ROOT, ...survey);
+  return existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("_")).map((e) => e.name).sort((a, b) => b.length - a.length)[0] : undefined;
+};
+
+test("[INV-guard-scanners-27] a denylist that names nothing counts as missing: an empty list, or a generated one with no repository names, never passes a name", async () => {
+  const empty = { version: 1, terms: [] };
+  const noRepos = { version: 1, generator: "build-denylist", terms: [{ term: "Quuxly", kind: "product", mode: "token" }] };
+  await withTree({ "src/index.ts": "export const a = 1;\n" }, (root) => {
+    for (const deny of [empty, noRepos]) {
+      const r = scanCopySet(root, { denylist: deny });
+      assert.deepEqual([r.ok, r.findings.map((f) => [f.rule, f.severity])], [false, [["brand.denylist-missing", "error"]]]);
+      assert.deepEqual(runScanners([brandScanner], { root, denylist: deny }).findings.map((f) => [f.rule, f.severity]), [["brand.denylist-missing", "warning"]]);
+      assert.equal(runScanners([brandScanner], { root, denylist: deny, requireDenylist: true }).findings[0].severity, "error");
+    }
+    const handMade = { version: 1, terms: [{ term: "Quuxly", kind: "product", mode: "token" }] };
+    assert.equal(scanCopySet(root, { denylist: handMade }).ok, true, "a hand-made list with terms is a list");
+  });
+  // An empty generated file in a checkout with no survey: the documented commands fail instead of passing names.
+  const bare = scratchUnit();
+  const target = tree({ "src/index.ts": "export const a = 1;\n" });
+  try {
+    writeFileSync(join(bare.unit, "denylist.json"), JSON.stringify(empty));
+    const copy = bare.run([target, "--copy-set"]);
+    assert.equal(copy.code, 1);
+    assert.match(copy.stdout, /brand\.denylist-missing/);
+    assert.equal(bare.run([target, "--require-denylist"]).code, 1);
+  } finally { drop(bare.root); drop(target); }
+});
+
+test("[INV-guard-scanners-28] a stale or empty generated denylist never drops a name the survey holds: the survey build is merged in", async () => {
+  const { root, long } = synthetic();
+  const dir = tree({ "empty.json": JSON.stringify({ version: 1, terms: [] }), "stale.json": JSON.stringify({ version: 1, terms: [{ term: "zq-extra-name", kind: "client", mode: "substring" }] }) }, "guard-gen-");
+  try {
+    for (const file of ["empty.json", "stale.json"]) {
+      const deny = resolveDenylist(undefined, { generated: join(dir, file), root });
+      assert.ok(termsOf(deny, "repo").includes(long), `${file}: the survey's names are kept`);
+      if (file === "stale.json") assert.ok(termsOf(deny, "client").includes("zq-extra-name"), "the file's own names are kept too");
+      const found = await withTree({ "src/a.ts": `// ${long}\n` }, (t) => scanCopySet(t, { denylist: deny }).findings);
+      assert.deepEqual(found.map((f) => f.rule), ["brand.repo-name"]);
+    }
+    const twice = mergeDenylists({ terms: [{ term: "Ab", kind: "repo", mode: "token" }] }, { terms: [{ term: "ab", kind: "repo", mode: "token" }] });
+    assert.equal(twice.terms.length, 1, "a term listed by both is kept once");
+  } finally { drop(root); drop(dir); }
+  // The documented command in a checkout with the survey and an empty generated file still finds a surveyed name.
+  const name = surveyName();
+  if (!name) return; // needs the survey index
+  const linked = scratchUnit({ survey: true });
+  const target = tree({ "PROVENANCE.md": `Sources: ${name}.\n`, "src/index.ts": `// from ${name}\nexport const a = 1;\n` });
+  try {
+    writeFileSync(join(linked.unit, "denylist.json"), JSON.stringify({ version: 1, terms: [] }));
+    for (const args of [[target, "--copy-set"], [target, "--copy-set", "--require-denylist"]]) {
+      const run = linked.run(args);
+      assert.equal(run.code, 1, args.join(" "));
+      assert.match(run.stdout, /src\/index\.ts:1 {2}brand\.repo-name/);
+      assert.ok(!run.stdout.includes(name) && !run.stderr.includes(name), "the name is never printed");
+    }
+  } finally { drop(linked.root); drop(target); }
 });

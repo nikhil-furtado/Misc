@@ -84,3 +84,12 @@ test("a path into a personal home directory is reported, generic users and place
   const found = await scan({ "src/a.ts": `const p = "${personal}";\nconst q = "/home/user/project";\nconst r = "/Users/<you>/x";\n` });
   assert.deepEqual(found.map((f) => [f.rule, f.line]), [["pii.local-path", 1]]);
 });
+
+test("US social security and employer numbers and a bank account number are found next to their words only", async () => {
+  const ssn = ["512", "48", "2391"].join("-");
+  const ein = ["54", "2391047"].join("-");
+  const acct = ["50100", "2391047"].join("");
+  const text = [`const ssn = "${ssn}";`, `const ref = "${ssn}";`, `const ein = "${ein}";`, `const order = "${ein}";`, `const bankAccount = "${acct}";`, `const orderId = "${acct}";`, `const ssn2 = "${["000", "48", "2391"].join("-")}"; // ssn`].join("\n");
+  const found = await withTree({ "src/p.ts": `${text}\n` }, (root) => scanPii(root).findings);
+  assert.deepEqual(found.map((f) => [f.rule, f.line]), [["pii.us-ssn", 1], ["pii.us-ein", 3], ["pii.bank-account", 5]]);
+});
