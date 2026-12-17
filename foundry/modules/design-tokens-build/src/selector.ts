@@ -1,7 +1,7 @@
 // Selectors as the gate needs them: one canonical spelling (lower-case pseudo-classes and type selectors, CSS
 // escapes decoded, attribute values quoted, the attribute `s` flag dropped and `i` lower-cased), specificity, and
-// whether a selector matches the element a scope describes. A scope is an element: the root (`:root`, `html`) or an
-// island, with the classes and attributes its selectors name. Anything this reader cannot decide (`:hover`, `:has()`,
+// whether a selector matches one element state of a scope: the root (`:root`, `html`) or an island, with the classes
+// and attributes its one selector names (a scope is a list of such states, each measured on its own). Anything this reader cannot decide (`:hover`, `:has()`,
 // a combinator, `*` alone) is "no" or "unknown", which the gate treats as not placed and reports. Recursive descent,
 // one pass over the text, nesting of :is()/:not() capped at MAX_SELECTOR_NESTING.
 
@@ -17,10 +17,7 @@ type Simple =
   | { readonly k: "pseudo"; readonly name: string; readonly list: Complex[] | null; readonly raw: string | null }
   | { readonly k: "element"; readonly name: string; readonly raw: string | null }
   | { readonly k: "nest" };
-interface Complex {
-  readonly parts: Simple[][];
-  readonly combinators: string[];
-}
+type Complex = { readonly parts: Simple[][]; readonly combinators: string[] };
 
 const LIST_PSEUDO = new Set(["is", "where", "not", "matches", "any", "-webkit-any", "-moz-any"]);
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
@@ -29,7 +26,10 @@ const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
 
 class Reader {
   i = 0;
-  constructor(readonly s: string) {}
+  readonly s: string;
+  constructor(s: string) {
+    this.s = s;
+  }
   peek(o = 0): string {
     return this.s[this.i + o] ?? "";
   }
@@ -277,44 +277,37 @@ export function specificity(selector: string): Specificity {
   return p ? max(p.map(specOf)) : [0, 0, 0];
 }
 
-/** The element a scope describes: what its selectors say about it. */
+/** One element state of a scope (html with no class, html.dark, a `.dark` island ...): what its one selector says. */
 export interface ScopeElement {
   readonly root: boolean;
   readonly types: ReadonlySet<string>;
   readonly ids: ReadonlySet<string>;
   readonly classes: ReadonlySet<string>;
   readonly attrs: readonly { readonly name: string; readonly value: string | null }[];
-  /** The scope's selectors, canonical: a rule selector written exactly so matches whatever its shape. */
+  /** The state's selector, canonical: a rule selector written exactly so matches whatever its shape. */
   readonly exact: ReadonlySet<string>;
 }
 
-/** Build the element of a scope from its selectors (`:root`, `.dark`, `[data-mode="dark"]` ...). */
-export function scopeElement(selectors: readonly string[]): ScopeElement {
-  const types = new Set<string>();
-  const ids = new Set<string>();
-  const classes = new Set<string>();
+/** The element state one selector describes (`:root`, `:root.dark`, `.dark`, `[data-theme="x"] [data-mode="dark"]` ...). */
+export function scopeElement(selector: string): ScopeElement {
+  const [types, ids, classes] = [new Set<string>(), new Set<string>(), new Set<string>()];
   const attrs: { name: string; value: string | null }[] = [];
   let root = false;
-  for (const sel of selectors) {
-    const p = parse(sel);
-    if (!p || p.length !== 1 || p[0]?.parts.length !== 1) continue;
-    for (const x of p[0].parts[0] ?? []) {
-      if (x.k === "pseudo" && (x.name === "root" || x.name === "scope")) root = true;
-      else if (x.k === "type" && x.name === "html") root = true;
-      else if (x.k === "type" && x.name !== "*") types.add(x.name);
-      else if (x.k === "id") ids.add(x.name);
-      else if (x.k === "class") classes.add(x.name);
-      else if (x.k === "attr") attrs.push({ name: x.name, value: x.op === "=" ? x.value : null });
-    }
+  const p = parse(selector);
+  const c = p?.length === 1 ? p[0] : undefined;
+  for (const x of c?.parts[c.parts.length - 1] ?? []) {
+    if (x.k === "pseudo" && (x.name === "root" || x.name === "scope") && x.list === null && x.raw === null) root = c?.parts.length === 1;
+    else if (x.k === "type" && x.name === "html") root = c?.parts.length === 1;
+    else if (x.k === "type" && x.name !== "*") types.add(x.name);
+    else if (x.k === "id") ids.add(x.name);
+    else if (x.k === "class") classes.add(x.name);
+    else if (x.k === "attr") attrs.push({ name: x.name, value: x.op === "=" ? x.value : null });
   }
-  return { root, types, ids, classes, attrs, exact: new Set(selectors.map(canonicalSelector)) };
+  return { root, types, ids, classes, attrs, exact: new Set([canonicalSelector(selector)]) };
 }
 
 type Tri = "yes" | "no" | "unknown";
-interface Hit {
-  readonly t: Tri;
-  readonly anchored: boolean;
-}
+type Hit = { readonly t: Tri; readonly anchored: boolean };
 const YES: Hit = { t: "yes", anchored: true };
 const NO: Hit = { t: "no", anchored: false };
 const UNKNOWN: Hit = { t: "unknown", anchored: false };

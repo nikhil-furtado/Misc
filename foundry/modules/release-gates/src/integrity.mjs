@@ -7,10 +7,10 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checkDocPaths, DEFAULT_ENV_IGNORE, diffEnvNames, findHandTypedCounts } from "./drift.mjs";
-import { gitState, isInsideRel, listFiles, matcher, realInside } from "./files.mjs";
+import { gitState, isInsideRel, listFiles, matcher, readIndex, realInside } from "./files.mjs";
 import { byLocation, finding } from "./finding.mjs";
 import { hasExecutable } from "./proc.mjs";
-import { DEFAULT_ARTEFACT_OK, DEFAULT_ARTEFACTS, findArtefacts, scanFiles, SECRET_SCAN_CAP } from "./scan.mjs";
+import { DEFAULT_ARTEFACT_OK, DEFAULT_ARTEFACTS, DEFAULT_FINGERPRINT_KEY, findArtefacts, scanFiles, SECRET_SCAN_CAP } from "./scan.mjs";
 import { UsageError } from "./steps.mjs";
 import { DEFAULT_IGNORED_OK, DEFAULT_SOURCE_DIRS, expandSourceDirs, findLocalOnlyFiles, findShadowedSource } from "./tree.mjs";
 
@@ -33,6 +33,7 @@ export const DEFAULTS = {
   maxFileBytes: 2_000_000,
   secretPatterns: [],
   emailDomainsOk: [],
+  fingerprintKey: null,
   counts: true,
   allow: [],
 };
@@ -56,7 +57,7 @@ function allowError(a, i) {
   if (typeof a.kind !== "string" || !KIND.test(a.kind)) return `${at} needs a kind (a finding kind such as "machine-path", or a prefix such as "pii:*"); an entry without one would silence every check`;
   if (wildcardCoversSecrets(a.kind)) return `${at}.kind "${a.kind}" would cover secret findings; allow a secret only by its exact kind, path and line`;
   if (a.line !== undefined && !(Number.isInteger(a.line) && a.line >= 0)) return `${at}.line must be a line number`;
-  if (a.fingerprint !== undefined && (isSecretKind(a.kind) || typeof a.fingerprint !== "string" || !FINGERPRINT.test(a.fingerprint))) return `${at}.fingerprint must be the 16 hex characters printed with a personal-data finding`;
+  if (a.fingerprint !== undefined && (typeof a.fingerprint !== "string" || !FINGERPRINT.test(a.fingerprint))) return `${at}.fingerprint must be the 16 hex characters printed with the finding (a secret's with --secret-fingerprints)`;
   if (isSecretKind(a.kind) && (GLOB.test(a.path) || !isInsideRel(a.path) || !Number.isInteger(a.line) || a.line < 1)) return `${at} allows a secret kind, so it needs the exact file path (no glob) and the line`;
   return null;
 }
@@ -70,6 +71,7 @@ export function resolveConfig(raw = {}) {
   if ((raw.sourceDirs ?? []).some((d) => d.includes("**"))) throw new UsageError("sourceDirs take one-level globs such as apps/*/src, not **");
   if ("maxFileBytes" in raw && !(Number.isInteger(raw.maxFileBytes) && raw.maxFileBytes > 0)) throw new UsageError("maxFileBytes must be a positive integer");
   if ("counts" in raw && typeof raw.counts !== "boolean") throw new UsageError("counts must be true or false");
+  if ("fingerprintKey" in raw && raw.fingerprintKey !== null && !(typeof raw.fingerprintKey === "string" && (/^env:[A-Z_][A-Z0-9_]*$/.test(raw.fingerprintKey) || (raw.fingerprintKey.length >= 16 && !raw.fingerprintKey.startsWith("env:"))))) throw new UsageError('fingerprintKey must be "env:NAME" (a variable that holds the key) or a key of at least 16 characters');
   for (const [i, p] of (raw.secretPatterns ?? []).entries()) {
     if (!p || typeof p.id !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(p.id) || typeof p.regex !== "string") throw new UsageError(`secretPatterns[${i}] needs an id (lower-case) and a regex`);
     try { new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")); } catch { throw new UsageError(`secretPatterns[${i}].regex does not compile`); }
@@ -98,7 +100,7 @@ export function loadIntegrityConfig(root, configPath) {
 /**
  * An allow entry matches by path glob, kind (exact, or a prefix ending in "*"), optional line and optional value
  * fingerprint. An entry without a kind matches nothing, a secret finding is matched only by an entry naming its exact
- * kind, path and line, whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in
+ * kind, path and line (and its fingerprint when the entry has one), whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in
  * directly too), and a file too large to scan for secrets (secret:unscanned) is never matched.
  */
 export function applyAllow(findings, allow) {
@@ -106,7 +108,7 @@ export function applyAllow(findings, allow) {
   const rules = allow.map((a) => ({ glob: matcher([String(a?.path ?? "")]), path: a?.path, kind: typeof a?.kind === "string" ? a.kind : null, line: Number.isInteger(a?.line) ? a.line : null, fingerprint: typeof a?.fingerprint === "string" ? a.fingerprint : null }));
   const covers = (r, f) => {
     if (r.kind === null || f.kind === "secret:unscanned") return false;
-    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;
+    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line && (r.fingerprint === null || r.fingerprint === f.fingerprint);
     const kindOk = r.kind.endsWith("*") ? f.kind.startsWith(r.kind.slice(0, -1)) : f.kind === r.kind;
     return kindOk && r.glob(f.path) && (r.line === null || r.line === f.line) && (r.fingerprint === null || r.fingerprint === f.fingerprint);
   };
@@ -154,12 +156,26 @@ export function runGitleaks(root, files = listFiles(root, gitState(root).ok)) {
   }
 }
 
+const withoutFingerprint = (f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "fingerprint"));
+
+/**
+ * The key for value fingerprints: integrity.config.json's fingerprintKey, a key or "env:NAME" (read from `env`).
+ * `{key, note?}`; without one the fixed default key is used, and a pinned low-entropy value can be guessed.
+ */
+export function fingerprintKey(setting, env = process.env) {
+  if (typeof setting !== "string") return { key: DEFAULT_FINGERPRINT_KEY };
+  if (!setting.startsWith("env:")) return { key: setting };
+  const name = setting.slice(4);
+  const v = env[name];
+  return typeof v === "string" && v.length >= 16 ? { key: v } : { key: DEFAULT_FINGERPRINT_KEY, note: `fingerprintKey: ${name} is not set (or shorter than 16 characters), so fingerprints are unkeyed and keyed pins will not match` };
+}
+
 /**
  * Run the checks over `root`. Returns `{schema, ok, root, checks: {name: {status, reason?, scanned}}, findings}`.
  * `ok` is true only when every requested check ran and no finding survived the allow list. `docs`/`docsExclude`
  * scope the doc checks only: the secret rules read every tracked text file (up to `secretScanCap` bytes).
  */
-export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({}), configFile = null, gitleaks = false, secretScanCap = SECRET_SCAN_CAP } = {}) {
+export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({}), configFile = null, gitleaks = false, secretScanCap = SECRET_SCAN_CAP, secretFingerprints = false, env = process.env } = {}) {
   const root = resolve(rootIn);
   const state = gitState(root);
   const files = listFiles(root, state.ok);
@@ -180,9 +196,12 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     }
   }
   if (only.includes("scan")) {
-    const scan = scanFiles(root, files, { isDoc, maxBytes: config.maxFileBytes, cap: secretScanCap, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk });
+    const key = fingerprintKey(config.fingerprintKey, env);
+    const staged = state.ok ? readIndex(root, secretScanCap) : null;
+    const scan = scanFiles(root, files, { isDoc, maxBytes: config.maxFileBytes, cap: secretScanCap, staged, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk, fingerprintKey: key.key });
     findings.push(...scan.findings, ...findArtefacts(root, files, config));
-    checks.scan = { status: "ran", ...scan.stats };
+    const notes = [state.ok && staged === null && "the index could not be read: the working tree was scanned instead of the staged content", scan.stats.unread && `${scan.stats.unread} tracked entries have no readable content (submodules, symlinks out of the root)`, key.note].filter(Boolean);
+    checks.scan = { status: "ran", ...scan.stats, ...(notes.length ? { note: notes.join("; ") } : {}) };
     if (gitleaks) {
       const g = runGitleaks(root, files);
       findings.push(...g.findings);
@@ -202,9 +221,11 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     checks.drift = { status: "ran", scanned: docs.length, ...(envFiles.length ? {} : { note: `env names not compared: none of ${config.envFiles.join(", ")} exists` }) };
   }
   const seen = new Set();
-  findings = findings.filter((f) => { const k = `${f.check}\0${f.path}\0${f.line}\0${f.kind}`; return seen.has(k) ? false : (seen.add(k), true); });
+  // The staged and the working copy of a file may both hold a value on one line: same place but another value is kept.
+  findings = findings.filter((f) => { const k = `${f.check}\0${f.path}\0${f.line}\0${f.kind}\0${f.fingerprint ?? ""}`; return seen.has(k) ? false : (seen.add(k), true); });
   const { kept, used } = applyAllow(findings, config.allow);
-  findings = kept;
+  // A secret's fingerprint is used for allow entries and printed only when asked for (--secret-fingerprints).
+  findings = secretFingerprints ? kept : kept.map((f) => (isSecretKind(f.kind) && "fingerprint" in f ? withoutFingerprint(f) : f));
   if (configFile && only.length === CHECKS.length) {
     const rel = relative(root, configFile).split(sep).join("/");
     config.allow.forEach((a, i) => { if (!used[i]) findings.push(finding("config", rel, 0, "unused-allow", `allow[${i}] (${a.path}, ${a.kind}) suppresses nothing; delete it so exceptions only shrink`)); });

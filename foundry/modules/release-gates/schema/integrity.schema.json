@@ -24,7 +24,8 @@
           "scanned": { "type": "integer", "minimum": 0 },
           "docs": { "type": "integer", "minimum": 0 },
           "excluded": { "type": "integer", "minimum": 0 },
-          "binary": { "type": "integer", "minimum": 0 }
+          "binary": { "type": "integer", "minimum": 0 },
+          "unread": { "type": "integer", "minimum": 0 }
         }
       }
     },

@@ -70,7 +70,7 @@ describe("[INV-design-tokens-build-19] every override a browser applies is measu
     );
   });
   it("the same overrides with a safe value pass where they are placed and measured", () => {
-    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", ".\\64 ark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark) { --ink-3: #3a3a36; } }", "@scope (:root) { --ink-3: #c8c8c8; }"]) {
+    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", ".\\64 ark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark):not([data-mode=dark]) { --ink-3: #3a3a36; } }", "@scope (:root) { --ink-3: #c8c8c8; }"]) {
       expect(gate(css).problems, css).toEqual([]);
     }
   });
@@ -105,7 +105,7 @@ describe("[INV-design-tokens-build-19] every override a browser applies is measu
     expect(canonicalSelector(":IS( :root , .a )")).toBe(":is(:root, .a)");
     expect(canonicalSelector(".a\\.b")).toBe(".a\\2e b");
     expect(specificity(":is(#a, .b) :where(#c) html::before")).toEqual([1, 0, 2]);
-    expect(scopeTokens(parseCss([{ name: "a.css", text: `:root:not(.dark) { --x: #111; } .dark { --x: #222; }` }]), [":root", ".dark"]).get("x")?.value).toBe("#222");
+    expect(scopeTokens(parseCss([{ name: "a.css", text: `:root:not(.dark) { --x: #111; } .dark { --x: #222; }` }]), ":root.dark").get("x")?.value).toBe("#222");
   });
 });
 

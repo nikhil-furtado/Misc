@@ -90,23 +90,47 @@ test("[INV-release-gates-17] merge refuses garbled or forged step records (proto
 });
 
 // Hostile one-line docs: each generator repeats a fragment that made a pattern backtrack over the rest of the line.
-const HOSTILE = ["a.", "a@", "eyJ-", "eyJa", "SECRET", "A=", "x://b:", "a://", "+12345678901", "<", "-----BEGIN ", "ghp_", "sk-", "1,", "`a/b.md", ` /home/${"a"}`, "[... 1,", "@a.", "%+"];
+const HOSTILE = ["a.", "a@", "eyJ-", "eyJa", "SECRET", "A=", "a=", 'token="', "x.y:'", "x://b:", "a://", "+12345678901", "<", "-----BEGIN ", "ghp_", "sk-", "1,", "`a/b.md", ` /home/${"a"}`, "[... 1,", "@a.", "%+"];
 
-test("[INV-release-gates-18] scanning is linear on hostile lines: ascending sizes stay inside a linear budget and the first breach fails at once", () => {
+/**
+ * The cost of `fn` on `line` at its quietest: the minimum of `reps` runs, so a busy machine (other suites, a CI box
+ * running shards in parallel) slows one run, not the measurement.
+ */
+function quietest(fn, line, reps = 3) {
+  let best = Infinity;
+  for (let i = 0; i < reps; i++) {
+    const started = performance.now();
+    fn(line);
+    best = Math.min(best, performance.now() - started);
+  }
+  return best;
+}
+
+test("[INV-release-gates-18] scanning is linear on hostile lines: the cost grows with the size, not its square, and the first breach fails at once", () => {
   const lineCheck = (line) => {
     scanLine(line, { window: Infinity });
+    scanLine(line, { window: Infinity, code: true });
     findHandTypedCounts("/", ["d.md"], { read: () => line, maxLine: Infinity });
     checkDocPaths(scratchRoot, ["d.md"], { read: () => line, maxLine: Infinity });
     parseTestCounts(`${"\u001b]".repeat(line.length / 4)}\n${"=\n".repeat(line.length / 4)}`);
   };
-  for (const size of [4_000, 16_000, 64_000, 256_000]) {
-    for (const g of HOSTILE) {
-      const line = g.repeat(Math.ceil(size / g.length)).slice(0, size);
-      const started = performance.now();
-      lineCheck(line);
-      const ms = performance.now() - started;
-      const budget = 60 + size / 1_000; // linear: 4 KB 64 ms ... 256 KB 316 ms, far above the measured cost
-      assert.ok(ms < budget, `${JSON.stringify(g)} x ${size} took ${ms.toFixed(0)} ms (budget ${budget} ms): a pattern is super-linear`);
+  // Growth is judged, not wall time: each step quadruples the size, so a linear scan costs about 4x more and a
+  // quadratic one 16x. A ratio of 8 leaves room for noise, the 100 ms floor keeps timer noise on short runs out of
+  // it, and a breach is measured again with more runs before it fails (a busy machine slows a run, not every run).
+  // A step that already takes 2 s fails at once, so a regression never hangs the suite.
+  const grows = (small, large) => large >= Math.max(100, 8 * small);
+  for (const g of HOSTILE) {
+    const lineOf = (size) => g.repeat(Math.ceil(size / g.length)).slice(0, size);
+    let previous = null;
+    for (const size of [16_000, 64_000, 256_000]) {
+      let ms = quietest(lineCheck, lineOf(size));
+      assert.ok(ms < 2_000, `${JSON.stringify(g)} x ${size} took ${ms.toFixed(0)} ms: a pattern is super-linear`);
+      if (previous !== null && grows(previous, ms)) {
+        previous = quietest(lineCheck, lineOf(size / 4), 7);
+        ms = quietest(lineCheck, lineOf(size), 7);
+        assert.ok(!grows(previous, ms), `${JSON.stringify(g)}: ${size} characters took ${ms.toFixed(0)} ms after ${previous.toFixed(0)} ms for a quarter of that: the cost grows faster than the size`);
+      }
+      previous = ms;
     }
   }
 });

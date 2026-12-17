@@ -1,7 +1,8 @@
 // The contrast gate over the final cascade: stylesheets in order (tokens.css, then overrides.css), one or more scopes,
-// and a manifest of pairs. Each pair is measured in each scope with WCAG 2 (a translucent foreground is painted over
-// its background; a translucent background over the scope's canvas, an approximation), and again in each variant a
-// set of conditions (@media, @supports, @container) makes. It fails closed: a colour token that no pair names and no
+// and a manifest of pairs. A scope is a list of element states (html, html.dark, a .dark island inheriting from html),
+// each measured on its own. Each pair is measured with WCAG 2 (a translucent foreground is painted over its
+// background; a translucent background over the scope's canvas, an approximation), and again in every combination of
+// the conditions (@media, @supports, @container) that set a colour, up to MAX_VARIANTS. It fails closed: a colour token that no pair names and no
 // exemption explains fails, a colour it cannot read fails, a colour declaration no measured scope took into account
 // fails with file:line (coverage.ts), and a gate that measured no scope or no pair fails. Optional rules: required
 // tokens, a banned hue band for chart slots, a minimum CIEDE2000 between adjacent slots, and the unlayered
@@ -9,8 +10,8 @@
 import { contrast, deltaE2000 } from "../../design-color-science/src/index";
 import { hexOf } from "./color";
 import { parseCss, type CssRule, type CssSource, type ParsedCss } from "./css-parse";
-import { cascadeOf, canonicalSelector, matchRules, readCssColor, resolveVars, type ScopedValue } from "./cascade";
-import { checkIgnores, isColorDecl, isIgnored, isTailwindInternal, looksLikeColor, unplacedProblems, type GateIgnore } from "./coverage";
+import { cascadeOf, canonicalSelector, isRootState, matchRules, readCssColor, resolveVars, scopeSelectors, type RuleMatch, type ScopedValue } from "./cascade";
+import { checkIgnores, colourNames, condKey, isColorDecl, isIgnored, isTailwindInternal, looksLikeColor, unplacedProblems, type GateIgnore } from "./coverage";
 import type { Exemption } from "./emit-data";
 
 /** Named minimums: text 4.5, large text 3, ui (lines, focus ring, input borders) 3, labels on an accent fill 4.5. */
@@ -44,45 +45,30 @@ export interface ContrastGateOptions {
   /** Require an unlayered, unconditional `:focus-visible` rule that sets the outline style to solid. */
   readonly focusRing?: boolean;
   /**
-   * Measure each set of conditions (@media, @supports, @container) that changes a colour as an extra variant of the
-   * scope, beside the base (default true). false leaves them unmeasured, and the gate then reports each one.
+   * Measure every combination of the conditions (@media, @supports, @container) that set a colour as an extra variant
+   * of each state, beside the base (default true). false leaves them unmeasured, and the gate then reports each one.
    */
   readonly conditions?: boolean;
+  /** Groups of conditions that are never true together (`["media (prefers-color-scheme: dark)", "media (prefers-color-scheme: light)"]`). */
+  readonly exclusive?: readonly (readonly string[])[];
   /** Selectors or conditions the gate leaves out on purpose, each with a reason (no reason fails the gate). */
   readonly ignore?: readonly GateIgnore[];
 }
 
-export interface PairCheck {
-  readonly scope: string;
-  readonly fg: string;
-  readonly bg: string;
-  readonly min: number;
-  readonly purpose: string;
-  readonly ratio: number;
-  readonly ok: boolean;
-}
+export type PairCheck = { readonly scope: string; readonly fg: string; readonly bg: string; readonly min: number; readonly purpose: string; readonly ratio: number; readonly ok: boolean };
 
-export interface ContrastGateResult {
-  readonly ok: boolean;
-  readonly problems: readonly string[];
-  readonly pairs: readonly PairCheck[];
-  readonly scopes: readonly string[];
-}
+export type ContrastGateResult = { readonly ok: boolean; readonly problems: readonly string[]; readonly pairs: readonly PairCheck[]; readonly scopes: readonly string[] };
 
+/** Element states per mode: html with no class, with the class, with the attribute; dark also as an island. */
 export const DEFAULT_GATE_SCOPES = Object.freeze({
-  light: [":root", ".theme-light", '[data-mode="light"]'],
-  dark: [":root", ".dark", '[data-mode="dark"]'],
+  light: [":root", ":root.theme-light", ':root[data-mode="light"]'],
+  dark: [":root.dark", ':root[data-mode="dark"]', ".dark", '[data-mode="dark"]'],
 });
 
 /** A ratio floored to two decimals for messages (never rounded up into a pass). */
 export const fmtRatio = (r: number): string => (Number.isFinite(r) ? (Math.floor(r * 100) / 100).toFixed(2) : "n/a");
 
-interface Pair {
-  fg: string;
-  bg: string;
-  min: number;
-  purpose: string;
-}
+type Pair = { fg: string; bg: string; min: number; purpose: string };
 
 function minOf(v: number | string, where: string, problems: string[]): number {
   if (typeof v === "number" && v >= 1 && v <= 21) return v;
@@ -150,7 +136,7 @@ function measure(tokens: ReadonlyMap<string, ScopedValue>, fg: string, bg: strin
   return { ratio: contrast(hexOf(fc), hexOf(bc)) };
 }
 
-/** Most condition variants measured per scope; more fail the gate. */
+/** Most condition combinations measured per state; more fail the gate (singles and all-true are still measured). */
 export const MAX_VARIANTS = 32;
 
 /** The scopes to measure: the options' scopes, else the default scope of every manifest mode. */
@@ -168,44 +154,69 @@ function scopesOf(manifest: GateManifest, opts: ContrastGateOptions, problems: s
 
 const sameDecl = (a: ScopedValue | undefined, b: ScopedValue | undefined): boolean => a?.file === b?.file && a?.line === b?.line && a?.value === b?.value;
 
+/** Every combination of the conditions (exclusive groups take at most one), or the singles plus all-true past the cap. */
+function combos(conds: readonly string[], exclusive: readonly (readonly string[])[], state: string, problems: string[]): string[][] {
+  const units: string[][] = [];
+  const unitOf = new Map<number, string[]>();
+  for (const c of conds) {
+    const g = exclusive.findIndex((x) => x.some((y) => condKey(y) === condKey(c)));
+    const u = g < 0 ? undefined : unitOf.get(g);
+    if (u) u.push(c);
+    else units.push(g < 0 ? [c] : (unitOf.set(g, [c]).get(g) ?? []));
+  }
+  const count = units.reduce((n, u) => n * (u.length + 1), 1) - 1;
+  if (count <= MAX_VARIANTS) return units.reduce<string[][]>((acc, u) => acc.flatMap((o) => [o, ...u.map((c) => [...o, c])]), [[]]).filter((x) => x.length > 0);
+  problems.push(`${state}: ${count} combinations of ${conds.length} conditions, more than the ${MAX_VARIANTS} measured; name conditions that are never true together in exclusive, or ignore conditions with a reason`);
+  return [...conds.slice(0, MAX_VARIANTS).map((c) => [c]), [...conds]];
+}
+
 /** Run the gate over parsed stylesheets. */
 export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: ContrastGateOptions = {}): ContrastGateResult {
   const problems: string[] = [];
   const pairs = expandPairs(manifest, problems);
   for (const e of manifest.exempt ?? []) if (typeof e.reason !== "string" || e.reason.trim() === "") problems.push(`manifest: the exemption of --${e.token} has no reason`);
   const named = new Set([...pairs.flatMap((p) => [p.fg, p.bg]), ...(manifest.exempt ?? []).map((e) => e.token), ...(manifest.exceptions ?? []).flatMap((e) => [e.fg, e.bg]), ...(manifest.required ?? [])]);
+  const colour = colourNames(css, named);
+  const colourRule = (r: CssRule): boolean => r.decls.some((d) => d.prop.startsWith("--") && isColorDecl(d.prop.slice(2), d.value, colour));
   const base = scopesOf(manifest, opts, problems);
   const ignores = checkIgnores(opts.ignore, problems);
+  const skip = (r: CssRule, i: number): boolean => r.conditions.length > 0 && isIgnored(r, i, ignores, true);
   const withConditions = opts.conditions !== false;
   const canvas = opts.canvas ?? "canvas";
   const checks: PairCheck[] = [];
   const scopeNames: string[] = [];
-  const measured = new Set<CssRule>();
+  const measured = new Map<CssRule, Set<number>>();
+  const mark = (ms: readonly RuleMatch[]): void => ms.forEach((m) => m.sels.forEach((i) => measured.set(m.rule, (measured.get(m.rule) ?? new Set()).add(i))));
+  const initial = new Map(css.properties.flatMap((p) => p.decls.filter((d) => d.prop === "initial-value").map((d) => [p.name, { value: d.value, file: p.file, line: d.line }] as const)));
+  const rootMatches = matchRules(css, ":root", skip);
+  const plain = (r: CssRule): boolean => r.conditions.length === 0;
   for (const [scope, selectors] of Object.entries(base)) {
-    const matches = matchRules(css, selectors).filter((m) => !(m.rule.conditions.length > 0 && isIgnored(m.rule, ignores)));
-    const plain = matches.filter((m) => m.rule.conditions.length === 0);
-    const baseTokens = cascadeOf(css, plain);
-    for (const m of plain) measured.add(m.rule);
-    if (baseTokens.size === 0) problems.push(`${scope}: no custom property is declared for this scope`);
-    scopeNames.push(scope);
-    measureScope(scope, baseTokens, null);
-    if (!withConditions) continue;
-    const variants = new Map<string, readonly string[]>();
-    for (const m of matches) {
-      const c = m.rule.conditions;
-      if (c.length > 0 && m.rule.decls.some((d) => d.prop.startsWith("--") && isColorDecl(d.prop.slice(2), d.value, named))) variants.set(c.join("\u0000"), c);
-    }
-    if (variants.size > MAX_VARIANTS) problems.push(`${scope}: ${variants.size} condition variants, more than the ${MAX_VARIANTS} measured; split the stylesheet or ignore conditions with a reason`);
-    for (const conds of [...variants.values()].slice(0, MAX_VARIANTS)) {
-      const name = `${scope} @${conds.join(" @")}`;
-      const inVariant = matches.filter((m) => m.rule.conditions.every((x) => conds.includes(x)));
-      for (const m of inVariant) measured.add(m.rule);
-      scopeNames.push(name);
-      measureScope(name, cascadeOf(css, inVariant), baseTokens);
+    const seen = new Set<string>(); // pair measurements already taken in this scope (same pair, same declarations)
+    let first: ReadonlyMap<string, ScopedValue> | null = null;
+    const states = scopeSelectors(selectors);
+    if (states.length === 0) problems.push(`${scope}: the scope names no element state`);
+    for (const [k, state] of states.entries()) {
+      const name = k === 0 ? scope : `${scope} (${state})`;
+      const inherited = isRootState(state) ? [] : rootMatches; // an island inherits what html declares
+      const own = matchRules(css, state, skip);
+      const all = [...inherited, ...own];
+      const tokensFor = (keep: (r: CssRule) => boolean): Map<string, ScopedValue> => {
+        const [a, b] = [inherited.filter((m) => keep(m.rule)), own.filter((m) => keep(m.rule))];
+        mark(a);
+        mark(b);
+        return new Map([...initial, ...cascadeOf(css, a), ...cascadeOf(css, b)]);
+      };
+      const baseTokens = tokensFor(plain);
+      if (baseTokens.size === initial.size) problems.push(`${name}: no custom property is declared for this scope`);
+      measureScope(name, baseTokens, first, seen, k === 0);
+      first ??= baseTokens;
+      if (!withConditions) continue;
+      const conds = [...new Set(all.filter((m) => m.rule.conditions.length > 0 && colourRule(m.rule)).flatMap((m) => m.rule.conditions))];
+      for (const set of combos(conds, opts.exclusive ?? [], name, problems)) measureScope(`${name} @${set.join(" @")}`, tokensFor((r) => r.conditions.every((x) => set.includes(x))), baseTokens, seen, false);
     }
   }
   if (checks.length === 0) problems.push("no pair was measured: the manifest names no pair or no scope was measured, so the gate proves nothing");
-  for (const p of unplacedProblems(css, measured, named, ignores, !withConditions)) problems.push(p);
+  for (const p of unplacedProblems(css, measured, colour, ignores, !withConditions)) problems.push(p);
   if (opts.focusRing === true) {
     const ok = css.rules.some((r) => r.layer === null && r.conditions.length === 0 && r.selectors.some((s) => canonicalSelector(s) === ":focus-visible") && r.decls.some((d) => (d.prop === "--tw-outline-style" || d.prop === "outline-style") && d.value === "solid"));
     if (!ok) problems.push("focus ring: no unlayered :focus-visible rule sets the outline style to solid, so outline-none plus a focus-visible outline draws nothing in Tailwind v4");
@@ -213,11 +224,14 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   return Object.freeze({ ok: problems.length === 0, problems: Object.freeze(problems), pairs: Object.freeze(checks), scopes: scopeNames });
 
   /** Measure one scope (or a condition variant of it: then only what the condition changes is reported). */
-  function measureScope(scope: string, tokens: ReadonlyMap<string, ScopedValue>, under: ReadonlyMap<string, ScopedValue> | null): void {
+  function measureIn(scope: string, tokens: ReadonlyMap<string, ScopedValue>, under: ReadonlyMap<string, ScopedValue> | null, seen: Set<string>): void {
     const changed = (n: string): boolean => under === null || resolveVars(tokens, n).via.some((v) => !sameDecl(tokens.get(v), under.get(v)));
-    for (const r of manifest.required ?? []) if (under === null && !tokens.has(r)) problems.push(`${scope}: required token --${r} is not declared`);
-    for (const p of pairs) {
-      if (!changed(p.fg) && !changed(p.bg)) continue;
+    const sig = (n: string): string => resolveVars(tokens, n).via.map((v) => `${tokens.get(v)?.file}:${tokens.get(v)?.line}:${tokens.get(v)?.value}`).join("|");
+    for (const r of manifest.required ?? []) if (!tokens.has(r) && (under === null || under.has(r))) problems.push(`${scope}: required token --${r} is not declared`);
+    for (const [i, p] of pairs.entries()) {
+      const key = `${i}\u0000${sig(p.fg)}\u0000${sig(p.bg)}\u0000${sig(canvas)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const m = measure(tokens, p.fg, p.bg, canvas);
       const ok = m.ratio >= p.min;
       checks.push(Object.freeze({ scope, ...p, ratio: m.ratio, ok }));
@@ -227,7 +241,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       if (named.has(name) || isTailwindInternal(name) || (under !== null && !changed(name))) continue;
       const r = resolveVars(tokens, name);
       const readable = readCssColor(r.value) !== null;
-      if (!readable && !looksLikeColor(r.value) && !looksLikeColor(decl.value)) continue;
+      if (!readable && !looksLikeColor(r.value) && !looksLikeColor(decl.value) && !r.problem?.startsWith("var() expansion")) continue;
       if (readable && r.via.slice(1).some((v) => named.has(v))) continue; // an alias of a gated or exempt token
       if (!readable && r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue; // a pure alias
       problems.push(
@@ -254,6 +268,11 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
         if (!(d >= opts.minDeltaE)) problems.push(`${scope}: --${a.name} and --${b.name} are ${Number.isFinite(d) ? d.toFixed(1) : "n/a"} apart (CIEDE2000), need ${opts.minDeltaE}`);
       }
     }
+  }
+  function measureScope(scope: string, tokens: ReadonlyMap<string, ScopedValue>, under: ReadonlyMap<string, ScopedValue> | null, seen: Set<string>, listed: boolean): void {
+    const before = checks.length + problems.length;
+    measureIn(scope, tokens, under, seen);
+    if (listed || checks.length + problems.length > before) scopeNames.push(scope);
   }
 }
 

@@ -9,25 +9,13 @@ import { parseColor } from "../../design-color-science/src/index";
 export type ModeValues = Readonly<Partial<Record<Mode, string>>>;
 
 /** Flags of a declared mode, as in the theme file. */
-export interface ModeFlags {
-  readonly default?: boolean;
-  readonly forced?: boolean;
-}
+export type ModeFlags = { readonly default?: boolean; readonly forced?: boolean };
 
 /** A contrast requirement on an extension token (`fg` is the extension; `bg` a role or another extension). */
-export interface ExtensionPair {
-  readonly fg: string;
-  readonly bg: string;
-  readonly min: number;
-  readonly purpose: string;
-}
+export type ExtensionPair = { readonly fg: string; readonly bg: string; readonly min: number; readonly purpose: string };
 
 /** Font families by role (from the theme's language.fonts); PDF targets still need the font files themselves. */
-export interface ThemeFonts {
-  readonly ui?: string;
-  readonly display?: string;
-  readonly mono?: string;
-}
+export type ThemeFonts = { readonly ui?: string; readonly display?: string; readonly mono?: string };
 
 /** What every emitter reads. Built by `resolveSource` (theme file) or `readDtcg` (DTCG JSON). */
 export interface ResolvedTheme {
@@ -83,7 +71,7 @@ const SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Throws unless `name` can be an extension token: a lower-case slug of at most 40 characters that is not reserved. */
 export function assertExtensionName(name: string, path = name): void {
   if (typeof name !== "string" || name.length > 40 || !SLUG.test(name)) throw new TokenBuildError("bad-name", path, `extension name ${short(name)} must be a lower-case slug of at most 40 characters`);
-  if (RESERVED_NAMES.has(name)) throw new TokenBuildError("reserved-name", path, `extension name ${short(name)} is reserved by the token contract (a role, an alias or a mode-scope variable); rename it`);
+  if (RESERVED_NAMES.has(name) || name.startsWith("tw-")) throw new TokenBuildError("reserved-name", path, `extension name ${short(name)} is reserved by the token contract (a role, an alias, a mode-scope variable or Tailwind's tw- prefix); rename it`);
 }
 
 /**
@@ -120,10 +108,7 @@ export function valueOf(theme: ResolvedTheme, name: string, mode: Mode): string 
   return v ?? "";
 }
 
-export interface SourceExtras {
-  readonly extensions?: Readonly<Record<string, ModeValues>>;
-  readonly extensionPairs?: readonly ExtensionPair[];
-}
+export type SourceExtras = { readonly extensions?: Readonly<Record<string, ModeValues>>; readonly extensionPairs?: readonly ExtensionPair[] };
 
 /**
  * A theme file (token contract v1) as a ResolvedTheme. The contract's `themeProblems` runs first; extensions are

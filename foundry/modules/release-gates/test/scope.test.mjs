@@ -10,7 +10,7 @@ import { applyAllow, integrityMain, resolveConfig, runIntegrity, scanDocs, scanL
 import { globToRegExp } from "../src/files.mjs";
 import { shellArgv, shSupportsPipefail } from "../src/proc.mjs";
 import { lineWindows, SCAN_WINDOW, WINDOW_OVERLAP } from "../src/scan.mjs";
-import { captureIo, gitRepo, schema, scratch, validate } from "./helpers.mjs";
+import { captureIo, git, gitRepo, schema, scratch, validate } from "./helpers.mjs";
 
 // Secret-shaped values are assembled at test time so no whole one is ever committed.
 const KEY_ID = ["AK", "IA", "Q7XW", "R2ZT", "M4NB", "P8LC"].join("");
@@ -107,11 +107,12 @@ test("[INV-release-gates-24] a personal-data allow entry can pin the values on i
   writeFileSync(join(dir, "integrity.config.json"), JSON.stringify({ allow: [{ path: "docs/team.md", kind: "pii:email", line: 3, fingerprint: f.fingerprint, reason: "the project's public contact" }] }));
   assert.equal((await cli(dir, ["--only", "scan"])).code, 0, "the pinned value is accepted");
   writeFileSync(join(dir, "docs/team.md"), `# Team\n\nowner ${mail("jane.roe")} and ${mail("john.doe")}\n`);
+  git(dir, "add", "docs/team.md"); // staged too, so the pinned single-value line is gone from both copies
   const again = await cli(dir, ["--json"]);
   assert.deepEqual(kinds(again.json).filter((k) => k.startsWith("docs/")), ["docs/team.md:3:pii:email"], "a new value on the pinned line is a finding");
   assert.ok(kinds(again.json).includes("integrity.config.json:0:unused-allow"));
   for (const fingerprint of ["ABC", "0123456789abcdeg", 7]) assert.throws(() => resolveConfig({ allow: [{ path: "docs/team.md", kind: "pii:email", fingerprint, reason: REASON }] }), UsageError);
-  assert.throws(() => resolveConfig({ allow: [{ path: "docs/a.md", kind: "secret:aws-access-key", line: 3, fingerprint: f.fingerprint, reason: REASON }] }), UsageError);
+  assert.doesNotThrow(() => resolveConfig({ allow: [{ path: "docs/a.md", kind: "secret:aws-access-key", line: 3, fingerprint: f.fingerprint, reason: REASON }] }), "a secret entry may pin its value too");
 });
 
 test("runs of globstars are collapsed, so a glob of repeated ** cannot backtrack exponentially", () => {
@@ -153,15 +154,17 @@ test("an integrity.config.json that is a symlink out of the root is refused; the
   assert.deepEqual([none.scanned, /no tracked file under lib/.test(none.note)], [0, true]);
 });
 
-test("now that code is scanned: an assigned call, regex literal, format placeholder or slug is not a secret; a literal high-entropy value still is", () => {
+test("in a code file an assigned expression (a call, a regex literal, an environment read) or a whole-value format field is not a secret; a closed literal still is", () => {
   const value = ["Zq8", "vT2m", "Lr9x", "Wp4K", "s7Bn"].join("");
   const notSecrets = [
     'SECRET_KEY = os.environ.get("SECRET_KEY")',
     "const SECRET_NAME = /(?:^|_)(?:PASS|TOKEN|KEY)$/i;",
-    'export const TOKENS_MODULE = "design-tokens-build";',
+    "  password: z.string().min(8).max(128),",
+    "  apiToken: settings.integrations.primaryToken,",
+    'const isSecret = kind.startsWith("secret:") || "secret:".startsWith(kind.slice(0, -1));',
     ['url = f"http://user:', "{secret_like}", '@host.invalid/x"'].join(""),
   ];
-  for (const line of notSecrets) assert.deepEqual(scanLine(line).filter((k) => k.startsWith("secret:")), [], line);
-  assert.deepEqual(scanLine(`const API_TOKEN = "${value}";`), ["secret:secret-assignment"]);
-  assert.deepEqual(scanLine(`url = "http://user:${value}@host.invalid/x"`), ["secret:url-credentials"]);
+  for (const line of notSecrets) assert.deepEqual(scanLine(line, { code: true }).filter((k) => k.startsWith("secret:")), [], line);
+  assert.deepEqual(scanLine(`const API_TOKEN = "${value}";`, { code: true }), ["secret:secret-assignment"]);
+  assert.deepEqual(scanLine(`url = "http://user:${value}@host.invalid/x"`, { code: true }), ["secret:url-credentials"]);
 });

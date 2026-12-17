@@ -1,0 +1,141 @@
+// Round 3 of the fail-closed gate: a scope is a set of element states, coverage is per selector, var() knobs of a colour
+// are colour declarations, conditions are measured in combination, nested layers rank as a tree, the reader keeps []
+// and value {} blocks whole, @import and @property are not dropped, and the work stays bounded on nested selectors
+// and var() fan-out.
+import { describe, expect, it } from "vitest";
+import { parseCss, MAX_RULE_SELECTORS } from "../src/css-parse";
+import { scopeTokens } from "../src/cascade";
+import { MAX_VARIANTS } from "../src/gate";
+import { buildTokens, gateCss, tokenManifest, type ContrastGateOptions } from "../src/index";
+import { plainTheme } from "./helpers/fixture";
+
+const theme = plainTheme();
+const tokensCss = buildTokens(theme, { targets: ["css"] }).files["tokens.css"] ?? "";
+const manifest = tokenManifest(theme);
+const BAD = "#c8c8c8"; // 1.56:1 on the light canvas
+const OK = "#5a5a55"; // passes every light ink-3 pair
+const L = ':root:not(.dark):not([data-mode="dark"])'; // html in light, however light is set
+const gate = (overrides: string, opts: ContrastGateOptions = {}, base = tokensCss) =>
+  gateCss(
+    [
+      { name: "tokens.css", text: base },
+      { name: "overrides.css", text: overrides },
+    ],
+    manifest,
+    opts,
+  );
+const failsOn = (overrides: string, needle: string, opts: ContrastGateOptions = {}): void => {
+  const r = gate(overrides, opts);
+  expect(r.ok, overrides).toBe(false);
+  expect(r.problems.some((p) => p.includes(needle)), `${needle} in\n${r.problems.join("\n")}`).toBe(true);
+};
+
+describe("[INV-design-tokens-build-19] every element state of a scope and every selector of a rule is measured or reported", () => {
+  it("each selector of a scope is its own element state, so a value that applies in one state is not hidden by another", () => {
+    failsOn(`:root { --ink-3: ${BAD}; } .theme-light { --ink-3: ${OK}; }`, "light: ink-3 on ");
+    failsOn(`.dark { --ink-3: #3a3a38; } [data-mode="dark"] { --ink-3: #a1a19b; }`, "dark: ink-3 on ");
+    failsOn("@media (prefers-color-scheme: dark) { :root:not(.theme-light) { --canvas: #141413; } }", "light @media (prefers-color-scheme: dark): ");
+    expect(gate(`.dark, [data-mode="dark"] { --ink-3: #b0b0aa; }`).problems).toEqual([]);
+  });
+  it("coverage is per selector: the other selectors of a rule that matched a state are still reported", () => {
+    failsOn(`html, * { --ink-3: ${BAD}; }`, "overrides.css:1: * sets --ink-3");
+    failsOn(`:where(:root), * { --ink-3: ${BAD}; }`, "overrides.css:1: * sets --ink-3");
+    failsOn(`.theme-light, body { --ink-3: ${OK}; }`, "overrides.css:1: body sets --ink-3");
+  });
+  it("an ignore entry excuses only the selector it names; another selector of the rule is still measured", () => {
+    failsOn(`@media screen { :root:not(.dark), .print-only { --ink-3: ${BAD}; } }`, "light @media screen: ink-3 on ", { ignore: [{ selector: ".print-only", reason: "print sheet" }] });
+  });
+  it("a custom property a colour reads through var() (a lightness knob) is a colour declaration", () => {
+    const knob = `${L} { --ink-3: hsl(0 0% var(--ink-l, 35%)); }`;
+    expect(gate(knob).problems).toEqual([]);
+    failsOn(`${knob} @media screen { ${L} { --ink-l: 80%; } }`, "light @media screen: ink-3 on ");
+    failsOn(`${knob} :root[data-contrast="soft"] { --ink-l: 80%; }`, ':root[data-contrast="soft"] sets --ink-l');
+  });
+  it("conditions are measured in combination, and an exclusive group is never measured together", () => {
+    const both = `@media screen { ${L} { --signal: #3554d4; } } @supports (color: red) { ${L} { --on-signal: #d8d8d8; } }`;
+    expect(gate(`@media screen { ${L} { --signal: #3554d4; } }`).ok).toBe(true);
+    expect(gate(`@supports (color: red) { ${L} { --on-signal: #d8d8d8; } }`).ok).toBe(true);
+    failsOn(both, "light @media screen @supports (color: red): on-signal on signal is 4.3");
+    expect(gate(both, { exclusive: [["@media screen", "supports (color: red)"]] }).problems).toEqual([]);
+  });
+  it(`past ${MAX_VARIANTS} combinations the gate fails (33 fail, 32 pass); exclusive groups count one per member`, () => {
+    const conds = (n: number) => Array.from({ length: n }, (_, i) => `@media (min-width: ${i + 1}px) { ${L} { --ink-3: ${OK}; } }`).join("\n");
+    const group = (n: number) => [Array.from({ length: n }, (_, i) => `media (min-width: ${i + 1}px)`)];
+    expect(gate(conds(32), { exclusive: group(32) }).problems).toEqual([]);
+    failsOn(conds(33), `33 combinations of 33 conditions, more than the ${MAX_VARIANTS} measured`, { exclusive: group(33) });
+    expect(gate(conds(5)).problems).toEqual([]); // 31 combinations
+    failsOn(conds(6), `63 combinations of 6 conditions, more than the ${MAX_VARIANTS} measured`);
+  });
+  const masks: Record<string, string> = {
+    ":hover": `:root:hover:not(.dark):not([data-mode="dark"])`,
+    ":focus-within": `:root:focus-within:not(.dark):not([data-mode="dark"])`,
+    ":not(:hover)": `:root:not(:hover):not(.dark):not([data-mode="dark"])`,
+    ":has()": `:root:has(.panel):not(.dark):not([data-mode="dark"])`,
+    "a combinator": `body > ${L}`,
+    "a pseudo-element": `${L}::before`,
+  };
+  for (const [name, sel] of Object.entries(masks)) {
+    it(`a passing value under ${name} never masks the failing base value`, () => {
+      failsOn(`${L} { --ink-3: ${BAD}; } ${sel} { --ink-3: ${OK}; }`, "light: ink-3 on ");
+    });
+  }
+});
+
+describe("[INV-design-tokens-build-8] nested layers, [] and {} blocks, @import and @property", () => {
+  const value = (text: string, state = ":root") => scopeTokens(parseCss([{ name: "a.css", text }]), state).get("x")?.value;
+  it("sublayers rank inside their parent, a parent's own styles beat its sublayers, reversed for !important", () => {
+    expect(value("@layer theme, app; @layer app { :root { --x: #111; } } @layer theme { @layer fix { :root { --x: #222; } } }")).toBe("#111");
+    expect(value("@layer a { @layer b { :root { --x: #111; } } :root { --x: #222; } }")).toBe("#222");
+    expect(value("@layer a { @layer b { :root { --x: #111 !important; } } :root { --x: #222 !important; } }")).toBe("#111");
+    expect(value("@layer a.b { :root { --x: #111; } } @layer c { :root { --x: #222; } } @layer a { :root { --x: #333; } }")).toBe("#222");
+    const layered = `@layer theme, app;\n@layer theme {\n${tokensCss}\n}`;
+    const r = gate(`@layer app { ${L} { --ink-3: ${BAD}; } } @layer theme { @layer fix { ${L} { --ink-3: ${OK}; } } }`, {}, layered);
+    expect(r.problems.some((p) => p.startsWith("light: ink-3 on "))).toBe(true);
+  });
+  it("';' and braces inside a [] block or a custom property's {} block never end the declaration", () => {
+    const decls = (text: string) => parseCss([{ name: "a.css", text }]).rules.flatMap((r) => r.decls.map((d) => `${d.prop}:${d.value}`));
+    expect(decls(`:root { --ink-3: ${BAD}; --zz: [; --ink-3: ${OK}; ]; }`)).toEqual([`--ink-3:${BAD}`, `--zz:[; --ink-3: ${OK}; ]`]);
+    expect(decls(":root { --zz: { a; b: c }; --a: #111; }")).toEqual(["--zz:{ a; b: c }", "--a:#111"]);
+    failsOn(`${L} { --ink-3: ${BAD}; --zz: [; --ink-3: ${OK}; ]; }`, "light: ink-3 on ");
+  });
+  it("@import is reported (the gate cannot follow it) unless ignored with a reason", () => {
+    failsOn('\n@import url("more.css");', 'overrides.css:2: @import url("more.css") loads a stylesheet the gate cannot follow');
+    expect(gate('@import url("more.css");', { ignore: [{ selector: "@import", reason: "more.css is passed to its own gate" }] }).problems).toEqual([]);
+  });
+  it("@property: a colour token that does not inherit fails, and an initial value is a declaration", () => {
+    failsOn(`@property --ink-3 { syntax: "<color>"; inherits: false; initial-value: ${BAD}; }`, "@property --ink-3 does not inherit");
+    expect(gate(`@property --ink-3 { syntax: "<color>"; inherits: true; initial-value: ${BAD}; }`).problems).toEqual([]);
+    failsOn(`@property --halo { syntax: "<color>"; inherits: true; initial-value: ${BAD}; }`, "colour token --halo is in no pair");
+  });
+});
+
+/** Run `run(size)` for each size, smallest first; each must finish inside the budget or refuse with a RangeError. */
+function ladder(sizes: readonly number[], run: (n: number) => void, budgetMs: number): void {
+  for (const n of sizes) {
+    const t0 = performance.now();
+    try {
+      run(n);
+    } catch (e) {
+      expect(e).toBeInstanceOf(RangeError);
+    }
+    expect(performance.now() - t0, `size ${n}`).toBeLessThan(budgetMs);
+  }
+}
+
+describe("[INV-design-tokens-build-20] nested selectors and var() fan-out stay bounded (performance guard)", () => {
+  const m = { pairs: [["ink", "paper", "text"]] as const, modes: ["light"] };
+  it("a long parent selector times many nested children is refused, not copied N times", () => {
+    const parent = Array.from({ length: 1_900 }, (_, i) => `.p${i}`).join(""); // one 11 KB compound selector
+    ladder([500, 1_000, 2_000, 4_000], (n) => gateCss([{ name: "a.css", text: `:root { --ink: #000; --paper: #fff; } ${parent} { ${Array.from({ length: n }, (_, i) => `.c${i}{--k:1}`).join("")} }` }], m), 1500);
+    expect(() => parseCss([{ name: "a.css", text: `${parent} { ${".c{--k:1}".repeat(1_000)} }` }])).toThrow(RangeError);
+  });
+  it("var() fan-out across many tokens is resolved once per cascade", () => {
+    const fan = (n: number) => `:root { --ink: #000; --paper: #fff; --a: ${"x".repeat(250)}; --big: ${"var(--a) ".repeat(250)}; ${Array.from({ length: n }, (_, i) => `--t${i}: var(--big);`).join(" ")} }`;
+    ladder([250, 500, 1_000, 2_000], (n) => void gateCss([{ name: "a.css", text: fan(n) }], m), 1500);
+  });
+  it(`a rule may hold ${MAX_RULE_SELECTORS} selectors; one more is a RangeError`, () => {
+    const rule = (n: number) => `${Array.from({ length: n }, (_, i) => `.s${i}`).join(", ")} { --a: #fff; }`;
+    expect(parseCss([{ name: "a.css", text: rule(MAX_RULE_SELECTORS) }]).rules[0]?.selectors).toHaveLength(MAX_RULE_SELECTORS);
+    expect(() => parseCss([{ name: "a.css", text: rule(MAX_RULE_SELECTORS + 1) }])).toThrow(RangeError);
+  });
+});

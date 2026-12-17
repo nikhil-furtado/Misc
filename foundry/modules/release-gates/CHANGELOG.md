@@ -16,4 +16,8 @@
 - [feat] Personal-data findings carry a value `fingerprint`; an allow entry may pin it, so a new value on the same line is reported.
 - [security] `gate merge` refuses records whose attempts or exit code no run of that status writes (a pass with exit 1 or 0 attempts), and status files with no steps.
 - [fix] Shell steps use `/bin/sh -o pipefail` when bash is absent and sh accepts it; runs of globstars are collapsed; assignment values that are code (calls, regex literals, `{name}` placeholders, slugs) are not secrets.
-
+- [security] The assignment rule's code-shape exception holds only in program source files and only for values that are not closed quoted literals (a dotted path, a call, a regex literal, the tail after a string) or a whole `{name}` field; docs, YAML, JSON, TOML, `.env*` and properties report a value with `(` or `{xy}` and word passphrases again. Slugs are no longer skipped.
+- [security] Credential names match in any case and quoted (`password:`, `client_secret:`, `"API_KEY":`, `apiKey`); plurals, `process.env.NAME` references and `[redacted:..]` markers are not values; a quoted literal may contain commas.
+- [security] In a git work tree the secret and doc rules read the staged content as well as the working copy; tracked entries with no readable content are counted (`checks.scan.unread`) with a note.
+- [security] Secret allow entries may pin a value fingerprint (`--secret-fingerprints` prints it); fingerprints cover every value on the line and are an HMAC keyed with `fingerprintKey` (a key or `env:NAME`).
+- [fix] The linear-time test judges growth (cost ratio between sizes, quietest of several runs, a breach re-measured) instead of wall time, so a busy machine does not turn it red.

@@ -28,6 +28,9 @@
     ".": "src/index.ts",
     "./server": "src/server.ts"
   },
+  "scripts": {
+    "tokens:build": "node bin/tokens.mjs build"
+  },
   "size_budget": {
     "src_lines": 2500
   },
@@ -74,7 +77,7 @@
       "id": "INV-design-tokens-build-5",
       "class": "defect",
       "severity": "correctness",
-      "rule": "No extension takes a reserved name: the set is built from the contract's own data (every role, alias key, mode-scope variable and scale variable such as font-ui, radius-md, step-0, z-modal, row-h) plus the variables only its stylesheet declares and color-scheme, and a test fails when the contract's tokens.css declares a variable that is not reserved; the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
+      "rule": "No extension takes a reserved name: the set is built from the contract's own data (every role, alias key, mode-scope variable and scale variable such as font-ui, radius-md, step-0, z-modal, row-h) plus the variables only its stylesheet declares, color-scheme and Tailwind's tw- prefix, and a test fails when the contract's tokens.css declares a variable that is not reserved; the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
       "test": "test/dtcg.test.ts::[INV-design-tokens-build-5] an extension may not take a reserved name"
     },
     {
@@ -95,7 +98,7 @@
       "id": "INV-design-tokens-build-8",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, unlayered over layered, later layer over earlier, then specificity and order; var() chains with fallbacks and a depth guard (8 hops resolve, 9 do not). The reader agrees with CSS Syntax at the edges: blocks open at the end of input are closed, a backslash escape never splits a declaration, CDO/CDC are dropped.",
+      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, then cascade layers compared by their path in the layer tree (sublayers inside their parent, a parent's own styles after its sublayers, unlayered last; reversed for important), then specificity and order; var() chains with fallbacks and a depth guard (8 hops resolve, 9 do not); @property initial values fill a token no rule sets. The reader agrees with CSS Syntax at the edges: blocks open at the end of input are closed, a backslash escape never splits a declaration, ';' and braces inside () or [] blocks (and a {} block in a custom property's value) never end a declaration, CDO/CDC are dropped.",
       "test": "test/gate.test.ts::[INV-design-tokens-build-8] the final cascade decides the value the gate measures"
     },
     {
@@ -149,11 +152,11 @@
       "id": "INV-design-tokens-build-19",
       "class": "defect",
       "severity": "security",
-      "rule": "The gate fails closed on overrides it cannot place: a rule applies to a scope when its selector matches the element the scope describes (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules and @scope), each set of conditions (@media, @supports, @container) that changes a colour is measured as its own variant beside the base, and every colour declaration that no measured scope took into account (body, *, a descendant, a component class, a condition left out) is a problem naming file:line and selector, unless an ignore entry with a reason names it.",
+      "rule": "The gate fails closed on overrides it cannot place: a scope is a list of element states (light: html, html.theme-light, html[data-mode=light]; dark: html.dark, html[data-mode=dark] and the .dark / [data-mode=dark] islands, which inherit from html), each measured on its own; a rule applies to a state when one of its selectors matches it (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules and @scope), and coverage is kept per selector; a custom property that a colour reads through var() is a colour declaration; every combination of the conditions (@media, @supports, @container) that set a colour is measured beside the base, past MAX_VARIANTS (32) the gate fails unless conditions are marked exclusive; every colour declaration whose selector no measured state took into account (body, *, a descendant, :hover, a pseudo-element, a component class, a condition left out), every @import and every non-inheriting colour @property is a problem naming file:line, unless an ignore entry with a reason names that selector, condition or @import.",
       "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-19] every override a browser applies is measured or reported",
       "probe": {
         "file": "src/gate.ts",
-        "find": "for (const p of unplacedProblems(css, measured, named, ignores, !withConditions)) problems.push(p);",
+        "find": "for (const p of unplacedProblems(css, measured, colour, ignores, !withConditions)) problems.push(p);",
         "replace": "void unplacedProblems;"
       }
     },
@@ -161,7 +164,7 @@
       "id": "INV-design-tokens-build-20",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The CSS reader, the selector matcher and the var() resolver are linear and bounded: no per-character trim, nested selector lists become :is() instead of multiplying, nesting depth (64), selectors per rule (1,000), :is() nesting (16), value length and var() substitutions are capped and fail closed (RangeError or an unresolved value), with ascending-size performance tests.",
+      "rule": "The CSS reader, the selector matcher and the var() resolver are bounded in input size: no per-character trim, nested selector lists become :is() instead of multiplying, nesting depth (64), selectors per rule (1,000), flattened selector characters per file (4 times its size), :is() nesting (16), value length, var() substitutions per value and characters expanded per cascade are capped and fail closed (RangeError or an unresolved value), var() results are memoised per cascade, with ascending-size performance tests (long parent selector times many nested children, var() fan-out times many tokens).",
       "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-20] the reader and resolver are linear and bounded (performance guard)"
     },
     {

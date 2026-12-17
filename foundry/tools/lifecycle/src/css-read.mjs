@@ -61,11 +61,13 @@ export function tokenize(css) {
   }
   return out;
 }
-/** Nest tokens into blocks: { t: "block", open, kids }. */
+export const MAX_DEPTH = 64;
+/** Nest tokens into blocks: { t: "block", open, kids }, or null when blocks nest deeper than MAX_DEPTH. */
 export function blocks(tokens) {
   const root = { kids: [] }, stack = [root];
   for (const tk of tokens) {
     const top = stack[stack.length - 1];
+    if (CLOSE[tk.t] && stack.length > MAX_DEPTH) return null;
     if (CLOSE[tk.t]) { const b = { t: "block", open: tk.t, kids: [] }; top.kids.push(b); stack.push(b); }
     else if (stack.length > 1 && tk.t === CLOSE[top.open]) stack.pop();
     else top.kids.push(tk);
@@ -116,5 +118,5 @@ export function contents(kids, nested) {
   }
   return out;
 }
-/** The stylesheet's top-level items. */
-export const sheet = (css) => contents(blocks(tokenize(css)), false);
+/** The stylesheet's top-level items, or null when it nests deeper than MAX_DEPTH (never read by recursion). */
+export const sheet = (css) => { const b = blocks(tokenize(css)); return b && contents(b, false); };

@@ -1,6 +1,6 @@
 {
   "unit": "core-observability",
-  "round": 2,
+  "round": 3,
   "verdict": "fail",
   "status_confirmed": "draft",
   "status_claimed": "verified-partial",
@@ -11,210 +11,169 @@
     {
       "item": "foundry verify core-observability --strict (Tier A bootstrap: strict tsc, tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
       "holds": true,
-      "evidence": "run-heavy node bin/foundry.mjs verify core-observability --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent), exit 1, receipt verified-partial. Bootstrap gates green in a copy under /tmp: strict tsc (temporary tsconfig extending tsconfig.base.json, 28 module files) exit 0; vitest 84/84 under TZ=Asia/Kolkata shuffle 7 and TZ=UTC shuffle 11; guard.mjs --copy-set --layer foundation --kind lib 28 files, 0 findings; npx eslint modules/core-observability exit 0 (round-1 lint errors gone)."
+      "evidence": "run-heavy node bin/foundry.mjs verify core-observability --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent); exit 1, receipt verified-partial. Bootstrap gates in /tmp/fv-core-observability-3: strict tsc (tsconfig extending tsconfig.base.json, 31 module files + core-errors) exit 0; vitest 93/93 under TZ=Asia/Kolkata shuffle 7 and TZ=UTC shuffle 11; guard.mjs --copy-set --layer foundation --kind lib 28 files, 0 findings; npx eslint modules/core-observability exit 0."
     },
     {
       "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); candidate verification items mapped",
       "holds": true,
-      "evidence": "C24 pass (51 scanned). Ported-tests table covers picasso redaction/observability tests, harness diagnostics and security-small-fixes, gmblr (no tests), plus the fix-round tests; candidate verification items map to INV-1, INV-14, INV-7 and the tsc command."
+      "evidence": "C24 pass (59 scanned). Ported-tests table covers picasso redaction/observability tests, harness diagnostics and security-small-fixes, gmblr (no tests) and the fix-round tests; the two wrong round-1 deviation lines are corrected (token_count: 1234567 is now redacted, verified; Proxy over a String object becomes [unreadable]); ledger L0998-L1001 map to INV-1/12, INV-10, INV-2/16, INV-3."
     },
     {
       "item": "tsc --noEmit",
       "holds": true,
-      "evidence": "Strict tsc over the whole module exit 0; root tools/toolchain/tsconfig.root.json exits 2 with errors only in modules/core-ids-utils and modules/ui-scaffold (none in this module). A scratch file using every AGENT.md Wire call (createServerLogger, rememberSecretsFromEnv, installProcessHandlers, createRedactor with DEFAULT_DETECTORS, captureLogs/assertNoLeak, problem ring, requestLogMiddleware, withRequestLog) typechecks."
+      "evidence": "Strict tsc over the module exit 0. A scratch file using every AGENT.md Wire call (createServerLogger, logLevelFromEnv, rememberSecretsFromEnv, installProcessHandlers, createRedactor with DEFAULT_DETECTORS and a custom Detector, captureLogs/assertNoLeak, problem ring/teeSink, logRequest, requestLogMiddleware, withRequestLog) typechecks, exit 0."
     },
     {
       "item": "vitest: secrets in message, fields, nested objects and Error causes never reach the sink",
       "holds": false,
-      "evidence": "The cited test passes and probe INV-1 kills it, and the round-1 leaks (boxed strings, prefixed labels, the listed concatenated names) are fixed, but the property still does not hold through logger.info: a credential label with anything after the credential word (JWT_SECRET_OLD=, DB_PASSWORD_2=, API_KEY_V2=, secret_key_base:, password1=) is not redacted although isSensitiveKey says true for every one; quoted values are cut at the first space or punctuation ({\"password\":\"my secret phrase\"} and DB_PASSWORD=Xy7;kLm9pQ2 leak whole); escaped JSON ({\\\"client_secret\\\":\\\"...\\\"}) leaks; redis://:password@host leaks; a JSON-escaped PEM private key leaks ~14% of its base64 body; fields named passPhrase, passCode, PassWord, masterkey, encryptionkey, authkey are data (findings 1-4)."
+      "evidence": "The cited test passes and probe INV-1 kills it, and every round-2 leak I re-ran (17 rows: suffixed labels, quoted/escaped/multi-word values, redis://:pw@, postgres://:pw@, JSON-escaped PEM under a credential and a neutral key, double-escaped PEM, .env-escaped PEM, camel-split and run-together names) is now redacted through log.info in the message, a field and a nested array. The property still fails for the abbreviation rule: log.info('DB_PASS_OLD=<shapeless password>'), 'MYSQL_PWD_2=...', 'SMTP_PASS_PROD=...' and a field { DB_PASS_OLD: ... } reach the sink verbatim, and rememberSecretsFromEnv does not learn those variables either (finding 1)."
     },
     {
       "item": "smoke: node script sends SIGTERM to an http server with an in-flight request and asserts drain",
       "holds": true,
-      "evidence": "test/server.test.ts drain smoke passes in both runs; probe INV-14 (no idle sweep) and own mutation M13 (force timer unref'd again) are both killed, the latter by the new never-settling-hook child-process test (exit 1 at drainMs)."
+      "evidence": "test/server.test.ts [INV-14] starts a child Node server on a loopback ephemeral port, sends SIGTERM mid-request; request completes, new connections refused, exit 0; passes in both TZs; probe INV-14 (no idle sweep) kills it."
     },
     {
       "item": "vitest: table-driven leak tests for each shape, nested Error.cause, Map/Set, circular refs",
       "holds": true,
-      "evidence": "redact.test.ts shape table, walk.test.ts INV-5 (cause chain, AggregateError, Map/Set, cycles) pass; probes INV-4/5 and own mutations M6, M7, M23 are killed. The shape table itself misses the url-userinfo empty-user form and JSON-escaped PEM (reported under item 4)."
+      "evidence": "redact.test.ts shape table and INV-15/INV-19 tables, walk.test.ts INV-5 (cause chain, AggregateError, Map, Set, cycles, vm-realm Error) pass; probes INV-5 and INV-15 kill them; my own mutations of the round-2 fixes (escaped-quote separator, empty URL user, escaped PEM body, quote escapes, nested key mode, multi-word values, closesString, NEXT_PAIR, header/cookie caps, __proto__, cross-realm, child Error, readBindings try, eager Set, 128-char label) are all killed."
     },
     {
       "item": "bench: ReDoS guard test passes on adversarial input",
       "holds": true,
-      "evidence": "test/redos.test.ts passes; probe INV-7 (\\beyJ back) is killed. Own attack: 300 random token-soup inputs built from every detector's literals at 16k and 64k (worst 16 ms at 64k), plus targeted shapes for email, Authorization/Cookie quote and backslash runs, url-userinfo backtracking, 48-char label prefixes and home paths at 16k/64k/256k with maxStringLength raised to 4 MB: all linear (largest 21 ms at 256k). Own mutation M19 (label look-behind back to \\b) survives but is not super-linear (the prefix run is bounded at 48), so it is an equivalent mutation for INV-7."
+      "evidence": "redos.test.ts passes; probe INV-7 kills it. My own bench with maxStringLength 4M (so nothing is cut) over 34 hostile seeds aimed at the new label scan (tokens=1, gate_key=, 'password= ', unclosed quotes, nested escaped keys, 127-char names, long blank separators, placeholders, NEXT_PAIR runs, Cookie, Authorization) and 60 random token soups: every seed scales ~4x from 256k to 1M (worst 273 ms at 1M), and the learned registry at its 256 cap does 1M in 15 ms."
     },
     {
       "item": "src line count is within the size budget for effort M",
       "holds": true,
-      "evidence": "src/*.ts total 1215 lines, budget 1500; C19 pass."
+      "evidence": "src/*.ts total 1426 lines, budget 1500 (C19 pass); every source file under 400 lines (largest logger.ts 241)."
     }
   ],
   "invariants_attacked": 15,
-  "invariants_survived_attack": 3,
+  "invariants_survived_attack": 4,
   "prior_findings": [
     {
-      "round1": "blocker: quadratic jwt detector (\\beyJ)",
+      "finding": "major: labelled credentials in text (suffixed names, quoted values with spaces/punctuation, escaped JSON keys, multi-word values)",
       "status": "fixed",
-      "evidence": "look-behind start; probe killed; 'eyJ-' runs linear; my fuzz linear."
+      "evidence": "All 15 listed spellings redacted through redactText and log.info (message, field, nested array); declared probe INV-19 and own mutations O1, O6-O10, O20-O24 killed."
     },
     {
-      "round1": "major: logging can throw (revoked proxy, throwing traps/getters, child bindings, fatal handler)",
+      "finding": "major: url-userinfo with an empty user (redis://:pw@host)",
       "status": "fixed",
-      "evidence": "15 hostile calls (revoked proxy as msg/err/fields/bindings, all-throwing proxy traps, recursive getter, toJSON throw, 100k-deep chain, 1e7 array, throwing context, symbol service) plus the fatal handlers given a revoked proxy and a throwing proxy: none throws, every call writes a line."
+      "evidence": "redis://: and postgres://: rows redacted; O2 ({1,256}) killed."
     },
     {
-      "round1": "major: prefixed/compound labels, Authorization Token, Cookie leak",
-      "status": "partially fixed",
-      "evidence": "prefixed labels (DB_PASSWORD=, AWS_SECRET_ACCESS_KEY=, \"dbPassword\":), Authorization (Token, Digest, unknown scheme, JSON with escaped quote) and Cookie/Set-Cookie (raw CRLF and JSON) now redact. Suffixed labels, quoted multi-word or punctuated values and escaped JSON still leak (finding 1)."
-    },
-    {
-      "round1": "major: concatenated/abbreviated field names and env loader",
-      "status": "partially fixed",
-      "evidence": "every listed name now matches and the env loader learned PGPASSWORD, MYSQL_PWD-style and URL passwords; camel-split stems and qualifier+key run-together names still do not (finding 4)."
-    },
-    {
-      "round1": "major: boxed String walked per character",
+      "finding": "major: JSON-escaped PEM private key body",
       "status": "fixed",
-      "evidence": "unboxed via internal slot; a Proxy around a String and Object.create(String.prototype) become [unreadable] (safe)."
+      "evidence": "Fresh 2048-bit key: 0 of 136 body chunks leak under private_key, a neutral key, double-escaped JSON, .env \\n form, CRLF, RSA/EC/ENCRYPTED/OPENSSH labels, indented and YAML block; O3 killed. (PGP armor is a new, separate gap: finding 5.)"
     },
     {
-      "round1": "major: eslint 11 errors",
+      "finding": "major: camel-split stems and run-together qualifier+key names",
       "status": "fixed",
-      "evidence": "npx eslint modules/core-observability exit 0."
+      "evidence": "passPhrase, passCode, PassWord, pass_phrase, sessId, authkey, AUTHKEY, masterkey, encryptionkey, clientkey, refreshkey, rootkey, hmackey, webhookkey, licensekey, datakey are credential names; secretary_id, monkey, keyboard_layout, turnkey_mode, passenger_count, gate_key stay data; O4 and O5 killed."
     },
     {
-      "round1": "minor: force timer unref'd",
+      "finding": "minor: partial learned replacement left the tail",
       "status": "fixed",
-      "evidence": "own mutation M13 killed by the child-process test."
+      "evidence": "password=<remembered>-<tail> loses the tail; O11 and O25 killed by redact.test.ts."
     },
     {
-      "round1": "minor: non-object walk result spread into the record",
+      "finding": "minor: learned values not matched JSON-escaped",
       "status": "fixed",
-      "evidence": "own mutation M17 killed."
+      "evidence": "A remembered value with a quote and backslash inside JSON.stringify text is redacted; O12 killed."
     },
     {
-      "round1": "minor: unbounded work per record",
+      "finding": "minor: Authorization 2048 / Cookie 4096 caps",
       "status": "fixed",
-      "evidence": "strings pre-cut (M14 killed), maxChars (M20 killed); Set laziness is untested (M21 survives) and Object.keys is still materialised whole (acceptable: it is the caller's own object)."
+      "evidence": "2.4 KB Token value and 5 KB Cookie value keep nothing, raw and in JSON; O13 and O14 killed."
     },
     {
-      "round1": "minor: learned values only raw/upper-case percent form",
+      "finding": "minor: child warn dropped an Error; __proto__ keys lost; cross-realm Errors walked as objects",
       "status": "fixed",
-      "evidence": "lower-case and form encodings added (M9 killed); base64 declined in deviations. JSON-escaped form still missing (finding 9)."
+      "evidence": "child({scope,a}).warn('failed', new TypeError) keeps err {name}; an array goes under value; JSON.parse('{\"__proto__\":...}') keeps its entry; a vm-realm Error is flattened with code and cause; O15, O16, O17 killed."
     },
     {
-      "round1": "minor: unknown level logs everything",
+      "finding": "minor: readBindings per-entry try and Set laziness untested",
       "status": "fixed",
-      "evidence": "M16 killed."
+      "evidence": "O18 (try removed) and O19 (eager Set) now fail logger.test.ts / walk.test.ts."
     },
     {
-      "round1": "minor: C1/DEL/U+2028 raw",
+      "finding": "minor: two wrong deviation lines; AGENT.md Verify root typecheck note",
       "status": "fixed",
-      "evidence": "M15 killed."
+      "evidence": "PROVENANCE.md lines 94 and 97 match the code (verified token_count: 1234567 is redacted, max_tokens stays); AGENT.md Verify says the root typecheck covers every unit and to look for this module's paths only."
     }
   ],
   "commands_run": [
-    "python3 tools/unit_brief.py core-observability --stdout",
+    "python3 tools/unit_brief.py core-observability --stdout (to /tmp)",
     "tools/toolchain/run-heavy node bin/foundry.mjs verify core-observability --strict  (exit 1: runtime checks not installed; every installed check passes)",
-    "cd /tmp/fv-core-observability-2 && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 run-heavy npx vitest run modules/core-observability  (84/84)",
-    "cd /tmp/fv-core-observability-2 && TZ=UTC FOUNDRY_TEST_SHUFFLE=11 run-heavy npx vitest run modules/core-observability  (84/84)",
+    "cd /tmp/fv-core-observability-3 && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 run-heavy npx vitest run modules/core-observability  (93/93)",
+    "cd /tmp/fv-core-observability-3 && TZ=UTC FOUNDRY_TEST_SHUFFLE=11 run-heavy npx vitest run modules/core-observability  (93/93)",
+    "cd /tmp/fv-core-observability-3 && run-heavy npx tsc -p tsconfig.check.json  (extends tsconfig.base.json; module + core-errors; exit 0)",
     "run-heavy npx eslint modules/core-observability  (exit 0)",
     "node tools/scanners/guard.mjs modules/core-observability --copy-set --layer foundation --kind lib  (28 files, 0 findings)",
-    "cd /tmp/fv-core-observability-2 && run-heavy npx tsc -p tsconfig.check.json  (extends tsconfig.base.json, includes modules/core-observability/**/*.ts; exit 0)",
-    "cd /tmp && run-heavy tsc -p tools/toolchain/tsconfig.root.json --noEmit  (exit 2; errors only in core-ids-utils and ui-scaffold)",
-    "run-heavy tsc -p tsconfig.wire.json  (scratch file using every AGENT.md Wire call; exit 0)",
-    "python3 probes.py declared.json  (13 declared probes, each with -t on the cited test and on the whole file: 13/13 killed)",
-    "python3 probes.py own.json / own2.json  (24 own mutations; 18 killed, 6 survive, all analysed below)",
-    "node --experimental-strip-types --import test/fixtures/ts-register.mjs a.ts b.ts c.ts g.ts h.ts i.ts  (hostile label, header, URL, PEM, field-name, env-loader and learned-value probes through redactText and logger.info)",
-    "node --experimental-strip-types ... d.ts e.ts  (ReDoS token-soup fuzz and targeted shapes up to 256k)",
-    "node --experimental-strip-types ... f.ts  (INV-11: 15 hostile logger calls and the fatal handlers)",
-    "node bin/foundry.mjs add core-observability (scratch dir: FND-E020, no app or template exists); node bin/foundry.mjs show core-observability",
-    "git status --short; git show --stat c416b96  (no writes outside modules/core-observability except the integrator's report)",
-    "grep the copy set for console., TODO, source repo names, home paths, hostnames, e-mails, process.env  (none)"
+    "run-heavy npx tsc -p tsconfig.wire.json  (scratch file using every AGENT.md Wire call; exit 0)",
+    "node bin/foundry.mjs add core-observability in a scratch dir (FND-E020: no app or template with foundry.lock.json exists)",
+    "python3 probes.py declared.json  (14 declared probes, cited test file run under each: 14/14 killed)",
+    "python3 probes.py own.json / own2.json  (26 own mutations of the round-2 fixes: 25 killed, O26 survives)",
+    "node --experimental-strip-types --import test/fixtures/ts-register.mjs p1.ts p2.ts p4.ts p7.ts p8.ts p9.ts  (62 label spellings through redactText and log.info; PEM variants with a freshly generated key; learned, header, child-logger, __proto__, vm-realm, env-loader, extraKeys and hash-syntax probes; secrets built at run time)",
+    "node ... p3.ts  (ReDoS bench: 34 hostile seeds at 64k/256k/1M with no cut, 60 random soups, learned registry at cap)",
+    "node ... p5.ts p6.ts  (idempotence fuzz, 200,000 random strings; shrinker)",
+    "git status --short; git diff --stat c416b96 HEAD -- modules/core-observability  (no writes outside modules/core-observability other than the integrator's report; other modified paths belong to concurrent units)",
+    "grep the copy set for console., TODO, source repo names, home paths, process.env (only AGENT.md usage lines and personal-mode test fixtures)"
   ],
   "findings": [
     {
       "severity": "major",
-      "where": "src/detectors.ts:28-36 (LABEL_TAIL, LABEL, LABELLED_VALUE) and :86-90 (labelled-credential)",
-      "what": "INV-15 (security) is still false for labelled credentials in text, reached by any logged message or string field. (a) The label must END with a credential word, so any suffix defeats it although the whole-name rule says credential: JWT_SECRET_OLD=, DB_PASSWORD_2=, API_KEY_V2=, STRIPE_SECRET_KEY_LIVE=, SESSION_SECRET_PREVIOUS=, PASSWORD_HASH=, password1=, secret_key_base: all leak through log.info (isSensitiveKey is true for every one; AGENT.md says labels in text 'are judged by the same whole name'). Rotation and environment suffixes are exactly what env dumps contain. (b) The value stops at the first whitespace or any of \" ' & , ; ) ] }, and needs 6 characters before that, so a quoted value leaks whole or in part: {\"password\":\"my secret phrase\"} (whole), {\"password\":\"correct horse battery staple\"} ('horse battery staple'), {\"password\":\"p@ss,word!1\"}, {\"password\":\"ab}cdefgh\"}, DB_PASSWORD=Xy7;kLm9pQ2, DB_PASSWORD=\"hunter2 hunter3\" ('hunter3'), password: 'my secret words', passphrase=blue monkey river, password: Tr0ub4dor&3 ('&3'). The INV-15 test table sidesteps this: its 'session secret' row turns 'keyboard cat' into 'keyboard-cat' before testing. (c) Escaped quotes before the separator are not a separator: {\\\"client_secret\\\":\\\"...\\\"} (a JSON body held in a JSON string) leaks. (d) A name longer than 48 characters before the credential word (MY_SERVICE_POSTGRESQL_CLUSTER_PRIMARY_CONNECTION_PASSWORD=) leaks.",
-      "fix": "Match any bounded name, not a name ending in a tail: (?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{1,64} followed by SEP (allow an optional backslash before each quote in SEP), and let accept decide with isCredentialLabel on the whole name (still linear: one start per name, bounded run). When SEP ended with a quote, take the value up to the matching unescaped quote (bounded, like HEADER_VALUE, honouring backslash escapes); otherwise up to whitespace only (keep & as a terminator only after ?/&). Add INV-15 rows for each spelling above, with values built at test time, and a ReDoS seed for the new run."
-    },
-    {
-      "severity": "major",
-      "where": "src/detectors.ts:54 (url-userinfo)",
-      "what": "The user part is {1,256}, so a URL with an empty user name keeps its password: 'redis://:p4ssw0rdZ@cache.test:6379' is written verbatim by log.info both in the message and under a non-credential field (redisUrl). redis://:password@host is the standard form of hosted Redis URLs; rediss://default:...@ (non-empty user) is redacted. INV-15 says URL passwords lose their value.",
-      "fix": "Make the user part {0,256}: /(\\/\\/[^/\\s:@]{0,256}:)([^/\\s@]{1,512})(?=@)/g; add a redis://:password@host row (and a postgres://:pw@ row) to the INV-15 table."
-    },
-    {
-      "severity": "major",
-      "where": "src/detectors.ts:52 (private-key-block)",
-      "what": "The PEM body class [A-Za-z0-9+/=\\s] has no backslash, so a PEM in JSON-escaped form (the GCP service-account JSON, a .env GOOGLE_PRIVATE_KEY=\"<PEM header>\\nMII...\" value) stops after the header; the body is then left to high-entropy, which only takes runs between + and /. Measured with a freshly generated 2048-bit key inside JSON.stringify({ type: 'service_account', private_key }): 230 of 1624 base64 body characters (12 runs) reach the output of redactText and therefore logger.info. Private key material in a log is a secret leak even when partial.",
-      "fix": "Accept escaped line breaks in the body and before END: (?:[A-Za-z0-9+/=\\s]|\\\\[rn]){0,8192} (bounded, still linear); add a JSON-escaped PEM row to the shape table and a seed to the ReDoS test."
-    },
-    {
-      "severity": "major",
-      "where": "src/keys.ts:17-18, 42-59 (SECRET_STEMS checked per word after the camel split; qualifier+key only when split)",
-      "what": "INV-4 (security) promises concatenated spellings, but the stems are tested on each word after camelCase splitting, so the camel form of a stem is data: passPhrase, passCode, pass_phrase, PassWord, sessId are not credential names (while passphrase and passcode are). Run-together qualifier+key names are data for 16 of the 23 qualifiers although their split forms are credentials: authkey/AUTHKEY (authKey is a credential), masterkey, encryptionkey/ENCRYPTIONKEY, clientkey, refreshkey, rootkey, hmackey, webhookkey, licensekey, datakey, kek/dek keys. A value of no known shape under them (a passphrase) reaches the sink.",
-      "fix": "Also test the stems against the joined name (words.join('')) and against adjacent word pairs, and derive run-together forms from KEY_QUALIFIERS (q + 'key'); add walk.test rows for passPhrase, passCode, PassWord, authkey, masterkey, encryptionkey."
+      "where": "src/keys.ts:22 and :72 (LAST_WORD_SECRETS: pass, pwd, sid only as the LAST word); src/learned.ts:75 (ENV_SECRET_NAME anchored with $)",
+      "what": "INV-1, INV-4 and INV-19 (security) fail for the abbreviated credential names once a rotation or environment suffix follows them, the same class as round 2's suffix finding, which was fixed only for the full words. isSensitiveKey is false for DB_PASS_OLD, MYSQL_PWD_2, SMTP_PASS_PROD, dbPass2, dbPwd2 and pwdHash, so (a) log.info('DB_PASS_OLD=<shapeless password>') and the same for MYSQL_PWD_2= and SMTP_PASS_PROD= write the value verbatim in the message, a field and a nested array; (b) a field { DB_PASS_OLD: ..., dbPwd2: ... } is written verbatim; (c) rememberSecretsFromEnv({ DB_PASS_OLD, MYSQL_PWD_2 }) learns neither (ENV_SECRET_NAME needs PASS/PWD at the very end), so no layer catches a password of no known shape. AGENT.md names DB_PASS as a credential and says text labels are judged 'suffixes included'. Related, lower weight: plural qualified names access_tokens and refresh_tokens are data, so a short opaque token in them (12 characters, below the high-entropy run) is written verbatim.",
+      "fix": "In secretWord, treat pass/pwd/sid as a credential when every later word is a suffix word (digits, v<digits>, old, new, prev, previous, next, current, live, test, prod, dev, staging, backup, hash, enc, b64, plain); in ENV_SECRET_NAME allow the same suffixes ((?:_(?:\\d+|OLD|NEW|PREV|PREVIOUS|NEXT|CURRENT|LIVE|TEST|PROD|DEV|STAGING|V\\d+))*$); make <qualifier>_tokens a credential like <qualifier>_token. Add rows to walk.test INV-4, redact.test INV-19 and learned.test (env loader) for DB_PASS_OLD, MYSQL_PWD_2, SMTP_PASS_PROD, dbPwd2, access_tokens, keeping pass_count, pass_rate and boarding_pass_id readable."
     },
     {
       "severity": "minor",
-      "where": "src/text.ts:46",
-      "what": "A labelled value that contains a placeholder anywhere is returned untouched, so when the learned registry replaced only part of a value the rest survives: rememberSecret('Sup3rSecr3tV') then log.info('password=Sup3rSecr3tV-tailSecr3tPart') writes 'password=[redacted:12chars]-tailSecr3tPart'.",
-      "fix": "Skip only a value that is exactly one placeholder (PLACEHOLDER_EXACT); otherwise redact the remainder after the placeholder(s) and count it."
+      "where": "src/detectors.ts:77-79 (quotedEnd, nested mode innerEscape); test/redact.test.ts:145 (INV-19 table)",
+      "what": "The inner-escape branch of the nested scan is untested: deleting `else if (d === \"\\\\\") innerEscape = true;` (own mutation O26) passes all 93 tests, yet it leaks: JSON.stringify({ body: JSON.stringify({ password: 'a\"b <rest of the password>' }) }) then writes the rest of the password after the first inner escaped quote. The code is correct today; the security sub-guard just has no test, so a refactor can drop it silently.",
+      "fix": "Add an INV-19 row with a JSON body held in a JSON string whose password contains a quote (and one with a backslash), asserting no leak and the exact placeholder length."
     },
     {
       "severity": "minor",
-      "where": "src/learned.ts:30-35",
-      "what": "A remembered value is not matched in its JSON-escaped form: a secret holding \" or \\ inside JSON.stringify(...) text (an upstream body in a message) is written verbatim. assertNoLeak already checks that form, so the registry and the test helper disagree.",
-      "fix": "Add JSON.stringify(value).slice(1, -1) to forms() when it differs from the raw value."
+      "where": "src/detectors.ts:154-158 (url-query-credential value class includes a backslash) and :56 (NEXT_PAIR does not accept a placeholder as a name); src/text.ts:20 (BETWEEN)",
+      "what": "INV-3 (idempotence, L1001) breaks on some inputs: a fuzz of 200,000 random strings found 1,540 whose second pass changes output and counts redactions. Realistic reproductions: (a) a URL with a 1-3 character credential query value inside a JSON string inside a JSON string (the transport-redacts-again case): JSON.stringify({ msg: JSON.stringify({ url: '/cb?pwd=ab' }) }) -> first pass '?pwd=[redacted:2chars]\\\\\\\"', second pass replaces the escape backslash with [redacted:1chars] (the url-query value is now long enough to match and holds the backslash); (b) 'password=x <32-hex>=1' and 'token: abc <provider-shaped token>=1': the first pass stops the multi-word value at the next name= pair, a later detector then redacts that name, and the second pass no longer sees a pair and redacts '=1'. No secret leaks; values and counts change on re-redaction.",
+      "fix": "Treat a backslash before a quote as between-placeholder punctuation in BETWEEN (or exclude \\\\ from the url-query value class), and let NEXT_PAIR also stop at a placeholder followed by = or :; add both reproductions to the INV-3 test."
     },
     {
       "severity": "minor",
-      "where": "src/detectors.ts:38, 41 (HEADER_VALUE {4,2048}, COOKIE_VALUE {1,4096})",
-      "what": "An Authorization value with a non-Bearer scheme longer than 2048 characters keeps everything past the cap (316 characters of a 2.4 KB Token value survived); the same holds past 4096 for Cookie. Large Azure AD/OIDC tokens exceed 2 KB.",
-      "fix": "After a capped match, also redact the remainder up to the line or string end (a second bounded pass, or a non-capturing tail that consumes without backtracking)."
+      "where": "src/detectors.ts:157 and :179 (isCredentialLabel uses the default matcher); src/redactor.ts:40",
+      "what": "A redactor's extraKeys apply to field names only, never to text labels: createRedactor({ extraKeys: ['pan', 'mfa_code'] }).deep({ mfa_code }) redacts, but .text('mfa_code: 482913') and a logger built with that redactor write 'login pan=ABCDE1234F' verbatim. AGENT.md says labels in text are judged by the same whole name and tells apps to add their words with extraKeys, so an app that does so believes text is covered.",
+      "fix": "Pass the redactor's isSensitiveKey into the text pass (TextOptions) and have the labelled and url-query detectors consult it beside isCredentialLabel; or state in AGENT.md that extraKeys covers field names only and text needs a custom Detector. Add a test row either way."
     },
     {
       "severity": "minor",
-      "where": "src/logger.ts:179-189 (fieldsOf); src/walk.ts:128, 144-148",
-      "what": "Values silently vanish from a line: child({ a: 1 }).warn('failed', err) drops the Error (only its own enumerable keys are merged); a '__proto__' key from JSON.parse is assigned to the output object's prototype and lost; a cross-realm Error (vm, worker) is not instanceof Error, so its name and cause chain are lost and it is walked as a plain object. Nothing leaks, but diagnostics disappear without a marker.",
-      "fix": "In fieldsOf, put a non-record fields value under a key (e.g. value or err) when bound fields exist; build walk output objects with Object.create(null) or skip/rename '__proto__'; recognise errors by Object.prototype.toString === '[object Error]' as well as instanceof."
+      "where": "src/detectors.ts:142 (private-key-block)",
+      "what": "The armor header must end 'PRIVATE KEY-----', so an OpenPGP armored private key (<PEM header> with PGP before PRIVATE and BLOCK after KEY) is not matched; with a 2048-bit key body, 21 of 136 12-character body chunks reach the output (high-entropy takes only runs between + and /). A 4096-bit PGP key is also longer than SECRET_MAX_LENGTH (4096), so rememberSecretsFromEnv refuses it and nothing catches it. PGP keys are used in bank file-transfer integrations.",
+      "fix": "Accept an optional ' BLOCK' after KEY in both the BEGIN and END parts (bounded, still linear), allow the armor's 'Version:'/'Comment:' header lines in the body class or a bounded header-line alternative, and add a PGP row to the shape table and ReDoS seeds."
     },
     {
       "severity": "minor",
-      "where": "test/logger.test.ts (INV-11 rows); test/walk.test.ts",
-      "what": "Two fix-round behaviours are untested: removing readBindings' per-entry try (own mutation M3) passes all 84 tests, because child() then falls back to the parent's scope and bindings, contradicting 'a throwing getter gives [unreadable] for its own entry'; making Set iteration eager (M21) passes too. Neither breaks a security invariant.",
-      "fix": "Assert in the INV-11 child row that the child's scope and its readable bound fields survive a throwing getter; add a Set whose iterator counts how many members were read."
-    },
-    {
-      "severity": "minor",
-      "where": "PROVENANCE.md deviations (fix round 1); docs/build/reports/core-observability.json",
-      "what": "Two stated deviations do not match the code: 'a bare token_count: 1234567 line now has its value redacted' (it stays readable: the label must end in a credential word), and 'a Proxy wrapping a String object is still walked as an object (its keys are index characters)' (it becomes [unreadable], which is the safe outcome). AGENT.md Verify also lists the root tsconfig typecheck, which exits 2 today because of other units, while saying every command exits 0.",
-      "fix": "Correct both deviation lines; note in Verify that the root typecheck covers other units, or point it at the module-scoped tsconfig."
+      "where": "src/detectors.ts:37 (SEP) and :111 (jsonKey mode stops at whitespace)",
+      "what": "Hash-rocket syntax is half-read: the label is accepted but only '>' is redacted. Ruby/PHP inspect output (Rails 'Parameters: {\"user\"=>{\"password\"=>\"two words\"}}', Ruby 3.4 '{\"password\" => \"x\"}', PHP \"'password' => 'x'\") writes the value verbatim, or its second word, as in '{\"password\" =[redacted:1chars] \"<value>\", ...}'. Round 2 put unquoted Ruby forms out of scope; this is narrower: the detector already accepts the label and then misreads the value, and the output misleadingly shows a redaction.",
+      "fix": "Allow '=>' as a separator in SEP and NEXT_PAIR ((?:=>|[:=])), then read the value as usual; add two rows to INV-19."
     }
   ],
   "open_issues": [
     "foundry add core-observability could not be exercised: there is still no template or app with a foundry.lock.json (FND-E020). The Wire lines were checked by typechecking a scratch file instead (exit 0).",
-    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent); verify --strict exits 1 on them only. eslint is clean, so C22 should pass when it exists.",
-    "Root tools/toolchain/tsconfig.root.json exits 2 with errors in modules/core-ids-utils tests and modules/ui-scaffold; none in this module.",
-    "Shape-less credentials outside label=value forms (CLI flags such as --password x or -pSECRET, XML <password>, Ruby password => '...') are not redacted; that is beyond the brief's shape table and is mitigated only by the learned registry, so it is not counted as a finding.",
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent); verify --strict exits 1 on them only.",
+    "Shape-less credentials outside label=value forms (CLI flags such as --password x, XML <password>, PHP password[]=) are still not redacted; as in round 2 they are beyond the brief's shape table and mitigated only by the learned registry, so they are not counted.",
     "Source repository rolo is not available in this container; not needed by this unit."
   ],
   "mutation_summary": {
-    "declared_probes": 13,
-    "declared_probes_killed": 13,
-    "own_mutations": 24,
-    "own_killed": 18,
+    "declared_probes": 14,
+    "declared_probes_killed": 14,
+    "own_mutations": 26,
+    "own_killed": 25,
     "survivors": [
-      "M2 fieldsOf Object.keys unguarded: equivalent (the caller's try already yields [unreadable])",
-      "M3 readBindings per-entry try removed: behaviour change untested (finding 9), no throw and no leak",
-      "M5 unbox via instanceof String removed: equivalent (the internal-slot tag switch unboxes it)",
-      "M10 ILL_FORMED check removed: equivalent (forms() throws URIError inside try, rememberSecret still refuses)",
-      "M19 label look-behind back to \\b: not super-linear because the prefix run is bounded at 48; equivalent for INV-7",
-      "M21 eager Set iteration: performance only, untested (finding 9)"
+      "O26 nested-scan innerEscape branch removed: leaks the rest of a password after an inner escaped quote; untested (finding 2)"
     ],
-    "note": "Every declared probe was run twice: with -t on the cited test title (that test fails) and on the whole file. invariants_survived_attack follows round 1's meaning: invariants broken by adversarial input rather than by mutation: INV-1 (via the text and field-name leaks), INV-4 (camel-split and run-together credential names), INV-15 (suffixed/quoted/escaped labels, empty-user URL passwords, JSON-escaped PEM)."
+    "note": "Each declared probe was applied in the temp copy and the cited test file run (all 14 fail). Own mutations targeted every round-2 fix: SEP escaped quote, url-userinfo {1,256}, PEM escaped body, stemAcrossWords, RUN_TOGETHER, nested quotedEnd, escapes, multi-word, closesString, NEXT_PAIR, partial-learned redactAround, JSON-escaped learned form, header and cookie caps, __proto__ setOwn, cross-realm isErrorLike, child Error key, readBindings try, eager Set, 48-char label, query stop, placeholder skip, fast-refusal 'sid', MULTI_WORD_MAX, BETWEEN, innerEscape. invariants_survived_attack counts invariants broken by adversarial input rather than mutation: INV-1, INV-4 and INV-19 (suffixed pass/pwd names, finding 1) and INV-3 (idempotence, finding 3)."
   },
-  "notes": "Fix round 1 is real work: the jwt look-behind, a total logger (15 hostile call shapes and the fatal handlers never throw and always write a line), unboxing, the env suffixes, the encodings, maxChars and pre-cut bounds, the C1 escaping, the unref fix and eslint all hold, every declared probe and 18 of 24 own mutations are killed, and every detector stayed linear under my own fuzz up to 256k. It still fails on four security majors in the redaction engine, all reachable from an ordinary log.info call with values built at test time: labelled credentials in text leak when the credential word is followed by a suffix (JWT_SECRET_OLD=, DB_PASSWORD_2=) or when the value is quoted and holds a space or punctuation; redis://:password@host keeps its password; a JSON-escaped PEM private key leaks part of its body; and camel-split or run-together credential field names (passPhrase, passCode, authkey, masterkey, encryptionkey) are treated as data. status_confirmed is draft until these are fixed; with them fixed the gates support verified-partial. Experiments ran in /tmp/fv-core-observability-2, now deleted; I started no process that is still running. Nothing under the repository was written except this verdict and the gitignored .verify receipt that verify wrote."
+  "notes": "Fix round 2 is real and thorough: all 4 majors and 6 minors of the round-2 verdict are fixed at the root and each fix is pinned by a test that my own mutation kills, every declared probe is killed, the new label scan stays linear up to 1M characters on 34 hostile seeds and random soups, and the bootstrap gates are green (strict tsc, 93/93 in both time zones and seeds, eslint, guard 0 findings). It still fails on one security major: the abbreviation rule (pass, pwd, sid only as the last word) was not extended to suffixes, so DB_PASS_OLD=, MYSQL_PWD_2= and SMTP_PASS_PROD= leak a shapeless password through log.info, as fields, and are not learned by rememberSecretsFromEnv. Five minors: an untested security sub-branch of the nested scan, idempotence breaks on short query values inside escaped JSON and on redacted names, extraKeys ignored for text labels, PGP armored private keys, and hash-rocket values. status_confirmed is draft until the major is fixed; with it fixed the gates support verified-partial. Experiments ran in /tmp/fv-core-observability-3 (deleted afterwards); I started no process that is still running and wrote nothing in the repository except this verdict and the gitignored .verify receipt that verify wrote."
 }

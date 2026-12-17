@@ -101,7 +101,9 @@ export function readText(root, file, maxBytes = DEFAULT_MAX_FILE_BYTES) {
 // Extensions and names that are text whatever their bytes say, so a NUL early in such a file cannot hide it from the
 // secret rules; any other file with a NUL in its first 8000 bytes is binary (git's own test).
 const TEXT_NAME = /(?:\.(?:md|mdx|markdown|txt|rst|adoc|json|jsonc|json5|ya?ml|toml|ini|cfg|conf|env|properties|xml|html?|css|scss|csv|tsv|sql|sh|bash|zsh|ps1|[cm]?[jt]sx?|py|rb|go|rs|java|kts?|php|cs|c|h|c(?:c|pp)|hpp|swift|tf|hcl|gradle|lock|log|patch|diff)|(?:^|\/)(?:\.env[^/]*|Dockerfile|Makefile|Procfile|\.npmrc|\.netrc|\.pypirc))$/i;
-const BINARY_PROBE = 8_000;
+export const BINARY_PROBE = 8_000;
+/** True when `file`'s first bytes (`head`, a Buffer) say binary: a NUL among the first BINARY_PROBE bytes of a file whose name is not text. */
+export const looksBinary = (file, head) => !TEXT_NAME.test(file) && head.subarray(0, BINARY_PROBE).includes(0);
 
 /**
  * What the secret scan reads of a tracked file: `{text, size}`, or `{skip}` with "outside" (gone, or a symlink that
@@ -117,13 +119,60 @@ export function readForScan(root, file, cap) {
       const head = Buffer.alloc(Math.min(BINARY_PROBE, st.size));
       const fd = openSync(real, "r");
       try { readSync(fd, head, 0, head.length, 0); } finally { closeSync(fd); }
-      if (head.includes(0)) return { skip: "binary" };
+      if (looksBinary(file, head)) return { skip: "binary" };
     }
     if (st.size > cap) return { skip: "too-large" };
     return { text: readFileSync(real, "utf8"), size: st.size };
   } catch {
     return { skip: "outside" };
   }
+}
+
+/** Run git with binary stdout; null when it fails. */
+function gitBytes(root, args, input, maxBuffer) {
+  const r = spawnSync("git", args, { cwd: root, input, maxBuffer });
+  return r.error || r.status !== 0 ? null : r.stdout;
+}
+
+/**
+ * What the index (the staged content: what the next commit holds) has for each tracked path: a Map from path to a
+ * list of `{text, size}` or `{skip}` ("symlink", "submodule", "binary", "too-large", "unread"), one per stage (a
+ * conflicted path has several). A file deleted, hidden by sparse-checkout or edited in the working tree is still read
+ * as it is staged. Blobs are read in batches of about 64 MB. Returns null when the index cannot be read.
+ */
+export function readIndex(root, cap) {
+  const ls = gitBytes(root, ["ls-files", "-s", "-z", "--", "."], undefined, 256 * 1024 * 1024);
+  const out = new Map();
+  const put = (path, v) => out.set(path, [...(out.get(path) ?? []), v]);
+  const blobs = [];
+  for (const rec of ls?.toString("utf8").split("\0") ?? []) {
+    const [, mode, oid, path] = /^(\d{6}) ([0-9a-f]{40,64}) \d\t(.+)$/s.exec(rec) ?? [];
+    if (path) mode === "120000" || mode === "160000" ? put(path, { skip: mode === "120000" ? "symlink" : "submodule" }) : blobs.push({ oid, path });
+  }
+  const check = ls && gitBytes(root, ["cat-file", "--batch-check"], blobs.map((e) => e.oid).join("\n") + "\n", 64 * 1024 * 1024);
+  if (!check) return null;
+  const sizes = check.toString("utf8").split("\n");
+  const readable = [];
+  blobs.forEach((e, i) => {
+    const size = Number(/^\S+ blob (\d+)$/.exec(sizes[i] ?? "")?.[1] ?? NaN);
+    if (Number.isFinite(size) && size <= cap) readable.push({ ...e, size });
+    else put(e.path, { skip: Number.isFinite(size) ? "too-large" : "unread" });
+  });
+  for (let at = 0; at < readable.length;) {
+    const chunk = [readable[at++]];
+    let bytes = chunk[0].size;
+    while (at < readable.length && bytes + readable[at].size <= 64 * 1024 * 1024) { bytes += readable[at].size; chunk.push(readable[at++]); }
+    const buf = gitBytes(root, ["cat-file", "--batch"], chunk.map((e) => e.oid).join("\n") + "\n", bytes + chunk.length * 128 + 1024);
+    let pos = 0;
+    for (const e of chunk) {
+      const start = (buf?.indexOf(10, pos) ?? -2) + 1;
+      if (start <= 0) { put(e.path, { skip: "unread" }); continue; }
+      const body = buf.subarray(start, start + e.size);
+      pos = start + e.size + 1;
+      put(e.path, looksBinary(e.path, body) ? { skip: "binary" } : { text: body.toString("utf8"), size: e.size });
+    }
+  }
+  return out;
 }
 
 /** Size of a tracked entry itself (a symlink is not followed), or null when it is gone. */

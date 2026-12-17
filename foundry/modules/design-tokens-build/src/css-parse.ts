@@ -5,16 +5,13 @@
 // rule (`:root { @media (x) { --a: ... } }`) belong to the parent's selectors under that condition. `@scope (X)` puts
 // `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do: comments, strings, parentheses and
 // backslash escapes never split a rule, CDO/CDC at the top level are dropped, and blocks still open at the end of the
-// input are closed there. Other at-rule blocks (@keyframes, @font-face, @theme, @property) are skipped. Bounded:
-// input size, nesting depth and selectors per rule; past a bound it throws RangeError (fail closed).
+// input are closed there; `;` and braces inside a () or [] block (or a {} block in a custom property's value) never
+// end a declaration. `@property` registrations and every `@import` are kept for the gate; other at-rule blocks
+// (@keyframes, @font-face, @theme) are skipped. Bounded: input size, nesting depth, selectors per rule and flattened
+// selector characters per file (nesting copies the parent); past a bound it throws RangeError (fail closed).
 
 /** One declaration. */
-export interface CssDecl {
-  readonly prop: string;
-  readonly value: string;
-  readonly important: boolean;
-  readonly line: number;
-}
+export type CssDecl = { readonly prop: string; readonly value: string; readonly important: boolean; readonly line: number };
 
 /** One style rule, flattened. */
 export interface CssRule {
@@ -32,15 +29,16 @@ export interface CssRule {
 
 export interface ParsedCss {
   readonly rules: readonly CssRule[];
-  /** Layer names in cascade order (first mention wins), across every file. */
+  /** Dotted layer names in first-mention order (a parent before its sublayers), across every file. */
   readonly layers: readonly string[];
+  /** Every `@import`, which the gate cannot follow. */
+  readonly imports: readonly { readonly file: string; readonly line: number; readonly text: string }[];
+  /** `@property --name { ... }` registrations. */
+  readonly properties: readonly { readonly name: string; readonly decls: readonly CssDecl[]; readonly file: string; readonly line: number }[];
 }
 
 /** One stylesheet to read, in cascade order. */
-export interface CssSource {
-  readonly name: string;
-  readonly text: string;
-}
+export type CssSource = { readonly name: string; readonly text: string };
 
 /** Inputs above this size are refused (a token file is a few kilobytes). */
 export const MAX_CSS_BYTES = 4_000_000;
@@ -51,7 +49,7 @@ export const MAX_RULE_SELECTORS = 1_000;
 /** Most characters the flattened selectors of one rule may hold. */
 const MAX_RULE_SELECTOR_CHARS = 200_000;
 
-type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null };
+type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null; prop?: string };
 type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip" };
 
 const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
@@ -107,11 +105,17 @@ function importance(raw: string): { value: string; important: boolean } {
 export function parseCss(sources: readonly CssSource[]): ParsedCss {
   const rules: CssRule[] = [];
   const layers: string[] = [];
+  const imports: { file: string; line: number; text: string }[] = [];
+  const properties: { name: string; decls: CssDecl[]; file: string; line: number }[] = [];
   const known = new Set<string>();
   const addLayer = (n: string): void => {
-    if (!known.has(n)) {
-      known.add(n);
-      layers.push(n);
+    const parts = n.split(".");
+    for (let k = 1; k <= parts.length; k++) {
+      const name = parts.slice(0, k).join(".");
+      if (!known.has(name)) {
+        known.add(name);
+        layers.push(name);
+      }
     }
   };
   let anon = 0;
@@ -119,6 +123,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
   for (const src of sources) {
     const text = src.text;
     if (text.length > MAX_CSS_BYTES) throw new RangeError(`${src.name} is larger than ${MAX_CSS_BYTES} characters`);
+    let selectorChars = Math.min(4 * text.length + 65_536, MAX_CSS_BYTES); // flattened selector text this file may produce
     const stack: Frame[] = [];
     const styles: StyleFrame[] = []; // the open style frames, innermost last
     const layerPath: string[] = [];
@@ -128,7 +133,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     let blank = true;
     let bufLine = 1;
     let line = 1;
-    let paren = 0;
+    const blocks: string[] = []; // the closers of the (), [] and value {} blocks open in the current statement
     const append = (s: string, ws = false): void => {
       if (blank && !ws) {
         blank = false;
@@ -149,7 +154,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           if (i > 0) top.decls.push({ prop: s.slice(0, i).trim(), ...importance(s.slice(i + 1).trim()), line: bufLine });
         } else if (s.slice(0, 6).toLowerCase() === "@layer" && /\s/.test(s[6] ?? "")) {
           for (const n of splitTopLevel(s.slice(6))) addLayer([...layerPath, norm(n)].join("."));
-        }
+        } else if (s.slice(0, 7).toLowerCase() === "@import") imports.push({ file: src.name, line: bufLine, text: norm(s).slice(0, 120) });
       }
       reset();
     };
@@ -165,7 +170,8 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       if (!f) return;
       if (f.kind === "style") {
         styles.pop();
-        if (skip === 0 && !(f.implicit && f.decls.length === 0)) {
+        if (f.prop !== undefined) properties.push({ name: f.prop, decls: f.decls, file: src.name, line: f.line });
+        else if (skip === 0 && !(f.implicit && f.decls.length === 0)) {
           rules.push({ selectors: f.selectors, decls: f.decls, layer: layerPath.length > 0 ? layerPath.join(".") : null, conditions: [...conds], order: f.order, file: src.name, line: f.line });
         }
         if (f.implicit) pop(); // an implicit style frame closes with its group rule
@@ -196,12 +202,16 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           push({ kind: "scope" });
           implicitStyle([`:where(${root})`], root);
           return;
-        } else return push({ kind: "skip" });
+        } else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null, prop: rest.slice(2) });
+        else return push({ kind: "skip" });
         if (parent) implicitStyle(parent.selectors, parent.scopeRoot);
         return;
       }
-      const selectors = nestSelectors(parent, splitTopLevel(prelude).map(norm));
-      if (selectors.length > MAX_RULE_SELECTORS || selectors.reduce((n, s) => n + s.length, 0) > MAX_RULE_SELECTOR_CHARS) throw new RangeError(`${src.name}:${startLine}: a rule has more than ${MAX_RULE_SELECTORS} selectors or ${MAX_RULE_SELECTOR_CHARS} selector characters`);
+      const own = splitTopLevel(prelude);
+      if (own.length > MAX_RULE_SELECTORS) throw new RangeError(`${src.name}:${startLine}: a rule has more than ${MAX_RULE_SELECTORS} selectors`);
+      const selectors = nestSelectors(parent, own.map(norm));
+      const chars = selectors.reduce((n, s) => n + s.length, 0);
+      if (chars > MAX_RULE_SELECTOR_CHARS || (selectorChars -= chars) < 0) throw new RangeError(`${src.name}:${startLine}: nested selectors flatten to more than ${MAX_RULE_SELECTOR_CHARS} characters in a rule or 4 times the file's size`);
       push({ kind: "style", selectors, decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null });
     };
     for (let i = 0; i < text.length; i++) {
@@ -239,10 +249,13 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
         i += 2;
         continue;
       }
-      if (ch === "(") paren++;
-      else if (ch === ")") paren = Math.max(0, paren - 1);
-      if (paren > 0 || ch === ")") append(ch);
-      else if (ch === ";") flushDecl();
+      if (ch === "(" || ch === "[" || (ch === "{" && blocks.length === 0 && /^--[\w-]*\s*:/.test(buf.trimStart()))) {
+        blocks.push(ch === "(" ? ")" : ch === "[" ? "]" : "}");
+        append(ch);
+      } else if (blocks.length > 0 || ch === ")" || ch === "]") {
+        if (ch === blocks[blocks.length - 1]) blocks.pop();
+        append(ch);
+      } else if (ch === ";") flushDecl();
       else if (ch === "{") open();
       else if (ch === "}") {
         flushDecl();
@@ -253,5 +266,5 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     while (stack.length > 0) pop(); // CSS Syntax closes every block still open at the end of the input
   }
   rules.sort((a, b) => a.order - b.order);
-  return { rules, layers };
+  return { rules, layers, imports, properties };
 }

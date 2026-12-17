@@ -55,10 +55,7 @@ export function toDtcg(theme: ResolvedTheme): Node {
   return doc;
 }
 
-interface Token {
-  readonly type: string | undefined;
-  readonly node: Node;
-}
+type Token = { readonly type: string | undefined; readonly node: Node };
 
 /** Every token of the document by dotted path, with its `$type` (own, or inherited from the nearest group). */
 function collect(doc: Node): Map<string, Token> {

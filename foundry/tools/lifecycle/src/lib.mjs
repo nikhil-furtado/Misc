@@ -14,14 +14,11 @@ export const REPORT_FILE = "UPGRADE-REPORT.md";
 export const NO_TREE = "no temporary tree was made for this check, so there is none to inspect, and the app is untouched: fix the cause named above, then rerun the upgrade";
 /** The exclusive app lock every mutating command takes (apply's new/add/remove/wire should take the same file). */
 export const MUTEX_FILE = "foundry.lock.json.lock";
-
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
-
 export function parseVersion(text) {
   const m = VERSION.exec(String(text));
   return m ? { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] ?? null } : null;
 }
-
 /** Semver order; a prerelease sorts before its release. Unparseable versions compare as equal (never "newer"). */
 export function compareVersions(a, b) {
   const x = parseVersion(a);
@@ -33,7 +30,6 @@ export function compareVersions(a, b) {
   if (y.pre === null) return -1;
   return x.pre < y.pre ? -1 : 1;
 }
-
 /** How far `to` is ahead of `from`: "major" | "minor" | "patch" | null when not ahead. */
 export function behindKind(from, to) {
   if (compareVersions(to, from) <= 0) return null;
@@ -42,9 +38,7 @@ export function behindKind(from, to) {
   if (x.major !== y.major) return "major";
   return x.minor !== y.minor ? "minor" : "patch";
 }
-
 const HEAD = /^##\s+\[?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]?(?:.*?(\d{4}-\d{2}-\d{2}))?/;
-
 /**
  * CHANGELOG.md as sections: [{ version, date, entries: [{ text, tags }], migration }]. A version heading may carry an
  * ISO date. A `MIGRATION:` line (bulleted or not) starts the migration block, which runs to the next heading.
@@ -74,13 +68,10 @@ export function parseChangelog(text) {
   for (const s of sections) if (s.migration !== null) s.migration = s.migration.trimEnd();
   return sections;
 }
-
 /** Sections with from < version <= to, oldest first. */
 export const sectionsBetween = (sections, from, to) =>
   sections.filter((s) => compareVersions(s.version, from) > 0 && compareVersions(s.version, to) <= 0).sort((a, b) => compareVersions(a.version, b.version));
-
 export const hasTag = (sections, tag) => sections.some((s) => s.entries.some((e) => e.tags.includes(tag)));
-
 /** The kit side of a module: { id, dir, manifest, changelog: sections } or null when this checkout lacks it. */
 export function kitModule(registry, id) {
   const entry = registry.modules.get(id);
@@ -88,22 +79,18 @@ export function kitModule(registry, id) {
   const file = join(entry.dir, "CHANGELOG.md");
   return { ...entry, changelog: parseChangelog(existsSync(file) ? readFileSync(file, "utf8") : "") };
 }
-
 /** Every installed module with its root: [{ id, dest, key, entry }], main root first, ids sorted. */
 export function installedRows(lock) {
   return roots(lock).flatMap((r) => Object.keys(r.modules).sort().map((id) => ({ id, dest: r.dest, key: r.key, entry: r.modules[id] })));
 }
-
 export function findRow(lock, id) {
   return installedRows(lock).find((r) => r.id === id) ?? null;
 }
-
 /** { appDir, lock } for the app around ctx.cwd (FND-E020 when there is none). */
 export function appContext(ctx) {
   const appDir = findApp(ctx.cwd);
   return { appDir, lock: readLock(appDir) };
 }
-
 const realRoots = new Map();
 /** True when abs, with every link resolved, is still inside the app (a directory link out of the app is refused). */
 function staysInside(appDir, abs) {
@@ -112,7 +99,6 @@ function staysInside(appDir, abs) {
   const real = realpathSync(abs);
   return real === root || real.startsWith(root + sep);
 }
-
 /** Bytes of an app-relative file, or null when it is missing, not a regular file, or reached through a link out of the app. */
 export function readRel(appDir, rel) {
   const abs = inside(appDir, rel);
@@ -122,7 +108,6 @@ export function readRel(appDir, rel) {
     return null;
   }
 }
-
 /** Files under an app-relative directory (relative to it, sorted), [] when absent or reached through a link out of the app. */
 export function filesUnder(appDir, rel) {
   const abs = inside(appDir, rel);
@@ -132,7 +117,6 @@ export function filesUnder(appDir, rel) {
     return [];
   }
 }
-
 const STRICT = new TextDecoder("utf-8", { fatal: true });
 /** Text of a buffer when it is UTF-8 without NUL bytes, else null (binary). */
 export function textOf(buf) {
@@ -143,7 +127,6 @@ export function textOf(buf) {
     return null;
   }
 }
-
 /** Run fn while holding the exclusive app lock; a held lock is FND-E090 naming the holder, never waited on or stolen. */
 export async function withAppLock(appDir, fn) {
   const path = join(appDir, MUTEX_FILE);
@@ -166,7 +149,6 @@ export async function withAppLock(appDir, fn) {
     rmSync(path, { force: true });
   }
 }
-
 /** Module ids under a dest that the lock does not list (a half-finished or concurrent install). */
 export function untrackedDirs(appDir, lock) {
   const out = [];
@@ -179,6 +161,5 @@ export function untrackedDirs(appDir, lock) {
   }
   return out.sort();
 }
-
 /** One line of a list capped for an agent's context. */
 export const capList = (items, n = 8) => (items.length > n ? `${items.slice(0, n).join(", ")} and ${items.length - n} more` : items.join(", "));

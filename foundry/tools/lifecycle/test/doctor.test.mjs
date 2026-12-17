@@ -4,10 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { HAS_GIT, foundry, git, isoDaysAgo, newApp, read, release, tmp, write } from "./helpers.mjs";
-import { gitIgnored } from "../src/doctor-checks.mjs";
+import { gitIgnored, gitView, ignoredEnvFile } from "../src/doctor-checks.mjs";
 import { jobsRegistered } from "../src/preflight.mjs";
 
 test("doctor on a fresh app passes with no warnings", async () => {
@@ -179,6 +179,19 @@ test("[INV-foundry-cli-lifecycle-28] with a .git at or above the app that git ca
   assert.equal(above.code, 1, above.out);
   assert.match(above.stdout, /FAIL secrets: \.env:1 /, "an unreadable .git above the app: nothing is skipped");
   assert.equal(offPath.out.includes(token) || above.out.includes(token), false);
+});
+
+test("[INV-foundry-cli-lifecycle-28] a git that answers the work-tree question but fails ls-files counts every env file as tracked", () => {
+  const bin = tmp("foundry-lc-fakegit-");
+  write(bin, "git", '#!/bin/sh\ncase "$3" in\n  rev-parse) echo true; exit 0;;\n  check-ignore) exit 0;;\n  *) exit 128;;\nesac\n');
+  chmodSync(join(bin, "git"), 0o755);
+  const app = tmp("foundry-lc-fakeapp-");
+  const view = gitView(app, { PATH: bin });
+  assert.equal(view.tree, true);
+  assert.equal(view.ignored(".env.local"), true);
+  assert.equal(view.tracked(".env.local"), true, "an unanswered ls-files is not proof the file is untracked");
+  assert.equal(ignoredEnvFile(app, ".env.local", view), false, "so the file is scanned");
+  assert.equal(ignoredEnvFile(app, ".env", view), false);
 });
 
 test("[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variables and a wrong database URL, never printing a value", async () => {

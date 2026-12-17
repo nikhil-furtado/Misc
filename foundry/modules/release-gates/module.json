@@ -73,8 +73,8 @@
       "test": "test/integrity.test.mjs::[INV-release-gates-5] a secret-shaped string in a markdown file is reported by path, line and kind; the value never appears in text or JSON output",
       "probe": {
         "file": "src/scan.mjs",
-        "find": "    if (hit) out.push({ kind: `secret:${rule.id}` });",
-        "replace": "    if (hit) out.push({ kind: `secret:${rule.id}:${hit[0]}` });"
+        "find": "    if (values.size) out.push({ kind: `secret:${rule.id}`, fingerprint: fingerprintOf(values, fingerprintKey) });",
+        "replace": "    if (values.size) out.push({ kind: `secret:${rule.id}:${[...values][0]}`, fingerprint: fingerprintOf(values, fingerprintKey) });"
       }
     },
     {
@@ -186,7 +186,7 @@
       "class": "defect",
       "severity": "security",
       "rule": "Every built-in doc and log pattern runs in linear time on hostile input (runs start only where they start and are taken possessively, other quantifiers are bounded), so the built-in rules read whole lines of any length; only a repository's own secretPatterns are read in windows, and the doc checks read no file over maxFileBytes.",
-      "test": "test/hardening.test.mjs::[INV-release-gates-18] scanning is linear on hostile lines: ascending sizes stay inside a linear budget and the first breach fails at once",
+      "test": "test/hardening.test.mjs::[INV-release-gates-18] scanning is linear on hostile lines: the cost grows with the size, not its square, and the first breach fails at once",
       "probe": {
         "file": "src/scan.mjs",
         "find": "const EMAIL = /(?<![A-Za-z0-9._%+-])(?=([A-Za-z0-9._%+-]{1,64}))\\1@(?=((?:[A-Za-z0-9-]{1,63}\\.){1,10}([A-Za-z]{2,24}))\\b)\\2/g;",
@@ -213,7 +213,7 @@
       "test": "test/hardening.test.mjs::[INV-release-gates-20] a kind-scoped allow entry on the same path leaves secret and other-kind findings in place; forged entries passed directly cannot hide a secret",
       "probe": {
         "file": "src/integrity.mjs",
-        "find": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;",
+        "find": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line && (r.fingerprint === null || r.fingerprint === f.fingerprint);",
         "replace": ""
       }
     },
@@ -259,6 +259,66 @@
       "severity": "correctness",
       "rule": "A personal-data finding carries a fingerprint of the values on its line (never the values); an allow entry with that fingerprint stops matching when a new value appears on the same line.",
       "test": "test/scope.test.mjs::[INV-release-gates-24] a personal-data allow entry can pin the values on its line: a new value on the same line is reported again"
+    },
+    {
+      "id": "INV-release-gates-25",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The code-shape exception of the assignment rule applies only to program source files (CODE_FILE) and only to values that are not closed quoted literals: a dotted identifier path, a call, a regex literal, the tail after a string's closing quote, or a whole-value {name} format field. In docs, YAML, JSON, TOML, .env* and properties files a value containing ( or {xy}, and a lower-case word passphrase, are reported; in code a closed literal with them is reported too.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-25] the code-shape exception is for program source only: a value with ( or {xy} and a word passphrase are found in .md, .yml and .env.example, and as a closed literal in code",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "    if (code && rule.group && codeShaped(",
+        "replace": "    if (rule.group && codeShaped("
+      }
+    },
+    {
+      "id": "INV-release-gates-26",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A credential name matches in any case and separator style (API_KEY, apiKey, client_secret, db.password, \"API_KEY\": in JSON), so YAML and JSON keys are read; plural list names (tokens, SECRETS), environment references (process.env.NAME) and redaction markers ([redacted:32chars]) are not values.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-26] credential names match in any case and quoted, so YAML and JSON keys are read; plurals, environment references and redaction markers are not values",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "(?<![A-Za-z0-9_.-])(?=([A-Za-z0-9_.-]{1,128}))\\1[\"']?[ \\t]{0,8}[:=]",
+        "replace": "(?<![A-Za-z0-9_])(?=([A-Z0-9_]{1,128}))\\1[ \\t]{0,8}[:=]"
+      }
+    },
+    {
+      "id": "INV-release-gates-27",
+      "class": "defect",
+      "severity": "security",
+      "rule": "In a git work tree the secret rules read the staged content (the index) as well as the working tree: a key deleted, edited away or hidden (sparse-checkout, skip-worktree) in the working tree is still found, an unstaged one is found too, and a tracked entry with no readable content is counted (checks.scan.unread) and named in a note.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-27] the staged content is scanned: a key deleted or edited away in the working tree is still found, and so is one only in the working tree",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "    const versions = [...(staged?.get(file) ?? []), read(file)];",
+        "replace": "    const versions = [read(file)];"
+      }
+    },
+    {
+      "id": "INV-release-gates-28",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A secret allow entry may carry the keyed fingerprint of every value its rule matched on the line; a different value, or a second one beside the reviewed fixture, no longer matches. A secret finding's fingerprint is printed only with --secret-fingerprints, never the value.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-28] a secret allow entry may pin its value: another value on the line, or one added beside it, is reported; the fingerprint is printed only when asked for",
+      "probe": {
+        "file": "src/integrity.mjs",
+        "find": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line && (r.fingerprint === null || r.fingerprint === f.fingerprint);",
+        "replace": "    if (isSecretKind(f.kind)) return r.kind === f.kind && r.path === f.path && r.line === f.line;"
+      }
+    },
+    {
+      "id": "INV-release-gates-29",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Value fingerprints are an HMAC-SHA-256 keyed with fingerprintKey (a key or env:NAME), so a report reader without the key cannot test guesses of a phone number or address against them; values in any order give one fingerprint; a key variable that is not set is a note on the scan check, not a silent default.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-29] fingerprints are keyed and order-free: the key changes them, values in any order give the same one, and a missing key variable is a note",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "createHmac(\"sha256\", key)",
+        "replace": "createHmac(\"sha256\", DEFAULT_FINGERPRINT_KEY)"
+      }
     }
   ],
   "verify": {

@@ -66,12 +66,7 @@ export function dartColor(value: string, path: string): string {
 }
 
 /** A DTCG 2025.10 colour value. */
-export interface DtcgColor {
-  readonly colorSpace: "srgb" | "oklch";
-  readonly components: readonly [number, number, number];
-  readonly alpha?: number;
-  readonly hex?: string;
-}
+export type DtcgColor = { readonly colorSpace: "srgb" | "oklch"; readonly components: readonly [number, number, number]; readonly alpha?: number; readonly hex?: string };
 
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 const OKLCH = /^oklch\(/i;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- [security] The contrast gate places the theme where tokens.css puts it: in `[data-theme="<id>"][data-mode="<m>"]`, specificity (0,2,0), before overrides.css. An override replaces a theme value only when it surely sets the root outside every @-rule and is `!important` or at least (0,2,0); `:root`, `[data-theme]` or `[data-mode]` alone no longer hide a failing theme value. `--color-<role>` is no longer read as the role (tailwind-theme.css is `@theme inline`), in declarations and in `var()`; its value is still gated as one that may show (INV-12, INV-14).
+- [fix] An overrides.css nested deeper than 64 blocks fails the gate with a line that names it instead of an internal stack error. Tests pin the tokenizer's closer matching and newline-ended strings, and a git that fails `ls-files` (INV-12, INV-28).
+
 ## 0.1.3
 
 - [security] The contrast gate reads CSS as a browser does: strings, comments, escapes and `url()` are tokens (a brace or comment opener in a string no longer drops or re-scopes declarations), idents, attribute values and property names are unescaped, the `i` flag folds case and `@import` fails closed. `prefers-color-scheme` is no longer read as the mode (the mode is `[data-mode]`); every @-rule may apply in every mode; `&` inside `:not()` and a mode test on an ancestor exclude nothing; `.dark` and `.theme-light` scope their mode. Each role's possible values are gated against every value of its partner, so independent rules are judged together (INV-12).

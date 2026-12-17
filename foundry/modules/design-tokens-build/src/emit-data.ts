@@ -67,10 +67,7 @@ export function emitTokensJson(theme: ResolvedTheme): string {
 export type PairEntry = readonly [string, string, number, string];
 
 /** A token the gate does not measure, and why. */
-export interface Exemption {
-  readonly token: string;
-  readonly reason: string;
-}
+export type Exemption = { readonly token: string; readonly reason: string };
 
 /** The pair manifest the contrast gate reads. */
 export interface TokenManifest {

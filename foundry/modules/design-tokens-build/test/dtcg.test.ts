@@ -118,7 +118,7 @@ describe("[INV-design-tokens-build-6] alias failures are typed errors, never a h
 
 describe("[INV-design-tokens-build-5] an extension may not take a reserved name", () => {
   it("color.secondary (a library alias) and color.radius are refused as extensions; a free name is read", () => {
-    for (const name of ["secondary", "primary-foreground", "radius", "shadow-1", "chart-3"]) {
+    for (const name of ["secondary", "primary-foreground", "radius", "shadow-1", "chart-3", "tw-ring-color"]) {
       const doc = docOf(plainTheme());
       doc.color[name] = { $value: "#336699", $extensions: { mode: { dark: "#99bbdd" } } };
       expect(codeOf(() => readDtcg(doc)), name).toBe("reserved-name");

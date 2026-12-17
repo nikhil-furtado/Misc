@@ -1,0 +1,311 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-money",
+  "title": "Money in minor units, one locale formatter, India identifiers and GST",
+  "summary": "Bigint minor-unit money with exact rounding and allocation, one SSR-safe formatter (lakh/crore), GSTIN/PAN/phone checks and GST splits.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1",
+    "core-time@1"
+  ],
+  "provides": [
+    "money.minor-units",
+    "tax.gst",
+    "validate.identifiers"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "npm_dev": {
+    "vitest": "pin",
+    "@vitest/coverage-v8": "pin",
+    "fast-check": "pin",
+    "jsdom": "pin",
+    "react": "pin",
+    "react-dom": "pin",
+    "@types/react": "pin",
+    "@types/react-dom": "pin",
+    "eslint": "pin",
+    "typescript": "pin",
+    "@types/node": "pin"
+  },
+  "size_budget": {
+    "src_lines": 2500
+  },
+  "lessons": [
+    {
+      "id": "INV-core-money-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "allocate splits an amount by weights with largest remainder: the parts always sum to the amount exactly, a zero weight gets nothing, ties go to the lower index and a negative amount mirrors the positive split.",
+      "test": "test/money.test.ts::[INV-core-money-1] allocate always returns parts that sum to the amount exactly, for any amount and weights",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "let leftover = magnitude - shares.reduce((s, x) => s + x, 0n);",
+        "replace": "let leftover = 0n;"
+      }
+    },
+    {
+      "id": "INV-core-money-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Amounts in different currencies never mix: add, sub and cmp throw currency_mismatch, totals are kept one per currency (sumByCurrency) and moneyByCurrency renders each, never one blended number.",
+      "test": "test/money.test.ts::[INV-core-money-2] arithmetic never mixes currencies and totals stay one per currency",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "if (a.currency !== b.currency) {",
+        "replace": "if (a.currency !== b.currency && op === \"blend\") {"
+      }
+    },
+    {
+      "id": "INV-core-money-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Compact money rounds at the current unit before choosing the next: 99,99,999.50 is 1 Cr and 99,95,000 is 1 Cr (never 100 L), 11,09,042.55 is 11.1 L (never a truncated 11 L), 95,00,000 stays 95 L; K/M/B/T elsewhere never print 1,000 of a unit.",
+      "test": "test/format.test.ts::[INV-core-money-3] compact amounts round at the current unit before choosing the next, so 99,99,999.50 is 1 Cr and never 100 L",
+      "probe": {
+        "file": "src/digits.ts",
+        "find": "scaled = divRound(absMinor * 10n, unit.size * minorPerUnit);",
+        "replace": "scaled = (absMinor * 10n) / (unit.size * minorPerUnit);"
+      }
+    },
+    {
+      "id": "INV-core-money-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Text from the formatter is byte-identical on the server and in the browser: English locales come from fixed tables and integer arithmetic, so a hydrating browser in another zone with different (here broken) Intl number formatting produces no mismatch; a control that reads the local clock does mismatch.",
+      "test": "test/ssr.test.ts::[INV-core-money-4] fifty amounts and dates rendered on the server hydrate without a mismatch in another zone with broken Intl number formatting"
+    },
+    {
+      "id": "INV-core-money-5",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "number() never prints more decimals than maxFractionDigits (2/3 is 0.67 by default) and never -0; shortId keeps the id's case and counts code points.",
+      "test": "test/format.test.ts::[INV-core-money-5] number() never prints more decimals than allowed, and shortId keeps the id's case"
+    },
+    {
+      "id": "INV-core-money-6",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A phone number is a lookup key, never an identity: phoneMatches returns every record sharing the number for a person to review, and an empty or invalid number matches nothing (two blank phones are not the same person).",
+      "test": "test/phone.test.ts::[INV-core-money-6] a number suggests every record that shares it and is never an identity: an invalid or empty number matches nothing",
+      "probe": {
+        "file": "src/phone.ts",
+        "find": "  if (wanted === null) return [];",
+        "replace": "  void wanted;"
+      }
+    },
+    {
+      "id": "INV-core-money-7",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A GSTIN is accepted only with a correct mod-36 check character over its first 14 characters, a known state code and the regular or tax-deductor shape; any single mistyped character is caught.",
+      "test": "test/india.test.ts::[INV-core-money-7] a GSTIN is accepted only with the right check character, and any one changed character is caught",
+      "probe": {
+        "file": "src/india.ts",
+        "find": "if (gstinCheckChar(gstin.slice(0, 14)) !== gstin.charAt(14)) return { ok: false, reason: \"check_char\" };",
+        "replace": "void gstinCheckChar;"
+      }
+    },
+    {
+      "id": "INV-core-money-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "normalisePhone is idempotent: normalising the E.164 of a valid result gives the same result, under any default country.",
+      "test": "test/phone.test.ts::[INV-core-money-8] normalising a normalised number gives the same result"
+    },
+    {
+      "id": "INV-core-money-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "GST reconciles to the paisa: taxable + CGST + SGST + IGST is the total (the gross, for an inclusive price), CGST and SGST differ by at most one paisa (the odd paisa to CGST), only one of the two supply types is used, and a credit note is the exact mirror.",
+      "test": "test/gst.test.ts::[INV-core-money-9] every head reconciles to the paisa for every price in the range, at every rate, and a credit note mirrors it",
+      "probe": {
+        "file": "src/gst.ts",
+        "find": "supply.interState ? [zero, zero] : allocate(tax, [1, 1]);",
+        "replace": "supply.interState ? [zero, zero] : [money(divRound(tax.minor, 2n), \"INR\"), money(divRound(tax.minor, 2n), \"INR\")];"
+      }
+    },
+    {
+      "id": "INV-core-money-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The GST rate is chosen by an Indian calendar date (YYYY-MM-DD): a Date, a timestamp or ISO text with a time is a TypeError, so a server zone can never move a slab change by a day.",
+      "test": "test/gst.test.ts::[INV-core-money-10] the rate is looked up by an Indian calendar date and a Date or a timestamp is refused",
+      "probe": {
+        "file": "src/gst.ts",
+        "find": "const day = typeof on === \"string\" ? tryParseDateOnly(on) : null;",
+        "replace": "const day = typeof on === \"string\" ? tryParseDateOnly(on.slice(0, 10)) : on instanceof Date ? tryParseDateOnly(on.toISOString().slice(0, 10)) : null;"
+      }
+    },
+    {
+      "id": "INV-core-money-11",
+      "class": "defect",
+      "severity": "security",
+      "rule": "parseMoney refuses more decimals than the currency has, exponent notation, stray commas, spaces inside the digits and junk; a typed amount is never rounded or guessed.",
+      "test": "test/money.test.ts::[INV-core-money-11] more decimals than the currency has, exponents, stray commas and junk are refused, never rounded",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "if (frac.length > exp) return null;",
+        "replace": "void exp;"
+      }
+    },
+    {
+      "id": "INV-core-money-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Half-up rounding is half away from zero and symmetric (round(-x) = -round(x)), so a refund or reversal is the exact mirror of its charge.",
+      "test": "test/money.test.ts::[INV-core-money-12] half-up rounds half away from zero, so a reversal is the exact mirror of what it reverses",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "return (r < 0n ? -r : r) * 2n >= den ? away : q;",
+        "replace": "return r * 2n >= den ? away : q;"
+      }
+    },
+    {
+      "id": "INV-core-money-13",
+      "class": "defect",
+      "severity": "security",
+      "rule": "An amount is an integer count of minor units: a fraction (12.5 paise), NaN, Infinity or a number beyond 2^53 is refused (money throws invalid_amount, the formatter prints the empty mark), never rounded; bigint has no ceiling.",
+      "test": "test/money.test.ts::[INV-core-money-13] a fraction of a minor unit or an unsafe number is refused, never rounded",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "if (typeof value === \"number\" && Number.isSafeInteger(value)) return BigInt(value);",
+        "replace": "if (typeof value === \"number\" && Number.isFinite(value)) return BigInt(Math.round(value));"
+      }
+    },
+    {
+      "id": "INV-core-money-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Place of supply: a b2b supply needs a valid GSTIN and its state outranks a declared one; an SEZ supply is always inter-state; an export is place 96; both are zero-rated under a LUT unless lut is false; an invalid declared state is refused, not replaced.",
+      "test": "test/gst.test.ts::[INV-core-money-14] SEZ is always inter-state, exports are place 96, both zero-rated under a LUT, and a bad declared state is refused",
+      "probe": {
+        "file": "src/gst.ts",
+        "find": "if (input.kind === \"sez\") return make(place, true, lut);",
+        "replace": "if (input.kind === \"sez\") return make(place, place.code !== supplier.code, lut);"
+      }
+    },
+    {
+      "id": "INV-core-money-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The noRawToLocale ESLint rule reports raw toLocaleString/DateString/TimeString calls (dotted, computed or optional) and, with { intl: true }, a hand-built Intl.NumberFormat/DateTimeFormat/RelativeTimeFormat/PluralRules.",
+      "test": "test/lint-rule.test.ts::[INV-core-money-15] a raw toLocale call is reported, and with intl on so is a hand-built Intl formatter"
+    },
+    {
+      "id": "INV-core-money-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every date, time and amount the formatter prints is the same whether the server runs in UTC, India, New York, UTC+14 or UTC-12, and the test proves the zone switch reached Date.",
+      "test": "test/dates.test.ts::[INV-core-money-16] every date, time and amount reads the same whatever zone the server runs in"
+    },
+    {
+      "id": "INV-core-money-17",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The entry is browser-safe: nothing src/index.ts loads at run time imports a Node built-in or a package, so the formatter can be used in a client component.",
+      "test": "test/client-safe.test.ts::[INV-core-money-17] nothing src/index.ts loads at run time imports a Node built-in or a package",
+      "probe": {
+        "file": "src/money.ts",
+        "find": "import { defineAppErrors } from \"../../core-errors/src\";",
+        "replace": "import { defineAppErrors } from \"../../core-errors/src\";\nimport \"node:crypto\";"
+      }
+    },
+    {
+      "id": "INV-core-money-18",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "One formatter per app, created once from one config object (locale, currency, timeZone, pdfSafe, empty, fractions, maxFractionDigits) and shared by every screen, export and PDF; no per-page format helpers.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-money-19",
+      "class": "design",
+      "severity": "ux",
+      "rule": "PDF base fonts (Helvetica) have no rupee glyph: a formatter made with pdfSafe prints Rs. and falls back to the ISO code for any symbol outside WinAnsi.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-money-20",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Money is stored as an integer of minor units (bigint or a safe integer, a BIGINT column) with its currency, and converted to text only through toDecimal or the formatter; never a float or a rupee-denominated number.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "money.minor-units",
+      "tax.gst",
+      "validate.identifiers"
+    ],
+    "keywords": [
+      "money",
+      "paise",
+      "minor units",
+      "bigint",
+      "rounding",
+      "allocate",
+      "split",
+      "currency",
+      "inr",
+      "rupee",
+      "lakh",
+      "crore",
+      "compact",
+      "format",
+      "locale",
+      "number format",
+      "date format",
+      "duration",
+      "relative time",
+      "amount in words",
+      "pdf",
+      "gst",
+      "gstin",
+      "cgst",
+      "sgst",
+      "igst",
+      "place of supply",
+      "sez",
+      "hsn",
+      "pan",
+      "ifsc",
+      "pincode",
+      "phone",
+      "e164",
+      "mask phone",
+      "toLocaleString lint"
+    ],
+    "when_to_use": "Any app that stores, adds, splits, rounds or prints money, prints numbers and dates the same on server and browser, validates Indian tax ids and phones, or computes GST on invoices.",
+    "not_for": [
+      "calendar maths, time zones and 'today' (core-time)",
+      "payment gateways, refunds and payouts (pay-gateway) and invoice numbering or storage (pay-invoice, db-numbering)",
+      "React money components and display preferences (ui layer, built on this module's pure functions)",
+      "checking with the GST network that a GSTIN is registered (an adapter, not a validator)"
+    ],
+    "suggests": [
+      "core-time"
+    ]
+  }
+}

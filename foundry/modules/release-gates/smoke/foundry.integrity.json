@@ -1,5 +1,5 @@
 {
-  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). The secret rules read every tracked text file; the only secret entries are three lines of the guard-scanners tests that are secret-shaped on purpose, each pinned to its exact path, kind and line; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
+  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). The secret rules read every tracked text file; the secret entries are reviewed fixture or example lines (guard-scanners tests and patterns, a verifier's quoted fake password, a code expression in the build plan), each pinned to its exact path, kind, line and value fingerprint (default key), so a different value on the same line is reported; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
   "sourceDirs": [
     "modules",
     "tools",
@@ -242,22 +242,74 @@
       "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
     },
     {
+      "path": "BUILD-PLAN.json",
+      "kind": "secret:secret-assignment",
+      "line": 15576,
+      "fingerprint": "e85c4f99ca16f77e",
+      "reason": "the build plan quotes a code expression (a password-hashing call) in prose, not a credential; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "docs/build/verdicts/core-observability.json",
+      "kind": "secret:secret-assignment",
+      "line": 145,
+      "fingerprint": "eba34c2057b6038a",
+      "reason": "a verifier quotes an obviously fake fixture password while describing a redaction defect; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "docs/build/verdicts/core-observability.json",
+      "kind": "secret:secret-assignment",
+      "line": 163,
+      "fingerprint": "4bec9625e6b56e25",
+      "reason": "a verifier quotes an obviously fake fixture password while describing a redaction defect; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "tools/scanners/patterns/failopen.json",
+      "kind": "secret:secret-assignment",
+      "line": 188,
+      "fingerprint": "492b583323aa7d25",
+      "reason": "a guard-scanners pattern example quotes a code expression that reads an environment variable; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:secret-assignment",
+      "line": 70,
+      "fingerprint": "e2eec2d29444c213",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:secret-assignment",
+      "line": 71,
+      "fingerprint": "da562214ae346f7f",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
+    },
+    {
+      "path": "tools/scanners/test/secrets.test.mjs",
+      "kind": "secret:secret-assignment",
+      "line": 72,
+      "fingerprint": "f7667270566e8127",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
+    },
+    {
       "path": "tools/scanners/test/secrets.test.mjs",
       "kind": "secret:secret-assignment",
       "line": 74,
-      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
+      "fingerprint": "25a544b03115bc9d",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
     },
     {
       "path": "tools/scanners/test/secrets.test.mjs",
       "kind": "secret:url-credentials",
       "line": 76,
-      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
+      "fingerprint": "bdce7b2272d5393f",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
     },
     {
       "path": "tools/scanners/test/secrets.test.mjs",
       "kind": "secret:secret-assignment",
       "line": 86,
-      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential"
+      "fingerprint": "ad9809878316917e",
+      "reason": "guard-scanners test fixture: a deliberately secret-shaped sample, not a credential; pinned to its exact line and value fingerprint"
     }
   ]
 }

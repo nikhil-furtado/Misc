@@ -1,6 +1,6 @@
 // The one shape of an integrity finding. Only these fields leave a check, and none of them is ever built from
-// matched text: a finding says where and what kind, never the value. A personal-data finding also carries a
-// fingerprint (a truncated SHA-256 of the values), so an allow entry can pin the values it accepts.
+// matched text: a finding says where and what kind, never the value. A scan finding may carry a fingerprint (a
+// keyed, truncated HMAC of the values), so an allow entry can pin the values it accepts.
 
 /** `{check, path, line, kind, hint, fingerprint?}`; `line` is 1-based, 0 when the finding is about the whole file. */
 export function finding(check, path, line, kind, hint, fingerprint) {

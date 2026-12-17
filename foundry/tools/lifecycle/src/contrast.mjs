@@ -2,7 +2,7 @@
 // custom properties of src/styles/foundry/overrides.css, checked against WCAG 2 pair minimums. An override that breaks
 // a pair fails the gate, so `upgrade` (and `doctor`) catch it. An unreadable colour in a checked pair fails closed.
 import { hashOf, readRel, textOf } from "./lib.mjs";
-import { contents, sheet } from "./css-read.mjs";
+import { MAX_DEPTH, contents, sheet } from "./css-read.mjs";
 
 export const OVERRIDES_FILE = "src/styles/foundry/overrides.css";
 /** True unless overrides.css is the template's untouched copy (tracked in the lock with the same hash). */
@@ -152,25 +152,33 @@ function selectorInfo(prelude, parent, themeId) {
   }
   return { per, plain, spec: plain ? Math.max(...fs.map((f) => f.spec + (f.amp ? parent.spec : 0))) : 0 };
 }
-const MAYBE = Object.freeze({ light: { spec: null, cand: true }, dark: { spec: null, cand: true } });
-const reach = (ctx) => (!ctx.sel ? MAYBE : !ctx.at ? ctx.sel.per : Object.fromEntries(MODES.map((m) => [m, ctx.sel.per[m] && { spec: null, cand: true }])));
-const roleOf = (name) => name.slice(2).replace(/^color-/, "");
+const maybe = (per) => Object.fromEntries(MODES.map((m) => [m, per[m] && { spec: null, cand: true }]));
+const MAYBE = Object.freeze(maybe({ light: true, dark: true }));
+const reach = (ctx) => (!ctx.sel ? MAYBE : !ctx.at ? ctx.sel.per : maybe(ctx.sel.per));
+// A custom property sets the role of its exact name. tailwind-theme.css is `@theme inline`: utilities read var(--<role>),
+// so --color-<role> never repairs <role>; code that reads it directly may still show it, so its value only may apply.
+function addDecl(out, name, value, important, per) {
+  out.decls.push({ name, role: name.slice(2), value, important, order: out.decls.length, per });
+  if (name.startsWith("--color-")) out.decls.push({ name, role: name.slice(8), value, important, order: out.decls.length, per: maybe(per) });
+}
 function walk(items, ctx, out, themeId) {
   for (const it of items) {
-    if (it.decl !== undefined) {
-      if (it.decl.startsWith("--")) out.decls.push({ name: it.decl, role: roleOf(it.decl), value: it.value, important: it.important, order: out.decls.length, per: reach(ctx) });
-    } else if (it.at === "import") out.problems.add("@import pulls in CSS the contrast gate cannot read; write the rules in overrides.css");
+    if (it.decl !== undefined) { if (it.decl.startsWith("--")) addDecl(out, it.decl, it.value, it.important, reach(ctx)); }
+    else if (it.at === "import") out.problems.add("@import pulls in CSS the contrast gate cannot read; write the rules in overrides.css");
     else if (it.at === "property") {
       const init = contents(it.body ?? [], true).filter((d) => d.decl === "initial-value").pop();
       const name = it.prelude.find((x) => x.t === "word");
-      if (init && name?.v.startsWith("--")) out.decls.push({ name: name.v, role: roleOf(name.v), value: init.value, important: false, order: out.decls.length, per: MAYBE });
+      if (init && name?.v.startsWith("--")) addDecl(out, name.v, init.value, false, MAYBE);
     } else if (it.at !== undefined) { if (it.body) walk(contents(it.body, true), { sel: ctx.sel, at: true }, out, themeId); }
     else walk(contents(it.body, true), { sel: selectorInfo(it.prelude, ctx.sel, themeId), at: ctx.at }, out, themeId);
   }
 }
-// The values each role can take in a mode: every declaration that may apply, plus the root's (the theme's unless a rule
-// surely sets the root). A root-only one is dropped only when it surely loses there: to !important, or to a later one
-// of the same name and specificity (a nested & is never root-only, so older browsers' hoisting changes nothing).
+// tokens.css sets a theme's values in `[data-theme="<id>"][data-mode="<m>"]` on <html>, specificity (0,2,0), before
+// overrides.css: an override beats that value only when it surely sets the root with !important or at least (0,2,0).
+const THEME_SPEC = 2000;
+// The values each role can take in a mode: every declaration that may apply, plus the theme's unless a rule surely beats
+// it on the root. A root-only one is dropped only when it surely loses there: to !important, or to a later one of the
+// same name and specificity (a nested & is never root-only, so older browsers' hoisting changes nothing).
 function roleValues(theme, decls, mode) {
   const sets = new Map();
   const add = (role, v) => { if (!sets.has(role)) sets.set(role, new Set()); sets.get(role).add(v); };
@@ -179,7 +187,7 @@ function roleValues(theme, decls, mode) {
     const p = d.per[mode], lost = p.spec != null && !p.cand && sure.some((x) => x.name === d.name && (x.important > d.important || (x.important === d.important && x.per[mode].spec === p.spec && x.order > d.order)));
     if (!lost) add(d.role, d.value);
   }
-  for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !sure.some((d) => d.role === role)) add(role, v[mode]);
+  for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !sure.some((d) => d.role === role && (d.important || d.per[mode].spec >= THEME_SPEC))) add(role, v[mode]);
   sets.defined = new Set([...sure.map((d) => d.role), ...Object.keys(theme?.color ?? {}).filter((r) => typeof theme.color[r]?.[mode] === "string")]);
   return sets;
 }
@@ -189,7 +197,7 @@ function resolveRole(sets, role, out = new Set()) {
   let calls = 0;
   const visit = (value, depth) => {
     if (++calls > 20_000 || out.size > LIMIT) return;
-    const m = VAR.exec(value.trim()), name = m && depth < 8 ? m[1].replace(/^color-/, "") : null;
+    const m = VAR.exec(value.trim()), name = m && depth < 8 ? m[1] : null;
     for (const v of (name && sets.get(name)) || []) visit(v, depth + 1);
     if (name && sets.defined.has(name)) return; // a role only some rules define may be unset: its fallback counts too
     if (name && m[2] !== undefined) visit(m[2], depth + 1); else out.add(value.trim());
@@ -202,7 +210,8 @@ function resolveRole(sets, role, out = new Set()) {
 // skipped; an unreadable colour, too many values or an @import fail closed.
 export function gateCascade(theme, overridesCss, themeId = theme?.id ?? null) {
   const out = { decls: [], problems: new Set() };
-  walk(sheet(overridesCss), { sel: null, at: false }, out, themeId);
+  const items = sheet(overridesCss);
+  if (items) walk(items, { sel: null, at: false }, out, themeId); else out.problems.add(`overrides.css nests blocks deeper than ${MAX_DEPTH} levels; flatten it`);
   const [decls, problems] = [out.decls, [...out.problems]];
   const declared = Array.isArray(theme?.modes) ? theme.modes : Object.keys(theme?.modes ?? { light: {} });
   const rows = [];

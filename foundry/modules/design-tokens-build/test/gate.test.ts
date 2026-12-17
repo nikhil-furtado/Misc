@@ -9,8 +9,8 @@ import { PAIR_GROUPS, buildTokens, emitCss, formatContrastReport, gateCss, resol
 import { plainTheme, variant } from "./helpers/fixture";
 
 const one = (text: string, name = "tokens.css") => [{ name, text }];
-const tokensOf = (text: string, scope: string | string[] = ":root", conditions = false) => scopeTokens(parseCss(one(text)), scope, { conditions });
-const valueIn = (text: string, name: string, scope: string | string[] = ":root") => resolveVars(tokensOf(text, scope), name).value;
+const tokensOf = (text: string, scope = ":root", conditions = false) => scopeTokens(parseCss(one(text)), scope, { conditions });
+const valueIn = (text: string, name: string, scope = ":root") => resolveVars(tokensOf(text, scope), name).value;
 
 describe("the CSS reader", () => {
   it("keeps braces and semicolons inside comments, strings and url() out of the structure", () => {
@@ -71,8 +71,9 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
     expect(valueIn("@layer one { :root { --a: #111111 !important; } } :root { --a: #222222 !important; }", "a")).toBe("#111111");
   });
   it("specificity decides between the scope's selectors; source order breaks a tie", () => {
-    expect(valueIn(":root { --a: #111111; } html { --a: #222222; }", "a", [":root", "html"])).toBe("#111111");
-    expect(valueIn(".dark { --a: #111111; } [data-mode='dark'] { --a: #222222; }", "a", DEFAULT_GATE_SCOPES.dark)).toBe("#222222");
+    expect(valueIn(":root { --a: #111111; } html { --a: #222222; }", "a", "html")).toBe("#111111");
+    expect(valueIn(".dark { --a: #111111; } [data-mode='dark'] { --a: #222222; }", "a", ':root.dark[data-mode="dark"]')).toBe("#222222");
+    for (const state of DEFAULT_GATE_SCOPES.dark) expect(valueIn(".dark, [data-mode='dark'] { --a: #222222; }", "a", state), state).toBe("#222222");
     expect(specificity("#a .b c")).toEqual([1, 1, 1]);
     expect(specificity(":where(.x) .y")).toEqual([0, 1, 0]);
     expect(compareSpecificity([0, 1, 0], [0, 0, 5])).toBeGreaterThan(0);
@@ -107,7 +108,7 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
 
 /** A two-token stylesheet in light and dark, gated as text. */
 const pairCss = (light: [string, string], dark: [string, string]) =>
-  `:root { --ink-3: ${light[0]}; --surface-1: ${light[1]}; } .dark { --ink-3: ${dark[0]}; --surface-1: ${dark[1]}; }`;
+  `:root { --ink-3: ${light[0]}; --surface-1: ${light[1]}; } .dark, [data-mode="dark"] { --ink-3: ${dark[0]}; --surface-1: ${dark[1]}; }`;
 const textPair: GateManifest = { pairs: [["ink-3", "surface-1", "text", "secondary text on cards"]] };
 
 describe("[INV-design-tokens-build-2] regressions the gate exists to catch", () => {
@@ -191,7 +192,7 @@ describe("measurement anchors and expansions", () => {
     expect(gateCss(one(":root { --amber: #e0a030; --paper: #ffffff; }"), { pairs: [["amber", "paper", "text"]], modes: ["light"] }).ok).toBe(false);
   });
   it("every ink on every surface: a faint ink that fails on one dark panel is named, and line-ui holds 3:1 on every surface", () => {
-    const css = ".dark { --muted: #a0a0a0; --faint: #5c5c5c; --line-ui: #7a7a7a; --bg: #101010; --panel: #1e1e1e; --raised: #262626; }";
+    const css = '.dark, [data-mode="dark"] { --muted: #a0a0a0; --faint: #5c5c5c; --line-ui: #7a7a7a; --bg: #101010; --panel: #1e1e1e; --raised: #262626; }';
     const m: GateManifest = { pairs: [], expand: { ink: ["muted", "faint"], surface: ["bg", "panel", "raised"] }, modes: ["dark"], exempt: [{ token: "line-ui", reason: "measured below" }] };
     const r = gateCss(one(css), m);
     expect(r.problems.filter((p) => p.includes("faint on panel"))).toHaveLength(1);

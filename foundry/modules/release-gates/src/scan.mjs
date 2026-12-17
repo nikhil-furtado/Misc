@@ -1,13 +1,13 @@
 // The scan check: secret-shaped strings in every tracked text file; personal data, machine-local paths and
 // truncated-log markers in committed docs; stray artefacts among tracked files. Findings carry path, line and kind
-// (personal data also a fingerprint: a hash of the values, so an allow entry can pin them); never the matched text.
+// and a keyed fingerprint of the values, so an allow entry can pin them; never the matched text.
 //
 // Every built-in pattern runs in time linear in the line, because a committed doc may be hostile or minified:
 // a pattern may start only where its run starts (a lookbehind refuses mid-run starts), a run is taken whole with
 // `(?=(run))\N` (a possessive match: no backtracking into it), and every other quantifier is bounded. They read the
 // whole line, however long, so a secret is never split at a window edge; only a repository's own secretPatterns
 // (whose cost is not checked) are read in overlapping windows of SCAN_WINDOW characters.
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { finding } from "./finding.mjs";
 import { DEFAULT_MAX_FILE_BYTES, entrySize, matcher, readForScan, readText } from "./files.mjs";
 
@@ -15,8 +15,24 @@ export const SCAN_WINDOW = 16_384;
 export const WINDOW_OVERLAP = 1_024;
 /** Secret rules read every tracked text file up to this size, whatever maxFileBytes says; a larger one is reported. */
 export const SECRET_SCAN_CAP = 64 * 1024 * 1024;
-const PLACEHOLDER = /CHANGE_?ME|REPLACE|PLACEHOLDER|EXAMPLE|YOUR[_-]|<[^<>]*>|\$\{|\$\(|\{\{|\{[A-Za-z_][A-Za-z0-9_.]{0,64}\}|x{6,}|\*{4,}|\.{3}|^(?:password|secret|pass|token|changeme|redacted)$/i;
-const ASSIGNED_NAME = /SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY/;
+const PLACEHOLDER = /CHANGE_?ME|REPLACE|PLACEHOLDER|EXAMPLE|YOUR[_-]|<[^<>]*>|\$\{|\$\(|\{\{|x{6,}|\*{4,}|\.{3}|^\[[A-Za-z][\w-]{0,31}(?::[\w-]{0,31})?\]$|^(?:password|secret|pass|token|changeme|redacted)$/i;
+// An environment reference (process.env.API_KEY): a dotted path ending in an UPPER_SNAKE name. Not a value anywhere.
+const ENV_REF = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.[A-Z][A-Z0-9_]*$/;
+/** A credential name: a word (split at _ . - and camelCase, any case) ends in secret, token, password or passwd,
+ * or is "key" after api, private, access, secret, signing or encryption. Plurals (tokens, SECRETS) are lists. */
+export function credentialName(name) {
+  const words = name.split(/[_.-]+|(?<=[a-z0-9])(?=[A-Z])/).filter(Boolean).map((w) => w.toLowerCase());
+  return words.some((w, i) => /(?:secret|token|password|passwd|apikey|privatekey|accesskey)$/.test(w) || (w === "key" && /^(?:api|private|access|secret|signing|encryption)$/.test(words[i - 1] ?? "")));
+}
+/** Program source by extension: only there may an assigned value be an expression (codeShaped). */
+export const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kts?|cs|swift|rb|php|c|h|c(?:c|pp)|hpp|scala|dart)$/i;
+// Code only, and only for a value that is not a closed quoted literal: a dotted path, a call (cut or balanced and
+// chained), a regex literal, a string's tail; or a whole-value `{name}` field. Docs and config never get it.
+const CODE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+const CODE_CALL = /^[A-Za-z_$][\w$.]*\((?:[^()]*\)[\w$.]*\()*[^()]*(?:\)[\w$.]*)?$/;
+const FORMAT_FIELD = /^\{[A-Za-z_][A-Za-z0-9_.]{0,64}\}$/;
+/** True when a captured value in a code file is an expression or a format field rather than a literal. */
+export const codeShaped = (value, literal, afterQuote = false) => FORMAT_FIELD.test(value) || (!literal && (afterQuote || CODE_PATH.test(value) || CODE_CALL.test(value) || value.startsWith("/")));
 
 /** Shannon entropy in bits per character. */
 export function entropy(s) {
@@ -29,7 +45,8 @@ export function entropy(s) {
 
 /**
  * Conservative built-in secret shapes: published key prefixes, key blocks, tokens, credentials in URLs, assignments.
- * `group` is the captured value checked against placeholders; `name` must match the captured name group when set.
+ * `group` lists the groups that may hold the value (checked against placeholders); `name` is the group credentialName
+ * judges; `literal` is set when the value was a closed quoted literal, `quote` when a quote opened it.
  */
 export const SECRET_RULES = [
   { id: "private-key", re: new RegExp(["-----BEGIN [A-Z0-9 ]{0,40}PRIV", "ATE KEY-----"].join("")) },
@@ -41,9 +58,10 @@ export const SECRET_RULES = [
   { id: "llm-api-key", re: /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}/ },
   { id: "jwt", re: /(?<![A-Za-z0-9_-])eyJ(?=([A-Za-z0-9_-]{10,}))\1\.eyJ(?=([A-Za-z0-9_-]{10,}))\2\.[A-Za-z0-9_-]{10}/ },
   { id: "chat-bot-token", re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/ },
-  { id: "url-credentials", re: /(?<![a-z0-9+.-])(?=([a-z][a-z0-9+.-]{0,31}))\1:\/\/(?=([^\s:@/]{1,256}))\2:(?=([^\s@/]{6,512}))\3@/i, group: 3 },
-  // In code an assigned value may be an expression (a call, a regex literal) or a slug ("design-tokens-build"): neither is a secret.
-  { id: "secret-assignment", re: /(?<![A-Za-z0-9_])(?=([A-Z0-9_]{1,128}))\1[ \t]{0,8}[:=][ \t]{0,8}["']?(?=([^\s"'`,;]{16,512}))\2/, name: 1, group: 2, entropy: 3.5, notValue: /[()]|^(?:[a-z]+[-_./])+[a-z]+$/ },
+  { id: "url-credentials", re: /(?<![a-z0-9+.-])(?=([a-z][a-z0-9+.-]{0,31}))\1:\/\/(?=([^\s:@/]{1,256}))\2:(?=([^\s@/]{6,512}))\3@/i, group: [3], inLiteral: true },
+  // The name in any case, optionally quoted (JSON, YAML). The value is a closed quoted literal (groups 2, 3: commas
+  // and semicolons inside), else the run up to a quote, space, comma or semicolon (groups 4, 5).
+  { id: "secret-assignment", re: /(?<![A-Za-z0-9_.-])(?=([A-Za-z0-9_.-]{1,128}))\1["']?[ \t]{0,8}[:=][ \t]{0,8}(?:(["'`])(?=([^\s"'`]{16,512}))\3\2|(["'`]?)(?=([^\s"'`,;]{16,512}))\5)/, name: 1, literal: 3, quote: 4, group: [3, 5], entropy: 3.5 },
 ];
 
 const MACHINE_PATH = /(?:^|[\s"'`(=:,[])(?:\/(?:home|Users)\/[A-Za-z0-9._-]{1,128}\/|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]{1,128}\\|\/root\/)/;
@@ -78,15 +96,21 @@ export function lineWindows(line, size = SCAN_WINDOW, overlap = WINDOW_OVERLAP) 
   return out;
 }
 
-/** The first match of `rule` in `text` whose value is not a placeholder (every match is considered), or null. */
-function ruleHit(rule, text) {
+/**
+ * The values of every match of `rule` in `text` that is not a placeholder (the captured value group, or the whole
+ * match for rules without one). In a code file (`code`) a value that is an expression or a format field is not a
+ * secret either (codeShaped).
+ */
+function ruleValues(rule, text, code) {
+  const out = [];
   for (const m of text.matchAll(rule.g)) {
-    if (rule.name && !ASSIGNED_NAME.test(m[rule.name] ?? "")) continue;
-    if (rule.group && looksPlaceholder(m[rule.group] ?? "", rule.entropy)) continue;
-    if (rule.notValue && rule.notValue.test(m[rule.group] ?? "")) continue;
-    return m;
+    if (rule.name && !credentialName(m[rule.name] ?? "")) continue;
+    const value = rule.group ? m[rule.group.find((g) => m[g] !== undefined) ?? 0] : m[0];
+    if (rule.group && (looksPlaceholder(value, rule.entropy) || ENV_REF.test(value))) continue;
+    if (code && rule.group && codeShaped(value, rule.inLiteral || (rule.literal && m[rule.literal] !== undefined), Boolean(rule.quote && m[rule.quote]))) continue;
+    out.push(value);
   }
-  return null;
+  return out;
 }
 
 /** Personal data on a line: `[kind, values]` for each kind present, every value of that kind collected. */
@@ -105,25 +129,32 @@ function personalData(text, emailOk) {
   return [["pii:email", emails], ["pii:phone", phones]].filter(([, v]) => v.size > 0);
 }
 
-/** A 16-hex-character SHA-256 fingerprint of a set of values: it tells a new value from a pinned one, never shows it. */
-const fingerprintOf = (values) => createHash("sha256").update([...values].sort().join("\n")).digest("hex").slice(0, 16);
+/**
+ * A 16-hex-character fingerprint of a set of values (order does not matter): it tells a new value from a pinned one
+ * and never shows it. It is an HMAC-SHA-256 keyed with `key` (integrity.config.json's fingerprintKey): a reader of a
+ * report who does not have the key cannot test guesses against it, which matters for low-entropy values such as a
+ * phone number. Without a key a fixed one is used and a phone number or a common address CAN be recovered by guessing.
+ */
+export const DEFAULT_FINGERPRINT_KEY = "release-gates/fingerprint/v1";
+export const fingerprintOf = (values, key = DEFAULT_FINGERPRINT_KEY) => createHmac("sha256", key).update([...values].sort().join("\n")).digest("hex").slice(0, 16);
 
 /**
- * Findings on one line, in a fixed order, each kind at most once: `{kind, fingerprint?}`. Built-in secret rules read
- * the whole line; custom rules (`custom: true`) read windows. `docKinds: false` runs the secret rules only.
+ * Findings on one line, each kind at most once: `{kind, fingerprint}`. Built-in secret rules read the whole line,
+ * custom ones (`custom: true`) windows. `docKinds: false` runs the secret rules only; `code` (a CODE_FILE line) lets
+ * an assigned expression pass. A secret's fingerprint covers every value its rule matched on the line.
  */
-export function lineFindings(line, { rules = BUILT_IN, emailOk = () => false, window = SCAN_WINDOW, docKinds = true } = {}) {
+export function lineFindings(line, { rules = BUILT_IN, emailOk = () => false, window = SCAN_WINDOW, docKinds = true, code = false, fingerprintKey = DEFAULT_FINGERPRINT_KEY } = {}) {
   const out = [];
   let windows = null;
   for (const rule of rules) {
     const parts = rule.custom ? (windows ??= lineWindows(line, window)) : [line];
-    const hit = parts.reduce((m, p) => m ?? ruleHit(rule, p), null);
-    // Only the rule id leaves this function: the matched text is dropped here.
-    if (hit) out.push({ kind: `secret:${rule.id}` });
+    const values = new Set(parts.flatMap((p) => ruleValues(rule, p, code)));
+    // Only the rule id and a keyed hash of every value it matched leave this function: the text is dropped here.
+    if (values.size) out.push({ kind: `secret:${rule.id}`, fingerprint: fingerprintOf(values, fingerprintKey) });
   }
   if (!docKinds) return out;
   if (MACHINE_PATH.test(line)) out.push({ kind: "machine-path" });
-  for (const [kind, values] of personalData(line, emailOk)) out.push({ kind, fingerprint: fingerprintOf(values) });
+  for (const [kind, values] of personalData(line, emailOk)) out.push({ kind, fingerprint: fingerprintOf(values, fingerprintKey) });
   if (TRUNCATED.some((re) => re.test(line))) out.push({ kind: "truncated-log" });
   return out;
 }
@@ -143,30 +174,40 @@ const HINTS = {
 const rulesWith = (extra) => [...BUILT_IN, ...extra.map((p) => compile({ id: p.id, re: new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")) }, true))];
 
 /**
- * Scan tracked files. The secret rules read every file that is not binary, whatever the doc scope or maxBytes says
- * (the config comes from the repository being checked, so it cannot narrow the secret scan); a text file over `cap`
- * is a `secret:unscanned` finding that no allow entry covers. Files that `isDoc` accepts and that fit `maxBytes` also
- * get the doc checks. Returns `{findings, stats: {scanned, docs, excluded, binary}}`: `scanned` counts files read,
- * `excluded` those read for secrets only.
+ * Scan tracked files. The secret rules read every non-binary file whatever the doc scope or maxBytes says (the config
+ * is the checked repository's); a text file over `cap` is `secret:unscanned`, which no allow entry covers. Doc files
+ * that fit `maxBytes` also get the doc checks. `staged` (readIndex) adds the index content: a file is scanned as
+ * staged and as in the working tree when the two differ. Returns `{findings, stats: {scanned, docs, excluded, binary,
+ * unread}}` (`excluded`: secret rules only; `unread`: no readable content). CODE_FILE paths get codeShaped.
  */
-export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_MAX_FILE_BYTES, cap = SECRET_SCAN_CAP, read = (f) => readForScan(root, f, cap), extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW } = {}) {
+export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_MAX_FILE_BYTES, cap = SECRET_SCAN_CAP, read = (f) => readForScan(root, f, cap), staged = null, extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW, fingerprintKey } = {}) {
   const rules = rulesWith(extraSecretPatterns);
   const emailOk = matcher(emailDomainsOk);
-  const stats = { scanned: 0, docs: 0, excluded: 0, binary: 0 };
+  const stats = { scanned: 0, docs: 0, excluded: 0, binary: 0, unread: 0 };
   const out = [];
   for (const file of files) {
-    const r = read(file);
-    if (r.skip === "binary") { stats.binary++; continue; }
-    if (r.skip === "too-large") { out.push(finding("scan", file, 0, "secret:unscanned", `over ${cap} bytes, too large to scan for secrets; remove it from the repository`)); continue; }
-    if (r.skip) continue; // gone, not a regular file, or a symlink that leaves the root
+    const versions = [...(staged?.get(file) ?? []), read(file)];
+    const texts = [];
+    for (const v of versions) if (typeof v.text === "string" && !texts.some((t) => t.text === v.text)) texts.push(v);
+    if (versions.some((v) => v.skip === "too-large")) out.push(finding("scan", file, 0, "secret:unscanned", `over ${cap} bytes, too large to scan for secrets; remove it from the repository`));
+    if (texts.length === 0) {
+      if (versions.some((v) => v.skip === "binary")) stats.binary++;
+      else if (!versions.some((v) => v.skip === "too-large")) stats.unread++;
+      continue;
+    }
     stats.scanned++;
-    const docKinds = isDoc(file) && r.size <= maxBytes && !r.text.includes("\0");
-    stats[docKinds ? "docs" : "excluded"]++;
-    r.text.split("\n").forEach((line, i) => {
-      for (const { kind, fingerprint } of lineFindings(line, { rules, emailOk, window, docKinds })) {
-        out.push(finding("scan", file, i + 1, kind, kind.startsWith("secret:") ? SECRET_HINT : HINTS[kind], fingerprint));
-      }
-    });
+    const code = CODE_FILE.test(file);
+    let anyDoc = false;
+    for (const r of texts) {
+      const docKinds = isDoc(file) && r.size <= maxBytes && !r.text.includes("\0");
+      anyDoc ||= docKinds;
+      r.text.split("\n").forEach((line, i) => {
+        for (const { kind, fingerprint } of lineFindings(line, { rules, emailOk, window, docKinds, code, fingerprintKey })) {
+          out.push(finding("scan", file, i + 1, kind, kind.startsWith("secret:") ? SECRET_HINT : HINTS[kind], fingerprint));
+        }
+      });
+    }
+    stats[anyDoc ? "docs" : "excluded"]++;
   }
   return { findings: out, stats };
 }

@@ -64,20 +64,43 @@ export function refsAny(value: string, names: ReadonlySet<string>): boolean {
   return false;
 }
 
-/** A declaration the gate must account for: a name the manifest uses, a colour value, or a var() of such a name. */
-export function isColorDecl(name: string, value: string, named: ReadonlySet<string>): boolean {
+/** A declaration the gate must account for: a name in `colour` (see colourNames), a colour value, or a var() of such a name. */
+export function isColorDecl(name: string, value: string, colour: ReadonlySet<string>): boolean {
   if (isTailwindInternal(name)) return false;
-  return named.has(name) || readCssColor(value) !== null || looksLikeColor(value) || refsAny(value, named);
+  return colour.has(name) || readCssColor(value) !== null || looksLikeColor(value) || refsAny(value, colour);
 }
 
-/** A reasoned decision to leave a selector or a condition out of the gate (a print sheet, a component's own scope). */
-export interface GateIgnore {
-  readonly selector?: string;
-  readonly condition?: string;
-  readonly reason: string;
+/**
+ * The names the gate treats as colour: the manifest's, every custom property declared (anywhere) with a colour value,
+ * and the closure of every name such a declaration reads through var(), fallbacks included (a lightness knob in
+ * `hsl(0 0% var(--ink-l))` is a colour declaration too).
+ */
+export function colourNames(css: ParsedCss, named: ReadonlySet<string>): Set<string> {
+  const reads = new Map<string, Set<string>>();
+  const out = new Set(named);
+  const decls = [...css.rules.flatMap((r) => r.decls), ...css.properties.map((p) => ({ prop: `--${p.name}`, value: p.decls.find((d) => d.prop === "initial-value")?.value ?? "" }))];
+  for (const d of decls) {
+    if (!d.prop.startsWith("--")) continue;
+    const name = d.prop.slice(2);
+    const set = reads.get(name) ?? new Set<string>();
+    reads.set(name, set);
+    for (const m of d.value.matchAll(/var\(\s*--([\w-]+)/gi)) set.add(m[1] ?? "");
+    if (isColorDecl(name, d.value, named)) out.add(name);
+  }
+  const todo = [...out];
+  for (let n = todo.pop(); n !== undefined; n = todo.pop())
+    for (const r of reads.get(n) ?? [])
+      if (!out.has(r) && !isTailwindInternal(r)) {
+        out.add(r);
+        todo.push(r);
+      }
+  return out;
 }
 
-const condKey = (c: string): string => c.replace(/^@/, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** A reasoned decision to leave a selector, a condition or `@import` out of the gate (a print sheet, a component's own scope). */
+export type GateIgnore = { readonly selector?: string; readonly condition?: string; readonly reason: string };
+
+export const condKey = (c: string): string => c.replace(/^@/, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /** The ignore entries that are valid; a problem for each one without a reason or without a selector or condition. */
 export function checkIgnores(ignores: readonly GateIgnore[] | undefined, problems: string[]): GateIgnore[] {
@@ -91,27 +114,35 @@ export function checkIgnores(ignores: readonly GateIgnore[] | undefined, problem
   return ok;
 }
 
-/** True when a valid ignore entry covers the rule (its selector is one of the rule's, its condition one of the rule's). */
-export function isIgnored(rule: CssRule, ignores: readonly GateIgnore[]): boolean {
+/** True when a valid ignore entry covers selector `i` of the rule (`byCondition`: only entries that name a condition). */
+export function isIgnored(rule: CssRule, i: number, ignores: readonly GateIgnore[], byCondition = false): boolean {
+  const sel = canonicalSelector(rule.selectors[i] ?? "");
   return ignores.some(
     (g) =>
-      (g.selector === undefined || rule.selectors.some((s) => canonicalSelector(s) === canonicalSelector(g.selector ?? ""))) &&
-      (g.condition === undefined || rule.conditions.some((c) => condKey(c) === condKey(g.condition ?? ""))),
+      (g.selector === undefined || sel === canonicalSelector(g.selector)) &&
+      (g.condition === undefined ? !byCondition : rule.conditions.some((c) => condKey(c) === condKey(g.condition ?? ""))),
   );
 }
 
-/** One problem per colour declaration of a rule that no measured scope (or variant) took into account. */
-export function unplacedProblems(css: ParsedCss, measured: ReadonlySet<CssRule>, named: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
+/** One problem per colour declaration of a rule with a selector that no measured state (or variant) took into account. */
+export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, ReadonlySet<number>>, colour: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
   const out: string[] = [];
   for (const rule of css.rules) {
-    if (measured.has(rule) || isIgnored(rule, ignores)) continue;
-    const sel = rule.selectors.join(", ").slice(0, 120);
+    const left = rule.selectors.filter((_, i) => !measured.get(rule)?.has(i) && !isIgnored(rule, i, ignores));
+    if (left.length === 0) continue;
+    const sel = left.join(", ").slice(0, 120);
     const cond = rule.conditions.length > 0 ? ` under @${rule.conditions.join(" @")}` : "";
     const why = rule.conditions.length > 0 && skippedConditions ? "conditional rules are not measured (conditions: false)" : "no measured scope matches that selector";
     for (const d of rule.decls) {
-      if (!d.prop.startsWith("--") || !isColorDecl(d.prop.slice(2), d.value, named)) continue;
+      if (!d.prop.startsWith("--") || !isColorDecl(d.prop.slice(2), d.value, colour)) continue;
       out.push(`${rule.file}:${d.line}: ${sel}${cond} sets ${d.prop}, but ${why}; list the selector in a scope, or in ignore with a reason`);
     }
+  }
+  const skipImports = ignores.some((g) => g.selector === "@import");
+  for (const im of skipImports ? [] : css.imports) out.push(`${im.file}:${im.line}: ${im.text} loads a stylesheet the gate cannot follow; pass the imported file in css, in cascade order (or ignore selector "@import" with a reason)`);
+  for (const p of css.properties) {
+    const inherits = p.decls.find((d) => d.prop.toLowerCase() === "inherits")?.value.toLowerCase();
+    if (colour.has(p.name) && inherits !== "true") out.push(`${p.file}:${p.line}: @property --${p.name} does not inherit (inherits: ${inherits ?? "missing"}), so every element below the scope shows its initial value, not the measured one`);
   }
   return out;
 }

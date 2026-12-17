@@ -11,7 +11,7 @@ export { emitHexModule, emitTokensJson, emitThemeColors, tokenManifest } from ".
 export type { TokenManifest, Exemption } from "./emit-data";
 export { SOLVER_RENAMES, withSolvedRoles } from "./solver-bridge";
 export type { CssSource } from "./css-parse";
-export { PAIR_GROUPS, gateCss, formatContrastReport } from "./gate";
+export { PAIR_GROUPS, DEFAULT_GATE_SCOPES, MAX_VARIANTS, gateCss, formatContrastReport } from "./gate";
 export type { GateManifest, ContrastGateOptions, ContrastGateResult } from "./gate";
 export { TARGETS, parseTargets, readThemeSource, buildTokens } from "./build";
 export type { Target, BuildOptions, BuildResult } from "./build";

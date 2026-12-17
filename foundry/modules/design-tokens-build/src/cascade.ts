@@ -1,63 +1,83 @@
-// The final cascade of custom properties for one scope (the element a list of selectors describes, for example
-// `:root` plus `.dark` for <html class="dark">), across every stylesheet in order: tokens.css, then the app's
-// overrides.css. A rule takes part when one of its selectors matches that element (selector.ts: `html`, `:root:root`,
-// `:is(:root)`, `:where(.dark)`, an escaped class and `:root.dark` all do). Winner per property: !important first
-// (where earlier layers beat later ones and layers beat unlayered), else unlayered beats layered and later layers beat
-// earlier ones, then specificity, then source order. Conditional rules take part only when their conditions are
-// asked for. Values then resolve var() chains with a depth guard and a work budget, in one linear scan per step.
+// The final cascade of custom properties for one element state of a scope (html with no class, html.dark, a `.dark`
+// island ...), across every stylesheet in order: tokens.css, then the app's overrides.css. A rule takes part when one
+// of its selectors matches that state (selector.ts: `html`, `:root:root`, `:is(:root)`, `:where(.dark)`, an escaped
+// class and `:root.dark` all do). Winner per property: !important first, then cascade layers compared by their path
+// in the layer tree (sublayers in first-mention order inside their parent, the parent's own styles after its
+// sublayers, unlayered last; reversed for !important), then specificity, then source order. Conditional rules take
+// part only when their conditions are asked for. Values then resolve var() chains with a depth guard, memoised per
+// cascade, with a work budget per value and an expansion budget per cascade.
 import { parseColor, type Rgb } from "../../design-color-science/src/index";
 import { splitTopLevel, type CssRule, type ParsedCss } from "./css-parse";
 import { canonicalSelector, compareSpecificity, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
 
 export { canonicalSelector, compareSpecificity, specificity };
 
-/** A scope given as a selector list ("`:root, .dark`") or an array. */
+/** A scope given as a selector list ("`:root, .dark`") or an array: each selector is one element state. */
 export function scopeSelectors(scope: string | readonly string[]): string[] {
   const list = typeof scope === "string" ? splitTopLevel(scope) : [...scope];
   return list.map(canonicalSelector).filter((s) => s !== "");
 }
 
 /** The winning declaration of a custom property in a scope. */
-export interface ScopedValue {
-  readonly value: string;
-  readonly file: string;
-  readonly line: number;
-}
+export type ScopedValue = { readonly value: string; readonly file: string; readonly line: number };
 
-/** A rule whose selector list matches the scope's element, with the specificity it matches at. */
-export interface RuleMatch {
-  readonly rule: CssRule;
-  readonly spec: Specificity;
-}
+/** A rule with a selector that matches the element state, the specificity it matches at and which selectors matched. */
+export type RuleMatch = { readonly rule: CssRule; readonly spec: Specificity; readonly sels: readonly number[] };
 
-/** Every rule (any condition) that applies to the element the scope describes. */
-export function matchRules(css: ParsedCss, scope: string | readonly string[]): RuleMatch[] {
-  const el = scopeElement(scopeSelectors(scope));
+/** Every rule (any condition) that applies to one element state; `skip` leaves a rule's selector out. */
+export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule, i: number) => boolean): RuleMatch[] {
+  const el = scopeElement(canonicalSelector(state));
   const out: RuleMatch[] = [];
   for (const rule of css.rules) {
     let spec: Specificity | null = null;
-    for (const s of rule.selectors) {
-      const m = matchSpecificity(el, s);
+    const sels: number[] = [];
+    rule.selectors.forEach((s, i) => {
+      const m = skip?.(rule, i) ? null : matchSpecificity(el, s);
+      if (m) sels.push(i);
       if (m && (spec === null || compareSpecificity(m, spec) > 0)) spec = m;
-    }
-    if (spec) out.push({ rule, spec });
+    });
+    if (spec) out.push({ rule, spec, sels });
   }
   return out;
 }
 
+/** True when the state is the root element (html), which inherits nothing; any other state is an island inside it. */
+export const isRootState = (state: string): boolean => scopeElement(canonicalSelector(state)).root;
+
+const layerTrees = new WeakMap<ParsedCss, Map<string, number[]>>();
+/** A layer's path of sibling ranks, ending in Infinity for its own styles (unlayered is [Infinity]). */
+function layerPath(css: ParsedCss, layer: string | null): number[] {
+  let tree = layerTrees.get(css);
+  if (!tree) {
+    const next = new Map<string, number>();
+    tree = new Map();
+    for (const l of css.layers) {
+      const parent = l.includes(".") ? l.slice(0, l.lastIndexOf(".")) : "";
+      next.set(parent, (next.get(parent) ?? -1) + 1);
+      tree.set(l, [...(tree.get(parent) ?? []), next.get(parent) ?? 0]);
+    }
+    layerTrees.set(css, tree);
+  }
+  return layer === null ? [Infinity] : [...(tree.get(layer) ?? [-1]), Infinity];
+}
+const comparePath = (a: readonly number[], b: readonly number[]): number => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return (a[i] ?? -1) < (b[i] ?? -1) ? -1 : 1;
+  return 0;
+};
+
 /** The cascade winners over matched rules (all of them; filter the list first). */
 export function cascadeOf(css: ParsedCss, matches: readonly RuleMatch[]): Map<string, ScopedValue> {
-  const rank = new Map(css.layers.map((l, i) => [l, i]));
-  type Cand = ScopedValue & { important: boolean; layer: number; spec: Specificity; order: number };
+  type Cand = ScopedValue & { important: boolean; layer: number[]; spec: Specificity; order: number };
   const best = new Map<string, Cand>();
   const beats = (a: Cand, b: Cand): boolean => {
     if (a.important !== b.important) return a.important;
-    if (a.layer !== b.layer) return a.important ? a.layer < b.layer : a.layer > b.layer;
+    const l = comparePath(a.layer, b.layer);
+    if (l !== 0) return a.important ? l < 0 : l > 0;
     const s = compareSpecificity(a.spec, b.spec);
     return s !== 0 ? s > 0 : a.order >= b.order;
   };
   for (const { rule, spec } of matches) {
-    const layer = rule.layer === null ? Infinity : (rank.get(rule.layer) ?? -1);
+    const layer = layerPath(css, rule.layer);
     for (const d of rule.decls) {
       if (!d.prop.startsWith("--")) continue;
       const cand: Cand = { value: d.value, file: rule.file, line: d.line, important: d.important, layer, spec, order: rule.order };
@@ -70,14 +90,13 @@ export function cascadeOf(css: ParsedCss, matches: readonly RuleMatch[]): Map<st
 }
 
 /**
- * Every custom property (name without `--`) declared for the element the scope's selectors describe. `conditions`:
- * false (default) leaves conditional rules out, true takes every one, a list takes the rules whose every condition
- * is in it.
+ * Every custom property (name without `--`) declared for one element state. `conditions`: false (default) leaves
+ * conditional rules out, true takes every one, a list takes the rules whose every condition is in it.
  */
-export function scopeTokens(css: ParsedCss, scope: string | readonly string[], opts: { conditions?: boolean | readonly string[] } = {}): Map<string, ScopedValue> {
+export function scopeTokens(css: ParsedCss, state: string, opts: { conditions?: boolean | readonly string[] } = {}): Map<string, ScopedValue> {
   const c = opts.conditions ?? false;
   const keep = (r: CssRule): boolean => r.conditions.length === 0 || c === true || (Array.isArray(c) && r.conditions.every((x) => c.includes(x)));
-  return cascadeOf(css, matchRules(css, scope).filter((m) => keep(m.rule)));
+  return cascadeOf(css, matchRules(css, state).filter((m) => keep(m.rule)));
 }
 
 /** The deepest var() chain followed; deeper is unresolved. */
@@ -85,20 +104,13 @@ export const MAX_VAR_DEPTH = 8;
 /** The most var() substitutions one value may take, and the longest value it may grow to. */
 const VAR_BUDGET = 256;
 const MAX_VALUE_CHARS = 65_536;
+/** The most characters var() substitution may scan and produce in one cascade (a scope or variant). */
+const MAX_EXPANSION = 8_000_000;
 
 /** A value with every var() replaced, the custom properties it went through, or the reason it could not resolve. */
-export interface Resolved {
-  readonly value: string | null;
-  readonly via: readonly string[];
-  readonly problem?: string;
-}
+export type Resolved = { readonly value: string | null; readonly via: readonly string[]; readonly problem?: string };
 
-interface VarRef {
-  readonly start: number;
-  readonly end: number;
-  readonly name: string;
-  readonly fallback: string | undefined;
-}
+type VarRef = { readonly start: number; readonly end: number; readonly name: string; readonly fallback: string | undefined };
 
 /** The first `var(--name[, fallback])` at or after `from`, found by one scan with paren matching; "bad" if malformed. */
 export function findVar(s: string, from = 0): VarRef | null | "bad" {
@@ -128,37 +140,60 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
   return "bad";
 }
 
-/** Resolve var() references against a scope (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. */
+type Deep = { value: string; via: string[]; depth: number } | { problem: string; via: string[] };
+type Memo = { readonly done: Map<string, Deep>; readonly busy: Set<string>; left: number };
+const memos = new WeakMap<ReadonlyMap<string, ScopedValue>, Memo>();
+
+/** Resolve var() references against a cascade (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. */
 export function resolveVars(tokens: ReadonlyMap<string, ScopedValue>, name: string): Resolved {
-  const via: string[] = [name];
-  const start = tokens.get(name);
-  if (!start) return { value: null, via, problem: `--${name} is not declared` };
+  if (!tokens.has(name)) return { value: null, via: [name], problem: `--${name} is not declared` };
+  let memo = memos.get(tokens);
+  if (!memo) memos.set(tokens, (memo = { done: new Map(), busy: new Set(), left: MAX_EXPANSION }));
+  const r = deep(tokens, memo, name);
+  return "problem" in r ? { value: null, via: r.via, problem: r.problem.replace("$", name) } : { value: r.value.trim(), via: r.via };
+}
+
+/** One declared name resolved once per cascade ("$" in a problem stands for the name asked for). */
+function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string): Deep {
+  const hit = memo.done.get(name);
+  if (hit) return hit;
+  memo.busy.add(name);
+  const via = new Set([name]);
+  let depth = 0;
   let budget = VAR_BUDGET;
-  const expand = (value: string, depth: number, chain: readonly string[]): string | { problem: string } => {
-    if (value.length > MAX_VALUE_CHARS) return { problem: `--${name} is longer than ${MAX_VALUE_CHARS} characters` };
+  const expand = (value: string, d: number): string | { problem: string } => {
     let out = value;
     let pos = 0;
     for (;;) {
       const m = findVar(out, pos);
       if (m === null) return out;
-      if (m === "bad") return { problem: `--${name} has a malformed var()` };
-      if (--budget < 0 || out.length > MAX_VALUE_CHARS) return { problem: `--${name} has too many var() references` };
-      if (chain.includes(m.name)) return { problem: `var() cycle through --${m.name}` };
-      if (depth + 1 > MAX_VAR_DEPTH) return { problem: `var() chain from --${name} is deeper than ${MAX_VAR_DEPTH}` };
-      const hit = tokens.get(m.name);
+      if (m === "bad") return { problem: `--$ has a malformed var()` };
+      if (--budget < 0 || out.length > MAX_VALUE_CHARS) return { problem: `--$ has too many var() references or is longer than ${MAX_VALUE_CHARS} characters` };
       let rep: string | { problem: string };
-      if (hit) {
-        via.push(m.name);
-        rep = expand(hit.value, depth + 1, [...chain, m.name]);
-      } else if (m.fallback !== undefined) rep = expand(m.fallback.trim(), depth + 1, chain);
-      else return { problem: `--${m.name} is not declared` };
+      if (tokens.has(m.name)) {
+        if (memo.busy.has(m.name)) return { problem: `var() cycle through --${m.name}` };
+        const r = deep(tokens, memo, m.name);
+        for (const v of r.via) via.add(v);
+        if ("problem" in r) return r;
+        if (d + 1 + r.depth > MAX_VAR_DEPTH) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
+        depth = Math.max(depth, d + 1 + r.depth);
+        rep = r.value;
+      } else if (m.fallback !== undefined) {
+        depth = Math.max(depth, d + 1);
+        if (d + 1 > MAX_VAR_DEPTH) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
+        rep = expand(m.fallback.trim(), d + 1);
+      } else return { problem: `--${m.name} is not declared` };
       if (typeof rep !== "string") return rep;
+      if ((memo.left -= out.length + rep.length) < 0) return { problem: `var() expansion is over ${MAX_EXPANSION} characters for this scope` };
       out = out.slice(0, m.start) + rep + out.slice(m.end);
       pos = m.start + rep.length;
     }
   };
-  const r = expand(start.value, 0, [name]);
-  return typeof r === "string" ? { value: r.trim(), via } : { value: null, via, problem: r.problem };
+  const r = expand(tokens.get(name)?.value ?? "", 0);
+  memo.busy.delete(name);
+  const out: Deep = typeof r === "string" ? { value: r, via: [...via], depth } : { problem: r.problem, via: [...via] };
+  memo.done.set(name, out);
+  return out;
 }
 
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
