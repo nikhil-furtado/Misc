@@ -41,7 +41,7 @@
       "id": "INV-core-observability-1",
       "class": "defect",
       "severity": "security",
-      "rule": "Every record is redacted at the emit boundary: secrets in the message, fields, nested objects and Error causes never reach a sink, whatever the call site passed.",
+      "rule": "Every record is redacted at the emit boundary: secrets in the message, fields, nested objects, boxed strings and Error causes never reach a sink, whatever the call site passed.",
       "test": "test/logger.test.ts::[INV-core-observability-1] secrets in the message, fields, nested objects and Error causes never reach the sink",
       "probe": {
         "file": "src/logger.ts",
@@ -53,7 +53,7 @@
       "id": "INV-core-observability-2",
       "class": "defect",
       "severity": "security",
-      "rule": "A remembered secret is replaced by value wherever it appears (text, nested values, keys, its URL-encoded form), whatever its shape.",
+      "rule": "A remembered secret is replaced by value wherever it appears (text, nested values, keys, its percent-encoded form in either hex case and its form-encoded form), whatever its shape.",
       "test": "test/learned.test.ts::[INV-core-observability-2] a remembered value of no known shape is replaced in text, in nested values, in keys and in its URL-encoded form",
       "probe": {
         "file": "src/text.ts",
@@ -69,7 +69,7 @@
       "test": "test/redact.test.ts::[INV-core-observability-3] is idempotent across detectors and across passes: a second pass changes nothing and counts nothing",
       "probe": {
         "file": "src/text.ts",
-        "find": "if (secret.length === 0 || secret.startsWith(PLACEHOLDER_PREFIX)) return match;",
+        "find": "if (secret.length === 0 || secret.includes(PLACEHOLDER_PREFIX)) return match;",
         "replace": "if (secret.length === 0) return match;"
       }
     },
@@ -77,7 +77,7 @@
       "id": "INV-core-observability-4",
       "class": "defect",
       "severity": "security",
-      "rule": "A value under a credential field name (word-based: api_key, accessToken, password, session_id) is replaced whole, and so is everything beneath it; ordinary *_key data fields are not.",
+      "rule": "A value under a credential field name (api_key, accessToken, password, session_id, and concatenated or abbreviated spellings: sessionid, PGPASSWORD, clientsecret, csrftoken, connect.sid, DB_PASS, privKey) is replaced whole, and so is everything beneath it; ordinary *_key and *_id data fields are not.",
       "test": "test/walk.test.ts::[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable",
       "probe": {
         "file": "src/walk.ts",
@@ -101,19 +101,19 @@
       "id": "INV-core-observability-6",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The learned-secret registry refuses values shorter than 8 characters (they would redact common words) and is bounded in count and length.",
+      "rule": "The learned-secret registry refuses values shorter than 8 characters (they would redact common words) and values that are not well-formed text, and is bounded in count and length.",
       "test": "test/learned.test.ts::[INV-core-observability-6] short values are refused (they would redact common words), and the registry is bounded"
     },
     {
       "id": "INV-core-observability-7",
       "class": "defect",
       "severity": "security",
-      "rule": "Every detector runs in linear time on adversarial input (no competing quantifiers), so a hostile log line cannot stall the process.",
-      "test": "test/redos.test.ts::[INV-core-observability-7] every detector runs in linear time on adversarial input",
+      "rule": "Every detector runs in linear time on adversarial input (no competing quantifiers, and no start that can recur inside the run it consumes: a token start is guarded by a look-behind, not \\b, when its class holds a non-word character), so a hostile log line cannot stall the process.",
+      "test": "test/redos.test.ts::[INV-core-observability-7] every detector has hostile seeds, and each runs in linear time on them at ascending sizes",
       "probe": {
         "file": "src/detectors.ts",
-        "find": "[\"']?[ \\t]{0,8}[:=][ \\t]{0,8}[\"']?)(${LABELLED_VALUE})",
-        "replace": "\\s*[\"']?\\s*[:=]\\s*[\"']?)(${LABELLED_VALUE})"
+        "find": "{ name: \"jwt\", pattern: /(?<![A-Za-z0-9_-])eyJ",
+        "replace": "{ name: \"jwt\", pattern: /\\beyJ"
       }
     },
     {
@@ -124,7 +124,7 @@
       "test": "test/walk.test.ts::[INV-core-observability-8] a long string is redacted before it is cut, so a secret straddling the cut never leaves a recognisable half",
       "probe": {
         "file": "src/walk.ts",
-        "find": "const out = redactStringInto(s, st.o, st.count);",
+        "find": "const out = redactStringInto(head, st.o, st.count);",
         "replace": "const out = redactStringInto(s.slice(0, st.o.maxStringLength), st.o, st.count);"
       }
     },
@@ -136,8 +136,8 @@
       "test": "test/logger.test.ts::[INV-core-observability-9] caller fields can never overwrite ts, level, service, msg or the request id: they live under fields",
       "probe": {
         "file": "src/logger.ts",
-        "find": "if (fields && Object.keys(fields).length > 0) payload[\"fields\"] = fields;",
-        "replace": "if (fields) Object.assign(payload, fields);"
+        "find": "if (f !== undefined) payload[\"fields\"] = f;",
+        "replace": "if (f !== undefined && typeof f === \"object\") Object.assign(payload, f);"
       }
     },
     {
@@ -156,19 +156,19 @@
       "id": "INV-core-observability-11",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Logging never throws into the caller: a throwing sink, clock or context provider is contained.",
-      "test": "test/logger.test.ts::[INV-core-observability-11] logging never throws into the caller: a throwing sink, clock or context provider is contained"
+      "rule": "Logging never throws into the caller: a throwing sink, clock or context provider, and a revoked proxy, throwing trap or throwing getter passed as err, fields or child bindings, are contained and the line is still written.",
+      "test": "test/logger.test.ts::[INV-core-observability-11] logging never throws into the caller: revoked proxies, throwing traps and getters as err, fields or bindings"
     },
     {
       "id": "INV-core-observability-12",
       "class": "defect",
       "severity": "security",
-      "rule": "A redactor that throws never lets the raw value through: the line carries only [unloggable] and redactionFailed.",
+      "rule": "A redactor that throws, or a walk that cannot read the payload, never lets the raw value through: the line carries only [unloggable] and redactionFailed.",
       "test": "test/logger.test.ts::[INV-core-observability-12] a redactor that throws never lets the raw value through: the line says only that it was unloggable",
       "probe": {
         "file": "src/logger.ts",
-        "find": "record = { ...base, msg: \"[unloggable]\", redactions: 1, redactionFailed: true };",
-        "replace": "record = { ...base, msg: String(msg), redactions: 1, redactionFailed: true };"
+        "find": "record = { ...base, msg: \"[unloggable]\", redactions: 1, redactionFailed: true } as LogRecord;",
+        "replace": "record = { ...base, msg: String(msg), redactions: 1, redactionFailed: true } as LogRecord;"
       }
     },
     {
@@ -187,7 +187,7 @@
       "id": "INV-core-observability-14",
       "class": "defect",
       "severity": "correctness",
-      "rule": "SIGTERM stops accepting connections, lets in-flight requests finish (idle keep-alive sockets are swept so they cannot hold the drain), runs shutdown hooks and exits 0; past the drain budget it exits 1.",
+      "rule": "SIGTERM stops accepting connections, lets in-flight requests finish (idle keep-alive sockets are swept so they cannot hold the drain), runs shutdown hooks and exits 0; past the drain budget it exits 1, even when a hook never settles and nothing else holds the loop open.",
       "test": "test/server.test.ts::[INV-core-observability-14] SIGTERM during an in-flight request: the request completes, new connections are refused, the process exits 0",
       "probe": {
         "file": "src/server.ts",
@@ -199,7 +199,7 @@
       "id": "INV-core-observability-15",
       "class": "defect",
       "severity": "security",
-      "rule": "Bearer, Basic/Key schemes, credential query parameters, URL passwords and labelled credentials lose their value and keep their label; prose after Basic or Key is left alone.",
+      "rule": "Bearer, Basic/Key/Token/Digest schemes, credential query parameters, URL passwords, Cookie/Set-Cookie values and labelled credentials (including compound and prefixed labels such as DB_PASSWORD=, AWS_SECRET_ACCESS_KEY=, \"dbPassword\":) lose their value and keep their label; prose after Basic or Key, and data labels such as gate_key=, are left alone.",
       "test": "test/redact.test.ts::[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label",
       "probe": {
         "file": "src/detectors.ts",

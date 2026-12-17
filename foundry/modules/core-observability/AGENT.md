@@ -30,9 +30,9 @@ Main entry (pure, no Node builtin; `envSpec` is the env name as data):
 - `Logger`: `debug|info|warn(msg, fields?: LogFields)`, `error(msg, err?, fields?)` or `error(msg, fields)`, `child({ scope?, ...bound })`, `isLevelEnabled(level)`
 - `LogRecord` (what a `LogSink = (record) => void` receives); `LogLevel`, `LOG_LEVELS`; `logLevelFromEnv(env, fallback = "info")`
 - Tests: `captureLogs() -> { records, lines(), restore() }`, `setLogSink(sink | null)`, `assertNoLeak(output, secrets)` (raw, JSON, URL, base64 forms; names the index, never the value)
-- `createRedactor({ detectors?, extraKeys?, personal?, learned?, errors?: "full" | "summary", stacks?, maxDepth?, maxEntries?, maxStringLength?, maxNodes? }: RedactorOptions): Redactor` with `.text(s)`, `.deep(v): JsonValue`, `.counted(v) -> { value, redactions }`, `.isSensitiveKey(k)`
+- `createRedactor({ detectors?, extraKeys?, personal?, learned?, errors?: "full" | "summary", stacks?, maxDepth?, maxEntries?, maxStringLength?, maxNodes?, maxChars? }: RedactorOptions): Redactor` with `.text(s)`, `.deep(v): JsonValue`, `.counted(v) -> { value, redactions }`, `.isSensitiveKey(k)`
 - `redactText(s, opts?)`, `redactDeep(v, opts?): JsonValue`, `containsCredentialShape(v)`, `isSensitiveKey(key)`
-- `DEFAULT_DETECTORS: Detector[]` (`{ name, pattern, keepsLabel?, accept? }`): extend with `[...DEFAULT_DETECTORS, mine]`
+- `DEFAULT_DETECTORS: Detector[]` (`{ name, pattern, keepsLabel?, accept?(secret, label), pairs? }`): extend with `[...DEFAULT_DETECTORS, mine]`
 - `rememberSecret(value, { label? }): boolean`, `forgetSecret(value)`, `clearSecrets()`, `rememberSecretsFromEnv(env, { names? }): number`, `knownSecretLabels()` (labels and lengths only)
 - `createProblemRing({ max = 200 }): ProblemRing` with `.sink`, `.list(sinceIso?): Problem[]`, `.report()`, `.clear()`; `teeSink(...sinks)`
 - `requestFields(r: RequestLine)`, `logRequest(logger, { method, route?, path?, status, durationMs })`
@@ -40,18 +40,20 @@ Main entry (pure, no Node builtin; `envSpec` is the env name as data):
 `./server` (Node): `stdoutSink`, `createServerLogger(opts)` (stamps core-errors' request context), `installProcessHandlers({ logger, server?, drainMs?, exitOnFatal?, signals?, onShutdown?, proc? }) -> uninstall`, `requestLogMiddleware({ logger })` (Express/Connect). `./next`: `withRequestLog(handler, { logger, route })`, wrapped inside core-errors' `withRequestContext`.
 
 ## Gotchas
-- Never redact at call sites and never pass `redact` a no-op: the logger redacts every record itself. A redactor that throws yields `msg: "[unloggable]"`, never the raw line.
-- Shape matching misses secrets of unknown shape: call `rememberSecretsFromEnv(process.env)` at boot and `rememberSecret` for every secret read from a vault or database. Values under 8 characters are refused; the registry holds 256.
+- Never redact at call sites and never pass `redact` a no-op: the logger redacts every record itself. A redactor that throws yields `msg: "[unloggable]"`, never the raw line. Logging never throws: fields that cannot be listed are written as `"[unreadable]"`; an unknown `level` means `info`.
+- Shape matching misses secrets of unknown shape: call `rememberSecretsFromEnv(process.env)` at boot (it takes credential names, `*_PASS`, `*_PWD`, `*_PAT`, `*_KEY`, `*_AUTH`, `*_SALT`, `*_PEPPER` and URL passwords) and `rememberSecret` for every secret read from a vault or database. Values under 8 characters or with a lone surrogate are refused; the registry holds 256. A value is also found percent-encoded (either hex case) and form-encoded.
 - `log.error(msg, err)` writes the error's name, code, status, reason, reference and cause chain, never its message: an upstream message can carry a body, a path or a customer. Opt in with `redact: createRedactor({ errors: "full" })` only where messages are your own.
 - Placeholders are `[redacted:Nchars]` and redaction is idempotent; a transport that redacts again changes nothing.
-- A field name decides only when it says credential (`api_key`, `accessToken`, `password`, `session_id`, `cookie`). `gate_key`, `model_key`, `idempotency_key` stay readable; add your own words with `extraKeys`.
+- A field name decides only when it says credential (`api_key`, `accessToken`, `password`, `session_id`, `cookie`, and run-together or short forms: `sessionid`, `PGPASSWORD`, `clientsecret`, `csrftoken`, `connect.sid`, `DB_PASS`, `privKey`). `gate_key`, `model_key`, `idempotency_key`, `user_id`, `max_tokens` stay readable; add your own words with `extraKeys`. Labels in text are judged by the same whole name (`DB_PASSWORD=` goes, `gate_key=` stays).
+- An `Authorization:` value is replaced whole up to the line end (a known scheme word such as `Bearer`, `Token` or `Digest` is kept); a `Cookie:`/`Set-Cookie:` line keeps its cookie names and attributes and loses every value.
 - Identifiers with a run of 20+ letters and digits (ULID-like) are redacted as high-entropy inside fields. Carry request, actor and tenant ids in the context (written as they are) or use dashed UUIDs.
 - Caller fields always sit under `fields`; a field called `level` or `requestId` cannot forge the line.
 - Request lines: pass the route template (`/orders/:id`); a path is cut at `?` and `#`. Never log headers or bodies.
 - Edge runtimes have no stdout: `createLogger` there needs a `sink`. `./server` and `./next` are Node only.
 - `exitOnFatal: false` keeps a process alive after an uncaught exception: only for a supervisor that restarts it.
 - Keep-alive sockets are swept during the drain, so a SIGTERM exits as soon as in-flight requests finish; set `drainMs` below your platform's kill grace period.
-- Do not copy: a `\s*["']?\s*` separator (quadratic on a long run of spaces) or `[A-Za-z]?[a-z]+` repeated (exponential) in a detector; the ReDoS test feeds every detector adversarial input.
+- Do not copy: a `\s*["']?\s*` separator (quadratic on a long run of spaces), `[A-Za-z]?[a-z]+` repeated (exponential), or a `\b` start before a class holding `-` or `.` (`\beyJ[A-Za-z0-9_-]...` restarts inside `eyJ-eyJ-...`: use a look-behind). A new detector needs seeds in the ReDoS test, which fails until it has them.
+- One record is bounded: strings are cut (after redaction, read with an 8 KB margin past `maxStringLength`), at most `maxEntries` members of an object, array, Map or Set are read, and `maxChars` (256 K) caps the record's text.
 
 ## Verify
 ```

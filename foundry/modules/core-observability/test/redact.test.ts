@@ -81,6 +81,27 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["bearer header", `Authorization: Bearer ${j("abcdefgh", "ijklmnop")}`, j("abcdefgh", "ijklmnop"), "Authorization: Bearer "],
     ["basic header", `Authorization: Basic ${j("dXNlcjpw", "YXNzd29yZA==")}`, j("dXNlcjpw", "YXNzd29yZA=="), "Basic "],
     ["key scheme", `Key ${j("Abcdefgh", "1234567")}`, j("Abcdefgh", "1234567"), "Key "],
+    ["bearer in prose", `retried with Bearer ${j("abcdefgh", "ijklmnop")} twice`, j("abcdefgh", "ijklmnop"), "Bearer "],
+    ["env dump, compound name", `DB_PASSWORD=${j("hunt", "er2db")}`, j("hunt", "er2db"), "DB_PASSWORD="],
+    ["aws secret with slashes", `AWS_SECRET_ACCESS_KEY=${j("wJalrXUtnFEMI/K7MDENG", "/bPxRfiCYEXAMPLEKEY")}`, j("wJalrXUtnFEMI/K7MDENG", "/bPxRfiCYEXAMPLEKEY"), "AWS_SECRET_ACCESS_KEY="],
+    ["lower-case compound with spaces", `aws_secret_access_key = ${j("abc/def", "+ghi")}`, j("abc/def", "+ghi"), "aws_secret_access_key = "],
+    ["camel-case json key", `{"SecretAccessKey": "${j("abc/def", "ghi")}"}`, j("abc/def", "ghi"), "\"SecretAccessKey\": \""],
+    ["jwt secret", `JWT_SECRET=${j("not-so-", "random")}`, j("not-so-", "random"), "JWT_SECRET="],
+    ["session secret", `SESSION_SECRET=${j("keyboard", " cat")}`.replace(" ", "-"), j("keyboard", "-cat"), "SESSION_SECRET="],
+    ["smtp pass", `SMTP_PASS=${j("mail", "pass1")}`, j("mail", "pass1"), "SMTP_PASS="],
+    ["concatenated env name", `PGPASSWORD=${j("pg", "pass99")}`, j("pg", "pass99"), "PGPASSWORD="],
+    ["yaml-ish db_password", `db_password: ${j("yam", "lpass7")}`, j("yam", "lpass7"), "db_password: "],
+    ["json dbPassword", `{"dbPassword":"${j("js", "onpw42")}"}`, j("js", "onpw42"), "\"dbPassword\":\""],
+    ["json userPassword", `{"userPassword": "${j("us", "erpw42")}"}`, j("us", "erpw42"), "\"userPassword\": \""],
+    ["json access_key", `{"access_key":"${j("acc", "ess12")}"}`, j("acc", "ess12"), "\"access_key\":\""],
+    ["bare pass", `pass=${j("pass", "word9")}`, j("pass", "word9"), "pass="],
+    ["bare pwd", `login pwd=${j("p4s", "sw0")}`, j("p4s", "sw0"), "pwd="],
+    ["query auth", `https://h.test/x?auth=${j("abc", "123")}&n=1`, j("abc", "123"), "?auth="],
+    ["query jwt", `https://h.test/x?a=1&jwt=${j("abcd", "efgh")}`, j("abcd", "efgh"), "&jwt="],
+    ["query sid", `https://h.test/x?sid=${j("s1d", "v4l")}`, j("s1d", "v4l"), "?sid="],
+    ["query pass", `https://h.test/x?user=a&pass=${j("p4", "ss")}`, j("p4", "ss"), "&pass="],
+    ["authorization token scheme", `Authorization: Token ${j("drf", "token")}`, j("drf", "token"), "Authorization: Token "],
+    ["bare authorization value", `Authorization: ${j("raw", "value")}`, j("raw", "value"), "Authorization: "],
   ];
   it("[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label", () => {
     for (const [name, input, secret, label] of rows) {
@@ -89,6 +110,37 @@ describe("credentials named by their label, in every form a log carries", () => 
       expect(out, name).toContain(`[redacted:${secret.length}chars]`);
       expect(out, name).toContain(label);
     }
+  });
+
+  it("[INV-core-observability-15] a Cookie or Set-Cookie line keeps its cookie names and loses every value", () => {
+    const sess = j("s3ss", "ionvalue");
+    const csrf = j("cs", "rf");
+    const out = redactText(`Cookie: session=${sess}; csrftoken=${csrf}\nSet-Cookie: sid=${sess}; Path=/; HttpOnly`);
+    expect(out).toBe(`Cookie: session=${red(sess.length)}; csrftoken=${red(csrf.length)}\nSet-Cookie: sid=${red(sess.length)}; Path=/; HttpOnly`);
+    const json = redactText(JSON.stringify({ headers: { cookie: `connect.sid=${sess}`, host: "h.test" } }));
+    expect(json).toBe(`{"headers":{"cookie":"connect.sid=${red(sess.length)}","host":"h.test"}}`);
+    expect(redactText("cookie: we use them sparingly")).toBe("cookie: we use them sparingly");
+  });
+
+  it("[INV-core-observability-15] an Authorization value goes whole: a token followed by prose, an unknown scheme, a Digest parameter list", () => {
+    const tok = j("abc123", "tokenvalue");
+    expect(redactText(`Authorization: ${tok} was rejected`)).toBe(`Authorization: ${red(tok.length + 13)}`);
+    expect(redactText(`authorization: Custom ${tok}`)).toBe(`authorization: ${red(tok.length + 7)}`);
+    expect(redactText(`Proxy-Authorization: Basic ${j("dXN", "lcg==")}`)).toBe(`Proxy-Authorization: Basic ${red(8)}`);
+    const params = `username="u", realm="r", nonce="${j("dcd98b", "7102dd2f0e8b11d0f600bfb0c093")}", response="${j("6629fae4", "9393a05397450978507c4ef1")}"`;
+    // The closing quote before a line end stays: in pretty-printed JSON that quote ends the string.
+    expect(redactText(`Authorization: Digest ${params}\nHost: h.test`)).toBe(`Authorization: Digest ${red(params.length - 1)}"\nHost: h.test`);
+    const json = JSON.stringify({ authorization: `Digest ${params}`, host: "h.test" });
+    const out = redactText(json);
+    assertNoLeak(out, [j("dcd98b", "7102dd2f0e8b11d0f600bfb0c093")]);
+    expect(out).toMatch(/^\{"authorization":"Digest \[redacted:\d+chars\]","host":"h\.test"\}$/);
+    expect(createRedactor().counted(out).redactions).toBe(0);
+  });
+
+  it("labels decide by the whole name: data names before a separator stay readable, a credential after one is still found", () => {
+    for (const s of ["gate_key=wide-crop-4", "monkey=bananas123", "max_tokens=409600 input_tokens=12345", "user_id=12345678", "passenger=Somebody", "tokenizer=bpe-v2-base"])
+      expect(redactText(s), s).toBe(s);
+    expect(redactText(`config: password=${j("hid", "den12")}`)).toBe(`config: password=${red(8)}`);
   });
 
   const shapes: [string, string][] = [

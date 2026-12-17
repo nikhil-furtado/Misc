@@ -1,0 +1,106 @@
+"use client";
+// Focus management hooks: return focus when an overlay closes, rescue focus when its element disappears, and rove
+// a single tab stop through a group of items.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { focusElement, focusHeading, isFocusable, resolveTarget, type FocusTarget } from "./focus";
+import { nextRovingIndex, type RovingOrientation } from "./roving";
+
+const useIsoLayoutEffect = typeof document === "undefined" ? useEffect : useLayoutEffect;
+
+function focusFirst(targets: readonly FocusTarget[]): void {
+  for (const t of targets) {
+    const el = resolveTarget(t);
+    if (isFocusable(el) && focusElement(el)) return;
+  }
+  focusHeading({ sync: true });
+}
+
+/**
+ * While `open` is true, remember what had focus when it opened; when it turns false, focus that element again, or the
+ * first focusable target of `fallbacks`, or the main heading. Re-renders while open (a new `fallbacks` array each time
+ * included) never replace the remembered element. Call it in the component that owns `open`.
+ */
+export function useReturnFocus(open: boolean, fallbacks: readonly FocusTarget[] = []): void {
+  const saved = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  const latest = useRef(fallbacks);
+  useIsoLayoutEffect(() => {
+    latest.current = fallbacks;
+  });
+  useIsoLayoutEffect(() => {
+    if (open && !wasOpen.current) {
+      const active = document.activeElement;
+      saved.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    } else if (!open && wasOpen.current) {
+      const target = saved.current;
+      saved.current = null;
+      focusFirst([target, ...latest.current]);
+    }
+    wasOpen.current = open;
+  }, [open]);
+}
+
+/**
+ * When the focused element is removed from `root` (the body by default) and focus falls to the body, move it to
+ * `fallback`, or to the main heading. Without this a keyboard user lands at the top of the page after a delete.
+ */
+export function useRescueFocus(fallback?: FocusTarget, root?: { readonly current: HTMLElement | null }): void {
+  const latest = useRef(fallback);
+  useIsoLayoutEffect(() => {
+    latest.current = fallback;
+  });
+  useEffect(() => {
+    const doc = document;
+    const scope = root?.current ?? doc.body;
+    let last: Element | null = doc.activeElement === doc.body ? null : doc.activeElement;
+    const onFocusIn = (e: FocusEvent): void => {
+      last = e.target instanceof Element ? e.target : null;
+    };
+    const observer = new MutationObserver(() => {
+      const active = doc.activeElement;
+      if (!last || last.isConnected || (active !== null && active !== doc.body)) return;
+      last = null;
+      focusFirst([latest.current]);
+    });
+    doc.addEventListener("focusin", onFocusIn);
+    observer.observe(scope, { childList: true, subtree: true });
+    return () => {
+      doc.removeEventListener("focusin", onFocusIn);
+      observer.disconnect();
+    };
+  }, [root]);
+}
+
+/** Props for one item of a roving group. */
+export interface RovingItemProps {
+  tabIndex: 0 | -1;
+  ref: (el: HTMLElement | null) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+  onFocus: () => void;
+}
+
+/** One tab stop for `count` items: arrows (per `orientation`), Home and End move focus; Tab leaves the group. */
+export function useRovingTabIndex(count: number, options: { orientation?: RovingOrientation; loop?: boolean; initial?: number } = {}) {
+  const [active, setActive] = useState(options.initial ?? 0);
+  const items = useRef<(HTMLElement | null)[]>([]);
+  const current = count > 0 ? Math.min(Math.max(active, 0), count - 1) : 0;
+  const { orientation, loop } = options;
+  const getItemProps = useCallback(
+    (index: number): RovingItemProps => ({
+      tabIndex: index === current ? 0 : -1,
+      ref: (el) => {
+        items.current[index] = el;
+      },
+      onFocus: () => setActive(index),
+      onKeyDown: (e) => {
+        const next = nextRovingIndex(index, e.key, count, { ...(orientation ? { orientation } : {}), ...(loop === undefined ? {} : { loop }) });
+        if (next === null) return;
+        e.preventDefault();
+        setActive(next);
+        items.current[next]?.focus();
+      },
+    }),
+    [current, count, orientation, loop],
+  );
+  return { activeIndex: current, setActiveIndex: setActive, getItemProps };
+}

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { request as httpRequest, createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runWithRequestContext } from "../../core-errors/src/server";
@@ -30,6 +31,9 @@ function memoryLogger() {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
+// Asymmetric matchers are typed `any`; holding them as unknown keeps the assertions free of unsafe assignments.
+const anyNumber: unknown = expect.any(Number);
+const anyString: unknown = expect.any(String);
 
 afterEach(() => vi.useRealTimers());
 
@@ -64,6 +68,17 @@ describe("server glue", () => {
     installProcessHandlers({ logger, proc: q.proc, exitOnFatal: false });
     q.fire("uncaughtException", new Error("x"));
     expect(q.exits).toEqual([]);
+  });
+
+  it("[INV-core-observability-11] an unhandled rejection whose reason is a revoked proxy is logged and exits 1, never throwing inside the handler", () => {
+    const { records, logger } = memoryLogger();
+    const p = fakeProcess();
+    installProcessHandlers({ logger, proc: p.proc });
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() => p.fire("unhandledRejection", proxy)).not.toThrow();
+    expect(p.exits).toEqual([1]);
+    expect(records.map((r) => [r.msg, r.err])).toEqual([["unhandled rejection", "[unreadable]"]]);
   });
 
   it("[INV-core-observability-14] SIGTERM stops accepting, waits for the server to drain, runs shutdown hooks, then exits 0", async () => {
@@ -140,15 +155,16 @@ describe("server glue", () => {
     await expect(failing(new Request("https://app.test/api/fail"), {})).rejects.toThrow("boom");
     cap.restore();
     expect(cap.records.map((r) => [r.requestId, r.fields])).toEqual([
-      ["req-00000099", { method: "GET", route: "/api/things/[id]", status: 201, ms: expect.any(Number) }],
-      [undefined, { method: "GET", route: "/api/fail", status: 500, ms: expect.any(Number) }],
+      ["req-00000099", { method: "GET", route: "/api/things/[id]", status: 201, ms: anyNumber }],
+      [undefined, { method: "GET", route: "/api/fail", status: 500, ms: anyNumber }],
     ]);
   });
 });
 
 /** Run the drain fixture in a child Node process (types stripped by Node itself), collecting its JSON log lines. */
-function startFixture(drainMs: number, holdMs: number) {
-  const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "--import", here("./fixtures/ts-register.mjs"), here("./fixtures/drain-server.ts"), String(drainMs), String(holdMs)], { stdio: ["ignore", "pipe", "pipe"] });
+function startFixture(drainMs: number, holdMs: number, hook: "ok" | "hang" = "ok") {
+  const args = ["--experimental-strip-types", "--no-warnings", "--import", here("./fixtures/ts-register.mjs"), here("./fixtures/drain-server.ts"), String(drainMs), String(holdMs), hook];
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], cwd: tmpdir() });
   const lines: LogRecord[] = [];
   const waiters: [string, (r: LogRecord) => void][] = [];
   let buf = "";
@@ -208,8 +224,22 @@ describe("drain smoke: a real process, a real socket, a real SIGTERM", () => {
       await f.waitFor("request received");
       f.child.kill("SIGTERM");
       expect(await f.exited).toBe(1);
-      expect(await inflight).toMatchObject({ error: expect.any(String) });
+      expect(await inflight).toMatchObject({ error: anyString });
       expect(f.lines.map((r) => r.msg)).toContain("drain budget exceeded, exiting");
+    } finally {
+      f.child.kill("SIGKILL");
+    }
+  });
+
+  it("[INV-core-observability-14] a shutdown hook that never settles (and holds no handle) cannot end the process with 0: it exits 1 at the drain budget", async () => {
+    const f = startFixture(400, 10, "hang");
+    try {
+      await f.waitFor("listening");
+      const t0 = performance.now();
+      f.child.kill("SIGTERM");
+      expect(await f.exited).toBe(1);
+      expect(performance.now() - t0).toBeGreaterThanOrEqual(350);
+      expect(f.lines.map((r) => r.msg)).toEqual(["listening", "shutdown started", "drain budget exceeded, exiting"]);
     } finally {
       f.child.kill("SIGKILL");
     }

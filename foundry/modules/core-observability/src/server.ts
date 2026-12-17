@@ -2,12 +2,12 @@
 // process handlers (fatal errors logged by name only; SIGTERM drains in-flight requests, then exits, with a forced
 // exit after the drain budget), and an Express/Connect request-line middleware. Structural types, no framework import.
 import { currentRequestContext } from "../../core-errors/src/server";
-import { createLogger, type Logger, type LoggerOptions, type LogRecord, type LogSink } from "./logger";
+import { createLogger, jsonLine, type Logger, type LoggerOptions, type LogRecord, type LogSink } from "./logger";
 import { logRequest } from "./http";
 
 /** One JSON line per record on the process's stdout. */
 export const stdoutSink: LogSink = (record: LogRecord): void => {
-  process.stdout.write(`${JSON.stringify(record)}\n`);
+  process.stdout.write(`${jsonLine(record)}\n`);
 };
 
 /** A logger whose lines carry requestId, actorId and tenantId of the request the code runs in. */
@@ -46,7 +46,7 @@ export interface ProcessHandlerOptions {
 
 /** Install the handlers; returns a function that removes them again. */
 export function installProcessHandlers(opts: ProcessHandlerOptions): () => void {
-  const proc: ProcessLike = opts.proc ?? (process as unknown as ProcessLike);
+  const proc: ProcessLike = opts.proc ?? process;
   const { logger } = opts;
   const exitOnFatal = opts.exitOnFatal ?? true;
   const drainMs = opts.drainMs !== undefined && Number.isFinite(opts.drainMs) && opts.drainMs >= 0 ? opts.drainMs : 10_000;
@@ -96,21 +96,22 @@ export function installProcessHandlers(opts: ProcessHandlerOptions): () => void 
     draining = true;
     const closing = stopAccepting();
     logger.info("shutdown started", { signal, drainMs });
+    // Not unref'd: a hook awaiting something that holds no handle would otherwise let the loop empty and the process
+    // exit 0 mid-shutdown. The timer is cleared as soon as the drain ends.
     const force = setTimeout(() => {
       logger.error("drain budget exceeded, exiting", { signal, drainMs });
       proc.exit(1);
     }, drainMs);
-    (force as { unref?: () => void }).unref?.();
     void finish(signal, closing).finally(() => clearTimeout(force));
   };
 
   const signalHandlers = (opts.signals ?? ["SIGTERM", "SIGINT"]).map((sig) => [sig, onSignal(sig)] as const);
-  proc.on("uncaughtException", onException as Listener);
-  proc.on("unhandledRejection", onRejection as Listener);
+  proc.on("uncaughtException", onException);
+  proc.on("unhandledRejection", onRejection);
   for (const [sig, fn] of signalHandlers) proc.on(sig, fn);
   return () => {
-    proc.removeListener("uncaughtException", onException as Listener);
-    proc.removeListener("unhandledRejection", onRejection as Listener);
+    proc.removeListener("uncaughtException", onException);
+    proc.removeListener("unhandledRejection", onRejection);
     for (const [sig, fn] of signalHandlers) proc.removeListener(sig, fn);
   };
 }

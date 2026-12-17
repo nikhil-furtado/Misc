@@ -58,6 +58,28 @@ describe("the structural walk", () => {
     expect(out).toEqual({ hostile: { boom: "[unreadable]" }, proxy: "[unreadable]", f: "[function]", sym: "[symbol]", big: "10", at: "1970-01-01T00:00:00.000Z", bad: "[invalid date]", bin: "[binary:3bytes]", n: "NaN", u: null });
   });
 
+  it("[INV-core-observability-1] a boxed String, Number or Boolean is walked as its primitive, even with its prototype changed", () => {
+    const boxed = new String(TOKEN);
+    const bare = Object.setPrototypeOf(new String(TOKEN), null) as object;
+    const out = createRedactor().counted({ v: boxed, w: bare, n: new Number(7), b: new Boolean(false), password: new String("short") });
+    expect(out.value).toEqual({ v: `[redacted:${TOKEN.length}chars]`, w: `[redacted:${TOKEN.length}chars]`, n: 7, b: false, password: "[redacted:5chars]" });
+    assertNoLeak(out.value, [TOKEN]);
+  });
+
+  it("work and output are bounded per record: getters past maxEntries never run, Sets and Maps are read lazily, total characters are capped", () => {
+    let reads = 0;
+    const many: Record<string, unknown> = {};
+    for (let i = 0; i < 50; i++) Object.defineProperty(many, `k${i}`, { enumerable: true, get: () => { reads += 1; return i; } });
+    createRedactor({ maxEntries: 5 }).deep(many);
+    expect(reads).toBe(5);
+    const big = new Set(Array.from({ length: 10 }, (_, i) => i));
+    expect(createRedactor({ maxEntries: 3 }).deep(big)).toEqual([0, 1, 2, "[7 more]"]);
+    expect(createRedactor({ maxEntries: 2 }).deep(new Map([["a", 1], ["b", 2], ["c", 3]]))).toEqual({ a: 1, b: 2, "[more]": "1 more" });
+    const out = createRedactor({ maxChars: 100 }).deep(Array.from({ length: 10 }, () => "x".repeat(40))) as string[];
+    expect(out.filter((x) => x === "[budget]").length).toBeGreaterThan(5);
+    expect(JSON.stringify(out).length).toBeLessThan(400);
+  });
+
   it("a URL object is walked through its toJSON, so a credential in its query is caught", () => {
     expect(redactDeep({ u: new URL(`https://h.test/cb?access_token=${TOKEN}`) })).toEqual({ u: `https://h.test/cb?access_token=[redacted:${TOKEN.length}chars]` });
   });

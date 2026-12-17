@@ -1,47 +1,128 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearSecrets, createRedactor, redactText, rememberSecret } from "../src/index";
+import { captureLogs, clearSecrets, createLogger, createRedactor, DEFAULT_DETECTORS, redactText, rememberSecret } from "../src/index";
+import { PERSONAL_DETECTORS } from "../src/detectors";
 
-// Adversarial input for every detector: each shape's prefix followed by a long run that almost matches. A pattern with
-// competing quantifiers (`\s*["']?\s*`, `[A-Za-z]?[a-z]+` repeated) turns these into seconds or hours; the table must
-// stay linear. Budgets are generous for a shared machine: a linear pass over these sizes takes a few milliseconds.
+// Adversarial input for every detector. A pattern with competing quantifiers, or one whose start can recur inside the
+// run it consumes (`\beyJ` with `-` in its class), is quadratic or worse on these inputs; the table must stay linear.
+// Sizes ascend and the loop stops at the first one over budget, so a regression fails at a small size in milliseconds
+// instead of hanging the suite at the largest. A linear pass over the largest size takes a few milliseconds.
+const SIZES = [8_000, 32_000, 128_000] as const;
+const BUDGET_MS = 300;
 const N = 80_000;
-const BUDGET_MS = 400;
 
-const inputs: [string, string][] = [
-  ["a label followed by a long run of spaces and no separator", `token${" ".repeat(N)}x`],
-  ["many labels each followed by spaces", `${"password    ".repeat(N / 12)}`],
-  ["a label, a quote and spaces", `"api_key"${" ".repeat(N)}`],
-  ["a long hex run ending in a word character", `${"a".repeat(N)}g`],
-  ["a long alphanumeric run without digits", "a".repeat(N)],
-  ["a scheme word and prose-like hyphenated words ending in a digit", `Key ${"ab-".repeat(N / 3)}1`],
-  ["Basic and slash-separated words", `Basic ${"Ab/".repeat(N / 3)}9`],
-  ["URL authorities without an @", "//user:pass".repeat(N / 11)],
-  ["query separators without values", "?token=&".repeat(N / 8)],
-  ["a private key header with no end", `-----BEGIN ${"A ".repeat(20)}PRIVATE KEY-----${"A".repeat(N)}`],
-  ["JWT-like dotted runs", `eyJ${"a".repeat(N / 2)}.${"b".repeat(N / 2)}`],
-  ["bot-token-like digits", `${"1".repeat(N)}:`],
-  ["email-like runs", `${"a.".repeat(N / 2)}@`],
-  ["home paths", "/home/".repeat(N / 6)],
-  ["prefixed tokens without digits", "sk-".repeat(N / 3)],
-];
+/** A start of a match for each detector, by name: every detector in the tables must have one. */
+const SEEDS: Readonly<Record<string, readonly string[]>> = {
+  "private-key-block": [["-----BEGIN ", "PRIVATE ", "KEY-----"].join(""), "-----BEGIN "], // built from pieces: no key block is committed
+  "url-userinfo": ["//u:", "//"],
+  bearer: ["Bearer ", "Bearer"],
+  "basic-or-key-scheme": ["Basic ", "Key "],
+  "url-query-credential": ["?token=", "&a", "?"],
+  "authorization-header": ["Authorization: Token ", "Authorization:", "authorization=\"Digest ", "Authorization: Digest a=\""],
+  "cookie-header": ["Cookie: a=", "Set-Cookie:"],
+  "labelled-credential": ["password=", "DB_PASSWORD: ", "x_key", "\"dbPassword\":\""],
+  "provider-sk": ["sk-"],
+  "provider-google": ["AIza"],
+  "provider-access-key-id": ["AKIA"],
+  "provider-repo-token": ["ghp_", "github_pat_"],
+  "provider-chat-token": ["xoxb-"],
+  "provider-webhook-secret": ["whsec_"],
+  "bot-token": ["123456:", "1234567"],
+  jwt: ["eyJ", "eyJabcdef."],
+  "prefixed-token": ["sk_", "key-"],
+  "hex-blob": ["ab", "0"],
+  "high-entropy": ["a1", "Z"],
+  email: ["a.", "a@b"],
+  ipv4: ["1.", "255.255.255."],
+  "home-path": ["/home/", "C:\\Users\\"],
+};
+
+/** Characters from each class a detector uses, separators included: these are what let a start recur inside a run. */
+const FILLERS = ["", "-", ".", "_", " ", ":", "=", "/", "a", "1", "\"", "\t", "@", ";", "\\"] as const;
+
+/** Three shapes per seed and filler: the pair repeated, the seed then a long run of the filler, and seed + token + filler repeated. */
+function hostile(seed: string, filler: string, size: number): string[] {
+  const rep = (unit: string): string => unit.repeat(Math.max(1, Math.ceil(size / Math.max(1, unit.length)))).slice(0, size);
+  return [rep(seed + filler), seed + rep(filler === "" ? "a" : filler), rep(`${seed}a1${filler}`)];
+}
+
+function timed(fn: () => unknown): number {
+  const t0 = performance.now();
+  fn();
+  return performance.now() - t0;
+}
 
 afterEach(() => clearSecrets());
 
 describe("the ReDoS guard", () => {
-  it("[INV-core-observability-7] every detector runs in linear time on adversarial input", () => {
+  it("[INV-core-observability-7] every detector has hostile seeds, and each runs in linear time on them at ascending sizes", () => {
+    const table = [...DEFAULT_DETECTORS, ...PERSONAL_DETECTORS];
+    for (const d of table) expect(SEEDS[d.name], `no hostile seed for detector ${d.name}`).toBeDefined();
+    for (const d of table) {
+      for (const seed of SEEDS[d.name] ?? []) {
+        for (const filler of FILLERS) {
+          for (const size of SIZES) {
+            for (const input of hostile(seed, filler, size)) {
+              const ms = timed(() => { d.pattern.lastIndex = 0; input.replace(d.pattern, ""); });
+              expect(ms, `${d.name} on ${JSON.stringify(seed + filler)} x ${size}: ${ms.toFixed(0)} ms`).toBeLessThan(BUDGET_MS);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("[INV-core-observability-7] runs of 'eyJ-' (a token start that recurs inside its own run) stay linear, alone and through a logged field", () => {
+    const r = createRedactor({ personal: true, maxStringLength: 1_100_000 });
+    for (const size of [16_000, 64_000, 256_000, 1_000_000]) {
+      const input = "eyJ-".repeat(size / 4);
+      const ms = timed(() => r.text(input));
+      expect(ms, `eyJ- x ${size}: ${ms.toFixed(0)} ms`).toBeLessThan(BUDGET_MS * 2);
+    }
+    const cap = captureLogs();
+    try {
+      const log = createLogger({ service: "svc" });
+      const ms = timed(() => log.info("m", { body: "eyJ-".repeat(250_000) }));
+      expect(ms).toBeLessThan(BUDGET_MS * 2);
+      expect(cap.records).toHaveLength(1);
+    } finally {
+      cap.restore();
+    }
+    const jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxIn0", "c2lnbmF0dXJlLXBhcnQ"].join(".");
+    expect(redactText(`x ${jwt} y`)).toBe(`x [redacted:${jwt.length}chars] y`);
+  });
+
+  it("[INV-core-observability-7] the whole redactor stays linear on the classic adversarial lines", () => {
+    const inputs: [string, string][] = [
+      ["a label followed by a long run of spaces and no separator", `token${" ".repeat(N)}x`],
+      ["many labels each followed by spaces", `${"password    ".repeat(N / 12)}`],
+      ["a label, a quote and spaces", `"api_key"${" ".repeat(N)}`],
+      ["a compound name longer than the label window", `${"a_".repeat(N / 2)}password`],
+      ["a long hex run ending in a word character", `${"a".repeat(N)}g`],
+      ["a scheme word and prose-like hyphenated words ending in a digit", `Key ${"ab-".repeat(N / 3)}1`],
+      ["Basic and slash-separated words", `Basic ${"Ab/".repeat(N / 3)}9`],
+      ["URL authorities without an @", "//user:pass".repeat(N / 11)],
+      ["query separators without values", "?token=&".repeat(N / 8)],
+      ["an unterminated digest header", `Authorization: Digest ${"\"a\", ".repeat(N / 6)}`],
+      ["cookie pairs", `Cookie: ${"a=b; ".repeat(N / 5)}`],
+      ["JWT-like dotted runs", `eyJ${"a".repeat(N / 2)}.${"b".repeat(N / 2)}`],
+      ["email-like runs", `${"a.".repeat(N / 2)}@`],
+    ];
     const r = createRedactor({ personal: true, maxStringLength: N * 4 });
     for (const [name, input] of inputs) {
-      const t0 = performance.now();
-      r.text(input);
-      const ms = performance.now() - t0;
-      expect(ms, `${name}: took ${ms.toFixed(0)} ms`).toBeLessThan(BUDGET_MS);
+      const ms = timed(() => r.text(input));
+      expect(ms, `${name}: took ${ms.toFixed(0)} ms`).toBeLessThan(BUDGET_MS * 2);
     }
   });
 
   it("[INV-core-observability-7] a full registry of learned secrets over a long line stays within budget", () => {
     for (let i = 0; i < 256; i++) rememberSecret(`learned-value-${i}-${"q".repeat(i % 40)}`);
-    const t0 = performance.now();
-    redactText("learned-value-".repeat(N / 14));
-    expect(performance.now() - t0).toBeLessThan(BUDGET_MS * 2);
+    const ms = timed(() => redactText("learned-value-".repeat(N / 14)));
+    expect(ms).toBeLessThan(BUDGET_MS * 3);
+  });
+
+  it("a 32 MB string costs no more than its cut: it is cut (with a margin) before it is redacted", () => {
+    const r = createRedactor();
+    const ms = timed(() => r.deep({ s: "word ".repeat(6_500_000) }));
+    expect(ms).toBeLessThan(BUDGET_MS);
   });
 });

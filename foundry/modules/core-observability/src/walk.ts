@@ -18,19 +18,54 @@ export interface WalkOptions extends TextOptions {
   readonly maxEntries: number;
   readonly maxStringLength: number;
   readonly maxNodes: number;
+  /** Total characters of strings and keys one walk writes; past it, strings become "[budget]". */
+  readonly maxChars: number;
 }
 
-interface State { readonly o: WalkOptions; readonly count: { n: number }; readonly path: object[]; nodes: number }
+interface State { readonly o: WalkOptions; readonly count: { n: number }; readonly path: object[]; nodes: number; chars: number }
+
+/**
+ * Characters read past the cut before redacting: longer than any remembered secret (SECRET_MAX_LENGTH) and the
+ * bounded shapes, so a secret that starts before the cut is still recognised whole, while a 30 MB string costs no
+ * more than a short one.
+ */
+export const CUT_MARGIN = 8192;
 
 /** Redact first, cut second: a cut before redaction could leave half a secret that no shape recognises. */
 export function redactString(s: string, st: State): string {
-  const out = redactStringInto(s, st.o, st.count);
-  if (out.length <= st.o.maxStringLength) return out;
+  const head = s.length > st.o.maxStringLength + CUT_MARGIN ? s.slice(0, st.o.maxStringLength + CUT_MARGIN) : s;
+  const out = redactStringInto(head, st.o, st.count);
+  if (out.length <= st.o.maxStringLength && head.length === s.length) return out;
   let cut = out.slice(0, st.o.maxStringLength);
   const open = cut.lastIndexOf("[redacted:");
   if (open >= 0 && cut.indexOf("]", open) < 0) cut = cut.slice(0, open);
   if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-  return `${cut}...[truncated:${out.length}chars]`;
+  return `${cut}...[truncated:${head.length === s.length ? out.length : s.length}chars]`;
+}
+
+/** A string inside a walk: within the record's total character budget. */
+function budgetedString(s: string, st: State): string {
+  if (st.chars >= st.o.maxChars) return "[budget]";
+  const out = redactString(s, st);
+  st.chars += out.length;
+  return out;
+}
+
+/** The primitive inside a String, Number, Boolean or BigInt object (read from its internal slot), or NOT_BOXED. */
+const NOT_BOXED = Symbol("not-boxed");
+function unbox(value: object): unknown {
+  if (value instanceof String) return String.prototype.valueOf.call(value);
+  if (value instanceof Number) return Number.prototype.valueOf.call(value);
+  if (value instanceof Boolean) return Boolean.prototype.valueOf.call(value);
+  if (value instanceof BigInt) return BigInt.prototype.valueOf.call(value);
+  // A wrapper whose prototype was changed is still a wrapper: its tag comes from the internal slot.
+  switch (Object.prototype.toString.call(value)) {
+    case "[object String]": return String.prototype.valueOf.call(value);
+    case "[object Number]": return Number.prototype.valueOf.call(value);
+    case "[object Boolean]": return Boolean.prototype.valueOf.call(value);
+    case "[object BigInt]": return BigInt.prototype.valueOf.call(value);
+    default: return NOT_BOXED;
+  }
 }
 
 const SUMMARY_KEYS = ["code", "status", "statusCode", "reason", "reference", "ref"] as const;
@@ -72,12 +107,12 @@ function walk(value: unknown, st: State, forced: boolean, depth: number): JsonVa
   if (typeof value === "string") {
     if (PLACEHOLDER_EXACT.test(value)) return value;
     if (forced) { st.count.n += 1; return placeholder(value.length); }
-    return redactString(value, st);
+    return budgetedString(value, st);
   }
   if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
     const text = typeof value === "number" && !Number.isFinite(value) ? String(value) : value;
     if (forced) { st.count.n += 1; return placeholder(String(value).length); }
-    return typeof text === "bigint" ? redactString(text.toString(), st) : text;
+    return typeof text === "bigint" ? budgetedString(text.toString(), st) : text;
   }
   if (value === UNREADABLE) return "[unreadable]";
   if (typeof value === "function" || typeof value === "symbol") return `[${typeof value}]`;
@@ -88,23 +123,44 @@ function walk(value: unknown, st: State, forced: boolean, depth: number): JsonVa
   try {
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? "[invalid date]" : value.toISOString();
     if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return `[binary:${value.byteLength}bytes]`;
+    const primitive = unbox(value);
+    if (primitive !== NOT_BOXED) return walk(primitive, st, forced, depth + 1); // new String(secret) is a string
     if (value instanceof Error) return walk(flattenError(value, st), st, forced, depth + 1);
     const toJSON: unknown = (value as { toJSON?: unknown }).toJSON;
     if (typeof toJSON === "function") return walk(toJSON.call(value), st, forced, depth + 1); // URL, Decimal, ...
-    if (Array.isArray(value) || value instanceof Set) {
-      const items = Array.isArray(value) ? value : [...value];
-      const out = items.slice(0, st.o.maxEntries).map((v: unknown) => walk(v, st, forced, depth + 1));
-      if (items.length > st.o.maxEntries) out.push(`[${items.length - st.o.maxEntries} more]`);
+    if (Array.isArray(value)) {
+      const out = value.slice(0, st.o.maxEntries).map((v: unknown) => walk(v, st, forced, depth + 1));
+      if (value.length > st.o.maxEntries) out.push(`[${value.length - st.o.maxEntries} more]`);
       return out;
     }
-    const entries: [unknown, unknown][] = value instanceof Map ? [...value.entries()] : Object.keys(value).map((k) => [k, readProp(value, k)]);
+    if (value instanceof Set) {
+      const out: JsonValue[] = [];
+      for (const v of value as Set<unknown>) { // lazily: never more than maxEntries members are touched
+        if (out.length >= st.o.maxEntries) { out.push(`[${value.size - st.o.maxEntries} more]`); break; }
+        out.push(walk(v, st, forced, depth + 1));
+      }
+      return out;
+    }
     const out: { [key: string]: JsonValue } = {};
-    let i = 0;
-    for (const [k, v] of entries) {
-      if (i++ >= st.o.maxEntries) { out["[more]"] = `${entries.length - st.o.maxEntries} more`; break; }
+    const put = (k: unknown, v: unknown): void => {
       const rawKey = typeof k === "string" ? k : typeof k === "number" || typeof k === "boolean" ? String(k) : `[${typeof k}]`;
-      const key = redactString(rawKey, st);
+      const key = budgetedString(rawKey, st);
       out[key] = walk(v, st, forced || st.o.isSensitiveKey(rawKey), depth + 1);
+    };
+    if (value instanceof Map) {
+      let i = 0;
+      for (const [k, v] of value as Map<unknown, unknown>) {
+        if (i++ >= st.o.maxEntries) { out["[more]"] = `${value.size - st.o.maxEntries} more`; break; }
+        put(k, v);
+      }
+      return out;
+    }
+    const keys = Object.keys(value);
+    // Each value is read only when its key is reached, so a getter past maxEntries is never run.
+    for (let i = 0; i < keys.length; i++) {
+      if (i >= st.o.maxEntries) { out["[more]"] = `${keys.length - st.o.maxEntries} more`; break; }
+      const k = keys[i] as string;
+      put(k, readProp(value, k));
     }
     return out;
   } catch {
@@ -116,13 +172,13 @@ function walk(value: unknown, st: State, forced: boolean, depth: number): JsonVa
 
 /** Walk any value into a redacted, JSON-safe copy. */
 export function walkRedact(value: unknown, o: WalkOptions): { value: JsonValue; redactions: number } {
-  const st: State = { o, count: { n: 0 }, path: [], nodes: 0 };
+  const st: State = { o, count: { n: 0 }, path: [], nodes: 0, chars: 0 };
   const out = walk(value, st, false, 0);
   return { value: out, redactions: st.count.n };
 }
 
 /** The text pass alone, with the same cut rule. */
 export function redactTextCounted(s: string, o: WalkOptions): { value: string; redactions: number } {
-  const st: State = { o, count: { n: 0 }, path: [], nodes: 0 };
+  const st: State = { o, count: { n: 0 }, path: [], nodes: 0, chars: 0 };
   return { value: redactString(s, st), redactions: st.count.n };
 }

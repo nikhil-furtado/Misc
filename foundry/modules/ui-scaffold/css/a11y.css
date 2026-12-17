@@ -1,0 +1,53 @@
+/* ui-scaffold accessibility layer. Reads only token variables; import after the token stylesheets. */
+
+/* One visible focus ring for keyboard users, in the ring role, never removed without a replacement. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The skip link: off screen until focused, then a solid chip above everything. */
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: var(--space-2xs, 0.5rem);
+  inset-inline-start: var(--space-2xs, 0.5rem);
+  z-index: var(--z-toast, 60);
+  padding: var(--space-2xs, 0.5rem) var(--space-xs, 0.75rem);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  border: 1px solid var(--line-ink);
+  border-radius: var(--radius-control, 4px);
+}
+
+/* Target floor: 24 by 24 CSS pixels for anything a pointer must hit. */
+.target-floor {
+  min-inline-size: var(--target-min, 24px);
+  min-block-size: var(--target-min, 24px);
+}
+
+/* A focused scroll region shows where the keyboard is. */
+[data-slot="scroll-region"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Windows high contrast: system colours, so the ring and the skip link survive forced colours. */
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+  [data-slot="scroll-region"]:focus-visible {
+    outline-color: Highlight;
+  }
+  .skip-link:focus {
+    border-color: CanvasText;
+  }
+}
+
+/* Reduced motion: the skip link and focus moves never animate or smooth-scroll. */
+@media (prefers-reduced-motion: reduce) {
+  .skip-link,
+  [data-slot="scroll-region"] {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

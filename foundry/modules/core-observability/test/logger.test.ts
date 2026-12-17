@@ -30,7 +30,8 @@ describe("the structured logger", () => {
     log.warn("map", { m: new Map([["apiKey", "abcdefgh"]]), s: new Set([SK]) });
     log.error(`failed: ${LEARNED}`, new Error("outer", { cause }), { requestBody: { password: "hunter2-pw" } });
     log.child({ scope: "jobs", token: SK }).debug("child");
-    expect(records).toHaveLength(4);
+    log.info("boxed", { v: new String(LEARNED), w: [new String(SK)] }); // never one character per key
+    expect(records).toHaveLength(5);
     assertNoLeak(records, [SK, LEARNED, "abcdefgh", "hunter2-pw"]);
     expect(records.every((r) => (r.redactions ?? 0) > 0)).toBe(true);
   });
@@ -118,6 +119,63 @@ describe("the structured logger", () => {
     const records: LogRecord[] = [];
     createLogger({ service: "s", sink: (r) => void records.push(r), context: boom }).info("still logged");
     expect(records[0]?.msg).toBe("still logged");
+  });
+
+  it("[INV-core-observability-11] logging never throws into the caller: revoked proxies, throwing traps and getters as err, fields or bindings", () => {
+    const revoked = (): object => { const p = Proxy.revocable({}, {}); p.revoke(); return p.proxy; };
+    const trapProto = new Proxy({}, { getPrototypeOf: () => { throw new Error("trap"); } });
+    const trapKeys = new Proxy({}, { ownKeys: () => { throw new Error("trap"); } });
+    const getter = Object.defineProperty({ fine: 1 }, "boom", { enumerable: true, get() { throw new Error("getter"); } });
+    const { records, log } = memory("debug");
+    const child = log.child({ scope: "c", a: 1 });
+    const calls: [string, () => void][] = [
+      ["error with a revoked proxy", () => log.error("e1", revoked())],
+      ["error with a throwing getPrototypeOf trap", () => log.error("e2", trapProto)],
+      ["info with revoked fields", () => log.info("i1", revoked() as Record<string, unknown>)],
+      ["child info with revoked fields", () => child.info("c1", revoked() as Record<string, unknown>)],
+      ["child info with a throwing getter", () => child.info("c2", getter)],
+      ["child info with throwing ownKeys", () => child.info("c3", trapKeys)],
+      ["child error with a throwing getter", () => child.error("c4", getter)],
+      ["child of a revoked proxy", () => log.child(revoked() as { scope?: string }).info("c5")],
+      ["child of a throwing getter", () => log.child(Object.defineProperty({}, "scope", { enumerable: true, get() { throw new Error("no"); } })).info("c6")],
+      ["a symbol message", () => log.info(Symbol("s") as unknown as string)],
+    ];
+    for (const [name, call] of calls) expect(call, name).not.toThrow();
+    const by = (msg: string): LogRecord | undefined => records.find((r) => r.msg === msg);
+    expect(by("e1")?.err).toBe("[unreadable]");
+    expect(by("e2")?.err).toBe("[unreadable]");
+    expect(by("i1")?.fields).toBe("[unreadable]");
+    expect(by("c1")).toMatchObject({ scope: "c", fields: "[unreadable]" });
+    expect(by("c2")?.fields).toEqual({ a: 1, fine: 1, boom: "[unreadable]" });
+    expect(by("c3")?.fields).toBe("[unreadable]");
+    expect(by("c4")).toMatchObject({ scope: "c", fields: { a: 1, fine: 1, boom: "[unreadable]" } });
+    expect(by("c5")).not.toHaveProperty("scope");
+    expect(by("c6")).not.toHaveProperty("scope");
+    expect(records).toHaveLength(calls.length);
+  });
+
+  it("an unknown level from a cast falls back to info, and a walk that cannot read the payload writes only the failure", () => {
+    const records: LogRecord[] = [];
+    const log = createLogger({ service: "s", sink: (r) => void records.push(r), level: "silent" as unknown as "info" });
+    log.debug("hidden");
+    log.info("shown");
+    expect(records.map((r) => r.msg)).toEqual(["shown"]);
+    expect(log.isLevelEnabled("trace" as unknown as "info")).toBe(false);
+    const throwing = createRedactor({ detectors: [{ name: "app", pattern: /a/g, accept: () => { throw new Error("app bug"); } }] });
+    const out: LogRecord[] = [];
+    createLogger({ service: "s", sink: (r) => void out.push(r), redact: throwing, now: NOW }).info("a line");
+    expect(out).toEqual([{ ts: "2026-01-02T03:04:05.000Z", level: "info", service: "s", msg: "[unloggable]", redactions: 1, redactionFailed: true }]);
+  });
+
+  it("a JSON line escapes DEL, C1 controls and U+2028/U+2029, and still parses to the same record", () => {
+    const cap = captureLogs();
+    createLogger({ service: "s" }).info("a\u007fb\u009bc\u2028d\u2029e\u001bf");
+    cap.restore();
+    const line = cap.lines()[0] ?? "";
+    const raw = [...line].filter((c) => { const n = c.charCodeAt(0); return n === 0x1b || (n >= 0x7f && n <= 0x9f) || n === 0x2028 || n === 0x2029; });
+    expect(raw).toEqual([]);
+    expect(line).toContain("\\u009b");
+    expect((JSON.parse(line) as LogRecord).msg).toBe("a\u007fb\u009bc\u2028d\u2029e\u001bf");
   });
 
   it("[INV-core-observability-12] a redactor that throws never lets the raw value through: the line says only that it was unloggable", () => {

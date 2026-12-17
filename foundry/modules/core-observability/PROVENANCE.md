@@ -61,6 +61,13 @@ Candidate verification items: "tsc --noEmit" -> the tsc command in AGENT.md Veri
 | none | new | [INV-core-observability-8] a long string is redacted before it is cut, so a secret straddling the cut never leaves a recognisable half |
 | none | new | [INV-core-observability-9] caller fields can never overwrite ts, level, service, msg or the request id: they live under fields |
 | none | new | [INV-core-observability-13] a request line carries method, route, status and duration, never a query string or fragment |
+| none | new (fix round 1) | [INV-core-observability-7] every detector has hostile seeds, and each runs in linear time on them at ascending sizes |
+| none | new (fix round 1) | [INV-core-observability-7] runs of 'eyJ-' (a token start that recurs inside its own run) stay linear, alone and through a logged field |
+| none | new (fix round 1) | [INV-core-observability-11] logging never throws into the caller: revoked proxies, throwing traps and getters as err, fields or bindings |
+| none | new (fix round 1) | [INV-core-observability-15] a Cookie or Set-Cookie line keeps its cookie names and loses every value |
+| none | new (fix round 1) | [INV-core-observability-15] an Authorization value goes whole: a token followed by prose, an unknown scheme, a Digest parameter list |
+| none | new (fix round 1) | [INV-core-observability-1] a boxed String, Number or Boolean is walked as its primitive, even with its prototype changed |
+| none | new (fix round 1) | [INV-core-observability-14] a shutdown hook that never settles (and holds no handle) cannot end the process with 0: it exits 1 at the drain budget |
 
 ## Deviations
 
@@ -73,3 +80,6 @@ Candidate verification items: "tsc --noEmit" -> the tsc command in AGENT.md Veri
 - The upstream harness Basic/Key prose regex is exponential and picasso's labelled separator is quadratic; both were rewritten (INV-7) and AGENT.md says not to copy them.
 - The problem ring is a sink (`teeSink`) rather than a wrapper around the console, because module code writes no console output.
 - `./next` imports nothing from `next/*`: it wraps a route handler of any argument list, so it runs on any Fetch-style handler and needs no pin.
+- Fix round 1: picasso's `\beyJ` JWT pattern (crypto/redaction.ts) is quadratic on `eyJ-eyJ-...` because `-` is in its class; it starts behind a look-behind here. Its substring field-name rule (observability/redaction.ts) is kept for the unambiguous stems only (`password`, `secret`, `credential`, `cookie`, `sessionid`, ...; `token` at a word's end), so `*_key`, `*_id` and `max_tokens` fields stay readable.
+- Fix round 1: text labels are matched as a bounded name ending in a credential word and decided by the field-name rule on the whole name, where the sources anchored on a word boundary before a fixed label (which missed `DB_PASSWORD=` and `"dbPassword":`). An `Authorization:` value is redacted whole up to its line or JSON string end, keeping only a known scheme word.
+- Fix round 1: `rememberSecretsFromEnv` takes `*_KEY`, `*_AUTH`, `*_SALT` and `*_PEPPER` names as well as `*_PASS`, `*_PWD` and `*_PAT`: an env variable named like that is treated as secret even when it is public (a site key), which over-redacts that value and never leaks it.

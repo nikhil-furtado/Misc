@@ -1,0 +1,271 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "ui-scaffold",
+  "title": "UI scaffold: token-aware cn(), link seam, accessibility kit and the UI conventions contract",
+  "summary": "React 19 base for ui modules: cn() that keeps token classes, a link seam with no next imports, live regions, focus helpers and UI rules.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "ui",
+  "track": "ts-next",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "design-tokens-contract@1"
+  ],
+  "provides": [
+    "ui.scaffold"
+  ],
+  "npm": {
+    "tailwind-merge": "pin",
+    "clsx": "pin",
+    "class-variance-authority": "pin",
+    "@radix-ui/react-slot": "pin"
+  },
+  "npm_dev": {
+    "vitest": "pin",
+    "@testing-library/react": "pin",
+    "@testing-library/dom": "pin",
+    "jsdom": "pin",
+    "vitest-axe": "pin",
+    "@types/node": "pin"
+  },
+  "exports": {
+    ".": "src/index.ts",
+    "./next": "src/next.tsx"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-ui-scaffold-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "cn() registers every contract type step as a text size and every role and alias as a colour, so a size and a colour on one element both survive and two sizes keep the last.",
+      "test": "test/cn.test.ts::[INV-ui-scaffold-1] every custom text size survives every colour token in either order, and text-sm then a step keeps the last",
+      "probe": {
+        "file": "src/cn.ts",
+        "find": "text: textSizes,",
+        "replace": "text: [],"
+      }
+    },
+    {
+      "id": "INV-ui-scaffold-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A custom size such as text-dense survives a merge with text-sm while ordinary utilities (p-2 p-4) still dedupe to the last.",
+      "test": "test/cn.test.ts::[INV-ui-scaffold-2] cn() keeps a custom text-dense class when merged with text-sm and still dedupes p-2 p-4"
+    },
+    {
+      "id": "INV-ui-scaffold-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The merge registry is generated from the token contract (type steps, roles, aliases, spacing, radius, shadow, font), never typed by hand, so a new token registers itself.",
+      "test": "test/cn.test.ts::[INV-ui-scaffold-3] the merge registry is generated from the token contract: every type step, role and alias the bridge declares"
+    },
+    {
+      "id": "INV-ui-scaffold-4",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "A badge that composes a type step and a tone renders at the step's size in computed style; plain tailwind-merge drops the size and the badge falls back to the inherited size.",
+      "test": "test/badge-regression.test.tsx::[INV-ui-scaffold-4] a badge composing a type step and a tone renders at the step's size in computed style"
+    },
+    {
+      "id": "INV-ui-scaffold-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "AppLink renders a plain anchor with no provider and the supplied link component inside LinkProvider, with prefetch stripped from the plain anchor.",
+      "test": "test/link.test.tsx::[INV-ui-scaffold-5] AppLink renders a plain anchor with no provider and the supplied component with one"
+    },
+    {
+      "id": "INV-ui-scaffold-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No file of the package imports next/* or server-only except the ./next glue entry, so the UI runs in any React app.",
+      "test": "test/boundary.test.ts::[INV-ui-scaffold-6] no file but the ./next glue entry imports next/* or server-only"
+    },
+    {
+      "id": "INV-ui-scaffold-7",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "announce() clears the live region before setting the message after a short delay, so the same message twice is read twice.",
+      "test": "test/live.test.tsx::[INV-ui-scaffold-7] announce clears the region then sets the message, so a repeated message is read again",
+      "probe": {
+        "file": "src/live.tsx",
+        "find": "region.textContent = \"\";",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-ui-scaffold-8",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "useReturnFocus returns focus to the element focused before opening, survives re-renders while open and falls back through the list (then the page heading) when that element is gone.",
+      "test": "test/focus.test.tsx::[INV-ui-scaffold-8] useReturnFocus returns focus to the trigger, survives re-renders and uses the fallback list"
+    },
+    {
+      "id": "INV-ui-scaffold-9",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "useRescueFocus moves focus to the fallback (or the page heading) when the focused element is removed and focus fell to the body.",
+      "test": "test/focus.test.tsx::[INV-ui-scaffold-9] useRescueFocus moves focus to the fallback when the focused element is removed"
+    },
+    {
+      "id": "INV-ui-scaffold-10",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "SkipLink moves focus to the main landmark, making it focusable when it is not.",
+      "test": "test/landmarks.test.tsx::[INV-ui-scaffold-10] SkipLink moves focus to main"
+    },
+    {
+      "id": "INV-ui-scaffold-11",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every specimen state renders in every theme and mode with no serious or critical axe violation (colour contrast is gated by the token pairs table).",
+      "test": "test/specimens.test.tsx::[INV-ui-scaffold-11] every specimen state renders in every theme and mode with no serious or critical axe violation"
+    },
+    {
+      "id": "INV-ui-scaffold-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The rule pack fails a raw hex, a colour function, a palette class or an emoji outside the token files.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-12] no-raw-colour and no-emoji catch hex, colour functions, palette classes and emoji outside token files",
+      "probe": {
+        "file": "rule-packs/ui.rules.mjs",
+        "find": "HEX.exec(l) ?? ",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-ui-scaffold-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Pages import primitives from the barrel only; files inside the primitives directory may import each other.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-13] barrel-imports: pages import primitives from the barrel only; the primitives directory may import itself"
+    },
+    {
+      "id": "INV-ui-scaffold-14",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Requirement ids and banned vocabulary fail in user-facing strings and JSX text, never in comments or identifiers.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-14] requirement ids and banned words fail in strings and JSX text, never in comments or identifiers"
+    },
+    {
+      "id": "INV-ui-scaffold-15",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "A status component given only a tone fails; it needs a label, an icon or children, so status is never colour alone.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-15] status-needs-label: a status component with only a tone fails; a label, an icon or children pass"
+    },
+    {
+      "id": "INV-ui-scaffold-16",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "A spinner outside the listed paths fails; skeletons are for known layouts.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-16] no-spinner: a spinner outside the listed paths fails; skeletons and listed paths pass"
+    },
+    {
+      "id": "INV-ui-scaffold-17",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An escape hatch names a real rule, gives a reason of at least eight characters and must suppress something, or it is itself a violation.",
+      "test": "test/rules.test.ts::[INV-ui-scaffold-17] an escape hatch needs a reason of eight characters, names a real rule and must suppress something"
+    },
+    {
+      "id": "INV-ui-scaffold-18",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The rule pack run as a command exits 0 on a clean app tree and 1 on a tree holding a raw hex and an emoji.",
+      "test": "test/rules-smoke.test.ts::[INV-ui-scaffold-18] exits 0 on a clean app tree and 1 on a tree with a raw hex and an emoji"
+    },
+    {
+      "id": "INV-ui-scaffold-19",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The barrel imports and renders on a server; client files carry use client and server-callable files (cn, text, live, regions) do not.",
+      "test": "test/boundary.test.ts::[INV-ui-scaffold-19] the barrel imports and renders on a server; client files carry use client and server-callable files do not"
+    },
+    {
+      "id": "INV-ui-scaffold-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "createCn refuses a name that is both a text size and a colour, and a name that is not a class suffix, instead of merging wrongly.",
+      "test": "test/cn.test.ts::[INV-ui-scaffold-20] createCn refuses a name that is both a size and a colour, and a name that is not a class suffix"
+    },
+    {
+      "id": "INV-ui-scaffold-21",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every rule line of the UI contract names an Enforced by path that exists, or the word manual.",
+      "test": "test/contract-doc.test.mjs::[INV-ui-scaffold-21] every rule line of the UI contract is enforced by an existing path or marked manual"
+    },
+    {
+      "id": "INV-ui-scaffold-22",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Mount LiveRegion once near the root; announce() creates a missing region on first use but a region mounted per page doubles every message.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-ui-scaffold-23",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "A Tailwind or tailwind-merge upgrade can rename class groups: both stay pinned and the cn tests run on every upgrade.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-ui-scaffold-24",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Voices conflict with font size, family, weight, leading, tracking and case in one direction only: a later voice clears them, a later size after a voice is kept beside it.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-ui-scaffold-25",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Class recipes made with cva live in files without use client, so server components can style links with them.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "ui.scaffold"
+    ],
+    "keywords": [
+      "cn",
+      "tailwind-merge",
+      "class names",
+      "link provider",
+      "live region",
+      "focus management",
+      "skip link",
+      "roving tabindex",
+      "accessibility",
+      "ui conventions",
+      "cva",
+      "slot"
+    ],
+    "when_to_use": "Any React UI module or app that composes token classes, links without importing a framework, announces changes to screen readers, manages focus and wants its UI rules enforced by tests.",
+    "not_for": [
+      "the design tokens themselves (design-tokens-contract)",
+      "finished components such as buttons and dialogs (later ui modules build on this)",
+      "colour contrast checks (the token gate and a real-browser pass)"
+    ],
+    "suggests": [
+      "design-tokens-contract"
+    ]
+  }
+}

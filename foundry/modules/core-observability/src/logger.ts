@@ -67,14 +67,23 @@ export function captureLogs(): { readonly records: LogRecord[]; lines(): string[
   const previous = override;
   const records: LogRecord[] = [];
   override = (r) => void records.push(r);
-  return { records, lines: () => records.map((r) => JSON.stringify(r)), restore: () => void (override = previous) };
+  return { records, lines: () => records.map(jsonLine), restore: () => void (override = previous) };
+}
+
+/**
+ * One record as one line of JSON. JSON.stringify escapes C0 controls but leaves DEL, the C1 controls (U+009B is an
+ * 8-bit CSI to some terminals) and U+2028/U+2029 (line breaks to some splitters) raw; they are escaped here too, which
+ * is still valid JSON, so a logged value can neither steer a terminal nor split a line.
+ */
+export function jsonLine(record: LogRecord): string {
+  return JSON.stringify(record).replace(/[\u007f-\u009f\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 type Writer = { write(chunk: string): unknown };
 /** A JSON line on the process's stdout when there is one (Node); nothing where there is none (pass a sink there). */
 function defaultSink(record: LogRecord): void {
   const out = (globalThis as { process?: { stdout?: Writer } }).process?.stdout;
-  if (out && typeof out.write === "function") out.write(`${JSON.stringify(record)}\n`);
+  if (out && typeof out.write === "function") out.write(`${jsonLine(record)}\n`);
 }
 
 /** The level LOG_LEVEL asks for, from an env record the caller passes in; unknown or unset gives `fallback`. */
@@ -83,11 +92,18 @@ export function logLevelFromEnv(env: Readonly<Record<string, string | undefined>
   return (LOG_LEVELS as readonly string[]).includes(v ?? "") ? (v as LogLevel) : fallback;
 }
 
-const isRecordLike = (v: unknown): v is LogFields => {
-  if (typeof v !== "object" || v === null || v instanceof Error || Array.isArray(v)) return false;
-  const proto: unknown = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-};
+const isLogLevel = (v: unknown): v is LogLevel => (LOG_LEVELS as readonly unknown[]).includes(v);
+
+/** A plain record (not an Error, array or class instance). Total: a value that cannot be inspected is not a record. */
+function isRecordLike(v: unknown): boolean {
+  try {
+    if (typeof v !== "object" || v === null || v instanceof Error || Array.isArray(v)) return false;
+    const proto: unknown = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  } catch {
+    return false; // a revoked proxy, a trap that throws: logged as the error, never thrown
+  }
+}
 
 interface Shared {
   readonly service: string;
@@ -103,7 +119,7 @@ const summaryRedactor = createRedactor({ errors: "summary" });
 export function createLogger(opts: LoggerOptions): Logger {
   const shared: Shared = {
     service: String(opts.service).slice(0, 80),
-    level: opts.level ?? "info",
+    level: isLogLevel(opts.level) ? opts.level : "info", // "silent" or "trace" from a cast would otherwise log everything
     sink: opts.sink ?? defaultSink,
     redactor: opts.redact ?? summaryRedactor,
     context: opts.context,
@@ -112,55 +128,108 @@ export function createLogger(opts: LoggerOptions): Logger {
   return make(shared, undefined, undefined);
 }
 
-function make(s: Shared, scope: string | undefined, bound: LogFields | undefined): Logger {
-  const at = (level: LogLevel) => (msg: string, fields?: LogFields): void => emit(s, level, scope, msg, undefined, false, merge(bound, fields));
+/** What a call passed, classified inside emit's try: `plain` for debug/info/warn, `error` with the raw arguments. */
+type Call = { readonly kind: "plain"; readonly fields: unknown } | { readonly kind: "error"; readonly argc: number; readonly a: unknown; readonly b: unknown };
+
+function make(s: Shared, scope: string | undefined, bound: Readonly<Record<string, unknown>> | undefined): Logger {
+  const at = (level: LogLevel) => (msg: string, fields?: LogFields): void => emit(s, level, scope, bound, msg, { kind: "plain", fields });
   return {
     debug: at("debug"),
     info: at("info"),
     warn: at("warn"),
     error(msg: string, errOrFields?: unknown, fields?: LogFields): void {
-      const isErr = arguments.length >= 3 || (errOrFields !== undefined && !isRecordLike(errOrFields));
-      emit(s, "error", scope, msg, isErr ? errOrFields : undefined, isErr, merge(bound, isErr ? fields : (errOrFields as LogFields | undefined)));
+      emit(s, "error", scope, bound, msg, { kind: "error", argc: arguments.length, a: errOrFields, b: fields });
     },
     child(bindings) {
-      const { scope: sub, ...rest } = bindings;
-      const childScope = typeof sub === "string" && sub.length > 0 ? (scope ? `${scope}.${sub}` : sub) : scope;
-      return make(s, childScope, merge(bound, rest));
+      try {
+        const { scope: sub, rest } = readBindings(bindings);
+        const childScope = sub !== undefined ? (scope ? `${scope}.${sub}` : sub) : scope;
+        return make(s, childScope, rest === undefined ? bound : { ...bound, ...rest });
+      } catch {
+        return make(s, scope, bound); // bindings that cannot be read: the parent's scope and bound fields
+      }
     },
-    isLevelEnabled: (level) => RANK[level] >= RANK[s.level],
+    isLevelEnabled: (level) => isLogLevel(level) && RANK[level] >= RANK[s.level],
   };
 }
 
-function merge(bound: LogFields | undefined, fields: LogFields | undefined): LogFields | undefined {
-  if (!bound || Object.keys(bound).length === 0) return fields;
-  return fields ? { ...bound, ...fields } : bound;
+const UNREADABLE = "[unreadable]";
+
+/** A child's bindings, read once and totally: a throwing getter gives "[unreadable]" for its own entry. */
+function readBindings(bindings: unknown): { scope: string | undefined; rest: Record<string, unknown> | undefined } {
+  if (typeof bindings !== "object" || bindings === null) return { scope: undefined, rest: undefined };
+  const keys = Object.keys(bindings);
+  let scope: string | undefined;
+  const rest: Record<string, unknown> = {};
+  for (const k of keys) {
+    let v: unknown;
+    let ok = true;
+    try { v = (bindings as Record<string, unknown>)[k]; } catch { v = UNREADABLE; ok = false; }
+    if (k !== "scope") rest[k] = v;
+    else if (ok && typeof v === "string" && v.length > 0) scope = v.slice(0, 200);
+  }
+  return { scope, rest: keys.length > 0 ? rest : undefined };
+}
+
+/**
+ * The record's `fields`: the bound fields with the call's fields over them. The call's values are read only by the
+ * walk (through forwarding getters), so a throwing getter costs only its own entry; fields whose keys cannot be listed
+ * are written as "[unreadable]". Returns undefined when there is nothing to write.
+ */
+function fieldsOf(bound: Readonly<Record<string, unknown>> | undefined, fields: unknown): unknown {
+  if (fields === undefined || fields === null) return bound && Object.keys(bound).length > 0 ? bound : undefined;
+  if (typeof fields !== "object") return bound ? { ...bound, value: fields } : fields; // a JS caller passed a primitive
+  let keys: string[];
+  try { keys = Object.keys(fields); } catch { return UNREADABLE; }
+  if (!bound || Object.keys(bound).length === 0) return isRecordLike(fields) && keys.length === 0 ? undefined : fields;
+  const merged: Record<string, unknown> = { ...bound };
+  for (const k of keys) {
+    Object.defineProperty(merged, k, { enumerable: true, configurable: true, get: () => (fields as Record<string, unknown>)[k] });
+  }
+  return merged;
 }
 
 /** Identifiers from the request context are written as they are only when they have an identifier's shape. */
 const SAFE_ID = /^[A-Za-z0-9._:@-]{1,128}$/;
 
-function emit(s: Shared, level: LogLevel, scope: string | undefined, msg: unknown, err: unknown, hasErr: boolean, fields: LogFields | undefined): void {
+const isPlainJson = (v: JsonValue): v is { [key: string]: JsonValue } => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function messageOf(msg: unknown): string {
+  try { return typeof msg === "string" ? msg : String(msg); } catch { return UNREADABLE; }
+}
+
+function emit(s: Shared, level: LogLevel, scope: string | undefined, bound: Readonly<Record<string, unknown>> | undefined, msg: unknown, call: Call): void {
   try {
     if (RANK[level] < RANK[s.level]) return;
     let ctx: LogContext | undefined;
     try { ctx = s.context?.(); } catch { ctx = undefined; }
-    const base = { ts: new Date(s.now()).toISOString(), level, service: s.service } as { ts: string; level: LogLevel; service: string } & Record<string, string>;
-    const payload: Record<string, unknown> = { msg: typeof msg === "string" ? msg : String(msg) };
+    const base: Record<string, string> = { ts: new Date(s.now()).toISOString(), level, service: s.service };
+    const payload: Record<string, unknown> = { msg: messageOf(msg) };
     if (scope) payload["scope"] = scope;
     for (const k of ["requestId", "actorId", "tenantId"] as const) {
       const v = ctx?.[k];
       if (typeof v === "string" && v.length > 0) (SAFE_ID.test(v) ? base : payload)[k] = v; // anything else is redacted
     }
-    if (hasErr) payload["err"] = err === undefined ? null : err;
-    if (fields && Object.keys(fields).length > 0) payload["fields"] = fields;
+    // `error(msg, err, fields)`, `error(msg, fields)`, `error(msg, thrownValue)`: classified here, inside the try.
+    let fields: unknown = call.kind === "plain" ? call.fields : undefined;
+    if (call.kind === "error") {
+      const isErr = call.argc >= 3 || (call.a !== undefined && !isRecordLike(call.a));
+      if (isErr) payload["err"] = call.a === undefined ? null : call.a;
+      fields = isErr ? call.b : call.a;
+    }
+    let f: unknown;
+    try { f = fieldsOf(bound, fields); } catch { f = UNREADABLE; }
+    if (f !== undefined) payload["fields"] = f;
     let record: LogRecord;
     try {
       const { value, redactions } = s.redactor.counted(payload);
-      const clean = value as Record<string, JsonValue>;
-      record = { ...base, ...clean, ...base, msg: String(clean["msg"] ?? ""), ...(redactions > 0 ? { redactions } : {}) } as LogRecord;
+      // Anything but an object (a walk that answered "[unreadable]") is a failure: never spread a string into a line.
+      if (!isPlainJson(value)) throw new Error("unexpected redaction result");
+      const cleanMsg = value["msg"];
+      record = { ...base, ...value, msg: typeof cleanMsg === "string" ? cleanMsg : "", ...(redactions > 0 ? { redactions } : {}) } as LogRecord;
     } catch {
       // A redactor that throws must never become the route by which a raw value reaches a sink.
-      record = { ...base, msg: "[unloggable]", redactions: 1, redactionFailed: true };
+      record = { ...base, msg: "[unloggable]", redactions: 1, redactionFailed: true } as LogRecord;
     }
     (override ?? s.sink)(record);
   } catch {

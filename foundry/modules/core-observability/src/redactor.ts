@@ -20,6 +20,8 @@ export interface RedactorOptions {
   readonly maxEntries?: number;
   readonly maxStringLength?: number;
   readonly maxNodes?: number;
+  /** Total characters of strings and keys in one redacted value (default 262,144); past it, strings become "[budget]". */
+  readonly maxChars?: number;
 }
 
 export interface Redactor {
@@ -46,6 +48,7 @@ export function createRedactor(opts: RedactorOptions = {}): Redactor {
     maxEntries: positive(opts.maxEntries, 1000),
     maxStringLength: positive(opts.maxStringLength, 16_384),
     maxNodes: positive(opts.maxNodes, 20_000),
+    maxChars: positive(opts.maxChars, 262_144),
   };
   return {
     text: (s) => redactTextCounted(String(s), o).value,

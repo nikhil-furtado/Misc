@@ -7,11 +7,13 @@ import { installProcessHandlers, stdoutSink } from "../../src/server";
 
 const drainMs = Number(process.argv[2] ?? "5000");
 const holdMs = Number(process.argv[3] ?? "300");
+// "hang": a shutdown hook that awaits a promise nothing will ever settle and that holds no handle open.
+const hang = process.argv[4] === "hang";
 const log = createLogger({ service: "drain-smoke", sink: stdoutSink });
 
 const server = createServer((req: IncomingMessage, res: ServerResponse) => {
   log.info("request received", { path: req.url ?? "" });
   setTimeout(() => { res.writeHead(200, { "content-type": "text/plain" }); res.end("done"); }, holdMs);
 });
-installProcessHandlers({ logger: log, server, drainMs, onShutdown: [() => log.info("pool closed")] });
+installProcessHandlers({ logger: log, server, drainMs, onShutdown: hang ? [() => new Promise<void>(() => undefined), () => log.info("pool closed")] : [() => log.info("pool closed")] });
 server.listen(0, "127.0.0.1", () => log.info("listening", { port: (server.address() as AddressInfo).port }));

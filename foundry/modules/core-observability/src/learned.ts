@@ -13,28 +13,40 @@ export const PLACEHOLDER_PREFIX = "[redacted:";
 const PLACEHOLDER_SOURCE = String.raw`\[redacted:\d{1,9}chars\]`;
 export const PLACEHOLDER_EXACT = new RegExp(`^${PLACEHOLDER_SOURCE}$`);
 
-const known = new Map<string, string | null>();
+/** Each remembered value with its label and the forms it takes in text. */
+const known = new Map<string, { readonly label: string | null; readonly forms: readonly string[] }>();
 let pattern: RegExp | null = null;
 let version = 0;
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The forms one value takes in text: itself and, when different, its URL-encoded form (it may sit in a query). */
+/** A lone surrogate cannot be percent-encoded and would make every later pattern build throw. */
+const ILL_FORMED = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * The forms one value takes in text: itself; percent-encoded with upper- and lower-case hex (it may sit in a query);
+ * and form-encoded (spaces as `+`, as URLSearchParams writes a body or query), also in both cases.
+ */
 function forms(value: string): string[] {
+  const lower = (s: string): string => s.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
   const enc = encodeURIComponent(value);
-  return enc === value ? [value] : [value, enc];
+  const form = new URLSearchParams([["v", value]]).toString().slice(2);
+  return [...new Set([value, enc, lower(enc), form, lower(form)])];
 }
 
 /**
  * Remember a secret so it is replaced wherever it appears. Returns false (and remembers nothing) for a value shorter
- * than SECRET_MIN_LENGTH after trimming, longer than SECRET_MAX_LENGTH, or when SECRET_CAP values are already held.
+ * than SECRET_MIN_LENGTH after trimming, longer than SECRET_MAX_LENGTH, not well-formed text (a lone surrogate), or
+ * when SECRET_CAP values are already held.
  */
 export function rememberSecret(value: string | null | undefined, opts: { label?: string } = {}): boolean {
   const v = typeof value === "string" ? value.trim() : "";
-  if (v.length < SECRET_MIN_LENGTH || v.length > SECRET_MAX_LENGTH) return false;
+  if (v.length < SECRET_MIN_LENGTH || v.length > SECRET_MAX_LENGTH || ILL_FORMED.test(v)) return false;
   if (known.has(v)) return true;
   if (known.size >= SECRET_CAP) return false;
-  known.set(v, opts.label ?? null);
+  let f: string[];
+  try { f = forms(v); } catch { return false; }
+  known.set(v, { label: typeof opts.label === "string" ? opts.label : null, forms: f });
   pattern = null;
   version += 1;
   return true;
@@ -54,19 +66,24 @@ export function clearSecrets(): void {
 
 /** Labels and lengths of what is remembered, never the values: for a diagnostics page. */
 export function knownSecretLabels(): { label: string | null; length: number }[] {
-  return [...known].map(([v, label]) => ({ label, length: v.length }));
+  return [...known].map(([v, { label }]) => ({ label, length: v.length }));
 }
+
+/** Variable names that hold a secret beyond the field-name rule: `SMTP_PASS`, `MYSQL_PWD`, `GH_PAT`, `STRIPE_KEY`. */
+const ENV_SECRET_NAME = /(?:^|_)(?:PASS|PWD|PAT|KEY|AUTH|SALT|PEPPER)$/i;
 
 /**
  * Remember the values of secret-named variables from an env record the caller passes in (this module never reads
- * the environment itself). Without `names`, every variable whose name is a credential name is taken, and for
- * variables ending in URL or DSN the password inside the URL. Returns how many values were remembered.
+ * the environment itself). Without `names`, every variable whose name is a credential name (`*_PASSWORD`, `PGPASSWORD`,
+ * `*_SECRET`, `*_TOKEN`, `AUTHTOKEN`, `*_KEY`, `*_PASS`, `*_PWD`, `*_PAT`, ...) is taken, and for variables ending in
+ * URL, URI or DSN the password inside the URL. Returns how many values were remembered.
  */
 export function rememberSecretsFromEnv(env: Readonly<Record<string, string | undefined>>, opts: { names?: readonly string[] } = {}): number {
   let n = 0;
   for (const [name, value] of Object.entries(env)) {
     if (typeof value !== "string") continue;
-    if (opts.names ? opts.names.includes(name) : isSensitiveKey(name)) { if (rememberSecret(value, { label: name })) n += 1; continue; }
+    const named = opts.names ? opts.names.includes(name) : isSensitiveKey(name) || ENV_SECRET_NAME.test(name);
+    if (named) { if (rememberSecret(value, { label: name })) n += 1; continue; }
     if (!opts.names && /(?:^|_)(?:URL|DSN|URI)$/.test(name) && URL.canParse(value)) {
       const pw = new URL(value).password;
       if (pw && rememberSecret(decodeURIComponentSafe(pw), { label: name })) n += 1;
@@ -88,7 +105,7 @@ export const registryVersion = (): number => version;
  */
 function knownPattern(): RegExp | null {
   if (known.size === 0) return null;
-  const all = [...new Set([...known.keys()].flatMap(forms))].sort((a, b) => b.length - a.length).map(escapeRe);
+  const all = [...new Set([...known.values()].flatMap((k) => k.forms))].sort((a, b) => b.length - a.length).map(escapeRe);
   return (pattern ??= new RegExp(`${PLACEHOLDER_SOURCE}|${all.join("|")}`, "g"));
 }
 
