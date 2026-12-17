@@ -1,6 +1,6 @@
 {
  "unit": "guard-scanners",
- "round": 2,
+ "round": 3,
  "verdict": "fail",
  "status_claimed": "verified-partial",
  "status_confirmed": "draft",
@@ -11,189 +11,174 @@
   {
    "item": "node --test tools/scanners/test passes",
    "holds": true,
-   "evidence": "124 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC, and in the glob form with FOUNDRY_TEST_SHUFFLE=31. Coverage is 100 percent for lines, branches and functions in every source file, with no ignore pragmas. eslint (kit config, through run-heavy) exits 0."
+   "evidence": "136 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC (directory form) and with FOUNDRY_TEST_SHUFFLE=5 (glob form). Coverage over tools/scanners/** is 100 percent lines, branches and functions in every file. eslint (root config, run directly because run-heavy was busy with another unit's jobs) exits 0."
   },
   {
-   "item": "output is rule, file, line only; a planted key never reaches stdout, stderr or JSON",
+   "item": "Scanner output contains rule id, file and line only; a planted fake key never appears in stdout, stderr or the JSON report",
    "holds": true,
-   "evidence": "Ten planted values (AWS, GitHub, payment, Slack, JWT, password, e-mail, phone, credential DB URL, PEM header) were run in six CLI modes: text, --json, copy-set, a malformed config holding a token, a malformed denylist holding a key, and strict JSON. No 8-character slice of any value appears in stdout or stderr. The two malformed inputs exit 2 with static text."
+   "evidence": "Seven values built at run time (AWS, GitHub, GitLab, database-URL password, JWT, e-mail, secret default) in six CLI modes (plain, --json, --copy-set, --copy-set --json, --strict, --pack --json): every rule fired, no value or 12-character slice of one appeared in any output."
   },
   {
-   "item": "planted secret default, Math.random and dev bypass reported",
+   "item": "A planted process.env.X ?? literal on SECRET/PASSWORD/TOKEN/KEY/HASH names, Math.random in platform code and a dev-bypass flag (AUTH_DISABLED, fixed OTP, dummy login) outside auth-bootstrap are each reported",
    "holds": true,
-   "evidence": "API_TOKEN ?? literal and PASSWORD_HASH || literal give secret-default. Math.random, AUTH_DISABLED, otp === 6 digits and /dev-login are each reported in a platform copy set. Under modules/auth-bootstrap only the secret defaults and Math.random remain. Spelling gaps are listed in the minor findings."
+   "evidence": "A copy set with five secret names, Math.random, AUTH_DISABLED, code === '123456', otp === '424242' and '/dev-login' reports all ten lines (exit 1). The same file under modules/auth-bootstrap/ reports only the secret defaults and Math.random. Under src/foundry/auth-bootstrap/ in an app the bypass flag is not reported. Caveat: the major finding on comment blanking shows inputs that hide all of these."
   },
   {
-   "item": "copy set with PROVENANCE.md naming repos passes, same names in src fail",
+   "item": "A fixture copy set with PROVENANCE.md naming repositories passes, and fails when the same names appear in src/",
    "holds": true,
-   "evidence": "With no denylist file, the denylist is built in memory. Provenance only: exit 0. The same name in src/index.ts: brand.repo-name, exit 1. The two escapes that remain go beyond the literal item: a glob exclude in module.json, and a name used as a file or directory name (majors 1 and 5)."
+   "evidence": "PROVENANCE.md naming two surveyed repositories: 2 files, 0 errors, exit 0. The same text copied to src/NOTES.md gives brand.repo-name, exit 1. A repository name as a directory and a real hostname as a file name give brand.repo-name and brand.hostname at line 0."
   },
   {
-   "item": "denylist generated from repo list and secrets report into an ignored file; committed denylist, real hostname, chat id or person name in the scanner sources fails the self-scan",
+   "item": "The brand denylist is generated from the repository list and secrets-report.md into a gitignored file; a committed denylist.json or a real hostname, chat id or person name in the scanner sources fails the self-scan",
    "holds": true,
-   "evidence": "In a scratch copy, build-denylist wrote counts only: repo 25, product 16, city 1, hostname 4, client 0, person 0. The clean self-scan exits 0. A planted hostname, a -100 chat id and a person name (given through FOUNDRY_DENYLIST_EXTRA) in lib.mjs each exit 1. A generated denylist.json present in a copy-set scan gives brand.denylist-committed. Person names still come only from the extra file, as disclosed."
+   "evidence": "git check-ignore confirms tools/scanners/.gitignore covers denylist.json and denylist.extra.txt. build-denylist.mjs in a scratch copy wrote counts only (25 repo, 16 product, 1 city, 4 hostname). Adding a real hostname to a scratch copy's selftest.mjs makes the self-scan exit 1 (brand.hostname). INV-14 (committed denylist) probe kills. No denylist.json exists in the checkout; scans build it in memory from the survey."
   },
   {
-   "item": "PII scan fails *.sqlite, *.db, *.dump and a CSV with personal columns over three data rows",
+   "item": "The PII scan fails a copy set with a committed *.sqlite, *.db or *.dump file, or a CSV with email/phone/name columns and more than three data rows",
    "holds": true,
-   "evidence": "app.sqlite, data.db and prod.dump give pii.data-file. name,email,phone with 4 data rows gives pii.csv-columns. With 3 data rows it passes."
+   "evidence": "app.sqlite, x.db and prod.dump each give pii.data-file; users.csv with email, phone and full_name and 4 rows gives pii.csv-columns; the same CSV with 3 rows passes."
   }
  ],
- "round1_findings_status": [
+ "round2_findings_status": [
   {
-   "finding": "1 missing denylist fails open",
-   "status": "partly fixed",
-   "evidence": "API and CLI copy-set scans build the denylist in memory or fail with brand.denylist-missing, and INV-23 kills the severity mutant and the no-build mutant. The CLI half is untested: removing `|| o.flags.has(\"--copy-set\")` in guard.mjs survives every test. An empty or stale generated file is still accepted (majors 3 and 4)."
-  },
-  {
-   "finding": "2 skipped directories",
+   "finding": "major 1: copy set used glob excludes and disagreed with the CLI copySet",
    "status": "fixed",
-   "evidence": "COPY_SET_SKIP is only .git. coverage, .venv and node_modules are read and reported. Mutants that skip coverage or drop dependency-dir are killed by INV-24."
+   "evidence": "copy-set.mjs now matches exact path or basename and reports a glob exclude as copyset.manifest-invalid. The round 2 repro (exclude [PROVENANCE.md, src/**] with a secret default and Math.random) now reports manifest-invalid, secret-default and math-random. INV-26 probe kills. My mutants that drop the glob check (O7) or the skip-name check (O20) are killed."
   },
   {
-   "finding": "3 isProduction idiom",
+   "finding": "major 2: quadratic hosting-token context and NODE_ENV context",
+   "status": "fixed for the cited paths",
+   "evidence": "65 hostile 1 MB inputs, each written to .ts, .py, .sql, .csv and .md and scanned through scanCopySet with both packs, finish in 0.54 to 0.67 s per 5 MB. compileRules refuses an unbounded context (my mutant O4 that removes the refusal is killed). A new quadratic remains in pii.mjs sqlPersonalRows (new major 2 below)."
+  },
+  {
+   "finding": "major 3: CLI requireDenylist half untested; meta findings could be allowed",
    "status": "fixed",
-   "evidence": "`const isProduction = NODE_ENV === ...; if (!isProduction) ...` is reported, and flagFromAppEnv is required. The target-stripping line itself is untested (minor)."
+   "evidence": "A copy of the unit without the survey gives brand.denylist-missing and exit 1 for guard.mjs <dir> --copy-set. scanCopySet(dir, {requireDenylist:false}) and {denylist:null} give ok:false. INV-23 and INV-30 probes kill. My mutants O5, O6 and O21 are killed."
   },
   {
-   "finding": "4 secret names without underscore",
+   "finding": "major 4: empty or stale generated denylist failed open",
    "status": "fixed",
-   "evidence": "APIKEY, JWTSECRET, DBPASSWORD, PRIVATEKEY and lower-case authkey are reported, and the PUBLIC and commit-hash exemptions hold. Removing the suffix rule or the PUBLIC exemption is killed by INV-5. The suffix rule brings new false positives (minor)."
+   "evidence": "In a no-survey copy an empty denylist.json gives brand.denylist-missing and exit 1. With the survey reachable, the file is merged with the in-memory build. INV-27 and INV-28 probes kill, and so do my mutants O9 (accept empty) and O10 (merge drops the fresh build)."
   },
   {
-   "finding": "5 unbounded CPU",
-   "status": "not fixed at the root",
-   "evidence": "The env lookbehind and the lineOf binary search work: hex, base64, dot-chain and env-chain lines of 1 MB scan in about 100 ms. Another quadratic path remains in secret.hosting-token, and nodeEnvGuards is quadratic too (major 2)."
-  },
-  {
-   "finding": "6 unreadable entries untested",
+   "finding": "major 5: repository names and hostnames in copy-set paths not checked",
    "status": "fixed",
-   "evidence": "The declared probe, a readdir-silent mutant, a skipped-as-warning mutant and a FIFO-silent mutant are all killed."
+   "evidence": "src/<repo>/index.ts gives brand.repo-name and src/<real-host>.ts gives brand.hostname, both at line 0 with no matched text. INV-29 probe kills, and so do my mutants O8 (host check off) and O19 (name check off)."
   },
   {
-   "finding": "7 branch coverage",
+   "finding": "minor: NODE_ENV assignment-target strip untested",
    "status": "fixed",
-   "evidence": "node --experimental-test-coverage gives 100.00 percent lines, branches and functions in all 13 source files. No coverage-ignore pragmas are present."
+   "evidence": "My mutant O2 (drop the target exclusion) is killed by the INV-8 test."
   },
   {
-   "finding": "8 AGENT.md exports",
+   "finding": "minor: missed fail-open spellings",
    "status": "fixed",
-   "evidence": "AGENT.md is 81 lines with the six headings in order. index.mjs has 21 exports, each with a one-line signature under Wire. The Wire commands were run in a scratch app and behave as documented, apart from the duplicate-pack case (minor)."
+   "evidence": "Mutants that remove the Python default= keyword (O12), the zod .default form (O11) and the second-statement default (O13) are each killed."
   },
   {
-   "finding": "minors (eslint, BOM, binary-text, regex literal blanking, fixture and home scoping, Math forms, empty default, unexpected-failure branch, person term, chunk overlap, CSV title row, SQL INSERT, stale gate claim)",
+   "finding": "minor: secret-name false positives",
    "status": "fixed",
-   "evidence": "Each was re-checked by input or by mutant. The binary-text, regex-literal, test-dir scope, bypass-home depth, chunk-overlap, empty-default and unexpected-message mutants are all killed. New edges of the same rules are listed below."
+   "evidence": "Qualifier, public and data-key lists are present. Removing the qualifier rule (O22) is killed."
+  },
+  {
+   "finding": "minor: bypass home only under modules/",
+   "status": "fixed",
+   "evidence": "AUTH_DISABLED under app/src/foundry/auth-bootstrap/ is not reported."
+  },
+  {
+   "finding": "minor: 256-character chunk overlap",
+   "status": "fixed",
+   "evidence": "CHUNK_OVERLAP is 4096. My mutant O1 (back to 256) is killed by the straddle test."
+  },
+  {
+   "finding": "minor: duplicate pack names",
+   "status": "fixed",
+   "evidence": "With --config packs [raw-colour] and --pack raw-colour, the pack loads once and the scan runs."
+  },
+  {
+   "finding": "minor: provider and identifier shape gaps",
+   "status": "fixed",
+   "evidence": "A GitLab PAT is reported (secret.gitlab-token). SSN, EIN and account-number rules exist in pii.json with contexts."
+  },
+  {
+   "finding": "minor: read length taken from walk-time size",
+   "status": "fixed",
+   "evidence": "fstatSync after open, and a size mismatch is scan.unreadable. My mutant O3 (drop the check) is killed by the full suite, not by edges.test.mjs."
   }
  ],
- "invariants_attacked": 24,
- "invariants_survived_attack": 20,
- "probes": "All 23 declared probes, run with my own runner (fresh scratch copy, survey linked, cited test passes before and fails after): 23 of 23 killed. Extra mutations of my own: 34, of which 32 were killed. Survivors: (a) the CLI copy-set requireDenylist clause in guard.mjs (INV-23); (b) the NODE_ENV assignment-target stripping in failopen.mjs:105 (INV-8). Invariants broken by input rather than by mutation: INV-25 (linear time) and INV-4 (only PROVENANCE.md outside the copy set, broken by a glob exclude).",
+ "invariants_attacked": 30,
+ "invariants_survived_attack": 28,
+ "probes": "All 28 declared probes, run with my own runner (fresh scratch copy, survey and CLI sources linked, cited test passes before and fails after): 28 of 28 killed. I also ran 25 mutations of my own (overlap, NODE_ENV target, size check, bounded-context refusal, meta allow in validate and apply, glob exclude, path host and path names, empty and merged denylist, zod, Python keyword, let/||= defaults, regexEnds escape, node_modules finding, FIFO, bypass home, SQL row count, copy-set skip names, forced requireDenylist, qualifier tokens, contextOrder order, console in tooling): all 25 killed. Two (size check, regexEnds escape) are killed only by the whole suite, not by edges.test.mjs. Two invariants are broken by input rather than by mutation: INV-6 and INV-8, through the comment-blanking lexer (major 1), and INV-25 (linear time) through .sql files (major 2).",
  "commands_run": [
-  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (bin and run-heavy exist; tools/gates and gates-runtime absent)",
+  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates and gates-runtime absent)",
   "node bin/foundry.mjs verify guard-scanners --strict (exit 4, FND-E090: module-verify not installed; gate cannot run)",
-  "TZ=Asia/Kolkata node --test tools/scanners/test (124 pass)",
-  "TZ=UTC node --test tools/scanners/test (124 pass)",
-  "FOUNDRY_TEST_SHUFFLE=31 TZ=UTC node --test 'tools/scanners/test/*.test.mjs' (124 pass)",
-  "TZ=UTC node --test --experimental-test-coverage --test-coverage-include='tools/scanners/**' --test-coverage-exclude='tools/scanners/test/**' tools/scanners/test (100/100/100 every file)",
-  "tools/toolchain/run-heavy npx eslint tools/scanners (exit 0)",
-  "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist (42 files, 0 errors, exit 0)",
+  "TZ=Asia/Kolkata node --test tools/scanners/test (136 pass)",
+  "TZ=UTC node --test tools/scanners/test (136 pass)",
+  "FOUNDRY_TEST_SHUFFLE=5 TZ=UTC node --test 'tools/scanners/test/*.test.mjs' (136 pass)",
+  "TZ=UTC node --test --experimental-test-coverage --test-coverage-include='tools/scanners/**' --test-coverage-exclude='tools/scanners/test/**' tools/scanners/test (100/100/100 in every file)",
+  "tools/toolchain/run-heavy npx eslint tools/scanners (timed out after 300 s waiting for the heavy-job lock held by another unit), then node_modules/.bin/eslint tools/scanners directly (exit 0)",
+  "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist (42 files, 0 errors)",
   "node tools/scanners/guard.mjs --self-test (exit 0)",
-  "node tools/scanners/guard.mjs tools/scanners --copy-set --kind tool --layer tooling (41 files, 0 errors, exit 0)",
-  "own mutation runner over the 23 declared probes and 34 extra mutations (scratch copies /tmp/fv-guard-scanners-3/m-*)",
-  "fail-open input attacks: 70 variants of secret defaults, NODE_ENV guards, Math.random, OTP, bypass flags, comment blanking and swallowed errors through failopenScanner.scan",
-  "isSecretName over 39 names (false positives and negatives)",
-  "copy-set scope: module.json exclude [PROVENANCE.md, src/**] with a planted secret default, Math.random and AWS key, compared with tools/cli/src/fsx.mjs copySet",
-  "timing: 32 hostile 1 MB single-line inputs (.ts and .md) through scanCopySet with both packs; per-rule timing at 200 KB; 200 KB vs 400 KB scaling; the terser bundle (517 KB, one line) and react-dom-client.production.js joined into one 625 KB line through guard.mjs --copy-set; nodeEnvGuards at 100/200/400 KB",
-  "leak check: 10 planted values across 6 CLI modes, substring search of all output",
-  "acceptance items 3, 4, 5 and 6 reproduced in scratch trees and in a scratch copy of the unit with the survey linked, including build-denylist, a planted hostname, chat id and FOUNDRY_DENYLIST_EXTRA person name",
-  "no-survey copy of the unit: guard --copy-set exits 1 (brand.denylist-missing); the same with the CLI clause removed exits 0; scanCopySet(dir, {requireDenylist:false}) returns ok:true",
-  "empty generated denylist.json ({version:1,terms:[]}) in a scratch copy with the survey linked: a repository name in src passes --copy-set and --copy-set --require-denylist (exit 0)",
-  "allow entries with path '.' for brand.denylist-missing and scan.empty silence both meta findings (exit 0)",
-  "repository name used as a directory and a file name under src with clean content: --copy-set exit 0",
-  "scratch app: Wire commands run from a copied tools/scanners (tree scan, copy-set, --no-denylist, --config plus --pack, --self-test, build-denylist without a survey: exit 4)",
-  "secret shape, PII, hygiene and raw-colour/money pack probes over crafted single lines",
-  "git -C /home/user/Misc status --short (clean before and after); git show --stat HEAD (no unit writes outside tools/scanners apart from the integrator's build docs)"
+  "node tools/scanners/guard.mjs tools/scanners --copy-set --kind tool --layer tooling (41 files, 0 errors)",
+  "node tools/scanners/guard.mjs tools/toolchain (reproduces failopen.math-random at eslint-rules.mjs:4, a string literal)",
+  "own probe runner over the 28 declared probes in /tmp/fv-guard-scanners-3 (28/28 killed)",
+  "own probe runner over 25 mutations of my own in /tmp/fv-guard-scanners-6 and -9 (25/25 killed)",
+  "planted-value leak check in six CLI modes (no value in any output)",
+  "acceptance fixtures: fail-open plants, auth-bootstrap home in the repository and in an app, PROVENANCE versus src names, path names and hostnames, PII data files and CSV",
+  "no-survey scratch copy: --copy-set exit 1; empty denylist.json exit 1; --no-denylist exit 0; API requireDenylist:false and denylist:null give ok:false",
+  "build-denylist.mjs --out /tmp/... in a scratch copy (counts only); build-denylist.mjs --check in the checkout (exit 1: no generated file present)",
+  "hostile 1 MB timing battery: 65 inputs x 5 file types through scanCopySet with both packs (max 0.67 s)",
+  "SQL timing: 'insert into t (email) values (1)' lines without semicolons via scanPii: 100/200/400/1000 KB = 0.2/0.9/2.9/17.8 s",
+  "lexer bypass fixtures (nested template with // and /*, regex literal after ')', Python 3.12 f-string with a nested '#') through guard.mjs --copy-set, and the same files with the trigger removed",
+  "allow-entry breadth check: allow path 'index.ts' silences every index.ts at any depth; '*.ts' is refused",
+  "scanBrand(root) and runScanners([brandScanner], {root}) with the denylist omitted (warning only, no names checked)",
+  "shell-default check: docker-compose.yml and start.sh with ${SECRET:-literal} (no finding)",
+  "git status --short; git show --stat 291ceee (no writes outside tools/scanners besides integrator docs; uncommitted changes are the toolchain unit's)",
+  "rm -rf /tmp/fv-guard-scanners-* (cleaned up)"
  ],
  "findings": [
   {
    "severity": "major",
-   "where": "tools/scanners/copy-set.mjs:32-37 (exclude globs) against tools/cli/src/fsx.mjs:108-111 (copySet)",
-   "what": "The scanner's copy set and the set that `add` copies disagree, so the scanner skips files that ship. copy-set.mjs treats each module.json files.exclude entry as a glob (globTest) and rejects only an entry that covers the whole tree. The CLI's copySet, which add uses, matches an entry only as an exact path or a basename. Repro: module.json with exclude [\"PROVENANCE.md\", \"src/**\"] and a src/index.ts holding `process.env.SESSION_SECRET ?? \"dev-value\"`, Math.random() and an AWS-shaped key. `guard.mjs <dir> --copy-set` prints 2 files scanned, 0 errors and exits 0, while the CLI copySet returns [AGENT.md, module.json, src/index.ts]. The same scan without the glob gives 3 errors. Entries such as \"*.ts\", \"fixtures/**\" or \"src/**\" pass the whole-tree check, and the schema's relPath allows glob characters. This breaks INV-4 (only the root PROVENANCE.md is outside the copy set) by input, and it is fail-open on this unit's own subject.",
-   "fix": "Exclude exactly what the CLI excludes: an exact relative path or a basename, plus PROVENANCE.md and PINS-REQUEST.json. Better, import or mirror one shared copySet so the two cannot drift. Report any exclude entry that holds a glob character as copyset.manifest-invalid until the CLI honours globs. Add a test that a glob exclude does not hide src from the scan, and a test asserting that the scanner's set equals the CLI copySet for a fixture module."
+   "where": "tools/scanners/lib.mjs:221-254 (blankComments), used by failopen.mjs:152",
+   "what": "The fail-open scanner reads text with comments blanked out, and the blanking lexer misreads three valid code forms as comments. Everything after the misread point is then hidden from every fail-open rule. (a) Template-literal nesting is not tracked: a backtick inside `${...}` closes the tracker's string. In a nested template such as `${secure ? `https://` : \"\"}`, the `//` after the inner backtick is read as a line comment. A `process.env.SESSION_SECRET ?? \"dev-value\"` later on that line is not reported. With `${all ? `${dir}/*.ts` : dir}`, the `/*` opens a block comment that runs to the end of the file. A secret default, Math.random(), AUTH_DISABLED and a NODE_ENV-only guard on the following lines are all unreported, and guard.mjs --copy-set exits 0 on that file. (b) A regex literal after `)`, as in `if (ok) /a\\/*b/.test(s);`, is read as division, so `/*` hides the next line's secret default. (c) A Python 3.12+ f-string with a nested same-type quote, as in f\"{opts[\"#\"]}\", ends the tracker's string early, so `#` hides SECRET_KEY = os.environ.get(\"SECRET_KEY\", \"insecure\") on the same line. Each case was confirmed by removing the trigger: the finding returns. The edges.test.mjs blankComments test has no nested-template, regex-after-paren or f-string case. This is fail-open on the unit's own subject, and form (a) is common URL-building code.",
+   "fix": "In blankComments, keep a stack for template literals. On `${` inside a backtick string, push and switch to code mode. On the matching `}` (track brace depth), pop back into the template. Do the same for `{` inside Python f-strings. Where the lexer cannot decide (a `/` after `)`), err toward not blanking. For example, never start a block comment that would swallow a line containing a non-comment token, or run the high-value rules (secret default, bypass flag, Math.random) over the raw text and drop only matches that fall inside a comment the lexer is sure of. Add tests to the INV-5, INV-6 and INV-7 tests for each of the three forms, with a finding after the trigger."
   },
   {
    "severity": "major",
-   "where": "tools/scanners/patterns/secrets.json:503 (secret.hosting-token context) applied whole-line at lib.mjs:279; failopen.mjs:107 (flagFromAppEnv per match)",
-   "what": "INV-25 (scan time stays linear) is false, so round 1 finding 5 is fixed only for the env regex. The hosting-token context `(?:railway|vercel|...|render|...)\\w*.*(?:token|bearer|api[_-]?key|authorization)|(?:token|...).*(?:railway|...)` is tested against the whole line, not the 20,000-character chunks. Every occurrence of token, bearer, authorization or render then runs `.*` to the end of the line, which is O(length x occurrences). Measured through scanCopySet: 'token ' repeated is 4.8 s at 200 KB and 22.4 s at 400 KB; 'token' as one run is 8.4 s and 34.9 s; 'Bearer ' repeated over 1 MB is 124 s. Real input: react-dom-client.production.js joined into one 625 KB line (676 hits) is 5.3 s. Extrapolated to the 2,000,000-byte cap this is many minutes per file. A second quadratic: nodeEnvGuards rebuilds and runs flagFromAppEnv over the whole text for every NODE_ENV match (100/200/400 KB: 90/296/1122 ms).",
-   "fix": "Evaluate a context as independent bounded tests (one regex for the provider word, one for the credential word, each tested once per line or per chunk), or bound the gap (.{0,200}). Compute flagFromAppEnv once per file per flag. Extend the INV-25 test with a 1 MB line of 'token ' and of 'Bearer ', and a file of many NODE_ENV checks next to isProduction, each under 2 s."
-  },
-  {
-   "severity": "major",
-   "where": "tools/scanners/guard.mjs:81 and copy-set.mjs:70 (requireDenylist: true, ...opts); lib.mjs:113-116 (applyAllow on file '.')",
-   "what": "The CLI half of the copy-set denylist requirement is untested, and there are two undocumented opt-outs. scanCopySet sets requireDenylist: true and then spreads opts over it, so the CLI's own value wins. Removing `|| o.flags.has(\"--copy-set\")` from guard.mjs:81 leaves every test green (copyset INV-23 and the cli suite). In a copied unit with no survey that mutant makes `guard.mjs <dir> --copy-set` exit 0 with only a warning (the real code exits 1). INV-23 is skipped entirely when the survey is absent, and with the survey present the in-memory build masks the branch. The API also accepts scanCopySet(dir, {requireDenylist:false}): no survey, ok:true, a warning only. Separately, the meta findings sit on file '.', and an allow entry {rule:'brand.denylist-missing' or 'scan.empty', path:'.', reason:...} passes validateAllow and silences them. A no-survey copy-set scan with that config exits 0, and so does an empty tree. AGENT.md names only --no-denylist / denylist:false as the opt-out.",
-   "fix": "In scanCopySet, force requireDenylist to true unless denylist === false. Refuse allow entries for the meta rules (scan.*, brand.denylist-missing, copyset.*), or never filter findings on '.'. Add a CLI test that runs a copy of the unit without the survey (or with an injected resolveDenylist) and asserts exit 1, and declare it as a probe for INV-23."
-  },
-  {
-   "severity": "major",
-   "where": "tools/scanners/build-denylist.mjs:115-120 (resolveDenylist prefers the generated file) and brand.mjs:68-79 (loadDenylist accepts zero terms)",
-   "what": "An empty or stale generated denylist fails open. resolveDenylist returns denylist.json whenever it exists, ahead of the in-memory build from the survey. loadDenylist accepts {version:1, terms:[]}, and brandScanner treats it as present, so no brand.denylist-missing is raised. Repro in a scratch copy with the survey linked: a repository name in src fails --copy-set (exit 1) with no file. After writing an empty denylist.json, the same scan, and the same scan with --require-denylist, exit 0. build-denylist can write such a file (a --root whose survey has a secrets report but no repository entries), and a stale file silently drops terms added to the survey after it was built. Spec 13.4 says the denylist is rebuilt at verify time.",
-   "fix": "Treat a denylist with zero terms (or zero repo terms) as missing. When the survey index is reachable, build in memory and either prefer that build or fail when the file's terms are a strict subset (the --check logic already exists). Add a test: an empty generated file with a name in src must not exit 0."
-  },
-  {
-   "severity": "major",
-   "where": "tools/scanners/brand.mjs:122-133 (names scanned in file content only)",
-   "what": "A repository name used as a file or directory name in a copy set is never checked. Repro: src/<repo>/index.ts and src/<repo>-adapter.ts with clean content give 2 files scanned, 0 errors, exit 0 under --copy-set with the in-memory denylist. add copies these paths verbatim into src/foundry/<id>/, so a source name reaches every app that installs the module. Spec 13.2.3 keeps repository names and source paths in PROVENANCE.md only, and C13 fails a repository name or source path in any copied file.",
-   "fix": "Run the denylist name rules (and the hostname shape) over each copy-set file's relative path, reporting the file at line 0 or 1 with the same rule id, and keep the matched text out of the finding. Add a test with a directory and a file named after a surveyed repository."
+   "where": "tools/scanners/pii.mjs:100-108 (sqlPersonalRows)",
+   "what": "INV-25 (scan time stays linear) is false for .sql files. For every INSERT into a table with a personal column, the tail runs to the next ';', or to the end of the text when there is none (indexOf(...) >>> 0). The tail is sliced and regex-matched again for each statement, which is O(statements x length). Measured through scanPii with 'insert into t (email) values (1)' lines and no semicolons: 100/200/400/1000 KB = 0.2/0.9/2.9/17.8 s, so about 70 s at the 2,000,000-byte cap per file. The fixer's 50-input battery and the INV-25 test do not include a .sql file. Every other hostile input I tried (65 kinds x 5 file types) stays under 0.7 s per 5 MB.",
+   "fix": "Return as soon as rows exceed P.maxCsvRows (the result only feeds a > comparison). Also bound each tail to the next INSERT match or the next ';' found in one forward pass. Add a 1 MB .sql case with no semicolons to the INV-25 test."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/failopen.mjs:104-105",
-   "what": "The assignment-target stripping is untested. Replacing it with `const ownLine = own;` leaves every failopen test green. It matters when isProduction is defined from APP_ENV and later reassigned from NODE_ENV (`isProduction = process.env.NODE_ENV === \"production\"`): the real code reports that, the mutant does not.",
-   "fix": "Add the reassignment case to the INV-8 test."
+   "where": "tools/scanners/failopen.mjs:156 with patterns/failopen.json mathRandom (cross-unit note: tools/toolchain/eslint-rules.mjs:4)",
+   "what": "Math.random inside a plain string literal is reported as failopen.math-random ('Math.random is used in runtime code'). Example: `const MSG = \"Math.random is not allowed here\"` is flagged, as is the toolchain's lint message at eslint-rules.mjs:4. Text in a string is not a use or a reference, so this is a false positive. It fails closed, but it forces sibling units to reword their messages or add allow entries, which teaches allow-listing. The rule also applies to tooling and feature layers, wider than C12's 'foundation or platform code' (only ui and design are skipped), so a tooling copy-set scan reports it too. This unit should fix it rather than rely on the toolchain avoiding the literal.",
+   "fix": "Have blankComments (or a sibling pass) return the ranges of plain string literals, excluding template `${}` expressions. Drop math-random matches whose start lies inside one. The bracket form Math[\"random\"] still starts outside the string. Keep bypass-flag matching inside strings, since process.env[\"AUTH_DISABLED\"] is a real read. Add a clean fixture with the string form and a flag fixture with `${Math.random()}`. Consider skipping the tooling layer to match C12."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/failopen.mjs (secretDefaults, nodeEnv pattern, mathRandom pattern) and patterns/failopen.json",
-   "what": "Common fail-open spellings are missed: a Python getenv default by keyword (`os.environ.get(\"JWT_SECRET\", default=\"dev\")`, which C12 names); pydantic `Field(default=\"dev\")` on a secret field; zod `.default(\"...\")` on a secret key in an env schema; `let s = process.env.X; if (!s) s = \"dev\"` and `s ||= \"dev\"`; `process.env['NODE_ENV'] !== \"production\"` (bracket form), `switch (process.env.NODE_ENV)` and `[...].includes(process.env.NODE_ENV)`; `const r = Math.random`; Python `random.random()` / `random.randint` for codes; lower-case `auth_disabled`; `code === \"000000\"` and unquoted `otp == 123456`.",
-   "fix": "Add the keyword-default and Field(default=) forms to PY_GET and PY_FIELD, a `.default(` form keyed on a secret name, an optional `[\"']\\]` after NODE_ENV, the Math.random alias, and the Python random module for platform code. Add a fixture for each."
+   "where": "tools/scanners/lib.mjs:92 and 104-113 (globToRegExp for allow paths, broadAllowPath)",
+   "what": "An allow path with no slash and no wildcard matches that basename at any depth. {rule:'failopen.*', path:'index.ts', reason:...} silenced the secret default in src/index.ts, src/deep/er/index.ts and lib/index.ts. The same breadth written as '**/index.ts' or '*.ts' is refused. A session that adds an allow for 'one file' by basename silences the rule tree-wide, which defeats the rule that an allow names one path.",
+   "fix": "Anchor allow paths at the root (always ^...$), or require at least one '/' in an allow path. Add the 'index.ts' case to the INV-11 test."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/failopen.mjs:27-38 (isSecretName) and patterns/failopen.json secretNameTokens",
-   "what": "False positives, reported as errors: PWD (the working directory, `process.env.PWD ?? \".\"`), SALT_ROUNDS, PASSWORD_MIN_LENGTH, HASH_ALGORITHM, TOKEN_URL, CACHE_KEY, SORT_KEY, PRIMARY_KEY and STRIPE_PUBLISHABLE_KEY. The new suffix rule adds MONKEY, WHISKEY and HOCKEY_TEAM. Each forces an allow entry in an app.",
-   "fix": "Drop PWD, treat a trailing qualifier token (ROUNDS, LENGTH, ALGORITHM, URL, PREFIX, HEADER, TTL) as non-secret, add PUBLISHABLE to the public exemption, and apply the suffix rule only to known compounds (APIKEY, JWTSECRET, DBPASSWORD, ...) or to tokens of 6 or more characters with a secret-word suffix and a known prefix."
+   "where": "tools/scanners/brand.mjs:128-131 against AGENT.md (Wire, the paragraph after the signatures)",
+   "what": "AGENT.md says that when `denylist` is omitted the list is built in memory from the survey index and merged with the generated file. That is true for scanCopySet and the CLI, which call resolveDenylist. scanBrand(root) and runScanners([brandScanner], {root}) load only the generated file. In this checkout there is none, so they check no names and report brand.denylist-missing as a warning (0 errors). An integrator who wires a tree scan through the documented API gets a scan that never fails on a name.",
+   "fix": "Resolve the denylist through resolveDenylist(opts.denylist) in brandScanner.prepare (or in scanBrand and runScanners) so every entry point behaves like the CLI. Or correct AGENT.md to say the in-memory build applies to scanCopySet and the CLI only, and that tree scans need requireDenylist."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/failopen.mjs:40-43 (isBypassHome)",
-   "what": "In an app, auth-bootstrap lives at src/foundry/auth-bootstrap/ (spec 5.4), not modules/auth-bootstrap/. `guard.mjs .` in an app reports the module's own AUTH_DISABLED as failopen.bypass-flag (reproduced), so every app that installs auth-bootstrap has a red guard until someone adds an allow entry. This fails closed, but it teaches allow-listing the bypass home.",
-   "fix": "Also recognise src/foundry/<home>/ and .foundry/base/<home>/ as the home."
+   "where": "tools/scanners/failopen.mjs:150 (isCode only) and lib.mjs CODE_EXT",
+   "what": "A shell-style default on a secret in a compose file or shell script is not reported. `JWT_SECRET: ${JWT_SECRET:-devsecret123}` in docker-compose.yml and `export SESSION_SECRET=\"${SESSION_SECRET:-devsecret123}\"` in start.sh both give 0 findings. Spec 13.2.1 forbids a default for a secret in any module or template, and deploy templates hold exactly these files. C12 names code forms only, so this is a shape gap, not a contract break.",
+   "fix": "Add a rule over .sh, .yml/.yaml, .env and Dockerfile text for `${NAME:-literal}` and `${NAME-literal}` where isSecretName(NAME) holds and the literal is non-empty and not CHANGE_ME, with flag and clean fixtures."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/lib.mjs:282 (at += CHUNK - 256)",
-   "what": "The 256-character chunk overlap misses a secret longer than 256 characters that straddles a chunk boundary. A 469-character JWT starting at offset 19,700 of one line is not found; the same token at offset 100, 19,900 or 19,990 is.",
-   "fix": "Overlap by the longest match a rule can make (for example 4,096), or cap the secret regexes and overlap by that cap. Add the offset-19,700 case to the straddle test."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/scanners/guard.mjs:69 and content-guard.mjs (pack loading); AGENT.md Wire line 3",
-   "what": "A pack named both in guard.json packs and by --pack fails with 'FND-E001 content rule ids must be unique' (exit 2). AGENT.md shows `--config guard.json --pack raw-colour` next to a config format that holds packs, so a reader who puts raw-colour in both gets a usage error.",
-   "fix": "De-duplicate the pack names before loading."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/scanners/patterns/secrets.json, pii.json",
-   "what": "Shape gaps against common gitleaks rules and against C13's bank and tax identifiers: GitLab PATs (glpat-), Hugging Face tokens (hf_), Discord webhook URLs, Azure storage AccountKey strings, a key file named server.key, .envrc, US SSN and EIN, and bank account numbers next to an account or bank word. None of these provider kinds appears in the survey report, so the risk is to future apps rather than to the survey's known leaks.",
-   "fix": "Add the provider prefixes and key-file names, plus SSN/EIN and context-gated account-number rules, each with fixtures built from segments."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/scanners/lib.mjs:158-163 (readFileData reads f.size bytes)",
-   "what": "The read length comes from the walk-time lstat or from the caller's opts.files size, not from the open file. A file that grows after the walk, or an understated size passed through runScanners({files}), is scanned only in part, with no finding.",
-   "fix": "fstatSync(fd).size after opening, and read min(that, cap + 1). Treat a size mismatch as scan.unreadable."
+   "where": "tools/scanners/patterns/failopen.json rules (two entries with id failopen.secret-default)",
+   "what": "The JS and Python secret-default rules share one id. DEF in failopen.mjs keeps the last entry, so a TypeScript finding prints the Python hint ('read the secret through the typed settings').",
+   "fix": "Keep one definition per id. Move the second fixture set into the first entry's selfTest (or give it a separate fixture list), and pick the hint by file kind or make it language-neutral."
   }
  ],
- "notes": "The verdict is fail on five majors. Status is confirmed as draft, lower than the claimed verified-partial. All six acceptance items hold as worded, and the round 1 work is substantial. Majors 2, 6, 7 and 8 and the minors are fixed and pinned by tests. All 23 declared probes kill under my own runner. 32 of my 34 extra mutations are killed. Coverage is 100 percent. eslint is clean. No planted value reaches any output. The self-scan and self-test are clean. AGENT.md now documents every export within 81 lines. The remaining majors are all fail-open or cost problems in this unit's own subject: (1) a glob exclude in module.json hides files from the copy-set scan that the CLI's add still copies; (2) INV-25's linear-time claim is false, because the hosting-token context and nodeEnvGuards are quadratic (124 s for a 1 MB 'Bearer' line, 5.3 s for a real 625 KB bundle line); (3) the CLI copy-set denylist requirement is untested and there are two undocumented opt-outs (requireDenylist:false and allow entries on '.'); (4) an empty or stale generated denylist pre-empts the in-memory build and passes names; (5) repository names used as file or directory names are never checked. Not run: foundry verify --strict (module-verify / tools/gates not installed, FND-E090 exit 4) and strict tsc (plain .mjs). The integrator's commit shows no writes outside tools/scanners apart from the build docs, and the work tree was clean before and after this run. All scratch copies (/tmp/fv-guard-scanners-1..6) were deleted, and no denylist.json was left in the repository. Sources: stridez and vep are present. vep also has scripts/check-secrets.mjs, which the brief does not list; its shapes (sk-ant, aws_secret_access_key, sk/pk live/test) are covered. rolo is not available in this container and was not needed."
+ "notes": "The verdict is fail on two new majors. Status is confirmed as draft, lower than the claimed verified-partial. All six acceptance items hold as worded, and all five round 2 majors and every round 2 minor are fixed at the root and pinned by tests. All 28 declared probes kill under my own runner, and all 25 of my own mutations are killed. Coverage is 100 percent, eslint is clean, tests pass under both time zones and a shuffled order, no planted value reaches any output, and the self-scan and self-test are clean. AGENT.md (84 lines) names every export. The builder wrote nothing outside tools/scanners (the uncommitted changes in the tree belong to the toolchain unit). The two new majors come from attacking afresh. (1) The comment-blanking lexer that feeds the fail-open scanner can be made to blank real code with a nested template literal, a regex after ')' or a nested f-string quote. Ordinary URL-building code hides a same-line secret default, and a nested glob template hides every fail-open finding to the end of the file. (2) The SQL personal-row counter is quadratic, about 18 s per MB. On the cross-unit note: flagging Math.random inside a plain string literal is a false positive that this unit should fix (minor, fails closed), independent of the toolchain rewording its message. foundry verify --strict cannot run (FND-E090, module-verify not installed). Two older temp directories (/tmp/guard-scan-hJ0AVb, /tmp/guard-scan-x9ApRj) predate this round and were left alone. All my /tmp/fv-guard-scanners-* directories are deleted."
 }

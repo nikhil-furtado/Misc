@@ -171,7 +171,8 @@ test("[INV-toolchain-root-25] a nesting marker that does not name a live ancesto
   try {
     assert.equal(pids.length, 3, status);
     const pool = join(dir, "foundry-heavy");
-    for (const marker of [`${pids[0]}|3|${pool}|1`, `1|3|${pool}|1`, `999999999|3|${pool}|1`, "1", `${process.pid}|3|${pool}|1`]) {
+    // Each marker is well formed (weight 1, one slot) so that only the ancestor and holder checks can reject it.
+    for (const marker of [`${pids[0]}|1|${pool}|1`, `1|1|${pool}|1`, `999999999|1|${pool}|1`, "1", `${process.pid}|1|${pool}|1`]) {
       const forged = run(RUN_HEAVY, ["--wait", "1", "true"], { env: { ...env, FOUNDRY_HEAVY_HELD: marker } });
       assert.equal(forged.status, 75, `${marker}: ${forged.out}`);
     }

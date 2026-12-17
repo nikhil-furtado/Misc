@@ -202,7 +202,7 @@
       "severity": "security",
       "rule": "DATABASE_URL, every *_DATABASE_URL and the libpq connection variables (PGHOST, PGHOSTADDR, PGPORT, PGDATABASE, PGUSER, PGPASSWORD, PGPASSFILE, PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGOPTIONS) in the outer environment are removed before any test module is imported, so a shell that points at a development database cannot reach it through the variable the Python modules read (L1083) or through libpq's own defaults; foundry_force_env may set one again inside the run folder.",
       "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-26] DATABASE_URL, every *_DATABASE_URL and the libpq PG* variables from the outer environment are gone before any test module is imported",
-      "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "for key in [k for k in environ if is_database_url_name(k)]:", "replace": "for key in []:"}
+      "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "for key in [k for k in environ if is_removed_name(k)]:", "replace": "for key in []:"}
     },
     {
       "id": "INV-toolchain-root-27",

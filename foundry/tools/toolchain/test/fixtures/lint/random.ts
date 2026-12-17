@@ -20,4 +20,4 @@ export const viaPattern = m.random();
 export const viaReflect = Reflect.get(Math, "random")();
 export const viaDescriptor = (Object.getOwnPropertyDescriptor(Math, "random")?.value as () => number)();
 export const viaArray = [Math][0]?.random();
-export const viaSequence = (0, Math).random();
+export const viaSatisfies = (Math satisfies Math).random();

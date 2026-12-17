@@ -20,7 +20,7 @@ test("[INV-toolchain-root-14] Math.random is a lint error in every spelling the 
   assert.deepEqual(all.filter((m) => m.rule !== "@typescript-eslint/unbound-method").map((m) => m.rule).filter((r, i, a) => a.indexOf(r) === i).sort(), ["no-restricted-properties", "no-restricted-syntax"]);
   const messages = all.filter((m) => m.rule !== "@typescript-eslint/unbound-method");
   const lines = new Set(messages.map((m) => m.line));
-  const spellings = { 1: "direct", 2: "computed", 3: "aliased", 4: "through globalThis", 5: "destructured", 7: "Math under another name", 9: "computed globalThis", 11: "computed key", 12: "destructured from globalThis.Math", 15: "Math assigned later", 18: "Math destructured from globalThis", 20: "Reflect.get", 21: "property descriptor", 22: "inside an array", 23: "inside a sequence" };
+  const spellings = { 1: "direct", 2: "computed", 3: "aliased", 4: "through globalThis", 5: "destructured", 7: "Math under another name", 9: "computed globalThis", 11: "computed key", 12: "destructured from globalThis.Math", 15: "Math assigned later", 18: "Math destructured from globalThis", 20: "Reflect.get", 21: "property descriptor", 22: "inside an array", 23: "inside a satisfies expression" };
   for (const [line, spelling] of Object.entries(spellings)) assert.ok(lines.has(Number(line)), `line ${line} (${spelling}) was not flagged: ${JSON.stringify(messages)}`);
   assert.ok(messages.every((m) => /node:crypto/.test(m.text)), "the message says what to use instead");
 });
