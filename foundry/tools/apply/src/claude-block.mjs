@@ -21,7 +21,7 @@ export function spliceBlock(text, body) {
   }
   const start = text.indexOf(BEGIN);
   const end = text.indexOf(END);
-  if (begins !== 1 || ends !== 1 || end < start) fail("FND-E024", { path: `${CLAUDE_FILE} (the foundry:begin and foundry:end markers must appear once each, in order)` });
+  if (begins !== 1 || ends !== 1 || end < start) fail("FND-E024", { path: `${CLAUDE_FILE} (broken markers: keep one foundry:begin line before one foundry:end line and reword any other mention)` });
   return `${text.slice(0, start + BEGIN.length)}${eol}${block}${eol}${text.slice(end)}`;
 }
 

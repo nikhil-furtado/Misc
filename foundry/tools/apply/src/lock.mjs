@@ -56,10 +56,16 @@ export function canonical(lock) {
 
 /** Validate and write the lock. A lock this unit cannot validate is a bug, never written. */
 export function writeLock(appDir, lock) {
+  const doc = assertLockValid(lock);
+  writeInside(appDir, LOCK_FILE, `${JSON.stringify(doc, null, 2)}\n`);
+  return doc;
+}
+
+/** The canonical lock, or FND-E090 when it would not validate (planners call it on the projected lock before writing). */
+export function assertLockValid(lock) {
   const doc = canonical(lock);
   const { valid, errors } = validateDocument("lock", doc);
   if (!valid) fail("FND-E090", { detail: `refusing to write an invalid lock (${formatErrors(errors)[0]})` });
-  writeInside(appDir, LOCK_FILE, `${JSON.stringify(doc, null, 2)}\n`);
   return doc;
 }
 

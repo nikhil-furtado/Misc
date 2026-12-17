@@ -64,9 +64,11 @@ test("[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY
   assert.deepEqual((await scan(lexed)).map((f) => [f.rule, f.file, f.line]), [["src/f.py", 1], ["src/g.ts", 2], ["src/r.ts", 2], ["src/t.ts", 1]].map(([f, l]) => ["failopen.secret-default", f, l]));
   // A shell or compose default on a secret fails too; ${NAME:?}, an empty default, a reference and a comment do not.
   const compose = `services:\n  app:\n    environment:\n      ${secretVar}: \${${secretVar}:-${lit}}\n      PORT: \${PORT:-3000}\n      ${tokenVar}: \${${tokenVar}:?set it}\n      ${keyVar}: \${${keyVar}:-}\n`;
-  const sh = `export ${secretVar}="\${${secretVar}:-${lit}}"\n# export ${tokenVar}=\${${tokenVar}:-${lit}}\nexport ${keyVar}=\${${keyVar}:-\${OLD_${keyVar}}}\n${tokenVar}=\${${tokenVar}='${lit}'}\n`;
-  const shell = await scan({ "deploy/compose.yml": compose, "start.sh": sh, "Dockerfile": `ENV ${secretVar}=\${${secretVar}-${lit}}\n`, "src/a.test.sh": sh });
-  assert.deepEqual(shell.map((f) => [f.rule, f.file, f.line]), [["Dockerfile", 1], ["deploy/compose.yml", 4], ["start.sh", 1], ["start.sh", 4]].map(([f, l]) => ["failopen.secret-default", f, l]));
+  const sh = `export ${secretVar}="\${${secretVar}:-${lit}}"\n# export ${tokenVar}=\${${tokenVar}:-${lit}}\nexport ${keyVar}=\${${keyVar}:-\${OLD_${keyVar}}}\n${tokenVar}=\${${tokenVar}='${lit}'}\nprintf '#%s' x; export ${passwordVar}=\${${passwordVar}:-${lit}}\n`;
+  // A Dockerfile ARG or ENV with a literal value on a secret bakes it into the image; a bare ARG, a reference, a placeholder do not.
+  const docker = [`ARG ${secretVar}=${lit}`, `ENV ${tokenVar} "${lit}"`, `ARG ${keyVar}`, `ENV ${passwordVar}="\${${passwordVar}}"`, "ENV PORT=3000", `env ${keyVar}=change-me`, `# ARG ${hashVar}=${lit}`].join("\n");
+  const shell = await scan({ "deploy/compose.yml": compose, "start.sh": sh, "Dockerfile": `ENV ${secretVar}=\${${secretVar}-${lit}}\n`, "deploy/app.dockerfile": `${docker}\n`, "src/a.test.sh": sh });
+  assert.deepEqual(shell.map((f) => [f.rule, f.file, f.line]), [["Dockerfile", 1], ["deploy/app.dockerfile", 1], ["deploy/app.dockerfile", 2], ["deploy/compose.yml", 4], ["start.sh", 1], ["start.sh", 4], ["start.sh", 5]].map(([f, l]) => ["failopen.secret-default", f, l]));
 });
 
 test("[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not", async () => {
@@ -186,7 +188,8 @@ test("[INV-guard-scanners-31] the comment lexer never reads code as a comment: t
   assert.equal(blank("a(); /* x\nb(); */\n  /* y\n z */ c();"), "a(); /* x\nb(); */\n      \n      c();");
   // Python f-strings: nested same-type quotes (3.12), format specs, doubled braces, `#` inside a field.
   assert.equal(blank('x = f"{o["#"]}"; y = 1 # c', "py"), 'x = f"{o["#"]}"; y = 1    ');
-  assert.equal(blank("x = f'{v:#x} {w:'^{n}}' # c\ny = rf\"{{#}}\\{\" # d", "py"), "x = f'{v:#x} {w:'^{n}}'    \ny = rf\"{{#}}\\{\"    ");
+  assert.equal(blank("x = f'{v:#x} {w:'^{n}}' # c\ny = rf\"{{#}}\\\\\" # d", "py"), "x = f'{v:#x} {w:'^{n}}'    \ny = rf\"{{#}}\\\\\"    ");
+  assert.equal(blank('x = rf"\\{o["#"]}"; y = rf"\\"#" # c', "py"), 'x = rf"\\{o["#"]}"; y = rf"\\"#"    ', "in a raw f-string a backslash escapes only a quote or a backslash");
   assert.equal(blank("x = t'''{a[1:2]\n# no}''' # c\ny = F'{(1, {2: 3})[1]}' # d\nz = f'open # c\nw = 1 # e", "py"), "x = t'''{a[1:2]\n# no}'''    \ny = F'{(1, {2: 3})[1]}'    \nz = f'open # c\nw = 1    ");
   assert.equal(blank("x = abf'#' # c\ny = b'''a\\''' # d'''", "py"), "x = abf'#'    \ny = b'''a\\''' # d'''");
   // Plain strings that close are marked, so a rule can ignore text that only names a call; others are not.
@@ -199,4 +202,20 @@ test("[INV-guard-scanners-31] the comment lexer never reads code as a comment: t
   const secret = `process.env.${NAMES.secretVar} ?? "dev-value"`;
   const found = await scan({ "src/a.ts": `export const u = \`\${secure ? \`https://\` : ""}\`; export const s = ${secret};\n`, "src/b.py": `x = f"{o["#"]}"; KEY = os.environ.get("${NAMES.secretVar}", "dev")\n` });
   assert.deepEqual(found.map((f) => [f.rule, f.file]), [["failopen.secret-default", "src/a.ts"], ["failopen.secret-default", "src/b.py"]]);
+  // Each mechanism the rule names, pinned by an input that hides the secret default when that mechanism is removed:
+  // agree.ts: only the regex reading of `(a) / b ... '/:id'` sees a `//` comment, so the readings must agree to blank;
+  // depth.ts: the `}` of an object literal inside `${...}` must not end the field, or the nested `//` template is a comment;
+  // keyword.ts: after `return` a `/` opens a regex, so its quote opens no string that pairs into a `"//"` comment;
+  // unclosed.ts, m.vue: a `/*` (template text in a .vue file) that never closes blanks nothing after it.
+  const mechanisms = await scan({
+    "src/agree.ts": `const p = (a) / b + '/:id' + '//' + x; export const s = ${secret};\n`,
+    "src/depth.ts": `const u = \`\${ {a: 1}.a + \`//\` }\`; export const s = ${secret};\n`,
+    "src/keyword.ts": `function f(t) { return /"/.test(t) ? "//" : t; } export const s = ${secret};\n`,
+    "src/unclosed.ts": `const a = 1;\n/* never closed\nexport const s = ${secret};\n`,
+    "src/m.vue": `<template>\n  <p>\n/*.ts files are scanned\n  </p>\n</template>\n<script setup lang="ts">\nconst s = ${secret};\n</script>\n`,
+  });
+  assert.deepEqual(mechanisms.map((f) => [f.rule, f.file, f.line]), [
+    ["failopen.secret-default", "src/agree.ts", 1], ["failopen.secret-default", "src/depth.ts", 1], ["failopen.secret-default", "src/keyword.ts", 1],
+    ["failopen.secret-default", "src/m.vue", 7], ["failopen.secret-default", "src/unclosed.ts", 3],
+  ]);
 });

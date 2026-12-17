@@ -1,7 +1,7 @@
 // Path safety for everything apply writes into an app. Every path that reaches the file system is relative, canonical
 // and resolved inside the app root; a parent that is a symbolic link out of the app, or a target that is itself a
 // symbolic link, is refused before a byte is written.
-import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fail } from "../../cli/src/index.mjs";
 
@@ -51,6 +51,31 @@ function assertNoEscape(appDir, abs, linkTargetOk = false) {
     return;
   }
   if (target.isSymbolicLink() && !linkTargetOk) fail("FND-E024", { path: relative(appDir, abs) });
+}
+
+/**
+ * Preflight for a planned write (or, with remove, a planned removal): the same refusals writeInside and removeInside
+ * would raise, raised now, so a command can find every refusal before its first write. Returns rel.
+ */
+export function checkTarget(appDir, rel, { remove = false } = {}) {
+  assertNoEscape(appDir, inside(appDir, rel), remove);
+  return rel;
+}
+
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * A shared app file (CLAUDE.md, package.json) as text, or null when it does not exist. A file that is not valid UTF-8
+ * is FND-E024: rewriting it would turn its other bytes into U+FFFD, and Foundry never changes bytes it does not own.
+ */
+export function readShared(appDir, rel) {
+  const abs = inside(appDir, rel);
+  if (!existsSync(abs)) return null;
+  try {
+    return STRICT_UTF8.decode(readFileSync(abs));
+  } catch {
+    return fail("FND-E024", { path: `${rel} (not valid UTF-8: Foundry will not rewrite it; convert it to UTF-8 first)` });
+  }
 }
 
 /** Write bytes or text at an app-relative path, creating parents; never through a symbolic link. */

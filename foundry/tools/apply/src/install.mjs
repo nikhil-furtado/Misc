@@ -1,13 +1,13 @@
 // The install engine shared by `new` and `add`: resolve the closure, plan every write (copies, scaffold files,
 // package.json, generated files) and check every conflict first, then write. A refused install writes nothing.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { FoundryError, closure, fail, loadPinsAt, pinned } from "../../cli/src/index.mjs";
 import { splitRef } from "../../cli/src/registry.mjs";
-import { applyModuleCopy, planModuleCopy } from "./copy.mjs";
-import { ensureEnvLocal, envEntries } from "./env.mjs";
-import { findInstalled, hashOf, rootFor, roots, writeLock } from "./lock.mjs";
+import { BASE_DIR, applyModuleCopy, planModuleCopy } from "./copy.mjs";
+import { applyEnvLocal, envEntries, planEnvLocal } from "./env.mjs";
+import { assertLockValid, findInstalled, hashOf, rootFor, roots, writeLock } from "./lock.mjs";
 import { mergePackage } from "./package-merge.mjs";
-import { inside, writeInside } from "./safe.mjs";
+import { checkTarget, inside, readShared, writeInside } from "./safe.mjs";
 import { appModel, applyWire, planWire } from "./wire.mjs";
 
 export const PACKAGE_FILE = "package.json";
@@ -67,9 +67,13 @@ export function planInstall({ home, registry, appDir, lock, dest, ids, noTests =
   }
   crossConflicts(registry, model, root.dest, incoming);
   const copies = incoming.map((entry) => planModuleCopy(appDir, root.dest, entry, { noTests }));
-  const scaffold = copies.flatMap((c) => c.scaffold.map((s) => ({ ...s, module: c.id })));
-  for (const s of scaffold) {
-    if (existsSync(inside(appDir, s.rel)) || Object.hasOwn(lock.template_files, s.rel)) fail("FND-E024", { path: s.rel });
+  const scaffold = planScaffold(appDir, lock, copies);
+  for (const c of copies) {
+    const owned = registry.modules.get(c.id).manifest.install === "owned";
+    for (const f of c.files) {
+      checkTarget(appDir, `${c.dir}/${f.rel}`);
+      if (owned) checkTarget(appDir, `${BASE_DIR}/${c.id}/${f.rel}`);
+    }
   }
   const pins = loadPinsAt(home).npm ?? {};
   const wanted = { dependencies: {}, devDependencies: {}, scripts: {} };
@@ -87,43 +91,86 @@ export function planInstall({ home, registry, appDir, lock, dest, ids, noTests =
     }
   }
   for (const name of Object.keys(wanted.devDependencies)) if (Object.hasOwn(wanted.dependencies, name)) delete wanted.devDependencies[name];
-  const pkgPath = inside(appDir, PACKAGE_FILE);
-  const pkgBefore = existsSync(pkgPath) ? readFileSync(pkgPath, "utf8") : "{}\n";
+  const pkgBefore = readShared(appDir, PACKAGE_FILE) ?? "{}\n";
   const pkg = mergePackage(pkgBefore, wanted, { scriptOwner: scriptOwnerOf(model) });
-  const extra = copies.map((c) => ({ dest: root.dest, id: c.id, manifest: registry.modules.get(c.id).manifest, files: new Set(c.files.map((f) => f.rel)) }));
-  const after = { ...lock, modules: { ...lock.modules } };
-  const wire = planWire(appDir, after, appModel(appDir, lock, extra));
-  for (const s of scaffold) if (wire.files.has(s.rel)) fail("FND-E024", { path: s.rel });
+  if (pkg.text !== pkgBefore) checkTarget(appDir, PACKAGE_FILE);
   const requester = new Map();
   for (const id of order) for (const ref of registry.modules.get(id).manifest.requires) if (!requester.has(splitRef(ref).id)) requester.set(splitRef(ref).id, id);
   const added = (id) => (ids.includes(id) ? addedBy : requester.get(id) ?? addedBy);
-  return { root, order, copies, scaffold, pkg, pkgChanged: pkg.text !== pkgBefore, wire, extra, added, incoming };
+  const entries = new Map(copies.map((c) => {
+    const { manifest } = registry.modules.get(c.id);
+    return [c.id, { version: manifest.version, api: manifest.api, install: manifest.install, added_by: added(c.id), files: Object.fromEntries(c.files.map((f) => [f.rel, f.hash])) }];
+  }));
+  // The lock as it will be written, so the CLAUDE.md block, the generated set and the lock itself are checked now.
+  const projected = structuredClone(lock);
+  recordInstall(projected, root.dest, entries, scaffold);
+  const extra = copies.map((c) => ({ dest: root.dest, id: c.id, manifest: registry.modules.get(c.id).manifest, files: new Set(c.files.map((f) => f.rel)) }));
+  const withNew = appModel(appDir, lock, extra);
+  const wire = planWire(appDir, projected, withNew, { forWrite: true, claudeLock: projected });
+  for (const s of scaffold) if (wire.files.has(s.rel)) fail("FND-E024", { path: s.rel });
+  projected.generated = Object.fromEntries([...wire.files].map(([rel, text]) => [rel, hashOf(text)]));
+  assertLockValid(projected);
+  const env = planEnvLocal(appDir, envEntries(withNew).filter((e) => entries.has(e.module)));
+  return { root, order, copies, scaffold, entries, pkg, pkgChanged: pkg.text !== pkgBefore, wire, env, extra, added, incoming };
 }
 
-/** Write a planned install and the lock. Returns { modules, envNames, contributes }. */
+/**
+ * Scaffold files of the incoming modules: { rel, src, hash, module, action: "write" | "keep" }. A target the app owns
+ * (on disk or tracked in another zone) is FND-E024. A target already tracked as scaffold (the module was added before,
+ * removed, and is added again) is kept when present, whatever the app did to it, and written again when missing.
+ */
+function planScaffold(appDir, lock, copies) {
+  const out = [];
+  for (const c of copies) {
+    for (const s of c.scaffold) {
+      if (out.some((o) => o.rel === s.rel)) fail("FND-E024", { path: `${s.rel} (scaffolded by two modules)` });
+      const tracked = Object.hasOwn(lock.template_files, s.rel) ? lock.template_files[s.rel] : null;
+      const abs = inside(appDir, s.rel);
+      const present = existsSync(abs) || isLink(abs);
+      if (tracked !== null && tracked.zone !== "scaffold") fail("FND-E024", { path: `${s.rel} (a template file of the app)` });
+      if (tracked === null && present) fail("FND-E024", { path: s.rel });
+      const action = present ? "keep" : "write";
+      if (action === "write") checkTarget(appDir, s.rel);
+      out.push({ ...s, module: c.id, action });
+    }
+  }
+  return out;
+}
+
+const isLink = (abs) => { try { return lstatSync(abs).isSymbolicLink(); } catch { return false; } };
+
+/** Record an install in a lock (the real one, or a projected copy): module entries and scaffold files. */
+function recordInstall(lock, dest, entries, scaffold) {
+  const root = rootFor(lock, dest);
+  for (const [id, entry] of entries) root.modules[id] = structuredClone(entry);
+  for (const s of scaffold) if (s.action === "write") lock.template_files[s.rel] = { sha256: s.hash, zone: "scaffold" };
+}
+
+/**
+ * Write a planned install and the lock. Every refusal was raised by planInstall, so this only writes. Returns
+ * { modules, envNames, contributes, keptScaffold }.
+ */
 export function applyInstall({ appDir, lock, plan }) {
   for (const copy of plan.copies) {
     const { manifest } = plan.incoming.find((e) => e.id === copy.id);
-    const files = applyModuleCopy(appDir, copy, { owned: manifest.install === "owned" });
-    plan.root.modules[copy.id] = { version: manifest.version, api: manifest.api, install: manifest.install, added_by: plan.added(copy.id), files };
+    applyModuleCopy(appDir, copy, { owned: manifest.install === "owned" });
   }
-  for (const s of plan.scaffold) {
-    writeInside(appDir, s.rel, readFileSync(s.src));
-    lock.template_files[s.rel] = { sha256: hashOf(readFileSync(s.src)), zone: "scaffold" };
-  }
+  for (const s of plan.scaffold) if (s.action === "write") writeInside(appDir, s.rel, readFileSync(s.src));
+  recordInstall(lock, plan.root.dest, plan.entries, plan.scaffold);
   if (plan.pkgChanged) writeInside(appDir, PACKAGE_FILE, plan.pkg.text);
   applyWire(appDir, lock, plan.wire);
-  const model = appModel(appDir, lock);
-  const envNames = ensureEnvLocal(appDir, envEntries(model).filter((e) => plan.copies.some((c) => c.id === e.module)));
+  const envNames = applyEnvLocal(appDir, plan.env);
   writeLock(appDir, lock);
   const contributes = plan.incoming.flatMap(({ id, manifest }) => Object.entries(manifest.contributes ?? {}).flatMap(([registry, items]) => items.map((item) => ({ module: id, registry, item }))));
-  return { modules: plan.copies.map((c) => c.id), envNames, contributes };
+  const keptScaffold = plan.scaffold.filter((s) => s.action === "keep").map((s) => s.rel);
+  return { modules: plan.copies.map((c) => c.id), envNames, contributes, keptScaffold };
 }
 
 /** Lines that tell the agent what to paste into the thin registries and what the install changed. */
 export function installLines(lock, plan, result) {
   const lines = [`installed ${result.modules.length} module(s) into ${plan.root.dest}: ${result.modules.join(", ") || "(none new)"}`];
   for (const [key, names] of Object.entries(plan.pkg.added)) lines.push(`package.json ${key}: + ${names.join(", ")}`);
+  for (const rel of result.keptScaffold ?? []) lines.push(`scaffold ${rel}: kept as the app has it (scaffolded by an earlier add)`);
   if (result.envNames.length > 0) lines.push(`.env.local: added ${result.envNames.join(", ")} (values not shown)`);
   for (const c of result.contributes) lines.push(`add to ${lock.dest}/registry/${c.registry}.ts (${c.module}): ${JSON.stringify(c.item)}`);
   const tables = plan.incoming.filter((e) => e.manifest.db).map((e) => e.id);

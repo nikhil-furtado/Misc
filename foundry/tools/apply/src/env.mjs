@@ -5,12 +5,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { EXIT, fail, usage } from "../../cli/src/index.mjs";
 import { renderEnvExample, topoOrder, ENV_EXAMPLE } from "./generate.mjs";
 import { findApp, readLock } from "./lock.mjs";
-import { inside, writeInside } from "./safe.mjs";
+import { checkTarget, inside, readShared, writeInside } from "./safe.mjs";
 import { appModel } from "./wire.mjs";
 
 export const ENV_LOCAL = ".env.local";
 export const GITIGNORE = ".gitignore";
-const PLACEHOLDER = /^CHANGE_ME/;
+const PLACEHOLDER = /^change_me/i;
 
 export const spec = {
   name: "env",
@@ -32,9 +32,12 @@ export function envEntries(model) {
   return out;
 }
 
-/** Why a production value is not ready, or null: unset, placeholder or shorter than min_length. Never returns the value. */
+/**
+ * Why a production value is not ready, or null: unset (also empty or blank), a CHANGE_ME placeholder in any case, or
+ * shorter than min_length. Never returns the value.
+ */
 export function prodProblem(entry, value) {
-  if (value === undefined || value === "") return "unset";
+  if (value === undefined || value.trim() === "") return "unset";
   if (PLACEHOLDER.test(value)) return "placeholder";
   if (entry.min_length && value.length < entry.min_length) return `shorter than ${entry.min_length}`;
   return null;
@@ -64,13 +67,13 @@ export function checkReport(appDir, model) {
 const quote = (v) => (/^[A-Za-z0-9_./:@+-]*$/.test(v) ? v : JSON.stringify(v));
 
 /**
- * Append the variables .env.local lacks: a fresh random value for each secret (never derived from a literal), the
- * dev_default of the others, a commented line for a required variable without one. Existing lines are never changed.
- * Returns the names written (values are never returned).
+ * Plan appending the variables .env.local lacks: a fresh random value for each secret (never derived from a literal),
+ * the dev_default of the others, a commented line for a required variable without one. Existing lines are never
+ * changed. Both targets (.env.local and .gitignore) are preflighted here, so a link is refused before any write.
+ * Returns { names, env: text | null, gitignore: text | null }; names are the variables written, never their values.
  */
-export function ensureEnvLocal(appDir, entries) {
-  const abs = inside(appDir, ENV_LOCAL);
-  const current = existsSync(abs) ? readFileSync(abs, "utf8") : "";
+export function planEnvLocal(appDir, entries) {
+  const current = readShared(appDir, ENV_LOCAL) ?? "";
   const present = new Set([...current.matchAll(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((m) => m[1]));
   const lines = [];
   const names = [];
@@ -83,19 +86,29 @@ export function ensureEnvLocal(appDir, entries) {
     else continue;
     names.push(e.name);
   }
-  if (lines.length === 0) return names;
+  if (lines.length === 0) return { names, env: null, gitignore: null };
+  checkTarget(appDir, ENV_LOCAL);
   const head = current.length === 0 ? "# Development values written by foundry. Git-ignored: never commit this file.\n" : current.endsWith("\n") ? "" : "\n";
-  writeInside(appDir, ENV_LOCAL, `${current}${head}${lines.join("\n")}\n`, 0o600);
-  ensureIgnored(appDir);
-  return names;
+  const gitignore = ignoredText(appDir);
+  if (gitignore !== null) checkTarget(appDir, GITIGNORE);
+  return { names, env: `${current}${head}${lines.join("\n")}\n`, gitignore };
 }
 
-/** Make sure git ignores .env.local: append the line to .gitignore when no line covers it. */
-export function ensureIgnored(appDir) {
-  const abs = inside(appDir, GITIGNORE);
-  const text = existsSync(abs) ? readFileSync(abs, "utf8") : "";
-  if (text.split(/\r?\n/).some((l) => [ENV_LOCAL, `/${ENV_LOCAL}`, ".env*", ".env.*", ".env*.local"].includes(l.trim()))) return;
-  writeInside(appDir, GITIGNORE, `${text}${text.length === 0 || text.endsWith("\n") ? "" : "\n"}${ENV_LOCAL}\n`);
+/** Write a planned .env.local (mode 0600) and .gitignore line. Returns the names written. */
+export function applyEnvLocal(appDir, plan) {
+  if (plan.env !== null) writeInside(appDir, ENV_LOCAL, plan.env, 0o600);
+  if (plan.gitignore !== null) writeInside(appDir, GITIGNORE, plan.gitignore);
+  return plan.names;
+}
+
+/** Plan and write in one step (callers that have nothing else to write). Returns the names written. */
+export const ensureEnvLocal = (appDir, entries) => applyEnvLocal(appDir, planEnvLocal(appDir, entries));
+
+/** The .gitignore text with a .env.local line appended, or null when a line already covers it. */
+function ignoredText(appDir) {
+  const text = readShared(appDir, GITIGNORE) ?? "";
+  if (text.split(/\r?\n/).some((l) => [ENV_LOCAL, `/${ENV_LOCAL}`, ".env*", ".env.*", ".env*.local"].includes(l.trim()))) return null;
+  return `${text}${text.length === 0 || text.endsWith("\n") ? "" : "\n"}${ENV_LOCAL}\n`;
 }
 
 export async function run(ctx) {

@@ -5,8 +5,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { EXIT, fail } from "../../cli/src/index.mjs";
 import { CLAUDE_FILE, renderBlock, spliceBlock } from "./claude-block.mjs";
 import { renderAll, isGeneratedText } from "./generate.mjs";
-import { findApp, hashOf, installedManifest, readLock, roots, writeLock } from "./lock.mjs";
-import { inside, removeInside, writeInside } from "./safe.mjs";
+import { LOCK_FILE, findApp, hashOf, installedManifest, readLock, roots, writeLock } from "./lock.mjs";
+import { checkTarget, inside, readShared, removeInside, writeInside } from "./safe.mjs";
 
 export const spec = {
   name: "wire",
@@ -41,10 +41,13 @@ export function appModel(appDir, lock, extra = []) {
 }
 
 /**
- * Plan a wire run without writing: { files: Map, write: [rel], stale: [rel], keep: [rel] }. A target that exists, is not in
- * lock.generated and lacks the generated header is FND-E024 (a module never overwrites an app file).
+ * Plan a wire run without writing: { files: Map, write: [rel], stale: [rel], keep: [rel], claude: text | null }. A target
+ * that exists, is not in lock.generated and lacks the generated header is FND-E024 (a module never overwrites an app file).
+ * With forWrite (every caller that goes on to applyWire) every refusal a write could raise is raised here instead: the
+ * targets are preflighted (no link, nothing outside the app) and the CLAUDE.md splice is computed from claudeLock (the
+ * lock as it will be written), so broken markers stop the command before its first write.
  */
-export function planWire(appDir, lock, model) {
+export function planWire(appDir, lock, model, { forWrite = false, claudeLock = lock } = {}) {
   const files = renderAll(model);
   const write = [];
   for (const [rel, text] of files) {
@@ -60,24 +63,33 @@ export function planWire(appDir, lock, model) {
     if (disk === null) continue;
     (hashOf(disk) === hash ? stale : keep).push(rel);
   }
-  return { files, write, stale: stale.sort(), keep: keep.sort() };
+  let claude = null;
+  if (forWrite) {
+    for (const rel of write) checkTarget(appDir, rel);
+    for (const rel of stale) checkTarget(appDir, rel, { remove: true });
+    claude = planClaude(appDir, claudeLock);
+    if (claude !== null) checkTarget(appDir, CLAUDE_FILE);
+    checkTarget(appDir, LOCK_FILE);
+  }
+  return { files, write, stale: stale.sort(), keep: keep.sort(), claude, forWrite };
 }
 
-/** Apply a planned wire: write changed files, delete unedited stale ones, record hashes, refresh CLAUDE.md. */
+/** Apply a planned wire: write changed files, delete unedited stale ones, record hashes, write the planned CLAUDE.md. */
 export function applyWire(appDir, lock, plan) {
+  if (!plan.forWrite) fail("FND-E090", { detail: "applyWire needs a plan made with planWire(..., { forWrite: true })" });
   for (const rel of plan.write) writeInside(appDir, rel, plan.files.get(rel));
   for (const rel of plan.stale) removeInside(appDir, rel);
   lock.generated = Object.fromEntries([...plan.files].map(([rel, text]) => [rel, hashOf(text)]));
-  refreshClaude(appDir, lock);
+  if (plan.claude !== null) writeInside(appDir, CLAUDE_FILE, plan.claude);
   return { written: plan.write, removed: plan.stale, kept: plan.keep };
 }
 
-/** Rewrite only the marker block of CLAUDE.md (creating the file when the app has none). */
-export function refreshClaude(appDir, lock) {
-  const current = readIf(appDir, CLAUDE_FILE);
-  const text = current === null ? `# ${lock.template.id} app\n` : current.toString("utf8");
+/** The new CLAUDE.md text (only the marker block replaced; a new file when the app has none), or null when unchanged. */
+export function planClaude(appDir, lock) {
+  const current = readShared(appDir, CLAUDE_FILE);
+  const text = current === null ? `# ${lock.template.id} app\n` : current;
   const next = spliceBlock(text, renderBlock(lock));
-  if (next !== text) writeInside(appDir, CLAUDE_FILE, next);
+  return current !== null && next === text ? null : next;
 }
 
 /** Differences between disk and what wire would write: [{ rel, why }]. */
@@ -92,14 +104,16 @@ export function checkWire(appDir, lock, plan) {
 export async function run(ctx) {
   const appDir = findApp(ctx.cwd);
   const lock = readLock(appDir);
-  const plan = planWire(appDir, lock, appModel(appDir, lock));
   if (ctx.flags.check) {
+    const plan = planWire(appDir, lock, appModel(appDir, lock));
     const diffs = checkWire(appDir, lock, plan);
-    ctx.out.respond({ ok: diffs.length === 0, differences: diffs }, diffs.map((d) => `${d.rel}: ${d.why}`));
-    if (diffs.length > 0) fail("FND-E021", { file: diffs[0].rel, module: "the generated set (run foundry wire)" });
+    const fix = "fix: run `foundry wire` to regenerate them; a generated file is never edited by hand (change the module or the lock input instead)";
+    ctx.out.respond({ ok: diffs.length === 0, differences: diffs }, [...diffs.map((d) => `${d.rel}: ${d.why}`), ...(diffs.length > 0 ? [fix] : [])]);
+    if (diffs.length > 0) fail("FND-E021", { file: diffs[0].rel, module: "the generated set" });
     if (!ctx.out.json) ctx.out.text([`wire --check: ${plan.files.size} generated files match`]);
     return EXIT.ok;
   }
+  const plan = planWire(appDir, lock, appModel(appDir, lock), { forWrite: true });
   const report = applyWire(appDir, lock, plan);
   writeLock(appDir, lock);
   ctx.out.respond({ ok: true, ...report, generated: [...plan.files.keys()] }, [

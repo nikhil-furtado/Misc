@@ -269,6 +269,34 @@
         "export MODE=${MODE:-dev}"
        ]
       ]
+     },
+     {
+      "file": "Dockerfile",
+      "flag": [
+       [
+        "ARG JWT_",
+        "SECRET=dev",
+        "secret123"
+       ],
+       [
+        "ENV API_",
+        "TOKEN dev",
+        "value"
+       ]
+      ],
+      "clean": [
+       [
+        "ARG JWT_",
+        "SECRET"
+       ],
+       [
+        "ENV JWT_",
+        "SECRET=${JWT_SECRET}"
+       ],
+       [
+        "ENV PORT=3000"
+       ]
+      ]
      }
     ]
    }
@@ -298,7 +326,7 @@
    "id": "failopen.math-random",
    "severity": "error",
    "message": "Math.random is used in runtime code.",
-   "hint": "Use crypto.randomInt or crypto.randomBytes, or take randomness as a parameter.",
+   "hint": "Use a cryptographic source (crypto.randomInt or crypto.randomBytes; Python: the secrets module), or take randomness as a parameter.",
    "selfTest": {
     "file": "src/x.ts",
     "flag": [

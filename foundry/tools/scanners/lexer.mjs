@@ -97,7 +97,7 @@ function pyString(st, i, cx) {
   while (j > 0 && i - j < 2 && /[rbuftRBUFT]/.test(text[j - 1])) j--;
   const prefix = j > 0 && /\w/.test(text[j - 1]) ? "" : text.slice(j, i);
   const q = text.startsWith(text[i].repeat(3), i) ? text[i].repeat(3) : text[i];
-  if (/[ftFT]/.test(prefix)) { st.fr.push({ t: FSTR, q }); return span(st, i, q.length, CODE); }
+  if (/[ftFT]/.test(prefix)) { st.fr.push({ t: FSTR, q, raw: /[rR]/.test(prefix) }); return span(st, i, q.length, CODE); }
   const [end, closed] = quoteEnd(text, i + q.length, q, cx.n);
   return span(st, i, end - i, closed ? STR : CODE);
 }
@@ -107,7 +107,7 @@ function stepPy(st, i, cx) {
   const top = fr[fr.length - 1];
   const c = text[i];
   if (top.t === FSTR) {
-    if (c === "\\") return span(st, i, 2, CODE);
+    if (c === "\\") return span(st, i, top.raw && text[i + 1] !== top.q[0] && text[i + 1] !== "\\" ? 1 : 2, CODE); // raw: `\{` opens a field
     if (text.startsWith(top.q, i)) { fr.pop(); return span(st, i, top.q.length, CODE); }
     if (c === "\n" && top.q.length === 1) fr.pop();
     else if (c === "{" && text[i + 1] === "{") return span(st, i, 2, CODE);

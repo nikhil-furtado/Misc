@@ -120,7 +120,7 @@ export const brandScanner = {
     // and no opt-out, a scan cannot find names: say so.
     let deny = null;
     if (opts.denylist) deny = loadDenylist(opts.denylist);
-    else if (opts.denylist === undefined) { try { deny = loadDenylist(resolveDenylist(undefined)); } catch { deny = null; } }
+    else if (opts.denylist === undefined) { const found = resolveDenylist(undefined); deny = found && loadDenylist(found); } // a corrupt file throws
     if (deny && !namesSomething(deny)) deny = null;
     const missing = !deny && opts.denylist !== false;
     return {

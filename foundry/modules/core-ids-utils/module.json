@@ -1,0 +1,45 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-ids-utils",
+  "title": "Prefixed ULIDs, ports/adapters, typed event bus, cache kit",
+  "summary": "Prefixed ULID and deterministic ids, driver selection and AppContext for ports and adapters, TTL/LRU cache with fail-open Redis and versione",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "core",
+      "ids",
+      "utils"
+    ],
+    "when_to_use": "FILL: the situation in which an app needs this module.",
+    "not_for": []
+  },
+  "npm_dev": {
+    "ioredis": "pin",
+    "qrcode": "pin",
+    "zod": "pin"
+  }
+}

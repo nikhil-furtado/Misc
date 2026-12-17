@@ -32,6 +32,8 @@ const LET_ENV = new RegExp(`\\b(?:let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=;\\n
 // A shell or compose default on a secret: ${NAME:-literal}, ${NAME-literal}, ${NAME:=literal}; ${NAME:?} fails closed.
 const SHELL_FILE = /\.(?:sh|bash|zsh|ya?ml|env)$|^\.env|^Dockerfile|\.dockerfile$/i;
 const SHELL_DEFAULT = /\$\{([A-Za-z_]\w*):?[-=]([^}\n]{0,256})\}/g;
+// A Dockerfile ARG or ENV with a literal value bakes a default into the image (ARG X=v, ENV X=v, ENV X v); ${...} is a reference.
+const DOCKER_DEFAULT = /^[ \t]*(?:ARG|ENV)[ \t]+([A-Za-z_]\w*)(?:=|[ \t]+)(?!["']?\$)([^\s\\]{1,256})/gim;
 const nameTokens = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
 /** Does a variable or env name denote a secret: SECRET, PASSWORD, TOKEN, KEY, HASH and kin, never a public key or a commit hash. */
 export function isSecretName(name) {
@@ -140,7 +142,8 @@ function nodeEnvGuards(text) {
 function shellDefaults(raw, rel) {
   const text = raw.replace(/^[ \t]*#.*$/gm, "");
   const lines = new Set();
-  for (const m of matches(SHELL_DEFAULT, text)) {
+  const docker = /^Dockerfile|\.dockerfile$/i.test(rel.slice(rel.lastIndexOf("/") + 1)) ? [...matches(DOCKER_DEFAULT, text)] : [];
+  for (const m of [...matches(SHELL_DEFAULT, text), ...docker]) {
     const value = m[2].trim().replace(/^(["'])(.*)\1$/, "$2");
     if (value && !isPlaceholder(value) && isSecretName(m[1])) lines.add(lineOf(text, m.index));
   }
