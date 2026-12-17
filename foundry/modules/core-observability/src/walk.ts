@@ -68,6 +68,21 @@ function unbox(value: object): unknown {
   }
 }
 
+/** An Error from this realm or another (a vm context, a worker): the internal tag, not the prototype chain, decides. */
+export function isErrorLike(value: unknown): value is Error {
+  if (value instanceof Error) return true;
+  try {
+    return typeof value === "object" && value !== null && Object.prototype.toString.call(value) === "[object Error]";
+  } catch {
+    return false; // a revoked proxy
+  }
+}
+
+/** Set a key as an own property: `out["__proto__"] = v` would set the prototype and lose the entry. */
+function setOwn(out: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 const SUMMARY_KEYS = ["code", "status", "statusCode", "reason", "reference", "ref"] as const;
 
 /** Stack frames only: the first lines of a stack repeat the error's message. */
@@ -77,7 +92,7 @@ function flattenError(e: Error, st: State): Record<string, unknown> {
   const out: Record<string, unknown> = { name: safeName(e) };
   if (st.o.errors === "full") {
     out["message"] = e.message;
-    for (const [k, v] of Object.entries(e)) if (!(k in out)) out[k] = v;
+    for (const [k, v] of Object.entries(e)) if (!Object.prototype.hasOwnProperty.call(out, k)) setOwn(out, k, v);
   } else {
     for (const k of SUMMARY_KEYS) {
       const v: unknown = (e as unknown as Record<string, unknown>)[k];
@@ -85,8 +100,9 @@ function flattenError(e: Error, st: State): Record<string, unknown> {
     }
   }
   if (st.o.stacks && typeof e.stack === "string") out["stack"] = st.o.errors === "full" ? e.stack : framesOnly(e.stack);
-  if (e.cause !== undefined) out["cause"] = e.cause instanceof Error || st.o.errors === "full" ? e.cause : typeof e.cause;
-  if (e instanceof AggregateError && Array.isArray(e.errors)) out["errors"] = e.errors;
+  if (e.cause !== undefined) out["cause"] = isErrorLike(e.cause) || st.o.errors === "full" ? e.cause : typeof e.cause;
+  const errors: unknown = (e as { errors?: unknown }).errors;
+  if ((e instanceof AggregateError || safeName(e) === "AggregateError") && Array.isArray(errors)) out["errors"] = errors;
   return out;
 }
 
@@ -125,7 +141,7 @@ function walk(value: unknown, st: State, forced: boolean, depth: number): JsonVa
     if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return `[binary:${value.byteLength}bytes]`;
     const primitive = unbox(value);
     if (primitive !== NOT_BOXED) return walk(primitive, st, forced, depth + 1); // new String(secret) is a string
-    if (value instanceof Error) return walk(flattenError(value, st), st, forced, depth + 1);
+    if (isErrorLike(value)) return walk(flattenError(value, st), st, forced, depth + 1);
     const toJSON: unknown = (value as { toJSON?: unknown }).toJSON;
     if (typeof toJSON === "function") return walk(toJSON.call(value), st, forced, depth + 1); // URL, Decimal, ...
     if (Array.isArray(value)) {
@@ -145,7 +161,7 @@ function walk(value: unknown, st: State, forced: boolean, depth: number): JsonVa
     const put = (k: unknown, v: unknown): void => {
       const rawKey = typeof k === "string" ? k : typeof k === "number" || typeof k === "boolean" ? String(k) : `[${typeof k}]`;
       const key = budgetedString(rawKey, st);
-      out[key] = walk(v, st, forced || st.o.isSensitiveKey(rawKey), depth + 1);
+      setOwn(out, key, walk(v, st, forced || st.o.isSensitiveKey(rawKey), depth + 1));
     };
     if (value instanceof Map) {
       let i = 0;

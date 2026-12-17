@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { assertNoLeak, createRedactor, redactDeep } from "../src/index";
 
@@ -38,6 +39,13 @@ describe("the structural walk", () => {
   it("[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable", () => {
     expect(redactDeep({ credentials: { primary: "abcd1234", note: "rotate in June" } })).toEqual({ credentials: { primary: "[redacted:8chars]", note: "[redacted:14chars]" } });
     expect(redactDeep({ model_key: { provider: "p", label: "Wide 4:5", unit_cost_minor: 240 } })).toEqual({ model_key: { provider: "p", label: "Wide 4:5", unit_cost_minor: 240 } });
+    // Camel-split stems and run-together qualifier + key are credential names too; a value of no known shape goes.
+    const phrase = j("blue monkey ", "river");
+    const names = ["passPhrase", "passCode", "PassWord", "pass_phrase", "sessId", "authkey", "AUTHKEY", "masterkey", "encryptionkey", "ENCRYPTIONKEY",
+      "clientkey", "refreshkey", "rootkey", "hmackey", "webhookkey", "licensekey", "datakey", "kekkey", "hmacsig"];
+    const out = redactDeep(Object.fromEntries(names.map((n) => [n, phrase]))) as Record<string, unknown>;
+    for (const n of names) expect(out[n], n).toBe(`[redacted:${phrase.length}chars]`);
+    for (const n of ["secretary_id", "monkey", "keyboard_layout", "turnkey_mode", "passenger_count"]) expect(redactDeep({ [n]: "kept" }), n).toEqual({ [n]: "kept" });
   });
 
   it("a real key under an innocent name is still caught by its shape", () => {
@@ -74,10 +82,26 @@ describe("the structural walk", () => {
     expect(reads).toBe(5);
     const big = new Set(Array.from({ length: 10 }, (_, i) => i));
     expect(createRedactor({ maxEntries: 3 }).deep(big)).toEqual([0, 1, 2, "[7 more]"]);
+    // A Set is read lazily: past maxEntries no further member is pulled from its iterator.
+    let pulled = 0;
+    const counting = new Set(Array.from({ length: 1000 }, (_, i) => i));
+    const members = counting.values.bind(counting);
+    Object.defineProperty(counting, Symbol.iterator, { value: function* () { for (const v of members()) { pulled += 1; yield v; } } });
+    expect(createRedactor({ maxEntries: 3 }).deep(counting)).toEqual([0, 1, 2, "[997 more]"]);
+    expect(pulled).toBeLessThanOrEqual(4);
     expect(createRedactor({ maxEntries: 2 }).deep(new Map([["a", 1], ["b", 2], ["c", 3]]))).toEqual({ a: 1, b: 2, "[more]": "1 more" });
     const out = createRedactor({ maxChars: 100 }).deep(Array.from({ length: 10 }, () => "x".repeat(40))) as string[];
     expect(out.filter((x) => x === "[budget]").length).toBeGreaterThan(5);
     expect(JSON.stringify(out).length).toBeLessThan(400);
+  });
+
+  it("a '__proto__' key keeps its entry, and an Error from another realm is flattened as an Error with its cause chain", () => {
+    const parsed = JSON.parse('{"__proto__": {"note": "kept"}, "password": "abcdefgh"}') as unknown;
+    expect(JSON.stringify(redactDeep(parsed))).toBe('{"__proto__":{"note":"kept"},"password":"[redacted:8chars]"}');
+    const foreign = runInNewContext("const e = new TypeError('outer'); e.cause = new Error('inner'); e.code = 'E_X'; e") as Error;
+    expect(foreign instanceof Error).toBe(false);
+    expect(createRedactor({ errors: "summary" }).deep(foreign)).toEqual({ name: "TypeError", code: "E_X", cause: { name: "Error" } });
+    expect(redactDeep(foreign)).toMatchObject({ name: "TypeError", message: "outer", cause: { message: "inner" } });
   });
 
   it("a URL object is walked through its toJSON, so a credential in its query is caught", () => {

@@ -1,112 +1,106 @@
 {
- "unit": "foundry-cli-lifecycle",
- "round": 3,
- "verdict": "fail",
- "status_confirmed": "verified-partial",
- "status_claimed": "verified-partial",
- "acceptance_checked": 9,
- "acceptance_total": 9,
- "acceptance_held": 8,
- "acceptance": [
-  {
-   "item": "node --test tools/lifecycle/test passes",
-   "holds": true,
-   "evidence": "101/101, 0 skipped, through tools/toolchain/run-heavy with cwd and HOME in /tmp/fv-lifecycle-1, under TZ=Asia/Kolkata (FOUNDRY_TEST_SHUFFLE=7) and TZ=UTC (FOUNDRY_TEST_SHUFFLE=5); the in-suite probes ran."
+  "unit": "foundry-cli-lifecycle",
+  "round": 4,
+  "verdict": "fail",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 9,
+  "acceptance_total": 9,
+  "acceptance_held": 8,
+  "acceptance": [
+    {
+      "item": "node --test tools/lifecycle/test passes",
+      "holds": true,
+      "evidence": "103/103, 0 skipped, via tools/toolchain/run-heavy with cwd and HOME under /tmp/fv-foundry-cli-lifecycle-4, TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=11 and TZ=UTC FOUNDRY_TEST_SHUFFLE=3; the 27 in-suite probes ran."
+    },
+    {
+      "item": "Managed module: upgrade overwrites cleanly and doctor exits non-zero when a managed file hash differs from the lock",
+      "holds": true,
+      "evidence": "Real CLI scratch app: core-guard 1.0.0 -> 1.0.1 applied; a hand-edited src/index.ts then gives doctor exit 1 ('DRIFT core-guard: src/index.ts differ from the lock') and status --ci exit 1."
+    },
+    {
+      "item": "Owned module edited locally and upstream: clean merge of separate hunks; overlapping hunks leave markers, UPGRADE-REPORT.md, exit 3, tree unchanged",
+      "holds": true,
+      "evidence": "Real CLI: overlapping edit (with a non-ASCII app edit and an upstream file with a non-ASCII name) -> exit 3, snapshot outside .foundry/upgrade and UPGRADE-REPORT.md identical, report written; after resolving, accept exit 0 and the new file and lock 1.1.0 appear. INV-6/7/8/25 tests pass."
+    },
+    {
+      "item": "upgrade --security-only applies only [security] patch releases; status --ci exits non-zero on an unapplied advisory or managed drift",
+      "holds": true,
+      "evidence": "Real CLI: core-guard 1.0.1 [security] + ui-cards 1.0.1 [feat]: status --ci exit 1; upgrade --all --security-only exit 0 moves only core-guard; status --ci then exit 0; managed drift -> status --ci exit 1."
+    },
+    {
+      "item": "backport <id> emits a patch git apply accepts against modules/<id>/ in the kit",
+      "holds": true,
+      "evidence": "Real CLI backport after an accepted merge exit 0; INV-15 test applies the patch with git apply --check and git apply in the kit."
+    },
+    {
+      "item": "upgrade never needs the Foundry git history or an absolute Foundry path from the lock",
+      "holds": true,
+      "evidence": "Every scratch kit is a non-git copy reached through FOUNDRY_HOME; INV-9 test passes."
+    },
+    {
+      "item": "theme overrides.css is preserved across upgrades and the contrast gate runs over the final cascade (theme + overrides)",
+      "holds": false,
+      "evidence": "Preservation holds (INV-13). The gate does not judge the final cascade: it assumes any 'sure' override (specificity 0,1,0) beats the theme's own value, but FRAMEWORK-SPEC 8.4 (line 997) defines tokens.css as [data-theme=\"<id>\"][data-mode=\"light|dark\"] blocks (0,2,0), and it reads --color-<role> as the role although tailwind-theme.css is '@theme inline' (utilities read var(--<role>)). Real CLI: a theme upgrade that drops ink-1 to 2.32:1 passes 'upgrade --all' (exit 0, no FND-E032) and 'doctor --ci' (exit 0, scanners present) when overrides.css holds ':root { --ink-1: #1a1c20 }', '[data-theme=\"calm\"] {...}', '[data-mode=\"light\"] {...}' or ':root { --color-ink-1: #1a1c20 }'; the control without the override is refused. See finding 1."
+    },
+    {
+      "item": "install-skills --print prints exactly what would be written and writes nothing; without --user it refuses; --user writes a skill and a pointer line only",
+      "holds": true,
+      "evidence": "Real CLI with HOME under /tmp: --print exit 0, 0 files written, printed text contains the written SKILL.md; no flag exit 2; --user exit 0 writes only .claude/skills/foundry/SKILL.md and .claude/CLAUDE.md. INV-21/22 tests pass."
+    },
+    {
+      "item": "A [breaking] release ships MIGRATION: text and an optional codemod the CLI runs before the merge",
+      "holds": true,
+      "evidence": "INV-10/11/29 tests pass (refused without --major with the MIGRATION text; codemod runs before the merge under the permission model; failing codemod is FND-E032 before any write)."
+    }
+  ],
+  "invariants_attacked": 12,
+  "invariants_survived_attack": 10,
+  "prior_findings": {
+    "major INV-12 contrast gate (tokenizer, escapes/i flag, :not(&), independent maybe rules, prefers-color-scheme, @import)": "fixed for every reported shape: strings/escapes/comments/url() are tokens, the i flag and escapes are honoured, & inside :not() excludes nothing, maybe values are crossed (cartesian product), prefers-color-scheme and every @-rule may apply in every mode, @import fails closed; 60+ hostile inputs of my own (CDO/CDC, BOM, @charset, @namespace, stray braces, !IMPORTANT, comment-split !important, colour syntaxes, var() chains, cycles and fallbacks, @property inherits:false, 300 candidate values) are all refused or correctly allowed. But the gate still passes a failing cascade on the theme side of the cascade (new evidence, finding 1), so the major stands.",
+    "minor INV-28 no-working-git branch unpinned": "fixed: both mutations (tree: null -> false; dropping the view.tree === null check) now fail the new INV-28 test.",
+    "minor INV-12 other attribute operators unpinned": "fixed: ~=, |=, case-mismatched values and non-root selectors are pinned as non-repairs.",
+    "minor .dark/.theme-light read as both modes": "fixed: they scope their mode as the token contract defines them (AGENT.md updated)."
   },
-  {
-   "item": "Managed module: upgrade overwrites cleanly and doctor exits non-zero when a managed file hash differs from the lock",
-   "holds": true,
-   "evidence": "Real CLI scratch app: core-guard 1.0.0 -> 1.0.1 [security] via upgrade --all --security-only exit 0; a hand-edited managed file then gives doctor exit 1 with DRIFT."
-  },
-  {
-   "item": "Owned module edited locally and upstream: non-overlapping hunks merge via git merge-file against .foundry/base; overlapping hunks leave markers, write UPGRADE-REPORT.md, exit 3 and leave the tree unchanged",
-   "holds": true,
-   "evidence": "Real CLI: overlapping app/upstream edit of a ui-cards file -> exit 3, UPGRADE-REPORT.md written, git status of the app shows only '?? .foundry/upgrade/' and '?? UPGRADE-REPORT.md'. Clean-merge, CRLF, half-removed, no-git, deleted-in-app and binary cases are pinned in upgrade-owned.test.mjs (mutations killed)."
-  },
-  {
-   "item": "upgrade --security-only applies only [security] patch releases; status --ci exits non-zero on an unapplied security advisory or managed drift",
-   "holds": true,
-   "evidence": "Real CLI: status --ci 1 before the [security] patch, 0 after upgrade --all --security-only; managed drift fails doctor (above). Status/advisory tests pass and INV-1/26/27 were mutation-checked in round 2 (suite unchanged there)."
-  },
-  {
-   "item": "backport <id> emits a patch that git apply accepts against modules/<id>/ in the kit (paths rewritten)",
-   "holds": true,
-   "evidence": "backport.test.mjs passes in both time zones (git apply --check at a fixture-kit copy); round 2 demonstrated it on the real CLI and backport.mjs is unchanged in substance."
-  },
-  {
-   "item": "upgrade never needs the Foundry git history or an absolute Foundry path from the lock",
-   "holds": true,
-   "evidence": "The scratch kits used here have no .git and every upgrade above ran from a FOUNDRY_HOME copy; the relocation test passes."
-  },
-  {
-   "item": "theme overrides.css is preserved across upgrades and the contrast gate runs over the final cascade (theme + overrides)",
-   "holds": false,
-   "evidence": "Preservation holds and every round 2 shape is now refused (real CLI doctor --ci exit 1 for :not([data-mode]), :is/:where/:has, @media not/print/compound/list, @supports, @layer, nested rules in both orders, !important in and across rules, a later more specific rule, an unclosed block, var() indirection; template upgrade replacing a pristine overrides.css is FND-E032). But the gate still passes failing cascades: real CLI doctor --ci exits 0 over the light-only calm theme for ':root { --quote-close: \"}\"; --ink-1: #aaaaaa; }', '[data-mode=\"dark\"] .code::before { content: \"{\"; } :root { --ink-1: #aaaaaa; }', a '/*' inside a string, ':root[data-theme=\"CALM\" i]', '[data-mode=\"l\\\\69ght\"]', '--ink\\\\-1', '[data-mode=\"dark\"] { :root:not(&) { ... } }', two independent maybe rules (width + hover media: label on signal 3.84:1), and '@media (prefers-color-scheme: dark)' over a light-only theme (control ':root { --ink-1: #aaaaaa }' exits 1, 2.32:1). See the major finding."
-  },
-  {
-   "item": "install-skills --print prints exactly what would be written and writes nothing; without --user it refuses; with --user it writes a skill and a pointer line only",
-   "holds": true,
-   "evidence": "install-skills.test.mjs passes in both time zones with process cwd and HOME inside its scratch directory; round 2 demonstrated it on the real CLI; nothing was written under the repository (git status unchanged for tools/lifecycle)."
-  },
-  {
-   "item": "A [breaking] release ships MIGRATION: text and an optional codemods/<from>-to-<to>.mjs that the CLI runs before the merge",
-   "holds": true,
-   "evidence": "breaking.test.mjs passes; INV-29 mutations (child-process/worker flags added, killSignal dropped, link refusal dropped, --permission dropped) are all killed."
-  }
- ],
- "invariants_attacked": 16,
- "invariants_survived_attack": 14,
- "prior_findings": {
-  "major INV-12 contrast gate (:not([data-mode]), @media not, nested rule, !important, @media print)": "fixed for every reported shape (all refused by the real CLI and pinned; INV-12 probe and 6 own mutations killed), but other ordinary or near-ordinary CSS still passes a failing cascade: still major (new evidence below)",
-  "major INV-18/28 secrets scan (tracked-then-ignored, '.env/', leading space, missing scanner)": "fixed at the root: real CLI doctor --ci exits 1 for a tracked-then-ignored .env, '.env/', ' .env' (in and outside git), '.env*' + '!.env.example' (the example is scanned), an anchored '/config/.env' (root and sub/config/.env scanned), a tracked file under a nested .gitignore, a tracked file listed in .git/info/exclude, a force-added staged .env, a tracked .env.local, a .git directory above the app with no working repository, a real repository with git off the PATH, and a checkout without tools/scanners under --ci (plain doctor only warns); untracked and ignored ones are skipped as git would. Rule, file and line only; the token never reached the output. Mutations killed: tracked check (probe), directory-only, leading-space trim, negation, anchoring, missing scanner under --ci, re-include under an ignored directory, INV-18 probe. One branch unpinned (minor below).",
-  "minor codemod sandbox (network, symlinks, spawn/worker, killSignal)": "fixed: a module directory holding a link is FND-E032, network access is stated in AGENT.md line 49, and spawn/Worker denial, link refusal and SIGKILL at a short timeout are pinned (all four mutations killed)",
-  "minor INV-8 CRLF '=======' only": "fixed: the round 2 mutation ('^={7}\\n') now fails the units test and the INV-8 test (note: '^={7}$' with the m flag is an equivalent mutant in JS, since $ also matches before \\r)",
-  "minor INV-25 deleted-in-app unpinned": "fixed: staging the plain upstream bytes now fails the INV-25 test",
-  "minor INV-24 owned migrations unpinned": "fixed: removing planOwned's checkMigrations fails the INV-24 test",
-  "minor detached remedy dead end": "fixed: the managed branch (undo then upgrade, no hand port) is printed and pinned (dropping it fails status.test.mjs)",
-  "minor upgrade not gating a template overrides.css": "fixed: gating only selected themes fails the INV-14 test",
-  "minor inverse-polarity bypass switches": "fixed: ignoring them fails the INV-20 test",
-  "minor FND-E030 without a line": "fixed: dropping the file:line or the setext note fails upgrade-owned.test.mjs"
- },
- "commands_run": [
-  "cat /tmp/fgen/ver-lc-3.txt; python3 tools/unit_brief.py foundry-cli-lifecycle --stdout; read round 2 verdict, lessons.json, contrast.mjs, doctor-checks.mjs, stage.mjs runCodemod",
-  "(cwd/HOME /tmp/fv-lifecycle-1) TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 101 pass 0 fail 0 skipped",
-  "(cwd/HOME /tmp/fv-lifecycle-1) TZ=UTC FOUNDRY_TEST_SHUFFLE=5 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 101 pass 0 fail 0 skipped",
-  "(cwd/HOME /tmp/fv-lifecycle-4) tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 n/a; C07-C10, C15, C16, C18, C20-C22, C25 not-installed; exit 1 FND-E050 (verified-partial)",
-  "node /tmp/fv-lifecycle-2/gate.mjs: gateCascade over 41 adversarial overrides on the calm theme (control fails; 11 bypasses found)",
-  "node /tmp/fv-lifecycle-2/combo2.mjs: two independent maybe rules (min-width + hover media) -> on-signal on signal 3.84:1, gate ok; same values in plain :root -> refused",
-  "node /tmp/fv-lifecycle-3/e2e.mjs: real foundry doctor --ci on a scratch app (scanners linked): control exit 1; 9 bypass shapes exit 0",
-  "node /tmp/fv-lifecycle-5/sec.mjs and j.mjs: 25 secrets-scan cases through real doctor --ci (git work tree, no git, info/exclude, nested .gitignore, .git above with no repo, git off PATH, missing scanners)",
-  "git check-ignore in /tmp/fv-lifecycle-6 to confirm git's reading of '.env  \\r', '\\.env', '*.env'",
-  "python3 /tmp/fv-lifecycle-2/mut.py over a repo copy at /tmp/fv-lifecycle-7 (cwd/HOME /tmp/fv-lifecycle-7/scratch): 33 mutations against the cited tests (m1-m4.json)",
-  "node /tmp/fv-lifecycle-8/acc.mjs: managed security-only upgrade, status --ci before/after, doctor DRIFT, owned overlap exit 3 with tree unchanged",
-  "git status --short (before and after: only other agents' paths: modules/core-observability, docs/build/briefs/ui-scaffold.md, modules/ui-scaffold)"
- ],
- "findings": [
-  {
-   "severity": "major",
-   "where": "tools/lifecycle/src/contrast.mjs:93-118 (rules), 132 (attrValues), 140-156 (selectorScope), 158-164 (atScope), 172-175 (declarations), 192-207 (overridesByMode); test/themes.test.mjs:49",
-   "what": "The contrast gate still passes failing cascades (INV-12, acceptance item 7). Every shape round 2 reported is fixed, but real `foundry doctor --ci` exits 0 over the light-only calm theme (ink-1 2.32:1, the plain ':root' control exits 1) for: (1) a tokenizer that is not CSS-aware: a brace inside a string or escape ends or opens a block, so ':root { --quote-close: \"}\"; --ink-1: #aaaaaa; }' and '--x: \\\\}' drop the declaration, and '[data-mode=\"dark\"] .code::before { content: \"{\"; }' re-scopes every later rule (':root { --ink-1: #aaaaaa }') under the dark selector; a '/*' inside a string swallows declarations up to the next comment; (2) attribute values and property names are not CSS-unescaped and the 'i' flag is ignored for themes: '[data-theme=\"CALM\" i]', '[data-theme=\"c\\\\61lm\"]', '[data-mode=\"l\\\\69ght\"]' are read as another theme/mode and '--ink\\\\-1' (the same custom property as --ink-1) is invisible; (3) '[data-mode=\"dark\"] { :root:not(&) { ... } }' is read as dark-only although it matches exactly when the mode is not dark; (4) each 'maybe' rule is laid over base alone, never together, so '@media (min-width: 40rem) { :root { --signal: #2d6fd8 } } @media (hover: hover) { :root { --on-signal: #e6e6e6 } }' passes while every wide desktop with hover shows the label on signal at 3.84:1 (the same values in one ':root' are refused); (5) a bare '@media (prefers-color-scheme: dark)' is treated as the dark mode, but in this framework the mode is the [data-mode] attribute, orthogonal to the OS preference (FRAMEWORK-SPEC line 997, design-tokens-build emit-css.ts), so '@media (prefers-color-scheme: dark) { :root { --ink-1: #eeeeee } }' reaches light-mode pages for every dark-OS visitor (and every visitor of a light-only theme) and passes; themes.test.mjs:49 pins this as intended. Also '@import' in overrides.css pulls in CSS the gate never reads.",
-   "fix": "Tokenize CSS properly (strings, escapes, comments as tokens; unescape idents and attribute values; honour the i flag by case-folding the theme id compare; treat '&' inside a functional pseudo-class as unsure). Treat prefers-color-scheme (and any media/supports/layer) as 'maybe' in every mode, since data-mode does not follow it. Gate per pair over the cartesian product of every candidate value each role can take in a mode (base plus every non-'no' declaration, with var() resolved over candidate sets) instead of one layer per rule. Fail closed on @import. Add INV-12 cases for a brace and a comment opener in a string, an escaped value/property, the i flag, ':not(&)', two independent media rules and a prefers-color-scheme block over a light page."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/lifecycle/src/doctor-checks.mjs:154-155 (gitView tree: null), 165 (ignoredEnvFile view.tree === null); test/doctor.test.mjs",
-   "what": "The 'a .git at or above the app but git cannot answer: skip nothing' branch is unpinned: replacing 'return { tree: null }' with '{ tree: false }', or dropping the 'view.tree === null' check, survives the whole doctor test file (13/13). Behaviour today is right (real CLI: a real repository with git off the PATH, and a junk .git above the app, both exit 1 with a .gitignore'd .env), but the mutant would reopen the round 2 fail-open wherever git refuses to answer (dubious ownership in a CI container, git missing).",
-   "fix": "Add an INV-28 case: a repository whose tracked .env is listed in .gitignore, run with PATH lacking git (or GIT_DIR-less junk .git above the app), expecting doctor --ci to fail on the .env."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/lifecycle/src/contrast.mjs:148-150 (operator count check); test/themes.test.mjs INV-12",
-   "what": "Deleting the 'another attribute operator makes the selector unsure' check survives both INV-12 tests. Its effect is in the repair direction ('[data-mode~=\"light\"]' becomes a rule that surely applies and can repair a theme pair), so behaviour is right today but unpinned.",
-   "fix": "Add a case where '[data-mode~=\"light\"]' (or '|=') tries to repair a pair the theme breaks and must not."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/lifecycle/src/contrast.mjs:140-156; AGENT.md line 53",
-   "what": "The framework's own mode selectors '.dark' and '.theme-light' (design-tokens-contract AGENT.md line 28) are read as applying in both modes, so a valid dark-only override written as '.dark { --ink-1: #eeeeee }' in a two-mode theme is refused in light (fails closed, but a false refusal); AGENT.md only says to use [data-mode].",
-   "fix": "Read .dark / .theme-light as mode scopes like [data-mode], or say in AGENT.md that the class forms are gated in both modes."
-  }
- ],
- "notes": "Verdict fail at verified-partial (status confirmed as claimed: tests 101/101 in both time zones, foundry verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; nothing written outside tools/lifecycle). Round 2 major INV-18/28 is fixed at the root: every listed .gitignore/git shape behaves as git does and fails doctor --ci on a committed or untracked-but-not-ignored secret, a missing tools/scanners fails --ci, and the matched text never reaches the output. Round 2 major INV-12 is fixed for every reported shape, but the gate is still not a sound over-approximation of the cascade: strings/escapes in the stylesheet, escaped or case-insensitive attribute tests, ':not(&)', two simultaneously true maybe rules, and prefers-color-scheme (which does not follow data-mode in this framework) all let a failing value through the real CLI, so the major stands. All round 2 minors are fixed and pinned (each re-applied mutation now fails its test). Mutation summary (33, own and probe): killed INV-28 x7 (probe, dirOnly, trim, negation, anchoring, missing scanner, re-include), INV-18 probe, INV-12 x6 (probe, pseudo unsure, @-rule->no, nested parent body, unclosed, maybe repairs base) + theme-scope control, INV-29 x4 (probe, child/worker flags, killSignal, link refusal), INV-8 (round 2 shape), INV-25, INV-24 owned, INV-14 template gate, INV-20 inverse, detach remedy, FND-E030 line, setext note; survived: INV-28 no-working-git branch x2 (minor), INV-12 operator check (minor), INV-12 ruleLayers-only-main and INV-8 '^={7}$' (equivalent mutants). Outside a git work tree a nested .gitignore re-include is not read (documented deviation; nothing is committed there). Scratch dirs /tmp/fv-lifecycle-1..8 deleted; no processes left running."
+  "commands_run": [
+    "cat /tmp/fgen/ver-lc-4.txt; python3 tools/unit_brief.py foundry-cli-lifecycle --stdout; read round 3 verdict, contrast.mjs, css-read.mjs, doctor-checks.mjs gitView, FRAMEWORK-SPEC 8.4 (lines 990-1022), design-tokens-build emit-css.ts (read only)",
+    "(cwd/HOME /tmp/fv-foundry-cli-lifecycle-4/run1) TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=11 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 103 pass 0 fail 0 skipped",
+    "(cwd/HOME /tmp/fv-foundry-cli-lifecycle-4/run2) TZ=UTC FOUNDRY_TEST_SHUFFLE=3 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 103 pass 0 fail 0 skipped",
+    "HOME=/tmp/fv-foundry-cli-lifecycle-4/run3/home tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> every installed check passes (C01-C06, C11-C13, C17, C19, C23, C24; C14 n/a); exit 1 FND-E050 for not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25 (verified-partial, receipt in gitignored .verify/)",
+    "node tools/scanners/guard.mjs tools/lifecycle -> 86 files, 0 errors, 0 warnings",
+    "node scripts/g.mjs, g2.mjs (gateCascade battery, ~80 hostile CSS inputs incl. 100k-deep nesting)",
+    "TMPDIR/HOME=/tmp/fv-foundry-cli-lifecycle-4/tmp node scripts/cli1.mjs, cli3.mjs (real CLI theme upgrade + doctor --ci with root/alias/data-theme/data-mode overrides; control)",
+    "node scripts/cli2.mjs (real CLI doctor --ci and upgrade over a 100k-deep overrides.css -> exit 4 FND-E090)",
+    "node scripts/acc.mjs (real CLI: conflict exit 3 + unchanged tree + accept, backport, security-only, status --ci, managed drift doctor)",
+    "node scripts/sk.mjs (real CLI install-skills --print / no flag / --user)",
+    "node scripts/mut.mjs x10 on a copy under /tmp/fv-foundry-cli-lifecycle-4/base (cited test files): gitView tree:null->false, drop view.tree===null, tracked() on ls-files failure, tracked check dropped, @import ignored, closer matching, newline-terminated strings, ancestor :root made sure, & parent-plain check, CLAIM table",
+    "git status --short / --ignored; git show --stat HEAD (scope check: lifecycle changes only under tools/lifecycle)"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "tools/lifecycle/src/contrast.mjs:157 (roleOf merges --color-<role> into <role>), 182-183 (roleValues drops the theme value whenever a 'sure' override exists), 123/133 (plain/sure selectors: :root, html, [data-mode], [data-theme], &); test/themes.test.mjs:42, 80, 125, 135 pin the repairs; AGENT.md line 53; deviation 'a rule that surely sets the root is taken to win over the theme copy's value'",
+      "what": "The contrast gate still passes failing cascades (INV-12 / INV-14, acceptance item 7), now on the theme side. It treats the theme copy's value as replaced whenever overrides.css surely sets the role on the root, but (1) FRAMEWORK-SPEC 8.4 line 997 defines tokens.css as ':root' and '[data-theme=\"<id>\"][data-mode=\"light|dark\"]' blocks on <html>; the latter has specificity (0,2,0) and beats every 'sure' override the gate accepts except a two-attribute one (':root', '[data-theme=\"calm\"]', '[data-mode=\"light\"]', '&' are all (0,1,0)); and (2) it reads '--color-ink-1' as ink-1, while line 998 makes tailwind-theme.css '@theme inline { --color-canvas: var(--canvas) }' (design-tokens-build emits it 'inline reference'), so utilities read var(--ink-1) and an override of --color-ink-1 changes nothing on the page. Reproduced with the real CLI (scratch kit, scanners present): release calm with ink-1 #aaaaaa (2.32:1 on canvas); with overrides.css ':root { --ink-1: #1a1c20; }' 'foundry upgrade --all' exits 0 and installs the theme, and 'foundry doctor --ci' exits 0; the same for '[data-theme=\"calm\"] {...}', '[data-mode=\"light\"] {...}' and ':root { --color-ink-1: #1a1c20; }'. Without the override the same upgrade is FND-E032. In a browser the theme block wins and body text renders at 2.32:1. The tests pin these as intended repairs (themes.test.mjs:42 alias repair, :80 ':root' repair, :125 '[data-mode=\"light\"]' repair).",
+      "fix": "Make the theme's own rules part of the cascade instead of a value any override may replace: either read the app's generated src/styles/foundry/tokens.css as the first stylesheet (as design-tokens-build's cascade does), or keep the theme value as a candidate unless the overriding rule is outside every @-rule, sets the exact role name (never the --color- alias), and has specificity at least that of the theme block it must beat ([data-theme=\"<id>\"][data-mode=\"<m>\"], (0,2,0), later in order). Drop or narrow the alias merge to the 'break' direction only. Update themes.test.mjs:42/80/125/135 to expect refusals for (0,1,0) and alias repairs and add a passing case for '[data-theme=\"calm\"][data-mode=\"light\"]'. Source is at 2499/2500 lines, so this likely needs the split seam or a trim."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/lifecycle/src/css-read.mjs:70 (closer must match the innermost block), :43-44 (a newline ends a string as bad-string); test/themes.test.mjs INV-12 'reads CSS as a browser does'",
+      "what": "Two tokenizer rules that keep the gate sound are unpinned: letting any closer pop the innermost block, and letting a string run past a newline, both survive the whole themes test file (11/11). Each mutant hides a bad value from the gate: ':root { --x: ); --ink-1: #aaaaaa; }' and ':root { --q: \"abc<newline>; --ink-1: #aaaaaa; }' pass under the mutants (a browser applies #aaaaaa in both); the shipped code refuses both.",
+      "fix": "Add both inputs as 'fails(...)' cases in the INV-12 'reads CSS as a browser does' test."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/lifecycle/src/css-read.mjs:76 (text), :97 (contents), contrast.mjs:158 (walk): unbounded recursion",
+      "what": "A deeply nested overrides.css (for example 100,000 unclosed 'a{' or '(') makes doctor --ci and upgrade exit 4 with 'FND-E090 Environment problem: internal error: Maximum call stack size exceeded. Fix: Check Node, git and free ports'. It fails closed, but the message blames the environment instead of the stylesheet.",
+      "fix": "Cap nesting depth in blocks()/contents()/walk (say 64) and report a gate problem line ('overrides.css nests deeper than 64 levels') like the @import case."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/lifecycle/src/doctor-checks.mjs:152 (tracked(): ls-files failure counts as tracked)",
+      "what": "Treating a failing 'git ls-files' as tracked is unpinned: flipping it to untracked survives doctor.test.mjs (14/14). Behaviour is right today (fail closed), and the failure needs rev-parse to succeed while ls-files fails, so this is low risk.",
+      "fix": "Optional: a unit test of ignoredEnvFile with a view whose tracked() reports a failed git call."
+    }
+  ],
+  "notes": "Verdict fail at verified-partial. The builder's claimed status is confirmed: 103/103 tests in both time zones under run-heavy with cwd and HOME in /tmp; foundry verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks; guard scanner clean; AGENT.md 63 lines with the standard headings; nothing written outside tools/lifecycle (the uncommitted changes in the tree belong to core-observability and ui-scaffold, other agents' units). Every round 3 finding is fixed and pinned: the CSS Syntax 3 reader withstood ~80 hostile inputs of my own, the cartesian product judges independent maybe rules together, @import fails closed, .dark/.theme-light scope their mode, and both INV-28 no-git mutations are killed. The remaining major is a different hole in the same invariant: the gate's model of where the theme sits in the cascade (overrides at (0,1,0) beat it; --color-<role> is the role) contradicts FRAMEWORK-SPEC 8.4, so an upgrade can install a theme that fails AA when overrides.css 'repairs' it in a way the browser never applies. Mutation summary (own, 10): killed INV-28 x3 (tree:null->false, drop tree===null, tracked check dropped), @import ignored; survived: closer matching and newline-terminated strings (minor, behaviour-changing), ls-files failure as tracked (minor), ancestor ':root' made sure and the & parent-plain check (equivalent: guarded again in selectorInfo), CLAIM table extension (irrelevant). Related observation, not a finding: .dark/.theme-light are mode scopes per the token contract, but the spec's tokens.css and Tailwind dark variant use [data-mode] only, so if apps follow the spec a class named 'dark' on a light-mode element is gated as dark-only. Scratch /tmp/fv-foundry-cli-lifecycle-4 deleted; no processes left running; no stray files in the repo."
 }

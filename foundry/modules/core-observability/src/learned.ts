@@ -25,13 +25,15 @@ const ILL_FORMED = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC
 
 /**
  * The forms one value takes in text: itself; percent-encoded with upper- and lower-case hex (it may sit in a query);
- * and form-encoded (spaces as `+`, as URLSearchParams writes a body or query), also in both cases.
+ * form-encoded (spaces as `+`, as URLSearchParams writes a body or query), also in both cases; and JSON-escaped (a
+ * value holding `"` or `\` inside JSON text, as an upstream body echoed into a message carries it).
  */
 function forms(value: string): string[] {
   const lower = (s: string): string => s.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
   const enc = encodeURIComponent(value);
   const form = new URLSearchParams([["v", value]]).toString().slice(2);
-  return [...new Set([value, enc, lower(enc), form, lower(form)])];
+  const json = JSON.stringify(value).slice(1, -1);
+  return [...new Set([value, enc, lower(enc), form, lower(form), json])];
 }
 
 /**

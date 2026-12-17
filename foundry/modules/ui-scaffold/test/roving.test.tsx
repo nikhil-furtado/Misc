@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { nextRovingIndex, useRovingTabIndex, type RovingOrientation } from "../src/index";
+import { nextRovingIndex, useRovingTabIndex, type RovingOptions, type RovingOrientation } from "../src/index";
 
 afterEach(cleanup);
 
-function Toolbar({ labels, orientation }: { labels: string[]; orientation?: RovingOrientation }) {
-  const { getItemProps } = useRovingTabIndex(labels.length, orientation ? { orientation } : {});
+function Toolbar({ labels, orientation, dir }: { labels: string[]; orientation?: RovingOrientation; dir?: RovingOptions["dir"] }) {
+  const { getItemProps } = useRovingTabIndex(labels.length, { ...(orientation ? { orientation } : {}), ...(dir ? { dir } : {}) });
   return (
-    <div role="toolbar" aria-label="Tools">
+    <div role="toolbar" aria-label="Tools" dir={dir}>
       {labels.map((l, i) => (
         <button key={l} type="button" {...getItemProps(i)}>
           {l}
@@ -50,6 +50,21 @@ describe("roving tabindex", () => {
     expect(document.activeElement).toBe(bold);
     fireEvent.keyDown(bold, { key: "ArrowDown" });
     expect(document.activeElement).toBe(bold);
+  });
+
+  it("mirrors the left and right arrows in a right-to-left group; up, down, Home and End are unchanged", () => {
+    expect(nextRovingIndex(0, "ArrowLeft", 3, { dir: "rtl" })).toBe(1);
+    expect(nextRovingIndex(0, "ArrowRight", 3, { dir: "rtl" })).toBe(2);
+    expect(nextRovingIndex(0, "ArrowLeft", 3, { dir: "rtl", loop: false, orientation: "both" })).toBe(1);
+    expect(nextRovingIndex(0, "ArrowDown", 3, { dir: "rtl", orientation: "vertical" })).toBe(1);
+    expect(nextRovingIndex(1, "End", 3, { dir: "rtl" })).toBe(2);
+    render(<Toolbar labels={["One", "Two", "Three"]} dir="rtl" />);
+    const [one, two] = screen.getAllByRole("button") as [HTMLElement, HTMLElement, HTMLElement];
+    one.focus();
+    fireEvent.keyDown(one, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(two);
+    fireEvent.keyDown(two, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(one);
   });
 
   it("follows focus that arrives by click and clamps when items are removed", () => {

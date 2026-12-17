@@ -33,10 +33,25 @@ const QUALIFIERS: Readonly<Record<string, ReadonlySet<string>>> = {
   auth: new Set(["x", "basic", "http", "proxy"]), id: new Set(["session"]),
 };
 
+/**
+ * Qualifier and ambiguous word written as one word: `authkey`, `masterkey`, `encryptionkey`, `hmacsig`, `basicauth`.
+ * Derived from the qualifier table so the split and run-together spellings can never disagree.
+ */
+const RUN_TOGETHER: ReadonlySet<string> = new Set(
+  Object.entries(QUALIFIERS).flatMap(([word, qualifiers]) => [...qualifiers].map((q) => `${q}${word}`)),
+);
+
 /** Words that name a credential when they are the whole label of a value in text (`key=...`, `?sig=...`, `auth: ...`). */
 const BARE_TEXT_LABELS = new Set(["key", "sig", "signature", "auth", "sid", "pass", "pwd", "jwt", "otp"]);
 
 const MAX_KEY_LENGTH = 256;
+
+/**
+ * A fast refusal for text labels (every `name=` and `name:` in a line is asked): a credential name, its separators
+ * removed, holds one of these. It is implied by the rules above (every secret word, stem, run-together form, last word,
+ * ambiguous word and bare label contains one), so it only skips work; `isCredentialLabel` decides the rest.
+ */
+const MAY_NAME_CREDENTIAL = /pass|pwd|secret|token|key|sig|auth|cred|cookie|sid|sessionid|otp|jwt|csrf|xsrf|bearer|cipher/i;
 
 /** `apiKey`, `api_key`, `X-Api-Key`, `API_KEY` and `api key` all read as `["api", "key"]`. */
 export function keyWords(key: string): string[] {
@@ -53,9 +68,28 @@ function secretWord(word: string, i: number, words: readonly string[]): boolean 
   if (NOT_SECRET.has(word)) return false;
   if (word.endsWith("token")) return true;
   if (SECRET_STEMS.some((stem) => word.includes(stem))) return true;
+  if (RUN_TOGETHER.has(word)) return true;
   if (LAST_WORD_SECRETS.has(word) && i === words.length - 1) return true;
   if (!AMBIGUOUS_WORDS.has(word) || i === 0) return false;
   return QUALIFIERS[word]?.has(words[i - 1] ?? "") === true;
+}
+
+/**
+ * A stem split across words by camel case or a separator (`passPhrase`, `PassWord`, `pass_code`, `sessId`): the
+ * words are joined and a stem counts when it spans at least one boundary (inside one word, `secretary` stays data).
+ */
+function stemAcrossWords(words: readonly string[]): boolean {
+  if (words.length < 2) return false;
+  const joined = words.join("");
+  const bounds: number[] = [];
+  let at = 0;
+  for (const w of words.slice(0, -1)) bounds.push((at += w.length));
+  return SECRET_STEMS.some((stem) => {
+    for (let i = joined.indexOf(stem); i >= 0; i = joined.indexOf(stem, i + 1)) {
+      if (bounds.some((b) => b > i && b < i + stem.length)) return true;
+    }
+    return false;
+  });
 }
 
 /** A matcher built once per redactor: the default words plus an app's own (`extraKeys`, matched as whole words). */
@@ -64,7 +98,7 @@ export function sensitiveKeyMatcher(extraKeys: readonly string[] = []): (key: st
   return (key: string): boolean => {
     const words = keyWords(key);
     if (extra.size > 0 && (extra.has(words.join("")) || words.some((w) => extra.has(w)))) return true;
-    return words.some((word, i) => secretWord(word, i, words));
+    return words.some((word, i) => secretWord(word, i, words)) || stemAcrossWords(words);
   };
 }
 
@@ -78,6 +112,7 @@ export const isSensitiveKey = (key: string): boolean => defaultMatcher(key);
  * one of the short words that is a label only on its own (`key=`, `sig=`, `pass=`). `gate_key=` stays readable.
  */
 export function isCredentialLabel(name: string): boolean {
+  if (!MAY_NAME_CREDENTIAL.test(name.slice(0, MAX_KEY_LENGTH).replace(/[^A-Za-z0-9]+/g, ""))) return false;
   const words = keyWords(name);
   return (words.length === 1 && BARE_TEXT_LABELS.has(words[0] ?? "")) || defaultMatcher(name);
 }

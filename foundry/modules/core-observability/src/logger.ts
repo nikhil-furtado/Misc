@@ -2,7 +2,7 @@
 // (redaction happens here, at the emit boundary, because call-site discipline always fails), and a sink receives one
 // flat record whose reserved keys no caller field can overwrite. Logging never throws into the code that logs.
 import { createRedactor, type Redactor } from "./redactor";
-import type { JsonValue } from "./walk";
+import { isErrorLike, type JsonValue } from "./walk";
 
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -165,7 +165,7 @@ function readBindings(bindings: unknown): { scope: string | undefined; rest: Rec
     let v: unknown;
     let ok = true;
     try { v = (bindings as Record<string, unknown>)[k]; } catch { v = UNREADABLE; ok = false; }
-    if (k !== "scope") rest[k] = v;
+    if (k !== "scope") Object.defineProperty(rest, k, { value: v, enumerable: true, writable: true, configurable: true });
     else if (ok && typeof v === "string" && v.length > 0) scope = v.slice(0, 200);
   }
   return { scope, rest: keys.length > 0 ? rest : undefined };
@@ -181,7 +181,10 @@ function fieldsOf(bound: Readonly<Record<string, unknown>> | undefined, fields: 
   if (typeof fields !== "object") return bound ? { ...bound, value: fields } : fields; // a JS caller passed a primitive
   let keys: string[];
   try { keys = Object.keys(fields); } catch { return UNREADABLE; }
-  if (!bound || Object.keys(bound).length === 0) return isRecordLike(fields) && keys.length === 0 ? undefined : fields;
+  const record = isRecordLike(fields);
+  if (!bound || Object.keys(bound).length === 0) return record && keys.length === 0 ? undefined : fields;
+  // An Error, array or class instance beside bound fields keeps its own key: merging its own keys would drop an Error.
+  if (!record) return { ...bound, [isErrorLike(fields) ? "err" : "value"]: fields };
   const merged: Record<string, unknown> = { ...bound };
   for (const k of keys) {
     Object.defineProperty(merged, k, { enumerable: true, configurable: true, get: () => (fields as Record<string, unknown>)[k] });

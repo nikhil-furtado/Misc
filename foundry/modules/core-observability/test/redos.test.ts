@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { captureLogs, clearSecrets, createLogger, createRedactor, DEFAULT_DETECTORS, redactText, rememberSecret } from "../src/index";
 import { PERSONAL_DETECTORS } from "../src/detectors";
+import { redactStringInto } from "../src/text";
 
 // Adversarial input for every detector. A pattern with competing quantifiers, or one whose start can recur inside the
 // run it consumes (`\beyJ` with `-` in its class), is quadratic or worse on these inputs; the table must stay linear.
@@ -12,14 +13,18 @@ const N = 80_000;
 
 /** A start of a match for each detector, by name: every detector in the tables must have one. */
 const SEEDS: Readonly<Record<string, readonly string[]>> = {
-  "private-key-block": [["-----BEGIN ", "PRIVATE ", "KEY-----"].join(""), "-----BEGIN "], // built from pieces: no key block is committed
-  "url-userinfo": ["//u:", "//"],
+  // Built from pieces: no key block is committed. The escaped form is a PEM held in JSON (`\\n` line breaks).
+  "private-key-block": [["-----BEGIN ", "PRIVATE ", "KEY-----"].join(""), "-----BEGIN ", ["-----BEGIN ", "PRIVATE ", "KEY-----\\nQUJD\\"].join("")],
+  "url-userinfo": ["//u:", "//", "//:"],
   bearer: ["Bearer ", "Bearer"],
   "basic-or-key-scheme": ["Basic ", "Key "],
   "url-query-credential": ["?token=", "&a", "?"],
   "authorization-header": ["Authorization: Token ", "Authorization:", "authorization=\"Digest ", "Authorization: Digest a=\""],
   "cookie-header": ["Cookie: a=", "Set-Cookie:"],
-  "labelled-credential": ["password=", "DB_PASSWORD: ", "x_key", "\"dbPassword\":\""],
+  "labelled-credential": [
+    "password=", "DB_PASSWORD: ", "x_key", "\"dbPassword\":\"", "a=", "JWT_SECRET_OLD=", "password: '", "{\\\"client_secret\\\":\\\"",
+    "\"password\": ", "passphrase=a ", "?pwd=",
+  ],
   "provider-sk": ["sk-"],
   "provider-google": ["AIza"],
   "provider-access-key-id": ["AKIA"],
@@ -62,7 +67,11 @@ describe("the ReDoS guard", () => {
         for (const filler of FILLERS) {
           for (const size of SIZES) {
             for (const input of hostile(seed, filler, size)) {
-              const ms = timed(() => { d.pattern.lastIndex = 0; input.replace(d.pattern, ""); });
+              // A detector that scans its value in code is timed through the text pass, value scan and veto included.
+              const run = "valueEnd" in d && d.valueEnd
+                ? () => redactStringInto(input, { detectors: [d], learned: false, personal: false }, { n: 0 })
+                : () => { d.pattern.lastIndex = 0; input.replace(d.pattern, ""); };
+              const ms = timed(run);
               expect(ms, `${d.name} on ${JSON.stringify(seed + filler)} x ${size}: ${ms.toFixed(0)} ms`).toBeLessThan(BUDGET_MS);
             }
           }
@@ -106,6 +115,14 @@ describe("the ReDoS guard", () => {
       ["cookie pairs", `Cookie: ${"a=b; ".repeat(N / 5)}`],
       ["JWT-like dotted runs", `eyJ${"a".repeat(N / 2)}.${"b".repeat(N / 2)}`],
       ["email-like runs", `${"a.".repeat(N / 2)}@`],
+      ["name=value pairs without a credential", "a=".repeat(N / 2)],
+      ["a credential label, then many one-letter words", `password: ${"a ".repeat(N / 2)}`],
+      ["a credential label, then words as long as a name", `password: ${`${"x".repeat(127)} `.repeat(N / 128)}`],
+      ["credential labels each opening a quote", "\"password\":\"".repeat(N / 12)],
+      ["an unterminated quoted value of backslashes", `password="${"\\".repeat(N)}`],
+      ["an escaped JSON key, then escaped quotes and backslashes", `{\\"password\\":\\"${"\\\\\\\"".repeat(N / 4)}`],
+      ["names longer than the name window", `${"a".repeat(200)}=x `.repeat(N / 204)],
+      ["a JSON-escaped key block without an end", `${["-----BEGIN ", "PRIVATE ", "KEY-----"].join("")}${"QUJD\\n".repeat(N / 6)}`],
     ];
     const r = createRedactor({ personal: true, maxStringLength: N * 4 });
     for (const [name, input] of inputs) {

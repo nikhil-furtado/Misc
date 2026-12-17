@@ -3,7 +3,10 @@
 export type Severity = "error" | "warning" | "off";
 
 export interface UiRuleOptions {
-  /** The UI barrel specifier; a deeper specifier is a violation outside the primitives directory. */
+  /**
+   * The UI barrel specifier. Outside the primitives directory, any import that resolves inside it past its index is a
+   * violation: the alias form (`<barrel>/button`), a relative path, a root-relative or src-rooted path, and require().
+   */
   barrel?: string;
   /** The primitives directory (posix, relative to the scanned root, ending in "/"). */
   primitivesDir?: string;
@@ -23,6 +26,8 @@ export interface UiRuleOptions {
   bannedText?: readonly (string | { text: string; say: string })[];
   /** Per-rule severity; "off" disables a rule. */
   severity?: Readonly<Record<string, Severity>>;
+  /** Globs the text rules (requirement ids, banned vocabulary) skip. Default: test and spec files, test folders, specimens. */
+  textIgnore?: readonly string[];
   /** Globs of paths never scanned. */
   ignore?: readonly string[];
 }
@@ -63,6 +68,6 @@ export interface Violation {
 export declare const RULES: readonly { id: string; code: string; rule: string }[];
 export declare function uiRules(options?: UiRuleOptions): RulePack;
 export declare function runRules(pack: RulePack, files: readonly { path: string; text: string }[]): Violation[];
-export declare function lex(text: string, css?: boolean): { code: string; strings: { line: number; text: string }[] };
+export declare function lex(text: string, css?: boolean): { code: string; strings: { line: number; text: string }[]; comments: { line: number; text: string }[] };
 export declare function hasErrors(violations: readonly Violation[]): boolean;
 export declare function formatViolations(violations: readonly Violation[]): string;

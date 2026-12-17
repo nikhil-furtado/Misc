@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIVE_REGION_IDS, LiveRegion, announce } from "../src/index";
+import { ANNOUNCE_DELAY_MS, LIVE_REGION_IDS, LiveRegion, announce } from "../src/index";
 
 const region = (p: "polite" | "assertive") => document.getElementById(LIVE_REGION_IDS[p]);
 
@@ -25,6 +25,16 @@ describe("announce", () => {
     announce("Saved");
     expect(region("polite")?.textContent).toBe("");
     vi.advanceTimersByTime(200);
+    expect(region("polite")?.textContent).toBe("Saved");
+  });
+
+  it("[INV-ui-scaffold-7] the message lands exactly ANNOUNCE_DELAY_MS after the clear, never in the same tick", () => {
+    expect(ANNOUNCE_DELAY_MS).toBe(100);
+    render(<LiveRegion />);
+    announce("Saved");
+    vi.advanceTimersByTime(ANNOUNCE_DELAY_MS - 1);
+    expect(region("polite")?.textContent).toBe("");
+    vi.advanceTimersByTime(1);
     expect(region("polite")?.textContent).toBe("Saved");
   });
 

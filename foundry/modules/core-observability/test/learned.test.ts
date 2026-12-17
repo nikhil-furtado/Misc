@@ -88,6 +88,14 @@ describe("learned secrets: matched by value, whatever their shape", () => {
     }
   });
 
+  it("[INV-core-observability-2] a remembered value holding a quote or a backslash is found JSON-escaped inside JSON text", () => {
+    const secret = j('quo"ted\\', "Secr3tVal");
+    expect(rememberSecret(secret)).toBe(true);
+    const out = redactText(`upstream body: ${JSON.stringify({ detail: `rejected ${secret}` })}`);
+    assertNoLeak(out, [secret]);
+    expect(out).toContain(`[redacted:${JSON.stringify(secret).length - 2}chars]`);
+  });
+
   it("[INV-core-observability-6] a value that is not well-formed text is refused, and later redaction still works", () => {
     expect(rememberSecret(`abcdefgh${String.fromCharCode(0xd800)}`)).toBe(false);
     expect(rememberSecret(j("well-", "formed-value"))).toBe(true);

@@ -22,6 +22,33 @@ describe("ui rule pack", () => {
     expect(rules(run({ "src/app/page.tsx": 'import { X } from "~/ui/x";' }, { barrel: "~/ui" }))).toEqual(["barrel-imports@src/app/page.tsx:1"]);
   });
 
+  it("[INV-ui-scaffold-13] barrel-imports resolves relative, src-rooted and require() specifiers and reads every import on a line", () => {
+    const pass = run({
+      "src/app/page.tsx": ['import { Button } from "../components/ui";', 'import { Card } from "../components/ui/index";', 'import { Kit } from "../components/ui-kit/kit";', 'import { local } from "./local";'].join("\n"),
+      "src/components/ui/card.tsx": 'import { Button } from "./button";\nimport { cn } from "../ui/cn";',
+      "src/lib/x.ts": 'const ui = require("../components/ui");',
+    });
+    expect(pass).toEqual([]);
+    const fail = run({
+      "src/app/page.tsx": 'import { Button } from "../components/ui/button";',
+      "src/app/deep/nested/page.tsx": 'const { Dialog } = require("../../../components/ui/dialog");',
+      "src/app/two.tsx": 'import { Button } from "@/components/ui"; import { Card } from "@/components/ui/card";\nimport "../components/ui/a"; import b from "./../components/ui/b";',
+      "src/app/rooted.ts": 'export { Button } from "src/components/ui/button";\nexport * from "/src/components/ui/card";',
+      "src/app/lazy.tsx": "const Lazy = import(`../components/ui/sheet`);",
+    });
+    expect(rules(fail)).toEqual([
+      "barrel-imports@src/app/deep/nested/page.tsx:1",
+      "barrel-imports@src/app/lazy.tsx:1",
+      "barrel-imports@src/app/page.tsx:1",
+      "barrel-imports@src/app/rooted.ts:1",
+      "barrel-imports@src/app/rooted.ts:2",
+      "barrel-imports@src/app/two.tsx:1",
+      "barrel-imports@src/app/two.tsx:2",
+      "barrel-imports@src/app/two.tsx:2",
+    ]);
+    expect(fail.find((v) => v.file === "src/app/page.tsx")?.message).toContain('import from "@/components/ui"');
+  });
+
   it("[INV-ui-scaffold-12] no-raw-colour and no-emoji catch hex, colour functions, palette classes and emoji outside token files", () => {
     const pass = run({
       "src/app/page.tsx": 'export const P = () => <a href="#main" className="bg-surface-1 text-ink-2">Ok</a>;',

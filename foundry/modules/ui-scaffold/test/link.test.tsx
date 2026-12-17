@@ -20,7 +20,13 @@ function Go({ to }: { to: string }) {
 
 describe("link seam", () => {
   it("[INV-ui-scaffold-5] AppLink renders a plain anchor with no provider and the supplied component with one", () => {
+    // React writes no unknown boolean attribute, so the DOM alone cannot show prefetch was stripped; React's
+    // development warning for one passed through to <a> can.
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { container, unmount } = render(<AppLink href="/reports" prefetch>Reports</AppLink>);
+    render(<AppLink href="/other" prefetch={false}>Other</AppLink>);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
     const plain = container.querySelector("a");
     expect(plain?.getAttribute("href")).toBe("/reports");
     expect(plain?.hasAttribute("data-router")).toBe(false);

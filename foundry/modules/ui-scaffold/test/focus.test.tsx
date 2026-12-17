@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { focusElement, focusHeading, isFocusable, resolveTarget, useRescueFocus, useReturnFocus, type FocusTarget } from "../src/index";
 
@@ -9,7 +9,18 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function Dialogish({ fallbacks, hideTrigger = false }: { fallbacks: (ref: { current: HTMLElement | null }) => FocusTarget[]; hideTrigger?: boolean }) {
+// A child that takes focus during commit, the way a dialog's first field does.
+function FocusOnMount() {
+  const ref = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return <input ref={ref} aria-label="Inside" />;
+}
+
+type Panel = "plain" | "autofocus" | "layout-effect";
+
+function Dialogish({ fallbacks, hideTrigger = false, panel = "plain" }: { fallbacks: (ref: { current: HTMLElement | null }) => FocusTarget[]; hideTrigger?: boolean; panel?: Panel }) {
   const [open, setOpen] = useState(false);
   const [, setTick] = useState(0);
   const fallback = useRef<HTMLButtonElement>(null);
@@ -27,7 +38,7 @@ function Dialogish({ fallbacks, hideTrigger = false }: { fallbacks: (ref: { curr
       </button>
       {open ? (
         <div role="dialog" aria-label="Panel">
-          <input aria-label="Inside" />
+          {panel === "plain" ? <input aria-label="Inside" /> : panel === "autofocus" ? <input aria-label="Inside" autoFocus /> : <FocusOnMount />}
           <button type="button" onClick={() => setTick((t) => t + 1)}>
             Rerender
           </button>
@@ -58,6 +69,20 @@ describe("focus management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rerender" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Fallback" }));
+  });
+
+  it("[INV-ui-scaffold-8] useReturnFocus returns focus to the trigger when the opened panel focuses itself on commit (autoFocus or a child layout effect)", () => {
+    for (const panel of ["autofocus", "layout-effect"] as const) {
+      const view = render(<Dialogish panel={panel} fallbacks={() => []} />);
+      const open = screen.getByRole("button", { name: "Open" });
+      open.focus();
+      fireEvent.click(open);
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Inside" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rerender" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(document.activeElement, panel).toBe(screen.getByRole("button", { name: "Open" }));
+      view.unmount();
+    }
   });
 
   it("useReturnFocus falls back to the main heading when nothing in the list can take focus", () => {

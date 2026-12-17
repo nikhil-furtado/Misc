@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { containsCredentialShape, createRedactor, DEFAULT_DETECTORS, redactDeep, redactText, clearSecrets, assertNoLeak } from "../src/index";
+import {
+  assertNoLeak, captureLogs, clearSecrets, containsCredentialShape, createLogger, createRedactor, DEFAULT_DETECTORS, redactDeep, redactText, rememberSecret,
+} from "../src/index";
 
 // Secret-shaped strings are built at test time from pieces, never committed whole.
 const j = (...p: string[]): string => p.join("");
@@ -87,7 +89,7 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["lower-case compound with spaces", `aws_secret_access_key = ${j("abc/def", "+ghi")}`, j("abc/def", "+ghi"), "aws_secret_access_key = "],
     ["camel-case json key", `{"SecretAccessKey": "${j("abc/def", "ghi")}"}`, j("abc/def", "ghi"), "\"SecretAccessKey\": \""],
     ["jwt secret", `JWT_SECRET=${j("not-so-", "random")}`, j("not-so-", "random"), "JWT_SECRET="],
-    ["session secret", `SESSION_SECRET=${j("keyboard", " cat")}`.replace(" ", "-"), j("keyboard", "-cat"), "SESSION_SECRET="],
+    ["session secret, quoted with a space", `SESSION_SECRET="${j("keyboard", " cat")}"`, j("keyboard", " cat"), "SESSION_SECRET=\""],
     ["smtp pass", `SMTP_PASS=${j("mail", "pass1")}`, j("mail", "pass1"), "SMTP_PASS="],
     ["concatenated env name", `PGPASSWORD=${j("pg", "pass99")}`, j("pg", "pass99"), "PGPASSWORD="],
     ["yaml-ish db_password", `db_password: ${j("yam", "lpass7")}`, j("yam", "lpass7"), "db_password: "],
@@ -102,6 +104,8 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["query pass", `https://h.test/x?user=a&pass=${j("p4", "ss")}`, j("p4", "ss"), "&pass="],
     ["authorization token scheme", `Authorization: Token ${j("drf", "token")}`, j("drf", "token"), "Authorization: Token "],
     ["bare authorization value", `Authorization: ${j("raw", "value")}`, j("raw", "value"), "Authorization: "],
+    ["url password with an empty user (redis)", `redis://:${j("p4ss", "w0rdZ")}@cache.test:6379`, j("p4ss", "w0rdZ"), "redis://:"],
+    ["url password with an empty user (postgres)", `postgres://:${j("pg", "Secr3t")}@db.test/app`, j("pg", "Secr3t"), "postgres://:"],
   ];
   it("[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label", () => {
     for (const [name, input, secret, label] of rows) {
@@ -110,6 +114,83 @@ describe("credentials named by their label, in every form a log carries", () => 
       expect(out, name).toContain(`[redacted:${secret.length}chars]`);
       expect(out, name).toContain(label);
     }
+  });
+
+  /** Each spelling of a labelled credential in text that a suffix, a quote, an escape or a long name used to defeat. */
+  const labelled: [string, string, string, string][] = [
+    ["rotation suffix", `JWT_SECRET_OLD=${j("old", "Jwt-s3cret")}`, j("old", "Jwt-s3cret"), "JWT_SECRET_OLD="],
+    ["numbered suffix", `DB_PASSWORD_2=${j("seco", "nd-pw9")}`, j("seco", "nd-pw9"), "DB_PASSWORD_2="],
+    ["version suffix", `API_KEY_V2=${j("v2", "keyvalue7")}`, j("v2", "keyvalue7"), "API_KEY_V2="],
+    ["environment suffix", `STRIPE_SECRET_KEY_LIVE=${j("live", "Val-88x")}`, j("live", "Val-88x"), "STRIPE_SECRET_KEY_LIVE="],
+    ["previous-value suffix", `SESSION_SECRET_PREVIOUS=${j("prev", "ious-9")}`, j("prev", "ious-9"), "SESSION_SECRET_PREVIOUS="],
+    ["hash suffix", `PASSWORD_HASH=${j("$2b$10$", "abcdefghij")}`, j("$2b$10$", "abcdefghij"), "PASSWORD_HASH="],
+    ["digit suffix", `password1=${j("first", "Pw!x")}`, j("first", "Pw!x"), "password1="],
+    ["yaml secret_key_base", `secret_key_base: ${j("base", "value42")}`, j("base", "value42"), "secret_key_base: "],
+    ["quoted, spaces", JSON.stringify({ password: j("my secret", " phrase") }), j("my secret", " phrase"), "\"password\":\""],
+    ["quoted, four words", JSON.stringify({ password: j("correct horse", " battery staple") }), j("correct horse", " battery staple"), "\"password\":\""],
+    ["quoted, comma and bang", JSON.stringify({ password: j("p@ss,", "word!1") }), j("p@ss,", "word!1"), "\"password\":\""],
+    ["quoted, closing brace", JSON.stringify({ password: j("ab}", "cdefgh") }), j("ab}", "cdefgh"), "\"password\":\""],
+    ["quoted, escaped quote inside", JSON.stringify({ password: j('ab"', "cd\\ef") }), JSON.stringify(j('ab"', "cd\\ef")).slice(1, -1), "\"password\":\""],
+    ["unquoted, semicolon", `DB_PASSWORD=${j("Xy7;", "kLm9pQ2")}`, j("Xy7;", "kLm9pQ2"), "DB_PASSWORD="],
+    ["double-quoted, two words", `DB_PASSWORD="${j("hunter2", " hunter3")}"`, j("hunter2", " hunter3"), "DB_PASSWORD=\""],
+    ["single-quoted, three words", `password: '${j("my secret", " words")}'`, j("my secret", " words"), "password: '"],
+    ["unquoted, three words", `passphrase=${j("blue monkey", " river")}`, j("blue monkey", " river"), "passphrase="],
+    ["unquoted, ampersand", `password: ${j("Tr0ub4dor", "&3")}`, j("Tr0ub4dor", "&3"), "password: "],
+    ["json in a json string", JSON.stringify(JSON.stringify({ client_secret: j("in", "ner secret") })), j("in", "ner secret"), "client_secret\\\":\\\""],
+    ["long name", `MY_SERVICE_POSTGRESQL_CLUSTER_PRIMARY_CONNECTION_PASSWORD=${j("long", "Name-pw1")}`, j("long", "Name-pw1"), "CONNECTION_PASSWORD="],
+    ["json number literal", JSON.stringify({ pin_password: 1234567, user: "u" }), "1234567", "\"pin_password\":"],
+  ];
+  it("[INV-core-observability-19] labelled credentials in text: a suffixed or long name, a quoted value with spaces or punctuation, an escaped JSON key, several words", () => {
+    for (const [name, input, secret, label] of labelled) {
+      const out = redactText(input);
+      expect(out, name).not.toContain(secret);
+      expect(out, name).toContain(`[redacted:${secret.length}chars]`);
+      expect(out, name).toContain(label);
+      expect(createRedactor().counted(out).redactions, name).toBe(0);
+    }
+    expect(redactText(JSON.stringify({ password: j("pw", "123"), user: "someone" }))).toBe(`{"password":"${red(5)}","user":"someone"}`);
+    expect(redactText(`user=bob password=${j("x9", "y8z7")} status=200`)).toBe(`user=bob password=${red(6)} status=200`);
+    expect(redactText(`token_count: 1234567`)).toBe(`token_count: ${red(7)}`); // the field rule says token_count is a credential name
+  });
+
+  it("[INV-core-observability-19] the same spellings never reach a sink through log.info, in the message or in a non-credential field", () => {
+    const cap = captureLogs();
+    try {
+      const log = createLogger({ service: "svc" });
+      const redis = `redis://:${j("p4ss", "w0rdZ")}@cache.test:6379`;
+      log.info(redis, { redisUrl: redis });
+      for (const [, input] of labelled) log.info(input, { note: input });
+      const lines = cap.lines().join("\n");
+      assertNoLeak(lines, [j("p4ss", "w0rdZ"), ...labelled.map(([, , secret]) => secret).filter((s) => s.length >= 7)]);
+    } finally {
+      cap.restore();
+    }
+  });
+
+  it("[INV-core-observability-15] a value only partly replaced by a remembered secret loses the rest too", () => {
+    rememberSecret(j("Sup3r", "Secr3tV"));
+    const out = redactText(`password=${j("Sup3r", "Secr3tV")}-${j("tail", "Secr3tPart")}`);
+    expect(out).not.toContain("tailSecr3tPart");
+    expect(createRedactor().counted(out).redactions).toBe(0);
+  });
+
+  it("[INV-core-observability-15] an Authorization or Cookie value past any length keeps nothing", () => {
+    const long = j("Tok", "en9").repeat(800);
+    expect(redactText(`Authorization: Token ${long}`)).toBe(`Authorization: Token ${red(long.length)}`);
+    const cookie = j("ck", "v4l").repeat(1100);
+    expect(redactText(`Cookie: sid=${cookie}`)).toBe(`Cookie: sid=${red(cookie.length)}`);
+  });
+
+  it("[INV-core-observability-15] a JSON-escaped private key (a service-account file) loses its whole body", () => {
+    let seed = 7;
+    const b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const body = Array.from({ length: 1624 }, () => b64[(seed = (seed * 1103515245 + 12345) % 2147483648) % 64]).join("");
+    const lines = body.match(/.{1,64}/g) ?? [];
+    const pem = [j("-----BEGIN ", "PRIVATE KEY-----"), ...lines, j("-----END ", "PRIVATE KEY-----"), ""].join("\n");
+    const out = redactText(JSON.stringify({ type: "service_account", private_key: pem, client_email: "svc@example.test" }));
+    for (const line of lines) expect(out).not.toContain(line.slice(0, 12));
+    expect(out).toContain('"type":"service_account"');
+    expect(out).toContain("svc@example.test");
   });
 
   it("[INV-core-observability-15] a Cookie or Set-Cookie line keeps its cookie names and loses every value", () => {
@@ -157,6 +238,7 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["digest-length hex", "a3f1c9e0b4d2".repeat(3)],
     ["long mixed token", j("Zx9", "Qw8Er7Ty6Ui5Op4As3Df2")],
     ["private key block", j("-----BEGIN ", "PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n", "-----END ", "PRIVATE KEY-----")],
+    ["JSON-escaped private key block", j("-----BEGIN ", "PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\\nMIIEvQIBADANBgkqh+/=\\n", "-----END ", "PRIVATE KEY-----")],
   ];
   it.each(shapes)("the %s shape is replaced inside prose", (_name, secret) => {
     const out = redactText(`upstream said: ${secret} (retrying)`);

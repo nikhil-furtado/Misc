@@ -139,6 +139,7 @@ describe("the structured logger", () => {
       ["child of a revoked proxy", () => log.child(revoked() as { scope?: string }).info("c5")],
       ["child of a throwing getter", () => log.child(Object.defineProperty({}, "scope", { enumerable: true, get() { throw new Error("no"); } })).info("c6")],
       ["a symbol message", () => log.info(Symbol("s") as unknown as string)],
+      ["child of bindings with one throwing getter", () => log.child(Object.defineProperty({ scope: "c7", tenantRef: "t-1" }, "boom", { enumerable: true, get() { throw new Error("no"); } })).info("c7")],
     ];
     for (const [name, call] of calls) expect(call, name).not.toThrow();
     const by = (msg: string): LogRecord | undefined => records.find((r) => r.msg === msg);
@@ -151,7 +152,20 @@ describe("the structured logger", () => {
     expect(by("c4")).toMatchObject({ scope: "c", fields: { a: 1, fine: 1, boom: "[unreadable]" } });
     expect(by("c5")).not.toHaveProperty("scope");
     expect(by("c6")).not.toHaveProperty("scope");
+    // Each bound entry is read on its own: a throwing getter costs only its entry, the scope and the rest survive.
+    expect(by("c7")).toMatchObject({ scope: "c7", fields: { tenantRef: "t-1", boom: "[unreadable]" } });
     expect(records).toHaveLength(calls.length);
+  });
+
+  it("a child logger keeps an Error, an array or a '__proto__' binding passed beside its bound fields", () => {
+    const { records, log } = memory("debug");
+    const child = log.child({ scope: "jobs", attempt: 2 });
+    child.warn("failed", Object.assign(new Error("boom"), { code: "E_RETRY" }) as unknown as Record<string, unknown>);
+    child.info("list", [1, 2] as unknown as Record<string, unknown>);
+    log.child(JSON.parse('{"__proto__": {"region": "r1"}, "attempt": 3}') as Record<string, unknown>).info("proto");
+    expect(records[0]).toMatchObject({ scope: "jobs", fields: { attempt: 2, err: { name: "Error", code: "E_RETRY" } } });
+    expect(records[1]).toMatchObject({ fields: { attempt: 2, value: [1, 2] } });
+    expect(JSON.stringify(records[2]?.fields)).toBe('{"__proto__":{"region":"r1"},"attempt":3}');
   });
 
   it("an unknown level from a cast falls back to info, and a walk that cannot read the payload writes only the failure", () => {

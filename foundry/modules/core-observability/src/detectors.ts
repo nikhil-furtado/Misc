@@ -9,7 +9,9 @@ import { isCredentialLabel } from "./keys";
  * and the secret in group 2 and only group 2 is replaced, so `?api_key=[redacted:16chars]` still says which parameter
  * leaked. `accept` (given the secret part and, with `keepsLabel`, the label) can veto a match to keep prose readable.
  * With `pairs` (and `keepsLabel`) group 2 is a `name=value; name=value` list (a Cookie header): each value is replaced
- * and each name kept.
+ * and each name kept. With `valueEnd` (and `keepsLabel`) the pattern matches only the label (group 1), `acceptLabel`
+ * decides on it before any value is read, and `valueEnd(text, from, label)` returns the index just past the value that
+ * starts at `from`: a value with quotes, escapes or several words is read by one linear scan, never by a pattern.
  */
 export interface Detector {
   readonly name: string;
@@ -17,28 +19,28 @@ export interface Detector {
   readonly keepsLabel?: boolean;
   readonly accept?: (secret: string, label: string) => boolean;
   readonly pairs?: boolean;
+  readonly acceptLabel?: (label: string) => boolean;
+  readonly valueEnd?: (text: string, from: number, label: string) => number;
 }
 
 /**
- * The last word of a label that may name a credential. A label may end a compound name (`DB_PASSWORD`, `dbPassword`,
- * `AWS_SECRET_ACCESS_KEY`, `connect.sid`): the name before it is a bounded, lazy run that starts only where a name
- * starts (the look-behind refuses a start inside a run, so no two starts compete for the same characters), and the
- * whole name is then judged by `isCredentialLabel`, so `gate_key=` stays readable.
+ * A name in text: any bounded run of name characters that starts where a name starts (the look-behind refuses a start
+ * inside a run, so no two starts compete for the same characters). Whether it names a credential is decided by
+ * `isCredentialLabel` on the whole name, so `JWT_SECRET_OLD=`, `DB_PASSWORD_2=` and `PASSWORD_HASH=` are labels and
+ * `gate_key=` is not.
  */
-const LABEL_TAIL =
-  "(?:password|passwd|passphrase|passcode|pass|pwd|secret|token|key|sig|signature|auth|authorization|credentials?|" +
-  "cookie|sid|id|otp|jwt|csrf|xsrf)";
-const LABEL = String.raw`(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{0,48}?${LABEL_TAIL}`;
-/** The separator after a label: no two quantifiers compete for the same characters. */
-const SEP = String.raw`["'\]]?[ \t]{0,8}[:=][ \t]{0,8}["']?`;
+const NAME = String.raw`(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{1,128}`;
+/**
+ * The separator after a label: an optional closing quote or bracket, `:` or `=`, an optional opening quote; a quote
+ * may be escaped (a JSON body held in a JSON string). No two quantifiers compete for the same characters.
+ */
+const SEP = String.raw`(?:\\?["'\]])?[ \t]{0,8}[:=][ \t]{0,8}(?:\\?["'])?`;
 
-/** The value after such a label, in each form a log carries it. */
-const LABELLED_VALUE = String.raw`[^\s"'&,;)\]}]{6,}`;
 /** A header value up to the end of its line or of the JSON string holding it (an escaped quote does not end it). */
-const HEADER_VALUE = String.raw`(?:[^\r\n"\\]|\\[^nrt\r\n]|"(?!,[ \t]{0,8}"|[}\]\r\n]|$)){4,2048}`;
+const HEADER_VALUE = String.raw`(?:[^\r\n"\\]|\\[^nrt\r\n]|"(?!,[ \t]{0,8}"|[}\]\r\n]|$))+`;
 /** Auth scheme words kept in front of a redacted Authorization value. */
 const AUTH_SCHEME = "(?:Bearer|Basic|Digest|Token|Key|ApiKey|Api-Key|Bot|JWT|DPoP|SSWS|Negotiate|NTLM|OAuth|MAC|HOBA|Mutual|AWS4-HMAC-SHA256)";
-const COOKIE_VALUE = String.raw`(?:[^\r\n"\\]|\\[^nrt\r\n]){1,4096}`;
+const COOKIE_VALUE = String.raw`(?:[^\r\n"\\]|\\[^nrt\r\n])+`;
 
 /** A value that is only an auth scheme word is the label of a later detector's work, not a secret. */
 const SCHEME_WORD = /^(?:bearer|basic|digest|token|key)$/i;
@@ -47,11 +49,87 @@ const PROSE = /^[A-Za-z][a-z]*(?:[-/][A-Za-z][a-z]*)*[.:]*$/;
 /** The parameter name inside a `?name=` label. */
 const nameIn = (label: string): string => /[A-Za-z0-9_.-]+/.exec(label)?.[0] ?? "";
 const QUERY_ONLY = new Set(["code", "pair", "state_token"]);
+/** Header names with their own detectors above, which redact to the line end: the general label leaves them alone. */
+const HEADER_LABELS = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+
+/** The start of the next `name=` or `name:` pair, which ends a value of several words. */
+const NEXT_PAIR = /[A-Za-z0-9_.-]{1,128}\\?["'\]]?[ \t]{0,8}[:=]/y;
+/** How far an unquoted value may run over further words of its line (its first word is always taken whole). */
+const MULTI_WORD_MAX = 4096;
+
+/** The end of a quoted value: the matching quote, honouring backslash escapes (one level deeper when `nested`). */
+function quotedEnd(text: string, from: number, quote: string, nested: boolean): number {
+  const n = text.length;
+  let i = from;
+  let innerEscape = false;
+  while (i < n) {
+    const c = text[i];
+    if (c === "\r" || c === "\n") return i;
+    if (!nested) {
+      if (c === quote) return i;
+      i += c === "\\" && text[i + 1] !== "\r" && text[i + 1] !== "\n" ? 2 : 1;
+      continue;
+    }
+    // Inside a JSON string: `\"` is the inner string's quote, `\\` an inner backslash, a bare `"` ends the outer string.
+    if (c === '"') return i;
+    const escaped = c === "\\" && i + 1 < n && text[i + 1] !== "\r" && text[i + 1] !== "\n";
+    const d = escaped ? text[i + 1] : c;
+    if (innerEscape) innerEscape = false;
+    else if (escaped && d === quote) return i;
+    else if (d === "\\") innerEscape = true;
+    i += escaped ? 2 : 1;
+  }
+  return n;
+}
+
+const PLACEHOLDER_AT = /\[redacted:\d{1,9}chars\]/y;
+const isBlank = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\f" || c === "\v";
+
+/**
+ * Where the value after a credential label ends. Quoted: at the matching unescaped quote (or the line end). Unquoted:
+ * after a query label (`?pwd=`) at `&`, `#` or whitespace; after a quoted JSON key (`"password": 12345`) at `,`, `}`,
+ * `]` or whitespace; otherwise the first word whole and the further words of its line, up to the next `name=` pair, a
+ * quote, or MULTI_WORD_MAX characters, so `passphrase=blue monkey river` goes whole and `password=x user=y` keeps `y`.
+ */
+function labelledValueEnd(text: string, from: number, label: string): number {
+  const last = label[label.length - 1];
+  if (last === '"' || last === "'") return quotedEnd(text, from, last, last === '"' && label[label.length - 2] === "\\");
+  const lead = text[from - label.length - 1];
+  const query = lead === "?" || lead === "&" || lead === "#" || lead === ";";
+  const jsonKey = /["'][ \t]*[:=]/.test(label);
+  const n = text.length;
+  const stops = (i: number): boolean => {
+    const c = text[i];
+    return c === "\r" || c === "\n" || c === '"' || (c === "\\" && text[i + 1] === '"') ||
+      (query && (c === "&" || c === "#")) || (jsonKey && (c === "," || c === "}" || c === "]"));
+  };
+  let i = from;
+  while (i < n && !stops(i) && !isBlank(text[i])) {
+    PLACEHOLDER_AT.lastIndex = i;
+    i = text[i] === "[" && PLACEHOLDER_AT.test(text) ? PLACEHOLDER_AT.lastIndex : i + 1; // its `]` ends no JSON value
+  }
+  if (query || jsonKey) return i;
+  let end = i;
+  const limit = from + MULTI_WORD_MAX;
+  while (i < n && i < limit && !stops(i)) {
+    if (isBlank(text[i])) {
+      let k = i;
+      while (k < n && isBlank(text[k])) k += 1;
+      NEXT_PAIR.lastIndex = k;
+      if (k >= n || stops(k) || NEXT_PAIR.test(text)) break;
+      i = k;
+    }
+    while (i < n && !stops(i) && !isBlank(text[i])) i += 1;
+    end = i;
+  }
+  return end;
+}
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
-  { name: "private-key-block", pattern: /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[A-Za-z0-9+/=\s]{0,8192}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?/g },
-  // user:password@ inside a URL authority; the user name stays, the password goes.
-  { name: "url-userinfo", pattern: /(\/\/[^/\s:@]{1,256}:)([^/\s@]{1,512})(?=@)/g, keepsLabel: true },
+  // The body may hold escaped line breaks (`\\n`, `\\\\n`): a PEM inside JSON or a quoted .env value.
+  { name: "private-key-block", pattern: /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:[A-Za-z0-9+/=\s]|\\{1,3}[rn]){0,8192}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?/g },
+  // user:password@ inside a URL authority (the user may be empty: redis://:password@host); the user stays, the password goes.
+  { name: "url-userinfo", pattern: /(\/\/[^/\s:@]{0,256}:)([^/\s@]{1,512})(?=@)/g, keepsLabel: true },
   { name: "bearer", pattern: /(\bBearer\s{1,8})([A-Za-z0-9._~+/=:-]{8,})/gi, keepsLabel: true },
   {
     name: "basic-or-key-scheme",
@@ -81,12 +159,14 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
     keepsLabel: true,
     pairs: true,
   },
-  // `api_key=...`, `DB_PASSWORD=...`, `"dbPassword": "..."`, `X-Api-Key: ...`.
+  // `api_key=...`, `DB_PASSWORD=...`, `JWT_SECRET_OLD=...`, `"dbPassword": "..."`, `{\\"client_secret\\":\\"...\\"}`.
   {
     name: "labelled-credential",
-    pattern: new RegExp(String.raw`(${LABEL}${SEP})(${LABELLED_VALUE})`, "gi"),
+    pattern: new RegExp(String.raw`(${NAME}${SEP})`, "g"),
     keepsLabel: true,
-    accept: (secret, label) => !SCHEME_WORD.test(secret) && isCredentialLabel(nameIn(label)),
+    acceptLabel: (label) => !HEADER_LABELS.has(nameIn(label).toLowerCase()) && isCredentialLabel(nameIn(label)),
+    accept: (secret) => !SCHEME_WORD.test(secret),
+    valueEnd: labelledValueEnd,
   },
   { name: "provider-sk", pattern: /\bsk-[A-Za-z0-9_-]{8,}/g },
   { name: "provider-google", pattern: /\bAIza[0-9A-Za-z_-]{30,}/g },
