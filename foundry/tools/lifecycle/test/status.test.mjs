@@ -1,0 +1,96 @@
+// status, outdated, fleet status, detach: read-only views of where an app stands against the local kit.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { foundry, newApp, readJ, release, snapshot, write } from "./helpers.mjs";
+
+test("status lists every module current right after new, and status --ci exits 0", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  const r = await foundry(s, ["status", "--ci"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.stdout, /core-guard\s+1\.0\.0\s+managed\s+current/);
+  assert.match(r.stdout, /ui-cards\s+1\.0\.0\s+owned\s+current/);
+  assert.match(r.stdout, /theme:calm\s+current/);
+});
+
+test("[INV-foundry-cli-lifecycle-1] status --ci exits non-zero on an unapplied security advisory and on managed drift", async () => {
+  const s = await newApp();
+  release(s, "core-guard", "1.0.1", { entries: ["- [security] trim before comparing"], files: { "src/index.ts": "// @foundry-managed\nexport const guard = (v: string): string => v.trim().normalize();\n" } });
+  const sec = await foundry(s, ["status", "--ci"]);
+  assert.equal(sec.code, 1, sec.out);
+  assert.match(sec.stdout, /SECURITY core-guard: fixed in 1\.0\.1 \(high\) trim before comparing/);
+  assert.match(sec.stderr, /FND-E050[^\n]*SECURITY core-guard/);
+  assert.equal((await foundry(s, ["status"])).code, 0, "plain status reports, it does not fail");
+
+  const t = await newApp();
+  write(t.app, "src/foundry/core-guard/src/index.ts", "// edited by hand\n");
+  const drift = await foundry(t, ["status", "--ci"]);
+  assert.equal(drift.code, 1, drift.out);
+  assert.match(drift.stdout, /DRIFT core-guard: src\/index\.ts/);
+  assert.match(drift.stderr, /DRIFT core-guard/);
+});
+
+test("an owned module edited in the app is 'modified', not DRIFT, and status --ci passes", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  write(s.app, "src/foundry/ui-cards/src/index.ts", "export const mine = 1;\n");
+  const r = await foundry(s, ["status", "--ci"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.stdout, /ui-cards\s+1\.0\.0\s+owned\s+modified/);
+});
+
+test("status shows behind (patch|minor|major) and outdated lists the release entries with SECURITY and MIGRATION flags", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  release(s, "core-guard", "1.1.0", { entries: ["- [feat] new helper"] });
+  release(s, "ui-cards", "2.0.0", { api: 2, entries: ["- [breaking] cardTitle takes an object"], migration: "pass { name } to cardTitle" });
+  const st = await foundry(s, ["status"]);
+  assert.match(st.stdout, /core-guard\s+1\.0\.0 -> 1\.1\.0\s+managed\s+behind \(minor\)/);
+  assert.match(st.stdout, /ui-cards\s+1\.0\.0 -> 2\.0\.0\s+owned\s+behind \(major\)/);
+  const out = await foundry(s, ["outdated"]);
+  assert.equal(out.code, 0);
+  assert.match(out.stdout, /1\.1\.0[^\n]*new helper/);
+  assert.match(out.stdout, /2\.0\.0[^\n]*BREAKING/);
+  assert.match(out.stdout, /MIGRATION/);
+});
+
+test("status --json is one parseable document and reading never writes", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  release(s, "core-guard", "1.0.1", { entries: ["- [security] fix"] });
+  const before = snapshot(s.app);
+  const r = await foundry(s, ["status", "--json"]);
+  const doc = JSON.parse(r.stdout);
+  assert.equal(doc.ok, false);
+  assert.deepEqual(doc.modules.find((m) => m.id === "core-guard").states, ["SECURITY", "behind (patch)"]);
+  await foundry(s, ["outdated"]);
+  await foundry(s, ["diff", "core-guard"]);
+  await foundry(s, ["fleet", "status"]);
+  assert.deepEqual(snapshot(s.app), before);
+});
+
+test("fleet status reads the fleet file new wrote and counts behind, SECURITY and DRIFT per app (offline)", async () => {
+  const s = await newApp();
+  release(s, "core-guard", "1.0.1", { entries: ["- [security] fix"] });
+  write(s.app, "src/foundry/db-client/src/index.ts", "// hand edit\n");
+  const r = await foundry(s, ["fleet", "status"], { cwd: s.root });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.stdout, /2 module\(s\), 1 behind, 1 SECURITY, 1 DRIFT/);
+  const ci = await foundry(s, ["fleet", "status", "--ci"], { cwd: s.root });
+  assert.equal(ci.code, 1);
+  write(s.cfg, "foundry/apps.json", JSON.stringify({ version: 1, apps: [{ name: "gone", path: `${s.root}/nowhere` }] }));
+  const gone = await foundry(s, ["fleet", "status"], { cwd: s.root });
+  assert.match(gone.stdout, /gone\s+(FND-E020|unreadable)/);
+  const bad = await foundry(s, ["fleet", "list"], { cwd: s.root });
+  assert.equal(bad.code, 2);
+});
+
+test("detach: upgrade --all skips the module, status and outdated still show its advisory", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  assert.equal((await foundry(s, ["detach", "ui-cards"])).code, 0);
+  assert.deepEqual(readJ(s.app, "foundry.lock.json").detached, ["ui-cards"]);
+  release(s, "ui-cards", "1.0.1", { entries: ["- [security] escape the label"], files: { "src/index.ts": "export const changed = true;\n" } });
+  const up = await foundry(s, ["upgrade", "--all"]);
+  assert.equal(up.code, 0, up.out);
+  assert.equal(readJ(s.app, "foundry.lock.json").modules["ui-cards"].version, "1.0.0");
+  const st = await foundry(s, ["status"]);
+  assert.match(st.stdout, /ui-cards[^\n]*SECURITY[^\n]*detached/);
+  const named = await foundry(s, ["upgrade", "ui-cards"]);
+  assert.equal(named.code, 2, named.out);
+});

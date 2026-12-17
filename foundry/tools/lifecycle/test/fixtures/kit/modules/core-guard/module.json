@@ -1,0 +1,38 @@
+{
+  "id": "core-guard",
+  "title": "Fixture core-guard",
+  "summary": "Fixture module core-guard for the lifecycle tests.",
+  "version": "1.0.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "core-guard"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  }
+}

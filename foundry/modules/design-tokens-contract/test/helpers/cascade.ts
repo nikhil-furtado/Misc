@@ -1,7 +1,7 @@
 // A small, deterministic CSS cascade for tests: enough of selectors, specificity, cascade layers, @supports, @media,
 // custom-property inheritance and var() substitution to answer "what does this element compute" for token sheets
 // and Tailwind output, without a browser. Unsupported selector features never match (fail closed).
-import postcss, { type AtRule, type ChildNode, type Container, type Declaration, type Rule } from "postcss";
+import postcss, { type AtRule, type ChildNode, type Container, type Declaration } from "postcss";
 
 export interface El {
   tag?: string;
@@ -35,7 +35,7 @@ export function flatten(css: string): FlatRule[] {
   const walk = (node: Container, layer: string | null, when: AtRule[]): void => {
     node.each((child: ChildNode) => {
       if (child.type === "atrule") {
-        const at = child as AtRule;
+        const at = child;
         if (at.name === "layer") {
           if (!at.nodes) {
             for (const n of at.params.split(",")) rank(layer ? `${layer}.${n.trim()}` : n.trim());
@@ -49,7 +49,7 @@ export function flatten(css: string): FlatRule[] {
         return;
       }
       if (child.type !== "rule") return;
-      const rule = child as Rule;
+      const rule = child;
       const decls = (rule.nodes ?? []).filter((n): n is Declaration => n.type === "decl").map((d) => ({ prop: d.prop, value: d.value }));
       out.push({ selectors: rule.selectors, decls, layer: layer === null ? UNLAYERED : rank(layer), order: (order += 1), when });
       const nested = (rule.nodes ?? []).filter((n): n is AtRule => n.type === "atrule" && (n.name === "supports" || n.name === "media"));

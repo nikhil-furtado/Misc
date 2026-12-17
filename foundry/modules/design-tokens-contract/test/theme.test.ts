@@ -5,7 +5,7 @@ import { declaredModes, isColorValue } from "../src/theme";
 import { hasSchema, moduleText, schemaPath } from "./helpers/files";
 
 const clone = (): Record<string, unknown> & { color: Record<string, Record<string, string>>; modes: Record<string, object> } =>
-  structuredClone(FOUNDRY_PLAIN) as never;
+  structuredClone(FOUNDRY_PLAIN);
 
 describe("theme completeness", () => {
   it("the reference theme conforms and resolves every role in both modes", () => {
@@ -92,7 +92,8 @@ describe("theme completeness", () => {
   });
 
   it.skipIf(!hasSchema)("the theme schema accepts the reference theme and rejects the same incomplete theme", async () => {
-    const { validateDocument } = (await import("../../../tools/schema/src/index.mjs" as string)) as {
+    const entry: string = "../../../tools/schema/src/index.mjs";
+    const { validateDocument } = (await import(entry)) as {
       validateDocument: (kind: string, doc: unknown) => { valid: boolean };
     };
     expect(JSON.parse(readFileSync(schemaPath, "utf8"))).toBeTruthy();

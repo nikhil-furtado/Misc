@@ -1,20 +1,54 @@
 {
   "unit": "core-ids-utils",
   "dest": "modules/core-ids-utils",
-  "status": "draft",
-  "status_reason": "Every static check passes, but C23 fails while modules/core-ids-utils/PINS-REQUEST.json is open (jsqr@1.4.0, which the brief's jsQR decode round trip needs). The receipt therefore says draft. Without the request, the strict verify gave verified-partial: all static checks passed and only the runtime checks were not installed. After the integrator runs `foundry pins merge` and `foundry pins install core-ids-utils`, the expected status is verified-partial until the runtime gates land.",
+  "round": "fix round 1",
+  "status": "verified-partial",
+  "status_reason": "`foundry verify core-ids-utils --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 is not applicable and C07-C10, C15, C16, C18, C20-C22, C25 are not installed until module-verify-runtime lands, so the receipt says verified-partial and the command exits 1 for that reason only.",
+  "fixes": [
+    {
+      "finding": "major: cache not fail-open for lone surrogates (cache.ts versionPart/fullKey)",
+      "fix": "Key and version segments go through keyPart(): encodeURIComponent, or for text with a lone surrogate '%u' plus every UTF-16 code unit as four hex digits (injective, cannot throw, disjoint from encodeURIComponent output). String() conversion and key assembly sit in try blocks: any key-building failure counts fail-open (stage 'key' or 'version'), the loader is served and nothing is cached.",
+      "test": "[INV-core-ids-utils-7] in test/cache.test.ts: lone-surrogate keys (get miss, getOrLoad serves, get hits, invalidate), no collision between 'a\\uD800', 'a\\uFFFD' and '%ud800', a lone-surrogate version, a key and a version whose toString throws, a version() that throws synchronously. Mutations 'raw encodeURIComponent key', 'lossy U+FFFD key', 'version raw encode' and 'key try removed' each fail it."
+    },
+    {
+      "finding": "major: INV-9 tenant-isolation test vacuous against a key-layout mutation",
+      "fix": "The INV-9 test now loads and reads back every pair of 5 views (root, tenants a, ab, a.b, _) x 12 keys ('me', 'bme', 'b:me', ':me', 'me:', '%3Ame', 'b%3Ame', 'a:me', 't.ab:-:me', '-:me', '_:me', '') with and without a version holding ':' and asserts each reads its own value. The schema allows one probe per lesson, so the second probe is carried by a new security lesson INV-core-ids-utils-18 (injective key layout) cited by the same test: it applies the verifier's mutation (root:version:tenant + raw key) and fails the test.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-9] [INV-core-ids-utils-18] keys are namespaced by tenant: one tenant never reads or clears another tenant's entry, at any key boundary"
+    },
+    {
+      "finding": "major: a tenant view's clear() wiped every tenant",
+      "fix": "Key layout reordered to name:tenant:version:key (tenant '_' or 't.<id>', neither holding ':'); a view's clear() deletes only its own 'name:<tenant>:' prefix. defineCache returns RootCache<V> = Cache<V> + forTenant + clearAll; forTenant returns Cache<V>, which has neither forTenant nor clearAll, so tenant code cannot reach another tenant or flush all. INV-9 rule text updated; AGENT.md says so.",
+      "test": "same INV-9 test: tenant a's clear leaves tenant ab's and the shared entry; root clear leaves tenant entries; the tenant view has no clearAll/forTenant; clearAll empties all tenants and leaves another cache on the same driver. Mutation 'tenant clear deletes root prefix' fails it."
+    },
+    {
+      "finding": "major: INV-13 SVG-escape test vacuous against removing the margin integer check",
+      "fix": "qrToSvg also validates the QrCode (version 1-40, size 17 + 4 x version, size x size boolean grid) and refuses a non-text title. The INV-13 test covers margin -1, 1.5, 65, NaN, Infinity, a breakout string and '2'; size 0, 1.5, 8193, NaN, Infinity, breakout string and '100'; the bounds 8192 and 64 accepted; six forged symbols; title with '<', '\"' and '&' escaped. Second probe carried by new security lesson INV-core-ids-utils-19 (checked numbers and symbol) cited by the same test: removing `!Number.isInteger(margin) || ` fails it.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title. Mutations: size upper bound, margin upper bound, title escaping, symbol check removed: each fails it."
+    }
+  ],
+  "minor_fixes": [
+    "qrToSvg validates the QrCode symbol before interpolating code.size (forged JSON/cached symbols)",
+    "deterministicId/deterministicUuid refuse lone-surrogate text and non-finite numbers with RangeError (INV-1 rule and test extended)",
+    "bus: startSeq must be a safe integer >= 0; a non-integer since() cursor answers gap: true with the buffered events; subscribers get a deep-frozen structuredClone of the payload (publisher's object untouched; non-plain payload is a TypeError before numbering); optional deliveryTimeoutMs reports a hung subscriber/adapter to onError and stops waiting; gotchas added",
+    "cache: invalidate/clear/clearAll bump an epoch, so a load already running is served but not cached, and a later call never joins that stale load (documented: same process only)",
+    "encodeQr refuses text over 7089 characters before building the bit segment (QrCapacityError in well under 200 ms for 2M characters) and text with a lone surrogate (RangeError)",
+    "stale jsQR text: skip label now says 'jsqr is not installed; run foundry pins install', PROVENANCE says the round trip runs against jsqr 1.4.0, PINS-REQUEST.json dropped from files.exclude",
+    "AGENT.md Redis gotcha: build the client with { enableOfflineQueue: false, maxRetriesPerRequest: 0 }; source comment matches",
+    "AGENT.md gained the generated env block (clears the C17 warning)",
+    "eslint (root typed config, run in the scratch tree where zod/ioredis resolve): src and test now lint clean (async functions without await rewritten as Promise.resolve, matcher casts)"
+  ],
   "gates_available": [
-    "node bin/foundry.mjs verify core-ids-utils --strict (through tools/toolchain/run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 run; C14 not applicable (foundation); C07-C10, C15, C16, C18, C20-C22, C25 not installed",
-    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib",
-    "npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (run-heavy)",
-    "strict tsc --noEmit on the module including test/ and examples/ (scratch tsconfig extending tsconfig.base.json, run-heavy)",
-    "npx vitest run (run-heavy) under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=7 / 4242 and --sequence.shuffle",
-    "mutation probes for INV-9 and INV-13 applied by hand in a scratch copy",
-    "system redis-server 7.0.15 on a unix socket for the Redis leg"
+    "node bin/foundry.mjs verify core-ids-utils --strict (through tools/toolchain/run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed",
+    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib: 22 files, 0 findings",
+    "strict tsc --noEmit over src, test and examples (tsconfig extending tsconfig.base.json) in a scratch copy with the pinned packages: exit 0",
+    "vitest (run-heavy) in the scratch copy: 75/75 under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE 7, 31 and 4242; jsQR round trip and the Redis leg ran (not skipped)",
+    "npx eslint (root eslint.config.mjs, typed) over src and test in the scratch copy: 0 problems",
+    "23 mutations applied one at a time in the scratch copy, each running the cited test: all 23 fail it (4 declared probes INV-9, INV-18, INV-13, INV-19 plus 19 own)",
+    "redis-server 7.0.15 on a unix socket in a temporary folder, started and stopped by the tests; none left running"
   ],
   "verify": {
     "command": "node bin/foundry.mjs verify core-ids-utils --strict",
-    "result": "FAIL, status draft",
+    "result": "verified-partial (exit 1 only because runtime checks are not installed)",
     "passed": [
       "C01",
       "C02",
@@ -27,14 +61,10 @@
       "C13",
       "C17",
       "C19",
+      "C23",
       "C24"
     ],
-    "failed": {
-      "C23": [
-        "PINS-REQUEST.json:1 C23.pins-request-open",
-        "module.json C23.unpinned jsqr (npm_dev, requested)"
-      ]
-    },
+    "failed": {},
     "not_applicable": [
       "C14"
     ],
@@ -50,11 +80,11 @@
       "C21",
       "C22",
       "C25"
-    ],
-    "before_pins_request": "all static checks passed; status verified-partial (only runtime checks not installed)"
+    ]
   },
-  "scanners": "guard: 22 files scanned, 0 errors, 0 warnings (after node_modules was removed; see open_issues)",
-  "typecheck": "clean: root tsconfig 0 errors; module tsconfig including tests and example 0 errors",
+  "scanners": "guard: 22 files scanned, 0 errors, 0 warnings",
+  "typecheck": "strict tsc over the module (src, test, examples) exit 0 with zod 4.6.7, ioredis 6.2.0, qrcode 1.5.4 and the root jsqr 1.4.0",
+  "lint": "eslint root config over src and test: 0 problems (in the scratch copy where the pinned packages resolve)",
   "tests": {
     "files": [
       "test/ids.test.ts",
@@ -69,16 +99,19 @@
       "test/port-contract.ts",
       "test/qr-vectors.ts"
     ],
-    "result": "71 passed, 1 skipped (jsQR round trip: jsqr not pinned), 0 failed; same under TZ=Asia/Kolkata and TZ=UTC, shuffled",
-    "redis_leg": "real redis-server on a unix socket in a temporary folder, ioredis 6.2.0; includes a killed-server outage test; no server left running",
-    "final_run": "run on a scratch copy outside the repository with the pinned zod 4.6.7, ioredis 6.2.0 and qrcode 1.5.4, because the module's node_modules was removed for C13"
+    "result": "75 passed, 0 skipped, 0 failed under TZ=Asia/Kolkata and TZ=UTC, shuffled (seeds 7, 31, 4242)",
+    "new_tests": [
+      "an invalidate during a running load keeps that load's value out of the cache",
+      "refuses oversized or malformed text before building the symbol",
+      "a subscriber cannot change what others and later readers see, and a hung one is cut off by deliveryTimeoutMs"
+    ],
+    "redis_leg": "real redis-server 7.0.15 on a unix socket, ioredis 6.2.0; includes the killed-server outage test"
   },
   "size": {
-    "src_lines": 1250,
+    "src_lines": 1365,
     "budget": 1500,
-    "largest_file": "src/qr.ts 329 lines",
-    "index_exports": 39,
-    "export_limit": 40
+    "largest_file": "src/qr.ts 345 lines",
+    "index_exports": "40 of 40 (RootCache type added)"
   },
   "capabilities": [
     "id.generate",
@@ -88,7 +121,7 @@
     "qr.encode"
   ],
   "env_owned": [
-    "AI_DRIVER (declared in module.json and src/env.ts as data; never read by this module)"
+    "AI_DRIVER (declared, never read by this module)"
   ],
   "ports": [
     {
@@ -114,59 +147,44 @@
       "INV-core-ids-utils-10",
       "INV-core-ids-utils-11",
       "INV-core-ids-utils-12",
-      "INV-core-ids-utils-13 (security)"
+      "INV-core-ids-utils-13 (security)",
+      "INV-core-ids-utils-18 (security, new)",
+      "INV-core-ids-utils-19 (security, new)"
     ],
     "design": [
-      "INV-core-ids-utils-14 (L0488)",
-      "INV-core-ids-utils-15 (L0489)",
-      "INV-core-ids-utils-16 (L0495)",
-      "INV-core-ids-utils-17 (L0496)"
+      "INV-core-ids-utils-14",
+      "INV-core-ids-utils-15",
+      "INV-core-ids-utils-16",
+      "INV-core-ids-utils-17"
     ],
     "probes": {
-      "INV-core-ids-utils-9": "src/cache.ts: the tenant key replaced by a shared one; the cited test fails (1 failed, 8 passed)",
-      "INV-core-ids-utils-13": "src/qr.ts: the colour check disabled; the cited test fails (1 failed, 21 passed)"
-    }
+      "INV-core-ids-utils-9": "src/cache.ts forTenant builds the shared '_' namespace: cited test fails",
+      "INV-core-ids-utils-18": "src/cache.ts key assembled as root:version:tenant + raw key (the verifier's mutation): cited test fails",
+      "INV-core-ids-utils-13": "src/qr.ts colour check disabled: cited test fails",
+      "INV-core-ids-utils-19": "src/qr.ts margin integer check removed: cited test fails"
+    },
+    "lesson_test_change": "INV-core-ids-utils-7's manifest test now names the always-runnable cache.test.ts INV-7 test (where the lone-surrogate cases live); the Redis-down INV-7 test still runs against the real server"
   },
-  "ported_tests": "13 rows from getfit src/modules/access/qr.test.ts (8 ported with new titles, 5 changed), plus new reference-encoder tests; see PROVENANCE.md 'Ported tests'",
   "deviations": [
-    "encodeQr returns a QrCode record, not boolean[][]; qrToSvg replaces qrDrawing and validates its options",
-    "No QrImage React component (the foundation layer bans React); a UI module renders the SVG string",
-    "redisCacheDriver(client) instead of redisCache(url): no connections or URL reads in foundation",
-    "defineDriver(...).select(choice, settings) takes the driver name from the app; reads no env; AI_DRIVER declared, not read",
-    "An unknown driver name is an error, never the default",
-    "singleFlight<V>() returns (key, fn) instead of withSingleFlight(key, fn)",
-    "deterministicId frames parts by type and length before SHA-256 instead of joining them",
-    "deterministicUuid uses the RFC 9562 version 8 layout over SHA-256, not version 5",
-    "Redis leg against the system redis-server instead of ioredis-mock (not pinned)",
-    "jsQR round trip skipped until jsqr is pinned; 200 payloads and every mask are compared module for module with the pinned node qrcode instead. Its automatic mask choice disagrees with the ISO penalty, so automatic choice is checked as 'lowest ISO penalty'",
-    "4 source QR vectors that named a product and a place were replaced by neutral texts with matrices from the pinned node qrcode"
+    "The frozen module schema allows one probe per lesson, so the second probes the verifier asked for (INV-9 key layout, INV-13 margin integer) are carried by two new security lessons, INV-core-ids-utils-18 and -19, whose tests are the same strengthened INV-9 and INV-13 tests (titles cite both ids)",
+    "Cache API change: defineCache returns RootCache<V> (forTenant, clearAll); forTenant returns Cache<V> without forTenant/clearAll; clear() on any view drops only that view's namespace. Key layout is now name:tenant:version:key, so entries written by the previous layout in a shared Redis are simply unreachable and age out by TTL",
+    "Lone-surrogate keys are cached under an injective '%u' code-unit encoding rather than treated as misses: they still never throw, and do not collide with the U+FFFD form",
+    "Event payloads are delivered as a deep-frozen structuredClone; a payload that is not structured-cloneable (functions) is now a TypeError at publish, before numbering",
+    "Earlier deviations stand (QrCode record, no React component, redisCacheDriver(client), app-chosen drivers, unknown driver is an error, singleFlight factory, framed SHA-256 ids, uuid v8, real redis-server instead of ioredis-mock, neutral QR vectors)"
   ],
-  "pins_requests": [
-    {
-      "name": "jsqr",
-      "version": "1.4.0",
-      "licence": "Apache-2.0",
-      "file": "modules/core-ids-utils/PINS-REQUEST.json",
-      "also_in": "module.json npm_dev"
-    }
-  ],
-  "installs": "zod 4.6.7, ioredis 6.2.0, qrcode 1.5.4 (pinned) via `foundry pins install` into the gitignored modules/core-ids-utils/node_modules, later removed; for the final test run, the same pinned versions went into a temporary folder outside the repository, which was then deleted. jsqr was not installed.",
+  "pins_requests": [],
+  "installs": "zod 4.6.7, ioredis 6.2.0 and qrcode 1.5.4 (versions from pins.json) installed with npm --ignore-scripts into /tmp/fx-ids-pins outside the repository; jsqr 1.4.0 came from the root node_modules. An unpinned @types/qrcode was installed there by mistake and removed before any run; it was never used. The temporary prefix and the scratch copy were deleted afterwards.",
   "open_issues": [
-    "jsqr@1.4.0 pins request is open: the integrator runs `foundry pins merge`, then `foundry pins install core-ids-utils`; the jsQR test then runs instead of skipping",
-    "Tooling conflict: `foundry pins install` puts packages in modules/<id>/node_modules, and C13 (copyset.dependency-dir) and the guard scanner fail on that folder. It was removed so that static verify passes; the tests need it reinstalled. Owners of tools/gates or tools/scanners should exclude a gitignored node_modules from the copy-set scan, or install elsewhere",
     "Runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) are not installed until module-verify-runtime lands; the best status until then is verified-partial",
-    "No source repository was needed from rolo (not available)"
+    "Tooling, not this unit: zod, ioredis and qrcode are pinned but not root devDependencies, so root tsc, eslint and vitest cannot resolve them inside the repository; all runs used a scratch copy with the pinned versions",
+    "The epoch guard on invalidate is per process: a load running in another process can still write its value after an invalidate; AGENT.md recommends version keys for changing data",
+    "A periodic checkpoint commit (612dc10, not made by me) captured these edits while I worked; I ran no git command that modifies the repository"
   ],
   "files_written": [
-    "modules/core-ids-utils/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md,PINS-REQUEST.json}",
-    "modules/core-ids-utils/src/{index,ids,ports,testing,cache,bus,qr,qr-codewords,env}.ts",
-    "modules/core-ids-utils/test/*",
-    "modules/core-ids-utils/examples/usage.ts",
-    "docs/build/briefs/core-ids-utils.md (generated by tools/unit_brief.py)",
+    "modules/core-ids-utils/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md}",
+    "modules/core-ids-utils/src/{cache,bus,ids,qr,index,ports,testing}.ts",
+    "modules/core-ids-utils/test/{cache,cache-redis,bus,ids,qr,qr-reference,ports}.test.ts, test/port-contract.ts",
     "docs/build/reports/core-ids-utils.json",
     ".verify/core-ids-utils.json (gitignored receipt)"
-  ],
-  "deleted": [
-    "modules/core-ids-utils/test/core-ids-utils.test.ts (stamped placeholder)"
   ]
 }

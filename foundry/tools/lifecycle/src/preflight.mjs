@@ -5,9 +5,11 @@ import { formatFndError } from "../../cli/src/contract.mjs";
 
 const f = (level, check, text) => ({ level, check, text });
 const TRUTHY = /^(1|true|yes|on)$/i;
-/** Development bypasses that must be off in production: named ones plus any DEV_*_BYPASS or *_BYPASS flag. */
-export const DEV_BYPASSES = Object.freeze(["AUTH_DISABLED", "DEV_LOGIN", "DEV_AUTH_BYPASS", "SKIP_AUTH", "DISABLE_CSRF", "ALLOW_MOCK_PAYMENTS", "DEMO_SEED"]);
-const BYPASS = /^(?:DEV_[A-Z0-9_]*|[A-Z0-9_]*_BYPASS)$/;
+/**
+ * Development bypass flags that must be off in production, by shape: any DEV_* flag, anything with BYPASS in its name,
+ * an AUTH, CSRF, LOGIN or OTP switch that is DISABLED, OFF or SKIP, and DISABLE_, SKIP_ or NO_ followed by one of those.
+ */
+export const BYPASS = /^(?:DEV_[A-Z0-9_]+|[A-Z0-9_]*BYPASS[A-Z0-9_]*|(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:DISABLED?|OFF|SKIP)|(?:DISABLE|SKIP|NO)_(?:AUTH|CSRF|LOGIN|OTP)[A-Z0-9_]*|ALLOW_MOCK_[A-Z0-9_]+)$/;
 const JOB_CALL = /\b(?:defineJob|registerJob)\s*\(/;
 
 /** True when the app-owned jobs registry (<dest>/registry/jobs.ts) lists at least one job. */
@@ -34,7 +36,7 @@ export function prodFindings(model, env, { installed, appTexts, jobsText = null 
     else if (scheme !== "postgres:" && scheme !== "postgresql:") out.push(f("fail", "prod-db", `DATABASE_URL is not a postgres:// URL (${scheme === "unparseable" ? "it does not parse" : "another scheme"})`));
     out.push(f("info", "prod-db", "migrations: not checked here (the CLI has no database driver); run npm run db -- status against production before the first deploy"));
   }
-  for (const name of Object.keys(env).filter((n) => DEV_BYPASSES.includes(n) || BYPASS.test(n)).sort()) {
+  for (const name of Object.keys(env).filter((n) => BYPASS.test(n)).sort()) {
     if (TRUTHY.test(String(env[name]).trim())) out.push(f("fail", "prod-bypass", formatFndError("FND-E043", { flag: name }).lines.join(" ")));
   }
   if (installed.has("jobs-scheduler") && !jobsRegistered(jobsText) && !appTexts.some((t) => JOB_CALL.test(t))) {

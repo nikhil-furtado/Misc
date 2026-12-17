@@ -9,7 +9,7 @@ import { splitRef } from "../../cli/src/registry.mjs";
 import { ageDays, isStale, STALE_DAYS } from "./advisories.mjs";
 import { failLines, gateApp } from "./contrast.mjs";
 import { BASE_DIR, filesUnder, hashOf, readRel, textOf } from "./lib.mjs";
-import { appTextFiles, pendingIds } from "./stage.mjs";
+import { SCAN_EXT, appTextFiles, pendingIds } from "./stage.mjs";
 import { appStatus } from "./status.mjs";
 
 const f = (level, check, text) => ({ level, check, text });
@@ -121,11 +121,11 @@ export function contrastFindings(appDir, lock) {
 export async function appFindings(ctx, appDir, lock, { ci, now = Date.now() }) {
   const st = appStatus(ctx.home, ctx.registry, appDir, lock);
   const model = appModel(appDir, lock);
-  const textFiles = appTextFiles(appDir, lock).map((rel) => [rel, textOf(readRel(appDir, rel))]).filter(([, t]) => t !== null);
+  const textFiles = appTextFiles(appDir, lock, /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|sql|py|json|md)$/).map((rel) => [rel, textOf(readRel(appDir, rel))]).filter(([, t]) => t !== null);
   const installed = new Set(st.modules.map((m) => m.id));
   return [
     ...lockFindings(appDir, lock, st), ...driftFindings(st), ...wireFindings(appDir, lock, model), ...envFindings(appDir, model),
     ...versionFindings(st, { ci, now }), ...unusedFindings(appDir, lock, model, textFiles.filter(([rel]) => rel !== "CLAUDE.md").map(([, t]) => t)),
-    ...reimplementedFindings(ctx.registry, installed, textFiles), ...(await secretFindings(ctx.home, appDir)), ...contrastFindings(appDir, lock),
+    ...reimplementedFindings(ctx.registry, installed, textFiles.filter(([rel]) => SCAN_EXT.test(rel))), ...(await secretFindings(ctx.home, appDir)), ...contrastFindings(appDir, lock),
   ];
 }

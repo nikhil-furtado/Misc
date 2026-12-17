@@ -33,9 +33,9 @@ export async function buildTailwind(css: string, base: string, candidates: strin
   const dir = packageDir();
   if (!dir) throw new Error("tailwindcss is not installed");
   const mod = (await import(pathToFileURL(join(dir, "dist", "lib.mjs")).href)) as { compile: Compile };
-  const loadStylesheet = async (id: string, from: string) => {
+  const loadStylesheet = (id: string, from: string): Promise<{ path: string; base: string; content: string }> => {
     const path = id === "tailwindcss" ? join(dir, "index.css") : id.startsWith("tailwindcss/") ? join(dir, `${id.slice(12)}`) : resolve(from, id);
-    return { path, base: dirname(path), content: readFileSync(path, "utf8") };
+    return Promise.resolve({ path, base: dirname(path), content: readFileSync(path, "utf8") });
   };
   const compiler = await mod.compile(css, { base, loadStylesheet });
   return compiler.build(candidates);

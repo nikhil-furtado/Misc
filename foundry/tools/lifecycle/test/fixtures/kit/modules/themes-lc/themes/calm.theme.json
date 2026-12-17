@@ -1,0 +1,40 @@
+{
+  "id": "calm",
+  "modes": {
+    "light": {
+      "default": true
+    }
+  },
+  "color": {
+    "canvas": {
+      "light": "#ffffff"
+    },
+    "surface-1": {
+      "light": "#f6f7f9"
+    },
+    "surface-2": {
+      "light": "#eef0f3"
+    },
+    "ink-1": {
+      "light": "#1a1c20"
+    },
+    "ink-2": {
+      "light": "#4a4f57"
+    },
+    "signal": {
+      "light": "#1f5fbf"
+    },
+    "on-signal": {
+      "light": "#ffffff"
+    },
+    "signal-ink": {
+      "light": "#1d58b0"
+    },
+    "line-3": {
+      "light": "#7a808a"
+    },
+    "ring": {
+      "light": "#1f5fbf"
+    }
+  }
+}

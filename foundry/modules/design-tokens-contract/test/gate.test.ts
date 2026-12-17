@@ -7,7 +7,7 @@ import { TEXT_SURFACES } from "../src/pairs";
 function variant(mode: "light" | "dark", changes: Record<string, string>): ThemeFile {
   const color = structuredClone(FOUNDRY_PLAIN.color) as Record<string, Record<string, string>>;
   for (const [role, value] of Object.entries(changes)) color[role]![mode] = value;
-  return { ...structuredClone(FOUNDRY_PLAIN), color } as ThemeFile;
+  return { ...structuredClone(FOUNDRY_PLAIN), color };
 }
 
 describe("WCAG measure", () => {

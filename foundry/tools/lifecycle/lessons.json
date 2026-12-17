@@ -1,0 +1,270 @@
+{
+  "lessons": [
+    {
+      "id": "INV-foundry-cli-lifecycle-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "status --ci exits non-zero when any module has an unapplied security advisory or a managed file that drifted from the lock; plain status only reports.",
+      "test": "test/status.test.mjs::[INV-foundry-cli-lifecycle-1] status --ci exits non-zero on an unapplied security advisory and on managed drift",
+      "probe": {
+        "file": "src/status.mjs",
+        "find": "if (ctx.flags.ci && security.length + drift.length > 0) {",
+        "replace": "if (ctx.flags.ci && drift.length > 0) {"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A managed file whose hash differs from the lock fails doctor, and upgrade refuses the module (FND-E021 naming the file) before any write: a security fix is never merged into a hand-edited copy.",
+      "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-2] doctor exits non-zero when a managed file's hash differs from the lock, and upgrade refuses it with the tree unchanged",
+      "probe": {
+        "file": "src/sync.mjs",
+        "find": "if (drifted.length > 0) fail(\"FND-E021\"",
+        "replace": "if (drifted.length < 0) fail(\"FND-E021\""
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A released migration is never edited, renumbered or removed by an upgrade: such a release is FND-E032 and nothing is written.",
+      "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-3] a release that edits or removes a released migration is refused and nothing is written",
+      "probe": {
+        "file": "src/sync.mjs",
+        "find": "if (!rel.startsWith(\"migrations/\")) continue;",
+        "replace": "continue;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "upgrade --security-only takes only patch releases that carry a [security] entry; feature releases and minors are held, so it is safe across a fleet.",
+      "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-4] upgrade --security-only applies only [security] patch releases",
+      "probe": {
+        "file": "src/select.mjs",
+        "find": "if (securityOnly && (kind !== \"patch\" || !hasTag(sections, \"security\"))) {",
+        "replace": "if (securityOnly && !hasTag(sections, \"security\")) {"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every mutating lifecycle command takes the exclusive app lock (foundry.lock.json.lock, created exclusively); a held lock is FND-E090 naming the holder and nothing is written.",
+      "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-5] a mutating command refuses while another holds the app lock, and writes nothing",
+      "probe": {
+        "file": "src/lib.mjs",
+        "find": "fd = openSync(path, \"wx\", 0o644);",
+        "replace": "fd = openSync(path, \"w\", 0o644);"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An owned module is merged three-way against the app's own base copy (.foundry/base/<id>) with git merge-file: separate hunks merge without markers, and the base is refreshed to the new release.",
+      "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-6] non-overlapping edits merge automatically against .foundry/base and the base is refreshed",
+      "probe": {
+        "file": "src/sync.mjs",
+        "find": "const texts = [codemod?.cur.get(rel) ?? textOf(cur), codemod?.base.get(rel) ?? textOf(b), textOf(t)];",
+        "replace": "const texts = [codemod?.cur.get(rel) ?? textOf(cur), textOf(cur), textOf(t)];"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Overlapping hunks never reach the app tree: the module is staged under .foundry/upgrade/<id> with markers, UPGRADE-REPORT.md is written, the command exits 3 and every other file, the lock and the base stay as they were.",
+      "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-7] overlapping hunks stage markers, write UPGRADE-REPORT.md, exit 3 and leave the tree unchanged",
+      "probe": {
+        "file": "src/upgrade.mjs",
+        "find": "  if (conflicted.length > 0) {\n    for (const p of conflicted) stageModule(appDir, p);",
+        "replace": "  if (conflicted.length < 0) {\n    for (const p of conflicted) stageModule(appDir, p);"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "accept applies a staged upgrade only when no conflict marker remains and the files it writes are unchanged since staging; then files, base, lock and generated set move together.",
+      "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the app file changed since staging, then applies the resolution",
+      "probe": {
+        "file": "src/accept.mjs",
+        "find": "if (text !== null && hasMarkers(text))",
+        "replace": "if (text === null && hasMarkers(text))"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "upgrade needs neither Foundry's git history nor an absolute Foundry path: the base lives in the app and the kit is FOUNDRY_HOME or the CLI's own checkout.",
+      "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-9] upgrade needs neither Foundry's git history nor the path the app was made from"
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A release with a new api major or a [breaking] entry is applied only with --major; without it the command prints the release's MIGRATION text and exits 3 (FND-E031), and --all holds it.",
+      "test": "test/breaking.test.mjs::[INV-foundry-cli-lifecycle-10] a breaking release is refused without --major, printing its MIGRATION text, and nothing is written",
+      "probe": {
+        "file": "src/select.mjs",
+        "find": "if (major && !flags.major) {",
+        "replace": "if (major && flags.major) {"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With --major the release codemod runs in a child process before the merge, over the app's own text files and the module's current and base copies, so a rename does not turn into a conflict.",
+      "test": "test/breaking.test.mjs::[INV-foundry-cli-lifecycle-11] upgrade --major runs the codemod before the merge, over app files and the module's copies",
+      "probe": {
+        "file": "src/upgrade.mjs",
+        "find": "const cm = m.major ? codemodStep(ctx, appDir, lock, m) :",
+        "replace": "const cm = false ? codemodStep(ctx, appDir, lock, m) :"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The contrast gate judges the final cascade: the theme copy overlaid with overrides.css per mode, var() references resolved, unreadable colours failing closed.",
+      "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an override can break a pair, or repair one the theme breaks",
+      "probe": {
+        "file": "src/contrast.mjs",
+        "find": "  for (const [role, value] of overrides[mode]) roles.set(role, value);\n",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "overrides.css is app-owned: theme and template upgrades never overwrite an edited copy (a proposal patch is written instead).",
+      "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades",
+      "probe": {
+        "file": "src/propose.mjs",
+        "find": "if (t !== null && t.zone === \"scaffold\" && hashOf(cur) === t.sha256 && exact)",
+        "replace": "if (t !== null && t.zone === \"scaffold\" && exact)"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A theme upgrade whose final cascade fails a contrast pair is refused with FND-E032, naming the pair and ratio, before any write.",
+      "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-14] a theme upgrade whose final cascade fails contrast is refused with FND-E032 and nothing is written",
+      "probe": {
+        "file": "src/upgrade.mjs",
+        "find": "    if (failed.length > 0) {\n      for (const l of failed) ctx.out.log(l);",
+        "replace": "    if (failed.length < 0) {\n      for (const l of failed) ctx.out.log(l);"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "backport writes a patch whose paths are modules/<id>/..., diffed from the pristine copy the app started from, that git apply accepts at the kit root.",
+      "test": "test/backport.test.mjs::[INV-foundry-cli-lifecycle-15] backport emits a patch git apply accepts against modules/<id>/ in the kit",
+      "probe": {
+        "file": "src/backport.mjs",
+        "find": "oldPath: `modules/${row.id}/${rel}`",
+        "replace": "oldPath: `${row.dest}/${row.id}/${rel}`"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "eject makes a managed module owned only with a hash-verified pristine copy recorded as its base, and rewrites the CLAUDE.md block.",
+      "test": "test/backport.test.mjs::[INV-foundry-cli-lifecycle-16] eject records the pristine copy as the base and makes the module owned; later upgrades merge it"
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-17",
+      "class": "defect",
+      "severity": "security",
+      "rule": "doctor --ci fails when a security advisory is unapplied for more than 14 days, or when its release date is unknown (fails closed).",
+      "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-17] doctor --ci fails on an advisory unapplied for over 14 days or undated, and only warns on a fresh one",
+      "probe": {
+        "file": "src/advisories.mjs",
+        "find": "return age === null || age > STALE_DAYS;",
+        "replace": "return age !== null && age > STALE_DAYS;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-18",
+      "class": "defect",
+      "severity": "security",
+      "rule": "doctor's secrets scan fails on a committed secret and prints rule, file and line only; the matched text never reaches stdout, stderr or --json.",
+      "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-18] the secrets scan reports rule, file and line only, never the matched text",
+      "probe": {
+        "file": "src/doctor-checks.mjs",
+        "find": "f(x.severity === \"error\" ? \"fail\" : \"warn\", \"secrets\"",
+        "replace": "f(\"warn\", \"secrets\""
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "doctor --prod judges environment values (unset, placeholder, short, wrong database scheme) and names the variable and reason only, never the value.",
+      "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variables and a wrong database URL, never printing a value",
+      "probe": {
+        "file": "src/preflight.mjs",
+        "find": "(${scheme === \"unparseable\" ? \"it does not parse\" : \"another scheme\"})",
+        "replace": "(${url})"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-20",
+      "class": "defect",
+      "severity": "security",
+      "rule": "doctor --prod fails (FND-E043) when a development bypass flag is on: any DEV_* flag, anything named with BYPASS, an auth, CSRF, login or OTP switch that is disabled, off or skipped.",
+      "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-20] doctor --prod fails when a development bypass is on",
+      "probe": {
+        "file": "src/preflight.mjs",
+        "find": "if (TRUTHY.test(String(env[name]).trim()))",
+        "replace": "if (false)"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "install-skills never runs implicitly: with no flag it refuses, and --print shows the exact text and paths without writing anything.",
+      "test": "test/install-skills.test.mjs::[INV-foundry-cli-lifecycle-21] install-skills --print shows exactly what --user would write and writes nothing; no flag refuses",
+      "probe": {
+        "file": "src/install-skills.mjs",
+        "find": "  if (ctx.flags.print) {\n",
+        "replace": "  if (ctx.flags.print) {\n    writeFileAtomic(plan.skillPath, plan.skill);\n"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-22",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "install-skills --user writes the skill file and appends exactly one pointer line to ~/.claude/CLAUDE.md, never twice and never through a link.",
+      "test": "test/install-skills.test.mjs::[INV-foundry-cli-lifecycle-22] install-skills --user writes the skill and one pointer line only, once",
+      "probe": {
+        "file": "src/install-skills.mjs",
+        "find": "pointerNeeded: !claude.split(/\\r?\\n/).includes(POINTER)",
+        "replace": "pointerNeeded: true"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-23",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No upgrade step rewrites the app's edited overrides.css, not even a release codemod over the app's text files.",
+      "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-23] a release codemod never rewrites the app's overrides.css",
+      "probe": {
+        "file": "src/upgrade.mjs",
+        "find": "changes.writes.delete(OVERRIDES_FILE);",
+        "replace": "void 0;"
+      }
+    }
+  ]
+}

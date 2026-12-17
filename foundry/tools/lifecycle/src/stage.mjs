@@ -14,6 +14,8 @@ import { REPORT_FILE, STAGE_DIR, filesUnder, hashOf, readRel } from "./lib.mjs";
 
 const CODEMOD_RUNNER = join(dirname(fileURLToPath(import.meta.url)), "codemod-run.mjs");
 const TEXT_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|css|scss|html|md|mdx|json)$/;
+/** What doctor reads for re-implemented capabilities: the code files plus SQL. */
+export const SCAN_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|sql|py)$/;
 
 /** Every refusal a write could raise (a link, a path outside the app), raised before the first write. */
 export function preflight(appDir, changes) {
@@ -44,9 +46,9 @@ export function verifyInTemp(appDir, changes, env, label) {
 }
 
 /** App-owned text files a codemod may rewrite: outside every module directory, .foundry, the generated set and the lock. */
-export function appTextFiles(appDir, lock) {
+export function appTextFiles(appDir, lock, ext = TEXT_EXT) {
   const dests = roots(lock).map((r) => `${r.dest}/`);
-  return walk(appDir).filter((rel) => TEXT_EXT.test(rel) && !rel.startsWith(".foundry/") && rel !== LOCK_FILE && rel !== REPORT_FILE
+  return walk(appDir).filter((rel) => ext.test(rel) && !rel.startsWith(".foundry/") && rel !== LOCK_FILE && rel !== REPORT_FILE
     && !Object.hasOwn(lock.generated, rel) && !dests.some((d) => rel.startsWith(d)) && statSync(join(appDir, rel)).size <= 1_048_576).slice(0, 5000);
 }
 
