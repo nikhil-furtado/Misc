@@ -1,104 +1,91 @@
 {
   "unit": "foundry-cli-apply",
-  "round": 1,
-  "verdict": "fail",
-  "status_confirmed": "draft",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
   "acceptance_checked": 10,
   "acceptance_total": 10,
   "acceptance_held": 10,
   "acceptance": [
-    {"item": "node --test tools/apply/test passes", "holds": true, "evidence": "76/76 through tools/toolchain/run-heavy under TZ=Asia/Kolkata (plain), TZ=UTC FOUNDRY_TEST_SHUFFLE=7 and TZ=UTC FOUNDRY_TEST_SHUFFLE=5; the 16 in-suite mutation probes and the verify-app test ran (0 skipped). Line coverage of tools/apply/src 98.3 percent."},
-    {"item": "foundry new <fixture-template> <tmp> then foundry add <fixture-module>: lock sha256 matches disk and .foundry/base/<id> byte-identical", "holds": true, "evidence": "Real bin/foundry.mjs against a copy of the fixture home: new app --option profile=api, add ui-panels. A Python check found every module's file set equal to the lock, every sha256 equal to disk and to the source module, the copy set equal to the module minus files.exclude, the owned module's base byte-identical and no base for managed modules; generated and template_files hashes match (0 mismatches)."},
-    {"item": "wire twice is byte-identical; wire --check exits 3 when a generated file was edited", "holds": true, "evidence": "Tree hash identical before and after two wire runs; --check exit 0, exit 3 after appending to _generated/schema.ts, exit 3 after deleting the route stub, exit 0 after wire restored it."},
-    {"item": "CLAUDE.md block replaced, text outside markers never touched", "holds": true, "evidence": "Notes above and below with CRLF, emoji and a non-marker HTML comment, no trailing newline: preserved byte for byte across remove. Caveat (minor finding): invalid UTF-8 outside the markers is rewritten to U+FFFD."},
-    {"item": "package.json: only dependencies/devDependencies/scripts merged; key order and indentation preserved", "holds": true, "evidence": "Diff of the 4-space template package.json with an inline array shows only member inserts. mergePackage/removeMembers probed with tabs+CRLF, compact one-line, {}, empty scripts, nested scripts key, escaped keys, duplicate keys: valid JSON, only the target members change."},
-    {"item": "remove refuses (exit 3) when another module requires it; never deletes tables, data or user-edited files without --force", "holds": true, "evidence": "Suite tests plus own run: FND-E023 exit 3; edited and hand-added files refused with FND-E021 without --force; tables reported as kept. But see the major finding on non-atomic remove."},
-    {"item": "env --prod lists exactly the required unset variables, by name only", "holds": true, "evidence": "Own runs with a planted 40-char secret: names only in text and --json, exit 1 with FND-E040. Caveat (minor finding): a whitespace-only value counts as set."},
-    {"item": "copied module bytes identical to modules/<id>/ minus dev_only; brand scan finds no repo name", "holds": true, "evidence": "Byte check above. Builder's deviation (spec 4.3: the copy set is everything except PROVENANCE.md plus files.exclude) matches FRAMEWORK-SPEC 4.3 line 506, which wins over the brief wording. guard.mjs --copy-set over all 12 fixture modules/templates: 0 errors."},
-    {"item": "default test and typecheck scripts exclude src/foundry/**/test and .foundry/; npm run verify runs them", "holds": true, "evidence": "verify-app test runs npm run verify (tsc + vitest) in a generated app with a negative control. My mutations removing the vitest .foundry exclude and the tsconfig.typecheck.json excludes each make it fail."},
-    {"item": "add of a module with a scripts map writes only declared scripts; a clash exits 3 naming both owners", "holds": true, "evidence": "add db-tool in an app whose package.json has its own db script: FND-E025 'owned by the app's package.json; module db-tool also declares it', exit 3, nothing written."}
+    {"item": "node --test tools/apply/test passes", "holds": true, "evidence": "93/93, 0 skipped, through tools/toolchain/run-heavy under TZ=Asia/Kolkata (plain), TZ=UTC FOUNDRY_TEST_SHUFFLE=7 and TZ=UTC FOUNDRY_TEST_SHUFFLE=5 with coverage (lines 98.61, branches 87.65). The 20 in-suite probes and the verify-app test ran."},
+    {"item": "foundry new <fixture-template> <tmp> then foundry add <fixture-module>: lock sha256 matches disk and .foundry/base/<id> byte-identical", "holds": true, "evidence": "Real bin/foundry.mjs against a copy of the fixture home: new acc --option profile=api, add ui-panels. A Python check found each module's file set equal to the lock, every sha256 equal to disk and to the kit module, the owned module's base byte-identical (9 files), no base for managed modules, every generated and template_files hash equal to disk (0 mismatches)."},
+    {"item": "wire twice is byte-identical; wire --check exits 3 when a generated file was edited", "holds": true, "evidence": "diff -r of the app before and after a second wire: identical; wire --check exit 0, then exit 3 (FND-E021) after appending to _generated/schema.ts."},
+    {"item": "CLAUDE.md block replaced, text outside the markers never touched", "holds": true, "evidence": "Notes with CRLF, emoji, an HTML comment and no trailing newline above and below the block: bytes outside the markers identical after remove ui-panels; the block lost the module row."},
+    {"item": "package.json: only dependencies/devDependencies/scripts merged; key order and indentation preserved", "holds": true, "evidence": "4-space template package.json with an inline array and a browserslist key: after add ui-panels only member inserts in scripts and dependencies; round-1 edge-case probes of mergePackage still apply (package-merge.mjs unchanged since round 1)."},
+    {"item": "remove refuses (exit 3) when another installed module requires it; never deletes tables, data or user-edited files without --force", "holds": true, "evidence": "remove core-errors: FND-E023 naming auth-sessions and ui-panels, exit 3. Edited files refused with FND-E021 without --force; tables reported as left. Remove is now planned completely before its first deletion (see prior_findings)."},
+    {"item": "env --prod lists exactly the required unset variables, by name only", "holds": true, "evidence": "Own runs with a planted value in DATABASE_URL and SESSION_SECRET: the value is absent from env, env --json and env --prod output; empty, change_ME_ (mixed case) and short values listed as unset/placeholder/shorter than 32, exit 1 FND-E040."},
+    {"item": "copied module bytes identical to modules/<id>/ minus dev_only; brand scan finds no repo name", "holds": true, "evidence": "Copy set equals the kit module minus PROVENANCE.md, PINS-REQUEST.json and files.exclude for all 4 installed modules (builder's documented spec 4.3 deviation, which matches FRAMEWORK-SPEC 4.3). guard.mjs over tools/apply (default and strict with secrets,pii,brand,failopen,content --require-denylist): 121 files, 0/0; gate C13 copy-set hygiene passes."},
+    {"item": "default test and typecheck scripts exclude src/foundry/**/test and .foundry/; npm run verify runs them", "holds": true, "evidence": "verify-app test ran (not skipped): npm run verify in a generated app passes while the negative control (plain vitest run) fails on the travelling tests; generated package.json shows the exclusions."},
+    {"item": "add of a module with a scripts map writes only declared scripts; a clash exits 3 naming both owners", "holds": true, "evidence": "add ui-panels wrote only panels:check; add db-tool in an app whose package.json owns db: FND-E025 'owned by the app's package.json; module db-tool also declares it', exit 3, nothing written."}
   ],
-  "invariants_attacked": 14,
-  "invariants_survived_attack": 5,
-  "prior_findings": {},
+  "invariants_attacked": 11,
+  "invariants_survived_attack": 10,
+  "prior_findings": {
+    "major-1 add/remove not all-or-nothing": "fixed at the root and pinned. planWire(..., { forWrite, claudeLock }) computes the CLAUDE.md splice from the projected lock and preflights every target; planEnvLocal preflights .env.local and .gitignore; remove plans package.json, the regeneration and all targets before deleting. Re-ran the round-1 reproductions with the real CLI: broken markers make add and remove exit 3 with the app tree hash unchanged; a linked package.json or linked generated file refuses add with nothing written. Mutations removing the claude planning, checkTarget, the .env.local or .gitignore preflight, or remove's package.json preflight each fail test/atomic.test.mjs. Two preflights remain unpinned (minor finding below).",
+    "major-2 scaffold module cannot be re-added after remove": "fixed and pinned (INV-23). Real CLI: add ui-panels, edit the scaffold page, remove, add again: exit 0, edited page kept, wire --check exit 0. Mutations restoring the old refusal, accepting a tracked file with other bytes, or overwriting a kept file each fail the INV-23 test.",
+    "major-3 INV-13 generated-code injection and untested guards": "fixed and pinned. Every specifier goes through JSON.stringify and modulePath limits paths to [A-Za-z0-9_./()[\\]@-] with a known extension (INV-25). The round-1 survivors now die: removing manifest re-validation fails INV-27, removing the middleware IDENT check fails INV-26, removing SPEC_PATH fails INV-25. The slot, method and extension checks still survive their removal, but they are defence in depth behind schema re-validation (module.schema.json enumerates slots and methods), so those mutants are equivalent.",
+    "major-4 INV-2 env --json unpinned": "fixed and pinned: the value-in-set mutation fails INV-2 and INV-28; the value-in-text mutation fails INV-2.",
+    "minor blank/empty/case placeholder": "fixed; empty, blank and lower-case-placeholder mutants each fail the INV-4 test.",
+    "minor INV-11 stale untested": "fixed; removing the stale/keep loop fails the new INV-11 stale test.",
+    "minor misleading Fix lines": "partly fixed: wire --check prints a fix: line naming foundry wire, broken markers put the repair in the cause text; the catalogue Fix lines still say eject / move or rename (catalogue frozen per spec 12 rule 4; documented deviation). Accepted.",
+    "minor non-UTF-8 shared files rewritten": "fixed and pinned (mutation to non-fatal decoding fails the UTF-8 test).",
+    "minor AGENT.md signatures": "fixed (installedManifest reads module.json; mergePackage returns { text, added }; 33 exports listed and exported).",
+    "minor remove touches nothing else untested": "fixed; a mutation that also deletes src/app/layout.tsx fails the new exact-paths remove test.",
+    "round-1 wedge after half remove": "fixed (INV-24): with src/foundry/auth-sessions deleted by hand, env exits 2 naming foundry remove auth-sessions; remove exits 0 and drops the module, its script and stale route stub; wire --check exits 0."
+  },
   "commands_run": [
-    "Read /tmp/fgen/ver-apply.txt; python3 tools/unit_brief.py foundry-cli-apply --stdout; FRAMEWORK-SPEC.md 470-584, 585-834, 993-1008",
-    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates, tools/gates-runtime absent; no foundry verify)",
-    "TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/apply/test  (76/76)",
-    "TZ=UTC FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy node --test tools/apply/test  (76/76)",
-    "TZ=UTC FOUNDRY_TEST_SHUFFLE=5 tools/toolchain/run-heavy node --test tools/apply/test  (76/76)",
-    "TZ=UTC tools/toolchain/run-heavy node --test --experimental-test-coverage --test-coverage-include='tools/apply/src/**' tools/apply/test  (lines 98.33, branches 86.41)",
-    "npx eslint tools/apply (exit 0); npx eslint . (1 error, in modules/core-errors/examples/usage.ts, another unit's; the 2 earlier tools/apply errors are gone)",
-    "node tools/scanners/guard.mjs tools/apply; --scanners secrets,pii,brand,failopen,content --strict --require-denylist (120 files, 0/0)",
-    "node tools/scanners/guard.mjs --copy-set <each fixture module and template> (0 errors)",
-    "git show --stat HEAD; git log -- tools/cli; git status --short (nothing outside tools/apply from the builder)",
-    "Own mutation runs (scratch copies /tmp/fv-foundry-cli-apply-<n>, cited test and then the whole suite): 26 mutations",
-    "Real CLI (node bin/foundry.mjs, FOUNDRY_HOME=copy of the fixture home) in /tmp/fv-foundry-cli-apply-40: new, add, remove, wire, wire --check, env --prod, env --json, new --into, hostile locks, broken CLAUDE.md markers, symlinked .env.local, remove then re-add, tampered manifests",
-    "node script importing tools/apply/src/package-merge.mjs with 8 edge-case package.json texts",
-    "rm -rf /tmp/fv-foundry-cli-apply-*"
+    "cat /tmp/fgen/ver-apply-2.txt; python3 tools/unit_brief.py foundry-cli-apply --stdout; FRAMEWORK-SPEC.md grep for env --prod, placeholder, concurrency, security section 1295-1342",
+    "git log/diff --stat cfffc68..HEAD -- tools/apply; git show --stat e41a1fa; git status --short",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates-runtime absent)",
+    "TZ=Asia/Kolkata tools/toolchain/run-heavy node --test tools/apply/test  (93/93)",
+    "TZ=UTC FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy node --test tools/apply/test  (93/93)",
+    "TZ=UTC FOUNDRY_TEST_SHUFFLE=5 tools/toolchain/run-heavy node --test --experimental-test-coverage --test-coverage-include='tools/apply/src/**' tools/apply/test  (93/93; lines 98.61, branches 87.65)",
+    "TZ=UTC tools/toolchain/run-heavy node --test tools/apply/test/verify-app.test.mjs  (1/1, not skipped)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-apply --strict  (exit 1 FND-E050: C01-C06, C11-C13, C17, C19, C23, C24 pass, C05 one warning, C14 not applicable, C07-C10 C15 C16 C18 C20-C22 C25 not-installed; receipt status verified-partial)",
+    "node tools/scanners/guard.mjs tools/apply; same with --scanners secrets,pii,brand,failopen,content --strict --require-denylist  (121 files, 0/0)",
+    "npx eslint tools/apply  (exit 0)",
+    "31 mutations in /tmp/fv-foundry-cli-apply-1 (full copy, node_modules linked), each run against the 10 non-probe test files: 21 killed, 10 survived (analysed in findings and prior_findings)",
+    "Real CLI (node bin/foundry.mjs, FOUNDRY_HOME = copy of the fixture home plus an extra owned module without requires) in /tmp/fv-foundry-cli-apply-2: round-1 reproductions; acceptance checks with a Python hash/copy-set checker; linked package.json and generated file on add; .foundry as a regular file; CLAUDE.md as a directory; pre-existing 0644 .env.local; partially deleted module; hostile lock.generated entries; hostile --dest values; two concurrent adds; foundry new into existing, '..', 'a/b', U+2028 and a symlinked target",
+    "rm -rf /tmp/fv-foundry-cli-apply-0 /tmp/fv-foundry-cli-apply-1 /tmp/fv-foundry-cli-apply-2"
   ],
   "findings": [
     {
-      "severity": "major",
-      "where": "tools/apply/src/install.mjs:161-178 (applyInstall), tools/apply/src/wire.mjs:67-81 (applyWire/refreshClaude), tools/apply/src/env.mjs:71-99, tools/apply/src/remove.mjs:132-140",
-      "what": "add and remove are not all-or-nothing, contrary to INV-16, the CHANGELOG and the builder's claim that every conflict is found before the first write. Two refusals are raised only after files are written and before the lock is written: (1) spliceBlock's broken-marker refusal (a CLAUDE.md that mentions '<!-- foundry:begin -->' or '<!-- foundry:end -->' in prose), raised inside applyWire -> refreshClaude; (2) writeInside's symlink refusal for .env.local or .gitignore, raised in ensureEnvLocal. Reproduced: 'add ui-panels' in such an app exits 3 but leaves src/foundry/ui-panels, its scaffold file, the panels:check script and the regenerated middleware.ts on disk while the lock lacks the module; re-running add fails FND-E024 (directory exists) and wire --check fails. 'remove auth-sessions' with the same CLAUDE.md deletes the module directory and exits 3 with the lock still listing it; from then on every command (wire, env, add, remove) fails FND-E020 'module.json is missing', so the app is wedged and only a hand edit of the lock (forbidden by the CLAUDE.md rules) recovers it.",
-      "fix": "Compute the CLAUDE.md splice (spliceBlock on the planned lock) and the .env.local/.gitignore targets (symlink and escape checks) in planInstall/planWire and in remove's planning step, before the first write; apply only pure writes afterwards. Add INV-16 tests for both triggers in add and remove that snapshot the app before and after. Consider letting remove proceed when a locked module's directory is already gone (drop the entry) so a half-removed app can recover."
-    },
-    {
-      "severity": "major",
-      "where": "tools/apply/src/remove.mjs:132-140 and tools/apply/src/install.mjs:128-130",
-      "what": "A module that ships files.scaffold can never be re-added after remove. remove keeps the scaffold file (correct, it is app-owned) but also keeps its lock.template_files entry, and planInstall refuses any scaffold target that exists OR is tracked in template_files. Reproduced: new, add ui-panels, remove ui-panels, then add ui-panels gives FND-E024 'src/app/panels/page.tsx already exists'; after deleting that file by hand the same error repeats because the lock still tracks it. Only a hand edit of the lock recovers. The message is also wrong when the file does not exist.",
-      "fix": "In planInstall treat a scaffold target that is tracked in template_files and whose disk bytes equal the module's file (or that is missing) as already scaffolded: skip it instead of refusing, and re-record it. Alternatively have remove drop template_files entries of the module's scaffold files that are missing or unedited. Add a remove-then-add test with ui-panels."
-    },
-    {
-      "severity": "major",
-      "where": "tools/apply/src/generate.mjs:163-187 (renderSchema, renderMiddleware), :145-149 (modulePath); test/wire.test.mjs:73-88",
-      "what": "INV-13 (security) is only partly enforced and partly tested. Middleware and db.schema paths are interpolated into the generated TypeScript without escaping, and relPath allows a double quote, semicolon and space. A manifest (app copy or kit module) with middleware file 'src/next.ts\"; import \"evil.ts' produced in _generated/middleware.ts the line 'import { sessionMiddleware as m0 } from \"../auth-sessions/src/next.ts\"; import \"evil\";', and db.schema did the same in schema.ts; wire and wire --check accept it. The cited INV-13 test exercises route paths only: removing the manifest re-validation in installedManifest (lock.mjs:193, keeping only the id check) or the middleware IDENT check (generate.mjs:180) each leaves all 76 tests green, although the rule names re-validation and middleware/schema paths.",
-      "fix": "Emit every import specifier with JSON.stringify and make modulePath refuse characters outside [A-Za-z0-9_./()[\\]@-] (no quote, backslash, semicolon or whitespace); add INV-13 cases for a tampered middleware export, middleware file, db.schema and route file, and a case proving a schema-invalid manifest in the app is FND-E020, so the two mutations above fail a test."
-    },
-    {
-      "severity": "major",
-      "where": "test/env.test.mjs:7-25 (INV-2) and tools/apply/src/env.mjs:121",
-      "what": "INV-2 (security) says env, env --prod and env --json never print a value, but no test runs plain 'env --json'. My mutation that writes the variable's value into the --json 'set' field (set: ctx.env[name]) leaves the cited test and all 76 tests green. The shipped code is correct (a boolean), but the guard is unpinned.",
-      "fix": "Add 'env --json' with a planted value to the INV-2 test and assert the value is absent from stdout and stderr; optionally add this mutation as a second probe."
+      "severity": "minor",
+      "where": "tools/apply/src/add.mjs (run), tools/apply/src/remove.mjs (run), tools/apply/src/wire.mjs (run): no exclusive lock around a mutating command",
+      "what": "Two concurrent mutating commands lose an install silently. Reproduced: 'foundry add own-solo &' and 'foundry add ui-panels' in the same app both exit 0 and print success; the lock ends with own-solo only, while src/foundry/ui-panels, .foundry/base/ui-panels, src/app/panels/page.tsx and the panels:check script stay on disk. wire --check then exits 0 (an untracked module directory under the dest is not reported), add ui-panels exits 3 (FND-E024 directory exists), remove ui-panels exits 2 (FND-E010), and after deleting the directory by hand add still refuses on the untracked scaffold page. Not a stated invariant or acceptance item, but Claude sessions often run parallel subagents and both commands report success.",
+      "fix": "Take an exclusive app lock (openSync('foundry.lock.json.lock', 'wx') with the pid, removed in finally, a stale lock named in the error) in new, add, remove and wire before reading the lock; optionally have wire --check report a directory under a dest that the lock does not list. Add a test that starts two adds concurrently and asserts one refuses with a clear code."
     },
     {
       "severity": "minor",
-      "where": "tools/apply/src/env.mjs:36-41 (prodProblem)",
-      "what": "env --prod treats a whitespace-only value as set: DATABASE_URL of 16 spaces passed ('every variable required in production is set', exit 0), and a 32-space SESSION_SECRET would too. The empty-string branch is also untested (removing it leaves all tests green). The placeholder test is case-sensitive (change_me passes).",
-      "fix": "Treat value.trim() === '' as unset and match the placeholder case-insensitively; add a test with an empty and a blank value."
+      "where": "tools/apply/src/wire.mjs:58-65 (stale set) and the lock schema's generated map",
+      "what": "wire deletes any path listed in lock.generated whose bytes match the recorded hash, even when that path can never be one of the five generated files and carries no generated header. Reproduced: a lock whose generated map lists package.json, tsconfig.json and .env.local with their current hashes makes wire --check print 'fix: run `foundry wire`', and wire then deletes all three ('3 stale removed'), including the app's secrets file. Needs a tampered lock, so low likelihood, but deletion is not limited to Foundry-owned shapes.",
+      "fix": "Treat a lock.generated key as stale-deletable only when it has a generated shape (<root dest>/_generated/{env,schema,middleware}.ts, src/app/**/route.ts, .env.example) and the file starts with TS_HEADER or ENV_HEADER; otherwise keep and report it. Add a test with package.json and .env.local in lock.generated."
     },
     {
       "severity": "minor",
-      "where": "tools/apply/src/wire.mjs:86 and test/wire.test.mjs (INV-11)",
-      "what": "INV-11 says wire --check exits 3 when a generated file is stale, but removing the stale/keep loop in checkWire leaves all 76 tests green.",
-      "fix": "Add a --check test with a stale generated file (in lock.generated, no longer rendered)."
+      "where": "tools/apply/src/safe.mjs:41-54 (assertNoEscape / checkTarget)",
+      "what": "The preflight walks to the nearest existing ancestor but does not require it to be a directory, so a regular file where a directory is needed passes planning and fails mid-write. Reproduced: with a regular file named .foundry, add ui-panels (owned) writes src/foundry/ui-panels, then fails with 'FND-E090 Environment problem: ENOTDIR on mkdir. Fix: Check Node, git and free ports'; the lock lacks the module and a second add is refused with FND-E024. Not an OS failure as the deviation describes, and the Fix line misleads. Relatedly, a CLAUDE.md that is a directory is reported as 'not valid UTF-8'.",
+      "fix": "In assertNoEscape refuse (FND-E024 naming the path) when the nearest existing ancestor is not a directory, and in readShared report a non-file as such instead of as a UTF-8 problem; add an atomic test with .foundry as a file."
     },
     {
       "severity": "minor",
-      "where": "tools/apply/src/wire.mjs:99, tools/apply/src/claude-block.mjs:148",
-      "what": "Error Fix lines mislead an agent: wire --check prints 'Fix: ... run `foundry eject the generated set (run foundry wire)`', and broken CLAUDE.md markers print 'CLAUDE.md (...) already exists and Foundry did not generate it. Fix: Move or rename that file'. The right fixes are 'run foundry wire' and 'leave exactly one begin and one end marker'.",
-      "fix": "Use or add catalogue codes whose Fix line fits (a generated-drift code; a marker code), or pass a fix override."
+      "where": "tools/apply/test/atomic.test.mjs:50 (INV-16) and tools/apply/src/install.mjs:96, tools/apply/src/wire.mjs:68",
+      "what": "Two INV-16 preflights are unpinned: removing checkTarget(appDir, PACKAGE_FILE) in planInstall, or the generated-target loop in planWire, leaves all tests green, although the INV-16 rule names 'a link at ... package.json or a generated path'. The test titled 'a linked package.json or generated file refuses remove before the first deletion' links only package.json and only exercises remove. The shipped code is correct (real CLI: a linked package.json or a linked _generated/middleware.ts refuses add with the tree hash unchanged).",
+      "fix": "Extend the atomic tests: add with a linked package.json, and add/remove with a linked generated file, each asserting an unchanged snapshot; or rename the existing test to what it covers."
     },
     {
       "severity": "minor",
-      "where": "tools/apply/src/claude-block.mjs:137-150, tools/apply/src/wire.mjs:77-80, package-merge callers",
-      "what": "Shared files are decoded as UTF-8 and re-encoded, so an invalid byte outside the markers (for example Latin-1 notes) becomes U+FFFD: reproduced, 'x\\xe9y' above the block became 'x\\xef\\xbf\\xbdy' after remove. Same for package.json.",
-      "fix": "Refuse (FND-E024) a CLAUDE.md or package.json that is not valid UTF-8 (new TextDecoder('utf-8', { fatal: true })) instead of rewriting it."
+      "where": "tools/apply/src/env.mjs:98-99 (applyEnvLocal) and AGENT.md gotcha on .env.local",
+      "what": "Secrets are appended to an existing .env.local without tightening its mode: an app whose .env.local is 0644 (for example created with cp .env.example .env.local) gets SESSION_SECRET appended and the file stays 0644 (reproduced). writeFileSync's mode only applies on creation. INV-15 says 'created 0600', which holds, but AGENT.md says secrets get 'mode 0600'.",
+      "fix": "chmodSync(.env.local, 0o600) whenever a secret line is appended (or report the loose mode), and pin it with a test that pre-creates a 0644 .env.local."
     },
     {
       "severity": "minor",
-      "where": "tools/apply/AGENT.md:24-33",
-      "what": "AGENT.md export lines are inaccurate in two places: installedManifest reads module.json, not 'foundry.module.json'; mergePackage returns { text, added }, not text. The builder's report also says 16 src files; there are 15.",
-      "fix": "Correct the two signatures."
-    },
-    {
-      "severity": "minor",
-      "where": "test/remove.test.mjs",
-      "what": "No test asserts that a successful remove touches nothing outside the module, its base copy, its scripts and its stale generated files: a mutation that also deletes src/app/layout.tsx leaves every remove test green.",
-      "fix": "Snapshot the app before and after a successful remove and assert the exact set of removed or changed paths."
+      "where": "tools/apply/src/safe.mjs:10 and :28-31 (destPath), tools/apply/src/add.mjs:58",
+      "what": "--dest/--into accept roots that overlap Foundry or tool state: '.foundry/base' (an owned module's installed copy becomes its own pristine base), '.foundry', '.git/hooks', 'node_modules/foo', 'src/foundry/_generated' and 'src/foundry/core-errors' (inside another installed module's directory, which then shows as hand-added files of core-errors) all install with exit 0 and wire --check passes.",
+      "fix": "Refuse a dest under .foundry/, .git/, node_modules/, under any <root>/_generated, or equal to / inside / containing another root's module directory; add tests."
     }
   ],
-  "notes": "Verdict fail. The unit is substantial and mostly well built: 76/76 tests in both time zones and shuffled, 98 percent line coverage, all 16 declared probes kill their tests, scanners and eslint over tools/apply are clean, and all 10 acceptance items held when I ran them against the real CLI with the fixture home. The earlier report of 2 root eslint errors in tools/apply no longer holds (root eslint now shows only one error, in modules/core-errors, another unit). Four majors block a pass: (1) add/remove are not atomic, and a failed remove can wedge the app permanently; (2) a module with scaffold files cannot be re-added after remove; (3) INV-13 is incomplete: generated-code injection through middleware/schema paths, and the re-validation and IDENT guards are untested (each mutation survives the whole suite); (4) INV-2's env --json guard is untested. Status: draft until fixed; verified-partial would be justified after the fixes, since tools/gates and foundry verify do not exist yet. Not verified: concurrent add/remove (no lock file guards the lock; two parallel commands can lose an entry), npm --install paths (not run), and the real kit, which has no templates yet, so AGENT.md commands were exercised only against the fixture home. Builder wrote nothing outside tools/apply. Experiments were in /tmp/fv-foundry-cli-apply-<n> and have been deleted."
+  "notes": "Verdict pass at verified-partial. All four round-1 majors and all six minors are fixed at the root (one minor, the frozen-catalogue Fix lines, partly, as a documented deviation), and each fix is pinned: the round-1 surviving mutants (manifest re-validation, middleware IDENT, env --json value, blank/empty/case placeholder, stale --check, remove deleting an unrelated file) now fail their tests, and the round-1 reproductions behave correctly through the real bin/foundry.mjs. All 10 acceptance items hold when run. The static gate passes every installed check; C07-C10, C15, C16, C18, C20-C22 and C25 are not installed in module-verify-runtime, so foundry verify exits 1 with FND-E050 and records verified-partial, which is the status claimed. Of 31 mutations, 21 were killed; of the 10 survivors, 2 are real gaps in INV-16 test coverage (minor finding), and 8 are equivalent or defence in depth (deferring the CLAUDE.md write, the first deletion's own preflight, the projected-lock assert with no reachable trigger found, the scaffold zone check, JSON.stringify behind SPEC_PATH, and the slot, method and extension checks behind schema re-validation). invariants_survived_attack counts invariants whose meaningful mutants all died (INV-16 does not). Fresh attacks found six minors, none blocking: a concurrent-add lost update, deletion of non-generated paths named in a tampered lock.generated, a file-where-a-directory-is-needed partial install, two unpinned INV-16 preflights, a loose .env.local mode on append, and overlapping --dest roots. The concurrency gap was listed as unverified in round 1 and is the most worth fixing next. Scope: tools/apply changes since round 1 are confined to tools/apply; other working-tree changes belong to concurrent units. Not verified: --install (npm) paths and the real kit, which still has no templates, so AGENT.md commands were exercised against the fixture home only. Scratch copies /tmp/fv-foundry-cli-apply-0..2 deleted."
 }

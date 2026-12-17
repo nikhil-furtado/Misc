@@ -6,7 +6,9 @@
   "envFile": { "js": ["src/env.ts"], "py": ["env.py", "settings.py"] },
   "testCiteUnknownSeverity": "error",
   "licenceAllowlist": ["MIT", "Apache-2.0", "BSD", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC", "OFL-1.1"],
-  "licenceExceptions": [],
+  "licenceExceptions": [
+    { "package": "postgres", "licence": "Unlicense", "reason": "Owner decision: postgres-js 4.3.0 is a public-domain dedication (Unlicense) and the Postgres driver FRAMEWORK-SPEC requires." }
+  ],
   "sizeLimits": { "fileLines": 400, "exports": 40 },
   "requiredHeadings": ["Use when", "Not for", "Install", "Wire", "Gotchas", "Verify"],
   "agentMaxLines": 90

@@ -81,6 +81,11 @@ describe("safe HTTP mapping", () => {
     expect(errorResponse(new AppError("rate_limited", "x", { retryAfterSeconds: -1 })).headers["retry-after"]).toBeUndefined();
   });
 
+  it("Retry-After is whole delta-seconds of at least one, at most a year, never exponent notation", () => {
+    const header = (s: number): string | undefined => errorResponse(new AppError("rate_limited", "x", { retryAfterSeconds: s })).headers["retry-after"];
+    expect([0, 0.2, 7.6, 60, 1e21, Number.MAX_VALUE, Infinity, Number.NaN].map(header)).toEqual(["1", "1", "8", "60", "31536000", "31536000", undefined, undefined]);
+  });
+
   it("a log sink that throws does not break the answer", () => {
     const out = errorResponse(new Error("x"), { report: () => { throw new Error("sink down"); } });
     expect(out.status).toBe(500);

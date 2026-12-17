@@ -1,7 +1,5 @@
-/**
- * Backoff maths, retry policies with named presets, `withRetry` for in-process calls and `settleAttempt` for
- * queue and outbox rows. Time, sleep and randomness are injectable; defaults are the real clock and the CSPRNG.
- */
+// Backoff maths, retry policies with named presets, `withRetry` for in-process calls and `settleAttempt` for queue and
+// outbox rows. Time, sleep and randomness are injectable; defaults are the real clock and the CSPRNG.
 import { MissingHandlerError, classify as defaultClassify, errorSummary, type Classification } from "./classify";
 
 export interface RetryPolicyOptions {
@@ -10,7 +8,7 @@ export interface RetryPolicyOptions {
   readonly capMs: number;
   readonly factor?: number; // growth per failed attempt, default 2
   readonly jitter?: "none" | "full" | "half"; // full: 0..ceiling; half (default): ceiling/2..ceiling, never near zero
-  readonly maxRetryAfterMs?: number; // a longer Retry-After gives up instead of waiting; default 15 minutes
+  readonly maxRetryAfterMs?: number; // a longer Retry-After gives up instead of waiting; default 15 minutes, finite
 }
 export type RetryStep =
   | { readonly kind: "retry"; readonly delayMs: number; readonly retryAt: number }
@@ -43,13 +41,14 @@ export function retryPolicy(opts: RetryPolicyOptions): RetryPolicy {
   if (!(baseMs > 0 && capMs >= baseMs && Number.isFinite(capMs))) throw new RangeError("need 0 < baseMs <= capMs < Infinity");
   if (!(factor >= 1 && Number.isFinite(factor))) throw new RangeError("factor must be a finite number of at least 1");
   const maxRetryAfterMs = opts.maxRetryAfterMs ?? 15 * 60_000;
+  if (!(maxRetryAfterMs >= 0 && Number.isFinite(maxRetryAfterMs))) throw new RangeError("maxRetryAfterMs must be a finite number of at least 0");
   return {
     ...opts,
     maxRetryAfterMs,
     next(failedAttempt, nowMs, o = {}) {
       if (!(failedAttempt < maxAttempts)) return { kind: "dead", reason: "exhausted" };
-      const hint = o.retryAfterMs;
-      if (hint !== undefined && hint > maxRetryAfterMs) return { kind: "dead", reason: "retry_after_too_long" };
+      if (o.retryAfterMs !== undefined && o.retryAfterMs > maxRetryAfterMs) return { kind: "dead", reason: "retry_after_too_long" };
+      const hint = o.retryAfterMs !== undefined && o.retryAfterMs >= 0 ? o.retryAfterMs : undefined; // NaN or negative: no hint
       const delayMs = Math.max(backoffMs(failedAttempt, opts, o.random), hint ?? 0);
       return { kind: "retry", delayMs, retryAt: nowMs + delayMs };
     },
@@ -65,11 +64,13 @@ export const RETRY_PRESETS = {
 } as const satisfies Record<string, RetryPolicyOptions>;
 
 export interface RetryRuntime {
-  readonly sleep?: (ms: number) => Promise<void>;
-  readonly random?: () => number;
-  readonly now?: () => number;
+  readonly sleep?: (ms: number) => Promise<void>; readonly random?: () => number; readonly now?: () => number;
   readonly classify?: (err: unknown, nowMs?: number) => Classification;
   readonly onRetry?: (info: { attempt: number; delayMs: number; classification: Classification }) => void;
+}
+/** setTimeout turns a delay of 2^31 ms or more into ~1 ms, so long waits sleep in chunks. */
+export async function sleepMs(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= 2_147_483_647) await new Promise<void>((resolve) => setTimeout(resolve, Math.min(left, 2_147_483_647)));
 }
 
 function nextStep(policy: RetryPolicy, attempt: number, nowMs: number, rt: RetryRuntime, cls: Classification): RetryStep {
@@ -89,7 +90,7 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, policy: 
       const step = nextStep(policy, attempt, now(), rt, cls);
       if (step.kind === "dead") throw err;
       rt.onRetry?.({ attempt, delayMs: step.delayMs, classification: cls });
-      await (rt.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(step.delayMs);
+      await (rt.sleep ?? sleepMs)(step.delayMs);
     }
   }
 }

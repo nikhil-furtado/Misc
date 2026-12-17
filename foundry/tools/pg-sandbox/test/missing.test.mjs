@@ -63,4 +63,8 @@ test("usage errors exit 2 with a Fix: line", () => {
   assert.equal(badId.status, 2);
   const badFlag = runNode(START, ["--owner-pid", "abc"], { env: cleanEnv() });
   assert.equal(badFlag.status, 2);
+  const empty = runNode(WITH_PG, ["--", ""], { env: cleanEnv() });
+  assert.equal(empty.status, 2, "an empty command name is a usage error before any cluster starts");
+  assert.match(empty.stderr, /^FND-E001 Usage error: the command name is empty\.\nFix: /m);
+  assert.doesNotMatch(empty.stderr, /\n\s+at /, "no stack trace");
 });

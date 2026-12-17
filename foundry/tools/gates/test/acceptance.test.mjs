@@ -16,11 +16,19 @@ test("[INV-module-verify-10] C06 reports an env read outside src/env.ts, an unde
   try {
     goodModule(home, "test-fxenv", {
       over: { env: [envEntry("FX_MODE"), envEntry("FX_TOKEN", { secret: true, required: true, min_length: 16, dev_default: "x".repeat(16) })] },
-      files: { "src/extra.ts": "export const other = process.env.FX_UNKNOWN;\n", "src/env.ts": 'export const mode = (): string => process.env.FX_MODE ?? "plain";\nexport const token = (): string | undefined => process.env.FX_TOKEN;\n' },
+      files: {
+        "src/extra.ts": "export const other = process.env.FX_UNKNOWN;\n",
+        // A computed name is a read too, wherever it is: outside the env file and, in it, a name nobody can check.
+        "src/computed.ts": `export const pass = process.env["FX_PASS" + "WORD"] ?? "x";\nexport const key = (p: string): string | undefined => process.env[\`\${p}_KEY\`];\n`,
+        "src/env.ts": 'export const mode = (): string => process.env.FX_MODE ?? "plain";\nexport const token = (): string | undefined => process.env.FX_TOKEN;\nexport const any = (n: string): string | undefined => process.env[n];\n',
+      },
     });
     const c06 = resultOf(await run(home, ["test-fxenv"], ["C06"]), "test-fxenv", "C06");
     assert.equal(c06.status, "fail");
-    for (const rule of ["C06.env-outside-spec", "C06.undeclared", "C06.secret-default"]) assert.ok(rules(c06).includes(rule), `${rule}: ${rules(c06)}`);
+    for (const rule of ["C06.env-outside-spec", "C06.undeclared", "C06.secret-default", "C06.env-computed"]) assert.ok(rules(c06).includes(rule), `${rule}: ${rules(c06)}`);
+    const at = (file) => c06.findings.filter((f) => f.file === file).map((f) => `${f.rule}:${f.line}`);
+    assert.deepEqual(at("src/computed.ts"), ["C06.env-computed:1", "C06.env-outside-spec:1", "C06.env-computed:2", "C06.env-outside-spec:2"]);
+    assert.deepEqual(at("src/env.ts"), ["C06.env-computed:3"]);
   } finally { cleanup(); }
 });
 
@@ -82,6 +90,8 @@ test("[INV-module-verify-8] an escape hatch needs a reason, only works for allow
       ["// C05.deep-import-allow: the fixture needs the raw reader", []],
       ["// C05.deep-import-allow: short", ["C05.deep-import", "C05.allow-without-reason"]],
       ["// C05.layer-allow: layers cannot be waived inline", ["C05.deep-import", "C05.allow-refused"]],
+      // A hatch two lines above the finding is not its own or the previous line: the finding stays and the hatch is stale.
+      ["// C05.deep-import-allow: the fixture needs the raw reader\n", ["C05.deep-import", "C05.allow-stale"]],
     ];
     for (const [hatch, want] of cases) {
       goodModule(home, "test-fxb", { over: { requires: ["test-fxa@1"] }, files: { "src/index.ts": body(hatch) } });

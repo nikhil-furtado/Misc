@@ -63,3 +63,43 @@ test("--app counts runtime app checks that are not installed as not-installed, w
     assert.ok(r.failed.includes("A05"));
   } finally { cleanup(); }
 });
+
+test("[INV-module-verify-35] A05 is judged like a check: error findings without a status fail, garbage, throws and hangs are error", async () => {
+  const { dir, cleanup } = app();
+  const home = mkdtempSync(join(tmpdir(), "mv-apphome-"));
+  try {
+    const cases = {
+      "export function check() { return { findings: [{ rule: \"A05.x\", file: \".\", line: 0, message: \"m\", severity: \"error\" }], scanned: 1 }; }": "fail",
+      "export function check() { return { status: \"skipped\", findings: [{ rule: \"A05.x\", file: \".\", line: 0, message: \"m\" }], scanned: 1 }; }": "fail",
+      "export function check() { return 42; }": "error",
+      "export function check() { throw new Error(\"boom\"); }": "error",
+      "export function check() { return new Promise(() => {}); }": "error",
+      "export const nothing = 1;": "error",
+      "export function check() { return { findings: [], scanned: 2 }; }": "pass",
+    };
+    let n = 0;
+    for (const [body, want] of Object.entries(cases)) {
+      n += 1;
+      write(home, { "tools/gates-runtime/app.mjs": `${body}\n// case ${n}\n` });
+      const r = await verifyApp(home, { cwd: dir, timeoutSec: 1 });
+      const a05 = r.checks.find((c) => c.id === "A05");
+      assert.equal(a05.status, want, `${body}: ${a05.reason ?? ""}`);
+      if (want !== "pass") assert.ok(r.failed.includes("A05"), body);
+    }
+  } finally { cleanup(); rmSync(home, { recursive: true, force: true }); }
+});
+
+test("[INV-module-verify-18] A02 looks only under <dest>/<id>/, and a lock whose managed modules list no file is vacuous", async () => {
+  const { dir, lock, cleanup } = app({ "src/index.ts": BODY });
+  try {
+    rmSync(join(dir, "src/foundry/test-fxgood/src/index.ts"));
+    const moved = await verifyApp(FOUNDRY, { cwd: dir, fast: true });
+    assert.deepEqual(moved.checks.find((c) => c.id === "A02").findings.map((f) => f.rule), ["A02.missing"], "a same-named file at the app root proves nothing");
+    write(dir, { "foundry.lock.json": { ...lock, modules: { "test-fxgood": { ...lock.modules["test-fxgood"], files: {} } } } });
+    const empty = await verifyApp(FOUNDRY, { cwd: dir, fast: true });
+    const a02 = empty.checks.find((c) => c.id === "A02");
+    assert.equal(a02.status, "fail");
+    assert.deepEqual(a02.findings.map((f) => f.rule), ["A02.vacuous"]);
+    assert.ok(!empty.checks.some((c) => c.id === "A05"), "--fast leaves A05 out instead of calling it skipped");
+  } finally { cleanup(); }
+});

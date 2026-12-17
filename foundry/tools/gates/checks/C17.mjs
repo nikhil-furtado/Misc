@@ -18,6 +18,26 @@ export function envTable(manifest) {
 }
 export const GENERATORS = { env: envTable };
 
+/**
+ * Generated-block markers that do not pair up: an opening marker without its closing one (or the reverse), or a
+ * comment that looks like a marker but is misspelled. Such a block is compared with nothing, so it is a finding.
+ */
+export function strayMarkers(text) {
+  const out = [];
+  const lineAt = (i) => text.slice(0, i).split("\n").length;
+  const paired = new Set();
+  for (const m of text.matchAll(/<!-- foundry:generated:([a-z-]+) -->\n([\s\S]*?)\n?<!-- \/foundry:generated:\1 -->/g)) {
+    paired.add(m.index);
+    paired.add(m.index + m[0].lastIndexOf("<!--"));
+  }
+  for (const m of text.matchAll(/<!--\s*\/?\s*foundry[:\s-]*gener[a-z]*[^>]*-->/gi)) {
+    if (paired.has(m.index) || text[m.index - 1] === "`") continue; // a marker quoted in a code span is prose
+    const exact = /^<!-- (\/?)foundry:generated:[a-z-]+ -->$/.exec(m[0]);
+    out.push({ rule: exact ? (exact[1] ? "C17.block-unopened" : "C17.block-unclosed") : "C17.marker-malformed", line: lineAt(m.index) });
+  }
+  return out;
+}
+
 /** Generated blocks of a document: [{name, body, line}]. */
 export function generatedBlocks(text) {
   const out = [];
@@ -40,7 +60,15 @@ export function check(subject, ctx) {
   for (const doc of ["AGENT.md", "README.md"]) {
     const file = join(subject.dir, doc);
     if (!isFile(file)) continue;
-    for (const b of generatedBlocks(readText(file))) {
+    const text = readText(file);
+    for (const s of strayMarkers(text)) {
+      scanned += 1;
+      out.push(finding(s.rule, doc, s.line, s.rule === "C17.marker-malformed" ? "a comment looks like a generated-block marker but is not one; spell it <!-- foundry:generated:<name> -->" : "a generated-block marker has no partner; the block is compared with nothing"));
+    }
+    if (doc === "AGENT.md" && (subject.manifest?.env ?? []).length > 0 && !generatedBlocks(text).some((b) => b.name === "env")) {
+      out.push(finding("C17.env-block-missing", doc, 1, "the manifest declares env variables but AGENT.md has no generated env block; add one so the table cannot drift", "warning"));
+    }
+    for (const b of generatedBlocks(text)) {
       scanned += 1;
       const gen = GENERATORS[b.name];
       if (!gen) out.push(finding("C17.block-unknown", doc, b.line, `no generator named ${b.name}; known: ${Object.keys(GENERATORS).join(", ")}`));

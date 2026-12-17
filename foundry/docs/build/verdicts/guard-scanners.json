@@ -1,6 +1,6 @@
 {
  "unit": "guard-scanners",
- "round": 4,
+ "round": 5,
  "verdict": "fail",
  "status_claimed": "verified-partial",
  "status_confirmed": "draft",
@@ -11,144 +11,136 @@
   {
    "item": "node --test tools/scanners/test passes",
    "holds": true,
-   "evidence": "141 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC (directory form) and FOUNDRY_TEST_SHUFFLE=7 (glob form). This includes probes.test.mjs, which applies all 30 declared probes to scratch copies: each cited test passes before its probe and fails after. Coverage over tools/scanners/** is 100 percent lines, branches and functions in every source file. eslint with the root config exits 0."
+   "evidence": "141 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC (directory form) and under FOUNDRY_TEST_SHUFFLE=41 (glob form). probes.test.mjs applies all 30 declared probes to scratch copies and each one kills. Coverage over tools/scanners/** is 100 percent lines, branches and functions in every file. eslint exits 0."
   },
   {
    "item": "Scanner output contains rule id, file and line only; a planted fake key never appears in stdout, stderr or the JSON report",
    "holds": true,
-   "evidence": "Five values were built at run time: an AWS key, a GitHub token, a database-URL password, a JWT and a secret default. Across five CLI modes (plain, --json, --copy-set, --copy-set --json, --strict), every rule fired and no value, or 12-character slice of one, appeared in stdout or stderr."
+   "evidence": "Five values were built at run time: an AWS key id, a GitHub token, a database-URL password, a JWT and a secret default. Each fired its rule (secret.aws-access-key, secret.github-token, secret.db-url-credentials, secret.jwt, failopen.secret-default). Across plain, --json, --copy-set, --copy-set --json and --strict, no 12-character slice of any value, taken at offsets 0, 4 or 8, appeared in the output (exit 1 in every mode)."
   },
   {
    "item": "A planted process.env.X ?? literal on SECRET/PASSWORD/TOKEN/KEY/HASH names, Math.random in platform code and a dev-bypass flag (AUTH_DISABLED, fixed OTP, dummy login) outside auth-bootstrap are each reported",
    "holds": true,
-   "evidence": "One file held five secret names, Math.random, AUTH_DISABLED, code === '123456' and '/dev-login'. All nine lines were reported (exit 1). The bypass lines under modules/auth-bootstrap/ gave 0 findings."
+   "evidence": "A file held five secret names (JWT_SECRET, DB_PASSWORD, API_TOKEN, SIGNING_KEY, ADMIN_PASSWORD_HASH), Math.random, AUTH_DISABLED, code === '123456' and '/dev-login'. All nine lines were reported. The same file under modules/auth-bootstrap/ gave no bypass-flag, fixed-otp or dummy-login findings."
   },
   {
    "item": "A fixture copy set with PROVENANCE.md naming repositories passes, and fails when the same names appear in src/",
    "holds": true,
-   "evidence": "PROVENANCE.md naming two surveyed repositories: 2 files, 0 errors, exit 0. The same text in src/NOTES.md gives brand.repo-name, exit 1."
+   "evidence": "PROVENANCE.md naming two surveyed repositories: 0 errors, exit 0. The same text in src/NOTES.md gives brand.repo-name, exit 1."
   },
   {
    "item": "The brand denylist is generated from the repository list and secrets-report.md into a gitignored file; a committed denylist.json or a real hostname, chat id or person name in the scanner sources fails the self-scan",
    "holds": true,
-   "evidence": "git check-ignore confirms that tools/scanners/.gitignore covers denylist.json and denylist.extra.txt. In a scratch copy, a real hostname appended to selftest.mjs gives brand.hostname and brand.repo-name in the self-scan, and a denylist.json under patterns/ gives brand.denylist-committed. The INV-14, INV-19 and INV-20 probes kill."
+   "evidence": "git check-ignore confirms that tools/scanners/.gitignore covers denylist.json and denylist.extra.txt. In a scratch copy of the unit, appending a real deployment hostname to selftest.mjs fails the self-scan (brand.repo-name). patterns/denylist.json gives brand.denylist-committed in the copy-set self-scan, and also in a git checkout where the file is force-added. In a non-git tree whose .gitignore lists the file, it is correctly not reported. The INV-14, INV-19 and INV-20 probes kill."
   },
   {
    "item": "The PII scan fails a copy set with a committed *.sqlite, *.db or *.dump file, or a CSV with email/phone/name columns and more than three data rows",
    "holds": true,
-   "evidence": "a.sqlite, x.db and prod.dump each give pii.data-file, exit 1. users.csv with email, phone and full_name columns and 4 rows gives pii.csv-columns."
+   "evidence": "a.sqlite, x.db and prod.dump each give pii.data-file. users.csv with email, phone and full_name columns and 4 rows gives pii.csv-columns, and the 3-row file does not. Exit 1."
   }
  ],
- "round3_findings_status": [
+ "round4_findings_status": [
   {
-   "finding": "major 1: the comment-blanking lexer misread nested templates, a regex after ')' and nested f-string quotes",
-   "status": "fixed at the root, only partly pinned",
-   "evidence": "The three verdict forms now report the secret default, Math.random and the following lines. 28 further forms also report the trailing secret default: deeper templates, a '}' string inside ${}, an object literal inside ${}, regexes after }, ! and return, 'export default' regex, regex classes, unclosed and non-line-start block comments, 'case 1://', t-strings, F-strings, format specs, nested spec fields, triple-quoted f-strings, lambdas and dicts in fields. The declared INV-31 probe kills. However, four of the mechanisms that INV-31's rule names can be removed without any of the 141 tests failing (new major below)."
-  },
-  {
-   "finding": "major 2: quadratic SQL personal-row counter",
+   "finding": "major: four INV-31 lexer mechanisms removable with the suite green (M1 agreement merge, M23 brace depth in ${...}, M27/M18 regex after a keyword or return, M4 unclosed /*)",
    "status": "fixed and pinned",
-   "evidence": "At about 2 MB, scanPii takes 0.06 s for rows with no ';', 0.06 s for one INSERT with many rows, 0.49 s for 'insert into t(' repeated (the bounded column-list regex) and 0.03 s for statements with ';'. The INV-32 probe kills. My mutant that drops the early return survives, but it is harmless: counting is linear without it."
+   "evidence": "I re-applied each mutant in its own scratch copy (/tmp/fv-guard-scanners-<id>, with the survey, CLI, schema and node_modules linked) and ran the whole suite except probes.test.mjs. M1, M23, M27, M18 and M4 are each killed by the INV-31 test (107 pass, 1 fail). However, the same class of gap remains for other mechanisms (major 1 below)."
   },
   {
-   "finding": "minor: Math.random inside a plain string literal was reported",
+   "finding": "minor: raw f-string backslash",
    "status": "fixed and pinned",
-   "evidence": "\"Math.random is not allowed here\" is not reported. `${Math.random()}`, a concatenated Math.random() and a template-text mention are reported. guard.mjs tools/toolchain no longer reports eslint-rules.mjs. My mutant that drops the STR exemption is killed by the INV-6 test."
+   "evidence": "The mutant `top.raw && ...` -> `false && ...` fails INV-31."
   },
   {
-   "finding": "minor: a bare allow path matched that basename at any depth",
+   "finding": "minor: Dockerfile ARG/ENV literal on a secret, unpinned whole-line # rule, JS hint on Python",
    "status": "fixed and pinned",
-   "evidence": "allow path 'index.ts' silences no file at depth (none at the root existed in my fixture), and 'src/index.ts' silences only that file. 'src/**' and 'src/*/er/index.ts' are refused, and 'src/deep/**' covers only its subtree. My mutant that unanchors the glob is killed by the INV-11 test."
+   "evidence": "ARG JWT_SECRET=..., ENV SESSION_SECRET value, ENV ADMIN_PASSWORD=\"dev pass\" and lowercase `env api_key=...` are reported. A bare ARG, ${X}, a commented line and CACHE_KEY are not. Dropping the Dockerfile rule kills 3 tests, and stripping # at any position kills INV-5. The math-random hint now names Python's secrets module. A secret after the first pair of a multi-pair ENV line is still not read, as documented."
   },
   {
-   "finding": "minor: scanBrand and runScanners([brandScanner]) ignored the survey when denylist was omitted",
-   "status": "fixed and pinned",
-   "evidence": "scanBrand(root) and runScanners([brandScanner], {root}) on a tree outside the repository report brand.repo-name for a surveyed name. My mutant that returns null there is killed (INV-23). A residual gap with a corrupt generated file is listed as a new minor."
+   "finding": "minor: brandScanner.prepare swallowed a corrupt denylist.json",
+   "status": "fixed, only partly pinned",
+   "evidence": "The code now lets the error propagate, and restoring the old try/catch around resolveDenylist fails INV-23. A narrower swallow (`try { deny = found && loadDenylist(found); } catch { deny = null; }`) passes all tests. That swallow covers the case with no survey, which is what an app runs (minor 1 below)."
   },
   {
-   "finding": "minor: shell and compose secret defaults not reported",
-   "status": "fixed and pinned",
-   "evidence": "The following give failopen.secret-default: ${JWT_SECRET:-x} and a quoted ${DB_PASSWORD:-x} in docker-compose.yml; ${SESSION_SECRET:-x}, ${API_KEY:=x} and ${AUTH_TOKEN-x} in start.sh; ${API_KEY:-x} in Dockerfile; ${JWT_SECRET:-x} in .env.example. ${PORT:-3000}, ${API_TOKEN:?}, an empty default and a # comment line are not reported. My mutants that drop the placeholder check, drop yml, or flag empty defaults are killed. One that strips mid-line '#' survives (minor below)."
-  },
-  {
-   "finding": "minor: duplicate failopen.secret-default definitions",
+   "finding": "minor: INV-32 early-stop claim",
    "status": "fixed",
-   "evidence": "failopen.json has 8 rules with 8 unique ids. failopen.secret-default carries one language-neutral hint, and the other file kinds live under selfTest.also."
+   "evidence": "The rule text no longer claims the early stop."
+  },
+  {
+   "finding": "minor: lexer constant on deep template stacks",
+   "status": "open (declared)",
+   "evidence": "30 nested '`${' with three 'x) /{/.a' forks still lexes at 2.6 to 3.4 s/MB. Cost stays linear, and depth 50 or more stops early (fail closed)."
+  },
+  {
+   "finding": "minor: JSX/markup text lexed as JavaScript",
+   "status": "open (declared)",
+   "evidence": "`<code>a // b</code>; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";` is still not reported. In .vue files the damage can also span lines (minor 2 below)."
   }
  ],
- "invariants_attacked": 32,
- "invariants_survived_attack": 31,
- "probes": "All 30 declared probes kill. The suite's own probes.test.mjs runs each one in a scratch copy, passing before and failing after, and I ran it as part of both full test runs. I also ran 28 mutations of my own against 13 test files in fresh scratch copies with the survey and CLI sources linked. 21 are killed. Seven survive. Four of the survivors remove mechanisms that the INV-31 rule names, and each reopens a fail-open on a valid input (major 1): M1 (merged class = first reading only), M23 (no brace depth inside ${}), M27/M18 (regex after return/typeof treated as division) and M4 (an unclosed '/*' counts as a comment). M28 (reading dedupe ignores frames) also survives, but I found no input it hides. Two survivors are minor: M15 (SQL early return removed, harmless) and M26 (shell comment strip at any '#').",
+ "invariants_attacked": 31,
+ "invariants_survived_attack": 29,
+ "probes": "All 30 declared probes kill, through probes.test.mjs, which ran in all three suite runs. I also ran 36 mutations of my own, each in its own scratch copy and each against the whole suite except probes.test.mjs (108 tests). 27 are killed, including the five round-4 survivors and the four minor fixes. 9 survive. Four of them reopen a fail-open on valid code (major 1): N2 removes '!' from the divide-or-regex set, N3 removes '}', N4 removes '++'/'--', and N22 makes a closed template literal read as an operator. Fd is the narrower denylist swallow (minor 1). M28 (reading dedupe ignores frames) and N9 (fork position forced to CODE) are equivalent as far as I can find. N21 (the f-string '{{' escape removed) leaves the rest of the file inside a replacement field, where '#' is never a comment, so it only adds findings. N27 (the Dockerfile '$' reference look-ahead) is filtered again downstream or adds findings.",
  "commands_run": [
-  "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (tools/gates and tools/gates-runtime absent)",
-  "node bin/foundry.mjs verify guard-scanners --strict (exit 4, FND-E090: module-verify not installed, so the gate cannot run)",
-  "TZ=Asia/Kolkata node --test tools/scanners/test (141 pass)",
-  "TZ=UTC node --test tools/scanners/test (141 pass)",
-  "FOUNDRY_TEST_SHUFFLE=7 TZ=UTC node --test 'tools/scanners/test/*.test.mjs' (141 pass)",
-  "TZ=UTC node --test --experimental-test-coverage --test-coverage-include='tools/scanners/**' --test-coverage-exclude='tools/scanners/test/**' tools/scanners/test (100/100/100 in every source file)",
-  "node_modules/.bin/eslint tools/scanners (exit 0; run directly, not through run-heavy)",
-  "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist (43 files, 0 errors)",
-  "node tools/scanners/guard.mjs --self-test (exit 0)",
-  "node tools/scanners/guard.mjs tools/scanners --copy-set --kind tool --layer tooling (42 files, 0 errors)",
-  "node tools/scanners/guard.mjs tools/toolchain (only PROVENANCE.md brand findings; no math-random false positive)",
-  "python3 tools/unit_brief.py guard-scanners --stdout (brief and acceptance items)",
-  "lexer attack battery: 31 JS/TS/Python forms through failopenScanner.scan (29 report the trailing secret default; JSX-text forms and a raw f-string with \\{ do not, see minors)",
-  "lexer timing battery: 20 hostile 1 MB inputs x js/py through lexCode and failopenScanner (max 0.19 s), plus targeted deep-template + 3-fork inputs at 256 KB to 1.95 MB (linear, worst 2.7 s/MB, 5.45 s at 1.95 MB)",
-  "SQL/CSV timing at 1.95 MB via piiScanner.scan (max 0.49 s)",
-  "acceptance fixtures: planted-value leak check in five CLI modes, fail-open plants, the auth-bootstrap home, PROVENANCE versus src names, PII data files and CSV",
-  "allow-path fixtures: index.ts, src/index.ts, src/**, src/deep/**, a brace glob and ./src/index.ts",
-  "shell/compose/Dockerfile/.env fixtures and Math.random string fixtures via guard.mjs --json --no-denylist",
-  "scanBrand and runScanners([brandScanner]) with denylist omitted; the same with a corrupt generated denylist.json in a scratch copy (API warns only; CLI and scanCopySet refuse)",
-  "self-scan of a scratch copy with a planted real hostname, and with a denylist.json under patterns/",
-  "git check-ignore -v tools/scanners/denylist.json tools/scanners/denylist.extra.txt",
-  "own mutation runner: 28 mutants, each in a fresh scratch copy, run against 13 test files (21 killed, 7 survive)",
-  "demonstration of the surviving mutants M1, M23, M27 and M4 on valid inputs (each hides a secret default that the unmutated code reports)",
-  "git show --stat cfffc68; git status --short (no guard-scanners writes outside tools/scanners and the integrator's report)",
-  "rm -rf /tmp/fv-guard-scanners-* (cleaned up)"
+  "python3 tools/unit_brief.py guard-scanners --stdout",
+  "tools/toolchain/run-heavy -- node bin/foundry.mjs verify guard-scanners --strict  (exit 1, FND-E050 only for the not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; receipt .verify/guard-scanners.json status verified-partial)",
+  "TZ=Asia/Kolkata node --test tools/scanners/test  (141 pass)",
+  "TZ=UTC node --test tools/scanners/test  (141 pass)",
+  "FOUNDRY_TEST_SHUFFLE=41 TZ=Asia/Kolkata node --test 'tools/scanners/test/*.test.mjs'  (141 pass)",
+  "TZ=UTC node --test --experimental-test-coverage --test-coverage-include='tools/scanners/**' --test-coverage-exclude='tools/scanners/test/**' tools/scanners/test  (100/100/100)",
+  "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist  (0 findings)",
+  "node tools/scanners/guard.mjs tools/scanners --copy-set --kind tool --layer tooling  (0 findings)",
+  "node tools/scanners/guard.mjs --self-test  (pass)",
+  "node_modules/.bin/eslint tools/scanners  (exit 0)",
+  "mutation harness /tmp/fv-gs-harness/mut.mjs: 36 mutants, each in /tmp/fv-guard-scanners-<id>, whole suite except probes.test.mjs",
+  "acceptance scripts in /tmp/fv-guard-scanners-acc (planted values, five CLI modes, fail-open lines, auth-bootstrap home, copy-set provenance, PII)",
+  "self-scan of scratch copies with a hostname appended and a committed patterns/denylist.json (copy-set mode and a git checkout)",
+  "fail-open attack inputs (46 forms plus line-terminator and markup forms) through scanFailOpen; node --check and python3 runs to confirm the inputs are valid",
+  "lexer timing on hostile shapes (deep templates with forks, unclosed classes and blocks, f-string depth, 250k slashes and bangs)",
+  "AGENT.md wire lines in a scratch app copy (tree scan, --config with --pack raw-colour, --self-test, copy-set with and without --no-denylist)",
+  "git status --short; git show --stat e41a1fa (read only)"
  ],
  "findings": [
   {
    "severity": "major",
-   "where": "tools/scanners/test/failopen.test.mjs ([INV-guard-scanners-31] test) and tools/scanners/test/edges.test.mjs, against tools/scanners/lexer.mjs:143, 88-90, 65, 40",
-   "what": "The INV-31 rule names several mechanisms, and four of them can be removed while all 141 tests still pass. Each mutant hides a secret default that the current code reports. Round 3's major 1 is therefore fixed at the root, but its fix is only partly pinned: a later edit could reopen the fail-open with a green suite. Each mutant, the valid input that defeats it, and the evidence follow. (M1) lexer.mjs:143, 'blanked only where every reading agrees'. Replace the merge with the first reading's class: `agreed = agreed === -1 ? cls : agreed`. Then `const p = (a) / b + '/:id' + '//' + x; const s = process.env.SESSION_SECRET ?? \"dev-value-123\";` reports nothing (base: secret-default@1). (M23) lexer.mjs:88, 'brace depth inside ${...}'. Drop `if (top.tpl) top.d++`. Then ``const u = `${ {a: 1}.a + `//` }`; const s = <secret default>;`` reports nothing. (M27/M18) lexer.mjs:65, regex after a keyword. Disable the REGEX_KEYWORD check, or remove `return` from it. Then `function f(s) { return /\"/.test(s) ? \"//\" : s; } const s = <secret default>;` reports nothing. (M4) lexer.mjs:40, 'a /* that never closes is no comment'. Drop `e === n ||`. Then a .vue file with a template line starting `/*.ts files are scanned` hides the <script> secret default (base: secret-default@6). The declared probe (template-stack push) does kill, so C25 holds as written. But step 4 of the verifier procedure requires the cited test to fail under the verifier's own mutation of the guard, and these four survive the whole suite.",
-   "fix": "Add the four inputs above, or equivalent ones, to the INV-31 test, each expecting failopen.secret-default after the trigger: a regex-reading-only comment, an object literal inside ${...} followed by a nested template holding //, a regex after return containing a quote, and an unclosed '/*' at line start before the finding. Optionally declare a second probe for INV-31 on the agreement line (lexer.mjs:143). Then rerun these mutants and confirm each is killed. No source change is needed."
+   "where": "tools/scanners/test/failopen.test.mjs ([INV-guard-scanners-31] test) against tools/scanners/lexer.mjs:92 and :79",
+   "what": "This is the same class as round 4's major. The fixer pinned the four mechanisms that verdict named, but the divide-or-regex trigger set that INV-31 relies on ('a / that may open a regex or divide is read both ways') is still not pinned. Four more mutations pass all 108 non-probe tests, and each hides a same-line secret default that the current code reports. Each input passes node --check. (N2) lexer.mjs:92, remove `c === 33` (the TypeScript non-null '!'). Hidden: `const z = a! / 2 + '/' + '//' + b; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";`. (N3) lexer.mjs:92, remove `c === 125`. Hidden: `const z = {valueOf: () => 4} / 2 + '/' + '//' + b; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";`. (N4) lexer.mjs:92, replace `((c === 43 || c === 45) && text.charCodeAt(i - 1) === c)` with `false`. Hidden: `let i = 1; const z = i++ / 2 + '/' + '//' + b; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";`. (N22) lexer.mjs:79, `at(st, VAL, i)` -> `at(st, OP, i)` when a template closes. Hidden: ``const z = `8` / 2 + '/' + '//' + b; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";``. The verifier procedure treats a guard that can be removed with its cited test still passing as vacuous. A later edit could reopen these fail-opens with a green suite.",
+   "fix": "Add the four inputs above to the INV-31 test, each expecting failopen.secret-default on that line. Then rerun N2, N3, N4 and N22 and confirm each is killed. No source change is needed. Consider one loop over all the AMB triggers (')', ']', '}', '!', '++', '--', and a template end) so that the set is pinned as a whole."
+  },
+  {
+   "severity": "major",
+   "where": "tools/scanners/lexer.mjs:36, :62, :126, :149 (comments end only at \\n) and failopen.mjs:160",
+   "what": "ECMAScript ends a line comment at CR, U+2028 and U+2029, and Python ends a # comment at a lone CR. The lexer ends them only at '\\n'. In a file with CR-only line endings, one leading comment therefore blanks the rest of the file. `// header\\rif (process.env.AUTH_DISABLED) next();\\rconst x = Math.random();\\r` gives no findings, and neither does `// header\\rconst s = process.env.SESSION_SECRET ?? \"dev-value-1\";\\r` (.ts) or `# header\\rSECRET_KEY = os.environ.get(\"SECRET_KEY\", \"insecure-dev\")\\r` (.py). Node and Python both execute the hidden lines (verified). `// note<U+2028>const s = process.env.SESSION_SECRET ?? \"dev-value-1\";` and the U+2029 form are hidden the same way on one physical line. Such files are rare, but when one occurs, the scanner hides every rule's findings in the file, not one line. That is a fail-open on the unit's own subject, and the fix is small.",
+   "fix": "Before lexing, map a lone \\r and U+2028/U+2029 to \\n. This is length-preserving, so indices stay valid, and lineOf then counts those terminators too. Or make nextNl and lineHasCode treat them as line ends. Add the three inputs above to the INV-31 test, each expecting its finding."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/lexer.mjs:129-147 (reading filter) with tools/scanners/test/output.test.mjs [INV-guard-scanners-25]",
-   "what": "The lexer is linear but has a large constant when several readings stay alive over deep template stacks. Each character costs up to MAX_READINGS^2 x depth frame comparisons. A prefix of 30 nested '`${' followed by three 'x) /{/.a ' forks and 1 MB of 'b ' takes 2.7 s/MB to lex (5.45 s at the 2,000,000-byte cap). That is about five times the builder's measured maximum of 0.55 s, and the INV-25 stress set has no input of this shape. It is still linear, so it is not a major.",
-   "fix": "Compare readings by a cheap key first (a running hash of the frame stack, updated on push and pop), or cap live readings lower once the stacks are deep. Add this shape to the INV-25 stress inputs."
+   "where": "tools/scanners/brand.mjs:123 with test/copyset.test.mjs [INV-guard-scanners-23]",
+   "what": "The corrupt-denylist pin uses scratchUnit({ survey: true }), so it checks only the path where resolveDenylist merges and throws. The mutant `try { deny = found && loadDenylist(found); } catch { deny = null; }` passes every test. With no survey reachable, which is the app configuration, it brings back round 4's swallow: the API tree scan of a corrupt generated denylist.json reports only a brand.denylist-missing warning. INV-23 says every entry point refuses that file. A copy-set scan still errors, so the swallow does not fail open there.",
+   "fix": "Repeat the corrupt-file assertion in the INV-23 test with scratchUnit() (no survey), expecting ScannerError from scanBrand and exit 2 from the CLI."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/brand.mjs:123",
-   "what": "brandScanner.prepare swallows any error from loadDenylist(resolveDenylist(undefined)). With a malformed generated denylist.json, scanBrand(root) and runScanners([brandScanner], {root}) therefore drop every name, including the ones the survey build would supply, and report only a brand.denylist-missing warning. The CLI and scanCopySet refuse the same file with 'the denylist file is missing or is not valid JSON' (exit 2). AGENT.md says that every entry point resolves the list like the CLI. This is a tree scan, so it does not fail open in a copy set.",
-   "fix": "Let the ScannerError propagate, as the CLI does. Or, when the generated file cannot be loaded, fall back to the survey build alone and raise an error-severity finding. Add a test with a corrupt denylist.json."
+   "where": "tools/scanners/lexer.mjs:40 (block comment rule) in .vue/.svelte/.astro markup",
+   "what": "Round 4 said the markup-as-JavaScript damage was limited to one line, but that is not always true. Take a .vue template text line that starts with an unclosed `/*` (for example `    /*.ts files are scanned`) and a later `/* helper */` in <script>. Everything between them is blanked, including a <script> secret default (no findings; base without the template line reports it). The builder's m.vue case covers only the variant with no later `*/`.",
+   "fix": "In markup files, treat a '/*' as a comment only inside <script> (or not before the first <script> line), or require the line's previous non-blank context to be code. Add the two-comment .vue case to the INV-31 test."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/lexer.mjs stepJs (JSX and markup text in .tsx/.jsx/.vue/.svelte/.astro)",
-   "what": "Markup text is lexed as JavaScript. In `<code>a // b</code>; const s = process.env.SESSION_SECRET ?? \"dev\";` the JSX-text // blanks the rest of the line, and the secret default is not reported. An apostrophe in JSX text (`<p>Don't</p>`) opens a string that can pair with a later quote on the same line. That mis-pairs the following quotes, so a `'//'` string becomes a comment. It can also mark a same-line `{Math.random()}` as STR. The damage is limited to one line because a multi-line block comment must start its line, but a formatted file seldom puts code after JSX text on the same line.",
-   "fix": "In .tsx/.jsx/.vue/.svelte/.astro, do not blank a // comment when the text before it on the line contains a '>' that is not part of =>. Or treat the text between a JSX '>' and the next '<' or '{' as template text. Add a JSX-text case to the INV-31 test."
+   "where": "tools/scanners/lexer.mjs:14 (REGEX_KEYWORD)",
+   "what": "`default` (and `extends`) are not in the keyword list. In `export default /\"/.test(s) ? \"//\" : s; const s = process.env.SESSION_SECRET ?? \"dev-value-1\";` the regex is read as division, `\"/.test(s) ? \"` as a string and `//` as a comment, so the same-line secret default is hidden. This affects one line only.",
+   "fix": "Add `default` and `extends` to REGEX_KEYWORD and the form above to the INV-31 test."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/failopen.mjs:33-34, 140-148 (shell defaults)",
-   "what": "Dockerfile `ARG JWT_SECRET=devsecret123` and `ENV SESSION_SECRET=devsecret123` are literal defaults on secrets in a deploy template, and neither is reported. Spec 13.2.1 forbids a default for a secret. Two more gaps in this area: the 'only whole-line # comments are skipped' rule is unpinned (a mutant that strips from any '#' passes every test), and a .py math-random finding prints the JS hint 'Use crypto.randomInt'.",
-   "fix": "Add a Dockerfile rule for `^(ARG|ENV)\\s+NAME[= ]literal` where isSecretName(NAME) holds, with flag and clean fixtures. Add a shell fixture with a mid-line '#' before a default. Give the Python random form a language-neutral hint, or a Python one."
+   "where": "tools/scanners/failopen.mjs:18-31 (default shapes) and patterns/failopen.json pyRandom",
+   "what": "Several common variants of the forbidden shapes are not reported. The acceptance form itself is reported. Missed: `(process.env.SESSION_SECRET as string) ?? \"dev\"`, `process.env.SESSION_SECRET?.trim() ?? \"dev\"`, `process.env.JWT_SECRET || process.env.OTHER_VAR || \"dev\"` (neither the second name nor the target variable says secret), `const jwtSecret = process.env.JWT_SECRET; ... jwtSecret || \"dev\"` (const, not let/var), and an upper-case pydantic field `SECRET_KEY: str = \"insecure\"` (PY_FIELD requires a lower-case first letter). Also missed: `getattr(settings, \"SECRET_KEY\", \"x\")`, a secret after the first pair of a multi-pair Dockerfile ENV line (documented), and Python `from random import randint` / `random.uniform`.",
+   "fix": "Allow an optional `)` and `?.call()` between the env read and `??`/`||`; read each operand of an env-read `||`/`??` chain against the first read's name; accept const in LET_ENV; let PY_FIELD take an upper-case name; add uniform and bare imported names to pyRandom. Add each variant to the INV-5 or INV-6 flag fixtures."
   },
   {
    "severity": "minor",
-   "where": "tools/scanners/lexer.mjs:110 (FSTR backslash skip)",
-   "what": "In a raw f-string the backslash is literal, but the lexer skips the next character after it. In rf\"\\{y[\"#\"]}\" the '{' is skipped, so the nested same-type quote (Python 3.12+) ends the string, '#' becomes a comment, and a same-line SECRET_KEY = os.environ.get(\"SECRET_KEY\", \"insecure\") is not reported. Triggering it needs a raw f-string, \\{ and a same-quote nested string together, which is rare.",
-   "fix": "Record the raw prefix on the FSTR frame and do not skip after a backslash in a raw f-string, except before the closing quote."
-  },
-  {
-   "severity": "minor",
-   "where": "tools/scanners/pii.mjs:100-111",
-   "what": "INV-32 says that counting stops once rows exceed the limit, but removing that early return passes every test. This is harmless because counting stays linear without it.",
-   "fix": "Either drop the clause from INV-32 or assert a bound on rows that a caller can observe."
+   "where": "tools/scanners/lexer.mjs:129-147",
+   "what": "Declared open issue, unchanged: lexing costs 2.6 to 3.4 s/MB on 30 nested '`${' frames with three live forks (about 6 s at the 2,000,000-byte cap). Cost is linear, and depths of 50 or more stop early (fail closed).",
+   "fix": "As in round 4: compare readings by a running stack hash, and add this shape to the INV-25 stress set."
   }
  ],
- "notes": "The verdict is fail on one major. Status is confirmed as draft, lower than the claimed verified-partial. All six acceptance items hold, and both round 3 majors and all five round 3 minors are fixed at the root. The SQL counter is linear (at most 0.49 s at 2 MB). The comment lexer now reports a trailing secret default after 29 of my 31 attack forms, including all three round 3 forms. All 30 declared probes kill, coverage is 100 percent, eslint is clean, and tests pass under both time zones and a shuffled order. No planted value reaches any output, and the self-scan and self-test are clean. AGENT.md is 86 lines and names every export, and the source totals 1,478 of the 1,500-line budget. The major concerns the tests, not the current behaviour. Four mechanisms named in INV-31 (agreement across readings, brace depth inside ${...}, the regex-after-keyword rule, and unclosed '/*') can each be removed with the suite still green. Each removal reopens a fail-open on a valid input. Adding four test cases should close it, with no source change. foundry verify --strict cannot run (FND-E090: module-verify, tools/gates/verify.mjs, is not installed). The guard-scanners changes arrived in the integrator's combined commit cfffc68, and nothing of this unit is outside tools/scanners besides the integrator's report. The untracked modules/, tools/gates/ and tools/pg-sandbox/ belong to concurrent units. Two older temp directories (/tmp/guard-scan-hJ0AVb, /tmp/guard-scan-x9ApRj) predate this round and were left alone. All my /tmp/fv-guard-scanners-* directories are deleted."
+ "notes": "The verdict is fail on two majors, and the status is confirmed as draft, lower than the claimed verified-partial. foundry verify --strict now runs and gives verified-partial: every static check passes and only the runtime checks are not installed. All six acceptance items hold. No planted value leaks. The self-scan, copy-set self-scan and self-test are clean. Coverage is 100 percent and eslint is clean. AGENT.md is 86 lines with the required headings, and its wire lines work in a scratch app copy (a tree scan with no survey warns brand.denylist-missing, and the copy-set scan errors without names unless --no-denylist is given). The round 4 major is fixed as stated: M1, M23, M27, M18 and M4 are each killed by the INV-31 test. The four minor fixes are pinned, except that the denylist swallow is pinned only with the survey reachable. Major 1 is the same class as round 4's major: four more divide-or-regex mechanisms ('!', '}', '++'/'--', a template end) can be removed with the suite green, each reopening a same-line fail-open on valid code. Adding four test inputs fixes it. Major 2 is new: the comment lexer ignores CR, U+2028 and U+2029 as line ends, so a CR-only file hides every fail-open finding after its first comment. Such files are rare, but the fix is a few lines. The NUL, UTF-16 and BOM forms fail closed (scan.binary-text) or are scanned. Nothing of this unit is uncommitted. The working tree's other changes (package.json, pins.json, modules/core-ids-utils, other verdicts and briefs) belong to concurrent units. All my /tmp/fv-guard-scanners-* copies are deleted."
 }

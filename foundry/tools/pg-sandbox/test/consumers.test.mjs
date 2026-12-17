@@ -17,7 +17,7 @@ function driverMissing() {
     createRequire(join(TOOL_DIR, "test", "fixtures", "x.mjs")).resolve("postgres");
     return null;
   } catch {
-    return "postgres-js is not installed: npm install --no-save --no-package-lock --prefix tools/pg-sandbox postgres@4.3.0 (the pinned version)";
+    return "postgres-js is not installed: run npm ci at the repository root (postgres 4.3.0 is a root devDependency)";
   }
 }
 

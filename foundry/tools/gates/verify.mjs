@@ -3,18 +3,24 @@
 // (tools/gates-runtime/checks), runs every check of every target without stopping at the first failure, runs heavy
 // checks through tools/toolchain/run-heavy in a child process, and writes one receipt per full run in .verify/.
 // A runtime check that is not installed is `not-installed`, never a pass: --strict fails on it.
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXIT, FoundryError, describe, isFile, resolveHome, run as runProgram, usage } from "../cli/src/index.mjs";
-import { GATES_DIR, allTargets, loadContext, resolveTargets } from "./lib/context.mjs";
-import { normalise, resultLines, finding } from "./lib/findings.mjs";
+import { EXIT, FoundryError, describe, isFile, resolveHome, usage } from "../cli/src/index.mjs";
+import { GATES_DIR, allSubjects, loadContext, resolveTargets } from "./lib/context.mjs";
+import { judge, resultLines, finding } from "./lib/findings.mjs";
 import { clearTextCache } from "./lib/source.mjs";
 import { contentHash, gitState, readReceipt, toolchain, unchanged, verifyKey, writeReceipt } from "./receipt.mjs";
 
 export const STATIC_CHECKS = ["C01", "C02", "C03", "C04", "C05", "C06", "C11", "C12", "C13", "C14", "C17", "C19", "C23", "C24"];
 export const RUNTIME_CHECKS = ["C07", "C08", "C09", "C10", "C15", "C16", "C18", "C20", "C21", "C22", "C25"];
 const FAILED = new Set(["fail", "error"]);
+/** Statuses that mean a check did not really run: the receipt is at most verified-partial and --strict fails on them. */
+export const NOT_RUN = Object.freeze(["not-installed", "blocked", "skipped"]);
+/** Deadline of an in-process check without its own meta.timeoutSec (seconds); heavy children default to 900. */
+export const IN_PROCESS_TIMEOUT_SEC = 600;
 
 export const spec = {
   name: "verify", usage: "verify <id|path...|--all|--changed|--app> [--strict] [--fast] [--json]",
@@ -24,7 +30,7 @@ export const spec = {
     all: { type: "boolean", doc: "every module and every built tooling unit; never stops at the first failure" },
     changed: { type: "boolean", doc: "skip targets whose receipt key is unchanged and whose last full run passed" },
     app: { type: "boolean", doc: "run the app checks in the current directory (an app with foundry.lock.json)" },
-    strict: { type: "boolean", doc: "fail when a check is not installed (module-verify-runtime) or crashed" },
+    strict: { type: "boolean", doc: "fail when a check did not run (not installed, blocked, skipped) or crashed" },
     fast: { type: "boolean", doc: "only the fast subset (F in FRAMEWORK-SPEC 10.1); writes no receipt" },
     check: { type: "list", doc: "only these checks, e.g. C05,C06 (debugging; writes no receipt)" },
   },
@@ -38,9 +44,12 @@ export async function discoverChecks(home, { runtimeDir = join(home, "tools", "g
     for (const id of new Set([...expected, ...files.map((f) => f.slice(0, 3))])) {
       const file = join(dir, `${id}.mjs`);
       if (!isFile(file)) { found.set(id, { id, group, missing: true, meta: { id, title: group === "runtime" ? "runtime check" : "static check", fast: false } }); continue; }
-      // The modification time keys the import, so a long-lived process sees a check file that changed on disk.
-      const mod = await import(`${pathToFileURL(file).href}?v=${statSync(file).mtimeMs}`);
-      if (mod.meta?.id !== id || typeof mod.check !== "function") throw new FoundryError("FND-E090", { detail: `${relative(home, file)} does not export meta (id ${id}) and check()` });
+      // The modification time keys the import, so a long-lived process sees a check file that changed on disk. A file
+      // that does not load or lacks meta/check is that check's error, never the end of the whole run.
+      const broken = (why) => found.set(id, { id, group, file, broken: `${relative(home, file)} ${why}`, meta: { id, title: `${group} check`, fast: false } });
+      let mod;
+      try { mod = await import(`${pathToFileURL(file).href}?v=${statSync(file).mtimeMs}`); } catch (err) { broken(`does not load (${err?.name ?? "error"})`); continue; }
+      if (mod.meta?.id !== id || typeof mod.check !== "function") { broken(`does not export meta (id ${id}) and check() (FND-E090)`); continue; }
       found.set(id, { id, group, file, mod, meta: mod.meta });
     }
   }
@@ -49,39 +58,64 @@ export async function discoverChecks(home, { runtimeDir = join(home, "tools", "g
 
 const weightArgs = (heavy) => (heavy === "postgres" ? ["--postgres"] : heavy === "chrome" ? ["--chrome"] : []);
 
-/** A heavy check runs in a child process under run-heavy; its JSON result comes back on stdout. */
+const seconds = (meta, fallback) => (typeof meta.timeoutSec === "number" && meta.timeoutSec > 0 ? meta.timeoutSec : fallback);
+const errorResult = (reason) => ({ status: "error", reason, findings: [], scanned: 0, notes: [] });
+
+/**
+ * A heavy check runs in a child process under run-heavy. Its result is the one stdout line marked with this run's
+ * nonce (FOUNDRY_RESULT:<nonce> {json}); a child that timed out, was killed, exited non-zero or printed no marked
+ * line is an error, whatever else it printed.
+ */
 function runChild(entry, subject, ctx) {
-  const target = subject.type === "module" && subject.receiptDir === join(ctx.home, ".verify") ? subject.id : subject.type === "unit" ? subject.id : subject.dir;
+  const target = subject.type === "unit" || subject.inHome ? subject.id : subject.dir;
+  const nonce = randomBytes(16).toString("hex");
   const governor = join(ctx.home, "tools", "toolchain", "run-heavy");
-  const argv = [process.execPath, join(GATES_DIR, "lib", "child.mjs"), entry.id, target, ctx.home];
+  const argv = [process.execPath, join(GATES_DIR, "lib", "child.mjs"), entry.id, target, ctx.home, nonce];
   const [cmd, ...args] = isFile(governor) ? [governor, ...weightArgs(entry.meta.heavy), "--", ...argv] : argv;
-  const r = runProgram(cmd, args, { cwd: ctx.home, timeout: (entry.meta.timeoutSec ?? 900) * 1000, maxBuffer: 32 * 1024 * 1024 });
-  try { return JSON.parse(String(r.stdout).trim().split("\n").pop()); } catch { return { status: "error", reason: `child exited ${r.status} without a JSON result`, findings: [] }; }
+  const sec = seconds(entry.meta, 900);
+  const r = spawnSync(cmd, args, { cwd: ctx.home, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: sec * 1000, maxBuffer: 32 * 1024 * 1024 });
+  if (r.error?.code === "ETIMEDOUT") return errorResult(`timed out after ${sec}s`);
+  if (r.error) return errorResult(`child could not run (${r.error.code ?? "error"})`);
+  if (r.status !== 0 || r.signal) return errorResult(r.signal ? `child killed by ${r.signal}` : `child exited ${r.status}`);
+  const marker = `FOUNDRY_RESULT:${nonce} `;
+  const lines = String(r.stdout).split("\n").filter((l) => l.startsWith(marker));
+  if (lines.length !== 1) return errorResult(lines.length === 0 ? "child printed no result" : "child printed more than one result");
+  try { return JSON.parse(lines[0].slice(marker.length)); } catch { return errorResult("child printed an unreadable result"); }
+}
+
+class Deadline extends Error {}
+/** An in-process check gets a deadline: a promise that never settles is an error, not a silently ended run. */
+async function withDeadline(fn, sec) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Deadline()), sec * 1000); });
+  try { return await Promise.race([Promise.resolve().then(fn), late]); } finally { clearTimeout(timer); }
 }
 
 async function attempt(entry, subject, ctx, inProcess) {
+  let raw;
   try {
-    const raw = entry.meta.heavy && !inProcess ? runChild(entry, subject, ctx) : await entry.mod.check(subject, ctx);
-    const r = normalise(raw);
-    const errors = r.findings.filter((f) => f.severity === "error").length;
-    let status = ["skipped", "partial", "offline", "not-applicable", "not-installed", "error"].includes(raw?.status) ? raw.status : errors > 0 ? "fail" : "pass";
-    if (status === "pass" && r.scanned < (entry.meta.minScanned ?? 0)) {
-      status = "fail";
-      r.findings.push(finding(`${entry.id}.vacuous`, ".", 0, `scanned ${r.scanned} item(s); a check that finds nothing to check proves nothing`));
-    }
-    if (status === "partial" || status === "offline") status = errors > 0 ? "fail" : status;
-    return { ...r, status };
+    raw = entry.meta.heavy && !inProcess ? runChild(entry, subject, ctx) : await withDeadline(() => entry.mod.check(subject, ctx), seconds(entry.meta, IN_PROCESS_TIMEOUT_SEC));
   } catch (err) {
-    return { findings: [], scanned: 0, status: "error", reason: `check crashed: ${err instanceof FoundryError ? describe(err).lines[0] : err?.name ?? "error"}`, notes: [] };
+    if (err instanceof Deadline) return errorResult(`timed out after ${seconds(entry.meta, IN_PROCESS_TIMEOUT_SEC)}s`);
+    return errorResult(`check crashed: ${err instanceof FoundryError ? describe(err).lines[0] : err?.name ?? "error"}`);
   }
+  const r = judge(raw);
+  let { status } = r;
+  if (status === "pass" && r.scanned < (entry.meta.minScanned ?? 0)) {
+    status = "fail";
+    r.findings.push(finding(`${entry.id}.vacuous`, ".", 0, `scanned ${r.scanned} item(s); a check that finds nothing to check proves nothing`));
+  }
+  return { ...r, status };
 }
 
 /** One check on one subject: not-installed, not-applicable, or its result; a failure is retried once when the check asks. */
 export async function runCheck(entry, subject, ctx, { inProcess = false, rerun = true } = {}) {
   const base = { id: entry.id, title: entry.meta.title, group: entry.group, fast: Boolean(entry.meta.fast) };
   if (entry.missing) return { ...base, status: "not-installed", reason: `${entry.group === "runtime" ? "module-verify-runtime" : "module-verify"} has no ${entry.id}`, findings: [], scanned: 0 };
+  if (entry.broken) return { ...base, ...errorResult(entry.broken) };
   if (!subject.manifest && !["C01", "C02"].includes(entry.id)) return { ...base, status: "blocked", reason: "manifest unreadable (see C01)", findings: [], scanned: 0 };
-  const applies = entry.meta.applies ? entry.meta.applies(subject, ctx) : true;
+  let applies;
+  try { applies = entry.meta.applies ? entry.meta.applies(subject, ctx) : true; } catch (err) { return { ...base, ...errorResult(`applies() crashed: ${err?.name ?? "error"}`) }; }
   if (applies !== true) return { ...base, status: "not-applicable", reason: String(applies), findings: [], scanned: 0 };
   const first = await attempt(entry, subject, ctx, inProcess);
   if (!rerun || !FAILED.has(first.status) || !(entry.meta.rerunOnFail ?? Boolean(entry.meta.heavy))) return { ...base, ...first };
@@ -93,7 +127,7 @@ export async function runCheck(entry, subject, ctx, { inProcess = false, rerun =
 export function statusOf(results, manifest) {
   if (results.some((r) => FAILED.has(r.status))) return "draft";
   if (manifest?.status === "deprecated") return "deprecated";
-  if (results.some((r) => ["not-installed", "partial", "blocked"].includes(r.status))) return "verified-partial";
+  if (results.some((r) => r.status === "partial" || NOT_RUN.includes(r.status))) return "verified-partial";
   if (results.some((r) => r.status === "offline")) return "verified-offline";
   return "verified";
 }
@@ -113,7 +147,7 @@ export async function verifySubject(subject, ctx, checks, opts) {
   const results = [];
   for (const entry of selected) results.push(await runCheck(entry, subject, ctx));
   const full = !opts.fast && !opts.only;
-  const failed = results.filter((r) => FAILED.has(r.status) || (opts.strict && ["not-installed", "blocked"].includes(r.status)));
+  const failed = results.filter((r) => FAILED.has(r.status) || (opts.strict && NOT_RUN.includes(r.status)));
   const ok = failed.length === 0;
   const status = full ? statusOf(results, subject.manifest) : null;
   const out = { id: subject.id, type: subject.type, ok, status, failed: failed.map((r) => r.id), checks: results };
@@ -144,9 +178,11 @@ export async function verifyTargets(home, ids, opts = {}) {
   const ctx = loadContext(home, opts);
   ctx.opts = opts;
   const checks = await discoverChecks(home, opts);
-  const names = ids.length > 0 ? ids : opts.all || opts.changed ? allTargets(ctx) : [];
+  // --all / --changed without ids: every directory under modules/ (with or without a valid manifest, so C01 fails a
+  // broken one instead of leaving it out) and every plan unit whose dest exists.
+  const subjects = ids.length > 0 ? ids.flatMap((name) => resolveTargets(ctx, name, opts.cwd)) : opts.all || opts.changed ? allSubjects(ctx) : [];
   const targets = [];
-  for (const name of names) for (const subject of resolveTargets(ctx, name, opts.cwd)) targets.push(await verifySubject(subject, ctx, checks, opts));
+  for (const subject of subjects) targets.push(await verifySubject(subject, ctx, checks, opts));
   return { ok: targets.every((t) => t.ok), strict: Boolean(opts.strict), fast: Boolean(opts.fast), targets };
 }
 
@@ -182,5 +218,7 @@ export async function run(ctx) {
 // `node tools/gates/verify.mjs <args>` is the same as `foundry verify <args>`.
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   // No top-level await here: the CLI imports this very file to dispatch, which must not wait on itself.
+  // The exit code starts as "environment" so a run that ends without a result (an event loop that drained) is never 0.
+  process.exitCode = EXIT.environment;
   import("../cli/src/index.mjs").then(({ main }) => main(["verify", ...process.argv.slice(2)])).then((code) => { process.exitCode = code; });
 }

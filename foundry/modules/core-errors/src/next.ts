@@ -1,8 +1,6 @@
-/**
- * Next.js route-handler glue (Node runtime only: it uses the AsyncLocalStorage in ./server). Wrap a handler
- * once; it gets a request context, x-request-id on every response, and safe JSON for anything it throws.
- * Edge middleware must not import this file; it may use `requestContextFromHeaders` from the main entry.
- */
+// Next.js route-handler glue (Node runtime only: it uses the AsyncLocalStorage in ./server). Wrap a handler once; it gets
+// a request context, x-request-id on every response, and safe JSON for anything it throws. Edge middleware must not
+// import this file; it uses `requestIdMiddleware` (slot 10) from the main entry.
 import { errorResponse, type ErrorReport, type ErrorResponseOptions } from "./http";
 import { REQUEST_ID_HEADER, requestContextFromHeaders } from "./context";
 import { runWithRequestContext } from "./server";
@@ -31,6 +29,7 @@ export function withRequestContext<A extends unknown[]>(
       } catch (err) {
         response = errorToResponse(err, { requestId: ctx.requestId, report: opts.report });
       }
+      if (response.status === 0) return response; // Response.error() or opaque: cannot be re-wrapped, pass it through
       // A copy, because Response.redirect and fetched responses have immutable headers.
       const headers = new Headers(response.headers);
       headers.set(REQUEST_ID_HEADER, ctx.requestId);

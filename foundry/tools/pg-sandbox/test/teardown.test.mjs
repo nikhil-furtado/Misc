@@ -1,0 +1,157 @@
+// Teardown and isolation on a real cluster: a stale postmaster.pid never makes teardown signal another process, the
+// sandbox directory is the access control (0700, owned by the run-as user), and every start or spawn failure removes
+// what it made at once, without waiting for the watcher.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { SANDBOX_ROOT, preflight } from "../lib.mjs";
+import { START, STOP, WITH_PG, cleanEnv, eventually, needsPg, processesUsing, runNode } from "./helpers.mjs";
+
+const gate = needsPg();
+const isRoot = process.getuid?.() === 0;
+const unique = (/** @type {string} */ prefix) => `${prefix}-${randomBytes(3).toString("hex")}`;
+/** @param {string} id */
+const dirsOf = (id) => (existsSync(SANDBOX_ROOT) ? readdirSync(SANDBOX_ROOT).filter((name) => name.startsWith(`${id}-`)) : []);
+
+/** Start a cluster with start.mjs (no owner: it lives until stopped). @param {string} id @param {number} [ownerPid] */
+function startCluster(id, ownerPid) {
+  const owner = ownerPid === undefined ? [] : ["--owner-pid", String(ownerPid)];
+  const out = runNode(START, ["--id", id, "--json", ...owner], { env: cleanEnv() });
+  assert.equal(out.status, 0, out.stderr);
+  return /** @type {{ dir: string, url: string, pid: number }} */ (JSON.parse(out.stdout));
+}
+
+/** Stop a cluster's server the way its owner would, leaving the sandbox directory. @param {string} dir */
+function stopServerOnly(dir) {
+  const { bindir } = preflight();
+  const argv = [join(bindir, "pg_ctl"), "-D", join(dir, "data"), "-m", "fast", "-w", "stop"];
+  const out = isRoot ? spawnSync("runuser", ["-u", "postgres", "--", ...argv], { encoding: "utf8" }) : spawnSync(argv[0] ?? "", argv.slice(1), { encoding: "utf8" });
+  assert.equal(out.status, 0, out.stderr);
+}
+
+/** Running, not a zombie: a killed process stays a zombie until its parent (here often PID 1) reaps it. @param {number} pid */
+const alive = (pid) => {
+  try {
+    const state = /^\d+ \(.*\) (\S)/.exec(readFileSync(`/proc/${pid}/stat`, "utf8"))?.[1];
+    return state !== undefined && state !== "Z" && state !== "X";
+  } catch {
+    return false;
+  }
+};
+
+test("[INV-pg-sandbox-9] teardown never signals a process a stale postmaster.pid names when it is not this cluster's server", gate, () => {
+  // an owner and its live watcher keep a parallel test's stop.mjs --stale away from this half-dead sandbox
+  const owner = spawn("sleep", ["300"], { stdio: "ignore" });
+  const box = startCluster(unique("stalepid"), owner.pid);
+  const unrelated = spawn("sleep", ["300"], { stdio: "ignore" });
+  try {
+    stopServerOnly(box.dir); // the server is gone, as after a crash
+    // the pid file survived and its pid now belongs to an unrelated process (pid reuse)
+    writeFileSync(join(box.dir, "data", "postmaster.pid"), `${unrelated.pid}\n${join(box.dir, "data")}\n`);
+    const out = runNode(STOP, [box.dir, "--json"], { env: cleanEnv() });
+    assert.equal(out.status, 0, out.stderr);
+    assert.equal(JSON.parse(out.stdout).stopped[0].stopped, false, "no server of this cluster was running");
+    assert.equal(existsSync(box.dir), false, "the directory is removed");
+    assert.ok(alive(Number(unrelated.pid)), "the unrelated process was not signalled");
+  } finally {
+    unrelated.kill("SIGKILL");
+    owner.kill("SIGKILL");
+    if (existsSync(box.dir)) runNode(STOP, [box.dir], { env: cleanEnv() });
+  }
+});
+
+test("teardown stops the real postmaster it names and reports it", gate, () => {
+  const box = startCluster(unique("realpid"));
+  const out = runNode(STOP, [box.dir, "--json"], { env: cleanEnv() });
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(JSON.parse(out.stdout).stopped[0].stopped, true);
+  assert.equal(alive(box.pid), false);
+  assert.deepEqual(processesUsing(box.dir), []);
+});
+
+test("[INV-pg-sandbox-10] the sandbox directory is 0700 and owned by the run-as user, and another user cannot connect", gate, () => {
+  const box = startCluster(unique("access"));
+  try {
+    const stat = statSync(box.dir);
+    assert.equal((stat.mode & 0o777).toString(8), "700", "only the cluster's owner may reach the socket");
+    const owner = isRoot ? Number(spawnSync("id", ["-u", "postgres"], { encoding: "utf8" }).stdout.trim()) : process.getuid?.();
+    assert.equal(stat.uid, owner, "owned by the run-as user");
+    assert.equal((statSync(join(box.dir, "postgres.log")).mode & 0o077), 0, "the server log is private");
+    if (isRoot) {
+      const other = spawnSync("runuser", ["-u", "nobody", "--", "env", "-i", "PATH=/usr/bin:/bin", "psql", box.url, "-XAtc", "select 1"], { encoding: "utf8", timeout: 30000 });
+      assert.notEqual(other.status, 0, "another local user is refused");
+      assert.doesNotMatch(other.stdout, /^1$/m);
+    }
+  } finally {
+    runNode(STOP, [box.dir], { env: cleanEnv() });
+  }
+});
+
+test("stop.mjs --stale removes an ownerless sandbox whose server is dead and keeps one whose server runs", gate, () => {
+  const dead = startCluster(unique("deadsrv"));
+  const live = startCluster(unique("livesrv"));
+  try {
+    stopServerOnly(dead.dir);
+    const out = runNode(STOP, ["--stale", "--json"], { env: cleanEnv() });
+    assert.equal(out.status, 0, out.stderr);
+    assert.equal(existsSync(dead.dir), false, "a sandbox with no running server is stale");
+    assert.ok(existsSync(live.dir), "an ownerless sandbox lives until stop.mjs while its server runs");
+  } finally {
+    runNode(STOP, [live.dir], { env: cleanEnv() });
+    if (existsSync(dead.dir)) runNode(STOP, [dead.dir], { env: cleanEnv() });
+  }
+});
+
+test("stop.mjs --stale leaves a dead owner's sandbox to its live watcher", gate, async () => {
+  const owner = spawn("sleep", ["60"], { stdio: "ignore" });
+  const out = runNode(START, ["--id", unique("watched"), "--owner-pid", String(owner.pid), "--json"], { env: cleanEnv() });
+  assert.equal(out.status, 0, out.stderr);
+  const box = JSON.parse(out.stdout);
+  try {
+    process.kill(box.watcherPid, "SIGSTOP"); // alive but not acting yet
+    owner.kill("SIGKILL");
+    await eventually(() => owner.exitCode !== null || owner.signalCode !== null, 5000);
+    const stale = runNode(STOP, ["--stale"], { env: cleanEnv() });
+    assert.equal(stale.status, 0, stale.stderr);
+    assert.ok(existsSync(box.dir), "--stale does not race the watcher");
+  } finally {
+    process.kill(box.watcherPid, "SIGCONT");
+    owner.kill("SIGKILL");
+    assert.ok(await eventually(() => !existsSync(box.dir), 30000), "the watcher removes it once it runs again");
+  }
+});
+
+test("a start whose initdb fails leaves no directory behind", gate, () => {
+  const bin = mkdtempSync(join(tmpdir(), "foundry-pg-sandbox-bin-"));
+  const id = unique("initfail");
+  try {
+    chmodSync(bin, 0o755);
+    const scripts = { postgres: "echo 'postgres (PostgreSQL) 16.9'", initdb: "echo 'initdb: simulated failure' >&2; exit 1", pg_ctl: "exit 1" };
+    for (const [name, body] of Object.entries(scripts)) writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    const out = runNode(START, ["--id", id], { env: { ...cleanEnv(), FOUNDRY_PG_BINDIR: bin } });
+    assert.equal(out.status, 4, out.stderr);
+    assert.match(out.stderr, /^FND-E060 .*initdb failed/m);
+    assert.deepEqual(dirsOf(id), [], "the failed start removed its directory");
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test("with-pg removes the cluster at once when the command cannot be started", gate, () => {
+  const id = unique("nocmd");
+  const out = runNode(WITH_PG, ["--id", id, "--", "/nonexistent/command"], { env: cleanEnv() });
+  assert.equal(out.status, 127);
+  assert.match(out.stderr, /^FND-E001 .*could not be started \(ENOENT\)/m);
+  assert.deepEqual(dirsOf(id), [], "removed by with-pg itself, not later by the watcher");
+});
+
+test("an outer TZ does not reach initdb: the rebuilt server environment pins the server time zone to UTC", gate, () => {
+  const env = { ...cleanEnv(), TZ: "Pacific/Chatham", PGDATA: "/nonexistent/elsewhere" };
+  const out = runNode(WITH_PG, ["--", "psql", "-XAtc", "show timezone"], { env });
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(out.stdout.trim(), "UTC");
+});

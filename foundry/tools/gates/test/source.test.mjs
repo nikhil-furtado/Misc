@@ -21,9 +21,11 @@ test("[INV-module-verify-6] imports are found in all five shapes; commented-out 
     "const i = \"require('./in-string')\";",
     'const j = /import k from "q"/;',
     'import type { T } from "./types";',
+    'import {\n  greet,\n} from\n  "./split-lines";',
+    'export {\n  wave,\n} from\n  "./split-export";',
   ].join("\n");
   const found = importsOf(text).map((i) => `${i.shape}:${i.spec}${i.typeOnly ? ":type" : ""}`);
-  assert.deepEqual(found.sort(), ["dynamic:./c", "re-export:./b", "require:pkg-d", "side-effect:./side.css", "static:./a.js", "static:./types:type"].sort());
+  assert.deepEqual(found.sort(), ["dynamic:./c", "re-export:./b", "re-export:./split-export", "require:pkg-d", "side-effect:./side.css", "static:./a.js", "static:./split-lines", "static:./types:type"].sort());
   assert.equal(importsOf(text).find((i) => i.spec === "./c").line, 4);
 });
 
@@ -48,6 +50,16 @@ test("env reads: dotted, bracketed and bare process.env, import.meta.env and Pyt
   assert.deepEqual(envReadsOf(js).map((r) => `${r.name}@${r.line}`), ["A_ONE@1", "B_TWO@2", "null@3", "null@6"]);
   const py = 'import os\na = os.environ.get("A_ONE")\nb = os.getenv("B_TWO", "x")\nc = os.environ["C_THREE"]\n# os.environ["D_FOUR"]\n';
   assert.deepEqual(envReadsOf(py, "py").map((r) => r.name), ["A_ONE", "B_TWO", "C_THREE"]);
+});
+
+test("[INV-module-verify-10] a computed env name is a read with no name; only the complete literal forms give a name", () => {
+  const js = [
+    'const a = process.env["DB_PASS" + "WORD"] ?? "x";', "const b = process.env[`${P}_KEY`];", "const c = process.env[k];",
+    "const d = process.env?.OPT;", 'const e = process.env?.["OPT_TWO"];', "const f = process.env[`PLAIN`];", "const { G } = process.env;",
+  ].join("\n");
+  assert.deepEqual(envReadsOf(js).map((r) => `${r.name}@${r.line}${r.computed ? ":computed" : ""}`), ["null@1:computed", "null@2:computed", "null@3:computed", "OPT@4", "OPT_TWO@5", "PLAIN@6", "null@7"]);
+  const py = 'a = os.environ["DB_" + "PASS"]\nb = os.environ.get("DB" + "X", "d")\nc = os.getenv(name)\nd = os.getenv("D_ONE", "z")\ne = dict(os.environ)\n';
+  assert.deepEqual(envReadsOf(py, "py").map((r) => `${r.name}${r.computed ? ":computed" : ""}`), ["null:computed", "null:computed", "null:computed", "D_ONE", "null"]);
 });
 
 test("exports: declarations, lists, renames, star re-exports followed through relative files", () => {
@@ -75,4 +87,7 @@ test("licence expressions: OR takes any side, AND needs every side, BSD-n matche
   assert.ok(!licenceAllowed("Unlicense", allow));
   assert.ok(!licenceAllowed("", allow));
   assert.ok(licenceAllowed("Unlicense", allow, [{ package: "x", reason: "reviewed" }], "x"));
+  assert.ok(licenceAllowed("Unlicense", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "x"));
+  assert.ok(!licenceAllowed("GPL-3.0", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "x"), "an exception holds only for the licence it accepted");
+  assert.ok(!licenceAllowed("Unlicense", allow, [{ package: "x", licence: "Unlicense", reason: "reviewed" }], "y"));
 });

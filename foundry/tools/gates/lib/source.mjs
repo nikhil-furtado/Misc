@@ -124,9 +124,9 @@ export function importsOf(text, kind = "js") {
     }
     return found;
   }
-  for (const m of code.matchAll(/(^|[;\n}])[ \t]*import[ \t]+(type[ \t]+)?([^"'`;]*?)[ \t\n]*from[ \t]*(["'])([^"'\n]+)\4/g)) add(m[5], m.index + m[0].indexOf("import", m[1].length), "static", Boolean(m[2]) || typeOnlyBraces(m[3]));
+  for (const m of code.matchAll(/(^|[;\n}])[ \t]*import[ \t]+(type[ \t]+)?([^"'`;]*?)\s*from\s*(["'])([^"'\n]+)\4/g)) add(m[5], m.index + m[0].indexOf("import", m[1].length), "static", Boolean(m[2]) || typeOnlyBraces(m[3]));
   for (const m of code.matchAll(/(^|[;\n}])[ \t]*import[ \t]*(["'])([^"'\n]+)\2/g)) add(m[3], m.index + m[0].indexOf("import", m[1].length), "side-effect");
-  for (const m of code.matchAll(/(^|[;\n}])[ \t]*export[ \t]+(type[ \t]+)?([^"'`;=()]*?)[ \t\n]*from[ \t]*(["'])([^"'\n]+)\4/g)) add(m[5], m.index + m[0].indexOf("export", m[1].length), "re-export", Boolean(m[2]) || typeOnlyBraces(m[3]));
+  for (const m of code.matchAll(/(^|[;\n}])[ \t]*export[ \t]+(type[ \t]+)?([^"'`;=()]*?)\s*from\s*(["'])([^"'\n]+)\4/g)) add(m[5], m.index + m[0].indexOf("export", m[1].length), "re-export", Boolean(m[2]) || typeOnlyBraces(m[3]));
   for (const m of code.matchAll(/\bimport[ \t]*\([ \t\n]*(["'`])([^"'`\n]+)\1[ \t\n]*\)/g)) add(m[2], m.index, "dynamic");
   for (const m of code.matchAll(/\brequire[ \t]*\([ \t]*(["'])([^"'\n]+)\1[ \t]*\)/g)) add(m[2], m.index, "require");
   return found;
@@ -169,15 +169,28 @@ export function exportsOf(fileAbs, seen = new Set()) {
   return [...names].sort();
 }
 
-/** Env reads of a file: { name | null, line } (null: the whole environment is touched, e.g. destructured or passed on). */
+/**
+ * Env reads of a file: { name | null, line, computed? }. name null: the whole environment is touched (destructured or
+ * passed on), or the name is computed (`process.env[prefix + "_KEY"]`, a template with a substitution: computed true).
+ * Only the complete literal forms (`.NAME`, `["NAME"]`, `get("NAME")`) give a name; every other access is a read too.
+ */
 export function envReadsOf(text, kind = "js") {
   const code = stripComments(text, kind);
   const bare = stripComments(text, kind, { strings: true });
   const reads = [];
-  const add = (name, index) => { if (bare[index] !== " ") reads.push({ name, line: lineAt(code, index) }); };
+  const add = (name, index, computed = false) => { if (bare[index] !== " ") reads.push({ name, line: lineAt(code, index), ...(computed ? { computed: true } : {}) }); };
   const patterns = kind === "py"
-    ? [/\bos\.environ\.get\(\s*["']([A-Z_][A-Z0-9_]*)["']/g, /\bos\.environ\[\s*["']([A-Z_][A-Z0-9_]*)["']\s*\]/g, /\bos\.getenv\(\s*["']([A-Z_][A-Z0-9_]*)["']/g, /\bos\.environ\b(?!\s*(?:\.get\(\s*["']|\[\s*["']))/g, /\bos\.getenv\(\s*(?!["'])/g]
-    : [/\bprocess\.env\.([A-Za-z_][A-Za-z0-9_]*)/g, /\bprocess\.env\[\s*["'`]([A-Za-z_][A-Za-z0-9_]*)["'`]\s*\]/g, /\bprocess\.env\b(?!\s*(?:\.[A-Za-z_]|\[\s*["'`]))/g, /\bimport\.meta\.env\b/g, /\bDeno\.env\b/g];
-  for (const re of patterns) for (const m of code.matchAll(re)) add(m[1] ?? null, m.index);
+    ? [
+      [/\bos\.environ\.get\(\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*[,)]/g, 2], [/\bos\.environ\[\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*\]/g, 2], [/\bos\.getenv\(\s*(["'])([A-Z_][A-Z0-9_]*)\1\s*[,)]/g, 2],
+      [/\bos\.environ\b(?!\s*(?:\.get\(\s*(["'])[A-Z_][A-Z0-9_]*\1\s*[,)]|\[\s*(["'])[A-Z_][A-Z0-9_]*\2\s*\]|\[|\.get\())/g, 0],
+      [/\bos\.environ\s*(?:\[|\.get\()(?!\s*(["'])[A-Z_][A-Z0-9_]*\1\s*[,)\]])/g, -1], [/\bos\.getenv\((?!\s*(["'])[A-Z_][A-Z0-9_]*\1\s*[,)])/g, -1],
+    ]
+    : [
+      [/\bprocess\.env(?:\?\.|\s*\.)\s*([A-Za-z_][A-Za-z0-9_]*)/g, 1], [/\bprocess\.env(?:\?\.)?\s*\[\s*(["'`])([A-Za-z_][A-Za-z0-9_]*)\1\s*\]/g, 2],
+      [/\bprocess\.env(?:\?\.)?\s*\[(?!\s*(["'`])[A-Za-z_][A-Za-z0-9_]*\1\s*\])/g, -1],
+      [/\bprocess\.env\b(?!\s*(?:\?\.|\.|\[))/g, 0], [/\bimport\.meta\.env\b/g, 0], [/\bDeno\.env\b/g, 0],
+    ];
+  // group > 0: the literal name; 0: the whole environment; -1: a computed name.
+  for (const [re, group] of patterns) for (const m of code.matchAll(re)) add(group > 0 ? m[group] : null, m.index, group === -1);
   return reads.sort((a, b) => a.line - b.line);
 }

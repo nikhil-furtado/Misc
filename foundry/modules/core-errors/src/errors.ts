@@ -1,7 +1,5 @@
-/**
- * The error taxonomy: closed codes, a default HTTP status per code, and the split between `message` (logs only)
- * and `userMessage` (safe to show). Apps add finer reasons with `defineAppErrors` instead of widening the union.
- */
+// The error taxonomy: closed codes, a default HTTP status per code, and the split between `message` (logs only) and
+// `userMessage` (safe to show). Apps add finer reasons with `defineAppErrors` instead of widening the union.
 export type ErrorCode =
   | "validation" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "payload_too_large"
   | "unavailable" | "upstream_failed" | "misconfigured" | "precondition_failed" | "unprocessable" | "internal";

@@ -7,5 +7,5 @@ export { classify, classifier, DEFAULT_RULES, MissingHandlerError, parseRetryAft
 export type { Classification, ClassifyRule, FailureKind } from "./classify";
 export { backoffMs, retryPolicy, RETRY_PRESETS, withRetry, settleAttempt } from "./retry";
 export type { RetryPolicy, RetryPolicyOptions, RetryRuntime, Settlement } from "./retry";
-export { requestContextFromHeaders, REQUEST_ID_HEADER } from "./context";
+export { requestContextFromHeaders, requestIdMiddleware, REQUEST_ID_HEADER } from "./context";
 export type { RequestContext } from "./context";

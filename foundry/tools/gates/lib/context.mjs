@@ -5,6 +5,7 @@ import { readdirSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { fail, isDir, isFile, loadPinsAt, loadPlan, loadRegistry, nearest, readJson, readJsonIf, assertId } from "../../cli/src/index.mjs";
+import { sha256 } from "../../cli/src/fsx.mjs";
 import { resolveAlias } from "../../schema/src/index.mjs";
 
 export const GATES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,13 +41,18 @@ function moduleSubject(ctx, dir, root) {
   const id = basename(dir);
   let manifest = null;
   let manifestError = null;
-  try { manifest = readJson(join(dir, "module.json")); } catch { manifestError = "module.json is not valid JSON"; }
+  if (!isFile(join(dir, "module.json"))) manifestError = "module.json is missing";
+  else try { manifest = readJson(join(dir, "module.json")); } catch { manifestError = "module.json is not valid JSON"; }
   if (manifest !== null && (typeof manifest !== "object" || Array.isArray(manifest))) { manifest = null; manifestError = "module.json is not a JSON object"; }
   const inHome = resolve(dir) === resolve(ctx.home, "modules", id);
+  // A module of this checkout keeps .verify/<id>.json; any other path (a kit fixture) gets a receipt named after its
+  // path under .verify/paths/, so it can never overwrite the receipt of the real module with the same id.
+  const safe = id.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "_");
   return {
-    id, type: "module", dir, root, manifest, manifestError, unit: ctx.plan.get(id) ?? null,
+    id, type: "module", dir, root, inHome, manifest, manifestError, unit: ctx.plan.get(id) ?? null,
     layer: manifest?.layer, kind: manifest?.kind, track: manifest?.track, lessons: Array.isArray(manifest?.lessons) ? manifest.lessons : [],
-    receiptDir: inHome ? join(ctx.home, ".verify") : join(dirname(root), ".verify"),
+    receiptDir: inHome ? join(ctx.home, ".verify") : join(ctx.home, ".verify", "paths"),
+    receiptName: inHome ? `${id}.json` : `${safe}-${sha256(resolve(dir)).slice(0, 16)}.json`,
   };
 }
 
@@ -57,7 +63,7 @@ function unitSubject(ctx, unit) {
   try { lessonsDoc = readJsonIf(join(dir, "lessons.json")); } catch { manifestError = "lessons.json is not valid JSON"; }
   const lessons = Array.isArray(lessonsDoc?.lessons) ? lessonsDoc.lessons : [];
   const manifest = { id: unit.id, layer: unit.layer, kind: unit.kind, track: unit.track, requires: [], size_budget: unit.size_budget, lessons, env: [], uses_env: [] };
-  return { id: unit.id, type: "unit", dir, root: null, manifest, manifestError, lessonsDoc, unit, layer: unit.layer, kind: unit.kind, track: unit.track, lessons, receiptDir: join(ctx.home, ".verify") };
+  return { id: unit.id, type: "unit", dir, root: null, inHome: true, manifest, manifestError, lessonsDoc, unit, layer: unit.layer, kind: unit.kind, track: unit.track, lessons, receiptDir: join(ctx.home, ".verify"), receiptName: `${unit.id}.json` };
 }
 
 /** A module id, a plan unit id (tooling, tests), an alias, or a path to a module directory (kit fixtures). */
@@ -80,13 +86,20 @@ export function resolveTargets(ctx, target, cwd = process.cwd()) {
   return fail("FND-E010", { name: target, nearest: nearest(target, pool).join(", ") || "(nothing close)" });
 }
 
-/** Every module under modules/ (valid or not) and every built plan unit outside modules/, for --all and --changed. */
-export function allTargets(ctx) {
+/**
+ * Every directory under modules/ (with a manifest or not, whatever its name: C01 fails a broken one, it is never left
+ * out) and every plan unit outside modules/ whose dest directory exists (with lessons.json or not), for --all and
+ * --changed.
+ */
+export function allSubjects(ctx) {
   const dir = join(ctx.home, "modules");
-  const ids = isDir(dir) ? readdirSync(dir).filter((n) => /^[a-z][a-z0-9-]*$/.test(n) && isFile(join(dir, n, "module.json"))).sort() : [];
-  const units = [...ctx.plan.values()].filter((u) => !u.dest.startsWith("modules/") && isFile(join(ctx.home, u.dest, "lessons.json"))).map((u) => u.id).sort();
-  return [...ids, ...units];
+  const names = isDir(dir) ? readdirSync(dir).filter((n) => isDir(join(dir, n))).sort() : [];
+  const units = [...ctx.plan.values()].filter((u) => !u.dest.startsWith("modules/") && isDir(join(ctx.home, u.dest))).sort((a, b) => (a.id < b.id ? -1 : 1));
+  return [...names.map((n) => moduleSubject(ctx, join(dir, n), dir)), ...units.map((u) => unitSubject(ctx, u))];
 }
+
+/** The ids of allSubjects (kept for callers that list targets by name). */
+export const allTargets = (ctx) => allSubjects(ctx).map((s) => s.id);
 
 const splitRef = (ref) => { const at = String(ref).lastIndexOf("@"); return at === -1 ? { id: String(ref), api: null } : { id: ref.slice(0, at), api: Number(ref.slice(at + 1)) }; };
 export { splitRef };

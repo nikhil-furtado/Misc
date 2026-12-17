@@ -1,9 +1,10 @@
 {
   "unit": "module-verify",
+  "round": "fix 1",
   "status": "verified-partial",
   "verify_command": "tools/toolchain/run-heavy node bin/foundry.mjs verify module-verify --strict",
   "verify_exit": 1,
-  "summary": "Built tools/gates: the verify engine (check discovery from tools/gates/checks and tools/gates-runtime/checks, heavy checks in a child under run-heavy, one rerun with pass-on-rerun reported as not a clean pass, vacuous-pass guard via minScanned, --fast/--check/--changed/--strict/--all/--app), receipts in .verify/<id>.json with content_hash (index formula) plus verify_key, and the 14 static checks C01-C06, C11-C14, C17, C19, C23, C24. C11-C13 call guard-scanners through its documented API. The strict verify of module-verify exits 1 with status verified-partial: every static check passes, C14 is not applicable (tooling layer), and the 11 runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) report not-installed because module-verify-runtime does not exist yet. The non-strict run exits 0 (PASS, verified-partial). 59 tests pass under TZ=Asia/Kolkata and TZ=UTC, in reversed and two seeded shuffled file orders. All 7 security probes make their cited tests fail.",
+  "summary": "Fix round 1 of tools/gates. All 3 blockers and 7 majors of the round 1 verdict are fixed at the root, each with tests that fail without the fix, and all 5 minors are fixed. B1: a heavy check's result is now only the stdout line FOUNDRY_RESULT:<nonce> printed by lib/child.mjs, and only when the child exited 0 within its timeout; spawnSync status, signal and ETIMEDOUT are checked first. B2: verify_key now covers the full tree of the subject and its closure (PROVENANCE.md, excluded files, node_modules presence), every outside input a check reads, and a wider toolchain (cli, apply, toolchain added). content_hash still uses the index formula. B3: skipped and blocked count as not run, the same as not-installed: the receipt is at most verified-partial and --strict fails. Any error finding now wins over a status the check declares. Majors: malformed results are status error and any severity other than warning or info counts as an error; node --test tools/gates/test works through test/index.js; in-process checks have a deadline (meta.timeoutSec, default 600 s) and the direct entry starts with exit code 4; --all and --changed list every directory under modules/ and every plan unit whose dest exists; --app A05 is judged like a check, with a deadline; computed env names count as reads, and C06 also reports them in the env file as C06.env-computed. The integrator's two items are done: arch-rules.json has a licenceExceptions entry for postgres under Unlicense, and C23 now applies exceptions against the pins evidence too. C13 accepts a node_modules directory that git ignores and that holds no tracked file (the result of foundry pins install). An un-ignored node_modules, a committed one, or one outside a git checkout is still a finding. The scanners themselves are not changed. Strict verify of module-verify exits 1: every static check passes and the status is verified-partial, because the 11 runtime checks are not installed. The non-strict run exits 0. 89 tests pass under TZ=Asia/Kolkata and TZ=UTC, and in seeded shuffled order. All 19 security probes make their cited tests fail.",
   "files_written": [
     "tools/gates/AGENT.md",
     "tools/gates/CHANGELOG.md",
@@ -42,76 +43,239 @@
     "tools/gates/test/app.test.mjs",
     "tools/gates/test/data.test.mjs",
     "tools/gates/test/probes.test.mjs",
+    "tools/gates/test/index.js",
+    "tools/gates/test/failclosed.test.mjs",
     "docs/build/briefs/module-verify.md",
     "docs/build/reports/module-verify.json",
     ".verify/module-verify.json (receipt written by the verify command; .verify/ is gitignored)"
   ],
   "src_lines": {
-    "source": 1658,
-    "tests": 736,
+    "source": 1893,
+    "tests": 1113,
     "budget": 2500,
-    "largest_file": "tools/gates/verify.mjs (185 lines)",
+    "largest_file": "tools/gates/verify.mjs (224 lines)",
     "files_over_400_lines": 0,
     "public_exports": 17
   },
+  "findings_addressed": [
+    {
+      "finding": "blocker runChild ignores exit status and timeout",
+      "fix": "verify.mjs runChild uses spawnSync and returns error for ETIMEDOUT ('timed out after Ns'), a signal, a non-zero exit, or no / several / unreadable marked lines. lib/child.mjs prints FOUNDRY_RESULT:<32-hex nonce> {json} and exits 0, and refuses to start without a nonce.",
+      "tests": [
+        "[INV-module-verify-26]"
+      ]
+    },
+    {
+      "finding": "blocker --changed key misses what checks read",
+      "fix": "receipt.mjs verifyKey = {content, tree: subjectTree (full tree of the subject and its requires/depends_on closure, .git and .verify left out, node_modules/__pycache__ recorded by presence), inputs: externalInputs (BUILD-PLAN.json, CATALOG.md, pins.json, package.json, package-lock.json, node_modules/.package-lock.json, bin/foundry.mjs, BACKLOG.json, ENV-OWNERS.json, pins resolution evidence, modules/design-lint, recipes, clusters, every modules/*/module.json, survey repos by presence and HEAD), tools (gates, gates-runtime, scanners, schema, cli, apply, toolchain, Node, TypeScript), unit}. content_hash is unchanged.",
+      "tests": [
+        "[INV-module-verify-27]",
+        "[INV-module-verify-28]",
+        "[INV-module-verify-29]"
+      ]
+    },
+    {
+      "finding": "blocker skipped is clean; a declared status drops error findings",
+      "fix": "NOT_RUN = not-installed, blocked, skipped: statusOf gives at most verified-partial and --strict fails on them. findings.mjs judge(): any error finding gives fail (or error when declared error), whatever the check declared.",
+      "tests": [
+        "[INV-module-verify-30]",
+        "[INV-module-verify-31]"
+      ]
+    },
+    {
+      "finding": "major malformed results pass",
+      "fix": "normalise() returns malformed for: a non-object result, findings that is not an array, a finding that is not an object, a scanned that is not a count, or an unknown status. These are status error 'malformed result: ...'. Severity is error unless it is exactly warning or info.",
+      "tests": [
+        "[INV-module-verify-32]"
+      ]
+    },
+    {
+      "finding": "major node --test tools/gates/test fails on Node 22",
+      "fix": "tools/gates/test/index.js imports every *.test.mjs and honours FOUNDRY_TEST_SHUFFLE; the documented command now runs 89 tests.",
+      "tests": [
+        "node --test tools/gates/test (89/89)"
+      ]
+    },
+    {
+      "finding": "major never-settling check exits 0 via verify.mjs; no in-process timeout",
+      "fix": "withDeadline() races each in-process check against meta.timeoutSec (default 600 s); a timeout is status error. The direct entry sets process.exitCode = 4 before dispatching.",
+      "tests": [
+        "[INV-module-verify-33] (both entry points, subprocess)"
+      ]
+    },
+    {
+      "finding": "major --all leaves out manifest-less or oddly named module dirs and units without lessons.json",
+      "fix": "context.mjs allSubjects(): every directory under modules/ (module.json missing is reported by C01) and every plan unit outside modules/ whose dest exists; verifyTargets builds subjects directly, so an invalid name no longer stops the run in assertId.",
+      "tests": [
+        "[INV-module-verify-34]"
+      ]
+    },
+    {
+      "finding": "major vacuous parts of security invariants (M5-M9)",
+      "fix": "New tests and probes: crash -> error/draft/not ok (INV-25, probe FAILED without error), blocked/skipped fail --strict (INV-30), toolchain in key (INV-29), and a hatch two lines above is stale (added to the INV-8 test). I re-ran the M7 any-line mutation on a scratch copy myself: it is now killed.",
+      "tests": [
+        "[INV-module-verify-25]",
+        "[INV-module-verify-30]",
+        "[INV-module-verify-29]",
+        "[INV-module-verify-8]"
+      ]
+    },
+    {
+      "finding": "major --app A05 result spread as-is",
+      "fix": "lib/app.mjs runtimeAppCheck() imports app.mjs keyed by its content hash and judges the result with judge(). A missing check(), a throw, a malformed result or a hang (timeoutSec, default 900) is error. The contract is documented in AGENT.md and in the header of lib/app.mjs. --fast now leaves A05 out instead of reporting it skipped.",
+      "tests": [
+        "[INV-module-verify-35]"
+      ]
+    },
+    {
+      "finding": "major computed-key env reads invisible",
+      "fix": "source.mjs envReadsOf: only the complete literal forms (.NAME, ?.NAME, [\"NAME\"], get(\"NAME\") with , or ) after it) give a name. Every other bracket, get or getenv access is a read with name null and computed true, in JS and Python. C06 reports env-outside-spec as before and adds C06.env-computed.",
+      "tests": [
+        "[INV-module-verify-10] (C06 test extended, new source-level test)"
+      ]
+    },
+    {
+      "finding": "minor import with from on its own line",
+      "fix": "\\s* around from in the static and re-export patterns",
+      "tests": [
+        "[INV-module-verify-6] (two split-line cases)"
+      ]
+    },
+    {
+      "finding": "minor A02 fallback to the app root; vacuous lock",
+      "fix": "A02 looks only under <dest>/<id>/<file>. A lock that lists managed modules but no files fails as A02.vacuous.",
+      "tests": [
+        "[INV-module-verify-18] A02 looks only under <dest>/<id>/..."
+      ]
+    },
+    {
+      "finding": "minor path-target receipts may overwrite a real receipt",
+      "fix": "A target outside <home>/modules/<id> writes <home>/.verify/paths/<id>-<sha256(dir)[0:16]>.json.",
+      "tests": [
+        "[INV-module-verify-37]"
+      ]
+    },
+    {
+      "finding": "minor one broken check file aborts the run",
+      "fix": "A check file that fails to import, has the wrong meta, or whose applies() throws gives status error for that check only.",
+      "tests": [
+        "[INV-module-verify-39]"
+      ]
+    },
+    {
+      "finding": "minor C17 silent on dangling markers",
+      "fix": "strayMarkers() reports C17.block-unclosed, C17.block-unopened and C17.marker-malformed; markers quoted in a code span are prose. A module that has env entries but no env block gets a warning, C17.env-block-missing.",
+      "tests": [
+        "[INV-module-verify-38]"
+      ]
+    }
+  ],
+  "integrator_items": [
+    {
+      "item": "postgres licence exception",
+      "done": "arch-rules.json licenceExceptions: {package: 'postgres', licence: 'Unlicense', reason: public-domain dedication and the Postgres driver FRAMEWORK-SPEC requires}. licenceAllowed now honours an exception only for the licence it names. C23 checks exceptions before the pins evidence's licence_ok false, so the exception actually applies. jsqr 1.4.0 is Apache-2.0 and needs no exception.",
+      "tests": [
+        "C23 honours an owner licence exception only for the package and licence it names",
+        "licence expressions test (licence-bound exceptions)"
+      ]
+    },
+    {
+      "item": "C13 and foundry pins install node_modules",
+      "done": "checks/C13.mjs ignoredInstall(): copyset.dependency-dir is dropped only for a directory named node_modules that `git check-ignore` reports as ignored and that `git ls-files` shows has no tracked file (read-only git, -C <module dir>). The guard-scanners scan is unchanged, and other dependency directories (.venv and so on) are still findings.",
+      "tests": [
+        "[INV-module-verify-36]"
+      ]
+    }
+  ],
   "invariants": {
-    "total": 24,
-    "defect": 19,
+    "total": 39,
+    "defect": 34,
     "design": 5,
     "security": [
       "INV-module-verify-1 a missing check is not-installed, never pass",
       "INV-module-verify-2 --changed never skips a failed, partial or less strict receipt",
       "INV-module-verify-5 a pass that scanned fewer than minScanned items is not a pass",
-      "INV-module-verify-8 an allow hatch needs a reason of 8+ characters and an allowable rule",
+      "INV-module-verify-8 an allow hatch needs a reason, an allowable rule, and its own or the previous line",
       "INV-module-verify-9 fail-open scan uses the subject's module id for the dev-bypass home",
-      "INV-module-verify-10 a secret env var with a dev default is a finding",
-      "INV-module-verify-11 receipt paths cannot leave the receipt directory"
+      "INV-module-verify-10 env reads outside the env file, computed names, undeclared names, secret defaults",
+      "INV-module-verify-11 receipt paths cannot leave the receipt directory",
+      "INV-module-verify-25 a throwing check is error, the receipt is draft, the run is not ok",
+      "INV-module-verify-26 a heavy result is only the nonce-marked line of a child that exited 0 in time",
+      "INV-module-verify-27 the key covers the full tree of the subject and closure",
+      "INV-module-verify-28 the key covers every outside input a check reads",
+      "INV-module-verify-29 the key covers the toolchain",
+      "INV-module-verify-30 skipped and blocked are not run: at most verified-partial, --strict fails",
+      "INV-module-verify-31 an error finding wins over a declared status",
+      "INV-module-verify-32 a malformed result is error; an unknown severity is an error",
+      "INV-module-verify-33 a never-settling in-process check is error through both entry points",
+      "INV-module-verify-34 --all and --changed never leave out a module directory or a built unit",
+      "INV-module-verify-35 --app A05 is judged like a check",
+      "INV-module-verify-36 C13 drops dependency-dir only for an ignored, untracked node_modules"
     ],
     "design_lessons_documented_in": "tools/gates/AGENT.md (#gotchas, #verify)"
   },
   "probes": {
-    "count": 7,
+    "count": 19,
     "all_make_cited_test_fail": true,
-    "harness": "tools/gates/test/probes.test.mjs (copies tools/gates to a scratch home, applies each probe, runs only the cited test by exact name)",
-    "fixed_this_round": "the INV-2 test now fails its receipt through a flag file outside the module, so the failed and the retried run share one verify_key and the probe is caught"
+    "harness": "tools/gates/test/probes.test.mjs (copies tools/gates to a scratch home, applies each probe, runs only the cited test by exact name; also checks each cited test passes unprobed and each find text occurs once)",
+    "extra": "I also applied the verdict's M7 mutation (an escape hatch honoured on any line) to a scratch copy by hand: the extended INV-8 test now fails under it."
   },
   "tests": {
-    "count": 59,
+    "count": 89,
     "files": {
       "engine": 11,
-      "checks": 15,
+      "failclosed": 12,
+      "checks": 18,
       "acceptance": 8,
-      "source": 7,
-      "app": 4,
+      "source": 8,
+      "app": 6,
       "data": 5,
-      "probes": 9
+      "probes": 21
     },
     "runs": [
-      "TZ=Asia/Kolkata: 59/59",
-      "TZ=UTC: 59/59",
-      "TZ=UTC reversed file order, concurrency 1: 59/59",
-      "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 and 1234 (seeded shuffled file order, concurrency 1): 59/59 each"
-    ],
-    "note": "Node 22's test runner has no in-file shuffle option; FOUNDRY_TEST_SHUFFLE only orders Vitest, so file order was shuffled with a seed instead."
+      "TZ=Asia/Kolkata node --test tools/gates/test through run-heavy: 89/89",
+      "TZ=UTC: 89/89",
+      "TZ=UTC and TZ=Asia/Kolkata with --test-concurrency=1 and FOUNDRY_TEST_SHUFFLE=7, 1234 and 99 (seeded shuffled file order): 89/89 each"
+    ]
   },
-  "gates_available": "Ran: node bin/foundry.mjs verify module-verify --strict through run-heavy (exit 1, verified-partial; runtime checks not installed) and without --strict (exit 0, PASS, verified-partial); node --test tools/gates/test through run-heavy under both time zones and in shuffled orders; npx eslint tools/gates through run-heavy (exit 0, after fixing one no-useless-assignment in verify.mjs); node tools/scanners/guard.mjs --copy-set tools/gates (36 files, 0 errors); guard.mjs tools/gates --config tools/scanners/guard.config.json (37 files, 0 errors) and the same with all five scanners and --strict (0 errors). Without the config, the plain guard run flags the 7 source-name lines in PROVENANCE.md (brand.repo-name), which are allowed there by design. Line counts checked with wc. Not available: module-verify-runtime (tools/gates-runtime), design-lint (C14 adapter tested with a fixture only), tsc (plain .mjs).",
+  "gates_available": "Ran through run-heavy: node bin/foundry.mjs verify module-verify --strict (exit 1, status verified-partial; every static check passes, C14 is not applicable, and the 11 runtime checks are not-installed). The same without --strict exits 0, and a second --changed run reports 'unchanged ... skipped'. node --test tools/gates/test passed under both time zones and in shuffled orders. npx eslint tools/gates: exit 0. node tools/scanners/guard.mjs --copy-set tools/gates: 38 files, 0 errors. guard.mjs tools/gates --config tools/scanners/guard.config.json: 39 files, 0 errors. node bin/foundry.mjs verify --all --check with the 14 static checks, before and after the fix. Not available: module-verify-runtime (tools/gates-runtime is absent), design-lint (C14 was exercised with a fixture rules.json only), and tsc (the unit is plain .mjs). Nothing was installed.",
+  "other_units_after_fix": {
+    "command": "node bin/foundry.mjs verify --all --check C01,C02,C03,C04,C05,C06,C11,C12,C13,C14,C17,C19,C23,C24 --json (before the fix and after it)",
+    "changed": [
+      "pg-sandbox: before, C23 failed with C23.licence for the postgres package at test/fixtures/pg-capabilities.mjs:3. After, every static check passes, because of the postgres licenceExceptions entry, which C23 now applies even though the pins evidence says licence_ok false. pg-sandbox is also being fixed concurrently.",
+      "core-ids-utils: still passes, but gains one C17.env-block-missing warning: its manifest declares AI_DRIVER and its AGENT.md has no generated env block.",
+      "design-color-science: new since the baseline (being built concurrently). Its static checks pass with C14 skipped (design-lint-absent). Under the new rules this makes its receipt at most verified-partial, and --strict will fail until modules/design-lint exists. Every ui, design and template module is in the same position."
+    ],
+    "unchanged": [
+      "core-errors pass",
+      "foundry-cli-apply pass",
+      "foundry-cli-core pass",
+      "guard-scanners pass",
+      "module-verify pass",
+      "toolchain-root pass",
+      "foundry-schemas still fails C02 (2), C13 (23) and C24 (1), the same findings as before"
+    ]
+  },
   "deviations": [
     "guard-scanners is not in this unit's plan closure but C11-C13 are its scans: they import tools/scanners/index.mjs at run time by a computed path and report not-installed when it is absent.",
     "Tooling units have no module.json: they are verified from their BUILD-PLAN record plus lessons.json; C03 is not applicable to a unit that has only a README.md.",
     "The licence allowlist (SPDX OR/AND) is matched in C23 (licenceAllowed), because the CLI's pins merge does not export one; pins resolution evidence is preferred when present.",
     "C14 runs before design-lint exists, so this unit sets its contract: lintTree(dir, {layer, kind}) or a rules.json; it is skipped (design-lint-absent) until that module exists.",
     "C17 defines the generated-block markers and the env table renderer; foundry index does not write AGENT.md blocks yet, so only blocks that exist are compared.",
-    "Receipts carry verify_key (content hash + toolchain hashes) beside content_hash; --changed skips only on an equal key, ok, full and at least as strict.",
     "--app runs foundry-cli-apply's wire --check and env --check in a child process, and runtime app checks from tools/gates-runtime/app.mjs (not-installed while absent).",
-    "Calibration against other units: app-prefixed imports are not judged for tooling units; an import outside the closure in a test file is a warning; C23 skips package.json files in test fixtures; C24 accepts bullet and table formats; C04 accepts Python inv(N, ...) markers."
+    "Calibration against other units: app-prefixed imports are not judged for tooling units; an import outside the closure in a test file is a warning; C23 skips package.json files in test fixtures; C24 accepts bullet and table formats; C04 accepts Python inv(N, ...) markers.",
+    "Receipts carry verify_key beside content_hash. The key covers the full trees, outside inputs and toolchain listed in INV-27 to INV-29. The survey repositories enter the key only by presence and checked-out commit (.git/HEAD and its ref), not by content, because hashing 24 repositories per run would cost more than a full verify.",
+    "C13 does not change the guard-scanners scan. It filters out one finding, copyset.dependency-dir, and only for a node_modules directory that git ignores and that holds no tracked file. This is the integrator's request, done inside tools/gates.",
+    "A computed env key in the env file (for example process.env[a + b] ?? \"x\") is a guard-scanners matter for the secret-default rule (C12 is guard-scanners' failopen scan, not this unit's code). C06 reports such a read as C06.env-computed, and as env-outside-spec elsewhere, so it is never silent. Whether failopen.secret-default should also see computed keys is for guard-scanners.",
+    "C17.env-block-missing is a warning, not an error: FRAMEWORK-SPEC does not require a generated env block in AGENT.md, and core-ids-utils documents its env in prose.",
+    "--strict now fails on skipped as well as not-installed and blocked (verdict B3). A ui, design or template module therefore cannot pass --strict until design-lint exists. This is intended: a check that was skipped is a check that is missing.",
+    "In-process checks have a deadline, but a synchronous endless loop cannot be interrupted in process. Such a check must be heavy (a child process with a kill timeout); AGENT.md says so."
   ],
   "open_issues": [
-    "Strict verify cannot pass for any unit until module-verify-runtime supplies C07-C10, C15, C16, C18, C20-C22 and C25 in tools/gates-runtime/checks.",
-    "Static checks of other units (verify --all --check of the 14 static checks): core-errors, foundry-cli-apply, foundry-cli-core, toolchain-root and module-verify pass.",
-    "foundry-schemas fails C02 (no CHANGELOG.md, no PROVENANCE.md), C24 (PROVENANCE.md missing) and C13 (23 findings: brand.provenance-ref in README.md, aliases.json, externals-map.json and src/externals.mjs; hygiene.todo-no-issue in test/pins.test.mjs, README.md, lessons.json and src/externals.mjs; brand.ip-address in test/identifiers.test.mjs:58; brand.hostname in PINS-TODO.md:25).",
-    "guard-scanners fails C24.test-unlisted at PROVENANCE.md:16: its Ported tests table names a source test file (content-guard.test.ts) by test titles, not by path or file name.",
-    "pg-sandbox fails C05.undeclared-package and C23.licence at test/fixtures/pg-capabilities.mjs:3: the postgres package is not declared in the root package.json and its licence is not on the allowlist (it is still being built).",
-    ".verify/module-verify.json is written at the Foundry root by the verify command itself (gitignored), outside tools/gates."
+    "Strict verify cannot pass for any unit until module-verify-runtime supplies C07-C10, C15, C16, C18, C20-C22 and C25 in tools/gates-runtime/checks. For ui, design and template modules, C14 also needs modules/design-lint.",
+    "foundry-schemas still fails C02 (no CHANGELOG.md, no PROVENANCE.md), C24 (PROVENANCE.md missing) and C13 (23 findings), unchanged from the baseline.",
+    "guard-scanners' failopen.secret-default does not see computed env keys. That is the scanners' code, which this unit must not edit, and C06 covers the read meanwhile.",
+    "--all now also lists plan units whose dest exists but have no lessons.json, and every templates/, recipes/ and tests/ unit once its directory appears. Builders of those units will see C01/C02 findings rather than being skipped."
   ],
   "pins_requests": []
 }

@@ -43,10 +43,40 @@ export function applyAllows(checkId, findings, dir, { allowable = [] } = {}) {
   return kept;
 }
 
-/** Normalise what a check returned into { findings, scanned, status?, reason?, notes } with sorted findings. */
+// What a check may say about itself. Anything else, or a result that is not an object with an array of findings, is
+// malformed: the engine reports it as status error, never as a pass (a check that cannot be read proved nothing).
+export const DECLARED_STATUSES = Object.freeze(["pass", "fail", "error", "skipped", "partial", "offline", "not-applicable", "not-installed", "blocked"]);
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Normalise what a check returned into { findings, scanned, status?, reason?, notes } with sorted findings, or
+ * { malformed: <why> } when the result cannot be trusted. Only "warning" and "info" are non-failing severities: a
+ * finding with no severity, "ERROR" or "critical" counts as an error.
+ */
 export function normalise(raw) {
-  const findings = [...(raw?.findings ?? [])].sort((a, b) => (a.file === b.file ? a.line - b.line || (a.rule < b.rule ? -1 : 1) : a.file < b.file ? -1 : 1));
-  return { findings, scanned: Number(raw?.scanned ?? 0), status: raw?.status, reason: raw?.reason, notes: raw?.notes ?? [] };
+  if (!isObject(raw)) return { malformed: "the result is not an object" };
+  if (!Array.isArray(raw.findings)) return { malformed: "findings is not an array" };
+  if (raw.findings.some((f) => !isObject(f))) return { malformed: "a finding is not an object" };
+  if (raw.scanned !== undefined && !(typeof raw.scanned === "number" && Number.isFinite(raw.scanned) && raw.scanned >= 0)) return { malformed: "scanned is not a count" };
+  if (raw.status !== undefined && !DECLARED_STATUSES.includes(raw.status)) return { malformed: "unknown status" };
+  const findings = raw.findings.map((f) => ({
+    rule: clean(f.rule ?? "unnamed"), file: clean(f.file ?? "."), line: Number.isInteger(f.line) && f.line >= 0 ? f.line : 0, message: clean(f.message ?? ""),
+    severity: f.severity === "warning" || f.severity === "info" ? f.severity : "error",
+  })).sort((a, b) => (a.file === b.file ? a.line - b.line || (a.rule < b.rule ? -1 : 1) : a.file < b.file ? -1 : 1));
+  return { findings, scanned: raw.scanned ?? 0, status: raw.status, reason: typeof raw.reason === "string" ? clean(raw.reason) : undefined, notes: Array.isArray(raw.notes) ? raw.notes.map(clean) : [] };
+}
+
+/**
+ * The status of one check result: malformed is error; any error finding wins over whatever the check declared
+ * (a check cannot drop its own findings by calling itself skipped, not-applicable or partial); otherwise the declared
+ * status, else pass. Returns { findings, scanned, status, reason?, notes }.
+ */
+export function judge(raw) {
+  const r = normalise(raw);
+  if (r.malformed) return { findings: [], scanned: 0, notes: [], status: "error", reason: `malformed result: ${r.malformed}` };
+  const errors = r.findings.filter((f) => f.severity === "error").length;
+  const status = errors > 0 ? (r.status === "error" ? "error" : "fail") : r.status && r.status !== "pass" ? r.status : "pass";
+  return { ...r, status };
 }
 
 /** Text lines for one check result. */

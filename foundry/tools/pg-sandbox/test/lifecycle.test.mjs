@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { SANDBOX_ROOT, URL_ENV } from "../lib.mjs";
+import { SANDBOX_ROOT, URL_ENV, legStatus } from "../lib.mjs";
 import { FOUNDRY_ROOT, START, STOP, WITH_PG, cleanEnv, eventually, needsPg, processesUsing, runNode, withPgAsync } from "./helpers.mjs";
 
 const gate = needsPg();
@@ -34,14 +34,28 @@ test("[INV-pg-sandbox-6] the URL alone reaches a UTF8, socket-only cluster as th
   assert.equal(existsSync(dir), false);
 });
 
-test("[INV-pg-sandbox-1] an outer PGSERVICE, PGHOSTADDR, PGPASSWORD or FOUNDRY_PG_URL never reaches the command", gate, () => {
-  const env = { ...cleanEnv(), PGSERVICE: "elsewhere", PGHOSTADDR: "192.0.2.1", PGPASSWORD: ["x", "y"].join(""), FOUNDRY_PG_URL: "postgresql://app@192.0.2.1/main" };
-  const show = "env | grep -E '^(PG|FOUNDRY_PG_URL)' | sort; psql -XAtc 'select 7'";
+test("[INV-pg-sandbox-1] an outer PG*, DATABASE_URL, *_DATABASE_URL, POSTGRES_URL, DIRECT_URL or FOUNDRY_PG_URL never reaches the command", gate, () => {
+  const elsewhere = "postgresql://app@192.0.2.1/main";
+  const env = {
+    ...cleanEnv(), PGSERVICE: "elsewhere", PGHOSTADDR: "192.0.2.1", PGPASSWORD: ["x", "y"].join(""), FOUNDRY_PG_URL: elsewhere,
+    DATABASE_URL: elsewhere, ORDERS_DATABASE_URL: elsewhere, POSTGRES_URL: elsewhere, POSTGRES_URL_NON_POOLING: elsewhere, DIRECT_URL: elsewhere,
+  };
+  const show = "env | grep -E '^(PG|FOUNDRY_PG_URL|[A-Z_]*DATABASE_URL|POSTGRES_|DIRECT_URL)' | sort; psql -XAtc 'select 7'; psql \"$DATABASE_URL\" -XAtc 'select 8'";
   const out = runNode(WITH_PG, ["--", "sh", "-c", show], { env });
   assert.equal(out.status, 0, out.stderr);
-  assert.doesNotMatch(out.stdout, /PGSERVICE|PGHOSTADDR|PGPASSWORD|192\.0\.2\.1/);
+  assert.doesNotMatch(out.stdout, /PGSERVICE|PGHOSTADDR|PGPASSWORD|ORDERS_DATABASE_URL|POSTGRES_URL|DIRECT_URL|192\.0\.2\.1/);
   assert.match(out.stdout, /^FOUNDRY_PG_URL=postgresql:\/\/postgres@\/postgres\?host=%2Ftmp%2Ffoundry-pg%2F/m);
+  assert.match(out.stdout, /^DATABASE_URL=postgresql:\/\/postgres@\/postgres\?host=%2Ftmp%2Ffoundry-pg%2F/m);
   assert.match(out.stdout, /^7$/m, "psql with no arguments reaches the sandbox");
+  assert.match(out.stdout, /^8$/m, "DATABASE_URL reaches the sandbox");
+});
+
+test("[INV-pg-sandbox-8] a command's own exit 4 is reported as 1, never as the sandbox's verified-partial", gate, () => {
+  const out = runNode(WITH_PG, ["--", "sh", "-c", "psql -XAtc 'select 1' >/dev/null && exit 4"], { env: cleanEnv() });
+  assert.equal(out.status, 1, out.stderr);
+  assert.notEqual(legStatus(out.status), "verified-partial");
+  assert.match(out.stderr, /^with-pg: the command exited 4, which with-pg reserves for FND-E060/m);
+  assert.doesNotMatch(out.stderr, /^FND-E060/m, "Postgres was up: no sandbox error is printed");
 });
 
 test("[INV-pg-sandbox-4] the cluster is removed after a failing command and its exit code is passed through", gate, () => {

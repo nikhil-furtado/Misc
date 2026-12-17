@@ -38,6 +38,7 @@ export function check(subject, ctx) {
     for (const r of reads) {
       if (subject.layer === "foundation") out.push(finding("C06.foundation-env", rel, r.line, "foundation code never reads the environment; take the value as a parameter"));
       else if (!envFile) out.push(finding("C06.env-outside-spec", rel, r.line, `the environment is read outside ${ctx.rules.envFile.js[0]}${r.name ? ` (${r.name})` : ""}`));
+      if (r.computed && subject.layer !== "foundation") out.push(finding("C06.env-computed", rel, r.line, "an env name computed at run time cannot be checked against the manifest; read each variable by its literal name"));
       if (r.name && !declared.has(r.name)) out.push(finding("C06.undeclared", rel, r.line, `${r.name} is read but neither owned (env) nor declared in uses_env`));
     }
     if (envFile) {

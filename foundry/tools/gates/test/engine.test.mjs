@@ -2,7 +2,7 @@
 // may touch (no network, no writes outside .verify/).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -154,7 +154,9 @@ test("[INV-module-verify-15] a heavy check runs in a child under run-heavy with 
     assert.match(calls, /^--postgres -- /);
     const source = readdirSync(GATES, { recursive: true }).filter((f) => /\.mjs$/.test(f) && !f.startsWith("test")).map((f) => readFileSync(join(GATES, f), "utf8")).join("\n");
     assert.doesNotMatch(source, /\bpkill\b|\bkillall\b/);
-    assert.match(readFileSync(join(GATES, "verify.mjs"), "utf8"), /timeout: \(entry\.meta\.timeoutSec \?\? 900\) \* 1000/);
+    const engine = readFileSync(join(GATES, "verify.mjs"), "utf8");
+    assert.match(engine, /const sec = seconds\(entry\.meta, 900\);/);
+    assert.match(engine, /timeout: sec \* 1000/);
   } finally { cleanup(); }
 });
 
@@ -192,7 +194,8 @@ test("the CLI verifies a fixture path, prints not-installed for absent runtime c
   const { home, cleanup } = makeHome();
   try {
     goodModule(home, "test-fxgood");
-    const r = spawnSync(process.execPath, [join(FOUNDRY, "bin", "foundry.mjs"), "verify", join(home, "modules", "test-fxgood"), "--strict", "--json"], { encoding: "utf8", env: { ...process.env, FOUNDRY_HOME: "" } });
+    for (const dir of ["gates", "cli", "schema"]) symlinkSync(join(FOUNDRY, "tools", dir), join(home, "tools", dir));
+    const r = spawnSync(process.execPath, [join(FOUNDRY, "bin", "foundry.mjs"), "verify", join(home, "modules", "test-fxgood"), "--strict", "--json"], { encoding: "utf8", env: { ...process.env, FOUNDRY_HOME: home } });
     assert.equal(r.status, 1, r.stderr);
     const out = JSON.parse(r.stdout);
     const target = out.targets[0];

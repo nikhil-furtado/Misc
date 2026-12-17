@@ -1,7 +1,5 @@
-/**
- * Node-only glue: the AsyncLocalStorage that carries the request context, and Express/Connect-style middleware
- * (structural types, no framework import). Never import this from edge middleware: ALS does not exist there.
- */
+// Node-only glue: the AsyncLocalStorage that carries the request context, and Express/Connect-style middleware
+// (structural types, no framework import). Never import this from edge middleware: ALS does not exist there.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { AppError } from "./errors";
 import { bodyError, errorResponse, type ErrorReport } from "./http";
@@ -34,7 +32,7 @@ export type NodeResponseLike = { statusCode: number; readonly headersSent: boole
 export type Next = (err?: unknown) => void;
 type HeaderRecord = Readonly<Record<string, string | readonly string[] | undefined>>;
 
-/** Middleware slot 10: opens the context, echoes x-request-id on the response, runs the rest inside it. */
+/** Express/Connect (wire by hand, first): opens the context, echoes x-request-id on the response, runs the rest inside it. */
 export function requestContextMiddleware(opts: { trustedProxyHops?: number } = {}) {
   return (req: NodeRequestLike, res: NodeResponseLike, next: Next): void => {
     const remoteAddress = req.socket?.remoteAddress ?? null;

@@ -8,6 +8,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isAlive, isPostmasterOf, isWatcherOf, waitUntilGone } from "./proc.mjs";
+
+export { isAlive } from "./proc.mjs";
 
 export const SANDBOX_ROOT = "/tmp/foundry-pg";
 export const DEFAULT_BINDIR = "/usr/lib/postgresql/16/bin";
@@ -54,7 +57,8 @@ export function describeError(error) {
 
 /**
  * How a dependent's real-Postgres leg is recorded from with-pg's exit code: 4 means the sandbox could not run (the
- * leg is verified-partial, never a pass), 0 is a pass, anything else is a failure of the wrapped command.
+ * leg is verified-partial, never a pass), 0 is a pass, anything else is a failure of the wrapped command. with-pg
+ * never passes a command's own 4 through (see commandExit), so 4 is unambiguous.
  * @param {number | null} exitCode
  * @returns {"pass" | "verified-partial" | "fail"}
  */
@@ -64,15 +68,21 @@ export function legStatus(exitCode) {
   return "fail";
 }
 
-/** @param {number} pid */
-export function isAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM";
+/**
+ * with-pg's exit code once the command has finished: the command's own code (128 + signal number when it was killed),
+ * except 4, which is reserved for "the sandbox could not start and the command did not run" (FND-E060). A command
+ * that exits 4 itself (pytest's code for a usage error or a missing file) is reported as 1, and so is a passing
+ * command whose cluster could not be removed: neither may read as verified-partial.
+ * @param {{ code: number | null, signalNumber: number, cleaned: boolean }} finished
+ * @returns {{ exit: number, note: string | null }}
+ */
+export function commandExit({ code, signalNumber, cleaned }) {
+  const own = code ?? 128 + signalNumber;
+  if (own === EXIT.environment) {
+    return { exit: EXIT.failed, note: `the command exited ${EXIT.environment}, which with-pg reserves for FND-E060 (sandbox unavailable); reporting ${EXIT.failed}` };
   }
+  if (!cleaned && own === EXIT.ok) return { exit: EXIT.failed, note: "the command passed but its cluster could not be removed; reporting 1" };
+  return { exit: own, note: null };
 }
 
 /** A short name for the run, safe in a path. @param {string | undefined} id */
@@ -127,13 +137,16 @@ export function preflight(env = process.env) {
   return { bindir, runAs };
 }
 
-/** The sandbox root: created if missing, refused if it is a link or belongs to another user. */
+/** The sandbox root: created if missing, refused if it is a link, belongs to another user or is group/other-writable. */
 export function sandboxRoot() {
   mkdirSync(SANDBOX_ROOT, { recursive: true, mode: 0o755 });
   const stat = lstatSync(SANDBOX_ROOT);
   const uid = process.getuid?.() ?? 0;
   if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.uid !== uid && stat.uid !== 0)) {
     throw unavailable(`${SANDBOX_ROOT} is not a directory owned by this user or root`, `remove ${SANDBOX_ROOT} and rerun`);
+  }
+  if ((stat.mode & 0o022) !== 0) {
+    throw unavailable(`${SANDBOX_ROOT} is writable by group or others (mode ${(stat.mode & 0o777).toString(8)})`, `chmod 755 ${SANDBOX_ROOT} (or remove it) and rerun`);
   }
   return SANDBOX_ROOT;
 }
@@ -212,13 +225,6 @@ function postmasterPid(dataDir) {
   }
 }
 
-/** @param {number} pid @param {number} ms */
-function waitGone(pid, ms) {
-  const until = Date.now() + ms;
-  while (isAlive(pid) && Date.now() < until) spawnSync("sleep", ["0.1"]);
-  return !isAlive(pid);
-}
-
 /**
  * Stop the cluster in a sandbox directory and remove the directory. Idempotent. Throws FND-E060 when a server
  * process survives every stop mode (the directory is then kept so a later stop can retry).
@@ -230,34 +236,27 @@ export function teardown(input, host) {
   if (marker === null) return { dir, stopped: false };
   const data = join(dir, "data");
   const pid = postmasterPid(data);
-  if (pid !== null && isAlive(pid)) {
+  // postmaster.pid outlives a crashed server, and its pid may now be another process (another agent's, or another
+  // sandbox's postmaster that pg_ctl as postgres could stop): signal it only while it is provably this cluster's.
+  const ours = () => isPostmasterOf(pid, data);
+  const running = ours();
+  if (running) {
     const owner = host ?? hostForTeardown();
     for (const mode of ["fast", "immediate"]) {
+      if (!ours()) break;
       runAsOwner(owner, dir, "pg_ctl", ["-D", data, "-m", mode, "-w", "-t", "20", "stop"]);
-      if (waitGone(pid, 5000)) break;
+      if (waitUntilGone(ours, 5000)) break;
     }
-    if (isAlive(pid)) {
+    if (ours()) {
       try {
-        process.kill(pid, "SIGKILL");
+        process.kill(/** @type {number} */ (pid), "SIGKILL");
       } catch { /* already gone */ }
-      if (!waitGone(pid, 5000)) throw unavailable(`the server of ${dir} (pid ${pid}) did not stop`, `kill ${pid} and rerun stop.mjs`);
+      if (!waitUntilGone(ours, 5000)) throw unavailable(`the server of ${dir} (pid ${pid}) did not stop`, `kill ${pid} and rerun stop.mjs`);
     }
   }
   rmSync(dir, { recursive: true, force: true });
   stopWatcher(marker.watcher_pid, dir);
-  return { dir, stopped: pid !== null };
-}
-
-/** Is pid the live watcher of dir? Checked by its command line, because pids are reused. */
-/** @param {unknown} pid @param {string} dir */
-function isWatcherOf(pid, dir) {
-  if (typeof pid !== "number" || !isAlive(pid)) return false;
-  try {
-    const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
-    return args.some((arg) => arg.endsWith("reaper.mjs")) && args.includes(dir);
-  } catch {
-    return false;
-  }
+  return { dir, stopped: running };
 }
 
 /** End the watcher of a removed sandbox. @param {unknown} pid @param {string} dir */
@@ -289,7 +288,7 @@ export function startSandbox(options = {}) {
   const dir = mkdtempSync(join(root, `${id}-`));
   const url = urlFor(dir, port);
   const ownerPid = options.ownerPid ?? null;
-  const marker = { tool: TOOL, version: 1, id, dir, port, owner_pid: ownerPid, watcher_pid: /** @type {number | null} */ (null), created_at: new Date().toISOString(), url };
+  const marker = { tool: TOOL, version: 1, id, dir, port, owner_pid: ownerPid, starter_pid: process.pid, watcher_pid: /** @type {number | null} */ (null), created_at: new Date().toISOString(), url };
   const writeMarker = () => writeFileSync(join(dir, MARKER), `${JSON.stringify(marker, null, 2)}\n`);
   writeMarker();
   chmodSync(dir, 0o700);
@@ -301,7 +300,7 @@ export function startSandbox(options = {}) {
     const data = join(dir, "data");
     const init = runAsOwner(host, dir, "initdb", ["-D", data, "-U", SUPERUSER, "-E", "UTF8", "--locale=C.UTF-8", "--auth=trust", "--no-sync", "--no-instructions"]);
     if (init.status !== 0) throw unavailable(`initdb failed (${tail(init)})`, "check that /tmp has free space and the C.UTF-8 locale exists, then rerun");
-    const options_ = `-p ${port} -k ${dir} -c listen_addresses='' -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c shared_buffers=32MB`;
+    const options_ = `-p ${port} -k ${dir} -c listen_addresses='' -c unix_socket_permissions=0700 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c shared_buffers=32MB`;
     const start = runAsOwner(host, dir, "pg_ctl", ["-D", data, "-l", join(dir, "postgres.log"), "-w", "-t", "60", "-s", "-o", options_, "start"]);
     const pid = postmasterPid(data);
     if (start.status !== 0 || pid === null) throw unavailable(`the server did not start (${tail(start) || "see postgres.log"})`, "check for leftover clusters with node tools/pg-sandbox/stop.mjs --stale, then rerun");
@@ -321,8 +320,11 @@ function spawnWatcher(dir, ownerPid) {
   return child.pid ?? null;
 }
 
-/** Sandbox directories whose owner process and watcher are both gone: what a killed run left behind. A sandbox whose
- * watcher is alive is left to it, so --stale never races a watcher's own teardown. */
+/**
+ * What a killed or crashed run left behind: marked sandboxes whose owner process is gone, or whose server is not
+ * running (a crash, or start.mjs without --owner-pid and a dead server). A sandbox whose watcher is alive is left to
+ * it, so --stale never races a watcher's own teardown, and one whose starting process is alive may still be starting.
+ */
 export function staleDirs() {
   if (!existsSync(SANDBOX_ROOT)) return [];
   return readdirSync(SANDBOX_ROOT)
@@ -330,14 +332,32 @@ export function staleDirs() {
     .map((name) => join(SANDBOX_ROOT, name))
     .filter((dir) => {
       const marker = readMarker(dir);
-      return marker !== null && Number.isInteger(marker.owner_pid) && !isAlive(marker.owner_pid) && !isWatcherOf(marker.watcher_pid, dir);
+      if (marker === null || isWatcherOf(marker.watcher_pid, dir) || isAlive(marker.starter_pid)) return false;
+      const ownerGone = Number.isInteger(marker.owner_pid) && !isAlive(marker.owner_pid);
+      const data = join(dir, "data");
+      return ownerGone || !isPostmasterOf(postmasterPid(data), data);
     });
 }
 
 /**
- * The environment for a command run against the sandbox: every outer libpq variable (PG*) removed, so an outer
- * PGHOSTADDR, PGSERVICE or PGPASSWORD can never redirect a client; FOUNDRY_PG_URL replaced; the libpq variables set to
- * the sandbox, so `psql ""` reaches it too; FOUNDRY_REQUIRE_PG=1 unless the caller chose a value.
+ * Does an outer variable name a database a client could reach? libpq's PG*, DATABASE_URL and every *_DATABASE_URL or
+ * DATABASE_URL_* (the variable apps and the Python modules read), the hosting aliases POSTGRES_* (POSTGRES_URL,
+ * POSTGRES_URL_NON_POOLING, POSTGRES_PRISMA_URL, POSTGRES_HOST, ...) and DIRECT_URL / *_DIRECT_URL. Case-insensitive
+ * for everything but PG*, as the toolchain's Python test sandbox does.
+ * @param {string} key
+ */
+export function namesADatabase(key) {
+  if (key.startsWith("PG")) return true;
+  const upper = key.toUpperCase();
+  return upper === "DATABASE_URL" || upper.endsWith("_DATABASE_URL") || upper.startsWith("DATABASE_URL_")
+    || upper.startsWith("POSTGRES_") || upper === "DIRECT_URL" || upper.endsWith("_DIRECT_URL");
+}
+
+/**
+ * The environment for a command run against the sandbox: every outer variable that names a database removed
+ * (namesADatabase), so an outer DATABASE_URL, PGSERVICE or PGPASSWORD can never redirect a client to a real database;
+ * FOUNDRY_PG_URL and DATABASE_URL set to the sandbox; the libpq variables set to the sandbox, so `psql ""` reaches it
+ * too; FOUNDRY_REQUIRE_PG=1 unless the caller chose a value.
  * @param {NodeJS.ProcessEnv} outer
  * @param {{ dir: string, port: number, url: string }} sandbox
  */
@@ -345,9 +365,10 @@ export function childEnv(outer, sandbox) {
   /** @type {NodeJS.ProcessEnv} */
   const env = {};
   for (const [key, value] of Object.entries(outer)) {
-    if (!key.startsWith("PG")) env[key] = value;
+    if (!namesADatabase(key)) env[key] = value;
   }
   env[URL_ENV] = sandbox.url;
+  env.DATABASE_URL = sandbox.url;
   env[DIR_ENV] = sandbox.dir;
   env.PGHOST = sandbox.dir;
   env.PGPORT = String(sandbox.port);

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AppError, bodyError, readJsonBody, type ErrorReport } from "../src/index";
+import { AppError, bodyError, errorResponse, readJsonBody, requestIdMiddleware, type ErrorReport } from "../src/index";
 import { errorMiddleware, getRequestId, requestContextMiddleware, type Next } from "../src/server";
 import { errorToResponse, withRequestContext } from "../src/next";
 import { runUsage } from "../examples/usage";
@@ -112,6 +112,22 @@ describe("smoke: Express-style middleware over node:http", () => {
     expect(bodyError(null)).toBeNull();
   });
 
+  it("[INV-core-errors-9] every exposed body-parser 4xx (too many parameters, unsupported charset or encoding) is a client error, never 500, and never echoes its message", () => {
+    const parserError = (type: string, status: number, expose = true): Error => Object.assign(new Error(`parser said ${SECRET}`), { type, status, statusCode: status, expose });
+    const rows: [Error, number | null, string | null][] = [
+      [parserError("entity.parse.failed", 400), 400, "validation"], [parserError("entity.too.large", 413), 413, "payload_too_large"],
+      [parserError("parameters.too.many", 413), 413, "payload_too_large"], [parserError("charset.unsupported", 415), 415, "validation"],
+      [parserError("encoding.unsupported", 415), 415, "validation"], [parserError("request.aborted", 400), 400, "validation"],
+      [parserError("stream.encoding.set", 500, false), null, null], [parserError("odd.type", 400, false), null, null],
+      [Object.assign(new Error("x"), { status: 400, expose: true }), null, null], [parserError("bad.status", 600), null, null],
+    ];
+    for (const [err, status, code] of rows) {
+      const mapped = bodyError(err);
+      expect([err.message.slice(0, 10), mapped?.status ?? null, mapped?.code ?? null]).toEqual([err.message.slice(0, 10), status, code]);
+      if (mapped) expect(JSON.stringify(errorResponse(mapped).body)).not.toContain(SECRET);
+    }
+  });
+
   it("does not write a second answer once headers are sent", () => {
     let forwarded: unknown;
     const res = { statusCode: 200, headersSent: true, setHeader: () => { throw new Error("must not set"); }, end: () => { throw new Error("must not end"); } };
@@ -160,6 +176,30 @@ describe("smoke: Next route handler", () => {
     const stream = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < 10; i++) c.enqueue(new TextEncoder().encode("[1,2,3,4,5]")); c.close(); } });
     expect((await post(stream)).status).toBe(413);
     expect(await (await post(JSON.stringify({ a: 1 }))).json()).toEqual({ got: { a: 1 } });
+  });
+
+  it("passes Response.error() through untouched instead of throwing outside the safe answer", async () => {
+    const res = await withRequestContext(() => Response.error())(new Request("https://app.test/x"));
+    expect([res.type, res.status]).toEqual(["error", 0]);
+  });
+
+  it("readJsonBody on a body that was already read is a 500 with a safe answer, not a raw TypeError", async () => {
+    const twice = withRequestContext(async (req: Request) => { await req.text(); return Response.json({ got: await readJsonBody(req) }); }, { report: (r) => void nextReports.push(r) });
+    const res = await twice(new Request("https://app.test/in", { method: "POST", body: "{}", headers: { "x-request-id": "next-req-0003" } }));
+    const body = await res.json() as { error: { code: string; reference: string } };
+    expect([res.status, body.error.code, res.headers.get("x-request-id")]).toEqual([500, "internal", "next-req-0003"]);
+    expect(String((nextReports.find((r) => r.reference === body.error.reference)?.error as Error).message)).toMatch(/already read/);
+  });
+
+  it("slot 10 then the route handler: the id requestIdMiddleware settles is the one the handler and the response carry", async () => {
+    for (const inbound of ["edge-req-0004", "bad id <script>"]) {
+      const original = new Request("https://app.test/ok", { headers: { "x-request-id": inbound } });
+      const headers = requestIdMiddleware(original); // what NextResponse.next({ request: { headers } }) forwards
+      const res = await GET(new Request(original.url, { headers }));
+      const settled = headers.get("x-request-id");
+      expect([res.headers.get("x-request-id"), (await res.json() as { requestId: string }).requestId]).toEqual([settled, settled]);
+      if (inbound === "edge-req-0004") expect(settled).toBe(inbound);
+    }
   });
 
   it("errorToResponse works without a context", async () => {

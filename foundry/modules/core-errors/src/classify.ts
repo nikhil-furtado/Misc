@@ -1,7 +1,5 @@
-/**
- * Failure classification: rules map a thrown value to retryable, rate_limited (with Retry-After), fatal (never
- * retried) or human (sign-in, configuration). Unmatched is fatal. Extend: `classifier([mine, ...DEFAULT_RULES])`.
- */
+// Failure classification: rules map a thrown value to retryable, rate_limited (with Retry-After), fatal (never retried)
+// or human (sign-in, configuration). Unmatched is fatal. Extend: `classifier([mine, ...DEFAULT_RULES])`.
 import { AppError, codeOf, type ErrorCode } from "./errors";
 export type FailureKind = "retryable" | "rate_limited" | "fatal" | "human";
 export interface Classification {

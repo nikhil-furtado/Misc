@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { builtinModules } from "node:module";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { AppError, REQUEST_ID_HEADER, requestContextFromHeaders, type RequestContext } from "../src/index";
-import { REQUEST_ID_PATTERN, USER_AGENT_MAX, acceptRequestId, clientIp } from "../src/context";
+import { AppError, REQUEST_ID_HEADER, requestContextFromHeaders, requestIdMiddleware, type RequestContext } from "../src/index";
+import { REQUEST_ID_PATTERN, USER_AGENT_MAX, acceptRequestId, clientIp, normalizeIp } from "../src/context";
 import { currentRequestContext, getRequestId, requireRequestContext, runWithRequestContext, setActor } from "../src/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -43,9 +44,21 @@ describe("client ip and user agent", () => {
     expect(clientIp("198.51.100.66, not-an-ip", "10.0.0.1", 1)).toBeNull();
     expect(clientIp(null, "10.0.0.1", 1)).toBe("10.0.0.1");
     expect([clientIp(xff, undefined, 0), clientIp(null, "bogus value", 0), clientIp(xff, "::1", -2), clientIp(xff, "::1", 1.5)]).toEqual([null, null, "::1", "::1"]);
+    expect([clientIp("198.51.100.66, 203.0.113.7:5555", null, 1), clientIp("192.0.2.1.5.6", null, 1), clientIp("[2001:db8::7]:443", null, 1)]).toEqual(["203.0.113.7", null, "2001:db8::7"]);
     const headers = new Headers({ "x-forwarded-for": xff });
     expect(requestContextFromHeaders(headers, { remoteAddress: "10.0.0.1" }).ip).toBe("10.0.0.1");
     expect(requestContextFromHeaders(headers, { trustedProxyHops: 2, remoteAddress: "10.0.0.1" }).ip).toBe("203.0.113.7");
+  });
+
+  it("an address is an IPv4 dotted quad or an IPv6 address, with brackets and a port stripped; anything else is null", () => {
+    const rows: [string | null | undefined, string | null][] = [
+      ["203.0.113.7", "203.0.113.7"], [" 203.0.113.7:8080 ", "203.0.113.7"], ["0.0.0.0", "0.0.0.0"], ["255.255.255.255", "255.255.255.255"],
+      ["::1", "::1"], ["2001:db8::1", "2001:db8::1"], ["[2001:db8::1]", "2001:db8::1"], ["[2001:db8::1]:8443", "2001:db8::1"], ["::ffff:192.0.2.1", "::ffff:192.0.2.1"],
+      ["192.0.2.1.5.6", null], ["256.0.2.1", null], ["192.0.02.1", null], ["192.0.2", null], ["192.0.2.1:", null], ["192.0.2.1:123456", null],
+      ["2001:db8::1:80:1:2:3:4:5", null], ["1:2:3:4:5:6:7:8:9", null], ["[::1", null], ["fe80::1%eth0", null], [":::", null], ["abc", null],
+      ["example.test", null], ["", null], [null, null], [undefined, null], ["1".repeat(70), null],
+    ];
+    for (const [raw, want] of rows) expect([raw, normalizeIp(raw)]).toEqual([raw, want]);
   });
 
   it("[INV-core-errors-11] the user agent is capped at 400 characters without splitting a surrogate pair", () => {
@@ -96,19 +109,61 @@ describe("AsyncLocalStorage context (Node runtime)", () => {
   });
 });
 
+/** Every import form: static (incl. type and re-export), bare side effect, dynamic import() and require(). */
+const IMPORT_FORMS = /(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|require\(\s*["']([^"']+)["']\s*\)/g;
+const specifiers = (text: string): string[] => [...text.matchAll(IMPORT_FORMS)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? "");
+const isBuiltin = (spec: string): boolean => spec.startsWith("node:") || builtinModules.includes(spec);
+const MODULE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Builtins reached from `entry` (a path under the module directory), following every relative specifier. */
+function builtinsInClosure(entry: string, read: (file: string) => string = (f) => readFileSync(join(MODULE_DIR, f), "utf8")): { seen: string[]; builtins: string[] } {
+  const seen = new Set<string>();
+  const builtins: string[] = [];
+  const visit = (file: string): void => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const text = read(file);
+    if (/new AsyncLocalStorage|async_hooks/.test(text)) builtins.push(`${file}: AsyncLocalStorage`);
+    for (const spec of specifiers(text)) {
+      if (isBuiltin(spec)) builtins.push(`${file}: ${spec}`);
+      else if (spec.startsWith(".")) visit(posix.join(posix.dirname(file), spec).replace(/(\.ts)?$/, ".ts"));
+    }
+  };
+  visit(entry);
+  return { seen: [...seen].sort(), builtins };
+}
+
 describe("edge safety", () => {
   it("[INV-core-errors-7] the main entry and everything it imports load no node: module, so edge code may import it; ALS lives only in ./server", () => {
-    const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
-    const seen = new Set<string>();
-    const visit = (file: string): void => {
-      if (seen.has(file)) return;
-      seen.add(file);
-      const text = readFileSync(join(src, file), "utf8");
-      expect(text).not.toMatch(/from\s+["']node:|require\(["']node:|new AsyncLocalStorage|async_hooks/);
-      for (const m of text.matchAll(/from\s+["']\.\/([\w-]+)["']/g)) visit(`${m[1]}.ts`);
+    const main = builtinsInClosure("src/index.ts");
+    expect(main.builtins).toEqual([]);
+    expect(main.seen).toEqual(["src/classify.ts", "src/context.ts", "src/errors.ts", "src/http.ts", "src/index.ts", "src/retry.ts"]);
+    expect(builtinsInClosure("src/server.ts").builtins).toEqual(["src/server.ts: AsyncLocalStorage", "src/server.ts: node:async_hooks"]);
+    // The scan itself: every import form and unprefixed builtin names are caught, and side-effect imports are followed.
+    const files: Record<string, string> = {
+      "a.ts": 'import "./b";\nexport * from "./c";\nconst lazy = () => import("./d");',
+      "b.ts": 'import "crypto";', "c.ts": "import {\n  readFile,\n} from 'fs/promises';", "d.ts": 'await import( "node:net" ); require("os");',
     };
-    visit("index.ts");
-    expect([...seen].sort()).toEqual(["classify.ts", "context.ts", "errors.ts", "http.ts", "index.ts", "retry.ts"]);
-    expect(readFileSync(join(src, "server.ts"), "utf8")).toMatch(/from "node:async_hooks"/);
+    expect(builtinsInClosure("a.ts", (f) => files[f] ?? "").builtins).toEqual(["b.ts: crypto", "c.ts: fs/promises", "d.ts: node:net", "d.ts: os"]);
+    expect(specifiers('import { randomUUID } from "crypto"; import type { X } from "node:http";')).toEqual(["crypto", "node:http"]);
+  });
+
+  it("[INV-core-errors-7] middleware slot 10 is an edge-safe export: its file's import closure loads no Node builtin", () => {
+    const manifest = JSON.parse(readFileSync(join(MODULE_DIR, "module.json"), "utf8")) as { middleware?: { slot: number; file: string; export: string }[] };
+    const entries = manifest.middleware ?? [];
+    expect(entries.map((m) => m.slot)).toEqual([10]);
+    for (const m of entries) {
+      expect(builtinsInClosure(m.file).builtins).toEqual([]);
+      expect(readFileSync(join(MODULE_DIR, m.file), "utf8")).toMatch(new RegExp(`export function ${m.export}\\(request: Request\\)`));
+    }
+  });
+
+  it("requestIdMiddleware keeps a good x-request-id, replaces a bad one, and leaves other headers alone", () => {
+    const keep = requestIdMiddleware(new Request("https://app.test/", { headers: { "x-request-id": "edge-req-0001", cookie: "a=b" } }));
+    expect([keep.get(REQUEST_ID_HEADER), keep.get("cookie")]).toEqual(["edge-req-0001", "a=b"]);
+    for (const bad of [undefined, "x", "bad id <script>"]) {
+      const h = requestIdMiddleware(new Request("https://app.test/", bad === undefined ? {} : { headers: { "x-request-id": bad } }));
+      expect(h.get(REQUEST_ID_HEADER)).toMatch(UUID);
+    }
   });
 });

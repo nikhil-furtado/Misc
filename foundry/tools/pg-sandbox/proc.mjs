@@ -1,0 +1,51 @@
+// Process identity for teardown. A pid file or a marker names a pid, but pids are reused (pid_max is often 32768), so
+// nothing is signalled until /proc confirms the process is the one the file meant. Linux only, like the rest of the tool.
+import { spawnSync } from "node:child_process";
+import { readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { basename } from "node:path";
+
+/** @param {unknown} pid */
+export function isAlive(pid) {
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM";
+  }
+}
+
+/**
+ * Is pid the postmaster of dataDir? A postmaster runs the postgres binary with the data directory as its working
+ * directory. A stale postmaster.pid (crash, OOM kill, restart with /tmp kept) can name a pid that now belongs to an
+ * unrelated process or to another cluster's server: that answers false, and teardown signals nothing.
+ * When /proc cannot be read the answer is false too: never signal what cannot be identified.
+ * @param {unknown} pid @param {string} dataDir
+ */
+export function isPostmasterOf(pid, dataDir) {
+  if (!isAlive(pid)) return false;
+  try {
+    if (basename(readlinkSync(`/proc/${pid}/exe`).replace(/ \(deleted\)$/, "")) !== "postgres") return false;
+    return realpathSync(`/proc/${pid}/cwd`) === realpathSync(dataDir);
+  } catch {
+    return false;
+  }
+}
+
+/** Is pid the live watcher of dir? Checked by its command line, because pids are reused. @param {unknown} pid @param {string} dir */
+export function isWatcherOf(pid, dir) {
+  if (!isAlive(pid)) return false;
+  try {
+    const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+    return args.some((arg) => arg.endsWith("reaper.mjs")) && args.includes(dir);
+  } catch {
+    return false;
+  }
+}
+
+/** Poll until check() turns false or ms pass; answers whether it did. @param {() => boolean} check @param {number} ms */
+export function waitUntilGone(check, ms) {
+  const until = Date.now() + ms;
+  while (check() && Date.now() < until) spawnSync("sleep", ["0.1"]);
+  return !check();
+}

@@ -9,16 +9,19 @@ Any server code that throws, answers HTTP errors, logs per request or retries so
 - Writing log lines: wire `errorResponse`'s `report` to core-observability; this module never logs.
 - Durable queues and outbox tables (jobs-queue, jobs-outbox): they call `settleAttempt`, they are not replaced by it.
 - Throttling inbound traffic (sec-rate-limit); form-level validation copy (the forms module).
-- Edge middleware context: ALS does not exist on the edge. There, use `requestContextFromHeaders` only.
+- Edge middleware context: ALS does not exist on the edge. There, use `requestIdMiddleware` or `requestContextFromHeaders` only.
 
 ## Install
 `foundry add core-errors` (no env names, no tables, no packages).
 
 ## Wire
 ```ts
-app.use(requestContextMiddleware({ trustedProxyHops: 1 }));          // "./server", slot 10, before routes
+// Next: slot 10 of the generated chain is requestIdMiddleware (edge-safe); src/middleware.ts forwards its headers
+return NextResponse.next({ request: { headers: requestIdMiddleware(request) } });
+export const GET = withRequestContext(handler, { report });           // "./next", per route handler: same id
+// Express (wired by hand, not through the chain):
+app.use(requestContextMiddleware({ trustedProxyHops: 1 }));          // "./server", first, before routes
 app.use(errorMiddleware({ report: (r) => log.error(r) }));           // "./server", last, after routes
-export const GET = withRequestContext(handler, { report });           // "./next", per route handler
 ```
 Main entry (pure, edge-safe):
 - `new AppError(code: ErrorCode, message, { userMessage?, status?, details?, reason?, retryAfterSeconds?, cause? }: AppErrorOptions)`
@@ -26,7 +29,7 @@ Main entry (pure, edge-safe):
 - `isAppError(e)`, `toAppError(e): AppError` (unknown -> internal, Zod-shaped -> validation), `mapPgError(e): AppError | null` (23505, 23503, 22P02, 23514)
 - `defineAppErrors({ reason: { code, userMessage?, status? } })` -> factories that set `reason` without widening `ErrorCode`
 - `errorResponse(err, { requestId?, report?, reference? }) -> { status, body, headers, reference }`; `ErrorReport` is what `report` receives
-- `bodyError(err): AppError | null` (body-parser 400/413); `readJsonBody(request, limitBytes = 262144)` (throws 400/413)
+- `bodyError(err): AppError | null` (body-parser: malformed 400, oversize 413, other exposed 4xx with its status); `readJsonBody(request, limitBytes = 262144)` (throws 400/413)
 - `classify(err, nowMs?) -> Classification { kind: FailureKind, reason, retryAfterMs? }`; `FailureKind` = retryable | rate_limited | fatal | human
 - `classifier([myRule: ClassifyRule, ...DEFAULT_RULES])`; `MissingHandlerError(topic)`; `parseRetryAfter(value, nowMs): ms | null`; `errorSummary(err)` (name + code, never message)
 - `backoffMs(failedAttempt, { baseMs, capMs, factor?, jitter? }, random?)`; `retryPolicy(opts: RetryPolicyOptions): RetryPolicy` with `.next(failedAttempt, nowMs, { random?, retryAfterMs? })`
@@ -34,6 +37,7 @@ Main entry (pure, edge-safe):
 - `withRetry(fn(attempt), policy, rt?: RetryRuntime { sleep?, random?, now?, classify?, onRetry? })`
 - `settleAttempt(handlers, { topic, payload, attemptsMade }, policy, rt?) -> Settlement` (done | retry with retryAt | dead with reason)
 - `requestContextFromHeaders(headers, { trustedProxyHops?, remoteAddress? }): RequestContext`; `REQUEST_ID_HEADER` = "x-request-id"
+- `requestIdMiddleware(request: Request): Headers` (middleware slot 10): the request headers with a well-formed x-request-id
 
 `./server` (Node): `runWithRequestContext(ctx, fn)`, `currentRequestContext()`, `requireRequestContext()`, `getRequestId()`, `setActor(actorId, tenantId?)`, `requestContextMiddleware(opts)`, `errorMiddleware(opts)`. `./next` (Node runtime): `withRequestContext(handler, opts)`, `errorToResponse(err, opts)`.
 
@@ -41,13 +45,14 @@ Main entry (pure, edge-safe):
 - Never put a secret, a path or user data in `userMessage`; `message` is free to hold detail because it only reaches `report`. A 5xx shows `userMessage` only when you set one deliberately.
 - The reference is the only handle a user has: always wire `report`, or a 5xx is untraceable.
 - Install the body-error path: in Express put `errorMiddleware` last (it turns parser errors into 400/413); in route handlers read bodies with `readJsonBody`, never `await request.json()` unbounded.
-- Edge middleware (Next `middleware.ts`) must not import `./server` or `./next`; open the context in the Node route handler with `withRequestContext`.
+- Edge middleware (Next `middleware.ts`) must not import `./server` or `./next`: slot 10 is `requestIdMiddleware` from the main entry, which only settles the id; the context opens in the Node route handler with `withRequestContext`, which reads that id. An ALS context opened in middleware would never reach the handler.
 - Audit rows written inside the request read ip, userAgent, requestId and actor from `requireRequestContext()`; never re-derive them from headers in the service (they would disagree with the log).
 - Call `setActor` right after authentication resolves; jobs and scripts run without a context (`currentRequestContext()` is undefined), so audit code must accept that.
 - `trustedProxyHops` is the number of proxies you run, never "trust everything"; with 0 the forwarding header is ignored. Next route handlers get no socket address, so the IP is null unless hops are set.
 - `maxAttempts` has no default on purpose: pick it per use or spread a preset. A burst of N writers on one row can need N rounds (three tries were not enough); `dbSerialization` allows 8.
 - Unknown throwables classify as fatal: a retry would burn quota and hide the bug. Add a `ClassifyRule` for a provider's own transient error instead of retrying everything.
-- A Retry-After longer than `maxRetryAfterMs` (default 15 minutes) gives up rather than holding a request; park the job instead.
+- A Retry-After longer than `maxRetryAfterMs` (default 15 minutes, must be finite) gives up rather than holding a request; park the job instead. A NaN or negative hint is ignored.
+- Client IPs are parsed (IPv4 dotted quad or IPv6, port and brackets stripped); anything else is null, never a raw header value.
 - Queue workers: call `settleAttempt` for every row, including topics with no handler, and store `error` (name and code), never the exception text.
 - Randomness defaults to `crypto.getRandomValues`; inject `random` and `sleep` in tests, never `Math.random`.
 

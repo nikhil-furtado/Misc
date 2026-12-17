@@ -1,5 +1,21 @@
 # Changelog: pg-sandbox
 
+## 0.1.1
+
+- [security] Exit 4 is reserved for "the sandbox could not start": a wrapped command's own 4 (pytest's usage or
+  missing-file code) and a passing command whose cluster could not be removed now exit 1 with a `with-pg:` note, so
+  `legStatus` never records them as verified-partial (`commandExit`, INV-pg-sandbox-8).
+- [security] The child environment also drops `DATABASE_URL`, `*_DATABASE_URL`, `DATABASE_URL_*`, `POSTGRES_*`,
+  `DIRECT_URL` and `*_DIRECT_URL`, and sets `DATABASE_URL` to the sandbox URL (`namesADatabase`, INV-pg-sandbox-1).
+- [security] Teardown signals the pid in `postmaster.pid` only when `/proc` shows it is this cluster's postmaster; a
+  stale pid file never makes it stop or SIGKILL another process (`proc.mjs`, INV-pg-sandbox-9).
+- [security] The 0700, run-as-user-owned sandbox directory is now an invariant with a test and a probe, and the socket
+  is created 0700 too (INV-pg-sandbox-10); a group- or other-writable `/tmp/foundry-pg` is refused.
+- [fix] `stop.mjs --stale` also removes a marked sandbox whose server is not running (ownerless or crashed), and never
+  one whose starting process is alive (`starter_pid` in the marker).
+- [fix] `with-pg -- ""` is a usage error (exit 2) instead of an uncaught exception; a synchronous spawn failure removes
+  the cluster at once.
+
 ## 0.1.0
 
 - [feat] `with-pg.mjs`: run one command against its own throwaway Postgres 16 cluster (initdb and pg_ctl as the

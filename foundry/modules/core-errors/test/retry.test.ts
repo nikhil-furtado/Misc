@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AppError, RETRY_PRESETS, backoffMs, retryPolicy, withRetry } from "../src/index";
+import { sleepMs } from "../src/retry";
 import type { Classification, RetryPolicyOptions } from "../src/index";
 
 const conflict = (): Error => Object.assign(new Error("could not serialize access"), { code: "40001" });
@@ -104,6 +105,8 @@ describe("presets", () => {
     const bad: RetryPolicyOptions[] = [
       { maxAttempts: 0, baseMs: 1, capMs: 2 }, { maxAttempts: 1.5, baseMs: 1, capMs: 2 }, { maxAttempts: 2, baseMs: 0, capMs: 2 },
       { maxAttempts: 2, baseMs: 5, capMs: 2 }, { maxAttempts: 2, baseMs: 1, capMs: Infinity }, { maxAttempts: 2, baseMs: 1, capMs: 2, factor: 0.5 },
+      { maxAttempts: 2, baseMs: 1, capMs: 2, maxRetryAfterMs: Infinity }, { maxAttempts: 2, baseMs: 1, capMs: 2, maxRetryAfterMs: -1 },
+      { maxAttempts: 2, baseMs: 1, capMs: 2, maxRetryAfterMs: Number.NaN },
     ];
     for (const b of bad) expect(() => retryPolicy(b)).toThrow(RangeError);
   });
@@ -124,6 +127,27 @@ describe("policy.next", () => {
     expect(p.next(1, NOW, { retryAfterMs: 10 })).toMatchObject({ delayMs: 100 });
     expect(p.next(1, NOW, { retryAfterMs: 60_001 })).toEqual({ kind: "dead", reason: "retry_after_too_long" });
     expect(retryPolicy({ maxAttempts: 2, baseMs: 1, capMs: 2 }).maxRetryAfterMs).toBe(900_000);
+  });
+
+  it("a non-finite or negative Retry-After hint never yields a NaN or infinite delay", () => {
+    const p = retryPolicy({ maxAttempts: 5, baseMs: 100, capMs: 1_000, jitter: "none", maxRetryAfterMs: 60_000 });
+    expect(p.next(1, NOW, { retryAfterMs: Infinity })).toEqual({ kind: "dead", reason: "retry_after_too_long" });
+    expect(p.next(1, NOW, { retryAfterMs: Number.NaN })).toEqual({ kind: "retry", delayMs: 100, retryAt: NOW + 100 });
+    expect(p.next(1, NOW, { retryAfterMs: -5_000 })).toEqual({ kind: "retry", delayMs: 100, retryAt: NOW + 100 });
+  });
+});
+
+describe("sleepMs", () => {
+  it("sleeps in setTimeout-sized chunks, so a wait of 2^31 ms or more is never cut to about 1 ms", async () => {
+    const asked: number[] = [];
+    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => { asked.push(ms ?? 0); fn(); return 0; }) as unknown as typeof setTimeout);
+    try {
+      await sleepMs(5_000_000_000);
+      await sleepMs(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(asked).toEqual([2_147_483_647, 2_147_483_647, 705_032_706]);
   });
 });
 

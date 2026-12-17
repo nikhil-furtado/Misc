@@ -31,14 +31,23 @@ node tools/pg-sandbox/start.mjs --check [--json]                              # 
 ```
 
 - The command gets `FOUNDRY_PG_URL=postgresql://postgres@/postgres?host=<dir>&port=<port>` (socket directory, port,
-  user and database all in the URL, so it survives a test sandbox that removes `PG*`), `FOUNDRY_PG_DIR`, and libpq's
-  `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` for the sandbox. Every outer `PG*` variable is removed first.
+  user and database all in the URL, so it survives a test sandbox that removes `PG*`), `DATABASE_URL` set to the same
+  URL (what apps and `core-config-env` read), `FOUNDRY_PG_DIR`, and libpq's `PGHOST`, `PGPORT`, `PGUSER`,
+  `PGDATABASE`. Every outer variable that names a database is removed first: `PG*`, `DATABASE_URL`,
+  `*_DATABASE_URL`, `DATABASE_URL_*`, `POSTGRES_*` (`POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, ...), `DIRECT_URL`,
+  `*_DIRECT_URL` (`namesADatabase(key)`). A second database variable is mapped by the caller inside the command:
+  `with-pg -- sh -c 'ORDERS_DATABASE_URL="$FOUNDRY_PG_URL" npm test'`.
 - It also gets `FOUNDRY_REQUIRE_PG=1` unless the caller set a value, so the Python `db_backend` leg fails instead of
   skipping when psycopg is missing: under `with-pg`, "every database" means both.
-- Exit codes: the command's own (128 + signal when killed); `2` usage (`FND-E001`); `4` environment (`FND-E060`, one
-  cause line and a `Fix:` line on stderr), and then the command is not run at all.
+- Exit codes: the command's own (128 + signal when killed); `2` usage (`FND-E001`); `4` ONLY when the sandbox could
+  not start (`FND-E060`, one cause line and a `Fix:` line), and then the command is not run at all. A command's own
+  `4` (pytest: usage error, missing file) and a passing command whose cluster could not be removed exit `1`, with a
+  `with-pg:` note on stderr; `127` when the command cannot be started.
 - A verifier maps the exit code with `legStatus(code)` from `lib.mjs`: `0` pass, `4` verified-partial, else fail.
-- `lib.mjs` also exports `startSandbox`, `teardown`, `childEnv`, `preflight`, `staleDirs` for tooling in Node.
+- `lib.mjs` exports for tooling in Node: `startSandbox`, `teardown`, `staleDirs`, `preflight`, `childEnv`,
+  `namesADatabase`, `legStatus`, `commandExit` (exit-code rule), `urlFor`, `assertSandboxDir` (the stop guard),
+  `sandboxRoot`, `freePort`, `checkId`, `isAlive`, `SandboxError`, `unavailable`, `usage`, `describeError`, `EXIT`
+  and the name constants (`SANDBOX_ROOT`, `DEFAULT_BINDIR`, `MARKER`, `TOOL`, `*_ENV`).
 - Each run lives in `/tmp/foundry-pg/<id>-<6 chars>/` (data, socket, `postgres.log`, `sandbox.json`).
 
 ## Gotchas
@@ -56,7 +65,11 @@ node tools/pg-sandbox/start.mjs --check [--json]                              # 
 - `start.mjs` without `--owner-pid` leaves the cluster running until `stop.mjs`; with it, a watcher removes the
   cluster when that process ends. With `eval "$(...)"`, pass `$$` (the script), not the subshell.
 - A run killed with SIGKILL is cleaned by its watcher within seconds; if the watcher died too, `stop.mjs --stale`
-  removes every sandbox whose owner is gone. `stop.mjs` touches only marked directories directly under the root.
+  removes every sandbox whose owner is gone or whose server is not running (never one a live watcher or a still
+  starting process holds). `stop.mjs` touches only marked directories directly under the root, and signals the pid in
+  `postmaster.pid` only when `/proc` shows it is that cluster's postmaster (a stale pid file is never trusted).
+- Access control is the 0700 sandbox directory (owned by `postgres` when root) and a 0700 socket: the cluster trusts
+  local connections as the superuser. Connect as the run-as user or root; another local user is refused.
 - `fsync`, `full_page_writes` and `synchronous_commit` are off: fast and disposable, never a durability test.
 - The cluster is `UTF8` with `C.UTF-8` collation; do not assert locale-specific sort orders.
 - Units that need this fixture are in `REQUIRED-BY.md` (kept equal to `BUILD-PLAN.json` by a test).
@@ -72,5 +85,5 @@ node tools/scanners/guard.mjs tools/pg-sandbox --config tools/scanners/guard.con
 ```
 
 Without the binaries the real-cluster tests skip with the reason (`FOUNDRY_REQUIRE_PG=1` fails them instead). The
-postgres-js test needs `npm install --no-save --no-package-lock --prefix tools/pg-sandbox postgres@4.3.0` and the
+postgres-js test needs the root install (`npm ci`; `postgres` 4.3.0 is a root devDependency) and the
 `db_backend` test a Python with the pinned psycopg and pytest on `PATH`; each skips with that reason otherwise.

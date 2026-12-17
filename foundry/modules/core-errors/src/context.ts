@@ -1,13 +1,8 @@
-/**
- * The request context shape and how it is built from inbound headers. Pure and edge-safe: the AsyncLocalStorage
- * that carries it lives in `./server` (Node only), so edge middleware can import this file but not that one.
- */
+// The request context shape and how it is built from inbound headers. Pure and edge-safe: the AsyncLocalStorage that
+// carries it lives in `./server` (Node only), so edge middleware can import this file but not that one.
+/** ip: per the trusted proxy hop count, null when unknown; userAgent: capped at USER_AGENT_MAX; actor: set by setActor. */
 export interface RequestContext {
-  readonly requestId: string;
-  readonly ip: string | null; // per the trusted proxy hop count; null when it cannot be known
-  readonly userAgent: string | null; // capped at USER_AGENT_MAX characters
-  actorId: string | null; // set after authentication resolves (setActor in ./server)
-  tenantId: string | null;
+  readonly requestId: string; readonly ip: string | null; readonly userAgent: string | null; actorId: string | null; tenantId: string | null;
 }
 
 export const USER_AGENT_MAX = 400;
@@ -20,16 +15,31 @@ export function acceptRequestId(inbound: string | null | undefined): string {
   return typeof inbound === "string" && REQUEST_ID_PATTERN.test(inbound) ? inbound : globalThis.crypto.randomUUID();
 }
 
-export type HeaderSource = Headers | Readonly<Record<string, string | readonly string[] | undefined>>;
-
-function header(headers: HeaderSource, name: string): string | null {
-  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
-  const v = (headers as Readonly<Record<string, string | readonly string[] | undefined>>)[name];
-  if (v === undefined) return null;
-  return typeof v === "string" ? v : v.join(", ");
+/** Middleware slot 10 (edge-safe): request headers carrying a well-formed x-request-id, for `NextResponse.next({ request: { headers } })`. */
+export function requestIdMiddleware(request: Request): Headers {
+  const headers = new Headers(request.headers);
+  headers.set(REQUEST_ID_HEADER, acceptRequestId(headers.get(REQUEST_ID_HEADER)));
+  return headers;
 }
 
-const IP_SHAPE = /^[0-9A-Fa-f:.]{2,45}$/;
+type NodeHeaders = Readonly<Record<string, string | readonly string[] | undefined>>;
+export type HeaderSource = Headers | NodeHeaders;
+function header(headers: HeaderSource, name: string): string | null {
+  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
+  const v = (headers as NodeHeaders)[name];
+  return v === undefined ? null : typeof v === "string" ? v : v.join(", ");
+}
+
+const OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+const IPV4 = new RegExp(`^(${OCTET}(?:\\.${OCTET}){3})(?::\\d{1,5})?$`);
+/** An IPv4 dotted quad or an IPv6 address (brackets and a port stripped), else null. */
+export function normalizeIp(raw: string | null | undefined): string | null {
+  const v = typeof raw === "string" && raw.length <= 64 ? raw.trim() : "";
+  const v4 = IPV4.exec(v)?.[1];
+  if (v4 !== undefined) return v4;
+  const v6 = /^\[([^\]]*)\](?::\d{1,5})?$/.exec(v)?.[1] ?? v;
+  return /^[0-9A-Fa-f:.]{2,45}$/.test(v6) && v6.includes(":") && URL.canParse(`http://[${v6}]/`) ? v6 : null;
+}
 
 /**
  * The client IP behind `trustedProxyHops` proxies you run: the entry that many places from the right of
@@ -37,12 +47,10 @@ const IP_SHAPE = /^[0-9A-Fa-f:.]{2,45}$/;
  * `remoteAddress` is the answer. A spoofed left-most entry is never chosen.
  */
 export function clientIp(forwardedFor: string | null, remoteAddress: string | null | undefined, trustedProxyHops: number): string | null {
-  const remote = typeof remoteAddress === "string" && IP_SHAPE.test(remoteAddress) ? remoteAddress : null;
   const hops = Number.isInteger(trustedProxyHops) && trustedProxyHops > 0 ? trustedProxyHops : 0;
-  if (hops === 0 || forwardedFor === null) return remote;
+  if (hops === 0 || forwardedFor === null) return normalizeIp(remoteAddress);
   const chain = forwardedFor.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-  const candidate = chain[chain.length - hops];
-  return candidate !== undefined && IP_SHAPE.test(candidate) ? candidate : null;
+  return normalizeIp(chain[chain.length - hops]);
 }
 
 /** trustedProxyHops: how many reverse proxies you run in front of the app; 0 (default) trusts no forwarding header. */

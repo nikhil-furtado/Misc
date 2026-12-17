@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rmSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { STATIC_CHECKS, verifyTargets } from "../verify.mjs";
 import { DENYLIST, PROVENANCE, goodModule, makeHome, manifest, resultOf, rules, write } from "./helpers.mjs";
@@ -60,4 +61,56 @@ for (const [check, bad] of Object.entries(BAD)) {
 
 test("every static check the engine lists has a bad fixture here (guard the guard), except the C14 adapter tested on its own", () => {
   assert.deepEqual(STATIC_CHECKS.filter((c) => !BAD[c]), ["C14"]);
+});
+
+const git = (cwd, ...args) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+};
+
+test("[INV-module-verify-36] C13 lets a git-ignored, untracked node_modules (foundry pins install) pass; an un-ignored or committed one is a finding", async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    const dir = goodModule(home, "test-fxdeps");
+    write(dir, { "node_modules/zz-pkg/index.js": "module.exports = 1;\n" });
+    const c13 = async () => rules(resultOf(await verifyTargets(home, ["test-fxdeps"], { denylist: DENYLIST, only: ["C13"] }), "test-fxdeps", "C13"));
+    assert.deepEqual(await c13(), ["copyset.dependency-dir"], "outside a git checkout nothing can be told: it stays a finding");
+    git(home, "init", "-q");
+    assert.deepEqual(await c13(), ["copyset.dependency-dir"], "not ignored: a commit would ship it");
+    write(home, { ".gitignore": "modules/*/node_modules/\n" });
+    assert.deepEqual(await c13(), [], "ignored and untracked: an install that add never copies");
+    git(home, "add", "-f", "modules/test-fxdeps/node_modules/zz-pkg/index.js");
+    assert.deepEqual(await c13(), ["copyset.dependency-dir"], "committed despite the ignore rule: a finding");
+  } finally { cleanup(); }
+});
+
+test("[INV-module-verify-38] C17 reports a generated-block marker without its partner or a misspelled one; quoted markers are prose", async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    const dir = goodModule(home, "test-fxdocs");
+    const agent = readFileSync(join(dir, "AGENT.md"), "utf8");
+    const c17 = async () => resultOf(await verifyTargets(home, ["test-fxdocs"], { denylist: DENYLIST, only: ["C17"] }), "test-fxdocs", "C17");
+    write(dir, { "AGENT.md": agent.replace("<!-- /foundry:generated:env -->", "") });
+    assert.deepEqual(rules(await c17()).sort(), ["C17.block-unclosed", "C17.env-block-missing"]);
+    write(dir, { "AGENT.md": agent.replace("<!-- foundry:generated:env -->", "<!-- foundry:generate:env -->") });
+    assert.deepEqual(rules(await c17()).sort(), ["C17.block-unopened", "C17.env-block-missing", "C17.marker-malformed"]);
+    assert.equal((await c17()).status, "fail");
+    write(dir, { "AGENT.md": `${agent}\nMarkers look like \`<!-- foundry:generated:env -->\`.\n` });
+    assert.equal((await c17()).status, "pass");
+  } finally { cleanup(); }
+});
+
+test("C23 honours an owner licence exception only for the package and licence it names", async () => {
+  const { home, cleanup } = makeHome();
+  try {
+    write(home, {
+      "pins.json": { npm: { postgres: "4.3.0", "zz-free": "1.0.0" }, pip: {}, pub: {} },
+      "docs/build/reports/foundry-schemas.pins-resolution.json": { evidence: { npm: { postgres: { licence: "Unlicense", licence_ok: false }, "zz-free": { licence: "Unlicense", licence_ok: false } }, pip: {}, pub: {} } },
+    });
+    goodModule(home, "test-fxpg", { over: { npm: { postgres: "pin" } } });
+    goodModule(home, "test-fxfree", { over: { npm: { "zz-free": "pin" } } });
+    const r = await verifyTargets(home, ["test-fxpg", "test-fxfree"], { denylist: DENYLIST, only: ["C23"] });
+    assert.equal(resultOf(r, "test-fxpg", "C23").status, "pass", JSON.stringify(resultOf(r, "test-fxpg", "C23").findings));
+    assert.deepEqual(rules(resultOf(r, "test-fxfree", "C23")), ["C23.licence"]);
+  } finally { cleanup(); }
 });

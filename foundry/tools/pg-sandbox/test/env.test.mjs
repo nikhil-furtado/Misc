@@ -1,15 +1,28 @@
 // Pure behaviour: the child environment, error lines, ids, the URL shape and how a leg is recorded. No cluster needed.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EXIT, SandboxError, checkId, childEnv, describeError, legStatus, unavailable, urlFor } from "../lib.mjs";
+import { EXIT, SandboxError, checkId, childEnv, commandExit, describeError, legStatus, namesADatabase, unavailable, urlFor } from "../lib.mjs";
 
 const SANDBOX = { dir: "/tmp/foundry-pg/unit-abc123", port: 41234, url: urlFor("/tmp/foundry-pg/unit-abc123", 41234) };
 
-test("[INV-pg-sandbox-1] the child environment drops every outer libpq variable and replaces FOUNDRY_PG_URL", () => {
+test("[INV-pg-sandbox-1] the child environment drops every outer variable that names a database and points the rest at the sandbox", () => {
   const remote = ["db", "example", "invalid"].join(".");
+  const elsewhere = `postgresql://app@${remote}/main`;
   const outer = {
     PATH: "/usr/bin",
     HOME: "/root",
+    APP_URL: "http://localhost:3000",
+    DATABASE_POOL_SIZE: "5",
+    DATABASE_URL: elsewhere,
+    database_url: elsewhere,
+    ORDERS_DATABASE_URL: elsewhere,
+    DATABASE_URL_UNPOOLED: elsewhere,
+    POSTGRES_URL: elsewhere,
+    POSTGRES_URL_NON_POOLING: elsewhere,
+    POSTGRES_PRISMA_URL: elsewhere,
+    POSTGRES_HOST: remote,
+    DIRECT_URL: elsewhere,
+    APP_DIRECT_URL: elsewhere,
     PGHOSTADDR: "192.0.2.10",
     PGSERVICE: "production",
     PGSERVICEFILE: "/etc/pg_service.conf",
@@ -29,7 +42,12 @@ test("[INV-pg-sandbox-1] the child environment drops every outer libpq variable 
   assert.equal(env.PGDATABASE, "postgres");
   assert.equal(env.FOUNDRY_PG_URL, SANDBOX.url);
   assert.equal(env.FOUNDRY_PG_DIR, SANDBOX.dir);
+  assert.equal(env.DATABASE_URL, SANDBOX.url, "DATABASE_URL, the variable apps read, names the sandbox");
+  const databaseKeys = Object.keys(env).filter((key) => /database_url|^postgres_|direct_url/i.test(key)).sort();
+  assert.deepEqual(databaseKeys, ["DATABASE_URL"]);
   assert.equal(env.PATH, "/usr/bin");
+  assert.equal(env.APP_URL, "http://localhost:3000", "unrelated variables are kept");
+  assert.equal(env.DATABASE_POOL_SIZE, "5");
   assert.ok(!JSON.stringify(env).includes(remote), "no outer host survives anywhere in the environment");
   assert.equal(outer.PGSERVICE, "production", "the outer object is not modified");
 });
@@ -55,6 +73,30 @@ test("an error prints its code and cause on one line and a Fix: line, and nothin
   assert.equal(text, "FND-E060 Postgres sandbox unavailable: the binaries are missing.\nFix: install them\n");
   assert.match(describeError(new TypeError("boom")), /^FND-E060 .*\nFix: .+\n$/);
   assert.ok(!describeError(new TypeError("secret-ish detail")).includes("secret-ish"), "an unexpected error's message is not echoed");
+});
+
+test("namesADatabase matches the database variables and nothing near them", () => {
+  for (const key of ["PGHOST", "DATABASE_URL", "Database_Url", "X_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_PASSWORD", "DIRECT_URL", "DB_DIRECT_URL"]) {
+    assert.equal(namesADatabase(key), true, key);
+  }
+  for (const key of ["PATH", "APP_URL", "DATABASE_POOL_SIZE", "MY_DATABASE", "POSTGRESQL_BIN", "INDIRECT_URLS", "pghost"]) {
+    assert.equal(namesADatabase(key), false, key);
+  }
+});
+
+test("a finished command's exit code is passed through, except the 4 that with-pg reserves", () => {
+  assert.deepEqual(commandExit({ code: 0, signalNumber: 0, cleaned: true }), { exit: 0, note: null });
+  assert.deepEqual(commandExit({ code: 3, signalNumber: 0, cleaned: true }), { exit: 3, note: null });
+  assert.deepEqual(commandExit({ code: null, signalNumber: 9, cleaned: true }), { exit: 137, note: null });
+  for (const cleaned of [true, false]) {
+    const four = commandExit({ code: EXIT.environment, signalNumber: 0, cleaned });
+    assert.equal(four.exit, EXIT.failed);
+    assert.equal(legStatus(four.exit), "fail");
+    assert.match(four.note ?? "", /reserves for FND-E060/);
+  }
+  const unclean = commandExit({ code: 0, signalNumber: 0, cleaned: false });
+  assert.equal(legStatus(unclean.exit), "fail", "a cluster that could not be removed is not verified-partial either");
+  assert.equal(commandExit({ code: 2, signalNumber: 0, cleaned: false }).exit, 2);
 });
 
 test("[INV-pg-sandbox-3] a leg whose sandbox could not start is recorded verified-partial, never a pass", () => {

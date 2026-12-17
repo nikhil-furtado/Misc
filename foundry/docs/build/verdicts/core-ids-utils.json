@@ -1,0 +1,183 @@
+{
+  "unit": "core-ids-utils",
+  "round": 1,
+  "verdict": "fail",
+  "status_confirmed": "draft",
+  "status_claimed": "draft",
+  "acceptance_checked": 15,
+  "acceptance_total": 15,
+  "acceptance_held": 15,
+  "acceptance": [
+    {
+      "item": "foundry verify core-ids-utils --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "verify --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed, so the receipt is verified-partial (exit 1 for that reason only). Strict tsc over the module (src, test, examples) exits 0 with the pinned packages; vitest 72/72 under Asia/Kolkata and UTC, shuffled (seed 31); guard --copy-set --layer foundation --kind lib: 22 files, 0 findings. Root tsc in the repository fails only because zod and ioredis are not in the root install (tooling conflict, not counted; see notes)."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test as ported or not portable (C24); candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass (47 scanned). All 13 tests of getfit qr.test.ts are in the table (4 vectors replaced by neutral texts, reason given). Every candidate verification item maps to a test. The jsQR text is now stale (minor finding)."
+    },
+    {
+      "item": "Vitest: 10k ids unique and ordered by time; deterministicId stable; prefix round-trip; clock injection",
+      "holds": true,
+      "evidence": "ids.test.ts passes; mutations step-back reset, same-ms fresh random, plain join, numbers framed as strings, time-prefixed public code all fail the cited tests."
+    },
+    {
+      "item": "Typecheck that Id<'usr'> is not assignable to Id<'inv'>",
+      "holds": true,
+      "evidence": "@ts-expect-error lines in ids.test.ts:77-80 compile under strict tsc (an unused directive would be an error)."
+    },
+    {
+      "item": "vitest: missing credentials yields configured=false and no throw",
+      "holds": true,
+      "evidence": "[INV-4] passes; mutation 'blank counts as present' fails it."
+    },
+    {
+      "item": "Contract-test harness against local and stub drivers",
+      "holds": true,
+      "evidence": "notifierContract runs against the local driver and StubAdapter; cacheDriverContract against memory and a real redis-server."
+    },
+    {
+      "item": "tsc strict; example app boots with zero env vars",
+      "holds": true,
+      "evidence": "runExample({}) boots on local drivers (ports.test.ts); I also compiled and ran the AGENT.md Wire block as a stranger would write it (with a real ioredis 6.2.0 client typed as RedisLike): tsc 0, test green."
+    },
+    {
+      "item": "Vitest: TTL expiry with fake timers, LRU eviction, single-flight, Redis down returns loader result",
+      "holds": true,
+      "evidence": "cache.test.ts passes; mutations guarded-rethrow, no timeout, JSON error propagates, unguarded set/get against a crashed redis all fail the cited INV-7 tests."
+    },
+    {
+      "item": "Integration test (ioredis-mock; here the Redis leg against the system redis-server)",
+      "holds": true,
+      "evidence": "cache-redis.test.ts ran against redis-server 7.0.15 on a unix socket with ioredis 6.2.0 (installed at the pinned version in a temp prefix outside the repo): contract, TTL sharing and a SIGKILLed-server outage all pass; no server left running."
+    },
+    {
+      "item": "Vitest: invalid payload rejected, subscriber exception isolated, ring buffer eviction, since(seq) boundaries",
+      "holds": true,
+      "evidence": "bus.test.ts passes; mutations for INV-10/11/12 (uncaught async/sync throw, reporter not isolated, transient buffered or forwarded, seq before validation, unvalidated payload) are all caught."
+    },
+    {
+      "item": "Typecheck: publish('unknown') fails; payload type inferred",
+      "holds": true,
+      "evidence": "@ts-expect-error lines in bus.test.ts:119-126 compile with zod 4.6.7 installed (without zod they become unused directives, which tsc reports)."
+    },
+    {
+      "item": "Port the 501-line reference-comparison test",
+      "holds": true,
+      "evidence": "All 13 source tests ported or changed with reasons; 8 module-for-module vectors plus 200 seeded payloads and masks 0-7 compared against pinned node qrcode 1.5.4."
+    },
+    {
+      "item": "Decode round trip with jsQR for 200 random payloads",
+      "holds": true,
+      "evidence": "With jsqr 1.4.0 now pinned and in the root node_modules, the test runs (no longer skipped): '200 random payloads decode back to their text with jsQR' passes. module.json records it as npm_dev {\"jsqr\": \"pin\"}, which matches the schema (name to \"pin\", version from pins.json)."
+    },
+    {
+      "item": "tsc strict",
+      "holds": true,
+      "evidence": "tsconfig.base strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes; exit 0 over the whole module."
+    },
+    {
+      "item": "src line count within the size budget",
+      "holds": true,
+      "evidence": "src = 1250 lines of 1500 (C19 pass); every file under 400 lines."
+    }
+  ],
+  "invariants_attacked": 13,
+  "invariants_survived_attack": 2,
+  "prior_findings": {
+    "note": "Round 1, no prior verdict. Since the build the integrator pinned jsqr 1.4.0 and removed PINS-REQUEST.json: the jsQR round trip now runs and passes (72 passed, 0 skipped, against the builder's 71 passed, 1 skipped)."
+  },
+  "commands_run": [
+    "Read /tmp/fgen/ver-ids.txt; python3 tools/unit_brief.py core-ids-utils --stdout",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (gates-runtime absent)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-ids-utils --strict",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (repo: fails only on missing zod/ioredis at the root)",
+    "npm install --ignore-scripts --save-exact zod@4.6.7 ioredis@6.2.0 qrcode@1.5.4 jsqr@1.4.0 in /tmp/fv-core-ids-utils-pins (versions from pins.json)",
+    "scratch copy /tmp/fv-core-ids-utils-1 with a merged node_modules (root + pinned temp prefix); run-heavy npx tsc -p tsconfig.mod.json --noEmit (strict, src+test+examples): exit 0",
+    "TZ=Asia/Kolkata and TZ=UTC FOUNDRY_TEST_SHUFFLE=31 run-heavy npx vitest run modules/core-ids-utils: 72/72 both; verbose run confirms the jsQR test executes",
+    "37 mutations (2 declared probes + 35 own) applied one at a time in the scratch copy, each running the cited test (vitest -t <INV id>), and the whole file for every survivor",
+    "hostile-input probes in the scratch copy: lone surrogates in cache keys, versions, deterministic ids and QR text; tenant clear; forged QrCode; margin string; 2M-character QR; since(NaN); startSeq NaN; hanging and mutating subscribers; invalidate during an in-flight load",
+    "AGENT.md Wire block compiled and run as a stranger would write it (tsc 0, test green)",
+    "foundry add core-ids-utils in a scratch dir: FND-E020 (needs a lock from foundry new; no templates exist yet), not runnable",
+    "node tools/scanners/guard.mjs modules/core-ids-utils --copy-set --layer foundation --kind lib: 0 findings; grep for repo names, hosts, console, TODO in the copy set: clean",
+    "git status --short; git show --stat e41a1fa (read-only)",
+    "rm -rf /tmp/fv-core-ids-utils-*; pgrep redis-server: none running"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "modules/core-ids-utils/src/cache.ts:164 and :171 (versionPart, fullKey)",
+      "what": "The cache is not fail-open for keys or versions containing a lone UTF-16 surrogate: encodeURIComponent throws URIError, so get('a\\uD800') and getOrLoad('a\\uD800', loader) throw instead of being a miss and serving the loader's value, and a version() returning such a string makes every getOrLoad throw. Reproduced: 'surrogate key THROWS URIError URI malformed'. A key built from request input (a JSON body can carry \\ud800) turns the cache into a dependency, against L0155 / INV-core-ids-utils-7 and the AGENT.md gotcha 'It is never a dependency of the request'.",
+      "fix": "Encode with something that cannot throw, e.g. encodeURIComponent(s.toWellFormed()) or hex/base64url of the UTF-8 bytes (or SHA-256 of the key when long), and wrap fullKey so any key-building failure counts as fail-open (miss, loader served, nothing cached). Add the lone-surrogate key and version cases to the [INV-core-ids-utils-7] test."
+    },
+    {
+      "severity": "major",
+      "where": "modules/core-ids-utils/test/cache.test.ts:113 ([INV-core-ids-utils-9], security)",
+      "what": "The tenant-isolation test is vacuous against a realistic key-construction mutation: changing cache.ts:171 to `${base}${v}:${tenant}${key}` (separator and encoding dropped) leaves the cited test and the whole suite green, yet forTenant('a').get('bme') and forTenant('ab').get('me') then read the same entry. The declared probe (forTenant builds '_') is caught; mine is not, because the test only uses one key ('me') with two same-length tenants.",
+      "fix": "Add boundary cases to the INV-9 test: tenants 'a' and 'ab' with keys 'bme' and 'me', a key containing ':' and '%3A', and assert no cross reads. Add this as a second mutation probe in module.json."
+    },
+    {
+      "severity": "major",
+      "where": "modules/core-ids-utils/src/cache.ts:214-219 (clear on a forTenant view) vs module.json INV-core-ids-utils-9 rule",
+      "what": "The security invariant says 'one tenant never reads or invalidates another tenant's entry', but forTenant('a').clear() deletes the prefix `name:` and wipes every tenant's entries (reproduced: tenant b's entry is gone after tenant a's clear). AGENT.md line 45 says clear drops every tenant, so the declared rule is false as written, and a tenant-scoped handle passed to tenant code can flush all tenants (noisy-neighbour amplification). The key layout name:version:tenant:key makes a per-tenant prefix delete impossible.",
+      "fix": "Reorder keys to name:tenant:version:key so a tenant view's clear() deletes only `name:t.<id>:`, and keep an all-tenant clearAll() on the root cache only; or, if all-tenant clear is intended, remove clear() from the tenant view and correct the INV-9 rule text. Add a test that tenant a's clear leaves tenant b's entry."
+    },
+    {
+      "severity": "major",
+      "where": "modules/core-ids-utils/test/qr.test.ts:124 ([INV-core-ids-utils-13], security) and src/qr.ts:321",
+      "what": "The SVG-escape invariant test is vacuous against removing `!Number.isInteger(margin) ||` from qr.ts:321: the cited test and the whole qr.test.ts stay green (they only try margin -1), yet with that guard gone qrToSvg(code, { size: 100, margin: '1\" onload=\"alert(1)' }) emits `<path d=\"M01\" onload=\"alert(1) ...`, an attribute breakout (reproduced in a scratch copy). The cited test also does not cover title escaping (dropping xmlText survives it; only the separate viewBox test catches it) or the 8192 / 64 upper bounds (dropping `px > 8192` survives the whole suite).",
+      "fix": "In the INV-13 test add a non-number margin and size (e.g. a string with a quote, 1.5, 65, 8193), a title with '<' and '&', and assert RangeError or escaped output; add the margin-integer removal as a second probe."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/qr.ts:323-328",
+      "what": "qrToSvg validates every option but interpolates code.size (and the module rows' derived numbers) raw; the doc comment says 'nothing is interpolated raw'. A QrCode that did not come from encodeQr (deserialised, cached as JSON, built by hand; QrCode is an exported plain record) with size '1\" onload=\"alert(1)' and an explicit options.size renders viewBox=\"0 0 1\" onload=\"alert(1)8 ...\" (reproduced).",
+      "fix": "Check code.size is an integer 21-177 equal to 17 + 4 x version and modules is a size x size boolean grid before rendering; throw RangeError otherwise."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/ids.ts:112-114, 123, 135",
+      "what": "deterministicId and deterministicUuid hash strings with Node's utf8 encoding, which replaces every lone surrogate with U+FFFD, so deterministicId('k','\\uD800') === deterministicId('k','\\uFFFD') (and any two lone surrogates collide): idempotency keys from untrusted text can collide. Non-finite numbers (NaN, Infinity) are accepted as parts.",
+      "fix": "Refuse parts that are not well-formed (`!p.isWellFormed()` -> RangeError) and numbers that are not finite (or require safe integers); add both to the INV-1 test."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/bus.ts:67 and :115-116",
+      "what": "startSeq is not validated: startSeq NaN is accepted and every later event gets seq NaN (++NaN), breaking since() and gap detection. since(NaN) (e.g. a malformed Last-Event-ID parsed with Number) answers { events: [], gap: false }, telling the reader it is up to date.",
+      "fix": "Require startSeq to be a safe integer >= 0; for since(), throw RangeError on a non-integer, or answer gap: true so the client resyncs."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/bus.ts:95-104",
+      "what": "publish awaits every subscriber and adapter with no deadline, so one subscriber that never settles stalls the publisher indefinitely (reproduced: still pending after 500 ms); the harness source delivered synchronously and never waited. All subscribers and the ring share one mutable event object: a subscriber that mutates e.payload changes what later since() readers replay (reproduced: ring shows n: 999).",
+      "fix": "Document both in AGENT.md gotchas or add an optional per-target timeout reported to onError, and deep-freeze (or structuredClone per delivery) the event before delivery."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/cache.ts:202-207 and :209-213",
+      "what": "invalidate() during an in-flight load does not stop that load from writing: the stale value is cached after the invalidation (reproduced: 'old value' cached). Versioned keys avoid it for append-only data, but invalidate-based callers get a time-of-check race.",
+      "fix": "Keep a per-key generation counter bumped by invalidate/clear and skip the set when it changed during the load, or document that invalidate does not cancel in-flight loads."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/src/qr.ts:248-256, src/qr-codewords.ts:85-103",
+      "what": "encodeQr builds the whole bit segment (one array element per bit) before checking capacity: a 2,000,000-character input takes about 0.5 s of CPU and large arrays before QrCapacityError, which matters on a single-threaded server fed user text. Text with a lone surrogate is silently encoded as U+FFFD, so the symbol decodes to a different string.",
+      "fix": "Refuse text longer than 7089 characters (or over 2953 UTF-8 bytes in byte mode) before building the segment, and refuse non-well-formed text with RangeError."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/test/qr-reference.test.ts:97, PROVENANCE.md (Ported tests last row and the jsQR deviation), module.json files.exclude",
+      "what": "Now that jsqr is pinned the jsQR text is stale: the skip label still says 'jsqr is not in pins.json yet; see PINS-REQUEST.json', PROVENANCE says the round trip is skipped and PINS-REQUEST.json was filed, and files.exclude still lists PINS-REQUEST.json, which no longer exists.",
+      "fix": "Update the skip label to name 'foundry pins install', say in PROVENANCE that the round trip runs against jsqr 1.4.0, and drop PINS-REQUEST.json from files.exclude."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-ids-utils/AGENT.md:15 and :29 (Redis)",
+      "what": "Only the source comment (cache.ts:56) tells the app to build its Redis client with enableOfflineQueue: false (and no retries per request); AGENT.md just says 'pass your own client' and 'an ioredis client fits'. With ioredis defaults an outage makes every cache call wait driverTimeoutMs and piles commands into the offline queue.",
+      "fix": "Add a gotcha: create the client with { enableOfflineQueue: false, maxRetriesPerRequest: 0 } (or similar) so an outage errors fast and fails open."
+    }
+  ],
+  "notes": "Verdict fail on four majors: a fail-open hole in the cache (lone-surrogate keys and versions throw URIError), two security invariant tests that are vacuous against realistic mutations (INV-9 key construction, INV-13 margin integer check, the latter shown to allow an attribute breakout), and the INV-9 rule contradicted by a tenant view's clear() that wipes every tenant. status_confirmed draft, as claimed: verify gives verified-partial only because the runtime checks are not installed. Everything else is strong: all 15 acceptance items hold, the gates are green, both declared probes break their cited tests, and 28 of 35 own mutations fail their cited test. Of the 7 that do not: removing title escaping and dropping the prefix from the deterministicId hash are caught elsewhere in the suite (minor: they belong in the cited test); sequential delivery in publish and prototype lookup in publish are equivalent mutants; the tenant-key separator (INV-9), the margin integer check (INV-13) and the 8192 size bound survive the whole suite. The jsQR round trip now runs and passes (72 passed, 0 skipped); module.json records jsqr as npm_dev \"pin\", which is correct. The Redis leg ran against real redis-server 7.0.15 on a unix socket with the pinned ioredis 6.2.0, including the killed-server outage, and left no server running. Tooling, not counted against the unit: in the repository itself, root tsc and vitest fail for this module because zod, ioredis and qrcode are not in the root package.json or node_modules (pins install puts them in modules/<id>/node_modules, which C13 refuses). I tested against those exact pinned versions installed in a temporary prefix outside the repository. 'foundry add' could not be run against a scratch app because no template exists yet to make a lock. Scratch copies /tmp/fv-core-ids-utils-* deleted; only this verdict and the gitignored .verify receipt were written in the repository."
+}

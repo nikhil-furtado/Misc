@@ -14,7 +14,7 @@ const packageOf = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).
 
 /** Is an SPDX expression allowed by the allowlist (OR: any side; AND: every side; BSD-* matches BSD)? */
 export function licenceAllowed(expr, allow, exceptions = [], name = "") {
-  if (exceptions.some((e) => e.package === name)) return true;
+  if (exceptions.some((e) => e.package === name && (e.licence === undefined || e.licence === expr))) return true;
   if (typeof expr !== "string" || expr.trim() === "") return false;
   const ok = (id) => allow.includes(id) || (id.startsWith("BSD-") && allow.includes("BSD"));
   const atoms = (s) => s.replace(/[()]/g, " ").trim();
@@ -24,10 +24,15 @@ export function licenceAllowed(expr, allow, exceptions = [], name = "") {
 function licenceFinding(ctx, eco, name, file, line) {
   const ev = ctx.pinsEvidence?.[eco]?.[name];
   if (ev?.deprecated) return finding("C23.deprecated", file, line, `${name} is pinned to a deprecated release`);
+  const pkg = eco === "npm" ? readJsonIf(join(ctx.home, "node_modules", name, "package.json"), ctx.home) : null;
+  const installed = typeof pkg?.license === "string" ? pkg.license : null;
+  // An owner exception (arch-rules.json licenceExceptions) names the package and the licence it was accepted under; it
+  // holds only while the recorded licence (evidence first, else the installed package) is still that one.
+  const recorded = typeof ev?.licence === "string" ? ev.licence : installed;
+  if (recorded && licenceAllowed(recorded, [], ctx.rules.licenceExceptions, name)) return null;
   if (ev && ev.licence_ok === false) return finding("C23.licence", file, line, `${name} has a licence outside the allowlist`);
   if (ev?.licence_ok) return null;
-  const pkg = eco === "npm" ? readJsonIf(join(ctx.home, "node_modules", name, "package.json"), ctx.home) : null;
-  const lic = typeof pkg?.license === "string" ? pkg.license : null;
+  const lic = installed;
   if (lic && licenceAllowed(lic, ctx.rules.licenceAllowlist, ctx.rules.licenceExceptions, name)) return null;
   if (lic) return finding("C23.licence", file, line, `${name} has a licence outside the allowlist`);
   return finding("C23.licence-unknown", file, line, `the licence of ${name} is not recorded in the pins evidence`, "warning");

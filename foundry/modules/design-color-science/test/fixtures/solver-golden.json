@@ -1,0 +1,477 @@
+[
+  {
+    "seed": {
+      "brand": "#E8441A"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FFF8F7",
+        "surface-1": "#F2EBEA",
+        "surface-2": "#E6DEDC",
+        "surface-inverse": "#22110D",
+        "on-inverse": "#FFF8F7",
+        "ink-1": "#1E1310",
+        "ink-2": "#6C6160",
+        "line-1": "#CDC4C3",
+        "line-3": "#7A706D",
+        "ring": "#1E1310",
+        "signal": "#E8441A",
+        "on-signal": "#1E1310",
+        "signal-ink": "#BC2C00",
+        "secondary": "#E8441A",
+        "secondary-ink": "#BC2C00"
+      },
+      "dark": {
+        "canvas": "#180F0D",
+        "surface-1": "#211816",
+        "surface-2": "#2A211E",
+        "surface-inverse": "#080302",
+        "on-inverse": "#F6ECE9",
+        "ink-1": "#F6ECE9",
+        "ink-2": "#958A87",
+        "line-1": "#3E3431",
+        "line-3": "#897F7C",
+        "ring": "#F6ECE9",
+        "signal": "#E8441A",
+        "on-signal": "#180F0D",
+        "signal-ink": "#F45028",
+        "secondary": "#E8441A",
+        "secondary-ink": "#F45028"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#F2A007"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FEF9F4",
+        "surface-1": "#F1ECE7",
+        "surface-2": "#E4DFD9",
+        "surface-inverse": "#1E1406",
+        "on-inverse": "#FEF9F4",
+        "ink-1": "#1C150C",
+        "ink-2": "#69625B",
+        "line-1": "#CBC6BF",
+        "line-3": "#787169",
+        "ring": "#1C150C",
+        "signal": "#F2A007",
+        "on-signal": "#1C150C",
+        "signal-ink": "#8A5900",
+        "secondary": "#F2A007",
+        "secondary-ink": "#8A5900"
+      },
+      "dark": {
+        "canvas": "#16110A",
+        "surface-1": "#1F1A12",
+        "surface-2": "#28231B",
+        "surface-inverse": "#070401",
+        "on-inverse": "#F4EDE6",
+        "ink-1": "#F4EDE6",
+        "ink-2": "#928C84",
+        "line-1": "#3B362E",
+        "line-3": "#878079",
+        "ring": "#F4EDE6",
+        "signal": "#F2A007",
+        "on-signal": "#16110A",
+        "signal-ink": "#F2A007",
+        "secondary": "#F2A007",
+        "secondary-ink": "#F2A007"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#777777"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FAFAFA",
+        "surface-1": "#EDEDED",
+        "surface-2": "#E0E0E0",
+        "surface-inverse": "#161616",
+        "on-inverse": "#FAFAFA",
+        "ink-1": "#161616",
+        "ink-2": "#636363",
+        "line-1": "#C7C7C7",
+        "line-3": "#727272",
+        "ring": "#161616",
+        "signal": "#777777",
+        "on-signal": "#060606",
+        "signal-ink": "#636363",
+        "secondary": "#777777",
+        "secondary-ink": "#636363"
+      },
+      "dark": {
+        "canvas": "#121212",
+        "surface-1": "#1B1B1B",
+        "surface-2": "#242424",
+        "surface-inverse": "#040404",
+        "on-inverse": "#EEEEEE",
+        "ink-1": "#EEEEEE",
+        "ink-2": "#8D8D8D",
+        "line-1": "#373737",
+        "line-3": "#818181",
+        "ring": "#EEEEEE",
+        "signal": "#777777",
+        "on-signal": "#060606",
+        "signal-ink": "#8B8B8B",
+        "secondary": "#777777",
+        "secondary-ink": "#8B8B8B"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#1B2A55"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#F8FAFF",
+        "surface-1": "#EBEDF2",
+        "surface-2": "#DEE0E6",
+        "surface-inverse": "#101624",
+        "on-inverse": "#F8FAFF",
+        "ink-1": "#12161F",
+        "ink-2": "#60636C",
+        "line-1": "#C4C7CD",
+        "line-3": "#6F737B",
+        "ring": "#12161F",
+        "signal": "#1B2A55",
+        "on-signal": "#F8FAFF",
+        "signal-ink": "#1B2A55",
+        "secondary": "#1B2A55",
+        "secondary-ink": "#1B2A55"
+      },
+      "dark": {
+        "canvas": "#0F1118",
+        "surface-1": "#181A21",
+        "surface-2": "#20232A",
+        "surface-inverse": "#030408",
+        "on-inverse": "#EBEEF7",
+        "ink-1": "#EBEEF7",
+        "ink-2": "#898C95",
+        "line-1": "#33363E",
+        "line-3": "#7E8189",
+        "ring": "#EBEEF7",
+        "signal": "#1B2A55",
+        "on-signal": "#EBEEF7",
+        "signal-ink": "#7489BB",
+        "secondary": "#1B2A55",
+        "secondary-ink": "#7489BB"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#FFFF00"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FAFBF5",
+        "surface-1": "#EDEEE8",
+        "surface-2": "#E0E1DA",
+        "surface-inverse": "#171707",
+        "on-inverse": "#FAFBF5",
+        "ink-1": "#16170C",
+        "ink-2": "#64645B",
+        "line-1": "#C6C8C0",
+        "line-3": "#72746A",
+        "ring": "#16170C",
+        "signal": "#FFFF00",
+        "on-signal": "#16170C",
+        "signal-ink": "#686700",
+        "secondary": "#FFFF00",
+        "secondary-ink": "#686700"
+      },
+      "dark": {
+        "canvas": "#12120A",
+        "surface-1": "#1B1B12",
+        "surface-2": "#24241B",
+        "surface-inverse": "#040401",
+        "on-inverse": "#EFEFE6",
+        "ink-1": "#EFEFE6",
+        "ink-2": "#8D8D84",
+        "line-1": "#37372E",
+        "line-3": "#828279",
+        "ring": "#EFEFE6",
+        "signal": "#FFFF00",
+        "on-signal": "#12120A",
+        "signal-ink": "#FFFF00",
+        "secondary": "#FFFF00",
+        "secondary-ink": "#FFFF00"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#FAFAFA"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FAFAFA",
+        "surface-1": "#EDEDED",
+        "surface-2": "#E0E0E0",
+        "surface-inverse": "#161616",
+        "on-inverse": "#FAFAFA",
+        "ink-1": "#161616",
+        "ink-2": "#636363",
+        "line-1": "#C7C7C7",
+        "line-3": "#727272",
+        "ring": "#161616",
+        "signal": "#FAFAFA",
+        "on-signal": "#161616",
+        "signal-ink": "#646363",
+        "secondary": "#FAFAFA",
+        "secondary-ink": "#646363"
+      },
+      "dark": {
+        "canvas": "#121212",
+        "surface-1": "#1B1B1B",
+        "surface-2": "#242424",
+        "surface-inverse": "#040404",
+        "on-inverse": "#EEEEEE",
+        "ink-1": "#EEEEEE",
+        "ink-2": "#8D8D8D",
+        "line-1": "#373737",
+        "line-3": "#818181",
+        "ring": "#EEEEEE",
+        "signal": "#FAFAFA",
+        "on-signal": "#121212",
+        "signal-ink": "#FAFAFA",
+        "secondary": "#FAFAFA",
+        "secondary-ink": "#FAFAFA"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#050505"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FAFAFA",
+        "surface-1": "#EDEDED",
+        "surface-2": "#E0E0E0",
+        "surface-inverse": "#161616",
+        "on-inverse": "#FAFAFA",
+        "ink-1": "#161616",
+        "ink-2": "#636363",
+        "line-1": "#C7C7C7",
+        "line-3": "#727272",
+        "ring": "#161616",
+        "signal": "#050505",
+        "on-signal": "#FAFAFA",
+        "signal-ink": "#050505",
+        "secondary": "#050505",
+        "secondary-ink": "#050505"
+      },
+      "dark": {
+        "canvas": "#121212",
+        "surface-1": "#1B1B1B",
+        "surface-2": "#242424",
+        "surface-inverse": "#040404",
+        "on-inverse": "#EEEEEE",
+        "ink-1": "#EEEEEE",
+        "ink-2": "#8D8D8D",
+        "line-1": "#373737",
+        "line-3": "#818181",
+        "ring": "#EEEEEE",
+        "signal": "#050505",
+        "on-signal": "#EEEEEE",
+        "signal-ink": "#8B8B8B",
+        "secondary": "#050505",
+        "secondary-ink": "#8B8B8B"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#00A86B"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#F6FCF8",
+        "surface-1": "#E9EFEB",
+        "surface-2": "#DBE2DE",
+        "surface-inverse": "#091A11",
+        "on-inverse": "#F6FCF8",
+        "ink-1": "#0E1913",
+        "ink-2": "#5D6661",
+        "line-1": "#C1C9C4",
+        "line-3": "#6C7570",
+        "ring": "#0E1913",
+        "signal": "#00A86B",
+        "on-signal": "#0E1913",
+        "signal-ink": "#007347",
+        "secondary": "#00A86B",
+        "secondary-ink": "#007347"
+      },
+      "dark": {
+        "canvas": "#0C140F",
+        "surface-1": "#151D18",
+        "surface-2": "#1E2621",
+        "surface-inverse": "#020503",
+        "on-inverse": "#E8F1EB",
+        "ink-1": "#E8F1EB",
+        "ink-2": "#868F89",
+        "line-1": "#303933",
+        "line-3": "#7B847E",
+        "ring": "#E8F1EB",
+        "signal": "#00A86B",
+        "on-signal": "#0C140F",
+        "signal-ink": "#00A86B",
+        "secondary": "#00A86B",
+        "secondary-ink": "#00A86B"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#2F6FDE",
+      "mode": "dark"
+    },
+    "ok": true,
+    "roles": {
+      "dark": {
+        "canvas": "#0E1218",
+        "surface-1": "#171B21",
+        "surface-2": "#1F242A",
+        "surface-inverse": "#020408",
+        "on-inverse": "#EAEFF7",
+        "ink-1": "#EAEFF7",
+        "ink-2": "#888D95",
+        "line-1": "#32373E",
+        "line-3": "#7D8289",
+        "ring": "#EAEFF7",
+        "signal": "#2F6FDE",
+        "on-signal": "#F6FAFF",
+        "signal-ink": "#4587F8",
+        "secondary": "#2F6FDE",
+        "secondary-ink": "#4587F8"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#D62728",
+      "secondary": "#1F77B4"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FFF8F7",
+        "surface-1": "#F2EBEA",
+        "surface-2": "#E6DEDD",
+        "surface-inverse": "#22110F",
+        "on-inverse": "#FFF8F7",
+        "ink-1": "#1E1311",
+        "ink-2": "#6C6160",
+        "line-1": "#CDC4C3",
+        "line-3": "#7A706E",
+        "ring": "#1E1311",
+        "signal": "#D62728",
+        "on-signal": "#FFF8F7",
+        "signal-ink": "#C70E1A",
+        "secondary": "#1F77B4",
+        "secondary-ink": "#0368A4"
+      },
+      "dark": {
+        "canvas": "#180F0E",
+        "surface-1": "#211817",
+        "surface-2": "#2A211F",
+        "surface-inverse": "#080303",
+        "on-inverse": "#F6ECEA",
+        "ink-1": "#F6ECEA",
+        "ink-2": "#958A88",
+        "line-1": "#3E3432",
+        "line-3": "#897F7D",
+        "ring": "#F6ECEA",
+        "signal": "#D62728",
+        "on-signal": "#FBF1EE",
+        "signal-ink": "#F74B44",
+        "secondary": "#1F77B4",
+        "secondary-ink": "#3C8FCE"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#1B2A9E",
+      "paper": "#888888",
+      "mode": "light"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#A9A9A9",
+        "surface-1": "#A0A1A1",
+        "surface-2": "#98999A",
+        "surface-inverse": "#101524",
+        "on-inverse": "#A9A9A9",
+        "ink-1": "#060811",
+        "ink-2": "#303138",
+        "line-1": "#848587",
+        "line-3": "#474950",
+        "ring": "#060811",
+        "signal": "#1B2A9E",
+        "on-signal": "#A9A9A9",
+        "signal-ink": "#151D93",
+        "secondary": "#1B2A9E",
+        "secondary-ink": "#151D93"
+      }
+    }
+  },
+  {
+    "seed": {
+      "brand": "#E8441A",
+      "paper": "#101214"
+    },
+    "ok": true,
+    "roles": {
+      "light": {
+        "canvas": "#FFF8F7",
+        "surface-1": "#F2EBEA",
+        "surface-2": "#E6DEDC",
+        "surface-inverse": "#22110D",
+        "on-inverse": "#FFF8F7",
+        "ink-1": "#1E1310",
+        "ink-2": "#6C6160",
+        "line-1": "#CDC4C3",
+        "line-3": "#7A706D",
+        "ring": "#1E1310",
+        "signal": "#E8441A",
+        "on-signal": "#1E1310",
+        "signal-ink": "#BC2C00",
+        "secondary": "#E8441A",
+        "secondary-ink": "#BC2C00"
+      },
+      "dark": {
+        "canvas": "#101214",
+        "surface-1": "#191B1C",
+        "surface-2": "#222425",
+        "surface-inverse": "#030406",
+        "on-inverse": "#F6ECE9",
+        "ink-1": "#F6ECE9",
+        "ink-2": "#908C8B",
+        "line-1": "#363638",
+        "line-3": "#848080",
+        "ring": "#F6ECE9",
+        "signal": "#E8441A",
+        "on-signal": "#101214",
+        "signal-ink": "#F55029",
+        "secondary": "#E8441A",
+        "secondary-ink": "#F55029"
+      }
+    }
+  }
+]

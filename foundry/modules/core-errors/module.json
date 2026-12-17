@@ -20,7 +20,7 @@
     "./next": "src/next.ts"
   },
   "middleware": [
-    { "slot": 10, "file": "src/server.ts", "export": "requestContextMiddleware" }
+    { "slot": 10, "file": "src/context.ts", "export": "requestIdMiddleware" }
   ],
   "size_budget": {
     "src_lines": 600
@@ -51,8 +51,9 @@
       "test": "test/settle.test.ts::[INV-core-errors-6] a topic with no handler is a failed attempt that backs off and dies after maxAttempts, never an eternal pending row",
       "probe": { "file": "src/retry.ts", "find": "if (!handler) throw new MissingHandlerError(entry.topic);", "replace": "if (!handler) return { status: \"done\", attempts };" } },
     { "id": "INV-core-errors-7", "class": "defect", "severity": "correctness",
-      "rule": "The main entry and its import closure load no node: module, so edge middleware may import it; AsyncLocalStorage lives only in the ./server glue entry.",
-      "test": "test/context.test.ts::[INV-core-errors-7] the main entry and everything it imports load no node: module, so edge code may import it; ALS lives only in ./server" },
+      "rule": "The main entry, the middleware slot files and their import closures load no Node builtin (node: or unprefixed, in any import form), so edge middleware may import them; AsyncLocalStorage lives only in the ./server glue entry.",
+      "test": "test/context.test.ts::[INV-core-errors-7] the main entry and everything it imports load no node: module, so edge code may import it; ALS lives only in ./server",
+      "probe": { "file": "src/context.ts", "find": "export const USER_AGENT_MAX = 400;", "replace": "import \"crypto\"; export const USER_AGENT_MAX = 400;" } },
     { "id": "INV-core-errors-8", "class": "defect", "severity": "correctness",
       "rule": "Nested async functions and Promise.all branches of one request see the same context, and concurrent requests never see each other's.",
       "test": "test/context.test.ts::[INV-core-errors-8] nested async functions and Promise.all branches see the same context; concurrent requests never leak" },

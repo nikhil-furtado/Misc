@@ -11,7 +11,7 @@ the developer provides, and none starts a cluster. The tool itself is new code w
 |---|---|---|
 | edubuddy `vitest.config.mts` (20 lines) | vitest-pglite-kit | Tests get their own database location by configuration, never the development one; one exclusive owner per data directory. Here: every run gets its own `mkdtemp` directory and port, and the URL is set by the wrapper, overriding whatever the outer shell holds. |
 | evntx `packages/db/test/rls.test.ts` (414 lines), `packages/db/test` (4 files) | test-rls-golden-acceptance | What a real-Postgres leg must be able to prove: forced row-level security for a non-superuser, non-bypass role, zero rows of the other tenant, refused cross-tenant inserts, all through the postgres-js driver inside `sql.begin`. `test/fixtures/pg-capabilities.mjs` checks the sandbox supports exactly that. |
-| stridez `tests/helpers/db.ts` (160 lines), `vitest.config.ts` (42 lines) | vitest-pglite-kit | The refusal to touch a database that is not a test one (born from a truncated development database): here the wrapper removes every outer `PG*` variable and replaces `FOUNDRY_PG_URL` (INV-pg-sandbox-1), and `stop.mjs` removes only marked sandbox directories (INV-pg-sandbox-2). |
+| stridez `tests/helpers/db.ts` (160 lines), `vitest.config.ts` (42 lines) | vitest-pglite-kit | The refusal to touch a database that is not a test one (born from a truncated development database): here the wrapper removes every outer variable that names a database (`PG*`, `DATABASE_URL`, `*_DATABASE_URL`, `POSTGRES_*`, `DIRECT_URL`; the same rule as the toolchain's Python test sandbox) and points `DATABASE_URL` and `FOUNDRY_PG_URL` at the sandbox (INV-pg-sandbox-1), and `stop.mjs` removes only marked sandbox directories (INV-pg-sandbox-2). |
 | vep `packages/db/src/testing.ts` (35 lines) | vitest-pglite-kit | The same committed migrations on the test database as in production: the reason the end-to-end and `db-migrate` legs run on this real cluster and not only on PGlite. |
 
 The note behind the postgres-js test (a first managed-Postgres deploy failed with `UNSAFE_TRANSACTION`, a driver path
@@ -72,3 +72,11 @@ and helpers with no tests.
    clusters are disposable and several run at once on four shared cores.
 8. Not TypeScript: the deliverables are `.mjs`. `tsconfig.json` type-checks them with the root's strict options
    (`checkJs`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
+9. Fix round 1 (verdict `docs/build/verdicts/pg-sandbox.json`): `with-pg` sets `DATABASE_URL` to the sandbox URL (the
+   finding allowed setting it or documenting a caller mapping; setting it makes an app or e2e boot under `with-pg`
+   reach the throwaway cluster and nothing else). Other `*_DATABASE_URL` names are removed, and the caller maps them
+   inside the command. The socket is created with `unix_socket_permissions=0700` as a second guard beside the 0700
+   directory. A command's own exit 4 becomes 1 rather than a separate code, because 1 is the catalogue's "failed".
+10. Teardown identifies the postmaster by `/proc/<pid>/exe` (the `postgres` binary) and `/proc/<pid>/cwd` (the data
+   directory). Where `/proc` cannot be read the pid is never signalled and the directory is removed; on Linux (the only
+   platform this tool targets) `/proc` is always there.
