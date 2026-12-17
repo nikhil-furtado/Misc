@@ -1,6 +1,7 @@
 // Read-through cache: a CacheDriver port (memory LRU with TTL, or any Redis client), keys namespaced by cache name,
 // tenant and data version, single-flight loads, and fail-open everywhere: a broken or slow cache tier, or a key that
 // cannot be built, is a miss, never an outage.
+import { createHash } from "node:crypto";
 import { systemClock, type Clock } from "./ports";
 
 /** The cache port. Values are JSON-serialisable. A driver may throw; the cache treats that as a miss. */
@@ -132,19 +133,34 @@ export interface RootCache<V> extends Cache<V> {
 }
 
 const PART = /^[A-Za-z0-9._-]{1,64}$/;
+/** Longest encoded key or version segment stored as is; a longer one is stored as its hash. */
+const MAX_PART = 256;
 
 /**
- * A key segment that cannot throw and stays injective: encodeURIComponent (never emits ":" or "%u"), or, for text
- * with a lone surrogate (where encodeURIComponent throws), "%u" and every UTF-16 code unit as four hex digits.
+ * A key segment that cannot throw, stays injective and is at most MAX_PART characters: encodeURIComponent (whose "%"
+ * is always followed by two upper-case hex digits, so it never emits ":", "%u" or "%h"), or, for text with a lone
+ * surrogate (where encodeURIComponent throws), "%u" and every UTF-16 code unit as four hex digits; text that is or
+ * would encode longer than MAX_PART becomes "%h" and the SHA-256 of its UTF-16 code units (lone surrogates kept).
  */
 function keyPart(text: string): string {
+  const hashed = (): string => `%h${createHash("sha256").update(Buffer.from(text, "utf16le")).digest("hex")}`;
+  if (text.length > MAX_PART) return hashed();
+  let out: string;
   try {
-    return encodeURIComponent(text);
+    out = encodeURIComponent(text);
   } catch {
-    let out = "%u";
+    out = "%u";
     for (let i = 0; i < text.length; i++) out += text.charCodeAt(i).toString(16).padStart(4, "0");
-    return out;
   }
+  return out.length > MAX_PART ? hashed() : out;
+}
+
+/** A running load; `stale` once an invalidate of its key or a clear of its namespace came after it started. */
+interface Flight<V> {
+  promise: Promise<V>;
+  id: string;
+  ns: string;
+  stale: boolean;
 }
 
 /** defineCache({ name, ttlMs, version: () => countRows() }) -> { get, getOrLoad, invalidate, clear, forTenant, clearAll }. */
@@ -155,7 +171,6 @@ export function defineCache<V>(options: CacheOptions): RootCache<V> {
   const driver = options.driver ?? memoryCacheDriver({ max: options.max ?? 1000, clock });
   const timeoutMs = options.driverTimeoutMs ?? 250;
   const counts: Record<CacheEventKind, number> = { hit: 0, miss: 0, load: 0, "fail-open": 0 };
-  const flight = singleFlight<V>();
   const note = (kind: CacheEventKind, stage: Parameters<NonNullable<CacheOptions["onEvent"]>>[1]): void => {
     counts[kind] += 1;
     try {
@@ -195,24 +210,38 @@ export function defineCache<V>(options: CacheOptions): RootCache<V> {
       return NO_KEY;
     }
   };
-  // Bumped by every invalidate and clear: a load that started before one is served but not cached, and a call
-  // after one never joins a load that started before it.
-  let epoch = 0;
+  // Single flight per stored key. An invalidate retires the running loads of its key (any version) and a clear those
+  // of its own namespace (clearAll: every namespace): a retired load is served but not cached, and a later call never
+  // joins it. Nothing else is retired, so one tenant's writes never stop another tenant's loads from collapsing or
+  // caching. Only running loads are held, so the map stays as small as the work in flight.
+  const flights = new Map<string, Flight<V>>();
+  const retire = (match: (f: Flight<V>) => boolean): void => {
+    for (const [k, f] of flights) {
+      if (!match(f)) continue;
+      f.stale = true;
+      flights.delete(k);
+    }
+  };
 
   const root = `${options.name}:`;
   // Layout name:tenant:version:key. The tenant ("_" or "t.<id>") and the encoded version hold no ":", so the key
   // is unambiguous and a tenant's entries share the prefix name:t.<id>: that its clear() removes.
   const build = (tenant: string): Cache<V> => {
     const base = `${root}${tenant}:`;
-    const fullKey = async (key: string): Promise<string | typeof NO_KEY> => {
-      const v = await versionPart();
-      if (v === NO_KEY) return NO_KEY;
+    /** The key's identity in this namespace, any version: what invalidate retires. */
+    const keyId = (key: string): string | typeof NO_KEY => {
       try {
-        return `${base}${v}:${keyPart(String(key))}`;
+        return `${base}${keyPart(String(key))}`;
       } catch {
         note("fail-open", "key");
         return NO_KEY;
       }
+    };
+    const fullKey = async (key: string): Promise<string | typeof NO_KEY> => {
+      const v = await versionPart();
+      if (v === NO_KEY) return NO_KEY;
+      const id = keyId(key);
+      return id === NO_KEY ? NO_KEY : `${base}${v}:${id.slice(base.length)}`;
     };
     const read = async (k: string): Promise<V | undefined> => {
       const raw = await guarded<string | undefined>("get", undefined, () => driver.get(k));
@@ -243,24 +272,36 @@ export function defineCache<V>(options: CacheOptions): RootCache<V> {
           return hit;
         }
         note("miss", "get");
-        const started = epoch;
-        return flight(`${started}#${k}`, async () => {
-          note("load", "load");
-          const value = await loader();
-          if (value !== undefined && epoch === started) {
-            await guarded("set", undefined, () => driver.set(k, JSON.stringify({ v: value }), options.ttlMs));
-          }
-          return value;
-        });
+        const running = flights.get(k);
+        if (running) return running.promise;
+        // k is base + version + ":" + encoded key, and the version holds no ":", so the identity is base + the rest.
+        const id = base + k.slice(k.indexOf(":", base.length) + 1);
+        const f: Flight<V> = { promise: Promise.resolve(undefined as V), id, ns: base, stale: false };
+        f.promise = Promise.resolve()
+          .then(async () => {
+            note("load", "load");
+            const value = await loader();
+            if (value !== undefined && !f.stale) {
+              await guarded("set", undefined, () => driver.set(k, JSON.stringify({ v: value }), options.ttlMs));
+            }
+            return value;
+          })
+          .finally(() => {
+            if (flights.get(k) === f) flights.delete(k);
+          });
+        flights.set(k, f);
+        return f.promise;
       },
       async invalidate(key) {
-        // The current version's entry; entries under older versions are unreachable and age out by TTL.
-        epoch++;
+        // Running loads of the key are retired first; then the current version's entry is dropped (entries under
+        // older versions are unreachable and age out by TTL).
+        const id = keyId(key);
+        retire(id === NO_KEY ? (f) => f.ns === base : (f) => f.id === id);
         const k = await fullKey(key);
         if (k !== NO_KEY) await guarded("delete", undefined, () => driver.del(k));
       },
       async clear() {
-        epoch++;
+        retire((f) => f.ns === base);
         await guarded("delete", undefined, () => driver.delPrefix(base));
       },
       stats: () => ({ ...counts }),
@@ -274,7 +315,7 @@ export function defineCache<V>(options: CacheOptions): RootCache<V> {
       return build(`t.${tenantId}`);
     },
     async clearAll() {
-      epoch++;
+      retire(() => true);
       await guarded("delete", undefined, () => driver.delPrefix(root));
     },
   };

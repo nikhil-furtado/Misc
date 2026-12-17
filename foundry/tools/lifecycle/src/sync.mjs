@@ -4,10 +4,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { copySet, fail, loadPinsAt, pinned } from "../../cli/src/index.mjs";
 import { rewriteScript } from "../../apply/src/install.mjs";
-import { mergeText, conflictHunks } from "./merge.mjs";
-import { BASE_DIR, filesUnder, hashOf, readRel, textOf } from "./lib.mjs";
+import { mergeText, conflictHunks, wholeFileMarkers } from "./merge.mjs";
+import { BASE_DIR, NO_TREE, filesUnder, hashOf, readRel, textOf } from "./lib.mjs";
 
 const same = (a, b) => a !== null && b !== null && Buffer.compare(a, b) === 0;
+
+/**
+ * A conflict nothing could merge (no git, no base, added on both sides, deleted in the app) still forces a decision:
+ * text is staged as one whole-file marker block (accept refuses until it is resolved); binary keeps the upstream bytes
+ * and accept needs --take upstream|app.
+ */
+function unmerged(rel, reason, appText, t, appLabel = "app") {
+  const up = textOf(t);
+  if (appText === null || up === null) return { rel, reason: `${reason} (binary)`, staged: t, binary: true };
+  const text = wholeFileMarkers(appText, up, appLabel);
+  return { rel, reason, staged: Buffer.from(text, "utf8"), hunks: conflictHunks(text) };
+}
 
 /** The new upstream copy set of a kit module: Map<rel, Buffer>. */
 export function upstreamFiles(kit, { noTests = false } = {}) {
@@ -18,7 +30,7 @@ export function upstreamFiles(kit, { noTests = false } = {}) {
 export function checkMigrations(id, oldFiles, upstream) {
   for (const [rel, buf] of oldFiles) {
     if (!rel.startsWith("migrations/")) continue;
-    if (!upstream.has(rel) || !same(buf, upstream.get(rel))) fail("FND-E032", { module: id, check: `released migration ${rel} was ${upstream.has(rel) ? "edited" : "removed"} upstream (migrations are append-only)` });
+    if (!upstream.has(rel) || !same(buf, upstream.get(rel))) fail("FND-E032", { module: id, check: `released migration ${rel} was ${upstream.has(rel) ? "edited" : "removed or renamed"} upstream (migrations are append-only)`, notree: NO_TREE });
   }
 }
 
@@ -53,8 +65,8 @@ export function planManaged(appDir, row, upstream) {
 
 /**
  * Owned: the table of FRAMEWORK-SPEC 6.3 per file. codemod (optional) holds { cur, base } Maps of transformed texts
- * that replace the app and base texts in the merge. git: false makes every needed merge a conflict that stages the
- * upstream file for a hand merge (no markers can be produced without git).
+ * that replace the app and base texts in the merge. git: false makes every needed merge a conflict staged as one
+ * whole-file marker block (app above, upstream below) for a hand merge.
  */
 export function planOwned(appDir, row, upstream, { env, git = true, codemod = null } = {}) {
   const dir = `${row.dest}/${row.id}`;
@@ -79,16 +91,16 @@ export function planOwned(appDir, row, upstream, { env, git = true, codemod = nu
     }
     if (pristine || (cur === null && locked === null)) { if (!same(cur, t)) writes.set(target, t); continue; }
     if (cur === null) {
-      if (!same(b, t)) conflicts.push({ rel: target, reason: "deleted in the app, changed upstream", staged: t });
+      if (!same(b, t)) conflicts.push(unmerged(target, "deleted in the app, changed upstream", "", t, "app (deleted in the app: delete this staged file to keep it deleted)"));
       else notes.push(`${target}: deleted in the app, unchanged upstream (left deleted)`);
       continue;
     }
     if (same(cur, t)) continue;
-    if (locked === null) { conflicts.push({ rel: target, reason: "added in the app and upstream with different content", staged: t }); continue; }
+    if (locked === null) { conflicts.push(unmerged(target, "added in the app and upstream with different content", textOf(cur), t)); continue; }
     if (same(b, t)) { notes.push(`${target}: edited in the app, unchanged upstream (left alone)`); continue; }
     const texts = [codemod?.cur.get(rel) ?? textOf(cur), codemod?.base.get(rel) ?? textOf(b), textOf(t)];
-    if (texts.some((x) => x === null)) { conflicts.push({ rel: target, reason: b === null ? "no base copy to merge against" : "binary file changed in the app and upstream", staged: t }); continue; }
-    if (!git) { conflicts.push({ rel: target, reason: "git is not on the PATH: merge the upstream file by hand", staged: t, base: texts[1], current: texts[0] }); continue; }
+    if (texts.some((x) => x === null)) { conflicts.push(unmerged(target, b === null ? "no base copy to merge against" : "changed in the app and upstream", texts[0], t)); continue; }
+    if (!git) { conflicts.push(unmerged(target, "git is not on the PATH, so nothing was merged", texts[0], t)); continue; }
     const merged = mergeText(texts[0], texts[1], texts[2], env);
     if (merged.conflicts === 0) writes.set(target, Buffer.from(merged.text, "utf8"));
     else conflicts.push({ rel: target, reason: `${merged.conflicts} overlapping hunk(s)`, staged: Buffer.from(merged.text, "utf8"), hunks: conflictHunks(merged.text) });

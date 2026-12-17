@@ -28,7 +28,7 @@
       "id": "INV-foundry-cli-lifecycle-3",
       "class": "defect",
       "severity": "security",
-      "rule": "A released migration is never edited, renumbered or removed by an upgrade: such a release is FND-E032 and nothing is written.",
+      "rule": "A released migration is never edited, renumbered or removed by an upgrade: such a release is FND-E032 and nothing is written (the test covers an edit, a removal and a rename).",
       "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-3] a release that edits or removes a released migration is refused and nothing is written",
       "probe": {
         "file": "src/sync.mjs",
@@ -88,7 +88,7 @@
       "id": "INV-foundry-cli-lifecycle-8",
       "class": "defect",
       "severity": "correctness",
-      "rule": "accept applies a staged upgrade only when no conflict marker remains and the files it writes are unchanged since staging; then files, base, lock and generated set move together.",
+      "rule": "accept applies a staged upgrade only when no conflict marker line remains (<<<<<<<, |||||||, ======= or >>>>>>> on its own line, LF or CRLF, so a half-removed block still counts) and the files it writes are unchanged since staging; then files, base, lock and generated set move together.",
       "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the app file changed since staging, then applies the resolution",
       "probe": {
         "file": "src/accept.mjs",
@@ -131,7 +131,7 @@
       "id": "INV-foundry-cli-lifecycle-12",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The contrast gate judges the final cascade: the theme copy overlaid with overrides.css per mode, var() references resolved, unreadable colours failing closed.",
+      "rule": "The contrast gate judges the final cascade: the theme copy overlaid with overrides.css per mode, with [data-mode], prefers-color-scheme and [data-theme] scoping parsed (not guessed from substrings), var() references resolved and unreadable colours failing closed.",
       "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an override can break a pair, or repair one the theme breaks",
       "probe": {
         "file": "src/contrast.mjs",
@@ -222,11 +222,11 @@
       "id": "INV-foundry-cli-lifecycle-20",
       "class": "defect",
       "severity": "security",
-      "rule": "doctor --prod fails (FND-E043) when a development bypass flag is on: any DEV_* flag, anything named with BYPASS, an auth, CSRF, login or OTP switch that is disabled, off or skipped.",
+      "rule": "doctor --prod fails (FND-E043) when a development bypass flag is on: any DEV_*, DUMMY_* or MOCK_* flag, anything named with BYPASS, an auth, CSRF, login or OTP switch that is disabled, off or skipped; any value other than an explicit false, 0, off, no or empty counts as on.",
       "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-20] doctor --prod fails when a development bypass is on",
       "probe": {
         "file": "src/preflight.mjs",
-        "find": "if (TRUTHY.test(String(env[name]).trim()))",
+        "find": "if (!OFF.test(String(env[name]).trim()))",
         "replace": "if (false)"
       }
     },
@@ -258,12 +258,84 @@
       "id": "INV-foundry-cli-lifecycle-23",
       "class": "defect",
       "severity": "correctness",
-      "rule": "No upgrade step rewrites the app's edited overrides.css, not even a release codemod over the app's text files.",
+      "rule": "No upgrade step rewrites the app's edited overrides.css, not even a release codemod over the app's text files: it never enters a plan (clean or staged on a conflict), and accept refuses to write it.",
       "test": "test/themes.test.mjs::[INV-foundry-cli-lifecycle-23] a release codemod never rewrites the app's overrides.css",
       "probe": {
-        "file": "src/upgrade.mjs",
-        "find": "changes.writes.delete(OVERRIDES_FILE);",
+        "file": "src/contrast.mjs",
+        "find": "writes.delete(OVERRIDES_FILE);",
         "replace": "void 0;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-24",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A release that removes or renames (renumbers) a released migration is refused with FND-E032 before any write.",
+      "test": "test/upgrade-managed.test.mjs::[INV-foundry-cli-lifecycle-24] a release that removes or renames a released migration is refused and nothing is written",
+      "probe": {
+        "file": "src/sync.mjs",
+        "find": "if (!upstream.has(rel) || !same(buf, upstream.get(rel)))",
+        "replace": "if (upstream.has(rel) && !same(buf, upstream.get(rel)))"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A conflict that nothing could merge (no git, no base, added on both sides, deleted in the app) still forces a decision: text is staged as one whole-file marker block that accept refuses until resolved; a binary file needs accept --take upstream|app.",
+      "test": "test/upgrade-owned.test.mjs::[INV-foundry-cli-lifecycle-25] a conflict nothing could merge forces a decision: whole-file markers for text, --take for binary",
+      "probe": {
+        "file": "src/sync.mjs",
+        "find": "const text = wholeFileMarkers(appText, up, appLabel);",
+        "replace": "const text = up;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-26",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Advisories are the advisories file united with the [security] entries of the module's CHANGELOG, so a stale file never hides a new entry from status --ci or doctor --ci.",
+      "test": "test/status.test.mjs::[INV-foundry-cli-lifecycle-26] a stale advisories file is united with the CHANGELOG, so a new [security] entry still fails status --ci and doctor --ci",
+      "probe": {
+        "file": "src/advisories.mjs",
+        "find": "for (const a of [...(listed ?? []), ...advisoriesOf(id, changelog)]) {",
+        "replace": "for (const a of existsSync(join(home, \"advisories\", `${id}.json`)) ? listed ?? [] : advisoriesOf(id, changelog)) {"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-27",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A malformed advisories file (not a list of valid advisories of the module) fails closed: it counts as an open advisory, so status --ci and doctor --ci fail until it is regenerated.",
+      "test": "test/status.test.mjs::[INV-foundry-cli-lifecycle-27] a malformed advisories file fails closed: status --ci and doctor --ci fail until it is regenerated",
+      "probe": {
+        "file": "src/advisories.mjs",
+        "find": "if (listed === null) out.push(",
+        "replace": "if (false) out.push("
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-28",
+      "class": "defect",
+      "severity": "security",
+      "rule": "doctor's secrets scan skips only env files the app ignores (.env.local, .env.*.local, or one its .gitignore covers): a committed .env fails; a scanner that fails to load fails doctor --ci.",
+      "test": "test/doctor.test.mjs::[INV-foundry-cli-lifecycle-28] the secrets scan skips only env files the app ignores: a committed .env fails, and --ci fails when the scanner cannot load",
+      "probe": {
+        "file": "src/doctor-checks.mjs",
+        "find": "(/\\.local$/.test(rel) || gitIgnored(appDir, rel))",
+        "replace": "true"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-lifecycle-29",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A release codemod runs in a child under Node's permission model (read access to the runner and the module only), killed with SIGKILL after 120 s, so it can only return text; a codemod that tries to write is FND-E032 and nothing is written.",
+      "test": "test/breaking.test.mjs::[INV-foundry-cli-lifecycle-29] a codemod runs under the permission model: it cannot write a file, and the upgrade stops with FND-E032",
+      "probe": {
+        "file": "src/stage.mjs",
+        "find": "\"--permission\", `--allow-fs-read=${realpathSync(CODEMOD_RUNNER)}`, `--allow-fs-read=${realpathSync(readDir)}`, ",
+        "replace": ""
       }
     }
   ]

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TestClock, defineCache, memoryCacheDriver, singleFlight, type CacheDriver } from "../src/index";
+import { TestClock, defineCache, memoryCacheDriver, singleFlight, type Cache, type CacheDriver } from "../src/index";
 import { cacheDriverContract } from "./port-contract";
 
 afterEach(() => {
@@ -163,6 +163,12 @@ describe("fail-open and versioned keys", () => {
       for (const [who, view] of views) for (const key of keys) expect(await view.getOrLoad(key, () => Promise.resolve(`${who}|${key}`))).toBe(`${who}|${key}`);
       for (const [who, view] of views) for (const key of keys) expect(await view.get(key)).toBe(`${who}|${key}`);
     }
+    // Look-alikes of the lone-surrogate form: its "%u" marker and four hex digits per code unit keep it apart from
+    // every encodeURIComponent output and from other code-unit sequences.
+    const looks = defineCache<string>({ name: "looks", ttlMs: 60_000, driver: memoryCacheDriver() });
+    const alikes = ["a\uD800", "0061d800", "%0061d800", "%u0061d800", "u0061d800", "%250061d800", "\u0001\u0023\uD800", "\u0012\u0003\uD800", "%u123d800", "123d800"];
+    for (const key of alikes) expect(await looks.getOrLoad(key, () => Promise.resolve(`own ${key}`))).toBe(`own ${key}`);
+    for (const key of alikes) expect(await looks.get(key)).toBe(`own ${key}`);
     // A tenant view's clear() empties that tenant only; clearAll() is on the root cache alone.
     const shared = defineCache<string>({ name: "flush", ttlMs: 60_000, driver });
     const ta = shared.forTenant("a");
@@ -182,19 +188,94 @@ describe("fail-open and versioned keys", () => {
     expect(await a.get("me")).toBe("secret of a"); // another cache on the same driver is untouched
   });
 
-  it("an invalidate during a running load keeps that load's value out of the cache", async () => {
-    const cache = defineCache<string>({ name: "race", ttlMs: 60_000 });
+  it("an invalidate, clear or clearAll during a running load keeps that load's value out of the cache", async () => {
+    const root = defineCache<string>({ name: "race", ttlMs: 60_000 });
+    const tenant = root.forTenant("t1");
+    const cases: [string, Cache<string>, () => Promise<void>][] = [
+      ["invalidate", root, () => root.invalidate("k")],
+      ["clear", root, () => root.clear()],
+      ["clearAll", root, () => root.clearAll()],
+      ["tenant invalidate", tenant, () => tenant.invalidate("k")],
+      ["tenant clear", tenant, () => tenant.clear()],
+      ["clearAll over a tenant", tenant, () => root.clearAll()],
+    ];
+    for (const [what, view, drop] of cases) {
+      await root.clearAll();
+      let release: (v: string) => void = () => undefined;
+      const gate = new Promise<string>((r) => (release = r));
+      const running = view.getOrLoad("k", () => gate);
+      await tick();
+      await drop();
+      const after = view.getOrLoad("k", () => Promise.resolve(`new after ${what}`)); // does not join the stale load
+      await tick();
+      release("old value");
+      expect(await running, what).toBe("old value");
+      expect(await after, what).toBe(`new after ${what}`);
+      expect(await view.get("k"), what).toBe(`new after ${what}`);
+    }
+    // Invalidating another key of the same namespace leaves the running load shared and cached.
+    let loads = 0;
     let release: (v: string) => void = () => undefined;
     const gate = new Promise<string>((r) => (release = r));
-    const running = cache.getOrLoad("k", () => gate);
+    const first = tenant.getOrLoad("fresh", () => ((loads += 1), gate));
     await tick();
-    await cache.invalidate("k");
-    const after = cache.getOrLoad("k", () => Promise.resolve("new value")); // does not join the stale load
+    await tenant.invalidate("other");
+    const joined = tenant.getOrLoad("fresh", () => ((loads += 1), Promise.resolve("second load")));
     await tick();
-    release("old value");
-    expect(await running).toBe("old value");
-    expect(await after).toBe("new value");
-    expect(await cache.get("k")).toBe("new value");
+    release("kept");
+    expect([await first, await joined, loads]).toEqual(["kept", "kept", 1]);
+    expect(await tenant.get("fresh")).toBe("kept");
+  });
+
+  it("[INV-core-ids-utils-21] one tenant's invalidate and clear never stop another tenant's running load from being shared or cached", async () => {
+    const root = defineCache<string>({ name: "isolation", ttlMs: 60_000 });
+    const a = root.forTenant("a");
+    const b = root.forTenant("b");
+    let loads = 0;
+    let release: (v: string) => void = () => undefined;
+    const gate = new Promise<string>((r) => (release = r));
+    const loader = (): Promise<string> => ((loads += 1), gate);
+    const calls: Promise<string>[] = [];
+    for (let i = 0; i < 40; i++) {
+      calls.push(b.getOrLoad("report", loader));
+      // Tenant a (and the shared namespace) write their own data while b's load runs: same key name, other keys, clears.
+      if (i % 4 === 0) await a.invalidate("own-key");
+      if (i % 4 === 1) await a.invalidate("report");
+      if (i % 4 === 2) await a.clear();
+      if (i % 4 === 3) await root.invalidate("report");
+      if (i === 20) await root.clear();
+      await tick();
+    }
+    release("b's report");
+    expect(await Promise.all(calls)).toEqual(Array.from({ length: 40 }, () => "b's report"));
+    expect(loads).toBe(1);
+    expect(await b.get("report")).toBe("b's report");
+    expect(await b.getOrLoad("report", () => Promise.resolve("reloaded"))).toBe("b's report");
+  });
+
+  it("keys and versions over 256 encoded characters are stored as a bounded hash that no other key can produce", async () => {
+    const stored: string[] = [];
+    const inner = memoryCacheDriver();
+    const driver: CacheDriver = { ...inner, set: (k, v, t) => (stored.push(k), inner.set(k, v, t)) };
+    const cache = defineCache<string>({ name: "long", ttlMs: 60_000, driver, version: () => Promise.resolve("v".repeat(5000)) });
+    const keys = ["x".repeat(256), "x".repeat(257), "\u00e9".repeat(86), "x".repeat(100_000), "x".repeat(99_999) + "\uD800", "x".repeat(99_999) + "\uFFFD", "a\uD800".repeat(70)];
+    for (const key of keys) expect(await cache.getOrLoad(key, () => Promise.resolve(`own ${key.length}:${key.slice(-1)}`))).toBe(`own ${key.length}:${key.slice(-1)}`);
+    for (const key of keys) expect(await cache.get(key)).toBe(`own ${key.length}:${key.slice(-1)}`);
+    expect(stored.length).toBe(keys.length);
+    for (const k of stored) expect(k.length).toBeLessThanOrEqual("long:_:".length + 66 + 1 + 256);
+    // A huge key is hashed as it stands, not first expanded four- to twelve-fold by encoding.
+    const huge = "x".repeat(4_000_000) + "\uD800";
+    const started = performance.now();
+    for (let i = 0; i < 3; i++) await cache.get(huge);
+    expect(performance.now() - started).toBeLessThan(400);
+    expect(stored[0]?.endsWith(":" + "x".repeat(256))).toBe(true); // at the limit: kept as is
+    // The hashed form itself, used as a key, is encoded ("%" becomes "%25") and never meets the entry it names.
+    for (const k of stored.slice(1)) {
+      const segment = k.slice(k.lastIndexOf(":") + 1);
+      expect(segment).toMatch(/^%h[0-9a-f]{64}$/);
+      expect(await cache.get(segment)).toBeUndefined();
+      expect(await cache.get(segment.slice(1))).toBeUndefined();
+    }
   });
 });
 

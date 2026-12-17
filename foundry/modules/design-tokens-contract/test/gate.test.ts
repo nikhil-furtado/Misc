@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { FOUNDRY_PLAIN, PAIRS, REGRESSIONS, VIZ_RULES, checkGlass, checkPairs, contrastHex, gateTheme, resolveTheme, type ThemeFile } from "../src/index";
-import { compositeHex, hueOf, luminanceHex, parseHex, vizSignalClashes } from "../src/gate";
+import { FOUNDRY_PLAIN, PAIRS, REGRESSIONS, TOKEN_ROLES, VIZ_RULES, checkGlass, checkPairs, gateTheme, resolveTheme, type ThemeFile } from "../src/index";
+import { compositeHex, contrastHex, hueOf, luminanceHex, parseHex, vizSignalClashes } from "../src/gate";
 import { TEXT_SURFACES } from "../src/pairs";
+import { hexToOklch, readOklch } from "./helpers/oklch";
 
 /** A copy of the reference theme with some role values replaced in one mode. */
 function variant(mode: "light" | "dark", changes: Record<string, string>): ThemeFile {
@@ -34,6 +35,41 @@ describe("WCAG measure", () => {
     const bad = gateTheme(variant("light", { "ink-1": "oklch(0.2 0 0)" }));
     expect(bad.ok).toBe(false);
     expect(bad.problems.some((p) => p.startsWith("light: ink-1 on canvas is n/a:1"))).toBe(true);
+    expect(bad.problems).toContain("light: ink-1 cannot be read for the glass and chart checks; they must be hex unless a colour reader is passed (read)");
+  });
+
+  it("[INV-design-tokens-contract-10] an oklch theme passes the whole gate (pairs, glass, chart hue gap) through an injected colour reader", () => {
+    const toOklch = (t: ThemeFile): ThemeFile => {
+      const color: Record<string, Record<string, string>> = {};
+      for (const role of TOKEN_ROLES) {
+        const v = t.color[role] ?? {};
+        color[role] = Object.fromEntries(Object.entries(v).map(([m, c]) => [m, hexToOklch(c)]));
+      }
+      return { ...structuredClone(t), color };
+    };
+    const oklch = toOklch(FOUNDRY_PLAIN);
+    expect(oklch.color.signal?.light).toMatch(/^oklch\(/);
+    const ok = gateTheme(oklch, { read: readOklch });
+    expect(ok.problems).toEqual([]);
+    expect(ok.ok).toBe(true);
+    const hex = gateTheme(FOUNDRY_PLAIN);
+    for (const [i, m] of ok.modes.entries()) {
+      m.pairs.forEach((p, k) => expect(p.ratio, `${m.mode} ${p.fg}/${p.bg}`).toBeCloseTo(hex.modes[i]!.pairs[k]!.ratio, 2));
+      m.glass.forEach((g, k) => expect(g.ratio).toBeCloseTo(hex.modes[i]!.glass[k]!.ratio, 2));
+    }
+    // An injected contrast alone does not reach glass and the chart check: the gate says what it needs.
+    const contrastOnly = gateTheme(oklch, { contrast: () => 21 });
+    expect(contrastOnly.ok).toBe(false);
+    expect(contrastOnly.problems).toEqual([
+      `light: signal, ${VIZ_RULES.slotOrder.join(", ")}, surface-1, ink-1, ink-2 cannot be read for the glass and chart checks; they must be hex unless a colour reader is passed (read)`,
+      `dark: signal, ${VIZ_RULES.slotOrder.join(", ")}, surface-1, ink-1, ink-2 cannot be read for the glass and chart checks; they must be hex unless a colour reader is passed (read)`,
+    ]);
+    // The reader still catches real failures, and refuses malformed reader output.
+    expect(gateTheme(toOklch(variant("light", { "viz-3": "#3553c9" })), { read: readOklch }).problems).toContain("light: viz-3 sits in the signal hue band (viz-signal-hue)");
+    expect(gateTheme(toOklch(variant("dark", { "surface-1": "#4a4a46" })), { read: readOklch }).problems.some((p) => p.startsWith("dark: ink-2 on glass"))).toBe(true);
+    const wild = gateTheme(FOUNDRY_PLAIN, { read: () => [300, 0, 0, 1] });
+    expect(wild.ok).toBe(false);
+    expect(wild.problems.some((p) => p.endsWith("the injected reader refused them"))).toBe(true);
   });
 });
 
@@ -92,9 +128,12 @@ describe("glass and the chart hue gap", () => {
       for (const r of rows) {
         expect(r.ok, `${mode} ${r.fg} ${r.ratio}`).toBe(true);
         expect(r.ratio).toBeGreaterThanOrEqual(4.5);
-        expect(["#000000", "#ffffff"]).toContain(r.worstBackdrop);
+        expect(r.worstBackdrop).toBe(mode === "light" ? "#000000" : "#ffffff");
       }
     }
+    const lightGlass = checkGlass(resolveTheme(variant("light", { "surface-1": "#c8c8c4" }), "light"));
+    expect(lightGlass.find((r) => r.fg === "ink-2")).toMatchObject({ ok: false, worstBackdrop: "#000000" });
+    expect(lightGlass.find((r) => r.fg === "ink-1")).toMatchObject({ ok: true, worstBackdrop: "#000000" });
     const thin = checkGlass(resolveTheme(FOUNDRY_PLAIN, "dark"), { opacity: 0.5 });
     expect(thin.some((r) => !r.ok)).toBe(true);
     expect(gateTheme(variant("dark", { "surface-1": "#4a4a46" })).problems.some((p) => p.startsWith("dark: ink-2 on glass"))).toBe(true);

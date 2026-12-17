@@ -1,0 +1,19 @@
+{
+  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). Secrets are never allowed here; every entry names a kind.",
+  "allow": [
+    { "path": "docs/portfolio/**", "kind": "missing-path", "reason": "survey notes cite paths inside the surveyed repositories, not this one" },
+    { "path": "docs/portfolio/**", "kind": "machine-path", "reason": "survey notes record where each surveyed repository was read" },
+    { "path": "docs/portfolio/**", "kind": "pii:*", "reason": "survey record kept outside every copy set; the secrets report lists locations only" },
+    { "path": "docs/portfolio/**", "kind": "hand-typed-count", "reason": "survey notes quote the counts each repository claimed" },
+    { "path": "docs/portfolio/_index/modules.json", "kind": "large-file", "reason": "generated survey index, read by the plan generator" },
+    { "path": "docs/synthesis/**", "kind": "missing-path", "reason": "synthesis documents cite paths in the surveyed repositories" },
+    { "path": "docs/synthesis/**", "kind": "machine-path", "reason": "synthesis documents cite the surveyed repositories' locations" },
+    { "path": "docs/synthesis/**", "kind": "hand-typed-count", "reason": "synthesis documents quote counts from the survey" },
+    { "path": "docs/build/**", "kind": "machine-path", "reason": "build reports record the commands each builder ran on the build host" },
+    { "path": "docs/build/**", "kind": "missing-path", "reason": "build reports and briefs cite source paths and planned files" },
+    { "path": "docs/build/**", "kind": "hand-typed-count", "reason": "build reports quote the test counts of one run, by design" },
+    { "path": "docs/build/briefs/**", "kind": "local-only", "reason": "briefs are generated per builder run and committed by the integrator" },
+    { "path": "{FRAMEWORK-SPEC.md,BUILD-PLAN.json,tools/cli/README.md}", "kind": "missing-path", "reason": "the spec and plan describe the target tree; files land as units are built" },
+    { "path": "FRAMEWORK-SPEC.md", "kind": "machine-path", "reason": "the spec documents the build host layout on purpose" }
+  ]
+}

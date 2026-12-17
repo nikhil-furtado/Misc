@@ -3,7 +3,7 @@
 // one pointer line to ~/.claude/CLAUDE.md (once). The skill text is tools/entry/skill/SKILL.md of this checkout.
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { EXIT, fail, usage, writeFileAtomic } from "../../cli/src/index.mjs";
 
 export const spec = {
@@ -25,7 +25,8 @@ export function skillPlan(home, env) {
   const source = join(home, SKILL_SOURCE);
   if (!existsSync(source)) fail("FND-E090", { detail: `${SKILL_SOURCE} is not in this Foundry checkout (the foundry-entry unit ships it); nothing was written` });
   const skill = readFileSync(source, "utf8");
-  const user = typeof env.HOME === "string" && env.HOME.startsWith("/") ? env.HOME : homedir();
+  const user = typeof env.HOME === "string" && env.HOME !== "" ? env.HOME : homedir();
+  if (!isAbsolute(user)) fail("FND-E090", { detail: "HOME is not an absolute path, so ~/.claude cannot be located; set HOME to your home directory. Nothing was written" });
   const base = join(user, ".claude");
   const claudePath = join(base, "CLAUDE.md");
   const claude = existsSync(claudePath) ? readFileSync(claudePath, "utf8") : "";

@@ -81,6 +81,30 @@ test("[INV-foundry-cli-lifecycle-18] the secrets scan reports rule, file and lin
   assert.equal(json.out.includes(body.slice(0, 12)), false);
 });
 
+test("[INV-foundry-cli-lifecycle-28] the secrets scan skips only env files the app ignores: a committed .env fails, and --ci fails when the scanner cannot load", async () => {
+  const s = await newApp({ scanners: true });
+  const token = ["gh", "p_", randomBytes(18).toString("hex").slice(0, 36)].join("");
+  write(s.app, ".env.local", `GITHUB_TOKEN=${token}\n`);
+  write(s.app, ".env.development.local", `GITHUB_TOKEN=${token}\n`);
+  const local = await foundry(s, ["doctor"]);
+  assert.doesNotMatch(local.stdout, /FAIL secrets/, `local env files are ignored by the app: ${local.out}`);
+  write(s.app, ".env", `GITHUB_TOKEN=${token}\n`);
+  const committed = await foundry(s, ["doctor"]);
+  assert.equal(committed.code, 1, committed.out);
+  assert.match(committed.stdout, /FAIL secrets: \.env:1 /);
+  assert.equal(committed.out.includes(token), false);
+  write(s.app, ".gitignore", `${read(s.app, ".gitignore")}.env\n`);
+  assert.doesNotMatch((await foundry(s, ["doctor"])).stdout, /FAIL secrets/, "a .env the app's .gitignore covers is skipped");
+  const t = await newApp();
+  write(t.home, "tools/scanners/index.mjs", "throw new Error(\"broken\");\n");
+  const warn = await foundry(t, ["doctor"]);
+  assert.equal(warn.code, 0, warn.out);
+  assert.match(warn.stdout, /WARN secrets: secrets scan did not run/);
+  const ci = await foundry(t, ["doctor", "--ci"]);
+  assert.equal(ci.code, 1, ci.out);
+  assert.match(ci.stdout, /FAIL secrets: secrets scan did not run/);
+});
+
 test("[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variables and a wrong database URL, never printing a value", async () => {
   const s = await newApp();
   const value = `mysql://user:${randomBytes(12).toString("hex")}@db.invalid/app`;
@@ -99,12 +123,12 @@ test("[INV-foundry-cli-lifecycle-19] doctor --prod names unset and short variabl
 test("[INV-foundry-cli-lifecycle-20] doctor --prod fails when a development bypass is on", async () => {
   const s = await newApp();
   const env = { APP_ENV: "production", DATABASE_URL: `postgres://app:${randomBytes(12).toString("hex")}@db.invalid/app` };
-  for (const [name, value] of [["AUTH_DISABLED", "1"], ["DEV_LOGIN_AS", "true"], ["PAYMENTS_BYPASS", "yes"]]) {
+  for (const [name, value] of [["AUTH_DISABLED", "1"], ["DEV_LOGIN_AS", "true"], ["PAYMENTS_BYPASS", "yes"], ["DUMMY_AUTH", "1"], ["MOCK_PAYMENTS", "1"], ["DEV_LOGIN", "enabled"]]) {
     const r = await foundry(s, ["doctor", "--prod"], { env: { ...env, [name]: value } });
     assert.equal(r.code, 1, `${name}: ${r.out}`);
     assert.match(r.stdout, new RegExp(`FND-E043 Development bypass ${name} is set while APP_ENV is production`));
   }
-  assert.equal((await foundry(s, ["doctor", "--prod"], { env: { ...env, AUTH_DISABLED: "false" } })).code, 0);
+  for (const off of ["false", "0", "off", "no", ""]) assert.equal((await foundry(s, ["doctor", "--prod"], { env: { ...env, AUTH_DISABLED: off, DUMMY_AUTH: off } })).code, 0, off);
 });
 
 test("doctor --prod requires a registered job when the scheduler is installed", async () => {

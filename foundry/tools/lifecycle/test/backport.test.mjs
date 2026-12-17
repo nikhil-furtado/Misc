@@ -2,6 +2,7 @@
 // upstream side; eject makes a managed module owned so upgrades merge it from then on.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { HAS_GIT, exists, foundry, git, newApp, read, readJ, release, snapshot, write } from "./helpers.mjs";
 
@@ -87,4 +88,22 @@ test("eject of an edited managed module recovers the pristine copy from the kit 
   assert.match(r.stderr, /FND-E021/);
   assert.deepEqual(snapshot(t.app), before);
   assert.equal(exists(t.app, ".foundry/base/core-guard"), false);
+});
+
+test("backport refuses --out outside the app with a usage error, and reads nothing through a directory link out of the app", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  write(s.app, "src/foundry/ui-cards/src/index.ts", `${read(s.app, "src/foundry/ui-cards/src/index.ts")}// app fix\n`);
+  const out = await foundry(s, ["backport", "ui-cards", "--out", "../outside.patch"]);
+  assert.equal(out.code, 2, out.out);
+  assert.match(out.stderr, /FND-E001[^\n]*--out \.\.\/outside\.patch is outside the app/);
+  assert.equal(exists(s.root, "outside.patch"), false);
+  const secret = join(s.root, "outside");
+  write(secret, "index.ts", "export const outside = \"not the app's\";\n");
+  rmSync(join(s.app, "src/foundry/ui-cards/src"), { recursive: true });
+  symlinkSync(secret, join(s.app, "src/foundry/ui-cards/src"));
+  const r = await foundry(s, ["backport", "ui-cards"]);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.out.includes("not the app's"), false);
+  const patch = exists(s.app, ".foundry/backport/ui-cards-1.0.0.patch") ? read(s.app, ".foundry/backport/ui-cards-1.0.0.patch") : "";
+  assert.equal(patch.includes("not the app's"), false, "no byte from outside the app enters the patch");
 });

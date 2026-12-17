@@ -121,10 +121,23 @@ describe("QR to SVG", () => {
     expect(qrToSvg(code, { margin: 0 })).toContain('viewBox="0 0 21 21"');
   });
 
-  it("[INV-core-ids-utils-13] [INV-core-ids-utils-19] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title", () => {
+  it("[INV-core-ids-utils-13] [INV-core-ids-utils-19] [INV-core-ids-utils-20] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title", () => {
     const code = encodeQr("HELLO WORLD");
     const breakout = '1" onload="alert(1)';
-    for (const fg of ['red" onload="alert(1)', "#000000'/><script>", "url(javascript:x)", "rgb(0,0,0)"]) {
+    const hostile = [
+      'red" onload="alert(1)',
+      "#000000'/><script>",
+      "url(javascript:x)",
+      "rgb(0,0,0)",
+      // End in a valid keyword or hex (an unanchored start would pass them), or start with one (an unanchored end).
+      '" onload="alert(1)" x="red',
+      '"/><script>alert(1)</script><x a="#fff',
+      '"/><script>alert(1)</script><x a="red',
+      'red" x="',
+      "#fff\" onload=\"alert(1)",
+      "red\n",
+    ];
+    for (const fg of hostile) {
       expect(() => qrToSvg(code, { fg })).toThrow(RangeError);
       expect(() => qrToSvg(code, { bg: fg })).toThrow(RangeError);
     }
@@ -141,6 +154,7 @@ describe("QR to SVG", () => {
     const forged: unknown[] = [
       { ...code, size: breakout },
       { ...code, size: 22 },
+      { ...code, version: 1, size: 25, modules: Array.from({ length: 25 }, () => Array.from({ length: 25 }, () => false)) },
       { ...code, version: 41, size: 181 },
       { ...code, modules: code.modules.slice(1) },
       { ...code, modules: code.modules.map((row, y) => (y === 3 ? [...row.slice(1), breakout] : row)) },

@@ -4,5 +4,14 @@
 import plain from "../themes/foundry-plain.theme.json";
 import type { ThemeFile } from "./theme";
 
-/** The reference theme file (validated against the theme schema by the tests). */
-export const FOUNDRY_PLAIN: ThemeFile = Object.freeze(plain as ThemeFile);
+/** Freeze an imported JSON value all the way down, so no importer can repaint the reference for the whole process. */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+/** The reference theme file (validated against the theme schema by the tests). Frozen at every depth. */
+export const FOUNDRY_PLAIN: ThemeFile = deepFreeze(plain as ThemeFile);

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "release-gates/integrity.schema.json",
+  "title": "Integrity report (bin/integrity.mjs --json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "ok", "root", "git", "checks", "findings"],
+  "properties": {
+    "schema": { "const": "release-gates/integrity@1" },
+    "ok": { "type": "boolean" },
+    "root": { "const": "." },
+    "git": { "type": "boolean" },
+    "checks": {
+      "type": "object",
+      "propertyNames": { "enum": ["tree", "scan", "drift", "gitleaks"] },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "scanned"],
+        "properties": {
+          "status": { "enum": ["ran", "unavailable"] },
+          "reason": { "type": "string" },
+          "note": { "type": "string" },
+          "scanned": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check", "path", "line", "kind", "hint"],
+        "properties": {
+          "check": { "enum": ["tree", "scan", "drift", "config"] },
+          "path": { "type": "string", "minLength": 1 },
+          "line": { "type": "integer", "minimum": 0 },
+          "kind": { "type": "string", "pattern": "^[a-z][a-z0-9:._-]*$" },
+          "hint": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

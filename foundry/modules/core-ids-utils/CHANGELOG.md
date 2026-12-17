@@ -11,3 +11,5 @@
 - [fix] QR: `qrToSvg` checks the `QrCode` symbol (version, size, module grid) and refuses a non-text title; `encodeQr` refuses text over 7089 characters before building it and text with a lone surrogate.
 - [fix] Ids: `deterministicId` and `deterministicUuid` refuse parts with a lone surrogate and non-finite numbers.
 - [fix] Events: `startSeq` must be a whole number, a non-integer `since` cursor answers `gap: true`, subscribers get a deep-frozen copy of the payload (a payload that is not plain data is a TypeError), and `deliveryTimeoutMs` stops `publish` waiting for a hung subscriber or adapter.
+- [fix] Cache: an invalidate retires only the running loads of its key and namespace, and a clear only its own namespace's, so one tenant's writes no longer stop another tenant's loads from collapsing or caching; key and version segments over 256 encoded characters are stored as a SHA-256 (`%h` + hex).
+- [fix] QR: hostile colours that start or end with a valid keyword or hex value are pinned as refused.

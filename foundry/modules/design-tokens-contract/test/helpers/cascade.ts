@@ -1,6 +1,7 @@
 // A small, deterministic CSS cascade for tests: enough of selectors, specificity, cascade layers, @supports, @media,
 // custom-property inheritance and var() substitution to answer "what does this element compute" for token sheets
-// and Tailwind output, without a browser. Unsupported selector features never match (fail closed).
+// and Tailwind output, without a browser. What it cannot model (sibling combinators, unknown pseudo-classes, !important
+// on a matching declaration, nested @layer, @scope, @container) throws instead of guessing.
 import postcss, { type AtRule, type ChildNode, type Container, type Declaration } from "postcss";
 
 export interface El {
@@ -17,9 +18,12 @@ export interface Env {
 }
 
 interface Decl { prop: string; value: string; layer: number; spec: [number, number, number]; order: number }
-interface FlatRule { selectors: string[]; decls: { prop: string; value: string }[]; layer: number; order: number; when: AtRule[] }
+interface FlatDecl { prop: string; value: string; important: boolean }
+interface FlatRule { selectors: string[]; decls: FlatDecl[]; layer: number; order: number; when: AtRule[] }
 
 const UNLAYERED = 1_000_000;
+
+const flatDecl = (d: Declaration): FlatDecl => ({ prop: d.prop, value: d.value, important: d.important === true });
 
 /** Flatten a stylesheet into rules with their layer rank, at-rule context and source order. */
 export function flatten(css: string): FlatRule[] {
@@ -37,24 +41,27 @@ export function flatten(css: string): FlatRule[] {
       if (child.type === "atrule") {
         const at = child;
         if (at.name === "layer") {
+          // A sublayer ranks below its parent's own rules in a browser; this helper does not model that, so refuse it.
+          const names = at.params.split(",").map((n) => n.trim()).filter((n) => n.length > 0);
+          if (layer !== null || names.some((n) => n.includes("."))) throw new Error(`the test cascade does not model nested @layer (${at.params.trim() || "anonymous"})`);
           if (!at.nodes) {
-            for (const n of at.params.split(",")) rank(layer ? `${layer}.${n.trim()}` : n.trim());
+            for (const n of names) rank(n);
             return;
           }
-          const name = at.params.trim() || `anon-${(anon += 1)}`;
-          const full = layer ? `${layer}.${name}` : name;
-          rank(full);
-          walk(at, full, when);
+          const name = names[0] ?? `anon-${(anon += 1)}`;
+          rank(name);
+          walk(at, name, when);
         } else if (at.name === "supports" || at.name === "media") walk(at, layer, [...when, at]);
+        else if (at.name === "scope" || at.name === "container") throw new Error(`the test cascade does not model @${at.name}`);
         return;
       }
       if (child.type !== "rule") return;
       const rule = child;
-      const decls = (rule.nodes ?? []).filter((n): n is Declaration => n.type === "decl").map((d) => ({ prop: d.prop, value: d.value }));
+      const decls = (rule.nodes ?? []).filter((n): n is Declaration => n.type === "decl").map(flatDecl);
       out.push({ selectors: rule.selectors, decls, layer: layer === null ? UNLAYERED : rank(layer), order: (order += 1), when });
       const nested = (rule.nodes ?? []).filter((n): n is AtRule => n.type === "atrule" && (n.name === "supports" || n.name === "media"));
       for (const at of nested) {
-        const inner = (at.nodes ?? []).filter((n): n is Declaration => n.type === "decl").map((d) => ({ prop: d.prop, value: d.value }));
+        const inner = (at.nodes ?? []).filter((n): n is Declaration => n.type === "decl").map(flatDecl);
         out.push({ selectors: rule.selectors, decls: inner, layer: layer === null ? UNLAYERED : rank(layer), order: (order += 1), when: [...when, at] });
       }
     });
@@ -169,7 +176,7 @@ function simples(compound: string): string[] | null {
     let j = i + 1;
     if (ch === "[") j = compound.indexOf("]", i) + 1;
     else if (ch === ":") {
-      if (compound[i + 1] === ":") return null; // pseudo-element: not the element itself
+      if (compound[i + 1] === ":") return null; // pseudo-element (matchTri answers those before)
       while (j < compound.length && /[\w-]/.test(compound[j]!)) j += 1;
       if (compound[j] === "(") {
         let d = 0;
@@ -188,40 +195,85 @@ function simples(compound: string): string[] | null {
 
 const unescape = (s: string): string => s.replace(/\\(.)/g, "$1");
 
-function matchSimple(s: string, path: El[], idx: number): boolean {
+/** A selector answer: matches, does not match, or depends on something this helper does not model. */
+type Tri = boolean | "unknown";
+const and = (xs: Tri[]): Tri => (xs.includes(false) ? false : xs.includes("unknown") ? "unknown" : true);
+const or = (xs: Tri[]): Tri => (xs.includes(true) ? true : xs.includes("unknown") ? "unknown" : false);
+
+/** States of an element at rest outside any shadow tree: never matched, by the one assumption this helper makes. */
+const AT_REST = new Set(["hover", "focus", "focus-visible", "focus-within", "active", "visited", "target", "host", "-moz-focusring", "-moz-ui-invalid"]);
+
+function attrTest(s: string, el: El): Tri {
+  const m = /^\[([\w-]+)(?:([~^$*|]?=)\s*(?:"([^"]*)"|'([^']*)'|([\w-]*)))?\]$/.exec(s);
+  if (!m) return "unknown"; // flags such as [a=b i] and anything else odd
+  const v = el.attrs?.[m[1]!];
+  const want = m[3] ?? m[4] ?? m[5] ?? "";
+  if (m[2] === undefined) return v !== undefined;
+  if (v === undefined) return false;
+  switch (m[2]) {
+    case "=": return v === want;
+    case "~=": return v.split(/\s+/).includes(want);
+    case "^=": return want !== "" && v.startsWith(want);
+    case "$=": return want !== "" && v.endsWith(want);
+    case "*=": return want !== "" && v.includes(want);
+    default: return v === want || v.startsWith(`${want}-`);
+  }
+}
+
+function matchSimple(s: string, path: El[], idx: number): Tri {
   const el = path[idx]!;
   if (s === "*") return true;
   if (s.startsWith(".")) return (el.classes ?? []).includes(unescape(s.slice(1)));
-  if (s.startsWith("#")) return false;
-  if (s.startsWith("[")) {
-    const m = /^\[([\w-]+)(?:([~^$*|]?=)["']?([^"'\]]*)["']?)?\]$/.exec(s);
-    if (!m) return false;
-    const v = el.attrs?.[m[1]!];
-    return m[2] === undefined ? v !== undefined : m[2] === "=" ? v === m[3] : false;
-  }
+  if (s.startsWith("#")) return el.attrs?.["id"] === unescape(s.slice(1));
+  if (s.startsWith("[")) return attrTest(s, el);
   if (s === ":root") return idx === 0;
   const fn = /^:(where|is|not)\((.*)\)$/.exec(s);
   if (fn) {
-    const any = splitTop(fn[2]!, ",").some((x) => matches(x, path, idx));
-    return fn[1] === "not" ? !any : any;
+    const any = or(splitTop(fn[2]!, ",").map((x) => matchTri(x, path, idx)));
+    return fn[1] !== "not" ? any : any === "unknown" ? "unknown" : !any;
   }
-  if (s.startsWith(":")) return false; // states (:hover, :focus-visible, :host ...) are not modelled
-  return (el.tag ?? "div") === s;
+  if (s.startsWith(":")) return AT_REST.has(s.slice(1)) ? false : "unknown";
+  return /^[a-z][a-z0-9-]*$/i.test(s) ? (el.tag ?? "div") === s.toLowerCase() : "unknown";
 }
 
-/** Does the complex selector match path[idx]? */
-export function matches(sel: string, path: El[], idx = path.length - 1): boolean {
+/** The selector with every parenthesised or bracketed part removed. */
+const topLevel = (sel: string): string => {
+  let depth = 0;
+  let out = "";
+  for (const ch of sel) {
+    if (ch === "(" || ch === "[") depth += 1;
+    if (depth === 0) out += ch;
+    if (ch === ")" || ch === "]") depth -= 1;
+  }
+  return out;
+};
+
+/** Three-valued match of a complex selector against path[idx]. */
+function matchTri(sel: string, path: El[], idx: number): Tri {
+  if (/::/.test(topLevel(sel))) return false; // targets a pseudo-element, not the element
   const cx = parseComplex(sel.trim());
-  if (!cx) return false;
-  const match = (pi: number, ei: number): boolean => {
+  if (!cx) return "unknown"; // sibling combinators: this helper has no siblings
+  const match = (pi: number, ei: number): Tri => {
     const ss = simples(cx.parts[pi]!.compound);
-    if (!ss || !ss.every((s) => matchSimple(s, path, ei))) return false;
-    if (pi === 0) return true;
-    if (cx.parts[pi]!.combinator === ">") return ei > 0 && match(pi - 1, ei - 1);
-    for (let k = ei - 1; k >= 0; k -= 1) if (match(pi - 1, k)) return true;
-    return false;
+    if (!ss) return "unknown";
+    const own = and(ss.map((s) => matchSimple(s, path, ei)));
+    if (own === false || pi === 0) return own;
+    if (cx.parts[pi]!.combinator === ">") return and([own, ei > 0 ? match(pi - 1, ei - 1) : false]);
+    const up: Tri[] = [];
+    for (let k = ei - 1; k >= 0; k -= 1) up.push(match(pi - 1, k));
+    return and([own, or(up)]);
   };
   return match(cx.parts.length - 1, idx);
+}
+
+/**
+ * Does the complex selector match path[idx]? Throws when the answer depends on what this helper does not model
+ * (sibling combinators, unknown pseudo-classes, attribute flags), also inside :not(), instead of guessing.
+ */
+export function matches(sel: string, path: El[], idx = path.length - 1): boolean {
+  const r = matchTri(sel, path, idx);
+  if (r === "unknown") throw new Error(`the test cascade cannot decide ${JSON.stringify(sel.slice(0, 120))}`);
+  return r;
 }
 
 /** Specificity [ids, classes, types]; :where is zero, :is and :not take their most specific argument. */
@@ -259,7 +311,10 @@ export class Cascade {
       if (!applies(r, this.env)) continue;
       const hit = r.selectors.filter((s) => matches(s, path, idx)).map(specificity).sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0];
       if (!hit) continue;
-      for (const d of r.decls) out.push({ ...d, layer: r.layer, spec: hit, order: r.order });
+      for (const d of r.decls) {
+        if (d.important) throw new Error(`the test cascade does not model !important (${d.prop} on ${JSON.stringify(r.selectors.join(", ").slice(0, 80))})`);
+        out.push({ prop: d.prop, value: d.value, layer: r.layer, spec: hit, order: r.order });
+      }
     }
     return out.sort((a, b) => a.layer - b.layer || a.spec[0] - b.spec[0] || a.spec[1] - b.spec[1] || a.spec[2] - b.spec[2] || a.order - b.order);
   }

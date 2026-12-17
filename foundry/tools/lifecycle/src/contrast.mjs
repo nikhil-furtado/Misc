@@ -1,9 +1,21 @@
 // The contrast gate over an app's final cascade: the theme copy's role colours per declared mode, overlaid with the
 // custom properties of src/styles/foundry/overrides.css, checked against WCAG 2 pair minimums. An override that breaks
 // a pair fails the gate, so `upgrade` (and `doctor`) catch it. An unreadable colour in a checked pair fails closed.
-import { readRel, textOf } from "./lib.mjs";
+import { hashOf, readRel, textOf } from "./lib.mjs";
 
 export const OVERRIDES_FILE = "src/styles/foundry/overrides.css";
+
+/** True unless overrides.css is the template's untouched copy (tracked in the lock with the same hash). */
+export function overridesEdited(appDir, lock) {
+  const t = Object.hasOwn(lock.template_files ?? {}, OVERRIDES_FILE) ? lock.template_files[OVERRIDES_FILE] : null;
+  return !(t !== null && hashOf(readRel(appDir, OVERRIDES_FILE) ?? "") === t.sha256);
+}
+
+/** Take an edited overrides.css out of a change set (writes: Map): no upgrade step, codemod included, rewrites it. */
+export function dropEditedOverrides(appDir, lock, writes) {
+  if (writes.has(OVERRIDES_FILE) && overridesEdited(appDir, lock)) writes.delete(OVERRIDES_FILE);
+  return writes;
+}
 
 const SURFACES = ["canvas", "surface-1", "surface-2"];
 const on = (fg, min, purpose) => SURFACES.map((bg) => ({ fg, bg, min, purpose }));
@@ -68,14 +80,57 @@ export function contrast(fg, bg) {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** Custom properties of a stylesheet per mode: { light: Map, dark: Map } (a block that names neither mode sets both). */
-export function overridesByMode(css) {
+/** Style rules in source order: [{ at: [enclosing @-rule preludes], selector, body }]; comments removed. */
+function rules(css) {
+  const out = [];
+  const stack = [];
+  let buf = "";
+  for (const ch of String(css ?? "").replace(/\/\*[\s\S]*?\*\//g, "")) {
+    if (ch === "{") { stack.push(buf.split(";").pop().trim()); buf = ""; continue; }
+    if (ch !== "}") { buf += ch; continue; }
+    const prelude = stack.pop();
+    if (prelude !== undefined && !prelude.startsWith("@")) out.push({ at: stack.filter((p) => p.startsWith("@")), selector: prelude, body: buf });
+    buf = "";
+  }
+  return out;
+}
+
+/** Split a selector list on top-level commas. */
+function selectorList(selector) {
+  const parts = [""];
+  let depth = 0;
+  for (const ch of selector) {
+    depth += "([".includes(ch) ? 1 : ")]".includes(ch) ? -1 : 0;
+    if (ch === "," && depth === 0) parts.push("");
+    else parts[parts.length - 1] += ch;
+  }
+  return parts.map((p) => p.trim()).filter((p) => p !== "");
+}
+
+const attrValues = (sel, name) => [...sel.matchAll(new RegExp(`\\[\\s*${name}\\s*=\\s*(["']?)([^"'\\]\\s]+)\\1\\s*(?:i\\s*)?\\]`, "gi"))].map((m) => m[2]);
+
+/**
+ * The modes a rule sets for one theme: [data-mode="light|dark"] and @media (prefers-color-scheme: light|dark) pick a
+ * mode, [data-theme="<id>"] scopes the rule to that theme (another id: not this theme), any other selector sets both.
+ */
+export function ruleModes(rule, themeId) {
+  let modes = ["light", "dark"];
+  for (const at of rule.at) { const m = /prefers-color-scheme\s*:\s*(light|dark)/i.exec(at); if (m) modes = modes.filter((x) => x === m[1].toLowerCase()); }
+  const picked = new Set();
+  for (const sel of selectorList(rule.selector)) {
+    if (themeId && attrValues(sel, "data-theme").some((t) => t !== themeId)) continue;
+    const mode = [...new Set(attrValues(sel, "data-mode").map((v) => v.toLowerCase()))];
+    if (mode.length === 0) { picked.add("light"); picked.add("dark"); } else if (mode.length === 1) picked.add(mode[0]);
+  }
+  return modes.filter((m) => picked.has(m));
+}
+
+/** Custom properties of a stylesheet per mode for one theme: { light: Map, dark: Map }, later rules winning. */
+export function overridesByMode(css, themeId = null) {
   const out = { light: new Map(), dark: new Map() };
-  const text = String(css ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
-  for (const block of text.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-    const selector = block[1];
-    const modes = /dark/i.test(selector) ? ["dark"] : /light/i.test(selector) ? ["light"] : ["light", "dark"];
-    for (const decl of block[2].matchAll(/--(?:color-)?([a-z0-9-]+)\s*:\s*([^;]+)/gi)) for (const mode of modes) out[mode].set(decl[1].toLowerCase(), decl[2].replace(/!important/i, "").trim());
+  for (const rule of rules(css)) {
+    const modes = ruleModes(rule, themeId);
+    for (const decl of rule.body.matchAll(/--(?:color-)?([a-z0-9-]+)\s*:\s*([^;]+)/gi)) for (const mode of modes) out[mode].set(decl[1].toLowerCase(), decl[2].replace(/!important/i, "").trim());
   }
   return out;
 }
@@ -94,8 +149,8 @@ export function cascade(theme, overrides, mode) {
 }
 
 /** Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }] }. Pairs with an absent role are skipped. */
-export function gateCascade(theme, overridesCss) {
-  const overrides = overridesByMode(overridesCss);
+export function gateCascade(theme, overridesCss, themeId = theme?.id ?? null) {
+  const overrides = overridesByMode(overridesCss, themeId);
   const declared = Array.isArray(theme?.modes) ? theme.modes : Object.keys(theme?.modes ?? { light: {} });
   const modes = declared.filter((m) => m === "light" || m === "dark");
   const rows = [];
@@ -110,16 +165,15 @@ export function gateCascade(theme, overridesCss) {
   return { ok: rows.every((r) => r.pass), rows };
 }
 
-/** Gate every theme copy of the app (or the given theme texts) with the app's overrides.css. */
-export function gateApp(appDir, lock, themeTexts = new Map()) {
-  const css = textOf(readRel(appDir, OVERRIDES_FILE)) ?? "";
+/** Gate every theme copy of the app (or the given theme texts) with the app's overrides.css (or the given text). */
+export function gateApp(appDir, lock, themeTexts = new Map(), css = textOf(readRel(appDir, OVERRIDES_FILE)) ?? "") {
   const results = [];
   for (const id of Object.keys(lock.themes).sort()) {
     const text = themeTexts.get(id) ?? textOf(readRel(appDir, `design/themes/${id}.theme.json`));
     let theme = null;
     try { theme = JSON.parse(text ?? ""); } catch { theme = null; }
     if (!theme) { results.push({ id, ok: false, rows: [], problem: "theme copy is missing or not JSON" }); continue; }
-    results.push({ id, ...gateCascade(theme, css) });
+    results.push({ id, ...gateCascade(theme, css, id) });
   }
   return results;
 }

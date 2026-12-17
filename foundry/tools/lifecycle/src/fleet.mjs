@@ -17,7 +17,7 @@ export const spec = {
 export function fleetRows(home, registry, env) {
   const file = fleetFile(env);
   let doc = null;
-  try { doc = readJsonIf(file); } catch { return { file, rows: [], problem: `${file} is not valid JSON` }; }
+  try { doc = readJsonIf(file); } catch { return { file, rows: [], problem: `${file} is not valid JSON`, unreadable: true }; }
   const apps = Array.isArray(doc?.apps) ? doc.apps.filter((a) => a && typeof a.path === "string") : [];
   const rows = apps.map((a) => {
     const name = typeof a.name === "string" ? a.name : a.path;
@@ -35,13 +35,14 @@ export function fleetRows(home, registry, env) {
 
 export async function run(ctx) {
   if (ctx.positionals[0] !== "status") usage(`unknown fleet subcommand "${ctx.positionals[0]}": the only one is fleet status`);
-  const { file, rows, problem } = fleetRows(ctx.home, ctx.registry, ctx.env);
+  const { file, rows, problem, unreadable = false } = fleetRows(ctx.home, ctx.registry, ctx.env);
   const width = Math.max(4, ...rows.map((r) => r.name.length));
   const lines = rows.map((r) => (r.problem ? `${r.name.padEnd(width)}  ${r.problem}` : `${r.name.padEnd(width)}  ${r.modules} module(s), ${r.behind} behind, ${r.security} SECURITY, ${r.drift} DRIFT`));
   if (problem) lines.unshift(problem);
   else if (rows.length === 0) lines.push(`no apps registered in ${file}`);
   const bad = rows.filter((r) => r.problem || r.security > 0 || r.drift > 0);
-  ctx.out.respond({ ok: bad.length === 0, file, apps: rows }, lines, { cap: 120 });
+  ctx.out.respond({ ok: bad.length === 0 && !unreadable, file, apps: rows }, lines, { cap: 120 });
+  if (ctx.flags.ci && unreadable) { ctx.out.log(`fleet status --ci: ${file} cannot be read, so no app was checked`); return EXIT.verify; }
   if (ctx.flags.ci && bad.length > 0) { ctx.out.log(`fleet status --ci: ${bad.length} app(s) need attention (${bad.map((r) => r.name).join(", ")})`); return EXIT.verify; }
   return EXIT.ok;
 }

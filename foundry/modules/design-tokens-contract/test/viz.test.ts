@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FOUNDRY_PLAIN, MODES, ROLE_GROUPS, VIZ_RULES, contrastHex, resolveTheme } from "../src/index";
+import { FOUNDRY_PLAIN, MODES, ROLE_GROUPS, VIZ_RULES, resolveTheme } from "../src/index";
+import { contrastHex } from "../src/gate";
 import type { TokenRole } from "../src/index";
 import { VISIONS, deltaE2000, distance, labAs } from "./helpers/viz";
 

@@ -48,11 +48,32 @@ test("[INV-foundry-cli-lifecycle-3] a release that edits or removes a released m
   const r = await foundry(s, ["upgrade", "core-guard"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.stderr, /FND-E032[^\n]*released migration migrations\/0001_init\.sql was edited upstream/);
+  assert.match(r.out, /note: no temporary tree was made for this check/, "the catalogue's temporary-tree wording is corrected");
   assert.deepEqual(snapshot(s.app), before);
+  const released = read(s.app, "src/foundry/core-guard/migrations/0001_init.sql");
+  for (const [version, files] of [["1.1.1", { "migrations/0001_init.sql": null }], ["1.1.2", { "migrations/0001_init.sql": null, "migrations/0001_init_renamed.sql": released }]]) {
+    release(s, "core-guard", version, { files });
+    const gone = await foundry(s, ["upgrade", "core-guard"]);
+    assert.equal(gone.code, 1, `${version}: ${gone.out}`);
+    assert.match(gone.stderr, /released migration migrations\/0001_init\.sql was removed or renamed upstream/);
+    assert.deepEqual(snapshot(s.app), before);
+  }
   release(s, "core-guard", "1.2.0", { files: { "migrations/0001_init.sql": read(s.app, "src/foundry/core-guard/migrations/0001_init.sql"), "migrations/0002_more.sql": "-- 0002\nCREATE TABLE guard_more (id text);\n" } });
   const ok = await foundry(s, ["upgrade", "core-guard"]);
   assert.equal(ok.code, 0, ok.out);
   assert.match(read(s.app, "src/foundry/core-guard/migrations/0002_more.sql"), /guard_more/);
+});
+
+test("[INV-foundry-cli-lifecycle-24] a release that removes or renames a released migration is refused and nothing is written", async () => {
+  const s = await newApp();
+  const released = read(s.app, "src/foundry/core-guard/migrations/0001_init.sql");
+  release(s, "core-guard", "1.1.0", { files: { "migrations/0001_init.sql": null, "migrations/0001_init_renamed.sql": released } });
+  const before = snapshot(s.app);
+  const r = await foundry(s, ["upgrade", "core-guard"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.stderr, /FND-E032[^\n]*migrations\/0001_init\.sql was removed or renamed upstream/);
+  assert.deepEqual(snapshot(s.app), before);
+  assert.equal(readJ(s.app, "foundry.lock.json").modules["core-guard"].version, "1.0.0");
 });
 
 test("[INV-foundry-cli-lifecycle-4] upgrade --security-only applies only [security] patch releases", async () => {

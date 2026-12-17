@@ -63,4 +63,8 @@ test("install-skills refuses to write through a symbolic link and reports a miss
   assert.match(missing.stderr, /FND-E090[^\n]*tools\/entry\/skill\/SKILL\.md is not in this Foundry checkout/);
   const both = await run(s, ["--print", "--user"]);
   assert.equal(both.code, 2);
+  const relative = await foundry(s, ["install-skills", "--user"], { cwd: s.root, env: { HOME: "user" } });
+  assert.equal(relative.code, 4, relative.out);
+  assert.match(relative.stderr, /HOME is not an absolute path/);
+  assert.equal(snapshot(join(s.root, "user")).some((l) => l.includes("SKILL.md")), false);
 });

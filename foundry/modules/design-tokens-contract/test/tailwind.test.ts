@@ -48,10 +48,25 @@ describe.skipIf(version === null)(`Tailwind v4 fixture (${version ?? "not instal
     expect(c.computed(plain, "background-color")).toBe(light("canvas"));
   });
 
-  it("[INV-design-tokens-contract-12] the dark: variant is declared with the forced-light island excluded", async () => {
-    const out = await css();
-    expect(out).toContain(".dark\\:bg-surface-2:where(.dark, .dark *");
-    expect(out).toMatch(/\.dark\\:bg-surface-2:where\([^{]*\):not\(:where\(\.theme-light, \.theme-light \*/);
+  it("[INV-design-tokens-contract-12] dark: utilities compute through the nearest mode scope, also under a light root", async () => {
+    const c = new Cascade(await css());
+    const lightAttr = { "data-mode": "light" };
+    const darkAttr = { "data-mode": "dark" };
+    const surface2 = dark("surface-2");
+    const cases: [string, El[], string][] = [
+      ["dark root class", [{ tag: "html", classes: ["dark"] }, target], surface2],
+      ["dark root attribute", [{ tag: "html", attrs: darkAttr }, target], surface2],
+      ["light root attribute, dark section", [{ tag: "html", attrs: lightAttr }, { tag: "div", classes: ["dark"] }, target], surface2],
+      ["light root class, dark section", [{ tag: "html", classes: ["theme-light"] }, { tag: "div", classes: ["dark"] }, target], surface2],
+      ["light island in dark", [{ tag: "html", classes: ["dark"] }, { tag: "div", classes: ["theme-light"] }, target], light("canvas")],
+      ["light attribute island in dark", [{ tag: "html", attrs: darkAttr }, { tag: "div", attrs: lightAttr }, target], light("canvas")],
+      ["dark in light in dark", [{ tag: "html", classes: ["dark"] }, { tag: "div", classes: ["theme-light"] }, { tag: "div", classes: ["dark"] }, target], surface2],
+      ["no mode", [{ tag: "html" }, target], light("canvas")],
+    ];
+    for (const [name, path, want] of cases) {
+      expect(c.computed(path, "background-color"), name).toBe(want);
+      expect(c.computed(path, "color"), name).toBe(want === light("canvas") ? light("ink-1") : dark("ink-1"));
+    }
   });
 
   it("an overlay recipe computes its surface, ink and elevation in each mode", async () => {

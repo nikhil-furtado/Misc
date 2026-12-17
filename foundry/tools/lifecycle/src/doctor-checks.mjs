@@ -10,7 +10,7 @@ import { ageDays, isStale, STALE_DAYS } from "./advisories.mjs";
 import { failLines, gateApp } from "./contrast.mjs";
 import { BASE_DIR, filesUnder, hashOf, readRel, textOf } from "./lib.mjs";
 import { SCAN_EXT, appTextFiles, pendingIds } from "./stage.mjs";
-import { appStatus } from "./status.mjs";
+import { advisoryRemedy, appStatus } from "./status.mjs";
 
 const f = (level, check, text) => ({ level, check, text });
 
@@ -51,7 +51,7 @@ export function versionFindings(st, { ci, now }) {
       const age = ageDays(a, now);
       const stale = isStale(a, now);
       const when = age === null ? "release date unknown" : `${age} day(s) old`;
-      out.push(f(ci && stale ? "fail" : "warn", "advisories", `SECURITY ${m.id}: fixed in ${a.fixed_in} (${a.severity}, ${when}${stale ? `, over ${STALE_DAYS} days or undated` : ""}): foundry upgrade ${m.id} --security-only`));
+      out.push(f(ci && stale ? "fail" : "warn", "advisories", `SECURITY ${m.id}: fixed in ${a.fixed_in} (${a.severity}, ${when}${stale ? `, over ${STALE_DAYS} days or undated` : ""}): ${advisoryRemedy(m, a)}`));
     }
   }
   return out;
@@ -97,19 +97,39 @@ export function reimplementedFindings(registry, installed, files) {
   return out;
 }
 
-/** The secrets scanner over the app (tools/scanners, loaded at run time). Rule, file and line only. */
-export async function secretFindings(home, appDir) {
+/** True when the app's root .gitignore ignores rel or a directory above it (globs, negation, a leading slash). */
+export function gitIgnored(appDir, rel) {
+  const paths = rel.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"));
+  let ignored = false;
+  for (const raw of (textOf(readRel(appDir, ".gitignore")) ?? "").split(/\r?\n/)) {
+    let line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const negate = line.startsWith("!");
+    if (negate) line = line.slice(1);
+    const anchored = line.replace(/\/$/, "").includes("/");
+    const glob = line.replace(/^\//, "").replace(/\/$/, "");
+    const re = new RegExp(`^${[...glob].map((c) => (c === "*" ? "[^/]*" : c === "?" ? "[^/]" : c.replace(/[.+^${}()|[\]\\]/g, "\\$&"))).join("")}$`);
+    if (paths.some((p) => re.test(anchored ? p : p.split("/").pop()))) ignored = !negate;
+  }
+  return ignored;
+}
+
+/** An env file the scan may skip: a local one (.env.local, .env.*.local) or one the app's .gitignore covers. */
+export const ignoredEnvFile = (appDir, rel) => /(^|\/)\.env(\.[^/]*)?$/.test(rel) && (/\.local$/.test(rel) || gitIgnored(appDir, rel));
+
+/** The secrets scanner over the app (tools/scanners, loaded at run time). Rule, file and line only; --ci fails without it. */
+export async function secretFindings(home, appDir, { ci = false } = {}) {
   const entry = join(home, "tools", "scanners", "index.mjs");
   if (!existsSync(entry)) return [f("info", "secrets", "secrets scan skipped: this Foundry checkout has no tools/scanners")];
   let scan;
   try {
     ({ scanSecrets: scan } = await import(pathToFileURL(entry).href));
+    if (typeof scan !== "function") throw new TypeError("no scanSecrets export");
   } catch {
-    return [f("warn", "secrets", "secrets scan skipped: tools/scanners failed to load")];
+    return [f(ci ? "fail" : "warn", "secrets", "secrets scan did not run: tools/scanners failed to load (doctor --ci fails without the scan)")];
   }
-  const local = /(^|\/)\.env(\.[a-z]+)?\.local$|(^|\/)\.env$/;
   const { findings } = scan(appDir, { allowEmpty: true });
-  return findings.filter((x) => !local.test(x.file)).slice(0, 50)
+  return findings.filter((x) => !ignoredEnvFile(appDir, x.file)).slice(0, 50)
     .map((x) => f(x.severity === "error" ? "fail" : "warn", "secrets", `${x.file}:${x.line} ${x.rule}`));
 }
 
@@ -126,6 +146,6 @@ export async function appFindings(ctx, appDir, lock, { ci, now = Date.now() }) {
   return [
     ...lockFindings(appDir, lock, st), ...driftFindings(st), ...wireFindings(appDir, lock, model), ...envFindings(appDir, model),
     ...versionFindings(st, { ci, now }), ...unusedFindings(appDir, lock, model, textFiles.filter(([rel]) => rel !== "CLAUDE.md").map(([, t]) => t)),
-    ...reimplementedFindings(ctx.registry, installed, textFiles.filter(([rel]) => SCAN_EXT.test(rel))), ...(await secretFindings(ctx.home, appDir)), ...contrastFindings(appDir, lock),
+    ...reimplementedFindings(ctx.registry, installed, textFiles.filter(([rel]) => SCAN_EXT.test(rel))), ...(await secretFindings(ctx.home, appDir, { ci })), ...contrastFindings(appDir, lock),
   ];
 }

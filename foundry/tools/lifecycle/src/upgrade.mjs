@@ -4,13 +4,13 @@
 // change set is rehearsed in a temporary tree when the app can run `npm run verify`, then written, lock last.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { EXIT, fail } from "../../cli/src/index.mjs";
+import { EXIT, FoundryError, fail } from "../../cli/src/index.mjs";
 import { formatErrors, validateDocument } from "../../cli/src/contract.mjs";
 import { appModel, findInstalled, installedManifest, mergePackage, planWire, readLock, writeLock } from "../../apply/src/index.mjs";
 import { assertLockValid } from "../../apply/src/lock.mjs";
 import { checkTarget, inside, writeInside } from "../../apply/src/safe.mjs";
-import { OVERRIDES_FILE, failLines, gateApp } from "./contrast.mjs";
-import { BASE_DIR, appContext, hashOf, installedRows, readRel, textOf, withAppLock } from "./lib.mjs";
+import { OVERRIDES_FILE, dropEditedOverrides, failLines, gateApp } from "./contrast.mjs";
+import { BASE_DIR, NO_TREE, appContext, hashOf, installedRows, readRel, textOf, withAppLock } from "./lib.mjs";
 import { hasGit } from "./merge.mjs";
 import { planModuleScaffold, planTemplateScaffold, planTheme } from "./propose.mjs";
 import { selectUpgrade } from "./select.mjs";
@@ -52,7 +52,7 @@ function codemodStep(ctx, appDir, lock, m) {
     else if (rel.startsWith(`${BASE_DIR}/${m.row.id}/`)) codemod.base.set(rel.slice(BASE_DIR.length + m.row.id.length + 2), text);
     else appWrites.set(rel, Buffer.from(text, "utf8"));
   }
-  return { appWrites, codemod, used: file.split("/").slice(-1)[0] };
+  return { appWrites: dropEditedOverrides(appDir, lock, appWrites), codemod, used: file.split("/").slice(-1)[0] };
 }
 
 /** Plan one module: the change set, its new lock entry, scaffold files and package.json additions. */
@@ -71,7 +71,7 @@ function planModule(ctx, appDir, lock, m, git, pkgDoc) {
   return {
     id: row.id, dest: row.dest, from: m.from, to: m.to, kit, row, codemodUsed: cm.used,
     entry: { version: m.to, api: kit.manifest.api, install: row.entry.install, added_by: row.entry.added_by, files: Object.fromEntries([...upstream].map(([rel, b]) => [rel, hashOf(b)])) },
-    writes: new Map([...cm.appWrites, ...files.writes, ...scaffold.writes]), removes: files.removes, conflicts: files.conflicts,
+    writes: dropEditedOverrides(appDir, lock, new Map([...cm.appWrites, ...files.writes, ...scaffold.writes])), removes: files.removes, conflicts: files.conflicts,
     notes: [...files.notes, ...scaffold.notes, ...pkg.notes], proposals: scaffold.proposals, tracked: scaffold.tracked, pkgWanted: pkg.wanted, releaseNotes,
   };
 }
@@ -157,7 +157,7 @@ async function upgrade(ctx, appDir) {
     proposals.push(...t.proposals);
     newLock.template.version = sel.template.manifest.version;
   }
-  if (changes.writes.has(OVERRIDES_FILE) && !(Object.hasOwn(lock.template_files, OVERRIDES_FILE) && hashOf(readRel(appDir, OVERRIDES_FILE) ?? "") === lock.template_files[OVERRIDES_FILE].sha256)) changes.writes.delete(OVERRIDES_FILE);
+  dropEditedOverrides(appDir, lock, changes.writes);
   const conflicted = plans.filter((p) => p.conflicts.length > 0);
   const lines = [
     ...plans.map((p) => `${p.id} ${p.from} -> ${p.to} (${p.row.entry.install}): ${p.writes.size} write(s), ${p.removes.size} removal(s)${p.conflicts.length > 0 ? `, ${p.conflicts.length} conflict(s)` : ""}${p.codemodUsed ? `, codemod ${p.codemodUsed}` : ""}`),
@@ -193,7 +193,7 @@ async function upgrade(ctx, appDir) {
     const failed = failLines(gate);
     if (failed.length > 0) {
       for (const l of failed) ctx.out.log(l);
-      fail("FND-E032", { module: sel.themes.map((id) => `theme:${id}`).join(", "), check: `contrast over the final cascade (theme + ${OVERRIDES_FILE}): ${failed.length} pair(s) below the minimum` });
+      fail("FND-E032", { module: sel.themes.map((id) => `theme:${id}`).join(", "), check: `contrast over the final cascade (theme + ${OVERRIDES_FILE}): ${failed.length} pair(s) below the minimum`, notree: NO_TREE });
     }
   }
   const lockText = `${JSON.stringify(assertLockValid(newLock), null, 2)}\n`;
@@ -230,6 +230,11 @@ export async function run(ctx) {
     if (ctx.positionals.length > 0 || ctx.flags.all) fail("FND-E001", { detail: "--pins takes no module names" });
     return withAppLock(appDir, () => pins(ctx, appDir));
   }
-  return withAppLock(appDir, () => upgrade(ctx, appDir));
+  try {
+    return await withAppLock(appDir, () => upgrade(ctx, appDir));
+  } catch (err) {
+    if (err instanceof FoundryError && typeof err.params.notree === "string") ctx.out.log(`note: ${err.params.notree}`);
+    throw err;
+  }
 }
 

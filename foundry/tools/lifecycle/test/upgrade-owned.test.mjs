@@ -2,7 +2,7 @@
 // module, write UPGRADE-REPORT.md, exit 3 and leave the app tree as it was; accept applies the resolution.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, renameSync, symlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HAS_GIT, exists, foundry, newApp, read, readJ, release, snapshot, tmp, write } from "./helpers.mjs";
 
@@ -63,7 +63,13 @@ test("[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the a
   assert.equal(markers.code, 3, markers.out);
   assert.match(markers.stderr, /FND-E030/);
   assert.deepEqual(snapshot(s.app), before);
-  const resolved = read(s.app, STAGED).replace(/^<<<<<<< app\n([\s\S]*?)^=======\n[\s\S]*?^>>>>>>> upstream\n/m, "$1");
+  const staged = read(s.app, STAGED);
+  for (const half of [staged.replace(/^<<<<<<< app\n/m, "").replace(/^>>>>>>> upstream\n/m, ""), staged.replace(/^<<<<<<< app\n/m, "").replace(/^=======\n/m, "")]) {
+    write(s.app, STAGED, half);
+    const r = await foundry(s, ["accept", "ui-cards"]);
+    assert.equal(r.code, 3, `a half-removed marker block is still a conflict: ${r.out}`);
+  }
+  const resolved = staged.replace(/^<<<<<<< app\n([\s\S]*?)^=======\n[\s\S]*?^>>>>>>> upstream\n/m, "$1");
   write(s.app, STAGED, resolved);
   write(s.app, SRC, `${read(s.app, SRC)}// a later edit\n`);
   const changed = await foundry(s, ["accept", "ui-cards"]);
@@ -79,9 +85,24 @@ test("[INV-foundry-cli-lifecycle-8] accept refuses while markers remain or the a
   assert.equal(read(s.app, ".foundry/base/ui-cards/src/index.ts"), read(join(s.home, "modules/ui-cards"), "src/index.ts"));
   assert.match(read(s.app, "CLAUDE.md"), /\| ui-cards \| 1\.1\.0 \| owned \|/);
   assert.equal((await foundry(s, ["doctor"])).code, 0);
+
+  // A CRLF file: git merge-file writes "=======\r\n", which is still a marker.
+  const c = await newApp();
+  const kitSrc = join(c.home, "modules/ui-cards/src/index.ts");
+  writeFileSync(kitSrc, readFileSync(kitSrc, "utf8").replace(/\r?\n/g, "\r\n"));
+  assert.equal((await foundry(c, ["add", "ui-cards"])).code, 0);
+  write(c.app, SRC, read(c.app, SRC).replace("`Card ${name}`", "`Tile ${name}`"));
+  upstream(c);
+  assert.equal((await foundry(c, ["upgrade", "ui-cards"])).code, 3);
+  assert.match(read(c.app, STAGED), /\r\n=======\r\n/);
+  const crlfBefore = snapshot(c.app);
+  const crlf = await foundry(c, ["accept", "ui-cards"]);
+  assert.equal(crlf.code, 3, crlf.out);
+  assert.match(crlf.stderr, /FND-E030/);
+  assert.deepEqual(snapshot(c.app), crlfBefore, "no CRLF marker reaches the app");
 });
 
-test("without git on the PATH a needed merge stages the upstream file for a hand merge and leaves the tree unchanged", async () => {
+test("[INV-foundry-cli-lifecycle-25] a conflict nothing could merge forces a decision: whole-file markers for text, --take for binary", async () => {
   const s = await newApp({ add: ["ui-cards"] });
   write(s.app, SRC, read(s.app, SRC).replace("cardGap = 16", "cardGap = 24"));
   upstream(s);
@@ -92,7 +113,35 @@ test("without git on the PATH a needed merge stages the upstream file for a hand
   assert.equal(r.code, 3, r.out);
   assert.match(r.stdout, /git is not on the PATH/);
   assert.deepEqual(outsideStaging(s.app), before);
-  assert.equal(read(s.app, STAGED), read(join(s.home, "modules/ui-cards"), "src/index.ts"));
+  const staged = read(s.app, STAGED);
+  assert.match(staged, /^<<<<<<< app\n[\s\S]*cardGap = 24[\s\S]*^=======\n[\s\S]*cardShadow = "soft"[\s\S]*^>>>>>>> upstream\n$/m);
+  const refused = await foundry(s, ["accept", "ui-cards"], { env: { PATH: bin } });
+  assert.equal(refused.code, 3, `a bare accept never takes the upstream file over the app's edits: ${refused.out}`);
+  assert.match(read(s.app, SRC), /cardGap = 24/);
+  const mine = staged.replace(/^<<<<<<< app\n([\s\S]*?)^=======\n[\s\S]*?^>>>>>>> upstream\n/m, "$1").replace('cardShadow = "none"', 'cardShadow = "soft"');
+  write(s.app, STAGED, mine);
+  assert.equal((await foundry(s, ["accept", "ui-cards"], { env: { PATH: bin } })).code, 0);
+  assert.equal(read(s.app, SRC), mine);
+
+  // Added in the app and upstream: a binary file needs --take upstream|app; a text file gets markers.
+  const t = await newApp({ add: ["ui-cards"] });
+  const png = (n) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, n, 0, 1]);
+  writeFileSync(join(t.app, "src/foundry/ui-cards/logo.png"), png(1));
+  write(t.app, "src/foundry/ui-cards/src/extra.ts", "export const mine = 1;\n");
+  release(t, "ui-cards", "1.1.0", { files: { "src/extra.ts": "export const theirs = 2;\n" } });
+  writeFileSync(join(t.home, "modules/ui-cards/logo.png"), png(2));
+  assert.equal((await foundry(t, ["upgrade", "ui-cards"])).code, 3);
+  const extra = ".foundry/upgrade/ui-cards/files/src/foundry/ui-cards/src/extra.ts";
+  assert.equal(read(t.app, extra), "<<<<<<< app\nexport const mine = 1;\n=======\nexport const theirs = 2;\n>>>>>>> upstream\n");
+  write(t.app, extra, "export const mine = 1;\nexport const theirs = 2;\n");
+  assert.match(read(t.app, "UPGRADE-REPORT.md"), /--take upstream/);
+  const bare = await foundry(t, ["accept", "ui-cards"]);
+  assert.equal(bare.code, 2, bare.out);
+  assert.match(bare.stderr, /logo\.png is a binary conflict and needs a decision/);
+  assert.deepEqual(readFileSync(join(t.app, "src/foundry/ui-cards/logo.png")), png(1));
+  assert.equal((await foundry(t, ["accept", "ui-cards", "--take", "app"])).code, 0);
+  assert.deepEqual(readFileSync(join(t.app, "src/foundry/ui-cards/logo.png")), png(1), "--take app keeps the app's bytes");
+  assert.equal(read(t.app, "src/foundry/ui-cards/src/extra.ts"), "export const mine = 1;\nexport const theirs = 2;\n");
 });
 
 test("[INV-foundry-cli-lifecycle-9] upgrade needs neither Foundry's git history nor the path the app was made from", { skip: !HAS_GIT && "git is not installed" }, async () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FOUNDRY_PLAIN, ThemeContractError, TOKEN_ROLES, resolveTheme, themeProblems } from "../src/index";
-import { declaredModes, isColorValue } from "../src/theme";
+import { COLOR_VALUE, declaredModes, isColorValue } from "../src/theme";
 import { hasSchema, moduleText, schemaPath } from "./helpers/files";
 
 const clone = (): Record<string, unknown> & { color: Record<string, Record<string, string>>; modes: Record<string, object> } =>
@@ -17,6 +17,19 @@ describe("theme completeness", () => {
       expect(Object.isFrozen(t)).toBe(true);
     }
     expect(JSON.parse(moduleText("themes/foundry-plain.theme.json"))).toEqual(FOUNDRY_PLAIN);
+  });
+
+  it("the reference theme is frozen at every depth", () => {
+    const signal = FOUNDRY_PLAIN.color.signal as { light?: string };
+    expect(Object.isFrozen(FOUNDRY_PLAIN.color)).toBe(true);
+    expect(Object.isFrozen(signal)).toBe(true);
+    expect(Object.isFrozen(FOUNDRY_PLAIN.modes)).toBe(true);
+    const before = signal.light;
+    expect(() => {
+      "use strict";
+      signal.light = "#ff0000";
+    }).toThrow(TypeError);
+    expect(signal.light).toBe(before);
   });
 
   it("[INV-design-tokens-contract-9] a theme missing a role in a declared mode, or carrying a mode it does not declare, is rejected", () => {
@@ -81,6 +94,17 @@ describe("theme completeness", () => {
       "#ffffff /* c */",
       "expression(alert(1))",
       "oklch(0.5 0.1 200) ; color: red",
+      // the breakout inside the call, where a widened argument class would let it through
+      "rgb(1;}body{color:red)",
+      "rgb(1 2\n3)",
+      "hsl(1 2% 3%\\;)",
+      "oklch(1 0 0/*x*/)",
+      "rgb(1 2 3 !important)",
+      'rgb(1 2 "3")',
+      "rgb(<x>)",
+      "rgb(1 2 3\\)",
+      "rgb(1:2 3)",
+      "rgb(1 2 3)\u2028",
     ];
     for (const bad of hostile) {
       expect(isColorValue(bad), JSON.stringify(bad)).toBe(false);
@@ -89,6 +113,13 @@ describe("theme completeness", () => {
       expect(themeProblems(t), JSON.stringify(bad)).toHaveLength(1);
     }
     expect(isColorValue(42)).toBe(false);
+  });
+
+  it.skipIf(!hasSchema)("[INV-design-tokens-contract-16] the colour pattern is the theme schema's colorValue pattern, character for character", () => {
+    const schema = JSON.parse(readFileSync(schemaPath, "utf8")) as { $defs: { colorValue: { pattern: string } } };
+    const fromSchema = new RegExp(schema.$defs.colorValue.pattern);
+    expect(fromSchema.source).toBe(COLOR_VALUE.source);
+    expect(COLOR_VALUE.flags).toBe("");
   });
 
   it.skipIf(!hasSchema)("the theme schema accepts the reference theme and rejects the same incomplete theme", async () => {

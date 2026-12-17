@@ -2,7 +2,7 @@
 // rehearsed in a temporary copy of the app (npm run verify), then written. A conflicted module is staged under
 // .foundry/upgrade/<id>/ with UPGRADE-REPORT.md beside it, and the app tree is left as it was.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import { fail, readJsonIf, run, walk } from "../../cli/src/index.mjs";
 import { npmCommand } from "../../cli/src/fsx.mjs";
 import { LOCK_FILE, roots } from "../../apply/src/index.mjs";
 import { checkTarget, inside, removeInside, writeInside } from "../../apply/src/safe.mjs";
-import { REPORT_FILE, STAGE_DIR, filesUnder, hashOf, readRel } from "./lib.mjs";
+import { NO_TREE, REPORT_FILE, STAGE_DIR, filesUnder, hashOf, readRel } from "./lib.mjs";
 
 const CODEMOD_RUNNER = join(dirname(fileURLToPath(import.meta.url)), "codemod-run.mjs");
 const TEXT_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|css|scss|html|md|mdx|json)$/;
@@ -58,12 +58,17 @@ export function codemodFor(kit, from, to, apiFrom, apiTo) {
   return null;
 }
 
-/** Run a codemod in a child process over { path: text }; returns the changed texts. A failure is FND-E032. */
-export function runCodemod(file, files, env, label) {
-  const r = spawnSync(process.execPath, [CODEMOD_RUNNER, file], { input: JSON.stringify({ files }), encoding: "utf8", timeout: 120_000, maxBuffer: 256 * 1024 * 1024, env: { PATH: env.PATH ?? "" }, shell: false });
+/**
+ * Run a codemod in a child process over { path: text }; returns the changed texts. The child runs under Node's
+ * permission model (it may read only the runner and the module's own directory: no writes, no processes, no workers),
+ * so it can only return text; a hang is ended with SIGKILL after 120 s. A failure is FND-E032.
+ */
+export function runCodemod(file, files, env, label, readDir = dirname(dirname(file))) {
+  const args = ["--permission", `--allow-fs-read=${realpathSync(CODEMOD_RUNNER)}`, `--allow-fs-read=${realpathSync(readDir)}`, CODEMOD_RUNNER, file];
+  const r = spawnSync(process.execPath, args, { input: JSON.stringify({ files }), encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024, env: { PATH: env.PATH ?? "" }, shell: false });
   let out = null;
   try { out = r.status === 0 ? JSON.parse(r.stdout) : null; } catch { out = null; }
-  if (!out || typeof out.changed !== "object") fail("FND-E032", { module: label, check: `codemod ${file.split("/").slice(-1)[0]} (exit ${r.status ?? r.error?.code ?? "?"})` });
+  if (!out || typeof out.changed !== "object") fail("FND-E032", { module: label, check: `codemod ${file.split("/").slice(-1)[0]} (exit ${r.status ?? r.signal ?? r.error?.code ?? "?"})`, notree: NO_TREE });
   return new Map(Object.entries(out.changed).filter(([path]) => Object.hasOwn(files, path)));
 }
 
@@ -78,7 +83,7 @@ export function stageModule(appDir, plan) {
   for (const rel of [...writes.keys(), ...plan.removes]) { const b = readRel(appDir, rel); current[rel] = b === null ? null : hashOf(b); }
   for (const [rel, buf] of writes) writeInside(appDir, `${dir}/files/${rel}`, buf);
   const doc = { module: plan.id, dest: plan.dest, from: plan.from, to: plan.to, entry: plan.entry, writes: [...writes.keys()].sort(), removes: [...plan.removes].sort(),
-    conflicts: plan.conflicts.map((c) => ({ rel: c.rel, reason: c.reason, hunks: (c.hunks ?? []).map((h) => ({ line: h.line, app: h.app.slice(0, 2).join(" ").slice(0, 120), upstream: h.upstream.slice(0, 2).join(" ").slice(0, 120) })) })),
+    conflicts: plan.conflicts.map((c) => ({ rel: c.rel, reason: c.reason, binary: c.binary === true, hunks: (c.hunks ?? []).map((h) => ({ line: h.line, app: h.app.slice(0, 2).join(" ").slice(0, 120), upstream: h.upstream.slice(0, 2).join(" ").slice(0, 120) })) })),
     current, template_files: plan.tracked ?? {}, package: plan.pkgWanted ?? null, notes: plan.releaseNotes ?? [] };
   writeInside(appDir, pendingFile(plan.id), `${JSON.stringify(doc, null, 2)}\n`);
 }
@@ -113,8 +118,10 @@ export function writeReport(appDir) {
     lines.push(`## ${id} ${p.from} -> ${p.to}: ${p.conflicts.length} file(s) need a decision`, "");
     if (p.notes.length > 0) lines.push("Release notes:", ...p.notes.map((n) => `- ${n}`), "");
     for (const c of p.conflicts) {
-      lines.push(`### ${c.rel}`, "", `${c.reason}. Resolve it in \`${STAGE_DIR}/${id}/files/${c.rel}\` (remove every marker), then run \`foundry accept ${id}\`.`);
-      for (const h of c.hunks) lines.push(`- hunk at line ${h.line}: app \`${h.app}\` / upstream \`${h.upstream}\``);
+      const where = `\`${STAGE_DIR}/${id}/files/${c.rel}\``;
+      lines.push(`### ${c.rel}`, "", c.binary ? `${c.reason}. Choose: \`foundry accept ${id} --take upstream\` uses the staged upstream copy ${where}, \`--take app\` keeps the app's.`
+        : `${c.reason}. Resolve it in ${where} (remove every marker; delete the staged file to keep the app's own), then run \`foundry accept ${id}\`.`);
+      for (const h of c.hunks ?? []) lines.push(`- hunk at line ${h.line}: app \`${h.app}\` / upstream \`${h.upstream}\``);
       lines.push("");
     }
   }

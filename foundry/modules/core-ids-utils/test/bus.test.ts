@@ -138,6 +138,20 @@ describe("typed event bus", () => {
     const fns = defineEvents({ any: { safeParse: (x: unknown) => ({ success: true as const, data: x }) } });
     await expect(fns.publish("any", { f: () => 1 })).rejects.toThrow(TypeError);
     expect(fns.lastSeq).toBe(0);
+    // Nested objects and arrays are frozen too, not only the top level.
+    const nested = { order: { lines: [{ sku: "a", qty: 1 }], meta: { tags: ["x"] } } };
+    fns.subscribe("any", (e) => {
+      const p = e.payload as typeof nested;
+      const line = p.order.lines[0];
+      if (line) line.qty = 99;
+      p.order.meta.tags.push("y");
+      p.order.lines.push({ sku: "b", qty: 2 });
+    });
+    const after: unknown[] = [];
+    fns.subscribe("any", (e) => void after.push(e.payload));
+    await fns.publish("any", nested);
+    expect(after).toEqual([{ order: { lines: [{ sku: "a", qty: 1 }], meta: { tags: ["x"] } } }]);
+    expect(fns.since(0).events[0]?.payload).toEqual({ order: { lines: [{ sku: "a", qty: 1 }], meta: { tags: ["x"] } } });
   });
 
   it("types: publish of an unknown name fails, and the payload type is inferred from the schema", async () => {

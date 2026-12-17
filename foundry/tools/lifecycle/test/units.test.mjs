@@ -80,3 +80,9 @@ test("the merge runs with no user or system git configuration and no prompt", { 
   const r = mergeText("x\nA\n", base, "x\nB\n", { PATH: process.env.PATH, HOME: home, GIT_CONFIG_GLOBAL: join(home, ".gitconfig") });
   assert.doesNotMatch(r.text, /^\|\|\|\|\|\|\|/m, "the user's diff3 style is not picked up");
 });
+
+test("hasMarkers sees any marker line on its own, LF or CRLF, and nothing else", () => {
+  for (const t of ["a\r\n<<<<<<< app\r\nx\r\n=======\r\ny\r\n>>>>>>> upstream\r\n", "a\n=======\nb\n", "a\n>>>>>>> upstream\n", "x\n||||||| base\n", "<<<<<<<\n"]) assert.equal(hasMarkers(t), true, JSON.stringify(t));
+  for (const t of ["a == b\n", "x\n========\n", "// <<<<<<< in a comment\n", "Title\n===\n"]) assert.equal(hasMarkers(t), false, JSON.stringify(t));
+  assert.deepEqual(conflictHunks("<<<<<<< app\r\na\r\n=======\r\nb\r\n>>>>>>> upstream\r\n"), [{ line: 1, app: ["a"], upstream: ["b"] }]);
+});

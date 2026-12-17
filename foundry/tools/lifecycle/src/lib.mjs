@@ -1,7 +1,7 @@
 // Shared helpers of the lifecycle commands: the app context, semver, CHANGELOG sections, the kit side of a module,
 // the exclusive app lock and small file helpers. Everything here is read-only except withAppLock.
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, writeSync } from "node:fs";
+import { join, sep } from "node:path";
 import { fail, walk } from "../../cli/src/index.mjs";
 import { BASE_DIR, findApp, hashOf, readLock, roots } from "../../apply/src/index.mjs";
 import { inside } from "../../apply/src/safe.mjs";
@@ -10,6 +10,8 @@ export { BASE_DIR, hashOf };
 export const STAGE_DIR = ".foundry/upgrade";
 export const PROPOSALS_DIR = ".foundry/proposals";
 export const REPORT_FILE = "UPGRADE-REPORT.md";
+/** Said beside an FND-E032 raised before any rehearsal: the catalogue's text speaks of a temporary tree. */
+export const NO_TREE = "no temporary tree was made for this check, so there is none to inspect, and the app is untouched: fix the cause named above, then rerun the upgrade";
 /** The exclusive app lock every mutating command takes (apply's new/add/remove/wire should take the same file). */
 export const MUTEX_FILE = "foundry.lock.json.lock";
 
@@ -102,21 +104,30 @@ export function appContext(ctx) {
   return { appDir, lock: readLock(appDir) };
 }
 
-/** Bytes of an app-relative file, or null when it is missing or not a regular file. */
+const realRoots = new Map();
+/** True when abs, with every link resolved, is still inside the app (a directory link out of the app is refused). */
+function staysInside(appDir, abs) {
+  if (!realRoots.has(appDir)) realRoots.set(appDir, realpathSync(appDir));
+  const root = realRoots.get(appDir);
+  const real = realpathSync(abs);
+  return real === root || real.startsWith(root + sep);
+}
+
+/** Bytes of an app-relative file, or null when it is missing, not a regular file, or reached through a link out of the app. */
 export function readRel(appDir, rel) {
   const abs = inside(appDir, rel);
   try {
-    return lstatSync(abs).isFile() ? readFileSync(abs) : null;
+    return lstatSync(abs).isFile() && staysInside(appDir, abs) ? readFileSync(abs) : null;
   } catch {
     return null;
   }
 }
 
-/** Files under an app-relative directory (relative to it, sorted), [] when absent. */
+/** Files under an app-relative directory (relative to it, sorted), [] when absent or reached through a link out of the app. */
 export function filesUnder(appDir, rel) {
   const abs = inside(appDir, rel);
   try {
-    return lstatSync(abs).isDirectory() ? walk(abs) : [];
+    return lstatSync(abs).isDirectory() && staysInside(appDir, abs) ? walk(abs) : [];
   } catch {
     return [];
   }

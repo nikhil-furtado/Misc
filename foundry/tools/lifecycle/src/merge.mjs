@@ -40,16 +40,26 @@ export function conflictHunks(text) {
   const out = [];
   let cur = null;
   let side = null;
-  text.split("\n").forEach((line, i) => {
-    if (line.startsWith("<<<<<<< ")) { cur = { line: i + 1, app: [], upstream: [] }; side = "app"; return; }
+  text.split("\n").map((l) => l.replace(/\r$/, "")).forEach((line, i) => {
+    if (/^<<<<<<<(?: |$)/.test(line)) { cur = { line: i + 1, app: [], upstream: [] }; side = "app"; return; }
     if (!cur) return;
-    if (line.startsWith("||||||| ")) { side = null; return; }
+    if (/^\|{7}(?: |$)/.test(line)) { side = null; return; }
     if (line === "=======") { side = "upstream"; return; }
-    if (line.startsWith(">>>>>>> ")) { out.push(cur); cur = null; side = null; return; }
+    if (/^>>>>>>>(?: |$)/.test(line)) { out.push(cur); cur = null; side = null; return; }
     if (side) cur[side].push(line);
   });
   return out;
 }
 
-/** True when text still holds a conflict marker block. */
-export const hasMarkers = (text) => /^<<<<<<< [^\n]*\n[\s\S]*?^=======\n[\s\S]*?^>>>>>>> /m.test(text);
+/**
+ * True when any conflict marker line remains on its own (LF or CRLF): <<<<<<<, |||||||, ======= or >>>>>>>. A
+ * half-removed block (only the ======= line left, say) still counts, so accept never writes a marker into the app.
+ */
+export const hasMarkers = (text) => /^(?:<{7}|\|{7}|>{7})(?:[ \t][^\n]*)?\r?$|^={7}\r?$/m.test(text);
+
+/** A conflict with no merge (no git, no base, added on both sides, deleted in the app): the whole file as one block. */
+export function wholeFileMarkers(app, upstream, appLabel = "app") {
+  const eol = /\r\n/.test(`${app}${upstream}`) ? "\r\n" : "\n";
+  const side = (t) => (t === "" || t.endsWith("\n") ? t : `${t}${eol}`);
+  return `<<<<<<< ${appLabel}${eol}${side(app)}=======${eol}${side(upstream)}>>>>>>> upstream${eol}`;
+}

@@ -65,11 +65,18 @@ export function appStatus(home, registry, appDir, lock) {
   };
 }
 
+/** What to do about one open advisory: regenerate a malformed file, hand-port a detached module's fix, else upgrade. */
+export function advisoryRemedy(m, a) {
+  if (a.malformed) return "the Foundry checkout's advisories file is unreadable: rerun foundry index there (until then it counts as open)";
+  if (m.detached) return `${m.id} is detached, so upgrade will not take the fix: port it by hand (foundry outdated shows the release), then foundry detach ${m.id} --undo and foundry upgrade ${m.id} --security-only to record the fixed version`;
+  return `foundry upgrade ${m.id} --security-only`;
+}
+
 export function statusLines(st) {
   const width = Math.max(8, ...st.modules.map((m) => m.id.length));
   const lines = st.modules.map((m) => `${m.id.padEnd(width)}  ${m.version}${m.latest && m.latest !== m.version ? ` -> ${m.latest}` : ""}  ${m.install}  ${m.states.join(", ")}`);
   for (const m of st.modules) {
-    for (const a of m.security) lines.push(`  SECURITY ${m.id}: fixed in ${a.fixed_in} (${a.severity}) ${a.summary}`);
+    for (const a of m.security) lines.push(`  SECURITY ${m.id}: fixed in ${a.fixed_in} (${a.severity}) ${a.summary}`, `    remedy: ${advisoryRemedy(m, a)}`);
     if (m.drift.length > 0) lines.push(`  DRIFT ${m.id}: ${m.drift.slice(0, 5).join(", ")}${m.drift.length > 5 ? ` and ${m.drift.length - 5} more` : ""} (revert, or foundry eject ${m.id})`);
   }
   for (const t of st.themes) lines.push(`theme:${t.id}  ${t.states.join(", ")}`);

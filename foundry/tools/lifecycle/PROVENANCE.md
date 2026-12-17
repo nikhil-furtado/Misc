@@ -10,7 +10,7 @@ None. The unit builds on foundry-cli-apply (`tools/apply/src`) and foundry-cli-c
 
 ## Ledger lessons
 
-The unit has no ledger lessons of its own. Invariants 1 to 23 (`lessons.json`, class defect) come from the specification and the acceptance list. Every security invariant (1, 2, 3, 17, 18, 19, 20, 21) and the correctness invariants 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 22 and 23 have a mutation probe run by `test/probes.test.mjs`.
+The unit has no ledger lessons of its own. Invariants 1 to 23 (`lessons.json`, class defect) come from the specification and the acceptance list; 24 to 29 come from the round 1 verdict (removed or renamed migrations, marker-less conflicts, advisories united and failing closed, ignored env files only, the codemod sandbox). Every security invariant (1, 2, 3, 17 to 21, 24, 26 to 29) and the correctness invariants 4 to 8, 10 to 15, 22, 23 and 25 have a mutation probe run by `test/probes.test.mjs`.
 
 ## Ported tests
 
@@ -20,7 +20,7 @@ The unit has no ledger lessons of its own. Invariants 1 to 23 (`lessons.json`, c
 
 ## Deviations
 
-- On a conflict the merged files with markers are staged in `.foundry/upgrade/<id>/files/` and `UPGRADE-REPORT.md` is written at the app root; the app's source, lock and base stay unchanged. `foundry accept <id>` applies the staged plan. Without git the upstream file is staged for a hand merge (no `<file>.foundry-new` in the tree).
+- On a conflict the merged files with markers are staged in `.foundry/upgrade/<id>/files/` and `UPGRADE-REPORT.md` is written at the app root; the app's source, lock and base stay unchanged. `foundry accept <id>` applies the staged plan. Without git (and for any conflict nothing could merge) the file is staged as one whole-file marker block, app above and upstream below, instead of `<file>.foundry-new` in the tree, so accept cannot pass without a decision; a binary conflict is decided with `accept --take upstream|app`.
 - `--major` is required for a new api major or any `[breaking]` entry; codemods run in a child process with the contract `(text, { path }) => string`.
 - `--security-only` takes patch releases only (same major.minor) with a `[security]` entry.
 - The contrast gate uses an AA pair table local to this tool until design-tokens-build or design-tokens-contract exports the authoritative one.
@@ -30,3 +30,5 @@ The unit has no ledger lessons of its own. Invariants 1 to 23 (`lessons.json`, c
 - `status --ci` and `doctor` failures use FND-E050 (the catalogue's verification failure), whose Fix line speaks of `foundry verify`; the printed findings above it say what to do.
 - A template file that uses `{{app_name}}` is always offered as a proposal, because the lock does not record the app name.
 - tools/gates runs the static checks only; runtime checks are not installed on this host, so the status is capped at verified-partial.
+- An FND-E032 raised before the rehearsal (a refused migration, a codemod, the contrast gate) keeps the catalogue's text, which speaks of a temporary tree, and is followed by a `note:` line that says none was made; a catalogue entry without that wording is a request for foundry-schemas.
+- `detach <id> --undo` re-attaches a module so a hand-ported security fix can be recorded by `upgrade --security-only`; the lock schema has no field for acknowledging an advisory.

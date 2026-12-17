@@ -21,7 +21,7 @@ describe("the test cascade itself", () => {
     expect(matches(".a > .b", [div(["a"]), div(["b"])])).toBe(true);
     expect(matches(".a > .b", [div(["a"]), div(), div(["b"])])).toBe(false);
     expect(matches(".a .b", [div(["a"]), div(), div(["b"])])).toBe(true);
-    expect(matches(".a + .b", [div(["a"]), div(["b"])])).toBe(false);
+    expect(() => matches(".a + .b", [div(["a"]), div(["b"])])).toThrow("cannot decide");
     const yes = () => true;
     const noBlur = (p: string) => !p.includes("backdrop-filter");
     expect(evalSupports("(a: b) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))", yes)).toBe(true);
@@ -30,6 +30,23 @@ describe("the test cascade itself", () => {
     const cyc = new Cascade(":root { --a: var(--b); --b: var(--a); --c: var(--missing, 1px); }");
     expect(cyc.customs([html()]).has("--a")).toBe(false);
     expect(cyc.customs([html()]).get("--c")).toBe("1px");
+  });
+
+  it("refuses what it cannot model instead of guessing, also inside :not()", () => {
+    const el = [div(["a"], { id: "x", "data-x": "y z" })];
+    expect(() => matches(".a:not(.b + .c)", el)).toThrow("cannot decide");
+    expect(() => matches(".a:not(:nth-child(2))", el)).toThrow("cannot decide");
+    expect(() => matches(".a:not([data-x=y i])", el)).toThrow("cannot decide");
+    expect(matches(".a:not(#x)", el)).toBe(false);
+    expect(matches(".a:not([data-x~=y])", el)).toBe(false);
+    expect(matches(".a:not(:hover)", el)).toBe(true); // an element at rest
+    expect(matches(".a::before", el)).toBe(false);
+    expect(matches(".b:not(.b + .c)", el)).toBe(false); // decided by .b alone
+    expect(() => new Cascade(".a { color: red !important; }").declarations(el, 0)).toThrow("!important");
+    expect(new Cascade(".b { color: red !important; }").declarations(el, 0)).toEqual([]);
+    expect(() => new Cascade("@layer a { @layer b { .a { --v: 1; } } }")).toThrow("nested @layer");
+    expect(() => new Cascade("@layer a.b { .a { --v: 1; } }")).toThrow("nested @layer");
+    expect(() => new Cascade("@scope (.a) { .b { --v: 1; } }")).toThrow("@scope");
   });
 });
 
@@ -65,14 +82,29 @@ describe("mode scopes on tokens.css", () => {
     expect(c.customs([html(), div(["dark"])]).get("--duration-base")).toBe("200ms");
   });
 
-  it("[INV-design-tokens-contract-12] the dark variant matches in .dark and never inside a forced-light island", () => {
+  it("[INV-design-tokens-contract-12] the dark variant follows the nearest mode scope: a light root never blocks a dark section", () => {
     const variant = postcss.parse(moduleText("css/tailwind-theme.css")).nodes.find((n): n is AtRule => n.type === "atrule" && n.name === "custom-variant")!;
     const selector = /^dark \((.*)\)$/.exec(variant.params)![1]!.replace("&", ".probe");
-    expect(matches(selector, [html(["dark"]), div(["probe"])])).toBe(true);
-    expect(matches(selector, [html([], { "data-mode": "dark" }), div(["probe"])])).toBe(true);
-    expect(matches(selector, [html(["dark"]), div(["theme-light"]), div(["probe"])])).toBe(false);
-    expect(matches(selector, [html(["dark"]), div([], { "data-mode": "light" }), div(["probe"])])).toBe(false);
-    expect(matches(selector, [html(), div(["probe"])])).toBe(false);
+    const probe = div(["probe"]);
+    const lightAttr = { "data-mode": "light" };
+    const darkAttr = { "data-mode": "dark" };
+    const cases: [string, El[], boolean][] = [
+      ["dark root class", [html(["dark"]), probe], true],
+      ["dark root attribute", [html([], darkAttr), probe], true],
+      ["dark element itself", [html(), div(["dark", "probe"])], true],
+      ["no mode", [html(), probe], false],
+      ["light root", [html(["theme-light"]), probe], false],
+      ["dark section under a light root attribute", [html([], lightAttr), div(["dark"]), probe], true],
+      ["dark section under a light root class", [html(["theme-light"]), div(["dark"]), probe], true],
+      ["dark attribute section under a light root", [html([], lightAttr), div([], darkAttr), probe], true],
+      ["light island in dark (class)", [html(["dark"]), div(["theme-light"]), probe], false],
+      ["light island in dark (attribute)", [html(["dark"]), div([], lightAttr), probe], false],
+      ["light island element itself", [html([], darkAttr), div(["theme-light", "probe"])], false],
+      ["dark in light in dark", [html(["dark"]), div(["theme-light"]), div(["dark"]), probe], true],
+      ["dark in light in dark under a light root", [html([], lightAttr), div(["dark"]), div(["theme-light"]), div([], darkAttr), probe], true],
+      ["light in dark under a light root", [html([], lightAttr), div(["dark"]), div(["theme-light"]), probe], false],
+    ];
+    for (const [name, path, want] of cases) expect(matches(selector, path), name).toBe(want);
   });
 });
 

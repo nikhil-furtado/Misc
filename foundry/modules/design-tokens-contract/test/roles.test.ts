@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CONTRACT_VERSION, MODES, ROLE_GROUPS, STATE_TONES, TOKEN_ROLES, contractManifest, isTokenRole, scaleVar, tokenVar } from "../src/index";
+import { ALIASES, CONTRACT_VERSION, MODES, PAIRS, ROLE_GROUPS, STATE_TONES, TOKEN_ROLES, contractManifest, isTokenRole, scaleVar, tokenVar } from "../src/index";
 import { scaleVars } from "../src/scales";
 import { hasSchema, moduleText, modulePath, schemaPath } from "./helpers/files";
 
@@ -44,6 +44,22 @@ describe("roles", () => {
 describe("machine-readable contract", () => {
   it("[INV-design-tokens-contract-19] contract/tokens.manifest.json is byte-equal to contractManifest()", () => {
     expect(moduleText("contract/tokens.manifest.json")).toBe(`${JSON.stringify(contractManifest(), null, 2)}\n`);
+  });
+
+  it("alias names are a reserved namespace: no contract role is named like a library alias", () => {
+    const aliasNames = Object.keys(ALIASES);
+    expect(aliasNames.length).toBeGreaterThan(0);
+    expect(TOKEN_ROLES.filter((r) => aliasNames.includes(r))).toEqual([]);
+    for (const target of Object.values(ALIASES)) expect(isTokenRole(target), target).toBe(true);
+    expect(Object.keys(contractManifest().aliases)).toEqual(aliasNames);
+  });
+
+  it("the docs state the pairs count the code has", () => {
+    for (const file of ["AGENT.md", "CHANGELOG.md"]) {
+      const said = [...moduleText(file).matchAll(/`PAIRS` \((\d+) rows/g)].map((m) => Number(m[1]));
+      expect(said.length, file).toBeGreaterThan(0);
+      for (const n of said) expect(n, file).toBe(PAIRS.length);
+    }
   });
 
   it("loads as plain JSON for non-TypeScript readers", () => {

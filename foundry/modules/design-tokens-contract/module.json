@@ -95,7 +95,7 @@
       "id": "INV-design-tokens-contract-10",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The built-in measure reads hex only: an unreadable or translucent colour measures NaN and fails its row (ok is ratio >= min), so another syntax needs an injected contrast function.",
+      "rule": "The built-in reader is hex only: an unreadable or translucent colour measures NaN and fails its row (ok is ratio >= min); another syntax needs an injected ColorReader, which drives pairs, glass and the chart hue gap alike.",
       "test": "test/gate.test.ts::[INV-design-tokens-contract-10] an unreadable colour is NaN and fails its row; another syntax needs an injected measure",
       "probe": {
         "file": "src/gate.ts",
@@ -119,8 +119,8 @@
       "id": "INV-design-tokens-contract-12",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The dark: variant matches inside .dark or data-mode=dark and never inside a forced-light island.",
-      "test": "test/css.test.ts::[INV-design-tokens-contract-12] declares the dark variant with the forced-light island excluded"
+      "rule": "The dark: variant follows the nearest mode scope: it matches inside .dark or data-mode=dark (also under a light root), never inside a light island that sits inside dark, and again inside a dark island within that island.",
+      "test": "test/cascade.test.ts::[INV-design-tokens-contract-12] the dark variant follows the nearest mode scope: a light root never blocks a dark section"
     },
     {
       "id": "INV-design-tokens-contract-13",
@@ -152,7 +152,7 @@
       "id": "INV-design-tokens-contract-16",
       "class": "defect",
       "severity": "security",
-      "rule": "A theme role value is a plain colour literal matched by an anchored pattern (hex, rgb, hsl, oklch), so nothing written into a theme file can leave its CSS declaration.",
+      "rule": "A theme role value is a plain colour literal matched by an anchored pattern (hex, rgb, hsl, oklch) whose argument class admits no declaration breakout, equal to the theme schema's colorValue, so nothing written into a theme file can leave its CSS declaration.",
       "test": "test/theme.test.ts::[INV-design-tokens-contract-16] a role value must be a plain colour literal: nothing that could leave the CSS declaration passes",
       "probe": {
         "file": "src/theme.ts",

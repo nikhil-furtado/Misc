@@ -23,10 +23,10 @@ export function localNotifier(): Notifier & { outbox: { to: string; body: string
   const outbox: { to: string; body: string }[] = [];
   return {
     outbox,
-    async send(message) {
-      if (message.to === "") return err("no recipient", false);
+    send(message) {
+      if (message.to === "") return Promise.resolve(err("no recipient", false));
       outbox.push(message);
-      return ok({ id: `local-${outbox.length}` });
+      return Promise.resolve(ok({ id: `local-${outbox.length}` }));
     },
   };
 }
@@ -37,7 +37,7 @@ export const notifiers = defineDriver<Notifier>("notify", {
     local: { create: () => localNotifier(), describe: "messages are kept in memory (development)" },
     webhook: {
       needs: ["NOTIFY_WEBHOOK_URL", "NOTIFY_WEBHOOK_TOKEN"],
-      create: () => ({ send: async () => err("the webhook driver is out of scope for this example", true) }),
+      create: () => ({ send: () => Promise.resolve(err("the webhook driver is out of scope for this example", true)) }),
     },
   },
 });
@@ -67,7 +67,7 @@ export async function runExample(settings: Readonly<Record<string, string | unde
     if (notifier.ok) await notifier.value.send({ to: "ops", body: `order ${e.payload.orderId}` });
   });
   await ctx.services.bus.publish("order.placed", { orderId, totalMinor: 49_900 });
-  const total = await ctx.services.totals.getOrLoad(orderId, async () => 49_900);
+  const total = await ctx.services.totals.getOrLoad(orderId, () => Promise.resolve(49_900));
   const svg = qrToSvg(encodeQr(orderId, { ecc: "M" }), { title: "Order code" });
   return { orderId, total, integrations: ctx.integrations(), svgBytes: svg.length };
 }

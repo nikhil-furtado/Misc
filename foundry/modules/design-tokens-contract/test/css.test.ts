@@ -4,6 +4,7 @@ import { ALIASES, DENSITY, FOUNDRY_PLAIN, GLASS, MOTION, RADIUS, SPACE, TOKEN_RO
 import { MODE_SCOPE_VARS } from "../src/manifest";
 import { BREAKPOINTS, ELEVATION_TINT, SHADOW, scaleVars } from "../src/scales";
 import { elevationTint } from "../src/surfaces";
+import { specificity } from "./helpers/cascade";
 import { moduleText } from "./helpers/files";
 
 const SHEETS = ["css/tokens.css", "css/tailwind-theme.css", "css/surfaces.css"] as const;
@@ -119,8 +120,11 @@ describe("tailwind-theme.css bridge", () => {
     expect(bps).toEqual(BREAKPOINTS);
   });
 
-  it("[INV-design-tokens-contract-12] declares the dark variant with the forced-light island excluded", () => {
-    const variant = sheet.nodes.find((n): n is AtRule => n.type === "atrule" && n.name === "custom-variant");
-    expect(variant?.params).toMatch(/^dark \(&:where\(.*\.dark.*\):not\(:where\(.*\.theme-light.*\)\)\)$/);
+  it("declares the dark variant once, with zero specificity added to the utility", () => {
+    const variants = sheet.nodes.filter((n): n is AtRule => n.type === "atrule" && n.name === "custom-variant");
+    expect(variants.map((v) => v.params.split(" ")[0])).toEqual(["dark"]);
+    const selector = /^dark \((&:where\(.*\):not\(:where\(.*\)\))\)$/.exec(variants[0]!.params)?.[1];
+    expect(selector).toBeDefined();
+    expect(specificity(selector!.replace("&", ".u"))).toEqual([0, 1, 0]);
   });
 });

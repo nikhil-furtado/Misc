@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- [security] accept sees every conflict marker line, CRLF and half-removed blocks included; a conflict nothing could merge (no git, no base, added on both sides, deleted in the app) is staged as whole-file markers, and a binary one needs `accept --take upstream|app` (INV-8, INV-25).
+- [security] An edited overrides.css never enters a plan, a codemod's conflict path included; accept refuses it and gates a cascade change (INV-23).
+- [security] Advisories unite the advisories file with the CHANGELOG, and a malformed file fails closed (INV-26, INV-27); doctor's secrets scan skips only ignored env files and `--ci` fails without a scanner (INV-28).
+- [security] Release codemods run under Node's permission model and are killed with SIGKILL on timeout (INV-29); removed or renamed migrations are pinned (INV-24).
+- [fix] The contrast gate parses `[data-mode]`, `prefers-color-scheme` and `[data-theme]` instead of guessing from substrings (INV-12).
+- [fix] Bypass flags `DUMMY_*` and `MOCK_*`, any value but an explicit off counts as on; `fleet status --ci` fails on an unreadable fleet file; `detach --undo` and a detached-module remedy; reads refuse links out of the app; accurate texts for pre-rehearsal FND-E032 and `backport --out`; `install-skills` refuses a relative HOME.
+
 ## 0.1.0
 
 - [feat] `foundry status [--ci]`, `outdated`, `diff <id>` and `fleet status`: where each app stands against the local checkout, offline.

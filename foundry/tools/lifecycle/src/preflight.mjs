@@ -4,12 +4,14 @@ import { prodReport } from "../../apply/src/env.mjs";
 import { formatFndError } from "../../cli/src/contract.mjs";
 
 const f = (level, check, text) => ({ level, check, text });
-const TRUTHY = /^(1|true|yes|on)$/i;
+/** A bypass flag is off only when it says so explicitly (false, 0, off, no) or is empty; any other value counts as on. */
+const OFF = /^(?:|0|false|no|off)$/i;
 /**
- * Development bypass flags that must be off in production, by shape: any DEV_* flag, anything with BYPASS in its name,
- * an AUTH, CSRF, LOGIN or OTP switch that is DISABLED, OFF or SKIP, and DISABLE_, SKIP_ or NO_ followed by one of those.
+ * Development bypass flags that must be off in production, by shape: any DEV_*, DUMMY_* or MOCK_* flag, anything with
+ * BYPASS in its name, an AUTH, CSRF, LOGIN or OTP switch that is DISABLED, OFF or SKIP, and DISABLE_, SKIP_ or NO_
+ * followed by one of those.
  */
-export const BYPASS = /^(?:DEV_[A-Z0-9_]+|[A-Z0-9_]*BYPASS[A-Z0-9_]*|(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:DISABLED?|OFF|SKIP)|(?:DISABLE|SKIP|NO)_(?:AUTH|CSRF|LOGIN|OTP)[A-Z0-9_]*|ALLOW_MOCK_[A-Z0-9_]+)$/;
+export const BYPASS = /^(?:(?:DEV|DUMMY|MOCK)_[A-Z0-9_]+|[A-Z0-9_]*BYPASS[A-Z0-9_]*|(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:DISABLED?|OFF|SKIP)|(?:DISABLE|SKIP|NO)_(?:AUTH|CSRF|LOGIN|OTP)[A-Z0-9_]*|ALLOW_MOCK_[A-Z0-9_]+)$/;
 const JOB_CALL = /\b(?:defineJob|registerJob)\s*\(/;
 
 /** True when the app-owned jobs registry (<dest>/registry/jobs.ts) lists at least one job. */
@@ -37,7 +39,7 @@ export function prodFindings(model, env, { installed, appTexts, jobsText = null 
     out.push(f("info", "prod-db", "migrations: not checked here (the CLI has no database driver); run npm run db -- status against production before the first deploy"));
   }
   for (const name of Object.keys(env).filter((n) => BYPASS.test(n)).sort()) {
-    if (TRUTHY.test(String(env[name]).trim())) out.push(f("fail", "prod-bypass", formatFndError("FND-E043", { flag: name }).lines.join(" ")));
+    if (!OFF.test(String(env[name]).trim())) out.push(f("fail", "prod-bypass", formatFndError("FND-E043", { flag: name }).lines.join(" ")));
   }
   if (installed.has("jobs-scheduler") && !jobsRegistered(jobsText) && !appTexts.some((t) => JOB_CALL.test(t))) {
     out.push(f("fail", "prod-jobs", "jobs-scheduler is installed but no job is registered (the jobs registry is empty): the scheduler tick would run nothing"));

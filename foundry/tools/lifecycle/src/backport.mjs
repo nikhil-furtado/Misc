@@ -3,7 +3,7 @@
 // hash-checked against the lock, for managed ones) to the app's copy, with every path rewritten to modules/<id>/...
 // so `git apply` accepts it at the kit root. Binary files are listed, never encoded.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { EXIT, assertId, fail, isFile, usage } from "../../cli/src/index.mjs";
 import { checkTarget, writeInside } from "../../apply/src/safe.mjs";
 import { appContext, filesUnder, findRow, hashOf, kitModule, readRel, textOf } from "./lib.mjs";
@@ -67,6 +67,8 @@ export async function run(ctx) {
     return EXIT.ok;
   }
   const out = ctx.flags.out ?? `.foundry/backport/${id}-${row.entry.version}.patch`;
+  const abs = resolve(appDir, out);
+  if (isAbsolute(out) || !abs.startsWith(appDir + sep)) usage(`--out ${out} is outside the app: give a path relative to the app root (default .foundry/backport/${id}-${row.entry.version}.patch)`);
   checkTarget(appDir, out);
   writeInside(appDir, out, patch);
   ctx.out.respond({ ok: true, module: id, from: row.entry.version, out, files, binary, patch }, [

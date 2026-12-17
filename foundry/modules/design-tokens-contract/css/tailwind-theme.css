@@ -8,8 +8,13 @@
  * Tailwind from emitting :root { --radius-sm: var(--radius-sm) }, a self-reference that would void the token.
  */
 
-/* dark: matches inside .dark or [data-mode="dark"], never inside a forced-light island. */
-@custom-variant dark (&:where(.dark, .dark *, [data-mode="dark"], [data-mode="dark"] *):not(:where(.theme-light, .theme-light *, [data-mode="light"], [data-mode="light"] *)));
+/*
+ * dark: follows the nearest mode scope. It matches inside .dark or [data-mode="dark"], except inside a light scope
+ * (.theme-light or [data-mode="light"]) that sits inside a dark one, unless a dark scope sits inside that light island
+ * again. A light scope with no dark scope above it (a light <html>) never blocks a dark section. Supported depth: dark,
+ * light in dark, dark in light in dark; a light island one level deeper still (inside dark in light in dark) is not.
+ */
+@custom-variant dark (&:where(:is(.dark, [data-mode="dark"]), :is(.dark, [data-mode="dark"]) *):not(:where(:is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]), :is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) *):not(:where(:is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) :is(.dark, [data-mode="dark"]), :is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) :is(.dark, [data-mode="dark"]) *))));
 
 @theme inline reference {
   /* Colour roles */

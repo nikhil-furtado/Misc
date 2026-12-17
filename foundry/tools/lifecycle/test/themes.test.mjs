@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { foundry, newApp, read, readJ, snapshot, write } from "./helpers.mjs";
+import { foundry, newApp, read, readJ, sha, snapshot, write } from "./helpers.mjs";
 import { contrast, gateCascade, parseColor } from "../src/contrast.mjs";
 
 const OVERRIDES = "src/styles/foundry/overrides.css";
@@ -42,6 +42,15 @@ test("[INV-foundry-cli-lifecycle-12] the gate judges the final cascade: an overr
   assert.equal(gateCascade(weak, ":root {\n  --color-ink-2: var(--ink-1);\n  --ink-1: #202020;\n}").ok, true);
   assert.equal(gateCascade(theme, ":root { --ink-2: nonsense; }").ok, false, "an unreadable colour fails closed");
   assert.equal(gateCascade(theme, "[data-mode=dark] { --ink-2: #c8c8c8; }").ok, true, "a dark-only override does not touch light");
+  // Selectors are parsed, not guessed from substrings: a theme id with "dark" in it, the media query, theme scoping.
+  const ops = { ...theme, id: "dark-ops", color: { ...theme.color, "ink-1": { light: "#111111" } } };
+  const light = gateCascade(ops, '[data-theme="dark-ops"][data-mode="light"] { --ink-1: #aaaaaa; }');
+  assert.deepEqual(light.rows.filter((r) => !r.pass).map((r) => `${r.mode} ${r.fg}/${r.bg}`), ["light ink-1/canvas"]);
+  assert.equal(gateCascade(theme, "@media (prefers-color-scheme: dark) {\n  :root { --ink-2: #c8c8c8; }\n}\n").ok, true, "a dark media query does not touch light");
+  assert.equal(gateCascade(theme, "@media (prefers-color-scheme: light) { :root { --ink-2: #c8c8c8; } }").ok, false);
+  assert.equal(gateCascade(theme, "[data-theme='other'] { --ink-2: #c8c8c8; }", "calm").ok, true, "another theme's block does not apply");
+  assert.equal(gateCascade(theme, "[data-theme='calm'], .x { --ink-2: #c8c8c8; }", "calm").ok, false);
+  assert.equal(gateCascade(theme, ".darkened, .lightbox { --ink-2: #c8c8c8; }").ok, false, "other selectors set both modes");
 });
 
 test("[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades", async () => {
@@ -110,4 +119,51 @@ test("[INV-foundry-cli-lifecycle-23] a release codemod never rewrites the app's 
   const r = await foundry(s, ["upgrade", "ui-cards", "--major"]);
   assert.equal(r.code, 0, r.out);
   assert.equal(read(s.app, OVERRIDES), mine);
+
+  // The conflict path: a --major upgrade that stops on a conflict stages no overrides.css, and accept never writes it.
+  const c = await newApp({ add: ["ui-cards"] });
+  write(c.app, OVERRIDES, mine);
+  const src = "src/foundry/ui-cards/src/index.ts";
+  write(c.app, src, read(c.app, src).replace("`Card ${name}`", "`Tile ${name}`"));
+  const kit = join(c.home, "modules/ui-cards");
+  write(kit, "codemods/1.0.0-to-2.0.0.mjs", codemod);
+  write(kit, "src/index.ts", read(kit, "src/index.ts").replace("`Card ${name}`", "`Card: ${name}`"));
+  write(kit, "module.json", `${JSON.stringify({ ...JSON.parse(read(kit, "module.json")), version: "2.0.0", api: 2 }, null, 2)}\n`);
+  write(kit, "CHANGELOG.md", read(kit, "CHANGELOG.md").replace("# Changelog\n\n", "# Changelog\n\n## 2.0.0\n\n- [breaking] new api\n\n"));
+  const staged = await foundry(c, ["upgrade", "ui-cards", "--major"]);
+  assert.equal(staged.code, 3, staged.out);
+  assert.equal(read(c.app, OVERRIDES), mine);
+  assert.equal(snapshot(join(c.app, ".foundry/upgrade")).some((l) => l.includes("overrides.css")), false, "overrides.css is not staged");
+  const file = `.foundry/upgrade/ui-cards/files/${src}`;
+  write(c.app, file, read(c.app, file).replace(/^<<<<<<< app\n([\s\S]*?)^=======\n[\s\S]*?^>>>>>>> upstream\n/m, "$1"));
+  const accepted = await foundry(c, ["accept", "ui-cards"]);
+  assert.equal(accepted.code, 0, accepted.out);
+  assert.equal(read(c.app, OVERRIDES), mine, "accept leaves the edited overrides.css alone");
+  const pending = JSON.parse(read(c.app, "foundry.lock.json"));
+  assert.equal(pending.modules["ui-cards"].version, "2.0.0");
+});
+
+test("accept refuses an edited overrides.css in a staged change set and gates a cascade it changes", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  const mine = ":root {\n  --signal: #1a4fa0;\n}\n";
+  write(s.app, OVERRIDES, mine);
+  const pending = { module: "ui-cards", dest: "src/foundry", from: "1.0.0", to: "1.0.0", entry: readJ(s.app, "foundry.lock.json").modules["ui-cards"], writes: [OVERRIDES], removes: [], conflicts: [], current: { [OVERRIDES]: sha(mine) }, template_files: {}, package: null, notes: [] };
+  write(s.app, ".foundry/upgrade/ui-cards/pending.json", JSON.stringify(pending));
+  write(s.app, `.foundry/upgrade/ui-cards/files/${OVERRIDES}`, ":root { --ink-1: #eeeeee; }\n");
+  const r = await foundry(s, ["accept", "ui-cards"]);
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.stderr, /overrides\.css is the app's own/);
+  assert.equal(read(s.app, OVERRIDES), mine);
+  const t = await newApp({ add: ["ui-cards"] });
+  const theme = "design/themes/calm.theme.json";
+  const weak = JSON.parse(read(t.app, theme));
+  weak.color["ink-1"].light = "#eeeeee";
+  const original = read(t.app, theme);
+  write(t.app, ".foundry/upgrade/ui-cards/pending.json", JSON.stringify({ ...pending, writes: [theme], current: { [theme]: sha(original) } }));
+  write(t.app, `.foundry/upgrade/ui-cards/files/${theme}`, JSON.stringify(weak));
+  const gated = await foundry(t, ["accept", "ui-cards"]);
+  assert.equal(gated.code, 1, gated.out);
+  assert.match(gated.stderr, /FND-E032[^\n]*contrast over the final cascade/);
+  assert.match(gated.out, /no temporary tree was made/);
+  assert.equal(read(t.app, theme), original);
 });

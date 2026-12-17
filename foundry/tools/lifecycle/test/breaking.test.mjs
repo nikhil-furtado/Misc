@@ -2,6 +2,7 @@
 // (codemods/<from>-to-<to>.mjs) runs over the app's files and the module's copies before the merge.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HAS_GIT, foundry, newApp, read, readJ, release, snapshot, write } from "./helpers.mjs";
 
@@ -27,6 +28,12 @@ test("[INV-foundry-cli-lifecycle-10] a breaking release is refused without --maj
   assert.equal(all.code, 0, all.out);
   assert.match(all.stdout, /held: ui-cards/);
   assert.equal(readJ(s.app, "foundry.lock.json").modules["ui-cards"].version, "1.0.0");
+  release(s, "core-guard", "1.1.0", { entries: ["- [breaking] guard rejects empty strings"], migration: "handle the thrown error" });
+  const tagged = await foundry(s, ["upgrade", "core-guard"]);
+  assert.equal(tagged.code, 3, `a [breaking] entry with the same api still needs --major: ${tagged.out}`);
+  assert.match(tagged.stderr, /FND-E031/);
+  assert.match((await foundry(s, ["upgrade", "--all"])).stdout, /held: core-guard/);
+  assert.equal(readJ(s.app, "foundry.lock.json").modules["core-guard"].version, "1.0.0");
 });
 
 test("[INV-foundry-cli-lifecycle-11] upgrade --major runs the codemod before the merge, over app files and the module's copies", { skip: !HAS_GIT && "git is not installed" }, async () => {
@@ -64,4 +71,17 @@ test("a breaking release without a codemod upgrades with --major and the merge d
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.stdout, /, codemod /);
   assert.match(read(s.app, SRC), /cardHeading/);
+});
+
+test("[INV-foundry-cli-lifecycle-29] a codemod runs under the permission model: it cannot write a file, and the upgrade stops with FND-E032", async () => {
+  const s = await newApp({ add: ["ui-cards"] });
+  const target = join(s.root, "codemod-wrote-this");
+  breaking(s, { codemod: `import { writeFileSync } from "node:fs";\nexport default function transform(text) {\n  writeFileSync(${JSON.stringify(target)}, "x");\n  return text;\n}\n` });
+  const before = snapshot(s.app);
+  const r = await foundry(s, ["upgrade", "ui-cards", "--major"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.stderr, /FND-E032[^\n]*codemod 1\.0\.0-to-2\.0\.0\.mjs/);
+  assert.match(r.out, /note: no temporary tree was made/);
+  assert.equal(existsSync(target), false, "the codemod could not write outside its text result");
+  assert.deepEqual(snapshot(s.app), before);
 });

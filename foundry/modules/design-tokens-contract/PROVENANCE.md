@@ -49,16 +49,17 @@ inside `.dark` -> `test/tailwind.test.ts` (INV-2 title, runs where tailwindcss i
 
 | Source test | Status | New test title or reason |
 |---|---|---|
-| evntx `apps/web/test/tokens.test.ts` "%s on %s >= %d:1 (PAIRS, light and dark)" | changed | "[INV-design-tokens-contract-6] the reference theme meets every pairs row in light and in dark" (about 40 rows per theme became 88 data rows over the contract roles, measured on the theme file instead of parsed CSS) |
+| evntx `apps/web/test/tokens.test.ts` "%s on %s >= %d:1 (PAIRS, light and dark)" | changed | "[INV-design-tokens-contract-6] the reference theme meets every pairs row in light and in dark" (about 40 rows per theme became 87 data rows over the contract roles, measured on the theme file instead of parsed CSS) |
 | evntx `apps/web/test/tokens.test.ts` "keeps the signal hue out of the categorical chart palette" | changed | "[INV-design-tokens-contract-11] a chart slot inside the signal's hue band fails the gate as viz-signal-hue" (a gate rule with a probe, plus a failing fixture) |
 | evntx `apps/web/test/tokens.test.ts` "gives focused elements a solid outline style back after outline-none" | not portable | a base-stylesheet rule (focus outline), which belongs to design-base-css; this unit pins the ring colour rows instead (regression `focus-ring-on-raised-surface`) |
 
 ## Deviations
 
 - The entry is `src/index.ts` (check C02), not `tokens/index.ts`; stylesheets are in `css/`, the JSON manifest in `contract/`.
-- The pairs table has 88 rows (every text role on every text surface, state tones, chart marks) instead of about 40.
+- The pairs table has 87 rows (every text role on every text surface, state tones, chart marks) instead of about 40.
 - The shadow scale's flat step is `none`; the dark elevation tint uses `surface-sunken`, because an ink-tinted shadow is invisible on a dark canvas.
 - The chart colour-vision rules (CIEDE2000, Machado) are checked in tests through a helper: design-color-science is outside this unit's dependency closure.
 - The Tailwind v4 leg needs tailwindcss (pinned 4.3.5), which the repository root does not install; it is skipped there.
 - Mode scopes also answer to `[data-mode="light|dark"]` beside the classes.
+- Fix round 1: `dark:` excludes only light scopes inside a dark scope (supported to dark > light > dark); the gate takes an injected `ColorReader` for glass and the chart hue gap as well as pairs; the test cascade throws on what it cannot model; alias names are reserved (contract test), and design-color-science's `secondary` extension must be renamed before design-tokens-build reads solver output (no new contract role in this round).
 - The bridge is `@theme inline reference`, not plain `@theme inline` (plain emits self-referencing variables for scale names).

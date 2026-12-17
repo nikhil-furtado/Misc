@@ -23,9 +23,9 @@ export interface ThemeFile {
 /**
  * A colour value a theme may hold: hex (3, 4, 6 or 8 digits) or one rgb()/rgba()/hsl()/hsla()/oklch() call with
  * plain arguments. Anchored and character-limited, because the value is written into a stylesheet: `red;}` or a
- * `url(` cannot pass. The same expression as the theme schema's `colorValue`.
+ * `url(` cannot pass. The same expression as the theme schema's `colorValue` (a test compares the two sources).
  */
-const COLOR_VALUE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch)\([-+0-9.%a-z ,/]{3,80}\))$/;
+export const COLOR_VALUE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch)\([-+0-9.%a-z ,/]{3,80}\))$/;
 
 /** True for a string the contract accepts as a role colour. */
 export function isColorValue(v: unknown): v is string {
