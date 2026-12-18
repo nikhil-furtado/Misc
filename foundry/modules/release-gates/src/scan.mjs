@@ -18,19 +18,22 @@ export const SECRET_SCAN_CAP = 64 * 1024 * 1024;
 const PLACEHOLDER = /CHANGE_?ME|REPLACE|PLACEHOLDER|EXAMPLE|YOUR[_-]|<[^<>]*>|\$\{|\$\(|\{\{|x{6,}|\*{4,}|\.{3}|^\[[A-Za-z][\w-]{0,31}(?::[\w-]{0,31})?\]$|^(?:password|secret|pass|token|changeme|redacted)$/i;
 // An environment reference (process.env.API_KEY): a dotted path ending in an UPPER_SNAKE name. Not a value anywhere.
 const ENV_REF = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.[A-Z][A-Z0-9_]*$/;
-/** A credential name: a word (split at _ . - and camelCase, any case) ends in secret, token, password or passwd,
- * or is "key" after api, private, access, secret, signing or encryption. Plurals (tokens, SECRETS) are lists. */
+/** A credential name: a word (split at _ . - and camelCase, any case) ends in secret, token, password, passwd or
+ * passphrase, starts with secret, token or password (SECRETKEY), is "pass", or is "key" after api, private, access,
+ * secret, signing or encryption. Plurals (tokens, SECRETS, passwords) are lists; PWD is a directory. */
 export function credentialName(name) {
   const words = name.split(/[_.-]+|(?<=[a-z0-9])(?=[A-Z])/).filter(Boolean).map((w) => w.toLowerCase());
-  return words.some((w, i) => /(?:secret|token|password|passwd|apikey|privatekey|accesskey)$/.test(w) || (w === "key" && /^(?:api|private|access|secret|signing|encryption)$/.test(words[i - 1] ?? "")));
+  return words.some((w, i) => /(?:secret|token|password|passwd|passphrase|apikey|privatekey|accesskey)$/.test(w) || /^(?:secret|token|password)(?!s)/.test(w) || w === "pass" || (w === "key" && /^(?:api|private|access|secret|signing|encryption)$/.test(words[i - 1] ?? "")));
 }
 /** Program source by extension: only there may an assigned value be an expression (codeShaped). */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kts?|cs|swift|rb|php|c|h|c(?:c|pp)|hpp|scala|dart)$/i;
-// Code only, and only for a value that is not a closed quoted literal: a dotted path, a call (cut or balanced and
-// chained), a regex literal, a string's tail; or a whole-value `{name}` field. Docs and config never get it.
-const CODE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+// Code only, and only for a value that is not a quoted literal: a dotted or indexed path, a call (cut or balanced and
+// chained), a regex literal, a short string's tail; or a whole-value `{name}` field. Docs and config never get it.
+const CODE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[[^[\]\s]{1,128}\])+$/;
 const CODE_CALL = /^[A-Za-z_$][\w$.]*\((?:[^()]*\)[\w$.]*\()*[^()]*(?:\)[\w$.]*)?$/;
 const FORMAT_FIELD = /^\{[A-Za-z_][A-Za-z0-9_.]{0,64}\}$/;
+// Any file: a call followed by a return-type arrow is an interface sketch (`auth.password: hash(plain) -> str`).
+const SIGNATURE = /[ \t]{0,8}->/y;
 /** True when a captured value in a code file is an expression or a format field rather than a literal. */
 export const codeShaped = (value, literal, afterQuote = false) => FORMAT_FIELD.test(value) || (!literal && (afterQuote || CODE_PATH.test(value) || CODE_CALL.test(value) || value.startsWith("/")));
 
@@ -46,7 +49,7 @@ export function entropy(s) {
 /**
  * Conservative built-in secret shapes: published key prefixes, key blocks, tokens, credentials in URLs, assignments.
  * `group` lists the groups that may hold the value (checked against placeholders); `name` is the group credentialName
- * judges; `literal` is set when the value was a closed quoted literal, `quote` when a quote opened it.
+ * judges; `literal` is set when the value was a closed quoted literal, `quote` when a quote opened an unclosed run.
  */
 export const SECRET_RULES = [
   { id: "private-key", re: new RegExp(["-----BEGIN [A-Z0-9 ]{0,40}PRIV", "ATE KEY-----"].join("")) },
@@ -59,9 +62,9 @@ export const SECRET_RULES = [
   { id: "jwt", re: /(?<![A-Za-z0-9_-])eyJ(?=([A-Za-z0-9_-]{10,}))\1\.eyJ(?=([A-Za-z0-9_-]{10,}))\2\.[A-Za-z0-9_-]{10}/ },
   { id: "chat-bot-token", re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/ },
   { id: "url-credentials", re: /(?<![a-z0-9+.-])(?=([a-z][a-z0-9+.-]{0,31}))\1:\/\/(?=([^\s:@/]{1,256}))\2:(?=([^\s@/]{6,512}))\3@/i, group: [3], inLiteral: true },
-  // The name in any case, optionally quoted (JSON, YAML). The value is a closed quoted literal (groups 2, 3: commas
-  // and semicolons inside), else the run up to a quote, space, comma or semicolon (groups 4, 5).
-  { id: "secret-assignment", re: /(?<![A-Za-z0-9_.-])(?=([A-Za-z0-9_.-]{1,128}))\1["']?[ \t]{0,8}[:=][ \t]{0,8}(?:(["'`])(?=([^\s"'`]{16,512}))\3\2|(["'`]?)(?=([^\s"'`,;]{16,512}))\5)/, name: 1, literal: 3, quote: 4, group: [3, 5], entropy: 3.5 },
+  // The name in any case, optionally quoted (JSON, YAML). The value is a closed quoted literal (groups 2, 3: any
+  // character but a space and its own quote), else the run up to a space (groups 4, 5; ruleValues trims a , or ;).
+  { id: "secret-assignment", re: /(?<![A-Za-z0-9_.-])(?=([A-Za-z0-9_.-]{1,128}))\1["']?[ \t]{0,8}[:=][ \t]{0,8}(?:(["'`])(?=((?:(?!\2)\S){16,512}))\3\2|(?=(["'`]?))\4(?=(\S{16,512}))\5)/, name: 1, literal: 3, quote: 4, group: [3, 5], entropy: 3.5 },
 ];
 
 const MACHINE_PATH = /(?:^|[\s"'`(=:,[])(?:\/(?:home|Users)\/[A-Za-z0-9._-]{1,128}\/|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]{1,128}\\|\/root\/)/;
@@ -103,11 +106,24 @@ export function lineWindows(line, size = SCAN_WINDOW, overlap = WINDOW_OVERLAP) 
  */
 function ruleValues(rule, text, code) {
   const out = [];
+  const lastQuote = {};
   for (const m of text.matchAll(rule.g)) {
     if (rule.name && !credentialName(m[rule.name] ?? "")) continue;
-    const value = rule.group ? m[rule.group.find((g) => m[g] !== undefined) ?? 0] : m[0];
+    let value = rule.group ? m[rule.group.find((g) => m[g] !== undefined) ?? 0] : m[0];
+    let literal = Boolean(rule.inLiteral || (rule.literal && m[rule.literal] !== undefined));
+    const quote = (rule.quote && m[rule.quote]) || "";
+    const end = m.index + m[0].length;
+    if (rule.quote && !literal) {
+      // A run a quote opened: its quote inside the run closed a literal too short to judge; its quote later on the line
+      // (a space inside) or a run longer than the rule reads makes it a literal. An unquoted run loses a trailing , ;.
+      if (quote && value.includes(quote)) continue;
+      if (quote) literal = value.length >= 512 || (lastQuote[quote] ??= text.lastIndexOf(quote)) >= end;
+      else value = value.replace(/[,;]+$/, "");
+      SIGNATURE.lastIndex = end;
+      if (!quote && CODE_CALL.test(value) && SIGNATURE.test(text)) continue;
+    }
     if (rule.group && (looksPlaceholder(value, rule.entropy) || ENV_REF.test(value))) continue;
-    if (code && rule.group && codeShaped(value, rule.inLiteral || (rule.literal && m[rule.literal] !== undefined), Boolean(rule.quote && m[rule.quote]))) continue;
+    if (code && rule.group && codeShaped(value, literal, Boolean(quote))) continue;
     out.push(value);
   }
   return out;
@@ -176,24 +192,24 @@ const rulesWith = (extra) => [...BUILT_IN, ...extra.map((p) => compile({ id: p.i
 /**
  * Scan tracked files. The secret rules read every non-binary file whatever the doc scope or maxBytes says (the config
  * is the checked repository's); a text file over `cap` is `secret:unscanned`, which no allow entry covers. Doc files
- * that fit `maxBytes` also get the doc checks. `staged` (readIndex) adds the index content: a file is scanned as
- * staged and as in the working tree when the two differ. Returns `{findings, stats: {scanned, docs, excluded, binary,
- * unread}}` (`excluded`: secret rules only; `unread`: no readable content). CODE_FILE paths get codeShaped.
+ * that fit `maxBytes` also get the doc checks. `staged` (readIndex's `[path, versions]` pairs) adds the index content:
+ * a file is scanned as staged and as in the working tree when the two differ. Returns `{findings, stats: {scanned,
+ * docs, excluded, binary, unread}}` (`excluded`: secret rules only; `unread`: no readable content). CODE_FILE paths
+ * get codeShaped.
  */
 export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_MAX_FILE_BYTES, cap = SECRET_SCAN_CAP, read = (f) => readForScan(root, f, cap), staged = null, extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW, fingerprintKey } = {}) {
   const rules = rulesWith(extraSecretPatterns);
   const emailOk = matcher(emailDomainsOk);
   const stats = { scanned: 0, docs: 0, excluded: 0, binary: 0, unread: 0 };
   const out = [];
-  for (const file of files) {
-    const versions = [...(staged?.get(file) ?? []), read(file)];
+  const scanOne = (file, versions) => {
     const texts = [];
     for (const v of versions) if (typeof v.text === "string" && !texts.some((t) => t.text === v.text)) texts.push(v);
     if (versions.some((v) => v.skip === "too-large")) out.push(finding("scan", file, 0, "secret:unscanned", `over ${cap} bytes, too large to scan for secrets; remove it from the repository`));
     if (texts.length === 0) {
       if (versions.some((v) => v.skip === "binary")) stats.binary++;
       else if (!versions.some((v) => v.skip === "too-large")) stats.unread++;
-      continue;
+      return;
     }
     stats.scanned++;
     const code = CODE_FILE.test(file);
@@ -208,7 +224,12 @@ export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_
       });
     }
     stats[anyDoc ? "docs" : "excluded"]++;
-  }
+  };
+  // The staged versions arrive in index order, one batch of blobs at a time; each is scanned with its working copy.
+  const wanted = new Set(files);
+  const done = new Set();
+  for (const [file, versions] of staged ?? []) if (wanted.has(file) && !done.has(file)) { done.add(file); scanOne(file, [...versions, read(file)]); }
+  for (const file of files) if (!done.has(file)) scanOne(file, [read(file)]);
   return { findings: out, stats };
 }
 

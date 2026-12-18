@@ -3,15 +3,22 @@ import { describe, expect, it } from "vitest";
 import { maskPhone, normalisePhone, phoneMatches } from "../src/index";
 
 // Every number here is an obvious placeholder (a run of the digits 9876543210, or a 555-01xx number).
-const INDIAN = ["98765 43210", "+91-98765-43210", "091 98765 43210", "0091 98765 43210", "(098765) 43210", "919876543210", "+91 9876543210"];
+const INDIAN = ["98765 43210", "+91-98765-43210", "091 98765 43210", "0091 98765 43210", "(098765) 43210", "919876543210", "+91 9876543210",
+  "(+91) 98765 43210", "( +91 ) 98765-43210", "(+91)9876543210"];
 const BOB = "+91 87654 32109";
 
 describe("normalising a number", () => {
   it("reads the ways people type an Indian number as one E.164 number", () => {
     for (const raw of INDIAN) {
-      expect(normalisePhone(raw), raw).toEqual({ valid: true, e164: "+919876543210", national: "9876543210", country: "IN", mobile: true });
+      expect(normalisePhone(raw), raw).toEqual({ valid: true, e164: "+919876543210", national: "9876543210", country: "IN", mobileLike: true });
     }
-    expect(normalisePhone("+91 43210 98765")).toMatchObject({ valid: true, mobile: false }); // a landline
+    expect(normalisePhone("+91 43210 98765")).toMatchObject({ valid: true, mobileLike: false }); // a landline
+    // mobileLike is the first digit only: a landline whose area code starts 6-8 looks like a mobile (never gate SMS on it).
+    expect(normalisePhone("+91 80 0000 0000")).toMatchObject({ valid: true, mobileLike: true });
+    expect(normalisePhone("(+1) 212 555 0142")).toMatchObject({ valid: true, e164: "+12125550142" });
+    for (const raw of ["(+91 98765 43210", "((+91)) 98765 43210", "98765 (+91) 43210"]) {
+      expect(normalisePhone(raw).reason, raw).toBe("bad_characters");
+    }
   });
 
   it("says why a number is refused", () => {
@@ -25,7 +32,7 @@ describe("normalising a number", () => {
     expect(normalisePhone("+1234").reason).toBe("too_short");
     expect(normalisePhone("+0 123 456 789").reason).toBe("invalid_for_country");
     expect(normalisePhone("2125550142", { defaultCountry: "US" }).reason).toBe("needs_country_code");
-    expect(normalisePhone("+1 (212) 555-0142")).toEqual({ valid: true, e164: "+12125550142", national: null, country: null, mobile: null });
+    expect(normalisePhone("+1 (212) 555-0142")).toEqual({ valid: true, e164: "+12125550142", national: null, country: null, mobileLike: null });
   });
 
   it("hands other countries to an injected parser and checks what it returns", () => {
@@ -38,7 +45,7 @@ describe("normalising a number", () => {
   });
 
   it("[INV-core-money-8] normalising a normalised number gives the same result", () => {
-    const typed = fc.stringMatching(/^(\+|00)?(91)?[ -]?[6-9]\d{4}[ -]?\d{5}$/);
+    const typed = fc.stringMatching(/^(\(\+91\) ?|(\+|00)?(91)?[ -]?)[6-9]\d{4}[ -]?\d{5}$/);
     const anything = fc.string({ unit: fc.constantFrom(..."0123456789+ -()./"), maxLength: 24 });
     fc.assert(
       fc.property(fc.oneof(typed, anything), (raw) => {

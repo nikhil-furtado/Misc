@@ -1,11 +1,8 @@
-// The final cascade of custom properties for one element state of a scope (html with no class, html.dark, a `.dark`
-// island ...), across every stylesheet in order: tokens.css, then the app's overrides.css. A rule takes part when one
-// of its selectors matches that state (selector.ts: `html`, `:root:root`, `:is(:root)`, `:where(.dark)`, an escaped
-// class and `:root.dark` all do). Winner per property: !important first, then cascade layers compared by their path
-// in the layer tree (sublayers in first-mention order inside their parent, the parent's own styles after its
-// sublayers, unlayered last; reversed for !important), then specificity, then source order. Conditional rules take
-// part only when their conditions are asked for. Values then resolve var() chains with a depth guard, memoised per
-// cascade, with a work budget per value and an expansion budget per cascade.
+// The final cascade of custom properties for one element state (html, html.dark, a `.dark` island), across every
+// stylesheet in order. A rule takes part when one of its selectors matches the state (selector.ts). Winner: !important,
+// then the layer tree path (sublayers inside their parent, its own styles after them, unlayered last; reversed for
+// !important), then specificity, then order. var() resolves with a depth guard, memoised per cascade, with a work
+// budget per value and an expansion budget per cascade. An island inherits its parent's computed (resolved) values.
 import { parseColor, type Rgb } from "../../design-color-science/src/index";
 import { splitTopLevel, type CssRule, type ParsedCss } from "./css-parse";
 import { canonicalSelector, compareSpecificity, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
@@ -87,6 +84,21 @@ export function cascadeOf(css: ParsedCss, matches: readonly RuleMatch[]): Map<st
     }
   }
   return new Map([...best].map(([k, v]) => [k, Object.freeze({ value: v.value, file: v.file, line: v.line })]));
+}
+
+/** An island's cascade: its own winners over the computed values (var() already resolved there) of its parent element. */
+export function withInherited(parent: ReadonlyMap<string, ScopedValue>, own: ReadonlyMap<string, ScopedValue>): Map<string, ScopedValue> {
+  const out = new Map<string, ScopedValue>();
+  const done = new Map<string, Deep>();
+  for (const [name, d] of parent) {
+    if (own.has(name)) continue;
+    const r = resolveVars(parent, name);
+    out.set(name, Object.freeze({ value: r.value ?? "", file: d.file, line: d.line }));
+    done.set(name, r.value === null ? { problem: r.problem ?? `--${name} is not resolved`, via: [...r.via] } : { value: r.value, via: [...r.via], depth: 0 });
+  }
+  for (const [k, v] of own) out.set(k, v);
+  memos.set(out, { done, busy: new Set(), left: MAX_EXPANSION });
+  return out;
 }
 
 /**

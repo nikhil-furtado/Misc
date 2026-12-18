@@ -150,7 +150,7 @@
       "id": "INV-core-money-11",
       "class": "defect",
       "severity": "security",
-      "rule": "parseMoney refuses more decimals than the currency has, exponent notation, stray commas, spaces inside the digits and junk; a typed amount is never rounded or guessed.",
+      "rule": "parseMoney refuses more decimals than the currency has, exponent notation, stray commas, grouping that is neither international threes nor Indian pairs ending in a three (\"1,50\", \"10,00\", \"1,000,00\", \"12,345,67\", \"0,000\": a comma typed as a decimal point is never read as a 100x amount), spaces inside the digits and junk; a typed amount is never rounded or guessed.",
       "test": "test/money.test.ts::[INV-core-money-11] more decimals than the currency has, exponents, stray commas and junk are refused, never rounded",
       "probe": {
         "file": "src/money.ts",
@@ -186,7 +186,7 @@
       "id": "INV-core-money-14",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Place of supply: a b2b supply needs a valid GSTIN and its state outranks a declared one; an SEZ supply is always inter-state; an export is place 96; both are zero-rated under a LUT unless lut is false; an invalid declared state is refused, not replaced.",
+      "rule": "Place of supply: a b2b supply needs a valid GSTIN and its state outranks a declared one; an SEZ supply is always inter-state; an export is place 96; both are zero-rated under a LUT unless lut is false; an invalid or legacy (25, 28) declared state is refused, not replaced, and a kind outside b2b/b2c/sez/export is refused (invalid_kind), never treated as b2c.",
       "test": "test/gst.test.ts::[INV-core-money-14] SEZ is always inter-state, exports are place 96, both zero-rated under a LUT, and a bad declared state is refused",
       "probe": {
         "file": "src/gst.ts",
@@ -198,7 +198,7 @@
       "id": "INV-core-money-15",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The noRawToLocale ESLint rule reports raw toLocaleString/DateString/TimeString calls (dotted, computed or optional) and, with { intl: true }, a hand-built Intl.NumberFormat/DateTimeFormat/RelativeTimeFormat/PluralRules.",
+      "rule": "The noRawToLocale ESLint rule reports raw toLocaleString/DateString/TimeString calls (dotted, computed with a string or plain template key, optional, or a parenthesised optional chain) and, with { intl: true }, a hand-built Intl.NumberFormat/DateTimeFormat/RelativeTimeFormat/PluralRules, also through globalThis, window or self.",
       "test": "test/lint-rule.test.ts::[INV-core-money-15] a raw toLocale call is reported, and with intl on so is a hand-built Intl formatter"
     },
     {

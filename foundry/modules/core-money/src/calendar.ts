@@ -98,7 +98,10 @@ export function rangeText(a: CalendarParts, b: CalendarParts, lp: LocaleProfile)
   return `${a.day} ${ma} ${a.year} \u2013 ${b.day} ${mb} ${b.year}`;
 }
 
-/** "1d 4h", "2h 5m", "5m 30s", "45s", "0s": the two largest non-zero units, rounded to the second. */
+/**
+ * "1d 4h", "2h 5m", "5m 30s", "45s", "0s": the largest unit and the one just below it, dropped when it is zero (1d 0h
+ * 5m is "1d"; smaller units are cut, not rounded). The input is rounded to the second first.
+ */
 export function durationText(ms: number): string | null {
   if (!Number.isFinite(ms)) return null;
   let s = Math.round(Math.abs(ms) / 1000);
@@ -121,8 +124,11 @@ export function relativeText(ms: number, nowMs: number): string | null {
   const s = Math.abs(diff);
   const fmt = (n: number, unit: string): string => (future ? `in ${n}${unit}` : `${n}${unit} ago`);
   if (s < 45) return future ? "in a moment" : "just now";
-  if (s < 3600) return fmt(Math.max(1, Math.round(s / 60)), "m");
-  if (s < 86_400) return fmt(Math.round(s / 3600), "h");
+  // Round at the current unit before choosing it, so 59.5 minutes is "1h ago" and 23.6 hours "1d ago", never 60m / 24h.
+  const minutes = Math.max(1, Math.round(s / 60));
+  if (minutes < 60) return fmt(minutes, "m");
+  const hours = Math.round(s / 3600);
+  if (hours < 24) return fmt(hours, "h");
   if (s < 30 * 86_400) return fmt(Math.round(s / 86_400), "d");
   return null;
 }

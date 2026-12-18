@@ -80,9 +80,15 @@ describe("dates", () => {
     expect(f.relative(now - 2 * DAY, now)).toBe("2d ago");
     expect(f.relative(now - 40 * DAY, now)).toBe("20 Aug 2026");
     expect(f.relative("not a date", now)).toBe("\u2014");
+    // Rounded at the unit before the unit is chosen: never "60m ago" or "24h ago".
+    expect(f.relative(now - 59.7 * MIN, now)).toBe("1h ago");
+    expect(f.relative(now + 59.5 * MIN, now)).toBe("in 1h");
+    expect(f.relative(now - 59.4 * MIN, now)).toBe("59m ago");
+    expect(f.relative(now - 23.6 * HOUR, now)).toBe("1d ago");
+    expect(f.relative(now - 23.4 * HOUR, now)).toBe("23h ago");
   });
 
-  it("writes durations as the two largest units", () => {
+  it("writes durations as the largest unit and the next one when it is not zero", () => {
     const f = createFormatter();
     expect(f.duration(42_000)).toBe("42s");
     expect(f.duration(3 * MIN)).toBe("3m");
@@ -92,6 +98,8 @@ describe("dates", () => {
     expect(f.duration(0)).toBe("0s");
     expect(f.duration(-90_000)).toBe("-1m 30s");
     expect(f.duration(Number.NaN)).toBe("\u2014");
+    expect(f.duration(DAY + 5 * MIN)).toBe("1d"); // 1d 0h 5m: the zero hour ends it, the minutes are cut
+    expect(f.duration(HOUR + 30_000)).toBe("1h");
   });
 });
 

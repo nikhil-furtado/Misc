@@ -15,6 +15,8 @@ function lint(code: string, options: { intl?: boolean } = {}): string[] {
   return messages.map((m) => (m.ruleId === "money/no-raw-tolocale" ? `${m.line}:${m.messageId ?? ""}:${m.message.split(" ")[1] ?? ""}` : `other:${m.message}`));
 }
 
+const byLine = (a: string, b: string): number => Number.parseInt(a, 10) - Number.parseInt(b, 10);
+
 describe("the no-raw-tolocale lint rule", () => {
   it("[INV-core-money-15] a raw toLocale call is reported, and with intl on so is a hand-built Intl formatter", () => {
     const code = [
@@ -27,10 +29,18 @@ describe("the no-raw-tolocale lint rule", () => {
       "const g = fmt.money(5);",
       "const h = total.toString();",
       "const i = other.NumberFormat();",
+      "const j = (when?.toLocaleString)();",
+      "const k = total[`toLocaleString`]();",
+      "const l = new globalThis.Intl.NumberFormat('en-IN');",
+      "const m = total[`toLocale${kind}`]();",
+      "const n = new other.Intl.NumberFormat();",
     ].join("\n");
-    const raw = ["1:toLocale:toLocaleString()", "2:toLocale:toLocaleDateString()", "3:toLocale:toLocaleTimeString()", "4:toLocale:toLocaleString()"];
+    const raw = [
+      "1:toLocale:toLocaleString()", "2:toLocale:toLocaleDateString()", "3:toLocale:toLocaleTimeString()", "4:toLocale:toLocaleString()",
+      "10:toLocale:toLocaleString()", "11:toLocale:toLocaleString()",
+    ];
     expect(lint(code)).toEqual(raw);
-    expect(lint(code, { intl: true })).toEqual([...raw, "5:intl:Intl.NumberFormat", "6:intl:Intl.DateTimeFormat"]);
+    expect(lint(code, { intl: true })).toEqual([...raw, "5:intl:Intl.NumberFormat", "6:intl:Intl.DateTimeFormat", "12:intl:Intl.NumberFormat"].sort(byLine));
     expect(lint("const ok = createFormatter().number(5);", { intl: true })).toEqual([]);
   });
 

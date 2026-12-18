@@ -177,8 +177,16 @@ export const CURRENCY_SYMBOL: Readonly<Record<CurrencyCode, string>> = Object.fr
 const EXTRA_MARKERS: Readonly<Record<CurrencyCode, readonly string[]>> = Object.freeze({ INR: ["RS.", "RS"] });
 
 /**
+ * The whole part of a typed amount: plain digits, or well-formed grouping and nothing else. International groups
+ * are threes ("1,234,567"); Indian groups are pairs ending in a three ("12,34,567"). A comma group that starts with
+ * 0 ("0,000", "1,05,000" is fine but "01,000" is not) or a final group of two ("1,50", "10,00", "1,000,00") is
+ * refused: it is a comma typed as a decimal point or a typo, and reading it as grouping would be a 100x misread.
+ */
+const WELL_GROUPED = /^(\d+|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d?(?:,\d{2})*,\d{3})(?:\.(\d*))?$/;
+
+/**
  * Parse what a person typed ("₹ 12,34,567.50", "Rs. 100", "-500", "7.") into Money, or null. More decimals than the
- * currency has, exponent notation, stray commas, letters and empty input are refused, never rounded or guessed.
+ * currency has, exponent notation, stray or mixed commas, letters and empty input are refused, never rounded or guessed.
  */
 export function parseMoney(text: unknown, currency: CurrencyCode): Money | null {
   const exp = exponentOf(currency);
@@ -198,7 +206,7 @@ export function parseMoney(text: unknown, currency: CurrencyCode): Money | null 
     sign = s.charAt(0);
     s = strip(s.slice(1));
   }
-  const match = /^(\d{1,3}(?:,\d{2,3})*|\d+)(?:\.(\d*))?$/.exec(s);
+  const match = WELL_GROUPED.exec(s);
   if (!match) return null;
   const whole = (match[1] ?? "").replace(/,/g, "");
   const frac = match[2] ?? "";

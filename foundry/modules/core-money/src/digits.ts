@@ -139,8 +139,11 @@ export function scaleNumber(n: number, places: number): bigint | null {
   if (!Number.isFinite(n)) return null;
   const abs = Math.abs(n);
   if (abs >= 1e21) return null;
-  const text = abs.toString();
-  if (text.includes("e")) return abs < 1 ? 0n : null; // only tiny values reach here (huge ones were refused)
+  let text = abs.toString();
+  // Below 1e-6 the shortest text is "5e-7" or "1.25e-7": write it out as "0.0000005" so it rounds like any other.
+  const tiny = /^(\d)(?:\.(\d+))?e-(\d+)$/.exec(text);
+  if (tiny) text = `0.${"0".repeat(Number(tiny[3]) - 1)}${tiny[1] ?? ""}${tiny[2] ?? ""}`;
+  else if (text.includes("e")) return null; // a positive exponent only appears from 1e21, refused above
   const [whole = "0", frac = ""] = text.split(".");
   const digits = BigInt(whole + frac.padEnd(places, "0").slice(0, places));
   const next = frac.charAt(places);

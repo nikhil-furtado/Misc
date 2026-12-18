@@ -3,7 +3,6 @@
 // a pair fails the gate, so `upgrade` (and `doctor`) catch it. An unreadable colour in a checked pair fails closed.
 import { hashOf, readRel, textOf } from "./lib.mjs";
 import { MAX_DEPTH, contents, sheet } from "./css-read.mjs";
-
 export const OVERRIDES_FILE = "src/styles/foundry/overrides.css";
 /** True unless overrides.css is the template's untouched copy (tracked in the lock with the same hash). */
 export function overridesEdited(appDir, lock) {
@@ -35,9 +34,19 @@ function oklchToRgb(L, C, H) {
   return lin.map((c) => clamp(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.max(c, 0) ** (1 / 2.4) - 0.055));
 }
 function hslToRgb(h, s, l) {
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)));
+}
+const NUM = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/;
+const isN = (p) => NUM.test(p), isP = (p) => p.endsWith("%") && isN(p.slice(0, -1)), isNP = (p) => isN(p) || isP(p), isH = (p) => isN(p.replace(/deg$/, ""));
+// CSS Color 4: the legacy comma form only in rgb(a)/hsl(a), with a comma between every component (rgb all numbers or all
+// percentages, hsl percentages); otherwise spaces only, and an alpha only after a '/'.
+function components(fn, body) {
+  const legacy = body.includes(","), p = legacy ? body.split(",").map((x) => x.trim()) : body.replace(/\//g, " / ").trim().split(/\s+/);
+  if (legacy ? fn === "oklch" || p.length < 3 || p.length > 4 || p.some((x) => !/^[^\s/]+$/.test(x)) : p.length !== 3 && !(p.length === 5 && p[3] === "/")) return null;
+  const [c, alpha] = [p.slice(0, 3), legacy ? p[3] : p[4]], rgb = fn.startsWith("rgb"), hsl = fn.startsWith("hsl");
+  const ok = rgb ? (legacy ? c.every(isN) || c.every(isP) : c.every(isNP)) : hsl ? isH(c[0]) && c.slice(1).every(legacy ? isP : isNP) : isNP(c[0]) && isNP(c[1]) && isH(c[2]);
+  return ok && (alpha === undefined || isNP(alpha)) ? [...c, alpha] : null;
 }
 /** A CSS colour as { rgb: [r, g, b] in 0..1 (sRGB), alpha }, or null. Hex, rgb(a), hsl(a) and oklch are read. */
 export function parseColor(input) {
@@ -46,9 +55,8 @@ export function parseColor(input) {
   const v = hex && (hex[1].length <= 4 ? [...hex[1]].map((c) => c + c).join("") : hex[1]).match(/../g).map((p) => parseInt(p, 16) / 255);
   if (v) return { rgb: v.slice(0, 3), alpha: v[3] ?? 1 };
   const fn = /^(rgba?|hsla?|oklch)\(([^)]*)\)$/.exec(text);
-  if (!fn) return null;
-  const parts = fn[2].replace(/\//g, " / ").split(/[\s,]+/).filter((p) => p !== "" && p !== "/");
-  if (parts.length < 3 || parts.length > 4) return null;
+  const parts = fn && components(fn[1], fn[2]);
+  if (!parts) return null;
   const alpha = parts[3] === undefined ? 1 : num(parts[3]);
   let rgb;
   if (fn[1].startsWith("rgb")) rgb = parts.slice(0, 3).map((p) => num(p, 255));
@@ -60,8 +68,7 @@ const lum = (rgb) => { const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.9
 const over = (fg, bg) => fg.rgb.map((c, i) => c * fg.alpha + bg[i] * (1 - fg.alpha));
 /** WCAG 2 contrast of fg on bg (a translucent fg is composited over bg; a translucent bg over white). NaN if unreadable. */
 export function contrast(fg, bg) {
-  const [f, b] = [parseColor(fg), parseColor(bg)];
-  if (!f || !b) return Number.NaN;
+  const [f, b] = [parseColor(fg), parseColor(bg)]; if (!f || !b) return Number.NaN;
   const base = over(b, [1, 1, 1]);
   const [x, y] = [lum(over(f, base)), lum(base)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
@@ -81,8 +88,7 @@ function attribute(kids) {
 }
 /** One complex selector as compounds of simple selectors, or null (a relative or malformed one) when not trusted. */
 function complex(toks) {
-  const comps = [[]];
-  let gap = false;
+  const comps = [[]]; let gap = false;
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     const last = comps[comps.length - 1];
@@ -90,8 +96,7 @@ function complex(toks) {
     const comb = t.t === "delim" && ">+~".includes(t.v);
     if (comb && last.length === 0) return null;
     if ((comb || gap) && last.length > 0) comps.push([]);
-    gap = false;
-    if (comb) continue;
+    gap = false; if (comb) continue;
     const el = t.t === ":" && toks[i + 1]?.t === ":";
     let simple = null;
     if (t.t === "word") simple = { k: "type", v: lowerAscii(t.v) };
@@ -102,8 +107,7 @@ function complex(toks) {
     else if (t.t === ":" && toks[i + (el ? 2 : 1)]?.t === "word") {
       i += el ? 2 : 1;
       const args = toks[i + 1]?.t === "block" && toks[i + 1].open === "(" ? toks[i + 1].kids : null;
-      simple = { k: el ? "element" : "pseudo", v: lowerAscii(toks[i].v), args };
-      if (args) i += 1;
+      simple = { k: el ? "element" : "pseudo", v: lowerAscii(toks[i].v), args }; if (args) i += 1;
     }
     if (!simple) return null; else comps[comps.length - 1].push(simple);
   }
@@ -182,12 +186,14 @@ const THEME_SPEC = 2000;
 function roleValues(theme, decls, mode) {
   const sets = new Map();
   const add = (role, v) => { if (!sets.has(role)) sets.set(role, new Set()); sets.get(role).add(v); };
-  const sure = decls.filter((d) => d.per[mode]?.spec != null);
+  const sure = decls.filter((d) => d.per[mode]?.spec != null), last = new Map(); // indexed once: the gate stays linear
+  for (const x of sure) for (const k of [`${x.name}!${x.important}`, `${x.name} ${x.important} ${x.per[mode].spec}`]) last.set(k, Math.max(last.get(k) ?? -1, x.order));
   for (const d of decls.filter((x) => x.per[mode])) {
-    const p = d.per[mode], lost = p.spec != null && !p.cand && sure.some((x) => x.name === d.name && (x.important > d.important || (x.important === d.important && x.per[mode].spec === p.spec && x.order > d.order)));
+    const p = d.per[mode], lost = p.spec != null && !p.cand && ((!d.important && last.has(`${d.name}!true`)) || last.get(`${d.name} ${d.important} ${p.spec}`) > d.order);
     if (!lost) add(d.role, d.value);
   }
-  for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !sure.some((d) => d.role === role && (d.important || d.per[mode].spec >= THEME_SPEC))) add(role, v[mode]);
+  const beat = new Set(sure.filter((d) => d.important || d.per[mode].spec >= THEME_SPEC).map((d) => d.role));
+  for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !beat.has(role)) add(role, v[mode]);
   sets.defined = new Set([...sure.map((d) => d.role), ...Object.keys(theme?.color ?? {}).filter((r) => typeof theme.color[r]?.[mode] === "string")]);
   return sets;
 }

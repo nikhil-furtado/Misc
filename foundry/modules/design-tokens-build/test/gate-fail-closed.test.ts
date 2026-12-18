@@ -121,8 +121,10 @@ describe("[INV-design-tokens-build-9] unreadable colours and a gate that measure
     expect(gate(`:root { --tw-ring-color: #3b82f6; --tw-shadow-color: rgb(0 0 0 / 10%); }`).ok).toBe(true);
     expect(gate(`.ring { --tw-ring-color: ${BAD}; }`).ok).toBe(true);
   });
-  it("a pure alias of a gated token is not a new token; a mix of one is", () => {
-    expect(gate(":root { --muted-text: var(--ink-3); }").ok).toBe(true);
+  it("a pure alias of a gated token is not a new token; a mix of one is; an island inherits the alias's computed value", () => {
+    expect(gate(':root, .theme-light, [data-mode="light"], .dark, [data-mode="dark"] { --muted-text: var(--ink-3); }').problems).toEqual([]);
+    const frozen = gate(":root { --muted-text: var(--ink-3); }").problems.join("\n");
+    expect(frozen).toContain("dark (.dark in :root): --muted-text (overrides.css:1) reads --ink-3 as computed on the parent element");
     expect(gate(":root { --muted-text: color-mix(in oklch, var(--ink-3), transparent 20%); }").ok).toBe(false);
   });
   it("empty modes, an unknown mode, no scopes or no pair all fail", () => {

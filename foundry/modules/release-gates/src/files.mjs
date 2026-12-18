@@ -135,44 +135,61 @@ function gitBytes(root, args, input, maxBuffer) {
 }
 
 /**
- * What the index (the staged content: what the next commit holds) has for each tracked path: a Map from path to a
- * list of `{text, size}` or `{skip}` ("symlink", "submodule", "binary", "too-large", "unread"), one per stage (a
- * conflicted path has several). A file deleted, hidden by sparse-checkout or edited in the working tree is still read
- * as it is staged. Blobs are read in batches of about 64 MB. Returns null when the index cannot be read.
+ * What the index (the staged content: what the next commit holds) has for each tracked path, as an iterator of
+ * `[path, versions]` in index order: each version `{text, size}` or `{skip}` ("symlink", "submodule", "binary",
+ * "too-large", "unread"), one per stage (a conflicted path has several). A file deleted, hidden by sparse-checkout or
+ * edited in the working tree is still read as it is staged. Blobs are read in batches of about 64 MB as the caller
+ * iterates, so one batch (`batch` bytes) is held at a time. Returns null when the index cannot be listed.
  */
-export function readIndex(root, cap) {
+export function readIndex(root, cap, batch = 64 * 1024 * 1024) {
   const ls = gitBytes(root, ["ls-files", "-s", "-z", "--", "."], undefined, 256 * 1024 * 1024);
-  const out = new Map();
-  const put = (path, v) => out.set(path, [...(out.get(path) ?? []), v]);
-  const blobs = [];
+  const entries = [];
   for (const rec of ls?.toString("utf8").split("\0") ?? []) {
     const [, mode, oid, path] = /^(\d{6}) ([0-9a-f]{40,64}) \d\t(.+)$/s.exec(rec) ?? [];
-    if (path) mode === "120000" || mode === "160000" ? put(path, { skip: mode === "120000" ? "symlink" : "submodule" }) : blobs.push({ oid, path });
+    if (path) entries.push(mode === "120000" || mode === "160000" ? { path, skip: mode === "120000" ? "symlink" : "submodule" } : { path, oid });
   }
+  const blobs = entries.filter((e) => e.oid);
   const check = ls && gitBytes(root, ["cat-file", "--batch-check"], blobs.map((e) => e.oid).join("\n") + "\n", 64 * 1024 * 1024);
   if (!check) return null;
   const sizes = check.toString("utf8").split("\n");
-  const readable = [];
   blobs.forEach((e, i) => {
     const size = Number(/^\S+ blob (\d+)$/.exec(sizes[i] ?? "")?.[1] ?? NaN);
-    if (Number.isFinite(size) && size <= cap) readable.push({ ...e, size });
-    else put(e.path, { skip: Number.isFinite(size) ? "too-large" : "unread" });
+    if (Number.isFinite(size) && size <= cap) e.size = size;
+    else e.skip = Number.isFinite(size) ? "too-large" : "unread";
   });
-  for (let at = 0; at < readable.length;) {
-    const chunk = [readable[at++]];
-    let bytes = chunk[0].size;
-    while (at < readable.length && bytes + readable[at].size <= 64 * 1024 * 1024) { bytes += readable[at].size; chunk.push(readable[at++]); }
-    const buf = gitBytes(root, ["cat-file", "--batch"], chunk.map((e) => e.oid).join("\n") + "\n", bytes + chunk.length * 128 + 1024);
+  return byPath(stagedVersions(root, entries, batch));
+}
+
+/** `[path, version]` for each index entry, reading the blobs of about `batch` bytes of entries at a time. */
+function* stagedVersions(root, entries, batch) {
+  for (let at = 0; at < entries.length;) {
+    const chunk = [entries[at++]];
+    let bytes = chunk[0].size ?? 0;
+    while (at < entries.length && bytes + (entries[at].size ?? 0) <= batch) { bytes += entries[at].size ?? 0; chunk.push(entries[at++]); }
+    const readable = chunk.filter((e) => !e.skip);
+    const buf = readable.length ? gitBytes(root, ["cat-file", "--batch"], readable.map((e) => e.oid).join("\n") + "\n", bytes + readable.length * 128 + 1024) : null;
     let pos = 0;
     for (const e of chunk) {
+      if (e.skip) { yield [e.path, { skip: e.skip }]; continue; }
       const start = (buf?.indexOf(10, pos) ?? -2) + 1;
-      if (start <= 0) { put(e.path, { skip: "unread" }); continue; }
+      if (start <= 0) { yield [e.path, { skip: "unread" }]; continue; }
       const body = buf.subarray(start, start + e.size);
       pos = start + e.size + 1;
-      put(e.path, looksBinary(e.path, body) ? { skip: "binary" } : { text: body.toString("utf8"), size: e.size });
+      yield [e.path, looksBinary(e.path, body) ? { skip: "binary" } : { text: body.toString("utf8"), size: e.size }];
     }
   }
-  return out;
+}
+
+/** Group consecutive `[path, version]` pairs into `[path, versions]` (the stages of one path are adjacent). */
+function* byPath(pairs) {
+  let path = null;
+  let list = [];
+  for (const [p, v] of pairs) {
+    if (p !== path && list.length) { yield [path, list]; list = []; }
+    path = p;
+    list.push(v);
+  }
+  if (list.length) yield [path, list];
 }
 
 /** Size of a tracked entry itself (a symlink is not followed), or null when it is gone. */

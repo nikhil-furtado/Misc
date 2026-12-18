@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ALIASES, TOKEN_ROLES, FOUNDRY_PLAIN } from "../../design-tokens-contract/src/index";
 import { parseColor, contrast } from "../../design-color-science/src/index";
-import { emitCss, emitDart, emitHexModule, emitShadcnHsl, emitTailwind3Preset, emitTailwind4, emitThemeColors, emitTokensJson, themeScopes, tokenManifest, TokenBuildError, toDtcg, resolveSource } from "../src/index";
+import { emitCss, emitDart, emitHexModule, emitShadcnHsl, emitTailwind3Preset, emitTailwind4, emitThemeColors, emitTokensJson, gateCss, themeScopes, tokenManifest, TokenBuildError, toDtcg, resolveSource } from "../src/index";
 import { opaqueHex } from "../src/color";
 import { fixtureTheme, golden, plainTheme } from "./helpers/fixture";
 
@@ -83,24 +83,34 @@ describe("emitTailwind4", () => {
 
   const twDir = process.env["FOUNDRY_TAILWIND_DIR"];
   const lib = twDir ? join(twDir, "node_modules", "tailwindcss", "dist", "lib.mjs") : "";
-  it.skipIf(!twDir || !existsSync(lib))("compiles with real Tailwind v4: utilities read the variable, so a scope flips them", async () => {
+  const compile = async (extra = "") => {
     const tw = (await import(pathToFileURL(lib).href)) as { compile: (css: string, o: unknown) => Promise<{ build: (c: string[]) => string }> };
     const base = join(twDir ?? "", "node_modules", "tailwindcss");
-    const input = `@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n${text}`;
+    const input = `@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n${text}\n${extra}`;
     const { readFile } = await import("node:fs/promises");
-    const compiler = await tw.compile(input, {
+    return tw.compile(input, {
       base,
       loadStylesheet: async (id: string) => {
         const path = join(base, id.replace(/^tailwindcss\//, ""));
         return { path, base, content: await readFile(path, "utf8") };
       },
     });
+  };
+  it.skipIf(!twDir || !existsSync(lib))("compiles with real Tailwind v4: utilities read the variable, so a scope flips them", async () => {
+    const compiler = await compile();
     const out = compiler.build(["bg-canvas", "text-ink-1", "bg-primary", "text-brand-tint", "border-border"]);
     expect(out).toMatch(/\.bg-canvas\s*\{\s*background-color: var\(--canvas\);/);
     expect(out).toMatch(/\.text-ink-1\s*\{\s*color: var\(--ink-1\);/);
     expect(out).toMatch(/\.bg-primary\s*\{\s*background-color: var\(--primary\);/);
     expect(out).toMatch(/\.text-brand-tint\s*\{\s*color: var\(--brand-tint\);/);
     expect(out).not.toContain("--color-canvas:");
+  });
+  it.skipIf(!twDir || !existsSync(lib))("[INV-design-tokens-build-19] a @theme colour that shadows a mapped token reaches the utility in real Tailwind v4, and the gate fails it", async () => {
+    const override = "@theme {\n  --color-ink-3: #c8c8c8;\n}";
+    expect((await compile(override)).build(["text-ink-3"])).toMatch(/--color-ink-3: #c8c8c8;[\s\S]*\.text-ink-3\s*\{\s*color: var\(--color-ink-3\);/);
+    expect((await compile(override.replace("@theme", "@theme inline"))).build(["text-ink-3"])).toMatch(/\.text-ink-3\s*\{\s*color: #c8c8c8;/);
+    const r = gateCss([{ name: "tokens.css", text: emitCss(t) }, { name: "tailwind-theme.css", text }, { name: "overrides.css", text: override }], tokenManifest(t));
+    expect(r.problems).toEqual(["overrides.css:2: @theme sets --color-ink-3, which replaces the gated token --ink-3 where it applies, unmeasured; set the token in a scope's rule instead"]);
   });
 });
 

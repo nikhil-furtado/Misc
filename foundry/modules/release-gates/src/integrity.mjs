@@ -200,7 +200,8 @@ export function runIntegrity(rootIn, { only = CHECKS, config = resolveConfig({})
     const staged = state.ok ? readIndex(root, secretScanCap) : null;
     const scan = scanFiles(root, files, { isDoc, maxBytes: config.maxFileBytes, cap: secretScanCap, staged, extraSecretPatterns: config.secretPatterns, emailDomainsOk: config.emailDomainsOk, fingerprintKey: key.key });
     findings.push(...scan.findings, ...findArtefacts(root, files, config));
-    const notes = [state.ok && staged === null && "the index could not be read: the working tree was scanned instead of the staged content", scan.stats.unread && `${scan.stats.unread} tracked entries have no readable content (submodules, symlinks out of the root)`, key.note].filter(Boolean);
+    const loose = config.allow.flatMap((a, i) => (isSecretKind(a.kind) && !a.fingerprint ? [`allow[${i}]`] : []));
+    const notes = [state.ok && staged === null && "the index could not be read: the working tree was scanned instead of the staged content", scan.stats.unread && `${scan.stats.unread} tracked entries have no readable content (submodules, symlinks out of the root)`, key.note, loose.length && `${loose.join(", ")} allow a secret kind without a fingerprint, so any value on that line passes; add the one --secret-fingerprints prints`].filter(Boolean);
     checks.scan = { status: "ran", ...scan.stats, ...(notes.length ? { note: notes.join("; ") } : {}) };
     if (gitleaks) {
       const g = runGitleaks(root, files);

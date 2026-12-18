@@ -2,7 +2,8 @@
 // cannot read it (color-mix(), lab(), light-dark(), a named colour): such a token is reported, never skipped.
 // `unplacedProblems` walks every parsed rule after measuring and reports each colour declaration that no measured
 // scope took into account (a selector no scope describes, `*`, `body`, a descendant, a condition left out), with
-// file:line, unless an explicit ignore entry with a reason names its selector or condition.
+// file:line, unless an explicit ignore entry with a reason names its selector or condition; and every colour declared
+// inside a skipped at-rule (@theme, @keyframes ...), always when it replaces a gated token.
 import { readCssColor } from "./cascade";
 import type { CssRule, ParsedCss } from "./css-parse";
 import { canonicalSelector } from "./selector";
@@ -137,6 +138,16 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
       if (!d.prop.startsWith("--") || !isColorDecl(d.prop.slice(2), d.value, colour)) continue;
       out.push(`${rule.file}:${d.line}: ${sel}${cond} sets ${d.prop}, but ${why}; list the selector in a scope, or in ignore with a reason`);
     }
+  }
+  for (const d of css.skipped) {
+    const name = d.prop.slice(2);
+    const mapped = d.at === "theme" && name.startsWith("color-") ? name.slice(6) : null;
+    if (mapped !== null && d.value === `var(--${mapped})`) continue; // the bridge's own mapping
+    // a gated token set by an animation frame, or a Tailwind @theme colour that shadows the bridge's mapping of one
+    const token = d.at.endsWith("keyframes") ? (colour.has(name) ? name : null) : mapped !== null && colour.has(mapped) ? mapped : null;
+    if (token !== null) out.push(`${d.file}:${d.line}: @${d.at} sets ${d.prop}, which replaces the gated token --${token} where it applies, unmeasured; set the token in a scope's rule instead`);
+    else if (isColorDecl(name, d.value, colour) && !ignores.some((g) => g.selector === `@${d.at}`))
+      out.push(`${d.file}:${d.line}: ${d.prop} inside @${d.at} is a colour the gate does not measure; move it to a scope's rule, or ignore selector "@${d.at}" with a reason`);
   }
   const skipImports = ignores.some((g) => g.selector === "@import");
   for (const im of skipImports ? [] : css.imports) out.push(`${im.file}:${im.line}: ${im.text} loads a stylesheet the gate cannot follow; pass the imported file in css, in cascade order (or ignore selector "@import" with a reason)`);

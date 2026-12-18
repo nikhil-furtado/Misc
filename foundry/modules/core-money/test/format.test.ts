@@ -175,6 +175,12 @@ describe("numbers and percentages", () => {
     expect(fmt.number(Number.NaN)).toBe("\u2014");
     expect(fmt.number(1e22)).toBe("\u2014");
     expect(fmt.number(1, { decimals: 9 })).toBe("\u2014");
+    // Below 1e-6 a number's shortest text is exponent form: it still rounds half-up like any other value.
+    expect(fmt.number(5e-7, { decimals: 6 })).toBe("0.000001");
+    expect(fmt.number(4.9e-7, { decimals: 6 })).toBe("0.000000");
+    expect(fmt.number(-1.25e-7, { decimals: 6 })).toBe("0.000000");
+    expect(fmt.number(-5e-7, { decimals: 6 })).toBe("-0.000001");
+    expect(fmt.number(Number.MIN_VALUE, { decimals: 6 })).toBe("0.000000");
   });
 
   it("formats basis points as a percentage and never prints -0%", () => {
@@ -199,6 +205,10 @@ describe("numbers and percentages", () => {
       "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd", "112th", "-1st",
     ]);
     expect(fmt.ordinal(1.5)).toBe("\u2014");
+    // Past the largest international scale word there are no words: the empty mark, never a thrown RangeError.
+    expect(us.words(10n ** 21n)).toBe("\u2014");
+    expect(us.words(-(10n ** 21n))).toBe("\u2014");
+    expect(us.words(10n ** 21n - 1n)).toContain("Quintillion");
   });
 });
 
@@ -217,6 +227,10 @@ describe("amounts in words", () => {
     expect(fmt.moneyWords(-199_900)).toBe("Minus Rupees One Thousand Nine Hundred Ninety Nine Only");
     expect(us.moneyWords(money(1_000_000_05, "USD"))).toBe("US Dollars One Million and Five Cents Only");
     expect(fmt.moneyWords(money(5, "JPY"))).toBe("\u2014"); // no names for it: the empty mark, never a wrong currency word
+    expect(fmt.moneyWords(1n)).toBe("One Paisa Only");
+    expect(fmt.moneyWords(101)).toBe("Rupees One and One Paisa Only");
+    expect(us.moneyWords(money(1, "USD"))).toBe("One Cent Only");
+    expect(us.moneyWords(money(10n ** 23n, "USD"))).toBe("\u2014"); // too large for words: the empty mark, never a throw
   });
 });
 

@@ -188,8 +188,22 @@ describe("parsing typed amounts", () => {
   });
 
   it("[INV-core-money-11] more decimals than the currency has, exponents, stray commas and junk are refused, never rounded", () => {
-    const refused = ["", "   ", "12.345", "0.001", "1e5", "abc", "1,2", "12,", ",12", "1..2", "--5", "\u20B9", "5 5", "0x10", "$5", "Infinity"];
+    const refused = [
+      "", "   ", "12.345", "0.001", "1e5", "abc", "1,2", "12,", ",12", "1..2", "--5", "\u20B9", "5 5", "0x10", "$5", "Infinity",
+      // A comma typed as a decimal point, or grouping that is neither Indian nor international: never a 100x misread.
+      "1,50", "10,00", "1,000,00", "12,345,67", "0,000", "01,000", "1,0000", "1,00", "12,34", "1,23,4567", "1,,000",
+      "1,000,", "1,00,000,000", "1, 000", "\u20B91,50", "-1,50", "1,50.00",
+    ];
     for (const s of refused) expect(parseMoney(s, "INR"), JSON.stringify(s)).toBeNull();
+    for (const s of ["$1,00", "1,00", "12,345,67", "1,000,00"]) expect(parseMoney(s, "USD"), JSON.stringify(s)).toBeNull();
+    // Well-formed grouping is still read: international threes and Indian pairs ending in a three.
+    const accepted: readonly (readonly [string, bigint])[] = [
+      ["1,000", 100000n], ["12,345", 1234500n], ["1,234,567", 123456700n], ["123,456,789.05", 12345678905n],
+      ["1,00,000", 10000000n], ["12,34,567.50", 123456750n], ["1,05,000", 10500000n], ["1,23,45,67,890", 123456789000n],
+      ["0", 0n], ["007", 700n], ["1000", 100000n], ["-1,000.5", -100050n],
+    ];
+    for (const [s, minor] of accepted) expect(parseMoney(s, "INR")?.minor, s).toBe(minor);
+    expect(parseMoney("$1,000.25", "USD")?.minor).toBe(100025n);
     expect(parseMoney("1.5", "JPY")).toBeNull();
     expect(parseMoney("1.234", "KWD")?.minor).toBe(1234n);
     expect(parseMoney("$5", "USD")?.minor).toBe(500n);

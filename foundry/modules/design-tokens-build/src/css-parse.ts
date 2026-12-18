@@ -1,14 +1,13 @@
-// A small, linear CSS reader for token stylesheets: style rules with their selector lists, declarations
-// (`!important` noted), the cascade layer they sit in (`@layer a { }`, nested `a.b`, anonymous layers, `@layer a, b;`
-// order statements) and the conditional at-rules around them (@media, @supports, @container, @starting-style).
-// Nested style rules are flattened (`&` replaced by the parent, a list as `:is(...)`, otherwise a descendant); bare declarations inside a nested group
-// rule (`:root { @media (x) { --a: ... } }`) belong to the parent's selectors under that condition. `@scope (X)` puts
-// `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do: comments, strings, parentheses and
-// backslash escapes never split a rule, CDO/CDC at the top level are dropped, and blocks still open at the end of the
-// input are closed there; `;` and braces inside a () or [] block (or a {} block in a custom property's value) never
-// end a declaration. `@property` registrations and every `@import` are kept for the gate; other at-rule blocks
-// (@keyframes, @font-face, @theme) are skipped. Bounded: input size, nesting depth, selectors per rule and flattened
-// selector characters per file (nesting copies the parent); past a bound it throws RangeError (fail closed).
+// A small, linear CSS reader for token stylesheets: style rules with their selectors, declarations (`!important`
+// noted), cascade layer (`@layer a { }`, nested `a.b`, anonymous, `@layer a, b;` statements) and the conditional
+// at-rules around them (@media, @supports, @container, @starting-style). Nested rules are flattened (`&` is the parent,
+// a list as `:is(...)`, else a descendant); bare declarations in a nested group rule belong to the parent's selectors
+// under that condition; `@scope (X)` puts `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do:
+// comments, strings, parentheses and escapes never split a rule, top-level CDO/CDC are dropped, open blocks close at
+// the end of input, and `;` or braces inside a () or [] block (or a custom property's {} block) never end a
+// declaration. `@property` and `@import` are kept for the gate; other at-rule blocks (@keyframes, @font-face, @theme)
+// are skipped, and every custom property declared inside one is kept in `skipped` for the gate to report. Bounded:
+// input size, nesting depth, selectors per rule and flattened selector characters per file (RangeError past one).
 
 /** One declaration. */
 export type CssDecl = { readonly prop: string; readonly value: string; readonly important: boolean; readonly line: number };
@@ -35,6 +34,8 @@ export interface ParsedCss {
   readonly imports: readonly { readonly file: string; readonly line: number; readonly text: string }[];
   /** `@property --name { ... }` registrations. */
   readonly properties: readonly { readonly name: string; readonly decls: readonly CssDecl[]; readonly file: string; readonly line: number }[];
+  /** Custom properties declared inside a skipped at-rule (`at`: its name, `theme`, `keyframes` ...). */
+  readonly skipped: readonly (CssDecl & { readonly at: string; readonly file: string })[];
 }
 
 /** One stylesheet to read, in cascade order. */
@@ -50,7 +51,7 @@ export const MAX_RULE_SELECTORS = 1_000;
 const MAX_RULE_SELECTOR_CHARS = 200_000;
 
 type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null; prop?: string };
-type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip" };
+type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip"; at: string };
 
 const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
 
@@ -107,6 +108,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
   const layers: string[] = [];
   const imports: { file: string; line: number; text: string }[] = [];
   const properties: { name: string; decls: CssDecl[]; file: string; line: number }[] = [];
+  const skipped: (CssDecl & { at: string; file: string })[] = [];
   const known = new Set<string>();
   const addLayer = (n: string): void => {
     const parts = n.split(".");
@@ -129,6 +131,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     const layerPath: string[] = [];
     const conds: string[] = [];
     let skip = 0;
+    let skipAt = "";
     let buf = "";
     let blank = true;
     let bufLine = 1;
@@ -147,6 +150,8 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     };
     const flushDecl = (): void => {
       const top = stack[stack.length - 1];
+      const i = buf.indexOf(":");
+      if (!blank && skip > 0 && buf.trimStart().startsWith("--") && i > 0) skipped.push({ at: skipAt, prop: buf.slice(0, i).trim(), ...importance(buf.slice(i + 1).trim()), line: bufLine, file: src.name });
       if (!blank && skip === 0) {
         const s = buf.trim();
         if (top?.kind === "style") {
@@ -162,7 +167,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       if (stack.length >= MAX_CSS_DEPTH) throw new RangeError(`${src.name}: blocks nested deeper than ${MAX_CSS_DEPTH}`);
       stack.push(f);
       if (f.kind === "style") styles.push(f);
-      if (f.kind === "skip") skip++;
+      if (f.kind === "skip" && skip++ === 0) skipAt = f.at;
     };
     const implicitStyle = (selectors: string[], scopeRoot: string | null): void => push({ kind: "style", selectors, decls: [], line, order: order++, implicit: true, scopeRoot });
     const pop = (): void => {
@@ -184,7 +189,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       const parent = styles[styles.length - 1];
       const startLine = blank ? line : bufLine;
       reset();
-      if (skip > 0) return push({ kind: "skip" });
+      if (skip > 0) return push({ kind: "skip", at: skipAt });
       if (prelude.startsWith("@")) {
         const m = /^@([\w-]+)/.exec(prelude);
         const name = (m?.[1] ?? "").toLowerCase();
@@ -203,7 +208,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           implicitStyle([`:where(${root})`], root);
           return;
         } else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null, prop: rest.slice(2) });
-        else return push({ kind: "skip" });
+        else return push({ kind: "skip", at: name });
         if (parent) implicitStyle(parent.selectors, parent.scopeRoot);
         return;
       }
@@ -266,5 +271,5 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     while (stack.length > 0) pop(); // CSS Syntax closes every block still open at the end of the input
   }
   rules.sort((a, b) => a.order - b.order);
-  return { rules, layers, imports, properties };
+  return { rules, layers, imports, properties, skipped };
 }

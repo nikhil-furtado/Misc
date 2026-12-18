@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCss, MAX_RULE_SELECTORS } from "../src/css-parse";
 import { scopeTokens } from "../src/cascade";
-import { MAX_VARIANTS } from "../src/gate";
+import { MAX_VARIANTS, fmtRatio } from "../src/gate";
 import { buildTokens, gateCss, tokenManifest, type ContrastGateOptions } from "../src/index";
 import { plainTheme } from "./helpers/fixture";
 
@@ -81,6 +81,50 @@ describe("[INV-design-tokens-build-19] every element state of a scope and every 
   }
 });
 
+describe("[INV-design-tokens-build-19] islands of either mode inherit the computed values of every root state", () => {
+  const knob = (css: string, needle: string) => failsOn(css, needle);
+  it("a forced-light island inside html.dark takes a knob from the dark html", () => {
+    knob(`:root, .theme-light, [data-mode="light"] { --ink-3: hsl(0 0% var(--l)); } ${L} { --l: 35%; } :root.dark, :root[data-mode="dark"] { --l: 90%; }`, "light (.theme-light in :root.dark): ink-3 on canvas is 1.1");
+  });
+  it("a forced-dark island inside html.theme-light or html[data-mode=light] takes a knob from that html", () => {
+    const css = (light: string) => `.dark, [data-mode="dark"] { --ink-3: hsl(0 0% var(--l)); } :root { --l: 70%; } ${light} { --l: 20%; } :root.dark, :root[data-mode="dark"] { --l: 70%; }`;
+    knob(css(":root.theme-light"), "dark (.dark in :root.theme-light): ink-3 on canvas is 1.4");
+    knob(css(':root[data-mode="light"]'), 'dark (.dark in :root[data-mode="light"]): ink-3 on canvas is 1.4');
+  });
+  it("an island inherits the value computed on html, not the raw var() resolved against its own properties", () => {
+    knob(":root { --l: var(--base); --base: 20%; } .dark { --base: 70%; --ink-3: hsl(0 0% var(--l)); }", "dark (.dark in :root): ink-3 on canvas is 1.4");
+    expect(gate(":root:not(.dark) { --l: var(--base); --base: 70%; } .dark { --base: 20%; --ink-3: hsl(0 0% var(--l, 70%)); }").problems).toEqual([]);
+  });
+  it("an island value fails only through a knob html sets, plainly or under a condition", () => {
+    const island = ".dark { --ink-3: hsl(0 0% var(--l, 70%)); }";
+    expect(gate(island).problems).toEqual([]);
+    knob(`${island} :root:not(.dark) { --l: 20%; }`, "dark (.dark in :root): ink-3 on canvas is 1.4");
+    knob(`${island} @media screen { :root:not(.dark) { --l: 20%; } }`, "dark (.dark in :root) @media screen: ink-3 on canvas is 1.4");
+  });
+});
+
+describe("[INV-design-tokens-build-19] colours inside skipped at-rules and ignore precision", () => {
+  it("a @keyframes frame that sets a gated token fails with file:line, ignore or not", () => {
+    const ig = { ignore: [{ selector: "@keyframes", reason: "x" }] };
+    failsOn(`@keyframes k {\n to { --ink-3: ${BAD}; } }\n:root { animation: k 1ms forwards; }`, "overrides.css:2: @keyframes sets --ink-3, which replaces the gated token --ink-3", ig);
+    failsOn(`@-webkit-keyframes k { 50% { --ink-3: ${BAD}; } }`, "overrides.css:1: @-webkit-keyframes sets --ink-3");
+    failsOn(`@keyframes k { to { --glow: ${BAD}; } }`, "overrides.css:1: --glow inside @keyframes is a colour the gate does not measure");
+    expect(gate(`@keyframes k { to { --glow: ${BAD}; } }`, ig).problems).toEqual([]);
+  });
+  it("a @theme colour that shadows a mapped token fails; the bridge's own var() mapping does not", () => {
+    failsOn(`@theme inline { --color-ink-3: ${BAD}; }`, "overrides.css:1: @theme sets --color-ink-3, which replaces the gated token --ink-3");
+    expect(gate("@theme inline reference { --color-ink-3: var(--ink-3); --font-x: serif; }").problems).toEqual([]);
+  });
+  it("an ignore entry names one selector; the other selectors of the rule are still reported", () => {
+    failsOn(`.print-only, .card { --ink-3: ${BAD}; }`, "overrides.css:1: .card sets --ink-3", { ignore: [{ selector: ".print-only", reason: "print sheet" }] });
+  });
+  it("a translucent background is measured again where the canvas under it differs", () => {
+    const css = ":root { --ink: #666666; --wash: rgb(255 255 255 / 0.5); --canvas: #ffffff; } :root.alt { --canvas: #000000; }";
+    const r = gateCss([{ name: "a.css", text: css }], { pairs: [["ink", "wash", "text"]], exempt: [{ token: "canvas", reason: "page" }], modes: ["light"] }, { scopes: { light: [":root", ":root.alt"] } });
+    expect(r.problems).toEqual(["light (:root.alt): ink on wash is 1.6:1, needs 4.5:1 (ink on wash)".replace("1.6", fmtRatio(r.pairs[1]?.ratio ?? 0))]);
+  });
+});
+
 describe("[INV-design-tokens-build-8] nested layers, [] and {} blocks, @import and @property", () => {
   const value = (text: string, state = ":root") => scopeTokens(parseCss([{ name: "a.css", text }]), state).get("x")?.value;
   it("sublayers rank inside their parent, a parent's own styles beat its sublayers, reversed for !important", () => {
@@ -132,6 +176,15 @@ describe("[INV-design-tokens-build-20] nested selectors and var() fan-out stay b
   it("var() fan-out across many tokens is resolved once per cascade", () => {
     const fan = (n: number) => `:root { --ink: #000; --paper: #fff; --a: ${"x".repeat(250)}; --big: ${"var(--a) ".repeat(250)}; ${Array.from({ length: n }, (_, i) => `--t${i}: var(--big);`).join(" ")} }`;
     ladder([250, 500, 1_000, 2_000], (n) => void gateCss([{ name: "a.css", text: fan(n) }], m), 1500);
+  });
+  it("many names that each expand to a large value hit the per-cascade expansion budget: unmeasurable, never silently passed", () => {
+    const many = (n: number, k = 250) => `:root { --ink: #000; --paper: #fff; --a: ${"x".repeat(250)}; ${Array.from({ length: n }, (_, i) => `--t${i}: ${"var(--a) ".repeat(k)};`).join(" ")} }`;
+    const results: string[] = [];
+    ladder([200, 400, 800, 1_500], (n) => void results.push(gateCss([{ name: "a.css", text: many(n) }], m).problems.join("\n")), 1500);
+    for (const r of results) expect(r).toMatch(/^light: colour token --t0 \(a\.css:1\) cannot be measured/);
+    const p = gateCss([{ name: "a.css", text: many(200, 40) }], m).problems.join("\n"); // each value fits; their sum does not
+    expect(p).not.toContain("--t0 ");
+    expect(p).toContain("light: colour token --t199 (a.css:1) cannot be measured");
   });
   it(`a rule may hold ${MAX_RULE_SELECTORS} selectors; one more is a RangeError`, () => {
     const rule = (n: number) => `${Array.from({ length: n }, (_, i) => `.s${i}`).join(", ")} { --a: #fff; }`;

@@ -28,6 +28,10 @@ test("contrast reads hex, rgb, hsl and oklch and composites translucent colours"
   assert.ok(Math.abs(contrast("hsl(0 0% 0%)", "oklch(1 0 0)") - 21) < 0.01);
   assert.ok(contrast("rgba(0, 0, 0, 0.5)", "#fff") < 21);
   assert.equal(parseColor("not-a-colour"), null);
+  for (const ok of ["rgb(26, 28, 32)", "rgba(10%, 11%, 12%, 50%)", "rgb(26 28% 32 / 0.5)", "hsl(220, 13%, 10%)", "hsl(220deg 13 10 / 1)", "oklch(25% 0.02 260 / 0.9)"]) assert.ok(parseColor(ok), ok);
+  for (const bad of ["rgb(26, 28 32)", "rgb(26, 28%, 32)", "hsl(220, 13, 10)", "rgb(26 28 32 0.9)", "rgb(26 28 32 /)", "rgb(/ 26 28 32)", "rgba(26 28 32, 1)", "oklch(0.25, 0.02, 260)", "rgb(0x1a 28 32)", "rgb(1. 2 3)"]) {
+    assert.equal(parseColor(bad), null, `${bad} is not CSS Color 4`);
+  }
   assert.ok(Number.isNaN(contrast("var(--x)", "#fff")));
 });
 
@@ -69,6 +73,7 @@ test("[INV-foundry-cli-lifecycle-12] the gate is conservative: every value a rol
   fails(":root { @media print { --ink-1: #aaaaaa; } }", "a nested @-rule's declarations count");
   fails(":root { --ink-1: #aaaaaa !important; }\n:root { --ink-1: #111111; }", "!important wins over a later plain value");
   fails(":root { --ink-1: #aaaaaa !important; --ink-1: #111111; }", "within one rule too");
+  assert.equal(gateCascade(theme, ":root:root { --ink-1: #aaaaaa; }\n:root { --ink-1: #111111 !important; }").ok, true, "a root-only plain value surely loses to !important");
   fails(":root { --ink-1: #aaaaaa; }\n@media print { :root { --ink-1: #111111; } }", "a print block does not repair the screen");
   fails(":root { --ink-1: #111111; }\n@media print { :root { --ink-1: #aaaaaa; } }", "a value under another @-rule is gated too");
   fails(":root { --ink-1: #aaaaaa; }\n:root:root { --ink-1: #111111; }", "a later, more specific rule cannot hide a bad value");
@@ -136,7 +141,19 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   // Only a rule that surely sets the page root repairs a pair the theme breaks.
   const weak = { ...theme, color: { ...theme.color, "ink-1": { light: "#bdbdbd" } } };
   for (const css of ['[data-theme="calm"][data-mode="light"] { --ink-1: #202020; }', ':root[data-mode="light"] { --ink-1: #202020; }', ":root:root { --ink-1: #202020; }",
-    '[data-theme="calm"] { &[data-mode="light"] { --ink-1: #202020; } }']) assert.equal(gateCascade(weak, css).ok, true, `${css} beats the theme block`);
+    '[data-theme="calm"] { &[data-mode="light"] { --ink-1: #202020; } }', ':root, html { &[data-theme="calm"] { --ink-1: #202020; } }']) assert.equal(gateCascade(weak, css).ok, true, `${css} beats the theme block`);
+  // A value a browser drops (a bad string or bad url() at any depth) or cannot compute is no repair: the theme value
+  // stays, or the unreadable value fails closed. Each is set at (0,2,0), so only the reading decides.
+  const S = '[data-theme="calm"][data-mode="light"]';
+  const failsWeak = (css, why) => assert.deepEqual(gateCascade(weak, css).rows.filter((r) => !r.pass).map((r) => `${r.mode} ${r.fg}/${r.bg}`), ["light ink-1/canvas"], why);
+  failsWeak(`${S} { --ink-1: url(#1a1c20 x); }`, "a bad url() makes the declaration invalid");
+  failsWeak(`${S} { --ink-1: "#1a1c20\n; }`, "so does a string a newline breaks");
+  failsWeak(':root { --ink-1: "#1a1c20\n!important; }', "even with !important after it");
+  failsWeak(`${S} { --ink-1: rgb(26 28 url(32 x)); }`, "a bad token inside a function counts too");
+  failsWeak(`${S} { --ink-1: #1a1/**/c20; }`, "a comment separates two tokens: #1a1 then c20, not #1a1c20");
+  failsWeak(`${S} { --ink-1: r/**/gb(26 28 32); }`, "nor joins a function name");
+  for (const v of ["rgb(26, 28 32)", "hsl(220, 13% 10%)", "rgb(26 28 32 0.9)", "rgb(26 28 32 /)", "rgba(26 28 32, 1)", "oklch(0.25, 0.02, 260)"]) failsWeak(`${S} { --ink-1: ${v}; }`, `${v} is not a colour`);
+  assert.equal(gateCascade(weak, `${S} { --ink-1: rgb(/**/26 28 32/**/); }`).ok, true, "a comment between whole tokens changes nothing");
   for (const css of [':root { --ink-1: #202020; }', '[data-theme="calm"] { --ink-1: #202020; }', '[data-mode="light"] { --ink-1: #202020; }', 'html[data-mode="light"] { --ink-1: #202020; }',
     '[data-mode="light"] { & { --ink-1: #202020; } }', ":root { --color-ink-1: #202020; }", '[data-theme="calm"][data-mode="light"] { --color-ink-1: #202020; }',
     '@media screen { [data-theme="calm"][data-mode="light"] { --ink-1: #202020; } }']) {
@@ -144,7 +161,7 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   }
   for (const css of ['[data-mode~="light"] { --ink-1: #202020; }', '[data-mode|="light"] { --ink-1: #202020; }', '[data-mode="LIGHT"] { --ink-1: #202020; }', ":root { --INK-1: #202020; }",
     ".theme-light { --ink-1: #202020; }", "body { --ink-1: #202020; }", "* { --ink-1: #202020; }", "; :root { --ink-1: #202020; }", "@layer x { :root { --ink-1: #202020; } }",
-    ":root, ::-x-unknown { --ink-1: #202020; }", ":root, a[ { --ink-1: #202020; }"]) {
+    ":root:root, ::-x-unknown { --ink-1: #202020; }", ":root:root, a[ { --ink-1: #202020; }"]) {
     assert.equal(gateCascade(weak, css).ok, false, `${css} does not surely set the root`);
   }
   // The token contract's class forms of a mode scope like [data-mode]; equal specificity is decided by order.
@@ -155,6 +172,16 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   assert.equal(gateCascade(dim, ':root:root { --ink-1: #111111; }\n:root[data-mode="dark"] { --ink-1: #eeeeee; }').ok, true, "the later rule of equal specificity wins on the root");
   assert.equal(gateCascade(dim, ':root[data-mode="dark"] { --ink-1: #eeeeee; }\n:root:root { --ink-1: #111111; }').ok, false, "and the other order is gated");
   assert.equal(gateCascade(dim, ':root { --ink-1: #111111; }\n[data-mode="dark"] { --ink-1: #eeeeee; }').ok, false, "(0,1,0) rules leave the theme's own values in play");
+});
+
+test("the gate's time grows linearly with the declarations in overrides.css (ascending sizes, so a regression fails fast)", () => {
+  const theme = { id: "calm", modes: { light: { default: true } }, color: { canvas: { light: "#ffffff" }, "ink-1": { light: "#111111" } } };
+  const css = (n) => Array.from({ length: n }, (_, i) => `:root:root { --x${i}: #111111; --ink-1: #10101${i % 10}; }`).join("\n");
+  const time = (n) => { const t = performance.now(); assert.equal(gateCascade(theme, css(n)).ok, true); return performance.now() - t; };
+  const small = time(2000);
+  assert.ok(small < 2000, `2,000 rules took ${Math.round(small)} ms`);
+  const big = time(16_000); // 8x the rules: about 8x the time when linear, 64x when quadratic
+  assert.ok(big < Math.max(30 * small, 1500), `16,000 rules took ${Math.round(big)} ms against ${Math.round(small)} ms for 2,000`);
 });
 
 test("[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades", async () => {
@@ -204,7 +231,8 @@ test("[INV-foundry-cli-lifecycle-14] a theme upgrade whose final cascade fails c
 test("[INV-foundry-cli-lifecycle-14] an override the theme's [data-theme][data-mode] block beats does not rescue a failing theme upgrade", async () => {
   const s = await newApp();
   retheme(s, (c) => { c["ink-1"].light = "#aaaaaa"; });
-  for (const css of [":root { --ink-1: #1a1c20; }", '[data-theme="calm"] { --ink-1: #1a1c20; }', '[data-mode="light"] { --ink-1: #1a1c20; }', ":root { --color-ink-1: #1a1c20; }"]) {
+  for (const css of [":root { --ink-1: #1a1c20; }", '[data-theme="calm"] { --ink-1: #1a1c20; }', '[data-mode="light"] { --ink-1: #1a1c20; }', ":root { --color-ink-1: #1a1c20; }",
+    '[data-theme="calm"][data-mode="light"] { --ink-1: url(#1a1c20 x); }', ':root { --ink-1: "#1a1c20\n!important; }']) {
     write(s.app, OVERRIDES, `${css}\n`);
     const before = snapshot(s.app);
     const r = await foundry(s, ["upgrade", "--all"]);
@@ -213,6 +241,10 @@ test("[INV-foundry-cli-lifecycle-14] an override the theme's [data-theme][data-m
     assert.match(r.stderr, /theme:calm light: ink-1 on canvas is 2\.\d+:1, needs 4\.5:1/, css);
     assert.deepEqual(snapshot(s.app), before, css);
   }
+  write(s.app, OVERRIDES, '[data-theme="calm"][data-mode="light"] { --ink-1: rgb(26, 28 32); }\n');
+  const mixed = await foundry(s, ["upgrade", "--all"]);
+  assert.equal(mixed.code, 1, mixed.out);
+  assert.match(mixed.stderr, /theme:calm light: ink-1 on canvas is unreadable:1/, "a colour CSS cannot compute fails closed");
   write(s.app, OVERRIDES, `${"(".repeat(100_000)}\n`);
   const deep = await foundry(s, ["upgrade", "--all"]);
   assert.equal(deep.code, 1, deep.out);

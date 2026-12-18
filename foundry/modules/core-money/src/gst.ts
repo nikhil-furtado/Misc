@@ -11,6 +11,7 @@ const errors = defineAppErrors({
   invalid_state: { code: "validation" },
   invalid_gstin: { code: "validation" },
   invalid_rate: { code: "validation" },
+  invalid_kind: { code: "validation" },
   currency_mismatch: { code: "unprocessable" },
   no_rate: { code: "unprocessable" },
 });
@@ -40,9 +41,15 @@ export interface SupplyInput {
 
 const OTHER_COUNTRY = { code: "96", name: "Other Country" } as const;
 
+const KINDS: ReadonlySet<unknown> = new Set<SupplyKind>(["b2b", "b2c", "sez", "export"]);
+
+/**
+ * A declared state (the supplier's, or a customer's address) must be a current GST state code: the legacy codes 25
+ * and 28 only appear inside older GSTINs, which validateGstin still accepts, and are refused here.
+ */
 function knownState(code: unknown, what: string): { code: string; name: string } {
   const st = gstState(typeof code === "string" ? code.trim() : code);
-  if (!st) throw errors.invalid_state(`${what} is not a GST state code`, { userMessage: `Unknown ${what}.` });
+  if (!st || st.legacy) throw errors.invalid_state(`${what} is not a current GST state code`, { userMessage: `Unknown ${what}.` });
   return st;
 }
 
@@ -50,8 +57,12 @@ function knownState(code: unknown, what: string): { code: string; name: string }
  * Where a supply is made. b2b: the customer's GSTIN state (a valid GSTIN is required). b2c: the customer's declared
  * state, or the supplier's when none is on record (an invalid declared state is refused, not silently replaced).
  * sez: always inter-state. export: place 96, inter-state. SEZ and export are zero-rated unless `lut` is false.
+ * A kind outside b2b | b2c | sez | export (say "B2B" from a JSON body) is refused, never treated as b2c.
  */
 export function placeOfSupply(input: SupplyInput): PlaceOfSupply {
+  if (!KINDS.has(input.kind)) {
+    throw errors.invalid_kind("supply kind must be b2b, b2c, sez or export", { userMessage: "Unknown kind of supply." });
+  }
   const supplier = knownState(input.supplierState, "supplier state");
   const lut = input.lut ?? true;
   const make = (place: { code: string; name: string }, interState: boolean, zeroRated: boolean): PlaceOfSupply =>

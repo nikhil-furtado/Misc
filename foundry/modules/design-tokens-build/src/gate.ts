@@ -10,7 +10,7 @@
 import { contrast, deltaE2000 } from "../../design-color-science/src/index";
 import { hexOf } from "./color";
 import { parseCss, type CssRule, type CssSource, type ParsedCss } from "./css-parse";
-import { cascadeOf, canonicalSelector, isRootState, matchRules, readCssColor, resolveVars, scopeSelectors, type RuleMatch, type ScopedValue } from "./cascade";
+import { cascadeOf, canonicalSelector, isRootState, matchRules, readCssColor, resolveVars, scopeSelectors, withInherited, type RuleMatch, type ScopedValue } from "./cascade";
 import { checkIgnores, colourNames, condKey, isColorDecl, isIgnored, isTailwindInternal, looksLikeColor, unplacedProblems, type GateIgnore } from "./coverage";
 import type { Exemption } from "./emit-data";
 
@@ -59,7 +59,7 @@ export type PairCheck = { readonly scope: string; readonly fg: string; readonly 
 
 export type ContrastGateResult = { readonly ok: boolean; readonly problems: readonly string[]; readonly pairs: readonly PairCheck[]; readonly scopes: readonly string[] };
 
-/** Element states per mode: html with no class, with the class, with the attribute; dark also as an island. */
+/** Element states per mode: html with no class, with the class, with the attribute, and the islands that force the mode. */
 export const DEFAULT_GATE_SCOPES = Object.freeze({
   light: [":root", ":root.theme-light", ':root[data-mode="light"]'],
   dark: [":root.dark", ':root[data-mode="dark"]', ".dark", '[data-mode="dark"]'],
@@ -188,31 +188,39 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   const measured = new Map<CssRule, Set<number>>();
   const mark = (ms: readonly RuleMatch[]): void => ms.forEach((m) => m.sels.forEach((i) => measured.set(m.rule, (measured.get(m.rule) ?? new Set()).add(i))));
   const initial = new Map(css.properties.flatMap((p) => p.decls.filter((d) => d.prop === "initial-value").map((d) => [p.name, { value: d.value, file: p.file, line: d.line }] as const)));
-  const rootMatches = matchRules(css, ":root", skip);
-  const plain = (r: CssRule): boolean => r.conditions.length === 0;
+  const matchCache = new Map<string, RuleMatch[]>();
+  const matchesOf = (state: string): RuleMatch[] => matchCache.get(state) ?? (matchCache.set(state, matchRules(css, state, skip)).get(state) as RuleMatch[]);
+  const cascades = new Map<string, Map<string, ScopedValue>>();
+  /** A state's tokens under a condition set; an island (parent given) inherits the parent's computed values. */
+  const tokensOf = (state: string, parent: string | null, set: readonly string[]): Map<string, ScopedValue> => {
+    const key = [state, parent, ...set].join("\u0000");
+    const hit = cascades.get(key);
+    if (hit) return hit;
+    const own = matchesOf(state).filter((m) => m.rule.conditions.every((x) => set.includes(x)));
+    mark(own);
+    const t = parent === null ? new Map([...initial, ...cascadeOf(css, own)]) : withInherited(tokensOf(parent, null, set), cascadeOf(css, own));
+    cascades.set(key, t);
+    return t;
+  };
+  const roots = [...new Set(Object.values(base).flatMap((s) => scopeSelectors(s)).filter(isRootState))];
   for (const [scope, selectors] of Object.entries(base)) {
     const seen = new Set<string>(); // pair measurements already taken in this scope (same pair, same declarations)
     let first: ReadonlyMap<string, ScopedValue> | null = null;
     const states = scopeSelectors(selectors);
     if (states.length === 0) problems.push(`${scope}: the scope names no element state`);
-    for (const [k, state] of states.entries()) {
-      const name = k === 0 ? scope : `${scope} (${state})`;
-      const inherited = isRootState(state) ? [] : rootMatches; // an island inherits what html declares
-      const own = matchRules(css, state, skip);
-      const all = [...inherited, ...own];
-      const tokensFor = (keep: (r: CssRule) => boolean): Map<string, ScopedValue> => {
-        const [a, b] = [inherited.filter((m) => keep(m.rule)), own.filter((m) => keep(m.rule))];
-        mark(a);
-        mark(b);
-        return new Map([...initial, ...cascadeOf(css, a), ...cascadeOf(css, b)]);
-      };
-      const baseTokens = tokensFor(plain);
+    // an island is measured inside every root state of every scope (html with no class when no scope names one); one
+    // that no rule matches computes exactly its parent's values, which that parent's own run already measures
+    const runs = states.flatMap((state) => (isRootState(state) ? [[state, null] as const] : roots.length > 0 && matchesOf(state).length === 0 ? [] : (roots.length > 0 ? roots : [":root"]).map((p) => [state, p] as const)));
+    for (const [k, [state, parent]] of runs.entries()) {
+      const name = k === 0 ? scope : `${scope} (${parent === null ? state : `${state} in ${parent}`})`;
+      const baseTokens = tokensOf(state, parent, []);
       if (baseTokens.size === initial.size) problems.push(`${name}: no custom property is declared for this scope`);
       measureScope(name, baseTokens, first, seen, k === 0);
       first ??= baseTokens;
       if (!withConditions) continue;
+      const all = [...matchesOf(state), ...(parent === null ? [] : matchesOf(parent))];
       const conds = [...new Set(all.filter((m) => m.rule.conditions.length > 0 && colourRule(m.rule)).flatMap((m) => m.rule.conditions))];
-      for (const set of combos(conds, opts.exclusive ?? [], name, problems)) measureScope(`${name} @${set.join(" @")}`, tokensFor((r) => r.conditions.every((x) => set.includes(x))), baseTokens, seen, false);
+      for (const set of combos(conds, opts.exclusive ?? [], name, problems)) measureScope(`${name} @${set.join(" @")}`, tokensOf(state, parent, set), baseTokens, seen, false);
     }
   }
   if (checks.length === 0) problems.push("no pair was measured: the manifest names no pair or no scope was measured, so the gate proves nothing");
@@ -242,12 +250,15 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       const r = resolveVars(tokens, name);
       const readable = readCssColor(r.value) !== null;
       if (!readable && !looksLikeColor(r.value) && !looksLikeColor(decl.value) && !r.problem?.startsWith("var() expansion")) continue;
-      if (readable && r.via.slice(1).some((v) => named.has(v))) continue; // an alias of a gated or exempt token
-      if (!readable && r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue; // a pure alias
+      // an alias of a gated or exempt token with that token's value here (an island may inherit another value)
+      if (r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue;
+      const alias = r.via.slice(1).find((v) => named.has(v));
       problems.push(
-        readable
-          ? `${scope}: colour token --${name} is in no pair and has no exemption; add a pair to the manifest (or an exemption with a reason)`
-          : `${scope}: colour token --${name} (${decl.file}:${decl.line}) cannot be measured (${(r.value ?? decl.value).slice(0, 40)}); use a plain colour, or exempt it with a reason`,
+        !readable
+          ? `${scope}: colour token --${name} (${decl.file}:${decl.line}) cannot be measured (${(r.value ?? decl.value).slice(0, 40)}); use a plain colour, or exempt it with a reason`
+          : alias !== undefined
+            ? `${scope}: --${name} (${decl.file}:${decl.line}) reads --${alias} as computed on the parent element, so this island shows another colour; declare it in every scope's selectors (or pair it)`
+            : `${scope}: colour token --${name} is in no pair and has no exemption; add a pair to the manifest (or an exemption with a reason)`,
       );
     }
     const viz = (opts.viz ?? ["viz-1", "viz-2", "viz-3", "viz-4", "viz-5", "viz-6", "viz-7", "viz-8"]).filter((v) => tokens.has(v));

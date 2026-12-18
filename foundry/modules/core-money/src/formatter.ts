@@ -4,6 +4,7 @@ import { assertTimeZone } from "../../core-time/src";
 import { dateText, durationText, instantOf, rangeText, readCalendar, relativeText, timeText } from "./calendar";
 import type { DateInput, DateStyle } from "./calendar";
 import { compactText, fixedText, integerWords, ordinalText, scaleNumber } from "./digits";
+import type { Grouping } from "./digits";
 import { localeProfile } from "./locale";
 import { CURRENCY_SYMBOL, divRound, exponentOf, money, sumByCurrency } from "./money";
 import type { CurrencyCode, MinorUnits, Money } from "./money";
@@ -65,10 +66,20 @@ export const DEFAULT_FORMAT_CONFIG: FormatterConfig = Object.freeze({
   maxFractionDigits: 2,
 });
 
-const WORD_NAMES: Readonly<Record<CurrencyCode, readonly [string, string]>> = Object.freeze({
-  INR: ["Rupees", "Paise"], USD: ["US Dollars", "Cents"], EUR: ["Euros", "Cents"], GBP: ["Pounds", "Pence"],
-  AED: ["Dirhams", "Fils"],
+/** [major, minor, one minor]: "Rupees Ten and Fifty Paise Only", "One Paisa Only". */
+const WORD_NAMES: Readonly<Record<CurrencyCode, readonly [string, string, string]>> = Object.freeze({
+  INR: ["Rupees", "Paise", "Paisa"], USD: ["US Dollars", "Cents", "Cent"], EUR: ["Euros", "Cents", "Cent"],
+  GBP: ["Pounds", "Pence", "Penny"], AED: ["Dirhams", "Fils", "Fils"],
 });
+
+/** Words for an integer, or null when it is too large to write (beyond the quintillions in international words). */
+function wordsOrNull(n: bigint, grouping: Grouping): string | null {
+  try {
+    return integerWords(n, grouping);
+  } catch {
+    return null;
+  }
+}
 // Characters the PDF base fonts can draw (WinAnsi); any other symbol falls back to the ISO code.
 const PDF_SAFE_SYMBOL = /^[$\u20AC\u00A3\u00A5]$/;
 
@@ -161,11 +172,13 @@ export function createFormatter(overrides: Partial<FormatterConfig> = {}): Forma
     const abs = minor < 0n ? -minor : minor;
     const major = abs / unit;
     const sub = abs % unit;
-    const grouping = lp.grouping;
+    const majorWords = wordsOrNull(major, lp.grouping);
+    const subWords = `${wordsOrNull(sub, lp.grouping) ?? ""} ${sub === 1n ? names[2] : names[1]}`;
+    if (majorWords === null) return empty;
     let text: string;
-    if (major === 0n && sub > 0n) text = `${integerWords(sub, grouping)} ${names[1]} Only`;
-    else if (sub === 0n) text = `${names[0]} ${integerWords(major, grouping)} Only`;
-    else text = `${names[0]} ${integerWords(major, grouping)} and ${integerWords(sub, grouping)} ${names[1]} Only`;
+    if (major === 0n && sub > 0n) text = `${subWords} Only`;
+    else if (sub === 0n) text = `${names[0]} ${majorWords} Only`;
+    else text = `${names[0]} ${majorWords} and ${subWords} Only`;
     return minor < 0n ? `Minus ${text}` : text;
   }
 
@@ -244,8 +257,9 @@ export function createFormatter(overrides: Partial<FormatterConfig> = {}): Forma
     duration: (ms: number) => durationText(ms) ?? empty,
     words: (n: number | bigint) => {
       const v = intOrNull(n);
-      if (v === null) return empty;
-      return v < 0n ? `Minus ${integerWords(-v, lp.grouping)}` : integerWords(v, lp.grouping);
+      const text = v === null ? null : wordsOrNull(v < 0n ? -v : v, lp.grouping);
+      if (v === null || text === null) return empty;
+      return v < 0n ? `Minus ${text}` : text;
     },
     ordinal: (n: number | bigint) => {
       const v = intOrNull(n);

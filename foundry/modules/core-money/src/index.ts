@@ -11,4 +11,6 @@ export {
 export { maskPhone, normalisePhone, phoneMatches } from "./phone";
 export type { PhoneResult } from "./phone";
 export { gstInvoice, gstRateOn, gstSplit, indiaGst, placeOfSupply } from "./gst";
-export type { PlaceOfSupply, TaxRegime } from "./gst";
+export type { PlaceOfSupply } from "./gst";
+// Input and result types (SupplyInput, GstLineInput, GstRateVersion, PhoneOptions, MoneyFormatOptions, TaxRegime, ...).
+export * as MoneyTypes from "./types";

@@ -7,11 +7,10 @@ const isName = (c) => c !== undefined && (/[\w-]/.test(c) || c.codePointAt(0) >=
 const isNameStart = (c) => c !== undefined && (/[A-Za-z_]/.test(c) || c.codePointAt(0) >= 0x80);
 const isWs = (c) => c === " " || c === "\t" || c === "\n";
 const CLOSE = { "{": "}", "(": ")", "[": "]" };
-/** Tokens: { t: ws | str | bad | url | hash | at | word | num | delim | { } ( ) [ ] ; : , , v }. */
+/** Tokens: { t: ws | str | bad | url | hash | at | word | num | delim | { } ( ) [ ] ; : , , v, cm }; cm: after a comment. */
 export function tokenize(css) {
   const s = Array.from(String(css ?? "").replace(/\r\n?|\f/g, "\n").replace(/\0/g, "\uFFFD"));
-  const out = [];
-  let i = 0;
+  const out = [], cms = []; let i = 0;
   const validEsc = (k) => s[k] === "\\" && s[k + 1] !== "\n";
   const esc = () => {
     if (i >= s.length || !HEX.test(s[i])) return i >= s.length ? "\uFFFD" : s[i++];
@@ -36,7 +35,7 @@ export function tokenize(css) {
   };
   while (i < s.length) {
     const c = s[i];
-    if (c === "/" && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && s[i + 1] === "/")) i++; i += 2; continue; }
+    if (c === "/" && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && s[i + 1] === "/")) i++; i += 2; cms.push(out.length); continue; }
     if (isWs(c)) { while (isWs(s[i])) i++; out.push({ t: "ws" }); continue; }
     if (c === '"' || c === "'") {
       let v = "";
@@ -59,6 +58,7 @@ export function tokenize(css) {
     i++;
     out.push("{}()[];:,".includes(c) ? { t: c } : { t: "delim", v: c });
   }
+  for (const k of cms) if (out[k]) out[k].cm = true; // a comment still separates two tokens (`#1a1/**/c20` is not #1a1c20)
   return out;
 }
 export const MAX_DEPTH = 64;
@@ -68,16 +68,17 @@ export function blocks(tokens) {
   for (const tk of tokens) {
     const top = stack[stack.length - 1];
     if (CLOSE[tk.t] && stack.length > MAX_DEPTH) return null;
-    if (CLOSE[tk.t]) { const b = { t: "block", open: tk.t, kids: [] }; top.kids.push(b); stack.push(b); }
+    if (CLOSE[tk.t]) { const b = { t: "block", open: tk.t, kids: [], cm: tk.cm }; top.kids.push(b); stack.push(b); }
     else if (stack.length > 1 && tk.t === CLOSE[top.open]) stack.pop();
     else top.kids.push(tk);
   }
   return root.kids;
 }
 /** Component values back to text, escapes resolved. */
-export const text = (list) => list.map((c) => (c.t === "block" ? `${c.open}${text(c.kids)}${CLOSE[c.open]}` : c.t === "str" ? JSON.stringify(c.v)
+export const text = (list) => list.map((c, k) => (k > 0 && c.cm ? " " : "") + (c.t === "block" ? `${c.open}${text(c.kids)}${CLOSE[c.open]}` : c.t === "str" ? JSON.stringify(c.v)
   : c.t === "hash" ? `#${c.v}` : c.t === "url" ? `url(${c.v})` : c.t === "at" ? `@${c.v}` : c.t === "ws" ? " " : (c.v ?? c.t))).join("");
 const isBrace = (x) => x.t === "block" && x.open === "{";
+const hasBad = (list) => list.some((x) => x.t === "bad" || (x.t === "block" && hasBad(x.kids)));
 function declaration(part) {
   const at = part.filter((x) => x.t !== "ws");
   if (at[0]?.t !== "word" || at[1]?.t !== ":") return null;
@@ -91,8 +92,8 @@ function declaration(part) {
     while (value[k]?.t === "ws") k--;
     if (value[k]?.t === "delim" && value[k].v === "!") { important = true; end = k; }
   }
-  value = value.slice(0, end);
-  return { decl: at[0].v, value: text(value).trim(), important };
+  value = value.slice(0, end); // a bad string or bad url() at any depth makes the value invalid: a browser drops it
+  return { decl: at[0].v, value: text(value).trim(), important, bad: hasBad(value) };
 }
 // A block's (nested) or the sheet's contents: { decl, value, important } | { at, prelude, body } | { prelude, body }.
 // A failed declaration in a block is read again as a nested rule, as CSS Nesting reads it.
@@ -111,7 +112,7 @@ export function contents(kids, nested) {
     }
     const start = i;
     const decl = nested ? declaration(upto((x) => x.t === ";")) : null;
-    if (decl) { out.push(decl); i++; continue; }
+    if (decl) { if (!decl.bad) out.push(decl); i++; continue; }
     i = start;
     const prelude = upto((x) => (nested && x.t === ";") || isBrace(x));
     if (kids[i++]?.t === "block") out.push({ prelude, body: kids[i - 1].kids });

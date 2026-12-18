@@ -4,6 +4,7 @@ import * as usage from "../examples/usage";
 describe("examples/usage.ts", () => {
   it("runs offline and shows the documented answers", () => {
     expect(usage).toMatchObject({
+      rateId: "svc-2017",
       taxable: "\u20B91,694.07",
       igst: "\u20B9304.93",
       total: "Rs. 1,999.00",

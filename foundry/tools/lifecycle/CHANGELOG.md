@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- [security] The contrast gate no longer reads values a browser discards or cannot use: a declaration whose value holds a bad string (one a newline breaks) or a bad `url()` at any depth is dropped, so the theme value stays in play; a comment still separates two tokens (`#1a1/**/c20` is not `#1a1c20`); colours follow CSS Color 4 (the comma form only in `rgb()`/`hsl()` with a comma between every component, an alpha only after `/`, no commas in `oklch()`), and anything else is unreadable and fails closed (INV-12, INV-14).
+- [fix] The gate indexes the declarations that surely set the root once per mode, so its time grows linearly with overrides.css. Tests pin the rule that one untrusted selector in a list makes nothing sure, and a parent list's specificity as the most specific of its selectors.
+
 ## 0.1.4
 
 - [security] The contrast gate places the theme where tokens.css puts it: in `[data-theme="<id>"][data-mode="<m>"]`, specificity (0,2,0), before overrides.css. An override replaces a theme value only when it surely sets the root outside every @-rule and is `!important` or at least (0,2,0); `:root`, `[data-theme]` or `[data-mode]` alone no longer hide a failing theme value. `--color-<role>` is no longer read as the role (tailwind-theme.css is `@theme inline`), in declarations and in `var()`; its value is still gated as one that may show (INV-12, INV-14).

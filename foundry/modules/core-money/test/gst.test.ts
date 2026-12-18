@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gstInvoice, gstRateOn, gstSplit, indiaGst, money, placeOfSupply, type Money, type PlaceOfSupply } from "../src/index";
+import { gstInvoice, gstRateOn, gstSplit, indiaGst, money, placeOfSupply, type Money, type MoneyTypes, type PlaceOfSupply } from "../src/index";
 import { gstinOf, panOf, reasonOf } from "./helpers";
 
 const MAHARASHTRA = "27";
@@ -95,6 +95,18 @@ describe("place of supply", () => {
     expect(reasonOf(() => placeOfSupply({ supplierState: MAHARASHTRA, kind: "b2c", customerState: "99" }))).toBe("invalid_state");
     expect(reasonOf(() => placeOfSupply({ supplierState: "ZZ", kind: "b2c" }))).toBe("invalid_state");
     expect(reasonOf(() => placeOfSupply({ supplierState: MAHARASHTRA, kind: "sez" }))).toBe("invalid_state");
+    // A kind from an untyped body that is not one of the four is refused, never treated as b2c (which skips the GSTIN).
+    for (const kind of ["B2B", "foo", "", undefined, null, 1]) {
+      const input = { supplierState: MAHARASHTRA, kind, customerState: KARNATAKA } as unknown as MoneyTypes.SupplyInput;
+      expect(reasonOf(() => placeOfSupply(input)), String(kind)).toBe("invalid_kind");
+    }
+    // Legacy codes (25, 28) live only inside older GSTINs: never a declared supplier or customer state.
+    for (const legacy of ["25", "28"]) {
+      expect(reasonOf(() => placeOfSupply({ supplierState: legacy, kind: "b2c" })), legacy).toBe("invalid_state");
+      expect(reasonOf(() => placeOfSupply({ supplierState: MAHARASHTRA, kind: "b2c", customerState: legacy })), legacy).toBe("invalid_state");
+      expect(reasonOf(() => placeOfSupply({ supplierState: MAHARASHTRA, kind: "sez", customerState: legacy })), legacy).toBe("invalid_state");
+    }
+    expect(placeOfSupply({ supplierState: MAHARASHTRA, kind: "b2b", customerGstin: companyGstin("25") }).code).toBe("25");
   });
 
   it("uses the supplier's state for a walk-in buyer with no address, and a GSTIN's state over a declared one", () => {
