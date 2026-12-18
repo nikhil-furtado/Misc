@@ -279,7 +279,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           append(take(text[j] === ch ? j + 1 : bad("a string that is not closed on its line")));
           continue;
         }
-        if (ch === "\\" || /[\u0000-\u0008\u000b\u000e-\u001f\u007f]/.test(ch)) bad(ch === "\\" ? "a CSS escape outside a string" : "a control character outside a string");
+        if (ch === "\\" || (ch < " " && !"\t\n\r\f".includes(ch)) || ch === "\u007f") bad(ch === "\\" ? "a CSS escape outside a string" : "a control character outside a string");
         if (text.startsWith("<!--", i) || text.startsWith("-->", i)) bad("an HTML comment marker (<!-- or -->)");
         if (ch === "(" && /url$/i.test(buf.slice(-3))) {
           // url(: a browser reads an unquoted address as one token, so accept only one that reads the same either way

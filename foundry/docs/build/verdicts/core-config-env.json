@@ -1,173 +1,149 @@
 {
- "unit": "core-config-env",
- "round": 2,
- "verdict": "fail",
- "status_confirmed": "draft",
- "status_claimed": "verified-partial",
- "acceptance_checked": 10,
- "acceptance_total": 10,
- "acceptance_held": 10,
- "acceptance": [
-  {
-   "item": "foundry verify core-config-env --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
-   "holds": true,
-   "evidence": "run-heavy node bin/foundry.mjs verify core-config-env --strict (cwd and HOME in /tmp/fv-core-config-env-2): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent), exit 1, receipt verified-partial in gitignored .verify. guard.mjs --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. vitest 38/38 under TZ=Asia/Kolkata and TZ=UTC, unshuffled and FOUNDRY_TEST_SHUFFLE=7 and 42."
-  },
-  {
-   "item": "PROVENANCE.md lists every source test file as ported or not portable with a reason (C24); every candidate verification item maps somewhere",
-   "holds": true,
-   "evidence": "C24 pass (55 scanned); Ported tests table covers getfit, picasso, nitksaa, stridez and web-dashboard tests; ledger lessons L1010, L1011, L1014, L1015 are mapped to INV-15/13, INV-3/2, INV-5, INV-1/2."
-  },
-  {
-   "item": "tsc --noEmit",
-   "holds": true,
-   "evidence": "run-heavy tsc -p over core-config-env src, test and examples (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, types node): exit 0. npx eslint modules/core-config-env: 0 problems."
-  },
-  {
-   "item": "vitest: each required var removed in turn yields exactly one problem; booleans",
-   "holds": true,
-   "evidence": "[INV-core-config-env-7] and the boolean spelling test pass."
-  },
-  {
-   "item": "smoke: foundry env --check against example app exits 0 and 1",
-   "holds": true,
-   "evidence": "Scratch FOUNDRY_HOME (apply fixture home with the real core-config-env, core-observability and core-errors), HOME in the temp dir: foundry new app1 --template fixture-app installs 3 modules; env --check exit 0, exit 1 (FND-E042) after a line appended to .env.example, exit 0 after restore; env --prod with only APP_ENV=production names APP_URL and DATABASE_URL (FND-E040)."
-  },
-  {
-   "item": "vitest: precedence (env over stored over absent); missing, short or placeholder secret refuses production boot naming the variable; a retired default is rejected; ephemeral only for ephemeralOk, logged once",
-   "holds": true,
-   "evidence": "Tests pass; own mutations O1 (base64Key skips denylist), O2 (512-character denylist guard restored), O9/O10 (resolveSecret denylist or weak check off), O11 (ephemeral in production), O12 (placeholder used), O21/O22 (staging not strict), O25 (ephemeral not cached) all killed."
-  },
-  {
-   "item": "vitest: SecretSource is an interface; a fake vault-style source merged by precedence and never logged; no vault client ships",
-   "holds": true,
-   "evidence": "secrets.test.ts precedence and placeholder fall-through tests pass with a raw logger recording no call; no network code in src."
-  },
-  {
-   "item": "Every security-severity invariant has a mutation probe in module.json that makes its cited test fail (C25)",
-   "holds": true,
-   "evidence": "All 10 declared probes applied in a temp copy, cited test run by escaped exact title under TZ=UTC: 10/10 killed (1 failed, 37 skipped each); each passes unmutated."
-  },
-  {
-   "item": "Production boot with each required secret missing, placeholder or short refuses and names the variable; no code path derives a credential from a literal",
-   "holds": true,
-   "evidence": "[INV-core-config-env-1] (now with long-denylist and base64Key-denylist cases) passes; ephemeral values come from crypto.getRandomValues only; INV-2 probe and own mutations killed."
-  },
-  {
-   "item": "src line count within the size budget for effort S (600)",
-   "holds": true,
-   "evidence": "src/*.ts total 596 lines (C19 pass)."
-  }
- ],
- "invariants_attacked": 15,
- "invariants_survived_attack": 14,
- "prior_findings": [
-  {
-   "finding": "major: base64Key skipped the denylist",
-   "closed": true,
-   "evidence": "read.ts:108 now calls weakSecret(v, 0, ctx.denylist) for a key; mutation O1 (skip again) killed by the new base64 denylist test."
-  },
-  {
-   "finding": "major: 512-character guard in isCommittedDevValue",
-   "closed": true,
-   "evidence": "checks.ts:76-79 compares exactly at any length; mutation O2 (guard restored) killed by 2 tests (composeEnv and resolveSecret 600-character cases); 2000 denylist entries of 60,000 characters judged in 36 ms."
-  },
-  {
-   "finding": "major: rememberSecret result ignored (secrets over 4096 characters not learned)",
-   "closed": true,
-   "evidence": "read.ts:100-111 and secrets.ts:199-204 check the result; mutations O3, O4, O5 and the declared INV-11 probe killed; a 4,096-character plain-word secret is still accepted (registry maximum inclusive)."
-  },
-  {
-   "finding": "major: no source read as development",
-   "closed": true,
-   "evidence": "compose.ts:42 reads strictly without a source (appEnv production, no default, no ephemeral); mutation O6 killed by INV-9. See open issue 1: the generator still emits the no-source call."
-  },
-  {
-   "finding": "minor: postgres password not learned; malformed secret not learned",
-   "closed": true,
-   "evidence": "mutations O7 (password not learned) and O8 (learning after the parser) killed."
-  },
-  {
-   "finding": "minor: quadratic base64 padding regex not caught",
-   "closed": true,
-   "evidence": "mutation O28 (/=+$/) killed by INV-14."
-  },
-  {
-   "finding": "minor: undeclared integration names not judged",
-   "closed": true,
-   "evidence": "mutation O29 killed."
-  },
-  {
-   "finding": "minor: '64 KB' wording",
-   "closed": true,
-   "evidence": "AGENT.md and CHANGELOG now say 65,536 characters."
-  }
- ],
- "commands_run": [
-  "python3 tools/unit_brief.py core-config-env --stdout",
-  "cd /tmp/fv-core-config-env-2 && HOME=<tmp> tools/toolchain/run-heavy node bin/foundry.mjs verify core-config-env --strict (exit 1, verified-partial; only runtime checks not installed)",
-  "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib (0 findings)",
-  "npx eslint modules/core-config-env (0 problems)",
-  "run-heavy npx tsc -p /tmp/fv-core-config-env-2/w/tsconfig.json (strict, exit 0)",
-  "run-heavy npx vitest run modules/core-config-env in /tmp/fv-core-config-env-2/w (module + core-observability + core-errors, root configs, node_modules symlinked) under TZ=Asia/Kolkata and TZ=UTC, unshuffled and FOUNDRY_TEST_SHUFFLE=7, 42 (38/38 each)",
-  "python3 mutation runner: 10 declared module.json probes by escaped cited title, TZ=UTC (10/10 killed)",
-  "python3 mutation runner: 33 own mutations O1-O33 over the whole module suite (26 killed; O13 equivalent; O14, O15, O26, O27, O30, O32 survived)",
-  "probe test in the temp copy (removed afterwards): BootHook with custom platform signal and with undefined source, resolveSecret with an appEnv outside the four, denylist case/trim, base64 key re-encoded, registry full, hostile sizes",
-  "FOUNDRY_HOME=<scratch> HOME=<tmp> foundry new app1 --template fixture-app; foundry env --check (0, 1, 0); env --prod; vitest import of the generated src/foundry/_generated/env.ts with APP_ENV=development",
-  "git status --short (only another unit's files changed); git show --stat of the fix commit (no path outside modules/core-config-env apart from the build report); no user/ or .claude/ in the repo; real fleet file mtime unchanged"
- ],
- "findings": [
-  {
-   "severity": "major",
-   "where": "src/compose.ts:94-104 (bootProblems: r = hook(source ?? {})) and the BootHook type (compose.ts:88)",
-   "what": "The aggregate boot check fails open in two ways. (a) Each hook judges the raw source on its own, so it does not know the deployment the reading decided: with platformSignals [{ name: 'HOST_DEPLOYMENT' }] and HOST_DEPLOYMENT=1, composeEnv reports appEnv production, but a hook written the way the brief prescribes (isProduction(env) && env.AUTH_DISABLED === '1') sees development and returns nothing, so bootProblems(reading, env, [hook]) is [] and a dev-bypass flag boots in production. (b) With source undefined the hooks get {} (development), so bootProblems(productionReading, undefined, [hook]) is [] while the same call with the source refuses AUTH_DISABLED. This is the seam auth-bootstrap will plug AUTH_DISABLED into, and nothing in AGENT.md warns that hooks must be given the platform options.",
-   "fix": "Take the deployment from the reading: accept { envProblems, appEnv } and call each hook with { ...source, APP_ENV: reading.appEnv } (or a second argument { appEnv, strict }), and push a refusal line when source is undefined (mirroring INV-9). Add an INV-8 case with a custom platform signal and one with an undefined source, and a probe that reverts to hook(source ?? {})."
-  },
-  {
-   "severity": "minor",
-   "where": "src/secrets.ts:176 (const strict = opts.appEnv === 'production' || opts.appEnv === 'staging')",
-   "what": "resolveSecret fails open for an appEnv outside the four (a JS caller, or appEnv: process.env.APP_ENV as AppEnv): with appEnv 'prod' a 10-character secret is returned with only a warning, and with appEnv undefined an ephemeral secret is made. readAppEnv treats an unreadable value as production; resolveSecret should too.",
-   "fix": "strict unless appEnv is exactly development or test; add a case to the retired-default test."
-  },
-  {
-   "severity": "minor",
-   "where": "src/read.ts:108 (weakSecret compares the key's text)",
-   "what": "A denylisted base64 key passes production when re-encoded: the same 32 bytes as base64url, or without padding, are accepted (envProblems []).",
-   "fix": "For base64Key compare decoded bytes (or normalise to unpadded standard base64 on both sides) against the denylist; add a re-encoded case."
-  },
-  {
-   "severity": "minor",
-   "where": "test/performance.test.ts:22-38; test/production.test.ts and read.test.ts",
-   "what": "Surviving mutations show test gaps: an exponential placeholder pattern (/^<(?:[^<>]|.)*>$/, 128 ms at 24 characters, unbounded at 512) survives because INV-14 only times values longer than the 512-character placeholder guard; the denylist's trim and case folding (O14), the code-point length measure (O26) and base64 padding validation (O27) can all be removed with every test green.",
-   "fix": "Time placeholder seeds at sizes under 512 (e.g. 24, 128, 500); add a denylist case with different case and surrounding spaces, an astral-character length case, and an ill-padded key case."
-  },
-  {
-   "severity": "minor",
-   "where": "src/read.ts:88-110, src/secrets.ts:199-202 vs core-observability SECRET_CAP 256",
-   "what": "The redaction registry is process-wide and capped at 256 values; once anything else fills it, every new production secret is refused with the generic 'too short, too long, not well-formed text, or the registry is full' message. Fail-closed, but undocumented and hard to diagnose.",
-   "fix": "Name the full-registry case separately in the message (core-observability can expose a size check) and add a gotcha line to AGENT.md."
-  }
- ],
- "open_issues": [
-  "Cross-unit (major, owner foundry-cli-apply, needs integrator decision): tools/apply/src/generate.mjs:56 emits `export const { env, envProblems } = composeEnv(envSpecs);` and tools/apply/test/wire.test.mjs:49 pins that form, while core-config-env (C06: no process.env in the foundation layer) now reads a missing source strictly. Reproduced in a generated app: with APP_ENV=development in process.env, the generated env.ts gives envProblems ['no environment source was given ...'] and env.APP_ENV 'production', so every generated app refuses boot and has no dev defaults. tools/apply/AGENT.md:53 calls the no-source form the contract core-config-env must keep; core-config-env's AGENT.md says the generated file must pass process.env. Fix in the generator (an app-layer file may read process.env): emit composeEnv(envSpecs, process.env) and update wire.test.mjs and tools/apply/AGENT.md.",
-  "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 with status verified-partial; kit-conformance must re-run it."
- ],
- "mutation_summary": {
-  "declared_probes": 10,
-  "declared_killed": 10,
-  "own_mutations": 33,
-  "own_killed": 26,
-  "own_equivalent": [
-   "O13 requireSecret ignores errors (resolveSecret never returns a value together with an error)"
+  "unit": "core-config-env",
+  "round": 3,
+  "verdict": "fail",
+  "status_confirmed": "draft",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 10,
+  "acceptance_total": 10,
+  "acceptance_held": 9,
+  "acceptance": [
+    {
+      "item": "foundry verify core-config-env --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "run-heavy node bin/foundry.mjs verify core-config-env --strict in a temp copy (cwd and HOME in /tmp/fv-core-config-env-3): C01-C06, C11-C13, C17, C19, C23, C24 pass (C24: 5 repo-unavailable warnings only because HOME was the temp dir; all 5 source repos and their test files exist under /home/user); C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent), exit 1, receipt verified-partial. guard.mjs --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. vitest 44/44 under TZ=Asia/Kolkata and TZ=UTC, unshuffled and FOUNDRY_TEST_SHUFFLE=5 and 23."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable with a reason; candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass; Ported tests table rows cross-checked against the test titles (every ported/changed/merged/new title exists; one row cites two titles); the five source test files exist; ledger lessons L1010, L1011, L1014, L1015 mapped."
+    },
+    {
+      "item": "tsc --noEmit",
+      "holds": true,
+      "evidence": "run-heavy tsc -p (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, types node) over src, test and examples: exit 0. npx eslint modules/core-config-env: 0 problems."
+    },
+    {
+      "item": "vitest: each required var removed in turn yields exactly one problem; booleans",
+      "holds": true,
+      "evidence": "[INV-core-config-env-7] and the boolean spelling test pass."
+    },
+    {
+      "item": "smoke: foundry env --check against example app exits 0 and 1",
+      "holds": true,
+      "evidence": "Scratch FOUNDRY_HOME (apply fixture home with the real core-config-env, core-observability and core-errors, tools linked), HOME in the temp dir: foundry new app1 --template fixture-app --no-register installs 3 modules; env --check exit 0, exit 1 (FND-E042) after a line appended to .env.example, exit 0 after restore; APP_ENV=production env --prod names APP_URL and DATABASE_URL (FND-E040, exit 1). examples/usage.ts runUsage() runs and refuses the production reading by name."
+    },
+    {
+      "item": "vitest: precedence order, missing/short/placeholder secret refuses in production naming the variable, retired default rejected, ephemeral only where declared",
+      "holds": true,
+      "evidence": "Tests pass; declared probes for INV-1, INV-2, INV-5, INV-6 killed; own mutations A9 (resolveSecret unknown appEnv lax), A10-A16 (denylist bytes, trim, padding, alphabets, case fold, code-point length) killed. See finding 1 for the placeholder case the tests do not cover."
+    },
+    {
+      "item": "vitest: SecretSource is an interface; fake vault-style source merged by precedence and never logged; no vault client",
+      "holds": true,
+      "evidence": "secrets.test.ts precedence and placeholder fall-through tests pass; no network code in src."
+    },
+    {
+      "item": "Every security-severity invariant has a mutation probe in module.json that makes its cited test fail (C25)",
+      "holds": true,
+      "evidence": "All 11 declared probes (INV-1,2,3,4,5,6,8,9,10,11,16) applied in a temp copy; cited test run by escaped exact title under TZ=UTC: each passes unmutated (1 passed, 43 skipped) and fails mutated (1 failed, 43 skipped): 11/11 killed."
+    },
+    {
+      "item": "Production boot with each required secret missing, placeholder or short refuses and names the variable; no code path derives a credential from a literal",
+      "holds": false,
+      "evidence": "Fails for this module's own required secret DATABASE_URL: a postgres URL whose credential is a placeholder or committed development value (README template whose user and password are the words USER and PASSWORD, or user/password, or a CHANGE_ME password, or the password 'secret' / 'dev-secret') reads in production with envProblems [] and env.DATABASE_URL set (finding 1). Ephemeral values come from crypto.getRandomValues only; no literal-derived credential found."
+    },
+    {
+      "item": "src line count within the size budget for effort S (600)",
+      "holds": true,
+      "evidence": "src/*.ts total 598 lines (C19 pass). Only 2 lines of headroom remain for fixes."
+    }
   ],
-  "own_survived": [
-   "O14 denylist trim/case dropped",
-   "O15 failed set ignored in status (mostly equivalent)",
-   "O26 length in UTF-16 units instead of code points",
-   "O27 base64 padding validation removed",
-   "O30 exponential placeholder regex",
-   "O32 placeholder 512 guard removed (equivalent while patterns are linear)"
-  ]
- },
- "notes": "All four round-1 majors are closed and each closure is guarded by a test that kills its reverting mutation. The unit fails round 2 on one new major in the aggregate boot check (hooks judge the raw source, so a custom platform signal or an undefined source lets a dev-bypass flag boot in production). The generator mismatch (open issue 1) is not this unit's to fix but makes every generated app refuse boot until foundry-cli-apply passes process.env. Experiments ran in /tmp/fv-core-config-env-2 (deleted); HOME was a temp dir throughout and the real fleet file was not touched; nothing under the repository was written except this verdict and the gitignored .verify receipt."
+  "invariants_attacked": 15,
+  "invariants_survived_attack": 13,
+  "prior_findings": [
+    {
+      "finding": "major: aggregate boot check failed open (hooks judged the raw source; no source gave {} as development)",
+      "closed": true,
+      "evidence": "compose.ts:96-108 hands every hook { ...src, APP_ENV: appEnv } and { appEnv, strict }, appEnv the stricter of the reading (unknown -> production) and readAppEnv(source); no source pushes NO_BOOT_SOURCE. Own probes: APP_ENV=development plus a custom platform signal HOST_DEPLOYMENT=1 -> reading production, hook sees production and refuses DEV_FLAG; reading without appEnv (JS caller) -> production; no source refuses. Declared probe (hook(source ?? {})) and own A1, A3, A6, A8, A24 killed. Residual test gaps in finding 3."
+    },
+    {
+      "finding": "minor: resolveSecret treated an appEnv outside the four as lax",
+      "closed": true,
+      "evidence": "secrets.ts:65; probes with 'Production', '', undefined, null and 'staging ' all refuse a 14-character secret (error) and make no ephemeral value; own A9 killed."
+    },
+    {
+      "finding": "minor: denylisted base64 key re-encoded as base64url or unpadded was accepted",
+      "closed": true,
+      "evidence": "read.ts:21-28 compares decoded bytes; probe: a non-canonical spelling (different discarded trailing bits) of a listed key is also refused; own A10, A11, A12, A13, A26 killed."
+    },
+    {
+      "finding": "minor: surviving mutations (placeholder timing under 512, denylist case/space folding, astral length, ill-padded key)",
+      "closed": true,
+      "evidence": "Own A14 (case fold), A15 (trim), A16 (UTF-16 length), A12 (padding), A19 (unanchored x-run) killed; A18 (nested-quantifier '<...>' pattern) hangs the suite (killed by a 180 s outer timeout; the synchronous regex is not interrupted by vitest's testTimeout)."
+    },
+    {
+      "finding": "minor: full redaction registry refused with a generic message",
+      "closed": true,
+      "evidence": "secrets.ts:43 names 'it is full (256 secrets held)'; tested for resolveSecret and composeEnv; own A17 killed; AGENT.md gotcha added. Nit: 256 is duplicated from core-observability SECRET_CAP, which index.ts does not export."
+    }
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py core-config-env --stdout",
+    "tar copy of the repo (no node_modules, .git, .verify) to /tmp/fv-core-config-env-3/w, node_modules symlinked",
+    "cd /tmp/fv-core-config-env-3/w && HOME=<tmp> tools/toolchain/run-heavy node bin/foundry.mjs verify core-config-env --strict (exit 1, verified-partial; only runtime checks not installed)",
+    "HOME=<tmp> TZ=Asia/Kolkata|UTC [FOUNDRY_TEST_SHUFFLE=5|23] run-heavy npx vitest run modules/core-config-env (44/44 each)",
+    "run-heavy npx tsc -p <tmp>/tsconfig.cce.json (strict, src+test+examples, exit 0)",
+    "npx eslint modules/core-config-env (0 problems)",
+    "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib (0 findings)",
+    "FOUNDRY_HOME=<scratch home> HOME=<tmp> foundry new app1 --template fixture-app --no-register; foundry env --check (0, 1 after edit, 0 after restore); APP_ENV=production foundry env --prod (1, FND-E040)",
+    "mutation harness: 11 declared probes by cited title; 26 own mutations against the whole module suite (TZ=UTC)",
+    "ad-hoc probe tests in a second temp copy (bootProblems deployment cases, async and leaky hooks, postgres URL credentials, base64 keys, resolveSecret appEnv variants, 2000x30k denylist and 1e6-line hook timing, examples/usage.ts smoke)",
+    "git status --short; git diff --stat 800ee0e HEAD outside the dest; find for stray user/ and .claude/ dirs (none)"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "src/read.ts:91-114 (learn() extracts a postgresUrl password for redaction but readField judges only the whole URL text: weakSecret(v, 16, denylist) and unusable(v))",
+      "what": "A placeholder or committed development credential inside DATABASE_URL (this module's own required secret) passes production. composeEnv([envSpec], { APP_ENV: production, APP_URL: https origin, DATABASE_URL: <url> }) gives envProblems [] and env.DATABASE_URL set for: the README template whose user and password are the literal words USER and PASSWORD on host HOST; the classic user/password@localhost template; a URL whose password is CHANGE_ME; and URLs whose password is a built-in COMMITTED_DEV_VALUES entry ('password', 'secret', 'dev-secret'). The whole-URL length (16) and exact whole-URL denylist compare can never see these. This is the fail-open class the brief's fail-open default password note and INV-1 ('a required secret that is ... a placeholder, a committed development value ... refuses boot') exist for.",
+      "fix": "In readField, for kind postgresUrl in strict mode, also judge the decoded password (when present): isPlaceholder, isCommittedDevValue (built-in list and the app denylist) and, optionally, an all-placeholder user/host template; refuse with '<NAME>'s password holds a placeholder/committed development value; refused in <env>' (name only). Outside production make it a warning. Add INV-1 cases (template URL, CHANGE_ME password, committed password) and a probe that removes the password judgement. Mind the 600-line budget (598 used): move the password extraction into a small helper shared with learn()."
+    },
+    {
+      "severity": "minor",
+      "where": "src/checks.ts:206-209 (nameOrMarker) used by src/compose.ts:105",
+      "what": "INV-16 says a returned entry that is not a variable name is never printed, but any string matching /^[A-Z][A-Z0-9_]{0,127}$/ is printed verbatim. A hook that returns a value by mistake (env[\"TOKEN\"] instead of \"TOKEN\") leaks an upper-case alphanumeric token (base32 secrets, many API key IDs) into EnvError.message; reproduced with a random 24-character A-Z2-7 value.",
+      "fix": "Print an entry only when it is also a key of the env handed to the hook (Object.hasOwn(src, n) or n === 'APP_ENV'), otherwise the marker; add the case to the INV-16 test."
+    },
+    {
+      "severity": "minor",
+      "where": "test/production.test.ts:212-230 ([INV-core-config-env-8])",
+      "what": "Own mutations of the round-2 fix survive with every test green: A2 hook({ APP_ENV: appEnv, ...src }) (the source's own APP_ENV overrides the decided one: with APP_ENV=development plus a custom platform signal this reintroduces the round-2 fail-open; the test deletes APP_ENV before adding HOST_DEPLOYMENT, so it never covers that case); A7 reading.appEnv passed through unchecked (a reading without appEnv, e.g. a JS caller passing the generated file's { env, envProblems }, then hands hooks APP_ENV undefined, which isProduction reads as development); A4 strict only for production (staging hooks get strict false) and A5 strict always true (the dev case is never asserted); A25 readAppEnv(src) with no platform signals (RAILWAY_ENVIRONMENT_NAME=production with a laxer reading is no longer raised).",
+      "fix": "Add INV-8 cases: APP_ENV=development with HOST_DEPLOYMENT=1 (custom signal) refuses; a reading object without appEnv refuses as production; staging gives { appEnv: 'staging', strict: true }; development gives strict false; a development reading with RAILWAY_ENVIRONMENT_NAME=production in the source refuses."
+    },
+    {
+      "severity": "minor",
+      "where": "src/read.ts:64-68 (base64Key)",
+      "what": "A key whose bytes are all zero (base64 of 32 zero bytes, the usual example-file filler) is accepted in production with no problem; only an exact denylist entry catches it.",
+      "fix": "Refuse in strict mode a key whose decoded bytes are all one value (zeros included), as a placeholder; add a case."
+    }
+  ],
+  "open_issues": [
+    "Cross-unit (major, owner foundry-cli-apply, still open from round 2, needs integrator decision): tools/apply/src/generate.mjs:56 still emits `export const { env, envProblems } = composeEnv(envSpecs);` (reproduced in a scratch app generated this round), so every generated app reads with no source: envProblems carries the no-source line, appEnv is production, and boot refuses. The generated file also exports no reading object with appEnv and wires no assertBoot/BootHook call, so the aggregate boot check AGENT.md describes (assertBoot(reading, process.env, hooks)) is not reachable from generated code. Fix in the generator: emit composeEnv(envSpecs, process.env), export the reading, and generate the boot call with every installed module's bootProblems hook.",
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 with status verified-partial; kit-conformance must re-run it."
+  ],
+  "mutation_summary": {
+    "declared_probes": 11,
+    "declared_killed": 11,
+    "own_mutations": 26,
+    "own_killed": 21,
+    "own_survived": [
+      "A2 hook env built as { APP_ENV: appEnv, ...src } (source APP_ENV wins)",
+      "A4 hook strict only for production",
+      "A5 hook strict always true",
+      "A7 unknown/absent reading.appEnv passed through",
+      "A25 bootProblems' own reading ignores default platform signals"
+    ],
+    "notes": "A18 (nested-quantifier placeholder) is killed only by an outer timeout: the suite hangs."
+  },
+  "notes": "All five round-2 findings are closed and each closure is guarded by a test that kills its reverting mutation; the new BootHook second argument behaves as documented in every probe (custom signal, staging, unknown and absent reading appEnv, no source, async hook, 1e6-line hook). The unit fails round 3 on one new major: DATABASE_URL, this module's own required secret, is judged only as whole-URL text, so a placeholder or committed development credential inside it boots in production. Minors: upper-case values returned by a hook are printed, INV-8's test leaves four mutation variants of the round-2 fix alive, and an all-zero base64 key passes. Experiments ran in /tmp/fv-core-config-env-3 (deleted); HOME was a temp dir whenever the CLI or tests ran and the real fleet file was not touched (foundry new ran with --no-register); no stray user/ or .claude/ directory; nothing under the repository was written except this verdict (verify receipts went to the temp copy). Vitest's cache lives in the root node_modules/.cache (gitignored). I stopped only processes I started (a hung mutated vitest run, by pid). The builder wrote only inside modules/core-config-env; the working-tree changes in modules/design-tokens-build belong to another agent."
 }

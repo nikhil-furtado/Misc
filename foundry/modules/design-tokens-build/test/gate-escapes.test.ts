@@ -32,7 +32,7 @@ const failsOn = (overrides: string, needle: string, opts: ContrastGateOptions = 
 const ig = (...at: string[]) => ({ ignore: at.map((selector) => ({ selector, reason: "the app's own colours" })) });
 
 const UNREADABLE = "the gate cannot read this with certainty";
-describe("[INV-design-tokens-build-19] an escape outside a string stops the reader: the gate fails instead of decoding it", () => {
+describe("[INV-design-tokens-build-22] an escape outside a string stops the reader: the gate fails instead of decoding it", () => {
   it("the reader records the file and line of the first escape and keeps only what it read before it", () => {
     const css = parseCss([{ name: "a.css", text: ':root { --a: red; }\n:root { -\\-b: red; }\n:root { --c: red; }' }]);
     expect(css.unreadable).toEqual([{ file: "a.css", line: 2, reason: 'a CSS escape outside a string, near ":root { -\\\\-b: red; }"' }]);
@@ -45,7 +45,7 @@ describe("[INV-design-tokens-build-19] an escape outside a string stops the read
   });
 });
 
-describe("[INV-design-tokens-build-19] the reader fails closed on any structure it does not model, so no later rule is hidden from the gate", () => {
+describe("[INV-design-tokens-build-22] the reader fails closed on any structure it does not model, so no later rule is hidden from the gate", () => {
   const low = `${DARK.replace(/"/g, "")} { --ink-3: #3a3a3a; }`; // 1.64:1 in dark
   const fix = `${DARK.replace(/"/g, "")} { --ink-3: #a1a19b; }`; // passes on its own
   it("url( reads only a plain or quoted address: a comment marker, quote, '(' or inner space in an unquoted one fails, whatever spells url", () => {
@@ -58,6 +58,7 @@ describe("[INV-design-tokens-build-19] the reader fails closed on any structure 
   });
   it("a { inside a custom property's { } value, ( ) or [ ], or after other value text, fails", () => {
     for (const v of ["--x: { a { b } c; --ink-3: #a1a19b; }", "--x: ( { ) }", "--x: [ { ] }", "--x: a { b }"]) failsOn(`${low}\n${DARK} { ${v} }`, `overrides.css:2: ${UNREADABLE} (`);
+    failsOn(`${low}\n.a { color: ( { ) ; }\n${fix}`, `overrides.css:2: ${UNREADABLE} (a { inside`);
     expect(parseCss([{ name: "a.css", text: ".y { --b: { c; d } }" }]).rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--b={ c; d }"]);
   });
   it("a top-level ';' or '}' that ends no at-rule statement, and stray top-level text, fail (the '};' typo too)", () => {

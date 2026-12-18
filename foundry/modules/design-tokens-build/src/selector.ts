@@ -26,7 +26,6 @@ const CLASSES = new Set(
   "root scope hover focus focus-visible focus-within active visited link any-link first-child last-child only-child first-of-type last-of-type only-of-type empty checked disabled enabled required optional invalid valid placeholder-shown read-only read-write target defined indeterminate default in-range out-of-range".split(" "),
 );
 const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCodeAt(0) >= 0x80;
-const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
 /** CSS whitespace only: JS `\s` and trim() also take U+00A0, U+FEFF, U+000B, U+2028, U+3000 ..., which CSS keeps in a name. */
 export const cssTrim = (s: string): string => s.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
 export const cssNorm = (s: string): string => cssTrim(s.replace(/[ \t\n\r\f]+/g, " "));

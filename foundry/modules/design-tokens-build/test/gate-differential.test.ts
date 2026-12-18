@@ -66,7 +66,7 @@ const HOSTILE: readonly string[] = [
 ];
 const BENIGN: readonly string[] = [FIX, `${LOW}\n${FIX}`, `@layer fix { ${FIX} }`, `@layer fix.more { ${FIX_IMPORTANT} }`, `.x { --a: url(a/b.png); --b: url("a'b"); }\n${FIX}`];
 
-describe.skipIf(reference === null)("[INV-design-tokens-build-19] differential: where an independent CSS parser and the gate disagree, the gate fails", () => {
+describe.skipIf(reference === null)("[INV-design-tokens-build-22] differential: where an independent CSS parser and the gate disagree, the gate fails", () => {
   const normalised = (text: string): string | null => {
     try {
       return Buffer.from((reference as Transform)({ filename: "overrides.css", code: Buffer.from(text), minify: false, errorRecovery: true }).code).toString();
