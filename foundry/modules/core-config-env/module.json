@@ -1,0 +1,247 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-config-env",
+  "title": "Typed env config and production boot refusal",
+  "summary": "Typed env specs composed once: APP_ENV decides, secrets never default, production refuses missing, placeholder or short values by name.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-observability@1"
+  ],
+  "provides": [
+    "config.env"
+  ],
+  "env": [
+    {
+      "name": "APP_ENV",
+      "required": false,
+      "secret": false,
+      "dev_default": "development",
+      "doc": "development, test, staging or production. Unset means local development; any other value is treated as production. NODE_ENV alone never decides."
+    },
+    {
+      "name": "APP_URL",
+      "required": true,
+      "secret": false,
+      "dev_default": "http://localhost:3000",
+      "doc": "The app's public origin. Required and https in production and staging; the local default applies only outside them."
+    },
+    {
+      "name": "DATABASE_URL",
+      "required": true,
+      "secret": true,
+      "dev_default": null,
+      "doc": "postgres:// or postgresql:// connection URL. Required in production and staging; never defaulted, never logged.",
+      "min_length": 16
+    },
+    {
+      "name": "OPENBAO_ADDR",
+      "required": false,
+      "secret": false,
+      "dev_default": null,
+      "doc": "Optional https address of a vault-style secret store, for an app that supplies its own SecretSource. This module ships no vault client."
+    }
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [
+    {
+      "id": "INV-core-config-env-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist or under its minimum length refuses boot; the problem names the variable and never the value.",
+      "test": "test/production.test.ts::[INV-core-config-env-1] each required secret missing, placeholder, short or a committed value refuses boot and names the variable, never the value",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "if (weak !== null && ctx.strict) return",
+        "replace": "if (weak !== null && false) return"
+      }
+    },
+    {
+      "id": "INV-core-config-env-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A secret never takes a default: devDefault is ignored for secret fields everywhere, and no field takes a default in production or staging.",
+      "test": "test/production.test.ts::[INV-core-config-env-2] a secret never takes a default: no devDefault for a secret field, and no default at all in production",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "!ctx.strict && !f.secret && typeof f.devDefault === \"string\"",
+        "replace": "typeof f.devDefault === \"string\""
+      }
+    },
+    {
+      "id": "INV-core-config-env-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "APP_ENV decides the environment: unset means local development, an unreadable value means production, and NODE_ENV alone neither makes nor unmakes production.",
+      "test": "test/production.test.ts::[INV-core-config-env-3] an unreadable APP_ENV is production; NODE_ENV alone neither makes nor unmakes production",
+      "probe": {
+        "file": "src/appenv.ts",
+        "find": "known ?? (raw === undefined ? \"development\" : \"production\")",
+        "replace": "known ?? \"development\""
+      }
+    },
+    {
+      "id": "INV-core-config-env-4",
+      "class": "defect",
+      "severity": "security",
+      "rule": "No problem message and no log line ever contains a value read from the environment, secret or not; problems name the variable only.",
+      "test": "test/read.test.ts::[INV-core-config-env-4] no problem message and no log line ever contains a value, secret or not",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "message: `${name} ${parsed.why}` }",
+        "replace": "message: `${name}=${v} ${parsed.why}` }"
+      }
+    },
+    {
+      "id": "INV-core-config-env-5",
+      "class": "defect",
+      "severity": "security",
+      "rule": "An ephemeral secret (random per process, from the platform CSPRNG) is made only outside production and staging, only for a required secret declared ephemeralOk, stays stable for the process and is warned about once by name.",
+      "test": "test/secrets.test.ts::[INV-core-config-env-5] an ephemeral secret exists only outside production, only where declared, is random, stable per process and warned about once by name",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "f.secret && f.ephemeralOk === true && !ctx.strict",
+        "replace": "f.secret && f.ephemeralOk === true"
+      }
+    },
+    {
+      "id": "INV-core-config-env-6",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A secret source that throws refuses resolution; it never falls through to a lower, possibly stale, source.",
+      "test": "test/secrets.test.ts::[INV-core-config-env-6] a source that fails refuses rather than falling through to a lower, possibly stale, source",
+      "probe": {
+        "file": "src/secrets.ts",
+        "find": "      return { value: undefined, from: null, problems };\n    }\n    if (raw === undefined) continue;",
+        "replace": "      continue;\n    }\n    if (raw === undefined) continue;"
+      }
+    },
+    {
+      "id": "INV-core-config-env-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Each required variable removed in turn yields exactly one problem, naming it.",
+      "test": "test/production.test.ts::[INV-core-config-env-7] each required variable removed in turn yields exactly one problem, naming it"
+    },
+    {
+      "id": "INV-core-config-env-8",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The aggregate boot check asks every installed module's hook; a hook that throws or returns anything but a list refuses boot, and a returned entry that is not a variable name is never printed.",
+      "test": "test/production.test.ts::[INV-core-config-env-8] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed",
+      "probe": {
+        "file": "src/compose.ts",
+        "find": "    if (!Array.isArray(r)) out.push(\"a module's boot check failed or returned no list; refusing\");",
+        "replace": "    if (!Array.isArray(r)) continue;"
+      }
+    },
+    {
+      "id": "INV-core-config-env-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "composeEnv without an environment source fails closed in every environment, with a problem that says how to pass one.",
+      "test": "test/production.test.ts::[INV-core-config-env-9] without an environment source composeEnv fails closed in every environment",
+      "probe": {
+        "file": "src/compose.ts",
+        "find": "...(given ? [] : [{ key: \"APP_ENV\", severity: \"error\" as const, message: NO_SOURCE }])",
+        "replace": "...([] as EnvProblem[])"
+      }
+    },
+    {
+      "id": "INV-core-config-env-10",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A value longer than the cap is refused as unset before any parser, pattern or schema sees it.",
+      "test": "test/read.test.ts::[INV-core-config-env-10] a value longer than the cap is refused before any parser sees it",
+      "probe": {
+        "file": "src/checks.ts",
+        "find": "  if (value.length > MAX_VALUE_LENGTH) return `is longer than ${MAX_VALUE_LENGTH} characters`;\n",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-config-env-11",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every secret value read is loaded into the logger's redaction registry, so a later log line cannot carry it.",
+      "test": "test/read.test.ts::[INV-core-config-env-11] every secret read is loaded into the log redaction registry, so a later log line cannot carry it",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "    rememberSecret(v, { label: name });\n",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-config-env-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A platform signal that marks the deployment as production raises the environment to production and never lowers it.",
+      "test": "test/production.test.ts::[INV-core-config-env-12] a platform signal raises the environment to production and never lowers it"
+    },
+    {
+      "id": "INV-core-config-env-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every variable this module reads is declared in module.json env with the same level, secrecy and default, so the generated example file covers every read.",
+      "test": "test/compose.test.ts::[INV-core-config-env-13] every name in envSpec is declared in module.json env with the same level, secrecy and default"
+    },
+    {
+      "id": "INV-core-config-env-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Judging env values runs in linear time: length and type are checked before any pattern, and hostile input at ascending sizes stays within a linear bound.",
+      "test": "test/performance.test.ts::[INV-core-config-env-14] judging values runs in linear time on hostile input at ascending sizes"
+    },
+    {
+      "id": "INV-core-config-env-15",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "One secret name end to end: an app reads each secret under one variable name everywhere (no aliases, no fallback names), declared once in a spec so the example env file lists it.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "config.env"
+    ],
+    "keywords": [
+      "config",
+      "env",
+      "environment",
+      "secrets",
+      "boot",
+      "production",
+      "app-env",
+      "dotenv"
+    ],
+    "when_to_use": "An app needs typed environment variables composed from every installed module, with production boot refused when a secret is missing, a placeholder or too short.",
+    "not_for": [
+      "Fetching secrets from a vault over the network (bring your own SecretSource)",
+      "Feature flags or per-tenant settings",
+      "Deciding whether auth may be bypassed (auth-bootstrap owns that)"
+    ]
+  }
+}
