@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { assertNoLeak, clearSecrets } from "../../core-observability/src/index";
-import { appEnvOf, assertBoot, assertNotProduction, bootProblems, composeEnv, defineEnv, EnvError, envSpec, isProduction, secret, str, type BootHook } from "../src/index";
+import { appEnvOf, assertBoot, assertNotProduction, base64Key, bootProblems, composeEnv, defineEnv, EnvError, envSpec, isProduction, secret, str, type BootHook } from "../src/index";
+import { ephemeralNames } from "../src/secrets";
 import { freshSecret, newProcess, productionEnv, rawLogger } from "./helpers";
 
 const appSpec = {
@@ -51,15 +52,16 @@ describe("production boot refusal", () => {
         ["short", freshSecret(31), /is 31 characters, under the minimum of 32; refused in production/],
         ["committed", ["dev", "secret"].join("-"), /committed development value/],
         ["app denylist", "x" + freshSecret(40), /committed development value/],
+        ["long app denylist", freshSecret(600), /committed development value; refused in production$/],
       ];
       for (const [label, value, why] of cases) {
         const env = productionEnv();
         if (value === undefined) delete env[name];
         else env[name] = value;
-        const denylist = label === "app denylist" && value !== undefined ? [value] : [];
+        const denylist = label.endsWith("app denylist") && value !== undefined ? [value] : [];
         const r = composeEnv(specs, env, { denylist });
         const e = refusal(env);
-        if (label !== "app denylist") expect(e, `${name} ${label}`).toBeInstanceOf(EnvError);
+        if (!label.endsWith("app denylist")) expect(e, `${name} ${label}`).toBeInstanceOf(EnvError);
         expect(r.envProblems, `${name} ${label}`).toHaveLength(1);
         expect(r.envProblems[0]).toMatch(new RegExp(`^${name} `));
         expect(r.envProblems[0]).toMatch(why);
@@ -70,6 +72,20 @@ describe("production boot refusal", () => {
         }
       }
     }
+  });
+
+  it("[INV-core-config-env-1] a base64 key on the app's denylist refuses boot, whatever its byte length", () => {
+    const keySpec = { ROOT_KEY: base64Key({ required: "production", bytes: 32, doc: "Root key." }) } as const;
+    const key = btoa(String.fromCharCode(...globalThis.crypto.getRandomValues(new Uint8Array(32))));
+    for (const appEnv of ["production", "staging"]) {
+      const r = composeEnv([keySpec], { APP_ENV: appEnv, ROOT_KEY: key }, { denylist: ["other", key] });
+      expect(r.envProblems).toEqual([`ROOT_KEY holds a committed development value; refused in ${appEnv}`]);
+      expect(r.env.ROOT_KEY).toBeUndefined();
+      assertNoLeak(r.problems, [key]);
+    }
+    expect(composeEnv([keySpec], { APP_ENV: "production", ROOT_KEY: key }).envProblems).toEqual([]);
+    const dev = composeEnv([keySpec], { APP_ENV: "development", ROOT_KEY: key }, { denylist: [key] });
+    expect([dev.env.ROOT_KEY, dev.problems.map((p) => p.severity)]).toEqual([key, ["warning"]]);
   });
 
   it("staging refuses exactly as production does", () => {
@@ -96,9 +112,14 @@ describe("production boot refusal", () => {
   });
 
   it("[INV-core-config-env-9] without an environment source composeEnv fails closed in every environment", () => {
-    const r = composeEnv(specs);
+    const { logger, calls } = rawLogger();
+    const r = composeEnv(specs, undefined, { logger });
+    expect(r.envProblems).toHaveLength(1);
     expect(r.envProblems[0]).toMatch(/^no environment source was given/);
     expect(() => r.assert()).toThrow(EnvError);
+    // Read strictly, never as a development deployment: no default, no ephemeral secret, nothing warned.
+    expect([r.appEnv, r.env.APP_ENV, r.env.APP_URL, r.env.SESSION_SECRET, r.env.DATABASE_URL]).toEqual(["production", "production", undefined, undefined, undefined]);
+    expect([ephemeralNames(), calls]).toEqual([[], []]);
     expect(composeEnv([envSpec], {}).envProblems).toEqual([]);
   });
 

@@ -60,7 +60,7 @@
       "id": "INV-core-config-env-1",
       "class": "defect",
       "severity": "security",
-      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist or under its minimum length refuses boot; the problem names the variable and never the value.",
+      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (at any length up to the value cap, base64 keys included) or under its minimum length refuses boot; the problem names the variable and never the value.",
       "test": "test/production.test.ts::[INV-core-config-env-1] each required secret missing, placeholder, short or a committed value refuses boot and names the variable, never the value",
       "probe": {
         "file": "src/read.ts",
@@ -151,7 +151,7 @@
       "id": "INV-core-config-env-9",
       "class": "defect",
       "severity": "security",
-      "rule": "composeEnv without an environment source fails closed in every environment, with a problem that says how to pass one.",
+      "rule": "composeEnv without an environment source fails closed in every environment, with a problem that says how to pass one, and reads strictly: appEnv is production, no default applies and no ephemeral secret is made.",
       "test": "test/production.test.ts::[INV-core-config-env-9] without an environment source composeEnv fails closed in every environment",
       "probe": {
         "file": "src/compose.ts",
@@ -175,12 +175,12 @@
       "id": "INV-core-config-env-11",
       "class": "defect",
       "severity": "security",
-      "rule": "Every secret value read is loaded into the logger's redaction registry, so a later log line cannot carry it.",
+      "rule": "Every secret value read (and a postgres URL's password alone) is loaded into the logger's redaction registry before any parser sees it, so a later log line cannot carry it; a secret the registry cannot learn is refused (an error in production and staging, unset with a warning elsewhere).",
       "test": "test/read.test.ts::[INV-core-config-env-11] every secret read is loaded into the log redaction registry, so a later log line cannot carry it",
       "probe": {
         "file": "src/read.ts",
-        "find": "    rememberSecret(v, { label: name });\n",
-        "replace": ""
+        "find": "  const learned = f.secret ? learn(name, f, v) : true;",
+        "replace": "  const learned = true;"
       }
     },
     {

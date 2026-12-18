@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { assertNoLeak, captureLogs, clearSecrets, createLogger } from "../../core-observability/src/index";
+import { assertNoLeak, captureLogs, clearSecrets, createLogger, knownSecretLabels } from "../../core-observability/src/index";
 import { base64Key, bool, composeEnv, defineEnv, enumOf, envSpec, int, isPlaceholder, postgresUrl, schemaField, secret, str, url } from "../src/index";
 import { MAX_VALUE_LENGTH } from "../src/checks";
-import { freshSecret, newProcess } from "./helpers";
+import { freshSecret, newProcess, plainWords } from "./helpers";
 
 afterEach(() => {
   newProcess();
@@ -111,6 +111,38 @@ describe("reading never throws; problems are collected", () => {
     assertNoLeak(cap.lines(), [value]);
   });
 
+  it("[INV-core-config-env-11] a postgres URL's password alone, and a secret that fails its parser, are learned too", () => {
+    const pw = plainWords(30);
+    const notKey = plainWords(44);
+    const r = read({ READ_URL: ["postgres://app", encodeURIComponent(pw)].join(":") + "@db.example.test/app", ROOT_KEY: notKey });
+    expect(r.envProblems).toEqual(["ROOT_KEY is not base64"]);
+    const cap = captureLogs();
+    try {
+      createLogger({ service: "test" }).info(`password ${pw} and key ${notKey}`);
+    } finally {
+      cap.restore();
+    }
+    assertNoLeak(cap.lines(), [pw, notKey]);
+  });
+
+  it("[INV-core-config-env-11] a secret the redaction registry cannot learn (over its 4,096 characters) is refused, never read", () => {
+    const specOf = { API_SECRET: secret({ doc: "An API secret." }) } as const;
+    const value = plainWords(4_097);
+    for (const appEnv of ["production", "staging"]) {
+      const r = defineEnv(specOf).read({ APP_ENV: appEnv, API_SECRET: value });
+      expect(r.envProblems).toHaveLength(1);
+      expect(r.envProblems[0]).toMatch(new RegExp(`^API_SECRET cannot be added to the log redaction registry .*; refused in ${appEnv}$`));
+      expect(r.env.API_SECRET).toBeUndefined();
+      assertNoLeak(r.problems, [value]);
+    }
+    const dev = defineEnv(specOf).read({ APP_ENV: "development", API_SECRET: value });
+    expect([dev.envProblems, dev.env.API_SECRET, dev.problems.map((p) => p.severity)]).toEqual([[], undefined, ["warning"]]);
+    expect(knownSecretLabels()).toEqual([]);
+    const fits = plainWords(4_096);
+    expect(defineEnv(specOf).read({ APP_ENV: "production", API_SECRET: fits }).env.API_SECRET).toBe(fits);
+    expect(knownSecretLabels()).toEqual([{ label: "API_SECRET", length: 4_096 }]);
+  });
+
   it("[INV-core-config-env-10] a value longer than the cap is refused before any parser sees it", () => {
     const huge = "postgres://" + "a".repeat(MAX_VALUE_LENGTH);
     const r = defineEnv(envSpec).read({ APP_ENV: "production", DATABASE_URL: huge, APP_URL: "https://app.example.test" });
@@ -138,6 +170,10 @@ describe("reading never throws; problems are collected", () => {
     expect(on.has("payments")).toBe(true);
     expect(on.has("mail")).toBe(true);
     expect(on.has("unknown")).toBe(false);
+    // An undeclared name is judged as a declared one: a placeholder or an over-cap value is not configured.
+    for (const token of [["CHANGE", "ME"].join("_"), "t".repeat(MAX_VALUE_LENGTH + 1)]) {
+      expect(composeEnv([envSpec, pay], { PAY_KEY_ID: "id-1", PAY_KEY_SECRET: value, MAIL_TOKEN: token }, opts).has("mail")).toBe(false);
+    }
     assertNoLeak(on.status(), [value]);
   });
 });

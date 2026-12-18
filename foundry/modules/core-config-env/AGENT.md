@@ -46,14 +46,14 @@ Reading:
 
 ## Gotchas
 - One secret name end to end: read each secret under one variable name everywhere (no alias, no fallback name) and declare it in a spec, so `.env.example` lists every variable the app reads.
-- The generated env file must pass the source: `composeEnv(envSpecs, process.env)`. Called without one, `envProblems` says so and production refuses.
+- The generated env file must pass the source: `composeEnv(envSpecs, process.env)`. Called without one, `envProblems` says so and the reading is strict: `appEnv` is production, no default, no ephemeral secret.
 - `APP_ENV` unset means local development; an unknown value or a placeholder is production. Staging refuses exactly as production. `NODE_ENV=production` with no `APP_ENV` is a warning and makes `assertNotProduction` throw.
 - A secret never takes a default. `devDefault` on a non-secret applies outside production and staging only.
-- A placeholder (`CHANGE_ME_*`, `<...>`, `${...}`, `your_...`, `xxx`, `todo`) counts as unset. In production a short secret or a committed development value refuses boot; outside it, a warning. Add your app's retired values with `denylist`.
+- A placeholder (`CHANGE_ME_*`, `<...>`, `${...}`, `your_...`, `xxx`, `todo`) counts as unset. In production a short secret or a committed development value refuses boot; outside it, a warning. Add your app's retired values with `denylist` (exact match at any length, base64 keys included).
 - `ephemeralOk` makes an unset required secret a random per-process value outside production only, warned once by name: sessions signed with it end on restart. Report `ephemeralNames()` in health.
-- Every secret read goes into core-observability's redaction registry. Problems and logs name variables, never values; a `schemaField` problem never repeats the parser's message.
+- Every secret read (and a postgres URL's password alone) goes into core-observability's redaction registry before parsing. A secret the registry cannot learn (too short or long for it, or the registry full) is refused in production and staging, unset with a warning elsewhere. Problems and logs name variables, never values (a `schemaField` problem never repeats the parser's message).
 - A `SecretSource` that throws refuses resolution; it never falls through to a lower source. A placeholder in a higher source falls through with a warning.
-- Values over 64 KB are refused before any parser runs. A failing `BootHook` (throw, or not a list) refuses boot.
+- Values over 65,536 characters are refused before any parser runs. A failing `BootHook` (throw, or not a list) refuses boot.
 - Do not copy: `process.env.X ?? "dev-secret"`, `NODE_ENV !== "production"` as the only gate, a random secret made without a warning, or a secret derived from its name.
 
 ## Verify

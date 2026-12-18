@@ -21,9 +21,12 @@ const spec = {
 // Hostile shapes for every pattern a value meets: placeholders, URLs, base64, integers and booleans.
 const SEEDS = ["change_me", "<", "${", "x", "*", "your_", "postgres://", "https://a.test/", "A".repeat(3) + "=", "9", " ", "a-", "/"];
 
+// A long run of one pattern character, then one that breaks the match: what makes an unanchored `x+$` quadratic.
+const RUNS: [string, string, string][] = [["", "=", "!"], ["A", "=", "!"], ["https://a.test", "/", "?"], ["postgres://", "=", "!"], ["<", "a", "<"], ["${", "a", "{"], ["", "x", "!"], ["", " ", "!"]];
+
 function timeRead(n: number): number {
   const source: Record<string, string> = { APP_ENV: "production" };
-  const values = SEEDS.map((s) => s.repeat(Math.ceil(n / s.length)).slice(0, n));
+  const values = [...SEEDS.map((s) => s.repeat(Math.ceil(n / s.length)).slice(0, n)), ...RUNS.map(([head, run, tail]) => head + run.repeat(n) + tail)];
   let i = 0;
   for (const name of Object.keys(spec)) if (name !== "APP_ENV") source[name] = values[i++ % values.length] ?? "";
   const t0 = performance.now();

@@ -8,7 +8,6 @@ export { appEnvOf, isProduction, assertNotProduction, DEFAULT_PLATFORM_SIGNALS }
 export type { PlatformSignal } from "./appenv";
 export { resolveSecret, requireSecret, recordSource, envSource, ephemeralNames } from "./secrets";
 export type { SecretSource } from "./secrets";
-export { isPlaceholder, COMMITTED_DEV_VALUES } from "./checks";
-export { EnvError } from "./checks";
+export { isPlaceholder, COMMITTED_DEV_VALUES, EnvError } from "./checks";
 export type { EnvProblem } from "./checks";
 export { envSpec } from "./env";

@@ -20,10 +20,7 @@ export const envSource = (env: EnvSource): SecretSource => recordSource("env", e
 
 const STORE = Symbol.for("foundry.core-config-env.ephemeral");
 type Store = Map<string, string>;
-const store = (): Store => {
-  const g = globalThis as typeof globalThis & { [STORE]?: Store };
-  return (g[STORE] ??= new Map());
-};
+const store = (): Store => ((globalThis as typeof globalThis & { [STORE]?: Store })[STORE] ??= new Map());
 let defaultLogger: Logger | undefined;
 
 /** Names that hold a random per-process value (sessions signed with them end on restart): report them in health. */
@@ -33,8 +30,7 @@ export const ephemeralNames = (): string[] => [...store().keys()].sort();
 export function ephemeralSecret(variable: string, logger?: Logger): string {
   const made = store().get(variable);
   if (made !== undefined) return made;
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  const value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const value = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
   store().set(variable, value);
   rememberSecret(value, { label: variable });
   (logger ?? (defaultLogger ??= createLogger({ service: "config" }))).warn("ephemeral secret", {
@@ -87,8 +83,13 @@ export function resolveSecret(variable: string, opts: ResolveOptions): SecretRes
       say("error", `${weak} (source ${src.name}); refused in ${opts.appEnv}`);
       return { value: undefined, from: null, problems };
     }
+    if (!rememberSecret(raw, { label: variable })) {
+      const why = `in source ${src.name} cannot be added to the log redaction registry (too short, too long, not well-formed text, or the registry is full)`;
+      say(strict ? "error" : "warning", `${why}; ${strict ? `refused in ${opts.appEnv}` : "treated as unset"}`);
+      if (strict) return { value: undefined, from: null, problems };
+      continue;
+    }
     if (weak !== null) say("warning", `${weak} (source ${src.name}); allowed outside production only`);
-    rememberSecret(raw, { label: variable });
     return { value: raw, from: src.name, problems };
   }
   if (opts.policy === "optional") return { value: undefined, from: null, problems };

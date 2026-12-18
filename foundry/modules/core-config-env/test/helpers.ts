@@ -8,6 +8,14 @@ export function freshSecret(length = 48): string {
   return out.slice(0, length);
 }
 
+/** Plain lower-case words (a shape no detector knows, so only the learned registry can redact them), `length` characters. */
+export function plainWords(length: number): string {
+  const words = ["amber", "harbor", "lantern", "meadow", "quiet", "river", "silver", "willow"];
+  let out = "";
+  while (out.length < length) out += words[(globalThis.crypto.getRandomValues(new Uint8Array(1))[0] ?? 0) % words.length] + " ";
+  return out.slice(0, length - 1) + "s";
+}
+
 /** A logger that records every call exactly as made (before any redaction), to prove a value was never passed in. */
 export function rawLogger(): { logger: Logger; calls: { level: string; msg: string; fields: unknown }[] } {
   const calls: { level: string; msg: string; fields: unknown }[] = [];

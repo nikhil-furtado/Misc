@@ -1,18 +1,18 @@
 {
  "unit": "core-config-env",
  "dest": "modules/core-config-env",
- "role": "builder",
+ "role": "fixer",
  "round": 1,
  "status": "verified-partial",
- "status_reason": "`foundry verify core-config-env --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 not applicable (foundation); C07-C10, C15, C16, C18, C20-C22, C25 are not installed until module-verify-runtime lands, so the receipt is verified-partial and --strict exits 1 for that reason alone. Mutation probes (C25) were run by hand and all 10 make their cited test fail.",
+ "status_reason": "After the round-1 fixes, `foundry verify core-config-env --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 not applicable (foundation); C07-C10, C15, C16, C18, C20-C22, C25 are not installed until module-verify-runtime lands, so the receipt is verified-partial and the command reports FAIL for those alone. The 10 declared probes (C25) were run by hand in a temp copy: all 10 make their cited test fail and pass unmutated.",
  "gates_available": [
-  "node bin/foundry.mjs verify core-config-env --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed",
-  "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings",
-  "strict tsc over src, test and examples (temp tsconfig in /tmp/cce-build extending tsconfig.base.json with node types, run-heavy): exit 0; root tsc -p tools/toolchain/tsconfig.root.json: errors only in other units (core-ids-utils, core-money, ui-scaffold tests), none in core-config-env",
+  "node bin/foundry.mjs verify core-config-env --strict (run-heavy, cwd /tmp/cce-fix1): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed",
+  "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings (a first run flagged a test URL literal with an embedded password; the test now builds it at run time)",
+  "strict tsc --noEmit over src, test and examples (/tmp/cce-fix1/tsconfig.json extending tsconfig.base.json with node types, run-heavy): exit 0",
   "npx eslint modules/core-config-env (root flat config): 0 problems",
-  "vitest run --root <repo> modules/core-config-env with cwd /tmp/cce-build (run-heavy): 34 passed under TZ=Asia/Kolkata and TZ=UTC, each with a random FOUNDRY_TEST_SHUFFLE seed (several seeds across runs)",
-  "manual C25-style probe run: each of the 10 module.json probes applied in place to the module's own source, the cited test run by exact title under TZ=UTC, original restored after each: all 10 cited tests fail mutated and pass unmutated",
-  "smoke for `foundry env --check`: scratch FOUNDRY_HOME in /tmp/cce-smoke made from tools/apply/test/fixtures/home with this module, core-observability and core-errors copied in; `foundry new app --template fixture-app` installs them; `foundry env --check` exits 0, exits 1 (FND-E042) after a line is appended to .env.example, exits 0 again when restored; `foundry env --prod` exits 1 naming APP_URL and DATABASE_URL with APP_ENV=production only, and 0 once both are set (value built at run time, not printed)"
+  "vitest run --root <repo> modules/core-config-env, cwd /tmp/cce-fix1 (run-heavy): 38 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=3 and 19 (and two random seeds)",
+  "declared probes: each module.json probe applied in a temp copy (/tmp/cce-mut: this module plus core-observability and core-errors, root configs copied, node_modules symlinked), cited test run by escaped exact title under TZ=UTC: 10/10 killed, each passing unmutated",
+  "own mutations for the findings, same temp copy: base64Key denylist skipped, 512-character denylist guard restored, learn result ignored (read and resolveSecret), no-source read as development, postgres password not learned, learning moved after the parser, base64 padding regex made quadratic (/=+$/), undeclared integration names not judged, strict unlearnable refusal removed: 10/10 killed"
  ],
  "verify": {
   "command": "node bin/foundry.mjs verify core-config-env --strict",
@@ -52,27 +52,25 @@
   ],
   "receipt": ".verify/core-config-env.json"
  },
- "typecheck": "strict tsc over the module (src, test, examples): exit 0. Root tsconfig: errors only in other units, none in core-config-env.",
+ "typecheck": "strict tsc over the module (src, test, examples): exit 0.",
  "lint": "eslint root config over modules/core-config-env: 0 problems",
  "tests": {
   "files": [
-   "test/production.test.ts (11)",
-   "test/read.test.ts (10)",
-   "test/secrets.test.ts (7)",
+   "test/production.test.ts (12)",
+   "test/read.test.ts (12)",
+   "test/secrets.test.ts (8)",
    "test/compose.test.ts (5)",
    "test/performance.test.ts (1)"
   ],
   "helpers": [
-   "test/helpers.ts"
+   "test/helpers.ts (adds plainWords, built at run time)"
   ],
-  "result": "34 passed under TZ=Asia/Kolkata and TZ=UTC, shuffled; cwd /tmp/cce-build; no stray user/ directory in the repository"
+  "result": "38 passed under TZ=Asia/Kolkata and TZ=UTC, shuffled; cwd /tmp/cce-fix1; no stray user/ directory in the repository"
  },
  "size": {
-  "src_lines": 587,
+  "src_lines": 596,
   "budget": 600,
-  "largest_file": "src/compose.ts, 113 lines",
-  "index_exports": 38,
-  "export_cap": 40,
+  "largest_file": "src/read.ts, 134 lines",
   "agent_md_lines": 66
  },
  "capabilities": [
@@ -90,7 +88,7 @@
  "ports": [],
  "invariants": {
   "defect": [
-   "INV-core-config-env-1 (production/staging refuse missing, placeholder, short, committed or denylisted secret by name; probe)",
+   "INV-core-config-env-1 (production/staging refuse missing, placeholder, short, committed or denylisted secret by name; the denylist applies at any length and to base64 keys; probe)",
    "INV-core-config-env-2 (a secret never takes a default; no default at all in production; probe)",
    "INV-core-config-env-3 (APP_ENV unset = development, unreadable = production, NODE_ENV alone decides nothing; probe)",
    "INV-core-config-env-4 (no value in any problem or log line; probe)",
@@ -98,12 +96,12 @@
    "INV-core-config-env-6 (a failing SecretSource refuses, never falls through; probe)",
    "INV-core-config-env-7 (each required variable removed in turn yields exactly one problem)",
    "INV-core-config-env-8 (aggregate boot check: a throwing or non-list hook refuses, non-names never printed; probe)",
-   "INV-core-config-env-9 (no source fails closed; probe)",
-   "INV-core-config-env-10 (values over 64 KB refused before any parser; probe)",
-   "INV-core-config-env-11 (every secret read is learned by the redaction registry; probe)",
+   "INV-core-config-env-9 (no source fails closed and reads strictly: appEnv production, no default, no ephemeral secret; probe)",
+   "INV-core-config-env-10 (values over 65,536 characters refused before any parser; probe)",
+   "INV-core-config-env-11 (every secret read, and a postgres URL's password, is learned by the redaction registry before parsing; one it cannot learn is refused; probe)",
    "INV-core-config-env-12 (a platform signal raises to production, never lowers)",
    "INV-core-config-env-13 (envSpec matches module.json env: level, secrecy, default, min_length)",
-   "INV-core-config-env-14 (linear-time judging at ascending sizes: performance guard)"
+   "INV-core-config-env-14 (linear-time judging at ascending sizes, including long single-character runs ending in a breaker: performance guard)"
   ],
   "design": [
    "INV-core-config-env-15 -> AGENT.md#gotchas (one secret name end to end, L1010)"
@@ -126,12 +124,12 @@
   "PROVENANCE lists every source test file as ported or not portable (C24)": "pass: getfit link-secret.test.ts, picasso env.test.ts, nitksaa env-example.test.ts, stridez startup.test.ts, web-dashboard smoke-test.js (OpenBao/precedence cases); candidate verification items mapped",
   "tsc --noEmit": "pass",
   "vitest: each required var removed in turn yields exactly one problem; booleans": "pass (INV-7; boolean spellings test)",
-  "smoke: foundry env --check against example app exits 0 and 1": "pass, run by hand on a scratch app (see gates_available); not automated inside the module because tools/apply is another unit",
-  "vitest: precedence env over stored over absent; missing/short/placeholder secret REFUSES production boot naming the variable; retired default rejected; ephemeral only when declared ephemeralOk, outside production, logged once, never from a literal": "pass (secrets.test.ts precedence, INV-1, retired-default test, INV-5, 'never derived from its name or from a literal')",
+  "smoke: foundry env --check against example app exits 0 and 1": "pass in the builder round on a scratch app; not re-run by the fixer (env declarations and the generated-file contract are unchanged)",
+  "vitest: precedence env over stored over absent; missing/short/placeholder secret REFUSES production boot naming the variable; retired default rejected; ephemeral only when declared ephemeralOk, outside production, logged once, never from a literal": "pass (secrets.test.ts precedence, INV-1 including base64 keys and 600-character denylisted values in composeEnv and resolveSecret, retired-default test, INV-5, 'never derived from its name or from a literal')",
   "SecretSource interface read(name) -> value|undefined; fake vault merged by precedence, never logged; no vault client ships": "pass (recordSource fake vault in tests and example; rawLogger proves nothing is logged)",
   "Every security invariant has a probe that fails its cited test (C25)": "pass by hand (10/10); C25 itself not installed",
   "No code path derives a credential from a literal": "pass (ephemeral values come only from crypto.getRandomValues; example and tests build values at run time)",
-  "src within budget": "pass (587/600)"
+  "src within budget": "pass (596/600)"
  },
  "ported_tests": [
   {
@@ -167,29 +165,70 @@
   "Staging refuses as production; an APP_ENV value outside the four (placeholder included) is production; RAILWAY_ENVIRONMENT_NAME=production raises to production by default (configurable via platformSignals).",
   "zod optional by structure (schemaField takes any { safeParse }); no PINS-REQUEST.json.",
   "postgresUrl secrets carry minLength 16 (the manifest schema requires min_length >= 16 for every secret), so foundry env --prod and the boot check agree; base64Key is measured by decoded byte length instead.",
-  "redactedShape is not exported: status() and problems report configured-or-not and names only."
+  "redactedShape is not exported: status() and problems report configured-or-not and names only.",
+  "A secret core-observability's registry cannot learn (over its 4,096-character maximum, under its 8-character minimum, ill-formed text, or the registry full) is refused, chosen over lowering this module's 65,536-character value cap so the cap stays one number for every field; outside production such a value is treated as unset with a warning (a short development value like a three-letter word is therefore unset rather than used)."
  ],
  "pins_requests": [],
  "installs": [],
  "open_issues": [
-  "tools/apply's generated src/foundry/_generated/env.ts emits `composeEnv(envSpecs)` with no source; with this module installed that reports 'no environment source was given ...' and refuses production. The foundry-cli-apply owner should emit `composeEnv(envSpecs, process.env)` (the generated file is the one place allowed to read process.env).",
+  "For the integrator (not this unit's code): tools/apply's generated env.ts (tools/apply/src/generate.mjs, asserted by tools/apply/test/wire.test.mjs and its fixture) calls `composeEnv(envSpecs)` with no source. With this unit every generated app then carries the 'no environment source was given' error and, after this fix, reads strictly (appEnv production, no dev defaults, no ephemeral secrets) even in development, so it refuses boot everywhere until the generator emits `composeEnv(envSpecs, process.env)`.",
   "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed; re-run verify --strict once module-verify-runtime lands (probe results were run by hand).",
   "auth-bootstrap (not built yet) owns AUTH_DISABLED and should export a BootHook for assertBoot; this module imports no auth module.",
   "The fixture core-config-env under tools/apply/test/fixtures/home declares APP_ENV as required: true; the real module declares it optional (unset means local development). The apply tests' expectations (e.g. env --prod listing APP_ENV) follow the fixture, not this module."
  ],
  "notes": [
   "rolo is not available in this container; this unit does not cite it.",
-  "No processes left running; all scratch work (tsconfig, probe runner, smoke FOUNDRY_HOME and app) lives under /tmp/cce-build and /tmp/cce-smoke. Probes were applied in place to this module's own src and restored after each run (file hashes unchanged, suite green afterwards).",
   "No secret value, PEM/PGP header or phone-number-shaped string is written in any file: test values are built at run time from the CSPRNG; the one plain-words value in INV-11 is built at run time so only the learned registry can catch it.",
-  "The default logger warning in tests (ephemeral secret, variable name only) appears on stdout during the vitest run by design of the ephemeral test."
+  "The default logger warning in tests (ephemeral secret, variable name only) appears on stdout during the vitest run by design of the ephemeral test.",
+  "Round-1 fixer: scratch work in /tmp/cce-fix1 (tsconfig, vitest cwd), /tmp/cce-mut (temp copy for probes and mutations, deleted afterwards) and /tmp/cce-scripts (runners). Nothing was applied in place to the repository. No processes left running. `foundry env --check`/`--prod` smoke was not re-run in this round (no change to env declarations or the generated-file contract)."
  ],
  "files_written": [
   "modules/core-config-env/{module.json,AGENT.md,PROVENANCE.md,CHANGELOG.md}",
-  "modules/core-config-env/src/{fields,checks,appenv,secrets,read,compose,env,index}.ts",
-  "modules/core-config-env/examples/usage.ts",
-  "modules/core-config-env/test/{helpers.ts,production.test.ts,read.test.ts,secrets.test.ts,compose.test.ts,performance.test.ts}",
+  "modules/core-config-env/src/{checks,compose,index,read,secrets}.ts",
+  "modules/core-config-env/test/{helpers.ts,production.test.ts,read.test.ts,secrets.test.ts,performance.test.ts}",
   "docs/build/reports/core-config-env.json",
   ".verify/core-config-env.json (gitignored receipt)"
  ],
- "prior_findings": []
+ "prior_findings": [
+  {
+   "finding": "MAJOR 1: base64Key secrets skipped the committed-value and app-denylist checks",
+   "fixed": true,
+   "how": "read.ts runs weakSecret for base64Key with a minimum of 0 (bytes are measured by the parser), so the committed list and the app denylist apply and refuse in production/staging. Test: [INV-core-config-env-1] a base64 key on the app's denylist refuses boot, whatever its byte length (run-time key, production and staging; accepted without the denylist; warning in development)."
+  },
+  {
+   "finding": "MAJOR 2: isCommittedDevValue returned false over 512 characters",
+   "fixed": true,
+   "how": "The length guard is gone: exact comparison after lower-casing is linear and values are already capped at MAX_VALUE_LENGTH by unusable(). Tests: a run-time 600-character denylisted value in the INV-1 composeEnv cases and in the resolveSecret retired-default test."
+  },
+  {
+   "finding": "MAJOR 3: rememberSecret's result ignored; secrets over 4096 characters accepted but not redacted",
+   "fixed": true,
+   "how": "read.ts and secrets.ts check the result. readField: an unlearnable secret is an error in production/staging and goes through whenUnset (warning and unset, ephemeral where declared, error if required everywhere) elsewhere; resolveSecret: an error in production/staging, a warning and fall-through to the next source elsewhere. Tests: [INV-core-config-env-11] at 4,097 plain-word characters in readField (production, staging, development; 4,096 still accepted and learned) and resolveSecret (refused in production, the stored lower source used in development). The INV-11 probe now targets the learning call."
+  },
+  {
+   "finding": "MAJOR 4: composeEnv without a source read as development",
+   "fixed": true,
+   "how": "compose.ts reads with a strict context when no source is given (appEnv production, no devDefault, no ephemeral) and reports only the no-source error (plus clashes). INV-9 test now asserts appEnv and env.APP_ENV are production, APP_URL, DATABASE_URL and the ephemeralOk SESSION_SECRET are undefined, no ephemeral name is made and nothing is logged."
+  },
+  {
+   "finding": "minor a: learn a postgresUrl's password alone; remember before parsing",
+   "fixed": true,
+   "how": "learn() remembers decodeURIComponent(new URL(v).password) for postgresUrl and the whole value, before parse(). Test: [INV-core-config-env-11] a postgres URL's password alone, and a secret that fails its parser, are learned too."
+  },
+  {
+   "finding": "minor b: performance seeds lack a long run of one pattern character followed by a breaker",
+   "fixed": true,
+   "how": "performance.test.ts adds RUNS ('=' run then '!', bare and after 'A' and 'postgres://', '/' run after an https origin then '?', placeholder shapes '<' and '${' with an 'a' run, 'x' and space runs). A quadratic /=+$/ in base64Bytes now fails INV-14 (4 s at 64k)."
+  },
+  {
+   "finding": "minor c: status()/has() counted a placeholder or over-cap undeclared value as configured",
+   "fixed": true,
+   "how": "usable() applies unusable() to undeclared names. Test added to 'reports optional integrations by name and never by value'."
+  },
+  {
+   "finding": "minor d: docs said 64 KB",
+   "fixed": true,
+   "how": "AGENT.md and CHANGELOG.md say 65,536 characters."
+  }
+ ]
 }

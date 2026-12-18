@@ -85,11 +85,19 @@ function whenUnset(name: string, f: FieldSpec, ctx: ReadContext, why: string): {
   return { value: fallback?.ok === true ? fallback.value : undefined, problem };
 }
 
+const UNLEARNABLE = "cannot be added to the log redaction registry (too short, too long, not well-formed text, or the registry is full)";
+/** Learn a secret before any parser sees it (a value that fails parsing is still a secret); a postgres URL's password too. */
+function learn(name: string, f: FieldSpec, v: string): boolean {
+  if (f.kind === "postgresUrl") try { rememberSecret(decodeURIComponent(new URL(v).password), { label: name }); } catch { /* the parser reports it */ }
+  return rememberSecret(v, { label: name });
+}
+
 function readField(name: string, f: FieldSpec, raw: unknown, ctx: ReadContext): { value: unknown; problem: EnvProblem | null } {
   const v = present(raw);
   if (v === undefined) return whenUnset(name, f, ctx, "is unset");
   const bad = unusable(v);
   if (bad !== null && (bad.startsWith("is longer") || !NO_PLACEHOLDER_CHECK.has(f.kind ?? "string"))) return whenUnset(name, f, ctx, bad);
+  const learned = f.secret ? learn(name, f, v) : true;
   const parsed = parse(v, f, ctx);
   if (!parsed.ok) {
     const fallback = whenUnset(name, f, ctx, parsed.why);
@@ -97,10 +105,11 @@ function readField(name: string, f: FieldSpec, raw: unknown, ctx: ReadContext): 
   }
   let problem: EnvProblem | null = null;
   if (f.secret) {
-    const weak = f.kind === "base64Key" ? null : weakSecret(v, f.minLength ?? 32, ctx.denylist);
+    const weak = weakSecret(v, f.kind === "base64Key" ? 0 : f.minLength ?? 32, ctx.denylist); // a key's bytes were measured
     if (weak !== null && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${weak}; refused in ${ctx.appEnv}` } };
+    if (!learned && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${UNLEARNABLE}; refused in ${ctx.appEnv}` } };
+    if (!learned) return whenUnset(name, f, ctx, UNLEARNABLE);
     if (weak !== null) problem = { key: name, severity: "warning", message: `${name} ${weak}; allowed outside production only` };
-    rememberSecret(v, { label: name });
   }
   return { value: parsed.value, problem };
 }

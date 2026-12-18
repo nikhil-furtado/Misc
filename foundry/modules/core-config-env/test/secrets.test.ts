@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { assertNoLeak, clearSecrets, knownSecretLabels } from "../../core-observability/src/index";
 import { composeEnv, envSource, ephemeralNames, EnvError, recordSource, requireSecret, resolveSecret, secret, type SecretSource } from "../src/index";
 import { ephemeralSecret } from "../src/secrets";
-import { freshSecret, newProcess, rawLogger } from "./helpers";
+import { freshSecret, newProcess, plainWords, rawLogger } from "./helpers";
 
 afterEach(() => {
   newProcess();
@@ -72,6 +72,9 @@ describe("secret resolution", () => {
       expect(dev.problems[0]?.severity).toBe("warning");
     }
     expect(requireSecret("API_SECRET", { sources: [envSource({ API_SECRET: retired })], appEnv: "production" })).toBe(retired);
+    const long = freshSecret(600);
+    const refused = resolveSecret("API_SECRET", { policy: "require", sources: [envSource({ API_SECRET: long })], appEnv: "production", denylist: [long] });
+    expect([refused.value, refused.problems.map((p) => p.message)]).toEqual([undefined, ["API_SECRET holds a committed development value (source env); refused in production"]]);
   });
 
   it("[INV-core-config-env-5] an ephemeral secret exists only outside production, only where declared, is random, stable per process and warned about once by name", () => {
@@ -105,6 +108,19 @@ describe("secret resolution", () => {
       seen.add(ephemeralSecret("SESSION_SECRET", logger));
     }
     expect(seen.size).toBe(20);
+  });
+
+  it("[INV-core-config-env-11] a secret the redaction registry cannot learn is refused in production and falls through elsewhere", () => {
+    const value = plainWords(4_097);
+    const stored = freshSecret(40);
+    const sources = [envSource({ API_SECRET: value }), recordSource("stored", { API_SECRET: stored })];
+    const prod = resolveSecret("API_SECRET", { policy: "require", sources, appEnv: "production" });
+    expect(prod.value).toBeUndefined();
+    expect(prod.problems.map((p) => [p.severity, p.message])).toEqual([["error", expect.stringMatching(/^API_SECRET in source env cannot be added to the log redaction registry .*; refused in production$/)]]);
+    const dev = resolveSecret("API_SECRET", { policy: "require", sources, appEnv: "development" });
+    expect([dev.value === stored, dev.from, dev.problems.map((p) => p.severity)]).toEqual([true, "stored", ["warning"]]);
+    expect(knownSecretLabels().map((l) => l.length)).toEqual([stored.length]);
+    assertNoLeak([prod.problems, dev.problems], [value]);
   });
 
   it("each found value is remembered for log redaction, labelled by name", () => {

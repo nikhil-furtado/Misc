@@ -5,7 +5,7 @@ import type { Logger } from "../../core-observability/src/index";
 import type { EnvSource, EnvSpec, EnvValues, AppEnv } from "./fields";
 import { readAppEnv, type AppEnvOptions } from "./appenv";
 import { readSpec } from "./read";
-import { EnvError, nameOrMarker, present, type EnvProblem } from "./checks";
+import { EnvError, nameOrMarker, present, unusable, type EnvProblem } from "./checks";
 
 export interface EnvOptions extends AppEnvOptions {
   /** Values this app's history committed as secrets; refused in production (added to the built-in list). */
@@ -33,20 +33,20 @@ export interface EnvReading<S> {
 
 type Merge<T> = (T extends unknown ? (k: T) => void : never) extends (k: infer I) => void ? I : never;
 type Composed<S extends readonly EnvSpec[]> = [S[number]] extends [never] ? Record<never, never> : Merge<S[number]>;
-
 const NO_SOURCE = "no environment source was given: pass the app's environment record, composeEnv(envSpecs, process.env), in the app's env file";
 
 export function readEnv<const S extends EnvSpec>(spec: S, source: EnvSource | undefined, opts: EnvOptions = {}, extra: readonly EnvProblem[] = []): EnvReading<S> {
   const given = source !== undefined && source !== null && typeof source === "object";
   const src: EnvSource = given ? source : {};
-  const ae = readAppEnv(src, opts);
+  // No source: read strictly (production, no default, no ephemeral value), so nothing reads as a development deployment.
+  const ae = given ? readAppEnv(src, opts) : { appEnv: "production" as const, strict: true, problem: null };
   const read = readSpec(spec, src, { appEnv: ae.appEnv, strict: ae.strict, ...(opts.denylist ? { denylist: opts.denylist } : {}), ...(opts.logger ? { logger: opts.logger } : {}) });
   if (Object.hasOwn(spec, "APP_ENV")) read.values["APP_ENV"] = ae.appEnv;
-  const own = read.problems.filter((p) => p.key !== ae.problem?.key);
+  const own = given ? read.problems.filter((p) => p.key !== ae.problem?.key) : [];
   const problems: EnvProblem[] = [...extra, ...(given ? [] : [{ key: "APP_ENV", severity: "error" as const, message: NO_SOURCE }]), ...(ae.problem ? [ae.problem] : []), ...own];
   const envProblems = problems.filter((p) => p.severity === "error").map((p) => p.message);
   const failed = new Set(problems.filter((p) => p.severity === "error").map((p) => p.key));
-  const usable = (n: string) => !failed.has(n) && (Object.hasOwn(read.values, n) ? read.values[n] !== undefined : present(src[n]) !== undefined);
+  const usable = (n: string, v = present(src[n])) => !failed.has(n) && (Object.hasOwn(read.values, n) ? read.values[n] !== undefined : v !== undefined && unusable(v) === null);
   const status = (): IntegrationStatus[] =>
     Object.entries(opts.integrations ?? {}).map(([integration, names]) => {
       const missing = names.filter((n) => !usable(n));

@@ -9,4 +9,5 @@
 - [feat] Ephemeral secrets outside production only, for required secrets declared `ephemeralOk`: random from the platform CSPRNG, stable per process, warned once by name, listed by `ephemeralNames()`.
 - [feat] `bootProblems` / `assertBoot`: the aggregate boot check asks every installed module's `BootHook`; a hook that throws or returns no list refuses boot.
 - [feat] Optional integrations by the variables each needs (`has`, `status`), reported by name only.
-- [security] Values over 64 KB are refused before any parser runs; placeholder and value checks run in linear time.
+- [security] Values over 65,536 characters are refused before any parser runs; placeholder and value checks run in linear time.
+- [security] Review fixes: the app's denylist applies at any length and to base64 keys; a secret is learned for redaction before parsing (a postgres URL's password alone too) and one the registry cannot learn is refused in production; `composeEnv` without a source reads strictly (production, no default, no ephemeral secret); `has`/`status` judge undeclared names for placeholders and the cap.

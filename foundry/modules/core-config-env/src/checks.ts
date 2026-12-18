@@ -35,8 +35,8 @@ export function isPlaceholder(value: string): boolean {
   return value.length <= 512 && PLACEHOLDERS.some((p) => p.test(value));
 }
 
+/** Exact comparison (linear at any length), so a long committed key on the app's denylist is still refused. */
 export function isCommittedDevValue(value: string, denylist: readonly string[] = []): boolean {
-  if (value.length > 512) return false;
   const v = value.toLowerCase();
   return COMMITTED_DEV_VALUES.includes(v) || denylist.some((d) => d.trim().toLowerCase() === v);
 }

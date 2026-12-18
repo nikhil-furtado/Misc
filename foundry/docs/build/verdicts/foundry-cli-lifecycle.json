@@ -1,17 +1,17 @@
 {
   "unit": "foundry-cli-lifecycle",
-  "round": 7,
-  "verdict": "fail",
+  "round": 8,
+  "verdict": "pass",
   "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
   "acceptance_checked": 9,
   "acceptance_total": 9,
-  "acceptance_held": 8,
+  "acceptance_held": 9,
   "acceptance": [
     {
       "item": "node --test tools/lifecycle/test passes",
       "holds": true,
-      "evidence": "106/106, 0 skipped, through tools/toolchain/run-heavy with cwd and HOME under /tmp/fv-foundry-cli-lifecycle-7/run, TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=73 and TZ=UTC FOUNDRY_TEST_SHUFFLE=9; the in-suite probes ran; no stray user/ or .claude/ in the repo."
+      "evidence": "107/107, 0 skipped, through tools/toolchain/run-heavy with cwd and HOME under /tmp/fv-foundry-cli-lifecycle-8/run, TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=73 and TZ=UTC FOUNDRY_TEST_SHUFFLE=9; the 27 in-suite probes ran; no stray user/ or .claude/ in the repo."
     },
     {
       "item": "Managed module: upgrade overwrites cleanly and doctor exits non-zero when a managed file hash differs from the lock",
@@ -19,9 +19,9 @@
       "evidence": "Real CLI on a scratch app (test helpers, TMPDIR and HOME under /tmp): doctor 0 and status --ci 0 when clean; after editing src/foundry/core-guard/src/index.ts doctor exits 1 ('FAIL drift: DRIFT core-guard: src/index.ts differ from the lock') and status --ci exits 1; upgrade-managed tests pass."
     },
     {
-      "item": "Owned module: separate hunks merge via git merge-file against .foundry/base; overlapping hunks leave markers, UPGRADE-REPORT.md, exit 3, tree unchanged",
+      "item": "Owned module edited locally and upstream: separate hunks merge via git merge-file against .foundry/base; overlapping hunks leave markers, UPGRADE-REPORT.md, exit 3, tree unchanged",
       "holds": true,
-      "evidence": "upgrade-owned tests pass in both time zones; merge/stage code unchanged since the round 4 real-CLI check (only contrast.mjs and css-read.mjs changed in src this round, commit 237207d)."
+      "evidence": "upgrade-owned tests pass in both time zones; round 7 touched merge.mjs, sync.mjs, preflight.mjs and advisories.mjs in JSDoc comment lines only (diff checked: no code line changed)."
     },
     {
       "item": "upgrade --security-only applies only [security] patch releases; status --ci exits non-zero on an unapplied advisory or managed drift",
@@ -40,13 +40,13 @@
     },
     {
       "item": "theme overrides.css is preserved across upgrades and the contrast gate runs over the final cascade (theme + overrides)",
-      "holds": false,
-      "evidence": "Preservation holds and every round 6 claim checks out (unmatched closers and top-level '!' dropped, type/* after another simple selector untrusted, island judged, ASCII-only folding, loop max; 15 of 19 own mutations killed). But the list guard still trusts selector lists a browser drops: real CLI, theme calm ink-1 #aaaaaa (2.32:1), overrides '[data-theme=\"calm\"][data-mode=\"light\"], [data-theme=\"calm\"] [data-mode=\"light\"], [lang | = \"en\"] { --ink-1: #1a1c20; }' (also '[* | lang]'): foundry upgrade --all exit 0 installs the theme and foundry doctor exit 0, while Firefox's selector parser (lightningcss/Servo selectors, errorRecovery) drops the whole rule, so root and islands render ink-1 at 2.32:1. See findings[0]."
+      "holds": true,
+      "evidence": "Real CLI, theme calm ink-1 #aaaaaa: the taught repair plus '[lang | = \"en\"]', '[* | lang]', '[*| lang]' or '[lang |/**/= \"en\"]' in its list, '@namespace url(...)' or '@NameSpace \"x\"' above it, '<!-- --ink-1: ...' inside it, and '#1a1c20 <!--' as the value all make upgrade --all exit 1 (FND-E032, 2.32:1, '@namespace ... remove it', or unreadable) with the app unchanged; doctor exits 1 on the same files and on '--ink-1 : #aaaaaa'; the taught repair alone upgrades (0) and doctor passes (0). Selector-list fuzz (110k items, 4 seeds) and body/value/top-level fuzz (75k files) against lightningcss errorRecovery found no list or declaration the gate credits that the oracle drops. INV-13 mutations (dropEditedOverrides no-op, overridesEdited always false) are killed."
     },
     {
       "item": "install-skills --print prints exactly what would be written to ~/.claude and writes nothing; without --user it refuses; with --user it writes a skill and a pointer line only",
       "holds": true,
-      "evidence": "Real CLI: --print exit 0 lists SKILL.md and the one pointer line, no .claude created; without --user exit 2 FND-E001; --user writes .claude/skills/foundry/SKILL.md and .claude/CLAUDE.md only; a missing tools/entry/skill/SKILL.md is a clear FND-E090 with nothing written."
+      "evidence": "Real CLI with a fixture tools/entry/skill/SKILL.md in the kit: --print exit 0 lists SKILL.md and the one pointer line, no .claude created; without --user exit 2 FND-E001; --user writes .claude/skills/foundry/SKILL.md and .claude/CLAUDE.md (one line) only; without the skill file --print is a clear FND-E090 and nothing is written."
     },
     {
       "item": "A [breaking] release ships MIGRATION: text and an optional codemods/<from>-to-<to>.mjs that the CLI runs before the merge",
@@ -60,83 +60,59 @@
     "INV-foundry-cli-lifecycle-14"
   ],
   "invariants_survived_attack": [
-    "INV-foundry-cli-lifecycle-13"
+    "INV-foundry-cli-lifecycle-12",
+    "INV-foundry-cli-lifecycle-13",
+    "INV-foundry-cli-lifecycle-14"
   ],
   "prior_findings": [
     {
-      "finding": "major: unmatched ), ] or } in a value read as a colour",
+      "finding": "major: whitespace or a comment inside an attribute matcher or namespace prefix left a list trusted",
       "status": "fixed",
-      "evidence": "css-read.mjs:81 BAD set; lightningcss drops 'var(--y, x ])' too; mutation BAD back to bad-only fails themes.test.mjs (2), hasBad top-level only fails (2), top-level '!' check removed fails (1)."
+      "evidence": "contrast.mjs:79-81 works on the raw kids with a glue mark; '[lang | = \"en\"]', '[lang |/**/= \"en\"]', '[* | lang]', '[ | lang]', '[*| lang]', '[x| =y]' untrusted, '[ x |= \"y\" i ]', '[x /**/|= y]', '[ |x ]' still trusted, all matching lightningcss; the round-7 CLI repro now exits 1 with the app unchanged; fuzz 110k items 0 fail-open (comment cases such as '[*/**/|x]' are refused although Blink accepts them: conservative only). Mutations killed: ns2 '|' glue, ns1 glue, matcher '=' glue, comment ignored, glue always true."
     },
     {
-      "finding": "major: type selector after attribute tests trusted",
+      "finding": "minor: @namespace ignored",
       "status": "fixed",
-      "evidence": "contrast.mjs:110; mutation removing the check fails themes.test.mjs (1); fuzz of 2.8k selector lists against lightningcss found no other trusted-but-dropped item except the whitespace class in findings[0]."
+      "evidence": "contrast.mjs:177 problem line; escaped/upper-case at-keyword also caught (name is unescaped and ASCII-folded); real CLI upgrade and doctor exit 1; mutation killed."
     },
     {
-      "finding": "major: root-only repairs miss forced-mode islands",
+      "finding": "minor: quadratic nested-mode reading",
       "status": "fixed",
-      "evidence": "roleValues now needs a root beater and an island beater (contrast.mjs:197-199); root-only repair fails at module and CLI level, taught repair passes; mutations island ignored (3), ancestor accepting any attribute (1), child combinator credited (2), subject accepting any attribute (3), island at (0,1,0) (2), island mode value ignored (1) all killed. AGENT.md:53 teaches the two-selector repair."
+      "evidence": "css-read.mjs declEnd (:86-95); 40 hostile shapes at 4k vs 32k items (and 8 of them at 64k vs 512k) all grow about 8x (nestedDecl 35/138 ms, colonNoSemi 148/1047 ms, customNoSemi 165/1417 ms, vars 0.8/7.6 s at 2/18 MB); the in-suite ladder kills the round-6 scan-to-';' mutation."
     },
     {
-      "finding": "minor: U+212A folded by toLowerCase",
+      "finding": "minor: three island guards unpinned",
       "status": "fixed",
-      "evidence": "parseColor('o\\u212Alch(0.2 0.02 260)') is null; the escaped form gates as unreadable; mutation back to toLowerCase fails (1), lowerAscii folding non-ASCII fails (1)."
+      "evidence": "themes.test.mjs:185-188; mutations 'comps.length > 2' removed, 'trusted' dropped and '!parent' dropped each fail 2 tests; comb check removed fails 3."
     },
     {
-      "finding": "minor: Math.max spread over a huge selector list",
+      "finding": "minor: no CDO/CDC tokens",
       "status": "fixed",
-      "evidence": "300k and 600k item lists gate in 2.1 s and 4.3 s with no RangeError; mutation restoring the spread fails (1)."
+      "evidence": "css-read.mjs:36-37 and :117; '#202020 <!--' and '-->' values are unreadable, top-level CDO/CDC ignored (lightningcss agrees on 15k top-level fuzz files); mutations 'not tokenized' and 'top-level skip removed' killed."
     }
   ],
   "commands_run": [
-    "cd /tmp/fv-foundry-cli-lifecycle-7/run && HOME=/tmp/fv-foundry-cli-lifecycle-7/run/home TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=73 /home/user/Misc/foundry/tools/toolchain/run-heavy node --test /home/user/Misc/foundry/tools/lifecycle/test -> 106 pass, 0 fail",
-    "same with TZ=UTC FOUNDRY_TEST_SHUFFLE=9 -> 106 pass, 0 fail",
-    "cd /home/user/Misc/foundry && HOME=/tmp/fv-foundry-cli-lifecycle-7/run/home tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> exit 1 FND-E050 only for not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable",
-    "node tools/scanners/guard.mjs tools/lifecycle -> 86 files, 0 errors, 0 warnings",
-    "git status --short; git show --stat 237207d (read-only) -> unit's round 6 changes only under tools/lifecycle; untracked modules/core-config-env belongs to another agent",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/a.mjs (gateCascade attacks: taught repair, root-only, @namespace, whitespace in attribute matcher and namespace prefix)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/l.mjs, l2.mjs (lightningcss errorRecovery as a browser-grade selector oracle)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/fz.mjs (selector-list fuzz: gate pass vs lightningcss keep; 273 fail-open lists, all with whitespace inside an attribute matcher or namespace prefix)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/fv.mjs (declaration-value fuzz vs lightningcss: 0 kept-but-dropped, 333 dropped-but-kept, all containing <!--)",
-    "TMPDIR/HOME under /tmp node /tmp/fv-foundry-cli-lifecycle-7/h/cli.mjs (real CLI upgrade --all and doctor on scratch apps)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/q.mjs top|media|rule|colon|decl and q2.mjs (time ladders)",
-    "python3 -I /tmp/fv-foundry-cli-lifecycle-7/h/mut.py (19 mutations on a scratch copy against themes.test.mjs)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/m7.mjs (surviving mutants shown fail-open)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/mn.mjs (U+212A, 300k/600k selector lists)",
-    "node /tmp/fv-foundry-cli-lifecycle-7/h/acc.mjs, is.mjs (doctor drift, status --ci, install-skills via the real CLI)"
+    "cd /tmp/fv-foundry-cli-lifecycle-8/run && HOME=/tmp/fv-foundry-cli-lifecycle-8/run/home TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=73 /home/user/Misc/foundry/tools/toolchain/run-heavy -- node --test /home/user/Misc/foundry/tools/lifecycle/test -> 107 pass, 0 fail",
+    "same with TZ=UTC FOUNDRY_TEST_SHUFFLE=9 -> 107 pass, 0 fail",
+    "cd /home/user/Misc/foundry && HOME=/tmp/fv-foundry-cli-lifecycle-8/run/home tools/toolchain/run-heavy -- node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> exit 1 FND-E050 only for not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable",
+    "node tools/scanners/guard.mjs tools/lifecycle -> 87 files, 0 errors, 0 warnings",
+    "git status --short; git diff HEAD~1 HEAD -- tools/lifecycle (read-only) -> round 7 changed only tools/lifecycle; other modified paths belong to concurrent agents",
+    "python3 tools/unit_brief.py foundry-cli-lifecycle --stdout",
+    "node /tmp/fv-foundry-cli-lifecycle-8/h/a.mjs (40 attribute forms: gate vs lightningcss errorRecovery)",
+    "node /tmp/fv-foundry-cli-lifecycle-8/h/fz.mjs <seed> <n> (selector-list fuzz, seeds 1,7,99,12345: 110k items, 0 fail-open)",
+    "node /tmp/fv-foundry-cli-lifecycle-8/h/fb.mjs <seed> <n> pre|val|top|post (rule-body, value and top-level fuzz; 0 fail-open where lightningcss recovers as a browser does)",
+    "node /tmp/fv-foundry-cli-lifecycle-8/h/q.mjs and q2.mjs (time ladders, 40 shapes)",
+    "python3 -I /tmp/fv-foundry-cli-lifecycle-8/h/mut.py (24 mutations on a scratch copy against themes, themes-time and probes tests: 19 killed) and h/mshow.py + h/sv.mjs (surviving mutants shown fail-open)",
+    "python3 -I (INV-13 mutations: 2 killed)",
+    "TMPDIR/HOME under /tmp: node /tmp/fv-foundry-cli-lifecycle-8/h/cli.mjs, acc.mjs, is.mjs (real CLI upgrade --all, doctor, status --ci, install-skills on scratch apps)"
   ],
   "findings": [
     {
-      "severity": "major",
-      "where": "tools/lifecycle/src/contrast.mjs:77-84 (attribute() filters whitespace before matching the namespace prefix and the matcher) and :131-132 (known() then trusts the list)",
-      "what": "INV-14 fails open on a selector list a browser drops. Selectors 4 forbids whitespace inside an <attr-matcher> and a <wq-name>, and Blink only forms '|=' '~=' '^=' '$=' '*=' from adjacent characters, so '[lang | = \"en\"]', '[lang |/**/= \"en\"]', '[* | lang]' or '[ | lang]' make the whole rule invalid (lightningcss/Servo: 'Unexpected token in attribute selector', 'Expected | in attribute, got WhiteSpace'). attribute() drops whitespace tokens first (and comments leave no token), reads them as '[lang|=en]' / '[*|lang]', known() accepts any attribute without a declared prefix, so a list that is the taught repair plus such an item is trusted and the theme value is dropped on root and island. Real CLI, theme calm ink-1 #aaaaaa: overrides '[data-theme=\"calm\"][data-mode=\"light\"], [data-theme=\"calm\"] [data-mode=\"light\"], [lang | = \"en\"] { --ink-1: #1a1c20; }' (and with '[* | lang]'): foundry upgrade --all exit 0 installs #aaaaaa, foundry doctor exit 0; the page renders ink-1 at 2.32:1. A spaced matcher in a list is an ordinary typo, the same class as round 6's type-after-attribute major.",
-      "fix": "In attribute(), work on the raw kids: refuse (return null) when a ws token or a token carrying cm sits between the namespace part and '|' or between '|' and the name, or between the matcher delimiter and '='. Whitespace is allowed only around the name, the matcher as a whole, the value and the flag. Add failsWeak cases with the taught repair plus '[x | = \"y\"]', '[x |/**/= \"y\"]', '[* | x]' and '[ | x]', and one to the INV-14 CLI refusal list."
-    },
-    {
       "severity": "minor",
-      "where": "tools/lifecycle/src/contrast.mjs:175-180 (walk ignores @namespace: an at-rule without a body is skipped)",
-      "what": "A default namespace ('@namespace url(...);' or '@namespace \"x\";' at the top of overrides.css) makes every type selector and every compound without an explicit namespace (implied universal, :root and attribute-only compounds included) match only elements in that namespace, so no rule in the file reaches an HTML element when overrides.css is its own stylesheet (the model the deviation states). The gate ignores the rule: with the taught repair below such a line, upgrade --all and doctor exit 0 while ink-1 renders at 2.32:1 (real CLI). Whether a bundler keeps the line effective depends on how overrides.css is imported, and no template wires it yet; deliberate construct, hence minor.",
-      "fix": "Treat any @namespace rule like @import: add a problem line ('@namespace changes which elements every selector matches; remove it') so the gate fails closed."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/lifecycle/src/css-read.mjs:113 (contents() in nested mode runs declaration(upto(';')) at every item)",
-      "what": "Quadratic time on nested rules: each nested rule first scans to the next top-level ';' across every following sibling rule and filters that slice, then backs up. 'b { a:b{} ... }' with 4k/8k/16k nested rules takes 0.9/4.6/20.2 s in contents() alone (80 KB of overrides.css; about 80 s at 160 KB); '@media all { a{} ... }' and 'b { a{} ... }' 0.3/0.6/3.8 s and 0.3/0.9/4.8 s. doctor and every theme upgrade read the file. The existing linear-time test covers only top-level rules and declarations.",
-      "fix": "Fail fast as CSS Syntax does: attempt a declaration only when the item starts with an ident followed (after whitespace) by ':', and for a non-custom name stop at the first top-level {} block (it is then a nested rule). Add a nested-rule ladder (ascending sizes) beside the existing one."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/lifecycle/src/contrast.mjs:135 ('comps.length > 2'), :160 ('trusted && !parent' on isl); tools/lifecycle/test/themes.test.mjs",
-      "what": "Three island guards are unpinned: removing 'comps.length > 2 ||' (credits '[data-theme=\"calm\"] .x > [data-mode=\"light\"]' as reaching every island), dropping '!parent' (credits '.x { [data-mode=\"light\"] { ... !important } }') or dropping 'trusted' on isl (credits an island beater in a list with ':hover') each make the gate pass a theme that renders ink-1 at 2.32:1, and themes.test.mjs plus the probes still pass (0 failures each).",
-      "fix": "Add the three inputs above (each with a root-only repair beside it) as failsWeak cases in the INV-12/INV-14 tests."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/lifecycle/src/css-read.mjs:57-58 and :96 (no CDO/CDC tokens)",
-      "what": "'<!--' is tokenized as '<', '!', '--', so a declaration value holding it is dropped as a top-level '!' although CSS Syntax 3 makes it a CDO token and a browser keeps the declaration (lightningcss keeps all 333 such fuzz cases). The kept value is not a colour, so the gate should fail closed there; instead the theme value is judged alone and passes (e.g. the taught repair with '--ink-1: #eeeeee <!--' in dark mode). Deliberate construct, hence minor.",
-      "fix": "Tokenize '<!--' and '-->' as CDO/CDC tokens (ignored at the stylesheet's top level, kept as ordinary tokens elsewhere) so a value holding one stays a declaration and fails closed as unreadable."
+      "where": "tools/lifecycle/src/css-read.mjs:88-89 (declEnd skips whitespace before ':' and requires a word name), :117 (CDO/CDC skipped at the top level only); tools/lifecycle/src/contrast.mjs:80 ('a[2].g' in the ns=2 branch); tools/lifecycle/test/themes.test.mjs",
+      "what": "Four round-7 guards are correct but unpinned: each mutant fails open and themes.test.mjs, themes-time.test.mjs and probes.test.mjs still pass (0 failures). (1) Not skipping whitespace before ':' in declEnd makes ':root { --ink-1 : #aaaaaa; }' (valid CSS, also with a newline or comment before ':') a dropped rule, so doctor passes a good theme that renders ink-1 at 2.32:1. (2) Dropping the word check lets '\"--ink-1\": #1a1c20;' or '#--ink-1: #1a1c20;' inside the taught repair certify a weak theme, though a browser drops both. (3) Skipping CDO/CDC in nested mode too credits '{ <!-- --ink-1: #1a1c20; }' (or '-->'), which a browser drops. (4) Dropping the name-glued check after a '*' prefix trusts '[*| lang]' beside the taught repair (a word prefix is still refused by known(), so only '*|' is exposed). Two other survivors are harmless: removing CDC alone from the tokenizer only makes the gate stricter, and not skipping whitespace after a whole-value {} block changes nothing a gate reads.",
+      "fix": "Add to the INV-12/INV-14 cases: fails(':root { --ink-1 : #aaaaaa; }') (and with a newline before ':'); failsWeak(`${S} { \"--ink-1\": #202020; }`), failsWeak(`${S} { #--ink-1: #202020; }`), failsWeak(`${S} { <!-- --ink-1: #202020; }`) and with '-->'; and '[*| x]' in the whitespace-in-prefix failsWeak list."
     }
   ],
-  "notes": "Verdict fail at verified-partial; the claimed status is confirmed (106/106 in both time zones through run-heavy with cwd and HOME under /tmp; verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks; guard scanner clean; nothing written outside tools/lifecycle). All five round 6 findings are fixed at the root and pinned: 15 of 19 own mutations on a scratch copy were killed (bad-token-only BAD set, top-level '!' check, type/* order check, island ignored, ancestor accepting any attribute, child combinator credited, namespace check in known(), toLowerCase, spread max, island at (0,1,0), subject accepting any attribute, island mode value ignored, hasBad top-level only, untrusted list still sure, non-ASCII folding); survivors: 'comps.length > 2', '!parent' and 'trusted' on isl (findings[3]) and '--' type names in known() (harmless: a browser accepts those). One major remains: whitespace or a comment inside an attribute matcher or namespace prefix makes a browser drop the whole list, but the gate trusts it, reproduced through the real CLI with the AGENT.md repair. Not modelled and not counted as findings: a nested element carrying data-theme without data-mode receives the default mode through the token build's '[data-theme=\"<id>\"]' (0,1,0) scope and no taught repair reaches it (spec 8.4 puts both attributes on <html>, so only mode islands are mandated); and overrides.css imported into a cascade layer would make every credited override lose (the deviation assumes unlayered after tokens.css; no template wires it yet). lightningcss from the repo's node_modules was used read-only as a browser-grade parser oracle; nothing was installed. Scratch /tmp/fv-foundry-cli-lifecycle-7 deleted; no processes of mine left running; no stray user/ or .claude/ in the repo."
+  "notes": "Verdict pass at verified-partial; the claimed status is confirmed (107/107 in both time zones through run-heavy with cwd and HOME under /tmp; verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks; guard scanner clean; nothing written outside tools/lifecycle; source 2495 lines as C19 counts it, every file under 400). All five round-7 findings are fixed at the root, reproduced fixed through the real CLI, and the new guards hold against a browser-grade parser oracle (lightningcss errorRecovery from the repo's node_modules, read-only; nothing installed): no selector list, declaration body, value or top-level shape in about 185k fuzz cases is credited by the gate while the oracle drops it. Where the gate is stricter than browsers (a comment inside '*|x' or 'x|y', which Blink drops before tokenizing) it fails closed, which is not a finding; 'a: {} --ink-1: ...' inside a rule is read as a nested rule followed by a declaration, as CSS Syntax 3 reads it. No super-linear time found: 40 hostile shapes (nested rules, colons without ';', custom values without ';', braces, CDO runs, attribute and compound floods, long lists, var() chains and fans, many values per role, comments, escapes, bad strings and urls, numbers, '!' runs, at-rule preludes, @property floods, closers) grow linearly; value pairs are bounded by LIMIT 256 per role and var() resolution by 20,000 calls. 19 of 24 own mutations on the round-7 code were killed plus both INV-13 mutations; the one finding is four unpinned guards (minor, the same class round 7 rated minor). Scratch /tmp/fv-foundry-cli-lifecycle-8 deleted; no processes of mine left running; no stray user/ or .claude/ in the repo."
 }
