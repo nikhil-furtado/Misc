@@ -14,7 +14,6 @@ const TAILWIND_INTERNAL =
 
 /** True for a Tailwind-internal variable name (without `--`). */
 export const isTailwindInternal = (name: string): boolean => TAILWIND_INTERNAL.test(name);
-
 const COLOR_FUNCTIONS = new Set(["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark", "device-cmyk", "contrast-color"]);
 
 // CSS named colours (CSS Color 4), the system colours and the two keywords.
@@ -100,9 +99,7 @@ export function colourNames(css: ParsedCss, named: ReadonlySet<string>): Set<str
 
 /** A reasoned decision to leave a selector, a condition or `@import` out of the gate (a print sheet, a component's own scope). */
 export type GateIgnore = { readonly selector?: string; readonly condition?: string; readonly reason: string };
-
 export const condKey = (c: string): string => c.replace(/^@/, "").replace(/\s+/g, " ").trim().toLowerCase();
-
 /** The ignore entries that are valid; a problem for each one without a reason or without a selector or condition. */
 export function checkIgnores(ignores: readonly GateIgnore[] | undefined, problems: string[]): GateIgnore[] {
   const ok: GateIgnore[] = [];
@@ -125,6 +122,8 @@ export function isIgnored(rule: CssRule, i: number, ignores: readonly GateIgnore
   );
 }
 
+/** A Tailwind v4 colour namespace a utility reads before (or instead of) `--color-*`; group 1 is the token. */
+const TW_COLOUR_NS = /^(?:color|text-color|background-color|border-color|divide-color|ring-color|ring-offset-color|outline-color|accent-color|caret-color|placeholder-color|fill|stroke|text-decoration-color|box-shadow-color|drop-shadow-color|text-shadow-color)-(.+)$/;
 /** One problem per colour declaration of a rule with a selector that no measured state (or variant) took into account. */
 export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, ReadonlySet<number>>, colour: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
   const out: string[] = [];
@@ -141,7 +140,7 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
   }
   for (const d of css.skipped) {
     const name = d.prop.slice(2);
-    const mapped = d.at === "theme" && name.startsWith("color-") ? name.slice(6) : null;
+    const mapped = d.at === "theme" ? (TW_COLOUR_NS.exec(name)?.[1] ?? null) : null;
     if (mapped !== null && d.value === `var(--${mapped})`) continue; // the bridge's own mapping
     // a gated token set by an animation frame, or a Tailwind @theme colour that shadows the bridge's mapping of one
     const token = d.at.endsWith("keyframes") ? (colour.has(name) ? name : null) : mapped !== null && colour.has(mapped) ? mapped : null;
@@ -149,8 +148,12 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
     else if (isColorDecl(name, d.value, colour) && !ignores.some((g) => g.selector === `@${d.at}`))
       out.push(`${d.file}:${d.line}: ${d.prop} inside @${d.at} is a colour the gate does not measure; move it to a scope's rule, or ignore selector "@${d.at}" with a reason`);
   }
-  const skipImports = ignores.some((g) => g.selector === "@import");
-  for (const im of skipImports ? [] : css.imports) out.push(`${im.file}:${im.line}: ${im.text} loads a stylesheet the gate cannot follow; pass the imported file in css, in cascade order (or ignore selector "@import" with a reason)`);
+  for (const im of css.imports) {
+    const at = `@${(/^@([\w-]+)/.exec(im.text)?.[1] ?? "import").toLowerCase()}`;
+    if (ignores.some((g) => g.selector === at)) continue;
+    if (at === "@import") out.push(`${im.file}:${im.line}: ${im.text} loads a stylesheet the gate cannot follow; pass the imported file in css, in cascade order (or ignore selector "@import" with a reason)`);
+    else out.push(`${im.file}:${im.line}: ${im.text} loads code the gate cannot follow (it can set any token, even !important); ignore selector "${at}" with a reason once you know it sets no colour token`);
+  }
   for (const p of css.properties) {
     const inherits = p.decls.find((d) => d.prop.toLowerCase() === "inherits")?.value.toLowerCase();
     if (colour.has(p.name) && inherits !== "true") out.push(`${p.file}:${p.line}: @property --${p.name} does not inherit (inherits: ${inherits ?? "missing"}), so every element below the scope shows its initial value, not the measured one`);

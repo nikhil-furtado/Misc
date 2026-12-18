@@ -9,7 +9,6 @@
 export const MAX_SELECTOR_NESTING = 16;
 /** Longest selector read (a selector list of a token rule is short). */
 export const MAX_SELECTOR_CHARS = 20_000;
-
 type Simple =
   | { readonly k: "type"; readonly name: string }
   | { readonly k: "id" | "class"; readonly name: string }
@@ -18,7 +17,6 @@ type Simple =
   | { readonly k: "element"; readonly name: string; readonly raw: string | null }
   | { readonly k: "nest" };
 type Complex = { readonly parts: Simple[][]; readonly combinators: string[] };
-
 const LIST_PSEUDO = new Set(["is", "where", "not", "matches", "any", "-webkit-any", "-moz-any"]);
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
 const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCodeAt(0) >= 0x80;
@@ -202,7 +200,6 @@ function pseudo(r: Reader, depth: number): Simple {
 }
 
 const cache = new Map<string, Complex[] | null>();
-
 /** A selector list read, or null when it is not one this reader understands. */
 function parse(sel: string): Complex[] | null {
   const hit = cache.get(sel);
@@ -225,7 +222,6 @@ function parse(sel: string): Complex[] | null {
 
 const escIdent = (s: string): string => [...s].map((c, i) => (isIdentChar(c) && !(i === 0 && /[0-9]/.test(c)) ? c : `\\${c.codePointAt(0)?.toString(16) ?? ""} `)).join("").replace(/ $/, "");
 const escString = (s: string): string => s.replace(/["\\\n]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
-
 function writeSimple(x: Simple): string {
   switch (x.k) {
     case "type":
@@ -245,7 +241,6 @@ function writeSimple(x: Simple): string {
   }
 }
 const writeComplex = (c: Complex): string => c.parts.map((p, i) => `${i > 0 ? (c.combinators[i - 1] === " " ? " " : ` ${c.combinators[i - 1] ?? " "} `) : ""}${p.map(writeSimple).join("")}`).join("");
-
 /** One selector (or list) in its canonical spelling; text this reader cannot read keeps its own, whitespace collapsed. */
 export function canonicalSelector(sel: string): string {
   const p = parse(sel);
@@ -255,10 +250,8 @@ export function canonicalSelector(sel: string): string {
 export type Specificity = [number, number, number];
 const add = (a: Specificity, b: Specificity): Specificity => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const max = (xs: Specificity[]): Specificity => xs.reduce<Specificity>((m, x) => (compareSpecificity(x, m) > 0 ? x : m), [0, 0, 0]);
-
 /** Compare two specificities (negative when a is lower). */
 export const compareSpecificity = (a: readonly number[], b: readonly number[]): number => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0) || (a[2] ?? 0) - (b[2] ?? 0);
-
 function specOf(c: Complex): Specificity {
   let s: Specificity = [0, 0, 0];
   for (const part of c.parts)
@@ -311,7 +304,6 @@ type Hit = { readonly t: Tri; readonly anchored: boolean };
 const YES: Hit = { t: "yes", anchored: true };
 const NO: Hit = { t: "no", anchored: false };
 const UNKNOWN: Hit = { t: "unknown", anchored: false };
-
 function attrHit(el: ScopeElement, x: Extract<Simple, { k: "attr" }>): boolean {
   const ci = x.flag === "i";
   return el.attrs.some((a) => {

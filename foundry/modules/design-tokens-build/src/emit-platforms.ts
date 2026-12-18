@@ -72,7 +72,6 @@ export function dartName(token: string): string {
 }
 
 const DART_CLASS = /^[A-Z][A-Za-z0-9]{0,40}$/;
-
 /** The ColorScheme slots, read from the alias block so Flutter and shadcn agree on what "primary" is. */
 const SCHEME: readonly [string, keyof typeof ALIASES][] = [
   ["primary", "primary"], ["onPrimary", "primary-foreground"], ["secondary", "secondary"], ["onSecondary", "secondary-foreground"],

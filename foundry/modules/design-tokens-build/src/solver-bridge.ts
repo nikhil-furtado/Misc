@@ -9,10 +9,8 @@ import { TokenBuildError, assertExtensionName, checkResolved, modesOf, short, ty
 
 /** Solver roles that are not contract roles, and the extension names they take. */
 export const SOLVER_RENAMES: Readonly<Record<string, string>> = Object.freeze({ secondary: "spot", "secondary-ink": "spot-ink" });
-
 /** One solved role set per mode, as solvePalette returns it in `roles`. */
 export type SolvedRoles = Readonly<Partial<Record<Mode, Readonly<Record<string, string>>>>>;
-
 /**
  * Lay solved roles over a base theme (a NEW theme: an authored theme is never replaced by a solved one). Contract
  * roles replace the base value in that mode; solver-only roles become extensions under SOLVER_RENAMES (or `renames`)

@@ -20,7 +20,6 @@ export function readOrThrow(value: string, path: string): Rgb {
 }
 
 const byte = (n: number): string => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0");
-
 /** #rrggbb, or #rrggbbaa when translucent (lower case). */
 export function hexOf(c: Rgb): string {
   const base = `#${byte(c.r)}${byte(c.g)}${byte(c.b)}`;
@@ -37,7 +36,6 @@ export function opaqueHex(value: string, under: string, path: string): string {
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
-
 /** The shadcn HSL triplet `H S% L%` (one decimal) of an opaque colour. */
 export function hslTriplet(hex: string, path: string): string {
   const c = readOrThrow(hex, path);
@@ -64,12 +62,10 @@ export function dartColor(value: string, path: string): string {
 
 /** A DTCG 2025.10 colour value. */
 export type DtcgColor = { readonly colorSpace: "srgb" | "oklch"; readonly components: readonly [number, number, number]; readonly alpha?: number; readonly hex?: string };
-
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 const OKLCH = /^oklch\(/i;
 /** A plain `oklch(L C H [/ a])` literal: its own components are kept (no trip through 8-bit sRGB). */
 const OKLCH_LITERAL = /^oklch\(\s*([0-9]*\.?[0-9]+)(%?)\s+([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)(?:deg)?\s*(?:\/\s*[0-9]*\.?[0-9]+%?\s*)?\)$/i;
-
 /** The DTCG colour object of a CSS colour: oklch stays oklch, everything else is sRGB with a hex twin. */
 export function toDtcgColor(value: string, path: string): DtcgColor {
   const c = readOrThrow(value, path);
@@ -85,7 +81,6 @@ export function toDtcgColor(value: string, path: string): DtcgColor {
 }
 
 const fmt = (n: number): string => String(r4(n));
-
 /** A CSS colour string from a DTCG colour value: a string is taken as written (older drafts), an object by its colour space (srgb through `hex` or components, oklch as an oklch() literal). Null when it is not a colour. */
 export function fromDtcgColor(v: unknown): string | null {
   if (typeof v === "string") return parseColor(v) === null ? null : v;

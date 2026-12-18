@@ -8,7 +8,6 @@ import { splitTopLevel, type CssRule, type ParsedCss } from "./css-parse";
 import { canonicalSelector, compareSpecificity, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
 
 export { canonicalSelector, compareSpecificity, specificity };
-
 /** A scope given as a selector list ("`:root, .dark`") or an array: each selector is one element state. */
 export function scopeSelectors(scope: string | readonly string[]): string[] {
   const list = typeof scope === "string" ? splitTopLevel(scope) : [...scope];
@@ -17,10 +16,8 @@ export function scopeSelectors(scope: string | readonly string[]): string[] {
 
 /** The winning declaration of a custom property in a scope. */
 export type ScopedValue = { readonly value: string; readonly file: string; readonly line: number };
-
 /** A rule with a selector that matches the element state, the specificity it matches at and which selectors matched. */
 export type RuleMatch = { readonly rule: CssRule; readonly spec: Specificity; readonly sels: readonly number[] };
-
 /** Every rule (any condition) that applies to one element state; `skip` leaves a rule's selector out. */
 export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule, i: number) => boolean): RuleMatch[] {
   const el = scopeElement(canonicalSelector(state));
@@ -40,7 +37,6 @@ export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule,
 
 /** True when the state is the root element (html), which inherits nothing; any other state is an island inside it. */
 export const isRootState = (state: string): boolean => scopeElement(canonicalSelector(state)).root;
-
 const layerTrees = new WeakMap<ParsedCss, Map<string, number[]>>();
 /** A layer's path of sibling ranks, ending in Infinity for its own styles (unlayered is [Infinity]). */
 function layerPath(css: ParsedCss, layer: string | null): number[] {
@@ -115,12 +111,9 @@ const VAR_BUDGET = 256;
 const MAX_VALUE_CHARS = 65_536;
 /** The most characters var() substitution may scan and produce in one cascade (a scope or variant). */
 const MAX_EXPANSION = 8_000_000;
-
 /** A value with every var() replaced, the custom properties it went through, or the reason it could not resolve. */
 export type Resolved = { readonly value: string | null; readonly via: readonly string[]; readonly problem?: string };
-
 type VarRef = { readonly start: number; readonly end: number; readonly name: string; readonly fallback: string | undefined };
-
 /** The first `var(--name[, fallback])` at or after `from`, found by one scan with paren matching; "bad" if malformed. */
 export function findVar(s: string, from = 0): VarRef | null | "bad" {
   const re = /(?<![\w-])var\(/gi;
@@ -152,7 +145,6 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
 type Deep = { value: string; via: string[]; depth: number } | { problem: string; via: string[] };
 type Memo = { readonly done: Map<string, Deep>; readonly busy: Set<string>; left: number };
 const memos = new WeakMap<ReadonlyMap<string, ScopedValue>, Memo>();
-
 /** Resolve var() references against a cascade (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. */
 export function resolveVars(tokens: ReadonlyMap<string, ScopedValue>, name: string): Resolved {
   if (!tokens.has(name)) return { value: null, via: [name], problem: `--${name} is not declared` };
@@ -206,7 +198,6 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
 }
 
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
-
 /** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science, plus the shadcn bare HSL triplet `222 47% 11%` (read as hsl()). */
 export function readCssColor(value: string | null): Rgb | null {
   if (value === null) return null;

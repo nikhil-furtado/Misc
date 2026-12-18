@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+- [security] The contrast gate judges every forced-mode island as well as the page root: tokens.css themes a subtree with its own `data-mode` through `[data-theme="<id>"] [data-mode="<m>"]` at (0,2,0), so a root-only repair (`[data-theme="<id>"][data-mode="<m>"]` alone, or `:root { ... !important }`) no longer certifies a theme the islands render below AA. The repair is `[data-theme="<id>"][data-mode="<m>"], [data-theme="<id>"] [data-mode="<m>"]` (INV-12, INV-14).
+- [security] A value holding an unmatched `)`, `]` or `}` at any depth, or a top-level `!` other than `!important`, is dropped as a browser drops it; a selector with a type or `*` after another simple selector (but `&`) is untrusted; colour text folds ASCII case only, so U+212A KELVIN SIGN is not `k` (INV-12, INV-14).
+- [fix] A selector list of any length is read (no spread into `Math.max`), pinned with 300,000 selectors beside the depth cap.
+
 ## 0.1.5
 
 - [security] The contrast gate no longer reads values a browser discards or cannot use: a declaration whose value holds a bad string (one a newline breaks) or a bad `url()` at any depth is dropped, so the theme value stays in play; a comment still separates two tokens (`#1a1/**/c20` is not `#1a1c20`); colours follow CSS Color 4 (the comma form only in `rgb()`/`hsl()` with a comma between every component, an alpha only after `/`, no commas in `oklch()`), and anything else is unreadable and fails closed (INV-12, INV-14).

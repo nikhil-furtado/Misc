@@ -1,12 +1,11 @@
-// A small CSS reader for the contrast gate, after CSS Syntax 3: comments, strings, escapes and url() are tokens, so a
-// brace, quote or comment opener inside a string never opens or closes a block; idents, attribute values and property
-// names are unescaped; blocks nest as a browser nests them (a closer that does not match the innermost block is a
-// token, and every block left open at the end is closed).
+// A CSS reader for the contrast gate after CSS Syntax 3: comments, strings, escapes and url() are tokens; names unescape;
+// blocks nest as a browser nests them (a closer not matching the innermost block is a token; open blocks close at EOF).
 const HEX = /^[0-9a-fA-F]$/;
 const isName = (c) => c !== undefined && (/[\w-]/.test(c) || c.codePointAt(0) >= 0x80);
 const isNameStart = (c) => c !== undefined && (/[A-Za-z_]/.test(c) || c.codePointAt(0) >= 0x80);
 const isWs = (c) => c === " " || c === "\t" || c === "\n";
 const CLOSE = { "{": "}", "(": ")", "[": "]" };
+export const lowerAscii = (v) => v.replace(/[A-Z]/g, (c) => c.toLowerCase()); // CSS folds ASCII only (U+212A stays)
 /** Tokens: { t: ws | str | bad | url | hash | at | word | num | delim | { } ( ) [ ] ; : , , v, cm }; cm: after a comment. */
 export function tokenize(css) {
   const s = Array.from(String(css ?? "").replace(/\r\n?|\f/g, "\n").replace(/\0/g, "\uFFFD"));
@@ -47,12 +46,12 @@ export function tokenize(css) {
     const num = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(/[\d.+-]/.test(c) ? s.slice(i, i + 64).join("") : "");
     if (num && /\d/.test(num[0]) && !(c === "-" && identAt(i))) { i += num[0].length; out.push({ t: "num", v: num[0] + (identAt(i) ? name() : s[i] === "%" ? s[i++] : "") }); continue; }
     if (c === "#" && (isName(s[i + 1]) || validEsc(i + 1))) { i++; out.push({ t: "hash", v: name() }); continue; }
-    if (c === "@" && identAt(i + 1)) { i++; out.push({ t: "at", v: name().toLowerCase() }); continue; }
+    if (c === "@" && identAt(i + 1)) { i++; out.push({ t: "at", v: lowerAscii(name()) }); continue; }
     if (identAt(i)) {
       const v = name();
       let k = i + 1;
       while (s[i] === "(" && isWs(s[k])) k++;
-      if (s[i] === "(" && v.toLowerCase() === "url" && s[k] !== '"' && s[k] !== "'") { i = k; out.push(url()); } else out.push({ t: "word", v });
+      if (s[i] === "(" && lowerAscii(v) === "url" && s[k] !== '"' && s[k] !== "'") { i = k; out.push(url()); } else out.push({ t: "word", v });
       continue;
     }
     i++;
@@ -78,7 +77,8 @@ export function blocks(tokens) {
 export const text = (list) => list.map((c, k) => (k > 0 && c.cm ? " " : "") + (c.t === "block" ? `${c.open}${text(c.kids)}${CLOSE[c.open]}` : c.t === "str" ? JSON.stringify(c.v)
   : c.t === "hash" ? `#${c.v}` : c.t === "url" ? `url(${c.v})` : c.t === "at" ? `@${c.v}` : c.t === "ws" ? " " : (c.v ?? c.t))).join("");
 const isBrace = (x) => x.t === "block" && x.open === "{";
-const hasBad = (list) => list.some((x) => x.t === "bad" || (x.t === "block" && hasBad(x.kids)));
+// A browser drops a value with a bad string, bad url() or unmatched ), ] or } (any closer left as a kid) at any depth.
+const BAD = new Set(["bad", ")", "]", "}"]), hasBad = (list) => list.some((x) => BAD.has(x.t) || (x.t === "block" && hasBad(x.kids)));
 function declaration(part) {
   const at = part.filter((x) => x.t !== "ws");
   if (at[0]?.t !== "word" || at[1]?.t !== ":") return null;
@@ -87,16 +87,15 @@ function declaration(part) {
   let end = value.length;
   while (value[end - 1]?.t === "ws") end--;
   let important = false;
-  if (value[end - 1]?.t === "word" && value[end - 1].v.toLowerCase() === "important") {
+  if (value[end - 1]?.t === "word" && lowerAscii(value[end - 1].v) === "important") {
     let k = end - 2;
     while (value[k]?.t === "ws") k--;
     if (value[k]?.t === "delim" && value[k].v === "!") { important = true; end = k; }
   }
-  value = value.slice(0, end); // a bad string or bad url() at any depth makes the value invalid: a browser drops it
-  return { decl: at[0].v, value: text(value).trim(), important, bad: hasBad(value) };
+  value = value.slice(0, end); // nor a top-level '!' other than the !important suffix
+  return { decl: at[0].v, value: text(value).trim(), important, bad: hasBad(value) || value.some((x) => x.t === "delim" && x.v === "!") };
 }
-// A block's (nested) or the sheet's contents: { decl, value, important } | { at, prelude, body } | { prelude, body }.
-// A failed declaration in a block is read again as a nested rule, as CSS Nesting reads it.
+// Contents: { decl, value, important } | { at, prelude, body } | { prelude, body }; a failed declaration is a nested rule.
 export function contents(kids, nested) {
   const out = [];
   let i = 0;

@@ -22,10 +22,8 @@ export const TARGETS = Object.freeze({
   report: ["contrast-report.md"],
 } as const);
 export type Target = keyof typeof TARGETS;
-
 /** What `build` writes when no target is named (the Tailwind v3 preset and Dart are opt-in). */
 export const DEFAULT_TARGETS: readonly Target[] = Object.freeze(["css", "tailwind4", "hex-module", "manifest", "report"]);
-
 /** Parse `css,tailwind4,dart` into targets; throws on an unknown name. */
 export function parseTargets(list: string | readonly string[]): Target[] {
   const names = (typeof list === "string" ? list.split(",") : [...list]).map((s) => s.trim()).filter((s) => s !== "");

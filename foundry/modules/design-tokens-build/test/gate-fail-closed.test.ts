@@ -123,8 +123,9 @@ describe("[INV-design-tokens-build-9] unreadable colours and a gate that measure
   });
   it("a pure alias of a gated token is not a new token; a mix of one is; an island inherits the alias's computed value", () => {
     expect(gate(':root, .theme-light, [data-mode="light"], .dark, [data-mode="dark"] { --muted-text: var(--ink-3); }').problems).toEqual([]);
-    const frozen = gate(":root { --muted-text: var(--ink-3); }").problems.join("\n");
-    expect(frozen).toContain("dark (.dark in :root): --muted-text (overrides.css:1) reads --ink-3 as computed on the parent element");
+    const frozen = gate(":root { --muted-text: var(--ink-3); }").problems;
+    expect(frozen).toHaveLength(1); // one problem per declaration, naming the states it appears in
+    expect(frozen[0]).toMatch(/^light \(\.theme-light in :root\.dark\): --muted-text \(overrides\.css:1\) reads --ink-3 as computed on the parent element.* \(also in .* and \d+ more states\)$/);
     expect(gate(":root { --muted-text: color-mix(in oklch, var(--ink-3), transparent 20%); }").ok).toBe(false);
   });
   it("empty modes, an unknown mode, no scopes or no pair all fail", () => {

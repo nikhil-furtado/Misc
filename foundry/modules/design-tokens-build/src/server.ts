@@ -49,7 +49,6 @@ export function checkCssFiles(opts: CheckFilesOptions): ContrastGateResult {
 
 /** The two functions of a test runner the suite needs. */
 export type SuiteApi = { readonly describe: (name: string, fn: () => void) => unknown; readonly it: (name: string, fn: () => void) => unknown };
-
 /**
  * Register the gate as tests: one test per scope and pair (title `scope: fg on bg >= min:1 (purpose)`), plus one test
  * for everything else the gate checks (coverage, required tokens, chart and focus rules). A failing test throws an

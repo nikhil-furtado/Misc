@@ -11,10 +11,8 @@ import { COLOR_VALUE, TokenBuildError, assertExtensionName, checkResolved, defau
 
 type Node = Record<string, unknown>;
 const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null && !Array.isArray(v);
-
 /** The deepest alias chain `readDtcg` follows; one more hop is a TokenBuildError with code "alias-depth". */
 export const MAX_ALIAS_DEPTH = 8;
-
 function tokenNode(t: ResolvedTheme, values: ModeValues, path: string, foundry: Node): Node {
   const [first, ...rest] = modesOf(t);
   const mode: Node = {};
@@ -53,7 +51,6 @@ export function toDtcg(theme: ResolvedTheme): Node {
 }
 
 type Token = { readonly type: string | undefined; readonly node: Node };
-
 /** Every token of the document by dotted path, with its `$type` (own, or inherited from the nearest group). */
 function collect(doc: Node): Map<string, Token> {
   const out = new Map<string, Token>();
@@ -74,7 +71,6 @@ function collect(doc: Node): Map<string, Token> {
 }
 
 const ALIAS = /^\{([^{}]+)\}$/;
-
 /** The raw value of a token in a mode: `$extensions.mode.<mode>` when present, else `$value`. */
 function rawIn(tok: Token, mode: Mode, fallbackMode: Mode): unknown {
   const ext = isNode(tok.node["$extensions"]) ? tok.node["$extensions"] : {};

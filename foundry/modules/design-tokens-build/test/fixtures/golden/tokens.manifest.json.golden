@@ -725,5 +725,30 @@
       "token": "viz-context-2",
       "reason": "not a text or control colour in contract v1 (decorative, structural, fill or chart context)"
     }
-  ]
+  ],
+  "hslAliases": {
+    "background": "canvas",
+    "foreground": "ink-1",
+    "card": "surface-1",
+    "card-foreground": "ink-1",
+    "popover": "surface-1",
+    "popover-foreground": "ink-1",
+    "primary": "signal",
+    "primary-foreground": "on-signal",
+    "secondary": "surface-2",
+    "secondary-foreground": "ink-1",
+    "muted": "surface-2",
+    "muted-foreground": "ink-3",
+    "accent": "surface-2",
+    "accent-foreground": "ink-1",
+    "destructive": "critical",
+    "destructive-foreground": "on-state",
+    "border": "line-1",
+    "input": "line-3",
+    "chart-1": "viz-1",
+    "chart-2": "viz-2",
+    "chart-3": "viz-3",
+    "chart-4": "viz-4",
+    "chart-5": "viz-5"
+  }
 }

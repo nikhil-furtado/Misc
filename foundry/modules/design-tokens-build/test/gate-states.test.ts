@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCss, MAX_RULE_SELECTORS } from "../src/css-parse";
 import { scopeTokens } from "../src/cascade";
-import { MAX_VARIANTS, fmtRatio } from "../src/gate";
+import { MAX_TOKEN_PROBLEMS, MAX_VARIANTS, fmtRatio } from "../src/gate";
 import { buildTokens, gateCss, tokenManifest, type ContrastGateOptions } from "../src/index";
 import { plainTheme } from "./helpers/fixture";
 
@@ -91,6 +91,13 @@ describe("[INV-design-tokens-build-19] islands of either mode inherit the comput
     knob(css(":root.theme-light"), "dark (.dark in :root.theme-light): ink-3 on canvas is 1.4");
     knob(css(':root[data-mode="light"]'), 'dark (.dark in :root[data-mode="light"]): ink-3 on canvas is 1.4');
   });
+  it("an island inside an island of the other mode takes a knob from that island", () => {
+    knob('.theme-light { --ink-3: hsl(0 0% var(--l, 35%)); } .dark, [data-mode="dark"] { --l: 90%; } :root.dark, :root[data-mode="dark"] { --l: 35%; }', "light (.theme-light in .dark in :root): ink-3 on canvas is 1.");
+    knob('.dark { --ink-3: hsl(0 0% var(--l, 70%)); } .theme-light, [data-mode="light"] { --l: 20%; } :root:not(.dark) { --l: 70%; }', "dark (.dark in .theme-light in :root): ink-3 on canvas is 1.4");
+    expect(gate('.dark, [data-mode="dark"] { --l: 90%; } .theme-light { --ink-3: hsl(0 0% var(--l, 35%)); } .theme-light { --l: 35%; }').problems).toEqual([]);
+    // the inner island sets the knob only under a condition, so outside it the knob still comes from the outer island
+    knob('.dark, [data-mode="dark"] { --l: 90%; } .theme-light { --ink-3: hsl(0 0% var(--l, 35%)); } @media print { .theme-light { --l: 35%; } }', "light (.theme-light in .dark in :root): ink-3 on canvas is 1.");
+  });
   it("an island inherits the value computed on html, not the raw var() resolved against its own properties", () => {
     knob(":root { --l: var(--base); --base: 20%; } .dark { --base: 70%; --ink-3: hsl(0 0% var(--l)); }", "dark (.dark in :root): ink-3 on canvas is 1.4");
     expect(gate(":root:not(.dark) { --l: var(--base); --base: 70%; } .dark { --base: 20%; --ink-3: hsl(0 0% var(--l, 70%)); }").problems).toEqual([]);
@@ -114,6 +121,20 @@ describe("[INV-design-tokens-build-19] colours inside skipped at-rules and ignor
   it("a @theme colour that shadows a mapped token fails; the bridge's own var() mapping does not", () => {
     failsOn(`@theme inline { --color-ink-3: ${BAD}; }`, "overrides.css:1: @theme sets --color-ink-3, which replaces the gated token --ink-3");
     expect(gate("@theme inline reference { --color-ink-3: var(--ink-3); --font-x: serif; }").problems).toEqual([]);
+  });
+  it("a @theme value in any Tailwind colour namespace that shadows a gated token fails, even with @theme ignored", () => {
+    const ig = { ignore: [{ selector: "@theme", reason: "brand colours" }] };
+    failsOn(`@theme {\n  --text-color-ink-3: ${BAD};\n}`, "overrides.css:2: @theme sets --text-color-ink-3, which replaces the gated token --ink-3", ig);
+    for (const ns of ["background-color", "border-color", "divide-color", "ring-color", "ring-offset-color", "outline-color", "accent-color", "caret-color", "placeholder-color", "fill", "stroke", "text-decoration-color", "box-shadow-color", "drop-shadow-color", "text-shadow-color"])
+      failsOn(`@theme inline { --${ns}-canvas: #000; }`, `@theme sets --${ns}-canvas, which replaces the gated token --canvas`, ig);
+    expect(gate("@theme { --text-color-ink-3: var(--ink-3); --text-color-brand: #123456; --fill-x: red; }", ig).problems).toEqual([]);
+  });
+  it("@plugin and @config load code the gate cannot follow: reported with file:line, ignorable with a reason", () => {
+    failsOn('@plugin "./p.js";', 'overrides.css:1: @plugin "./p.js" loads code the gate cannot follow');
+    failsOn('@config "./tw.config.js";', 'overrides.css:1: @config "./tw.config.js" loads code');
+    failsOn('@plugin "x" {\n  opt: 1;\n}', 'overrides.css:1: @plugin "x" loads code');
+    expect(gate('@plugin "./p.js";', { ignore: [{ selector: "@plugin", reason: "typography only, sets no colour" }] }).problems).toEqual([]);
+    expect(gate('@plugin "./p.js";', { ignore: [{ selector: "@import", reason: "x" }] }).ok).toBe(false);
   });
   it("an ignore entry names one selector; the other selectors of the rule are still reported", () => {
     failsOn(`.print-only, .card { --ink-3: ${BAD}; }`, "overrides.css:1: .card sets --ink-3", { ignore: [{ selector: ".print-only", reason: "print sheet" }] });
@@ -190,5 +211,23 @@ describe("[INV-design-tokens-build-20] nested selectors and var() fan-out stay b
     const rule = (n: number) => `${Array.from({ length: n }, (_, i) => `.s${i}`).join(", ")} { --a: #fff; }`;
     expect(parseCss([{ name: "a.css", text: rule(MAX_RULE_SELECTORS) }]).rules[0]?.selectors).toHaveLength(MAX_RULE_SELECTORS);
     expect(() => parseCss([{ name: "a.css", text: rule(MAX_RULE_SELECTORS + 1) }])).toThrow(RangeError);
+  });
+});
+
+describe("[INV-design-tokens-build-1] unnamed colour tokens: --alpha() is a colour, and the problem list stays bounded", () => {
+  const every = ':root, .theme-light, [data-mode="light"], .dark, [data-mode="dark"]';
+  it("a token written with Tailwind's --alpha() over a colour token is reported, a knob that reads a number is not", () => {
+    failsOn(`${every} { --soft: --alpha(var(--ink-1) / 20%); }`, "colour token --soft (overrides.css:1) cannot be measured");
+    expect(gate(`${every} { --pad-l: var(--pad); --pad: 20%; }`).problems).toEqual([]);
+  });
+  it("one undeclared token under many conditions is one problem naming its states; past the cap the rest are counted", () => {
+    const conds = ["(min-width: 1px)", "(min-width: 2px)", "(min-width: 3px)", "(hover: hover)", "print"].map((c) => `@media ${c} { ${every} { --glow: #ff0000; } }`).join("\n");
+    const one = gate(`${every} { --glow: #ff0000; }\n${conds}`).problems.filter((p) => p.includes("--glow"));
+    expect(one).toHaveLength(6); // once per declaration (file:line), not once per state and variant
+    expect(one[0]).toMatch(/^light: colour token --glow is in no pair and has no exemption \(overrides\.css:1\);.* \(also in dark\)$/);
+    expect(one.find((p) => p.includes("(overrides.css:6)"))).toMatch(/^light @media print: .* \(also in .* and \d{3,} more states\)$/);
+    const many = gate(`${every} { ${Array.from({ length: MAX_TOKEN_PROBLEMS + 50 }, (_, i) => `--u${i}: #ff0000;`).join(" ")} }`).problems;
+    expect(many.filter((p) => p.includes(" is in no pair "))).toHaveLength(MAX_TOKEN_PROBLEMS);
+    expect(many).toContain(`50 more colour token problems are not listed (the first ${MAX_TOKEN_PROBLEMS} are)`);
   });
 });

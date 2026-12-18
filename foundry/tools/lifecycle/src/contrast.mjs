@@ -1,8 +1,7 @@
-// The contrast gate over an app's final cascade: the theme copy's role colours per declared mode, overlaid with the
-// custom properties of src/styles/foundry/overrides.css, checked against WCAG 2 pair minimums. An override that breaks
-// a pair fails the gate, so `upgrade` (and `doctor`) catch it. An unreadable colour in a checked pair fails closed.
+// The contrast gate over an app's final cascade (the theme copy's role colours per mode, overlaid with overrides.css)
+// against WCAG 2 pair minimums, for `upgrade` and `doctor`. An unreadable colour in a checked pair fails closed.
 import { hashOf, readRel, textOf } from "./lib.mjs";
-import { MAX_DEPTH, contents, sheet } from "./css-read.mjs";
+import { MAX_DEPTH, contents, lowerAscii, sheet } from "./css-read.mjs";
 export const OVERRIDES_FILE = "src/styles/foundry/overrides.css";
 /** True unless overrides.css is the template's untouched copy (tracked in the lock with the same hash). */
 export function overridesEdited(appDir, lock) {
@@ -39,8 +38,7 @@ function hslToRgb(h, s, l) {
 }
 const NUM = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/;
 const isN = (p) => NUM.test(p), isP = (p) => p.endsWith("%") && isN(p.slice(0, -1)), isNP = (p) => isN(p) || isP(p), isH = (p) => isN(p.replace(/deg$/, ""));
-// CSS Color 4: the legacy comma form only in rgb(a)/hsl(a), with a comma between every component (rgb all numbers or all
-// percentages, hsl percentages); otherwise spaces only, and an alpha only after a '/'.
+// CSS Color 4: commas only in rgb(a)/hsl(a), between every component (rgb all numbers or all %, hsl %); else spaces, '/' alpha.
 function components(fn, body) {
   const legacy = body.includes(","), p = legacy ? body.split(",").map((x) => x.trim()) : body.replace(/\//g, " / ").trim().split(/\s+/);
   if (legacy ? fn === "oklch" || p.length < 3 || p.length > 4 || p.some((x) => !/^[^\s/]+$/.test(x)) : p.length !== 3 && !(p.length === 5 && p[3] === "/")) return null;
@@ -50,7 +48,7 @@ function components(fn, body) {
 }
 /** A CSS colour as { rgb: [r, g, b] in 0..1 (sRGB), alpha }, or null. Hex, rgb(a), hsl(a) and oklch are read. */
 export function parseColor(input) {
-  const text = String(input).trim().toLowerCase();
+  const text = lowerAscii(String(input).trim());
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text);
   const v = hex && (hex[1].length <= 4 ? [...hex[1]].map((c) => c + c).join("") : hex[1]).match(/../g).map((p) => parseInt(p, 16) / 255);
   if (v) return { rgb: v.slice(0, 3), alpha: v[3] ?? 1 };
@@ -74,7 +72,6 @@ export function contrast(fg, bg) {
   return (x + 0.05) / (y + 0.05);
 }
 const MODES = ["light", "dark"];
-const lowerAscii = (v) => v.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const isD = (x, v) => x?.t === "delim" && x.v === v;
 /** An attribute selector's parts (name and value unescaped, flag i or s), or null when it is malformed. */
 function attribute(kids) {
@@ -82,11 +79,11 @@ function attribute(kids) {
   const ns = (isD(a[0], "*") || a[0]?.t === "word") && isD(a[1], "|") && a[2]?.t === "word" ? 2 : isD(a[0], "|") && a[1]?.t === "word" ? 1 : 0;
   const op = isD(a[ns + 1], "=") ? "=" : a[ns + 1]?.t === "delim" && "~|^$*".includes(a[ns + 1].v) && isD(a[ns + 2], "=") ? `${a[ns + 1].v}=` : null;
   const at = ns + 1 + (op?.length ?? 0);
-  const flag = op && a[at + 1]?.t === "word" && /^[is]$/i.test(a[at + 1].v) ? a[at + 1].v.toLowerCase() : null;
+  const flag = op && a[at + 1]?.t === "word" && /^[is]$/i.test(a[at + 1].v) ? lowerAscii(a[at + 1].v) : null;
   if (a[ns]?.t !== "word" || (op === null ? ns + 1 : at + (flag ? 2 : 1)) !== a.length || (op && a[at]?.t !== "word" && a[at]?.t !== "str")) return null;
   return { k: "attr", name: lowerAscii(a[ns].v), ns: ns === 0 ? null : ns === 1 ? "" : a[0].v, op, value: op && a[at].v, flag };
 }
-/** One complex selector as compounds of simple selectors, or null (a relative or malformed one) when not trusted. */
+/** Compounds of simple selectors (.comb: the combinator before), or null: relative, malformed, or a type/* after a non-&. */
 function complex(toks) {
   const comps = [[]]; let gap = false;
   for (let i = 0; i < toks.length; i++) {
@@ -95,7 +92,7 @@ function complex(toks) {
     if (t.t === "ws") { gap = true; continue; }
     const comb = t.t === "delim" && ">+~".includes(t.v);
     if (comb && last.length === 0) return null;
-    if ((comb || gap) && last.length > 0) comps.push([]);
+    if ((comb || gap) && last.length > 0) comps.push(Object.assign([], { comb: comb ? t.v : " " }));
     gap = false; if (comb) continue;
     const el = t.t === ":" && toks[i + 1]?.t === ":";
     let simple = null;
@@ -109,16 +106,16 @@ function complex(toks) {
       const args = toks[i + 1]?.t === "block" && toks[i + 1].open === "(" ? toks[i + 1].kids : null;
       simple = { k: el ? "element" : "pseudo", v: lowerAscii(toks[i].v), args }; if (args) i += 1;
     }
-    if (!simple) return null; else comps[comps.length - 1].push(simple);
+    const cur = comps[comps.length - 1];
+    if (!simple || ((simple.k === "type" || simple.k === "univ") && cur.some((s) => s.k !== "amp"))) return null; else cur.push(simple);
   }
   return comps[comps.length - 1].length === 0 ? null : comps;
 }
 const eqv = (attr, want) => (attr.flag === "i" ? lowerAscii(attr.value) === lowerAscii(want) : attr.value === want);
 const CLAIM = { dark: "dark", "theme-light": "light" }; // the token contract's class forms of the two modes
 const isRoot = (s) => (s.k === "pseudo" && s.v === "root" && !s.args) || (s.k === "type" && s.v === "html");
-// What a compound says on its own: the modes it may match (plain `=` tests on data-mode, the .dark/.theme-light classes;
-// a data-theme test for another theme matches nothing), whether it is only root tests (:root, html, data-mode,
-// data-theme, &), and its specificity. Functional pseudo-classes never exclude anything: they only narrow.
+// A compound's modes (plain `=` data-mode tests, .dark/.theme-light; another theme's data-theme matches nothing), whether
+// it is only root tests (:root, html, data-mode, data-theme, &), and its specificity. :not()/:is()/... exclude nothing.
 function facts(comp, themeId) {
   const attrs = (name) => comp.filter((s) => s.k === "attr" && s.name === name && s.op === "=" && (s.ns === null || s.ns === "*"));
   const modes = attrs("data-mode");
@@ -127,8 +124,18 @@ function facts(comp, themeId) {
   const plain = (s) => isRoot(s) || s.k === "amp" || (s.k === "attr" && s.op === "=" && s.ns === null && (s.name === "data-mode" || (s.name === "data-theme" && themeId !== null)));
   return { allowed: (m) => themeOk && ((modes.length === 0 && claims.size === 0) || (modes.length > 0 && modes.every((a) => eqv(a, m))) || claims.has(m)),
     plain: comp.every(plain), rootOnly: comp.some(isRoot), amp: comp.some((s) => s.k === "amp"),
-    spec: comp.filter((s) => s.k === "attr" || s.k === "pseudo").length * 1000 + comp.filter((s) => s.k === "type").length,
-  };
+    spec: specOf(comp) };
+}
+const specOf = (cs) => cs.filter((s) => s.k === "attr" || s.k === "pseudo").length * 1000 + cs.filter((s) => s.k === "type").length;
+// Selectors a browser surely knows: one it may not know drops the whole rule, so then nothing in the rule is sure.
+const known = (it) => it?.every((c) => c.every((s) => ["univ", "amp", "class"].includes(s.k) || (s.k === "type" && !s.v.startsWith("--"))
+  || (s.k === "attr" && [null, "", "*"].includes(s.ns)) || (s.k === "pseudo" && s.v === "root" && !s.args)));
+// The specificity with which a top-level selector surely matches a forced-mode island <x data-mode="m">, else null.
+function islandSpec(comps, m, themeId) {
+  if (!comps || comps.length > 2 || (comps.length === 2 && comps[1].comb !== " ")) return null;
+  const subj = comps[comps.length - 1], anc = comps.length === 2 ? comps[0] : [];
+  const attr = (s, name, want) => s.k === "attr" && s.ns === null && s.name === name && want !== null && (s.op === null || (s.op === "=" && eqv(s, want)));
+  return subj.every((s) => s.k === "univ" || attr(s, "data-mode", m)) && anc.every((s) => isRoot(s) || s.k === "univ" || attr(s, "data-theme", themeId)) ? specOf(subj) + specOf(anc) : null;
 }
 /** One selector in mode m: "no", "maybe", or { spec, rootOnly } when it surely matches the page root. */
 function itemState(comps, m, parent, themeId) {
@@ -138,29 +145,26 @@ function itemState(comps, m, parent, themeId) {
   if (parent.per[m] === null) return "no";
   return comps.length === 1 && f.plain && parent.plain && parent.per[m].spec !== null ? { spec: f.spec + parent.spec, rootOnly: f.rootOnly } : "maybe";
 }
-// A style rule's reach: per mode null (never) or { spec, cand } (spec: it surely sets the root, with that specificity;
-// cand: it may set another element); reach() makes nothing sure under an @-rule. A nested selector's & keeps its
-// parent's scope only at the top of its subject compound; & inside :not()/:is()/... or in an ancestor compound, and
-// a mode test on an ancestor (a subtree can force another mode), exclude nothing.
+// A rule's reach per mode: null (never) or { spec (it surely sets the root), cand (it may set another element), isl (it
+// surely sets an island) }; nothing is sure under an @-rule. Only a subject compound's own tests and top & exclude.
 function selectorInfo(prelude, parent, themeId) {
   const lists = [[]];
   for (const x of prelude) if (x.t === ",") lists.push([]); else lists[lists.length - 1].push(x);
   const items = lists.map(complex);
   const fs = items.map((it) => (it?.length === 1 ? facts(it[0], themeId) : null));
-  const plain = fs.every((f) => f?.plain && (!f.amp || parent?.plain === true));
-  const per = {};
-  for (const m of MODES) { // one selector a browser may not know drops the whole rule, so then nothing in it is sure
-    const states = items.map((it) => itemState(it, m, parent, themeId)).map((st) => (plain || typeof st !== "object" ? st : "maybe"));
-    const sure = states.filter((st) => typeof st === "object");
-    per[m] = states.every((st) => st === "no") ? null : { spec: sure.length > 0 ? Math.max(...sure.map((s) => s.spec)) : null, cand: states.some((st) => st === "maybe" || (typeof st === "object" && !st.rootOnly)) };
+  const plain = fs.every((f) => f?.plain && (!f.amp || parent?.plain === true)), trusted = items.every(known), per = {};
+  const max = (xs) => xs.reduce((a, x) => (x !== null && (a === null || x > a) ? x : a), null); // no spread: lists may be huge
+  for (const m of MODES) {
+    const states = items.map((it) => itemState(it, m, parent, themeId)).map((st) => (trusted || typeof st !== "object" ? st : "maybe"));
+    per[m] = states.every((st) => st === "no") ? null : { spec: max(states.map((st) => (typeof st === "object" ? st.spec : null))),
+      cand: states.some((st) => st === "maybe" || (typeof st === "object" && !st.rootOnly)), isl: trusted && !parent ? max(items.map((it) => islandSpec(it, m, themeId))) : null };
   }
-  return { per, plain, spec: plain ? Math.max(...fs.map((f) => f.spec + (f.amp ? parent.spec : 0))) : 0 };
+  return { per, plain, spec: plain ? max(fs.map((f) => f.spec + (f.amp ? parent.spec : 0))) : 0 };
 }
 const maybe = (per) => Object.fromEntries(MODES.map((m) => [m, per[m] && { spec: null, cand: true }]));
 const MAYBE = Object.freeze(maybe({ light: true, dark: true }));
 const reach = (ctx) => (!ctx.sel ? MAYBE : !ctx.at ? ctx.sel.per : maybe(ctx.sel.per));
-// A custom property sets the role of its exact name. tailwind-theme.css is `@theme inline`: utilities read var(--<role>),
-// so --color-<role> never repairs <role>; code that reads it directly may still show it, so its value only may apply.
+// tailwind-theme.css is `@theme inline` (utilities read var(--<role>)): --color-<role> never repairs <role>, only may show.
 function addDecl(out, name, value, important, per) {
   out.decls.push({ name, role: name.slice(2), value, important, order: out.decls.length, per });
   if (name.startsWith("--color-")) out.decls.push({ name, role: name.slice(8), value, important, order: out.decls.length, per: maybe(per) });
@@ -177,12 +181,10 @@ function walk(items, ctx, out, themeId) {
     else walk(contents(it.body, true), { sel: selectorInfo(it.prelude, ctx.sel, themeId), at: ctx.at }, out, themeId);
   }
 }
-// tokens.css sets a theme's values in `[data-theme="<id>"][data-mode="<m>"]` on <html>, specificity (0,2,0), before
-// overrides.css: an override beats that value only when it surely sets the root with !important or at least (0,2,0).
+// The values a role can take in a mode: every declaration that may apply (a root-only one unless it surely loses there,
+// to !important or a later one of equal name and specificity), plus the theme's, which tokens.css sets earlier at (0,2,0)
+// on <html> and on every forced-mode island ([data-theme="<id>"] [data-mode="<m>"]) unless a rule surely beats it on both.
 const THEME_SPEC = 2000;
-// The values each role can take in a mode: every declaration that may apply, plus the theme's unless a rule surely beats
-// it on the root. A root-only one is dropped only when it surely loses there: to !important, or to a later one of the
-// same name and specificity (a nested & is never root-only, so older browsers' hoisting changes nothing).
 function roleValues(theme, decls, mode) {
   const sets = new Map();
   const add = (role, v) => { if (!sets.has(role)) sets.set(role, new Set()); sets.get(role).add(v); };
@@ -192,7 +194,8 @@ function roleValues(theme, decls, mode) {
     const p = d.per[mode], lost = p.spec != null && !p.cand && ((!d.important && last.has(`${d.name}!true`)) || last.get(`${d.name} ${d.important} ${p.spec}`) > d.order);
     if (!lost) add(d.role, d.value);
   }
-  const beat = new Set(sure.filter((d) => d.important || d.per[mode].spec >= THEME_SPEC).map((d) => d.role));
+  const beats = (at) => new Set(decls.filter((d) => d.per[mode]?.[at] != null && (d.important || d.per[mode][at] >= THEME_SPEC)).map((d) => d.role));
+  const [root, isle] = [beats("spec"), beats("isl")], beat = new Set([...root].filter((r) => isle.has(r)));
   for (const [role, v] of Object.entries(theme?.color ?? {})) if (v && typeof v[mode] === "string" && !beat.has(role)) add(role, v[mode]);
   sets.defined = new Set([...sure.map((d) => d.role), ...Object.keys(theme?.color ?? {}).filter((r) => typeof theme.color[r]?.[mode] === "string")]);
   return sets;
@@ -211,9 +214,8 @@ function resolveRole(sets, role, out = new Set()) {
   for (const v of sets.get(role)) visit(v, 0);
   return calls > 20_000 || out.size > LIMIT ? null : [...out];
 }
-// Gate one theme over the cascade: { ok, rows: [{ mode, fg, bg, ratio, min, pass }], problems }, one row per pair and
-// mode with the worst ratio over every combination of values the two roles can take. Pairs with an absent role are
-// skipped; an unreadable colour, too many values or an @import fail closed.
+// Gate one theme: { ok, rows: [{ mode, fg, bg, ratio, min, pass }], problems }, the worst ratio over every combination of
+// values per pair and mode. A pair with an absent role is skipped; unreadable, too many values or @import fail closed.
 export function gateCascade(theme, overridesCss, themeId = theme?.id ?? null) {
   const out = { decls: [], problems: new Set() };
   const items = sheet(overridesCss);

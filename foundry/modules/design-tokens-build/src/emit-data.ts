@@ -2,7 +2,7 @@
 // variables: email, PDF, OG images and the PWA manifest. They take the same tokens as the app, so a print or mail
 // layer cannot drift into another visual language. The token manifest is what the contrast gate reads: the required
 // roles, every pair, and the tokens deliberately left ungated with a reason.
-import { PAIRS, TOKEN_ROLES, type Mode } from "../../design-tokens-contract/src/index";
+import { ALIASES, PAIRS, TOKEN_ROLES, type Mode } from "../../design-tokens-contract/src/index";
 import { opaqueHex } from "./color";
 import { checkResolved, modesOf, tokenNames, valueOf, type ResolvedTheme, type ThemeFonts } from "./model";
 
@@ -62,10 +62,8 @@ export function emitTokensJson(theme: ResolvedTheme): string {
 
 /** One gate pair: `[fg, bg, min, purpose]`. */
 export type PairEntry = readonly [string, string, number, string];
-
 /** A token the gate does not measure, and why. */
 export type Exemption = { readonly token: string; readonly reason: string };
-
 /** The pair manifest the contrast gate reads. */
 export interface TokenManifest {
   readonly theme: string;
@@ -75,10 +73,11 @@ export interface TokenManifest {
   readonly tokens: readonly string[];
   readonly pairs: readonly PairEntry[];
   readonly exempt: readonly Exemption[];
+  /** shadcn names to their role: a triplet (shadcn-hsl.css) passes where it shows the role's colour. */
+  readonly hslAliases: Readonly<Record<string, string>>;
 }
 
 const CONTRACT_EXEMPT = "not a text or control colour in contract v1 (decorative, structural, fill or chart context)";
-
 /** The manifest of a theme: every contract pair, every extension pair, and the contract roles no pair names, exempt with a reason. An extension with no pair is NOT exempt: the gate fails on it until a pair or an exemption is added. */
 export function tokenManifest(theme: ResolvedTheme, extra: { pairs?: readonly PairEntry[]; exempt?: readonly Exemption[] } = {}): TokenManifest {
   const t = checkResolved(theme);
@@ -92,7 +91,7 @@ export function tokenManifest(theme: ResolvedTheme, extra: { pairs?: readonly Pa
     ...TOKEN_ROLES.filter((r) => !named.has(r)).map((r) => ({ token: r, reason: CONTRACT_EXEMPT })),
     ...(extra.exempt ?? []),
   ];
-  return { theme: t.id, contract: 1, modes: modesOf(t), required: [...TOKEN_ROLES], tokens: tokenNames(t), pairs, exempt };
+  return { theme: t.id, contract: 1, modes: modesOf(t), required: [...TOKEN_ROLES], tokens: tokenNames(t), pairs, exempt, hslAliases: { ...ALIASES } };
 }
 
 /** `tokens.manifest.json`. */

@@ -112,6 +112,18 @@ describe("emitTailwind4", () => {
     const r = gateCss([{ name: "tokens.css", text: emitCss(t) }, { name: "tailwind-theme.css", text }, { name: "overrides.css", text: override }], tokenManifest(t));
     expect(r.problems).toEqual(["overrides.css:2: @theme sets --color-ink-3, which replaces the gated token --ink-3 where it applies, unmeasured; set the token in a scope's rule instead"]);
   });
+  it.skipIf(!twDir || !existsSync(lib))("[INV-design-tokens-build-19] a utility's own namespace (--text-color-*, --background-color-*) shadows the bridge in real Tailwind v4, and the gate fails it with @theme ignored", async () => {
+    const override = "@theme {\n  --text-color-ink-3: #c8c8c8;\n  --background-color-canvas: #000;\n}";
+    const out = (await compile(override)).build(["text-ink-3", "bg-canvas"]);
+    expect(out).toMatch(/\.text-ink-3\s*\{\s*color: var\(--text-color-ink-3\);/);
+    expect(out).toMatch(/\.bg-canvas\s*\{\s*background-color: var\(--background-color-canvas\);/);
+    expect((await compile(override.replace("@theme", "@theme inline"))).build(["text-ink-3"])).toMatch(/\.text-ink-3\s*\{\s*color: #c8c8c8;/);
+    const r = gateCss([{ name: "tokens.css", text: emitCss(t) }, { name: "tailwind-theme.css", text }, { name: "overrides.css", text: override }], tokenManifest(t), { ignore: [{ selector: "@theme", reason: "brand colours" }] });
+    expect(r.problems).toEqual([
+      "overrides.css:2: @theme sets --text-color-ink-3, which replaces the gated token --ink-3 where it applies, unmeasured; set the token in a scope's rule instead",
+      "overrides.css:3: @theme sets --background-color-canvas, which replaces the gated token --canvas where it applies, unmeasured; set the token in a scope's rule instead",
+    ]);
+  });
 });
 
 describe("emitShadcnHsl", () => {
@@ -131,6 +143,18 @@ describe("emitShadcnHsl", () => {
       }
     }
     expect(text.split("\n").slice(1).join("\n")).not.toContain("var(");
+  });
+});
+
+describe("[INV-design-tokens-build-1] the emitted shadcn-hsl.css passes the gate against the emitted manifest", () => {
+  it("each triplet passes where it shows its role's colour, and fails once it shows another", () => {
+    for (const th of [plainTheme(), fixtureTheme()]) {
+      const files = (hsl: string) => [{ name: "tokens.css", text: emitCss(th, { aliases: false }) }, { name: "shadcn-hsl.css", text: hsl }, { name: "tailwind-theme.css", text: emitTailwind4(th) }];
+      expect(gateCss(files(emitShadcnHsl(th)), tokenManifest(th)).problems).toEqual([]);
+      const bad = gateCss(files(emitShadcnHsl(th).replace(/--muted-foreground: [^;]+;/, "--muted-foreground: 0 0% 80%;")), tokenManifest(th)).problems;
+      expect(bad).toHaveLength(1);
+      expect(bad[0]).toMatch(/^light: --muted-foreground \(shadcn-hsl\.css:\d+\) stands for --ink-3 \(shadcn\), but shows another colour here/);
+    }
   });
 });
 

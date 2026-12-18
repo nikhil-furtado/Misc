@@ -5,13 +5,12 @@
 // under that condition; `@scope (X)` puts `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do:
 // comments, strings, parentheses and escapes never split a rule, top-level CDO/CDC are dropped, open blocks close at
 // the end of input, and `;` or braces inside a () or [] block (or a custom property's {} block) never end a
-// declaration. `@property` and `@import` are kept for the gate; other at-rule blocks (@keyframes, @font-face, @theme)
+// declaration. `@property`, `@import`, `@plugin` and `@config` are kept for the gate; other at-rule blocks (@keyframes, @font-face, @theme)
 // are skipped, and every custom property declared inside one is kept in `skipped` for the gate to report. Bounded:
 // input size, nesting depth, selectors per rule and flattened selector characters per file (RangeError past one).
 
 /** One declaration. */
 export type CssDecl = { readonly prop: string; readonly value: string; readonly important: boolean; readonly line: number };
-
 /** One style rule, flattened. */
 export interface CssRule {
   readonly selectors: readonly string[];
@@ -30,7 +29,7 @@ export interface ParsedCss {
   readonly rules: readonly CssRule[];
   /** Dotted layer names in first-mention order (a parent before its sublayers), across every file. */
   readonly layers: readonly string[];
-  /** Every `@import`, which the gate cannot follow. */
+  /** Every `@import`, `@plugin` and `@config` (Tailwind), which the gate cannot follow. */
   readonly imports: readonly { readonly file: string; readonly line: number; readonly text: string }[];
   /** `@property --name { ... }` registrations. */
   readonly properties: readonly { readonly name: string; readonly decls: readonly CssDecl[]; readonly file: string; readonly line: number }[];
@@ -40,7 +39,6 @@ export interface ParsedCss {
 
 /** One stylesheet to read, in cascade order. */
 export type CssSource = { readonly name: string; readonly text: string };
-
 /** Inputs above this size are refused (a token file is a few kilobytes). */
 export const MAX_CSS_BYTES = 4_000_000;
 /** Deepest nesting of blocks read. */
@@ -49,12 +47,9 @@ export const MAX_CSS_DEPTH = 64;
 export const MAX_RULE_SELECTORS = 1_000;
 /** Most characters the flattened selectors of one rule may hold. */
 const MAX_RULE_SELECTOR_CHARS = 200_000;
-
 type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null; prop?: string };
 type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip"; at: string };
-
 const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
-
 /** Split on commas that are not inside parentheses, brackets or strings. */
 export function splitTopLevel(s: string, sep = ","): string[] {
   const out: string[] = [];
@@ -83,7 +78,6 @@ export function splitTopLevel(s: string, sep = ","): string[] {
 }
 
 const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
-
 function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[] {
   if (!parent) return child;
   if (parent.scopeRoot !== null) {
@@ -159,7 +153,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           if (i > 0) top.decls.push({ prop: s.slice(0, i).trim(), ...importance(s.slice(i + 1).trim()), line: bufLine });
         } else if (s.slice(0, 6).toLowerCase() === "@layer" && /\s/.test(s[6] ?? "")) {
           for (const n of splitTopLevel(s.slice(6))) addLayer([...layerPath, norm(n)].join("."));
-        } else if (s.slice(0, 7).toLowerCase() === "@import") imports.push({ file: src.name, line: bufLine, text: norm(s).slice(0, 120) });
+        } else if (/^@(?:import|plugin|config)(?![\w-])/i.test(s)) imports.push({ file: src.name, line: bufLine, text: norm(s).slice(0, 120) });
       }
       reset();
     };
@@ -208,7 +202,10 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           implicitStyle([`:where(${root})`], root);
           return;
         } else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null, prop: rest.slice(2) });
-        else return push({ kind: "skip", at: name });
+        else {
+          if (name === "plugin" || name === "config") imports.push({ file: src.name, line: startLine, text: prelude.slice(0, 120) });
+          return push({ kind: "skip", at: name });
+        }
         if (parent) implicitStyle(parent.selectors, parent.scopeRoot);
         return;
       }

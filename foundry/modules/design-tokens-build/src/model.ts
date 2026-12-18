@@ -7,16 +7,12 @@ import { parseColor } from "../../design-color-science/src/index";
 
 /** A colour per declared mode. */
 export type ModeValues = Readonly<Partial<Record<Mode, string>>>;
-
 /** Flags of a declared mode, as in the theme file. */
 export type ModeFlags = { readonly default?: boolean; readonly forced?: boolean };
-
 /** A contrast requirement on an extension token (`fg` is the extension; `bg` a role or another extension). */
 export type ExtensionPair = { readonly fg: string; readonly bg: string; readonly min: number; readonly purpose: string };
-
 /** Font families by role (from the theme's language.fonts); PDF targets still need the font files themselves. */
 export type ThemeFonts = { readonly ui?: string; readonly display?: string; readonly mono?: string };
-
 /** What every emitter reads. Built by `resolveSource` (theme file) or `readDtcg` (DTCG JSON). */
 export interface ResolvedTheme {
   readonly id: string;
@@ -42,14 +38,12 @@ export class TokenBuildError extends Error {
 
 /** Short, safe rendering of an unknown value for an error message. */
 export const short = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v.slice(0, 24)) : typeof v);
-
 /**
  * Custom properties the contract's stylesheet declares that its data names nowhere else (the radius base and the
  * glass knobs), plus `color-scheme`, which an extension name must never shadow. A test reads the contract's
  * tokens.css and fails when a variable it declares is not reserved.
  */
 const STYLESHEET_ONLY = ["radius", "glass-blur", "glass-opacity", "color-scheme"];
-
 /**
  * Names no extension may take, built from the contract's own data so a contract change cannot drift past it: every
  * role, every alias key (`secondary`, `primary`, `chart-1` ...), every mode-scope variable (shadow tints, grain,
@@ -65,9 +59,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = (() => {
 
 /** A theme id: the contract's lower-case slug, at most 64 characters (it is written into CSS, Dart and JS comments). */
 export const THEME_ID = /^[a-z][a-z0-9-]{0,63}$/;
-
 const SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-
 /** Throws unless `name` can be an extension token: a lower-case slug of at most 40 characters that is not reserved. */
 export function assertExtensionName(name: string, path = name): void {
   if (typeof name !== "string" || name.length > 40 || !SLUG.test(name)) throw new TokenBuildError("bad-name", path, `extension name ${short(name)} must be a lower-case slug of at most 40 characters`);
@@ -84,7 +76,6 @@ export function assertColorValue(value: unknown, path: string): string {
 
 /** The contract's anchored colour literal (the same expression as the theme schema's colorValue; a test compares). */
 export const COLOR_VALUE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch)\([-+0-9.%a-z ,/]{3,80}\))$/;
-
 /** Declared modes, default first. */
 export function modesOf(theme: Pick<ResolvedTheme, "modes">): Mode[] {
   const ms = MODES.filter((m) => theme.modes[m] !== undefined);
@@ -93,7 +84,6 @@ export function modesOf(theme: Pick<ResolvedTheme, "modes">): Mode[] {
 
 /** The default mode. */
 export const defaultMode = (theme: Pick<ResolvedTheme, "modes">): Mode => modesOf(theme)[0] ?? "light";
-
 /** Every colour token of the theme (roles then extensions), in emit order. */
 export function tokenNames(theme: ResolvedTheme): string[] {
   return [...TOKEN_ROLES, ...Object.keys(theme.extensions)];
@@ -106,7 +96,6 @@ export function valueOf(theme: ResolvedTheme, name: string, mode: Mode): string 
 }
 
 export type SourceExtras = { readonly extensions?: Readonly<Record<string, ModeValues>>; readonly extensionPairs?: readonly ExtensionPair[] };
-
 /** A theme file (token contract v1) as a ResolvedTheme. The contract's `themeProblems` runs first; extensions are checked for names, modes, values and pairs. Throws ThemeContractError or TokenBuildError. */
 export function resolveSource(theme: ThemeFile, extras: SourceExtras = {}): ResolvedTheme {
   const problems = themeProblems(theme);

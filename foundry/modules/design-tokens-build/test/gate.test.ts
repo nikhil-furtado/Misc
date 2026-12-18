@@ -155,7 +155,7 @@ describe("[INV-design-tokens-build-1] a colour token that no pair names fails th
     const text = base.replace("}", " --highlight: #e0a030; }");
     const r = gateCss(one(text), m);
     expect(r.ok).toBe(false);
-    expect(r.problems).toEqual(["light: colour token --highlight is in no pair and has no exemption; add a pair to the manifest (or an exemption with a reason)"]);
+    expect(r.problems).toEqual(["light: colour token --highlight is in no pair and has no exemption (tokens.css:1); add a pair to the manifest (or an exemption with a reason)"]);
     expect(gateCss(one(text), { ...m, exempt: [{ token: "highlight", reason: "decorative underline only" }] }).ok).toBe(true);
     expect(gateCss(one(text), { ...m, exempt: [{ token: "highlight", reason: " " }] }).ok).toBe(false);
   });
