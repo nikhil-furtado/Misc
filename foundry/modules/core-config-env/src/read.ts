@@ -3,7 +3,7 @@
 // ephemeral secret is made (and warned about) once per process.
 import { rememberSecret, type Logger } from "../../core-observability/src/index";
 import type { AppEnv, EnvSource, EnvSpec, FieldSpec, ParserLike } from "./fields";
-import { present, unusable, weakSecret, type EnvProblem } from "./checks";
+import { isCommittedDevValue, isPlaceholder, present, unusable, weakSecret, type EnvProblem } from "./checks";
 import { ephemeralSecret, unlearnable } from "./secrets";
 
 export interface ReadContext {
@@ -27,13 +27,24 @@ function keyBytes(v: string): string | null {
 /** A key on the denylist in any spelling (base64url, unpadded): bytes are compared, not text. */
 const listedKey = (v: string, list: readonly string[] = [], k = keyBytes(v)): boolean => k !== null && list.some((d) => keyBytes(d.trim()) === k);
 
+/** A URL's user, password and host, percent-decoded; null when it does not parse. Shared by redaction and judgement. */
+function credentials(v: string): { user: string; password: string; host: string } | null {
+  try { const u = URL.parse(v); return u && { user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), host: u.hostname }; } catch { return null; } // bad %-escape
+}
+const TEMPLATE_PART = /^(?:user(?:name)?|host(?:name)?)$/i;
+
+/** A kind's own weakness: a listed or one-byte key; a postgres URL's placeholder or committed password, or template. */
+function kindWeakness(v: string, f: FieldSpec, denylist?: readonly string[]): string | null {
+  if (f.kind === "base64Key") return listedKey(v, denylist) ? "holds a committed development value" : new Set(keyBytes(v)).size === 1 ? "decodes to one repeated byte, a placeholder" : null;
+  const c = f.kind === "postgresUrl" ? credentials(v) : null;
+  if (c === null) return null;
+  if (c.password !== "" && (isPlaceholder(c.password) || isCommittedDevValue(c.password, denylist))) return "has a placeholder or committed development value as its password";
+  return TEMPLATE_PART.test(c.user) && TEMPLATE_PART.test(c.host) ? "has a template's user and host (a placeholder)" : null;
+}
+
 function parseUrl(v: string, f: FieldSpec, ctx: ReadContext): Parsed {
-  let u: URL;
-  try {
-    u = new URL(v);
-  } catch {
-    return { ok: false, why: "is not a URL" };
-  }
+  const u = URL.parse(v);
+  if (u === null) return { ok: false, why: "is not a URL" };
   if (u.protocol !== "https:" && u.protocol !== "http:") return { ok: false, why: "is not an http(s) URL" };
   if (u.username !== "" || u.password !== "" || u.search !== "" || u.hash !== "") return { ok: false, why: "must not carry credentials, a query or a fragment" };
   if (u.protocol !== "https:" && (f.https === true || (f.https === "production" && ctx.strict))) return { ok: false, why: `must be https${f.https === true ? "" : ` in ${ctx.appEnv}`}` };
@@ -89,7 +100,8 @@ function whenUnset(name: string, f: FieldSpec, ctx: ReadContext, why: string): {
 
 /** Learn a secret before any parser sees it (a value that fails parsing is still a secret); a postgres URL's password too. */
 function learn(name: string, f: FieldSpec, v: string): boolean {
-  if (f.kind === "postgresUrl") try { rememberSecret(decodeURIComponent(new URL(v).password), { label: name }); } catch { /* the parser reports it */ }
+  const pw = f.kind === "postgresUrl" ? credentials(v)?.password : undefined; // one that fails to parse is reported by the parser
+  if (pw) rememberSecret(pw, { label: name });
   return rememberSecret(v, { label: name });
 }
 
@@ -106,8 +118,8 @@ function readField(name: string, f: FieldSpec, raw: unknown, ctx: ReadContext): 
   }
   let problem: EnvProblem | null = null;
   if (f.secret) {
-    const key = f.kind === "base64Key"; // a key's bytes were measured, and a listed key matches in any spelling
-    const weak = weakSecret(v, key ? 0 : f.minLength ?? 32, ctx.denylist) ?? (key && listedKey(v, ctx.denylist) ? "holds a committed development value" : null);
+    // A key's bytes were measured (a listed key matches in any spelling); a postgres URL's password is judged on its own.
+    const weak = weakSecret(v, f.kind === "base64Key" ? 0 : f.minLength ?? 32, ctx.denylist) ?? kindWeakness(v, f, ctx.denylist);
     if (weak !== null && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${weak}; refused in ${ctx.appEnv}` } };
     if (!learned && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${unlearnable()}; refused in ${ctx.appEnv}` } };
     if (!learned) return whenUnset(name, f, ctx, unlearnable());

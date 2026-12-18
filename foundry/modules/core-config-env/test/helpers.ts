@@ -36,12 +36,17 @@ export function newProcess(): void {
   delete (globalThis as Record<symbol, unknown>)[Symbol.for("foundry.core-config-env.ephemeral")];
 }
 
+/** A postgres URL built from its parts at run time (no URL with a password is written in a file). */
+export function pgUrl(user: string, password: string, host = "db.internal.test"): string {
+  return [`postgres://${user}`, encodeURIComponent(password)].join(":") + `@${host}:5432/app`;
+}
+
 /** A complete production environment for the specs used in these tests (values made at run time). */
 export function productionEnv(): Record<string, string> {
   return {
     APP_ENV: "production",
     APP_URL: "https://app.example.test",
-    DATABASE_URL: ["postgres://app", freshSecret(24)].join(":") + "@db.internal.test:5432/app",
+    DATABASE_URL: pgUrl("app", freshSecret(24)),
     SESSION_SECRET: freshSecret(48),
     WEBHOOK_SECRET: freshSecret(40),
   };

@@ -59,9 +59,7 @@ export function readEnv<const S extends EnvSpec>(spec: S, source: EnvSource | un
     envProblems,
     has: (integration) => status().some((s) => s.integration === integration && s.configured),
     status,
-    assert: () => {
-      if (envProblems.length > 0) throw new EnvError(envProblems);
-    },
+    assert: () => { if (envProblems.length > 0) throw new EnvError(envProblems); },
   };
 }
 
@@ -99,10 +97,11 @@ export function bootProblems(reading: { readonly envProblems: readonly string[];
   const own = readAppEnv(src).appEnv;
   const appEnv: AppEnv = !lax(reading.appEnv) ? (APP_ENVS.includes(reading.appEnv) ? reading.appEnv : "production") : lax(own) ? reading.appEnv : own;
   const out = [...reading.envProblems, ...(given ? [] : [NO_BOOT_SOURCE])];
+  const env: EnvSource = { ...src, APP_ENV: appEnv };
   for (const hook of hooks) {
-    const r: unknown = (() => { try { return hook({ ...src, APP_ENV: appEnv }, { appEnv, strict: !lax(appEnv) }); } catch { return null; } })();
+    const r: unknown = (() => { try { return hook({ ...env }, { appEnv, strict: !lax(appEnv) }); } catch { return null; } })();
     if (!Array.isArray(r)) out.push("a module's boot check failed or returned no list; refusing");
-    else for (const n of r as unknown[]) out.push(`${nameOrMarker(n)} is refused by an installed module's boot check`);
+    else for (const n of r as unknown[]) out.push(`${nameOrMarker(n, env)} is refused by an installed module's boot check`);
   }
   return out;
 }

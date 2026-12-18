@@ -71,5 +71,5 @@ export class EnvError extends Error {
 
 const ENV_NAME = /^[A-Z][A-Z0-9_]{0,127}$/;
 
-/** A string that is an environment variable's name; anything else (a value a hook returned by mistake) is not printed. */
-export const nameOrMarker = (s: unknown): string => (typeof s === "string" && ENV_NAME.test(s) ? s : "[not a variable name]");
+/** A name of a variable in `env`; anything else (a value a hook returned by mistake, upper-case or not) is not printed. */
+export const nameOrMarker = (s: unknown, env: object): string => (typeof s === "string" && ENV_NAME.test(s) && Object.hasOwn(env, s) ? s : "[not a variable name]");

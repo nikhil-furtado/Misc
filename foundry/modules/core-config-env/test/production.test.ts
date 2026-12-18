@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { assertNoLeak, clearSecrets } from "../../core-observability/src/index";
 import { appEnvOf, assertBoot, assertNotProduction, base64Key, bootProblems, composeEnv, defineEnv, EnvError, envSpec, isProduction, secret, str, type BootHook } from "../src/index";
 import { ephemeralNames } from "../src/secrets";
-import { freshSecret, newProcess, productionEnv, rawLogger } from "./helpers";
+import { freshSecret, newProcess, pgUrl, productionEnv, rawLogger } from "./helpers";
 
 const appSpec = {
   SESSION_SECRET: secret({ required: "production", ephemeralOk: true, doc: "Signs session cookies." }),
@@ -72,6 +72,42 @@ describe("production boot refusal", () => {
         }
       }
     }
+    // This module's own required secret: the password inside DATABASE_URL is judged too.
+    const url = pgUrl("app", placeholder);
+    const db = composeEnv(specs, { ...productionEnv(), DATABASE_URL: url });
+    expect(db.envProblems).toEqual(["DATABASE_URL has a placeholder or committed development value as its password; refused in production"]);
+    expect(db.env.DATABASE_URL).toBeUndefined();
+    assertNoLeak(db.problems, [url, placeholder]);
+  });
+
+  it("[INV-core-config-env-17] a postgres URL whose password is a placeholder or committed value, or a user and host template, refuses by name", () => {
+    const w = (...parts: string[]) => parts.join("");
+    const retired = "x" + freshSecret(30);
+    const weakPassword = "DATABASE_URL has a placeholder or committed development value as its password";
+    const cases: [string, string, string][] = [
+      ["readme template", pgUrl(w("US", "ER"), w("PASS", "WORD"), w("HO", "ST")), weakPassword],
+      ["user and password on localhost", pgUrl(w("us", "er"), w("pass", "word"), "localhost"), weakPassword],
+      ["placeholder password", pgUrl("app", ["CHANGE", "ME"].join("_")), weakPassword],
+      ["bracketed placeholder password", pgUrl("app", w("<", "pass", "word", ">")), weakPassword],
+      ["committed password", pgUrl("app", w("sec", "ret")), weakPassword],
+      ["committed password, other spelling", pgUrl("app", ["Dev", "Secret"].join("-")), weakPassword],
+      ["password on the app's denylist", pgUrl("app", retired), weakPassword],
+      ["template user and host", pgUrl(w("us", "er"), freshSecret(24), w("ho", "st")), "DATABASE_URL has a template's user and host (a placeholder)"],
+    ];
+    for (const [label, url, why] of cases) {
+      for (const appEnv of ["production", "staging"]) {
+        const r = composeEnv(specs, { ...productionEnv(), APP_ENV: appEnv, DATABASE_URL: url }, { denylist: [` ${retired.toUpperCase()} `] });
+        expect(r.envProblems, `${label} in ${appEnv}`).toEqual([`${why}; refused in ${appEnv}`]);
+        expect(r.env.DATABASE_URL, label).toBeUndefined();
+        assertNoLeak(r.problems, [url, retired]);
+      }
+      const dev = composeEnv(specs, { APP_ENV: "development", DATABASE_URL: url }, { denylist: [retired] });
+      expect([dev.env.DATABASE_URL, dev.problems.filter((p) => p.key === "DATABASE_URL")], label).toEqual([url, [{ key: "DATABASE_URL", severity: "warning", message: `${why}; allowed outside production only` }]]);
+    }
+    // A real password, or none (peer or certificate authentication), still boots.
+    for (const url of [pgUrl("app", freshSecret(24)), "postgres://app@db.internal.test:5432/app", pgUrl("user", freshSecret(24), "db.internal.test")]) {
+      expect(composeEnv(specs, { ...productionEnv(), DATABASE_URL: url }).envProblems).toEqual([]);
+    }
   });
 
   it("[INV-core-config-env-1] a base64 key on the app's denylist refuses boot, whatever its byte length", () => {
@@ -86,6 +122,23 @@ describe("production boot refusal", () => {
     expect(composeEnv([keySpec], { APP_ENV: "production", ROOT_KEY: key }).envProblems).toEqual([]);
     const dev = composeEnv([keySpec], { APP_ENV: "development", ROOT_KEY: key }, { denylist: [key] });
     expect([dev.env.ROOT_KEY, dev.problems.map((p) => p.severity)]).toEqual([key, ["warning"]]);
+  });
+
+  it("[INV-core-config-env-1] a base64 key whose bytes are all one value (all zeros included) is a placeholder and refuses boot", () => {
+    const keySpec = { ROOT_KEY: base64Key({ required: "production", bytes: 32, doc: "Root key." }) } as const;
+    for (const byte of [0, 0x41, 0xff]) {
+      const filler = btoa(String.fromCharCode(...new Uint8Array(32).fill(byte)));
+      for (const appEnv of ["production", "staging"]) {
+        const r = composeEnv([keySpec], { APP_ENV: appEnv, ROOT_KEY: filler });
+        expect(r.envProblems).toEqual([`ROOT_KEY decodes to one repeated byte, a placeholder; refused in ${appEnv}`]);
+        expect(r.env.ROOT_KEY).toBeUndefined();
+      }
+      const dev = composeEnv([keySpec], { APP_ENV: "development", ROOT_KEY: filler });
+      expect([dev.env.ROOT_KEY, dev.problems.map((p) => p.severity)]).toEqual([filler, ["warning"]]);
+    }
+    const two = new Uint8Array(32).fill(7);
+    two[31] = 8;
+    expect(composeEnv([keySpec], { APP_ENV: "production", ROOT_KEY: btoa(String.fromCharCode(...two)) }).envProblems).toEqual([]);
   });
 
   it("[INV-core-config-env-1] the denylist folds case and surrounding spaces, and a key is matched by its bytes in any spelling", () => {
@@ -207,6 +260,12 @@ describe("the aggregate boot check", () => {
     const lines = bootProblems(composeEnv(specs, productionEnv()), productionEnv(), [leaky]);
     expect(lines).toEqual(Array(3).fill("[not a variable name] is refused by an installed module's boot check"));
     assertNoLeak(lines, [value]);
+    // An upper-case value (a base32 token, an API key id) looks like a name: only a variable of the env handed over is printed.
+    const upper = "K" + freshSecret(31).toUpperCase();
+    const named = bootProblems(composeEnv(specs, env), env, [(e) => [upper, String(e["DEV_FLAG_EXAMPLE"]), "DEV_FLAG_EXAMPLE", "APP_ENV", "UNSET_NAME_EXAMPLE"]]);
+    const marker = "[not a variable name] is refused by an installed module's boot check";
+    expect(named).toEqual([marker, marker, "DEV_FLAG_EXAMPLE is refused by an installed module's boot check", "APP_ENV is refused by an installed module's boot check", marker]);
+    assertNoLeak(named, [upper]);
   });
 
   it("[INV-core-config-env-8] a hook judges the deployment the reading decided (platform signals included), and no source refuses", () => {
@@ -227,5 +286,38 @@ describe("the aggregate boot check", () => {
     const none = bootProblems(reading, undefined, [devFlagHook]);
     expect(none).toEqual([expect.stringMatching(/^no environment source was given to the boot check/)]);
     expect(() => assertBoot(reading, undefined, [])).toThrow(EnvError);
+  });
+
+  it("[INV-core-config-env-8] the decided deployment wins over the source's own APP_ENV, an absent one is production, and strict follows it", () => {
+    const flagged = ["DEV_FLAG_EXAMPLE is refused by an installed module's boot check"];
+    const own = { platformSignals: [{ name: "HOST_DEPLOYMENT" }] };
+    // The source says development but a custom platform signal made the reading production: the hook must see production.
+    const signalled = { ...productionEnv(), APP_ENV: "development", HOST_DEPLOYMENT: "1", DEV_FLAG_EXAMPLE: "1" };
+    const reading = composeEnv(specs, signalled, own);
+    expect(reading.appEnv).toBe("production");
+    expect(bootProblems(reading, signalled, [devFlagHook])).toEqual(flagged);
+    const seen: unknown[] = [];
+    const watch: BootHook = (e, deployment) => (seen.push([e["APP_ENV"], deployment]), []);
+    bootProblems(reading, signalled, [watch]);
+    // A reading without appEnv (a JavaScript caller passing { envProblems } alone) is judged as production.
+    const bare = { envProblems: [] } as unknown as Parameters<typeof bootProblems>[0];
+    const dev = { APP_ENV: "development", DEV_FLAG_EXAMPLE: "1" };
+    expect(bootProblems(bare, dev, [devFlagHook])).toEqual(flagged);
+    bootProblems(bare, dev, [watch]);
+    bootProblems(composeEnv(specs, { ...productionEnv(), APP_ENV: "staging" }), { APP_ENV: "staging" }, [watch]);
+    bootProblems(composeEnv(specs, dev), dev, [watch]);
+    bootProblems(composeEnv(specs, { APP_ENV: "test" }), { APP_ENV: "test" }, [watch]);
+    expect(seen).toEqual([
+      ["production", { appEnv: "production", strict: true }],
+      ["production", { appEnv: "production", strict: true }],
+      ["staging", { appEnv: "staging", strict: true }],
+      ["development", { appEnv: "development", strict: false }],
+      ["test", { appEnv: "test", strict: false }],
+    ]);
+    // A development reading never lowers a source the default platform signal marks as production; the hook judges
+    // only the deployment it was handed (it does not re-read the platform variables itself).
+    const byDeployment: BootHook = (e, deployment) => (deployment.strict && e["DEV_FLAG_EXAMPLE"] === "1" ? ["DEV_FLAG_EXAMPLE"] : []);
+    expect(bootProblems(composeEnv(specs, dev), { ...dev, RAILWAY_ENVIRONMENT_NAME: "production" }, [byDeployment])).toEqual(flagged);
+    expect(bootProblems(composeEnv(specs, dev), { ...dev, RAILWAY_ENVIRONMENT_NAME: "pr-7" }, [byDeployment])).toEqual([]);
   });
 });

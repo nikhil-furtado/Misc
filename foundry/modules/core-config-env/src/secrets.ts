@@ -6,10 +6,7 @@ import { APP_ENVS, type AppEnv, type EnvSource } from "./fields";
 import { EnvError, present, unusable, weakSecret, type EnvProblem } from "./checks";
 
 /** Where a secret may come from. A vault driver implements this over a prefetched, allow-listed field map. */
-export interface SecretSource {
-  readonly name: string;
-  read(variable: string): string | undefined;
-}
+export interface SecretSource { readonly name: string; read(variable: string): string | undefined }
 
 /** A source over a record of strings: `envSource(process.env)` in the app's env file, a fake vault in tests. */
 export function recordSource(name: string, values: Readonly<Record<string, unknown>>): SecretSource {
@@ -71,17 +68,10 @@ export function resolveSecret(variable: string, opts: ResolveOptions): SecretRes
   const refuse = (text: string): SecretResolution => (say("error", text), none);
   for (const src of opts.sources) {
     let raw: string | undefined;
-    try {
-      raw = present(src.read(variable));
-    } catch {
-      return refuse(`could not be read from source ${src.name}; refusing rather than falling through to a lower source`);
-    }
+    try { raw = present(src.read(variable)); } catch { return refuse(`could not be read from source ${src.name}; refusing rather than falling through to a lower source`); }
     if (raw === undefined) continue;
     const bad = unusable(raw);
-    if (bad !== null) {
-      say("warning", `in source ${src.name} ${bad}`);
-      continue;
-    }
+    if (bad !== null) { say("warning", `in source ${src.name} ${bad}`); continue; }
     const weak = weakSecret(raw, minLength, opts.denylist);
     if (weak !== null && strict) return refuse(`${weak} (source ${src.name}); refused in ${appEnv}`);
     if (!rememberSecret(raw, { label: variable })) {

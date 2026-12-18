@@ -38,7 +38,7 @@
       "required": true,
       "secret": true,
       "dev_default": null,
-      "doc": "postgres:// or postgresql:// connection URL. Required in production and staging; never defaulted, never logged.",
+      "doc": "postgres:// or postgresql:// connection URL. Required in production and staging; never defaulted, never logged; a placeholder or committed password inside it is refused in production.",
       "min_length": 16
     },
     {
@@ -60,7 +60,7 @@
       "id": "INV-core-config-env-1",
       "class": "defect",
       "severity": "security",
-      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (case and surrounding spaces folded, at any length up to the value cap; a base64 key compared by its decoded bytes, so a base64url or unpadded spelling is still refused) or under its minimum length in characters refuses boot; the problem names the variable and never the value. resolveSecret reads an appEnv outside the four as production.",
+      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (case and surrounding spaces folded, at any length up to the value cap; a base64 key compared by its decoded bytes, so a base64url or unpadded spelling is still refused), under its minimum length in characters, a base64 key whose bytes are all one value, or a postgres URL whose password is a placeholder or committed value refuses boot; the problem names the variable and never the value. resolveSecret reads an appEnv outside the four as production.",
       "test": "test/production.test.ts::[INV-core-config-env-1] each required secret missing, placeholder, short or a committed value refuses boot and names the variable, never the value",
       "probe": {
         "file": "src/read.ts",
@@ -124,8 +124,8 @@
       "test": "test/secrets.test.ts::[INV-core-config-env-6] a source that fails refuses rather than falling through to a lower, possibly stale, source",
       "probe": {
         "file": "src/secrets.ts",
-        "find": "    } catch {\n      return refuse(`could not be read from source",
-        "replace": "    } catch {\n      continue;\n      return refuse(`could not be read from source"
+        "find": "} catch { return refuse(`could not be read from source",
+        "replace": "} catch { continue; return refuse(`could not be read from source"
       }
     },
     {
@@ -143,7 +143,7 @@
       "test": "test/production.test.ts::[INV-core-config-env-8] a hook judges the deployment the reading decided (platform signals included), and no source refuses",
       "probe": {
         "file": "src/compose.ts",
-        "find": "return hook({ ...src, APP_ENV: appEnv }, { appEnv, strict: !lax(appEnv) });",
+        "find": "return hook({ ...env }, { appEnv, strict: !lax(appEnv) });",
         "replace": "return hook(source ?? {}, { appEnv, strict: !lax(appEnv) });"
       }
     },
@@ -215,12 +215,24 @@
       "id": "INV-core-config-env-16",
       "class": "defect",
       "severity": "security",
-      "rule": "A boot hook that throws or returns anything but a list refuses boot, and a returned entry that is not a variable name is never printed.",
+      "rule": "A boot hook that throws or returns anything but a list refuses boot, and a returned entry is printed only when it is the name of a variable in the env handed to the hook (a value, upper-case or not, is never printed).",
       "test": "test/production.test.ts::[INV-core-config-env-16] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed",
       "probe": {
         "file": "src/compose.ts",
         "find": "    if (!Array.isArray(r)) out.push(\"a module's boot check failed or returned no list; refusing\");",
         "replace": "    if (!Array.isArray(r)) continue;"
+      }
+    },
+    {
+      "id": "INV-core-config-env-17",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A postgres URL secret (DATABASE_URL) is judged by its decoded password as well as its whole text: a password that is a placeholder, a built-in committed development value or on the app's denylist, or a template's user and host, refuses boot in production and staging (a warning elsewhere); the problem names the variable only.",
+      "test": "test/production.test.ts::[INV-core-config-env-17] a postgres URL whose password is a placeholder or committed value, or a user and host template, refuses by name",
+      "probe": {
+        "file": "src/read.ts",
+        "find": "if (c.password !== \"\" && (isPlaceholder(c.password) || isCommittedDevValue(c.password, denylist))) return",
+        "replace": "if (false) return"
       }
     }
   ],

@@ -69,6 +69,9 @@ Candidate verification items: "tsc --noEmit" -> the strict typecheck in verify; 
 | none | new | [INV-core-config-env-11] every secret read is loaded into the log redaction registry, so a later log line cannot carry it |
 | none | new | [INV-core-config-env-12] a platform signal raises the environment to production and never lowers it |
 | none | new | [INV-core-config-env-14] judging values runs in linear time on hostile input at ascending sizes |
+| none | new | [INV-core-config-env-17] a postgres URL whose password is a placeholder or committed value, or a user and host template, refuses by name |
+| none | new | [INV-core-config-env-1] a base64 key whose bytes are all one value (all zeros included) is a placeholder and refuses boot |
+| none | new | [INV-core-config-env-8] the decided deployment wins over the source's own APP_ENV, an absent one is production, and strict follows it |
 | none | new | an ephemeral value is never derived from its name or from a literal |
 | none | new | accepts a zod-like schema without depending on zod, and never repeats its message |
 | none | new | refuses a name declared twice with different specs, and accepts the same spec twice |
@@ -84,3 +87,5 @@ Candidate verification items: "tsc --noEmit" -> the strict typecheck in verify; 
 - `redactedShape(value)` is not exported: `status()` and `problems` give configured or not and the variable name, never a hint of the value, and the redaction registry is core-observability's.
 - Boot warnings are logged through core-observability (`warn("ephemeral secret", { variable, effect })`); boot-guard readiness is another unit's.
 - A `BootHook` takes a second argument, `{ appEnv, strict }`, and its `env` carries `APP_ENV` as the reading decided it (the stricter of the reading and the source alone), because a hook that re-reads the raw source misses an app's own platform signals (review round 2).
+- A `BootHook`'s entry is printed only when it names a variable present in the env handed to the hook; a name of an unset variable prints as the marker (the boot still refuses), because a value shaped like a name (an upper-case token) must never be printed (review round 3).
+- A postgres URL is judged by its decoded password as well as its whole text, and a `user`@`host` template is a placeholder (INV-17, review round 3); outside production and staging these are warnings, so a local URL with a committed password still works.
