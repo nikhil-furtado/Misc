@@ -72,22 +72,25 @@ export function knownSecretLabels(): { label: string | null; length: number }[] 
 }
 
 /**
- * Variable names that hold a secret beyond the field-name rule: `SMTP_PASS`, `MYSQL_PWD`, `GH_PAT`, `STRIPE_KEY`, and
- * the same followed by rotation or environment suffixes (`DB_PASS_OLD`, `MYSQL_PWD_2`, `SMTP_PASS_PROD`, `GH_PAT_V2`).
+ * Variable names that hold a secret beyond the field-name rule: `SMTP_PASS`, `MYSQL_PWD`, `DB_PW`, `GH_PAT`, `STRIPE_KEY`,
+ * and the same followed by rotation or environment suffixes (`DB_PASS_OLD`, `MYSQL_PWD_2`, `GH_PAT_V2`). Run-together
+ * spellings (`DBPASS`, `MYSQLPWD`, `PWDHASH`, `DBPWD2`) are credential field names, so `isSensitiveKey` takes them.
  */
 const ENV_SECRET_NAME =
-  /(?:^|_)(?:PASS|PWD|PAT|KEY|AUTH|SALT|PEPPER)(?:_(?:\d{1,9}|V\d{1,9}|OLD|NEW|PREV|PREVIOUS|NEXT|CURRENT|LIVE|TEST|PROD|DEV|STAGING|BACKUP|HASH|ENC|B64|PLAIN))*$/i;
+  /(?:^|_)(?:PASS|PWD|PW|PSWD|PWORD|PAT|KEY|AUTH|SALT|PEPPER)(?:_(?:\d{1,9}|V\d{1,9}|OLD|NEW|PREV|PREVIOUS|NEXT|CURRENT|LIVE|TEST|PROD|DEV|STAGING|BACKUP|HASH|ENC|B64|PLAIN))*$/i;
+/** Set by shells, never secrets: the working directory would otherwise blank every path under the app. */
+const SHELL_NAMES = new Set(["PWD", "OLDPWD"]);
 
 /**
  * Remember the values of secret-named variables from an env record the caller passes in (this module never reads
  * the environment itself). Without `names`, every variable whose name is a credential name (`*_PASSWORD`, `PGPASSWORD`,
- * `*_SECRET`, `*_TOKEN`, `AUTHTOKEN`, `*_KEY`, `*_PASS`, `*_PWD`, `*_PAT`, ...) is taken, and for variables ending in
- * URL, URI or DSN the password inside the URL. Returns how many values were remembered.
+ * `*_SECRET`, `*_TOKEN`, `AUTHTOKEN`, `*_KEY`, `*_PASS`, `*_PWD`, `*_PAT`, ...; not the shell's `PWD`, `OLDPWD`) is taken,
+ * and for variables ending in URL, URI or DSN the password inside the URL. Returns how many values were remembered.
  */
 export function rememberSecretsFromEnv(env: Readonly<Record<string, string | undefined>>, opts: { names?: readonly string[] } = {}): number {
   let n = 0;
   for (const [name, value] of Object.entries(env)) {
-    if (typeof value !== "string") continue;
+    if (typeof value !== "string" || (!opts.names && SHELL_NAMES.has(name))) continue;
     const named = opts.names ? opts.names.includes(name) : isSensitiveKey(name) || (name.length <= 256 && ENV_SECRET_NAME.test(name));
     if (named) { if (rememberSecret(value, { label: name })) n += 1; continue; }
     if (!opts.names && /(?:^|_)(?:URL|DSN|URI)$/.test(name) && URL.canParse(value)) {

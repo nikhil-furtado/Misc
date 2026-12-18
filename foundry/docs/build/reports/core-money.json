@@ -301,7 +301,7 @@
   "Natural-language numbers ('about two lakh') not ported (backlog).",
   "No src/server.ts or src/next.ts: nothing needs framework APIs. The entry exports exactly 40 names; divRound, exponentOf and gstState stay internal; input and result types (SupplyInput, GstLineInput, GstRateVersion, GstSplit, GstTotals, PhoneOptions, PhoneParser, MoneyFormatOptions, TaxRegime, ...) are the one type-only namespace MoneyTypes (`export * as` of src/types.ts); TaxRegime moved into it to stay within the cap.",
   "parseMoney accepts only plain digits, international threes or Indian pairs ending in a three, with no comma group starting the amount with 0 ('0,000', '01,000' refused); only '.' is a decimal point (a KWD '1,500' in comma-decimal style still reads as 1,500; no locale guessing).",
-  "PhoneResult.mobile renamed mobileLike (first-digit heuristic; AGENT.md says never gate SMS/OTP on it); a bracketed +country prefix '(+91) 98765 43210' is accepted.",
+  "PhoneResult.mobile renamed mobileLike (first-digit heuristic; AGENT.md says never gate SMS/OTP on it); a bracketed +country prefix '<example mobile>' is accepted.",
   "placeOfSupply refuses an unknown kind (invalid_kind) and legacy codes 25/28 as supplierState or a declared customer state; validateGstin still accepts them inside older GSTINs (documented).",
   "duration keeps its behaviour (largest unit plus the next when non-zero, so 1d 0h 5m is '1d'); the doc now says so instead of 'two largest non-zero units'.",
   "noRawToLocale still does not catch Number.prototype.toLocaleString.call(n) or `const { NumberFormat } = Intl` (backlog, PROVENANCE Deviations)."

@@ -73,11 +73,18 @@ describe("learned secrets: matched by value, whatever their shape", () => {
       // Rotation and environment suffixes after an abbreviation (the field rule and the variable rule both take them).
       DB_PASS_OLD: j("old-", "pass-val-11"), MYSQL_PWD_2: j("my-", "pwd-two-12"), SMTP_PASS_PROD: j("smtp-", "prod-13x"),
       GH_PAT_V2: j("pat-", "v2-value-14"), STRIPE_KEY_LIVE: j("live-", "key-val-15"), PASS_COUNT: "123456789", BOARDING_PASS_ID: "BP-998877",
+      // Run together, in either case; the shell's working directories and a proxy bypass list are not secrets.
+      DBPASS: j("run-", "together-16"), dbpass: j("lower-", "case-17x"), MYSQLPWD: j("mysql-", "pwd-18x"), PWDHASH: j("pwd-", "hash-19x"),
+      DBPWD2: j("db-", "pwd-two-20"), mysqlpwd: j("my-", "lower-21x"), DB_PW: j("db-", "pw-22xx"),
+      PWD: "/srv/app-folder", OLDPWD: "/srv/old-folder", NO_PROXY_BYPASS: "localhost,h.test", COMPASS: "north-west-1",
     };
-    expect(rememberSecretsFromEnv(env)).toBe(15);
+    expect(rememberSecretsFromEnv(env)).toBe(22);
     const labels = knownSecretLabels().map((k) => k.label);
     for (const n of ["DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "GH_PAT_V2", "STRIPE_KEY_LIVE"]) expect(labels, n).toContain(n);
-    for (const n of ["PUBLIC_NAME", "PASS_COUNT", "BOARDING_PASS_ID", "LOG_LEVEL"]) expect(labels, n).not.toContain(n);
+    for (const n of ["DBPASS", "dbpass", "MYSQLPWD", "PWDHASH", "DBPWD2", "mysqlpwd", "DB_PW"]) expect(labels, n).toContain(n);
+    for (const n of ["PUBLIC_NAME", "PASS_COUNT", "BOARDING_PASS_ID", "LOG_LEVEL", "PWD", "OLDPWD", "NO_PROXY_BYPASS", "COMPASS"]) expect(labels, n).not.toContain(n);
+    expect(redactText("opened /srv/app-folder/src/index.ts")).toBe("opened /srv/app-folder/src/index.ts");
+    expect(rememberSecretsFromEnv({ PWD: "/srv/named-dir" }, { names: ["PWD"] })).toBe(1); // named on purpose: taken
     expect(redactText(`retry with ${env.MYSQL_PWD_2} and ${env.DB_PASS_OLD}`)).toBe(`retry with [redacted:${env.MYSQL_PWD_2.length}chars] and [redacted:${env.DB_PASS_OLD.length}chars]`);
   });
 
@@ -114,14 +121,15 @@ describe("which field names denote a credential", () => {
     for (const n of ["apiKey", "api_key", "X-Api-Key", "accessToken", "refresh_token", "clientSecret", "private_key", "signing_key", "session_token", "sessionId", "password", "passphrase", "authorization", "credentials", "apikey", "set-cookie", "webhookSignature", "otp",
       "sessionid", "accesstoken", "authtoken", "AUTHTOKEN", "clientsecret", "refreshtoken", "secretkey", "SECRETKEY", "PGPASSWORD", "dbpassword",
       "userpassword", "csrftoken", "connect.sid", "sid", "privKey", "priv_key", "pwd", "pass", "DB_PASS", "MYSQL_PWD", "xsrf-token", "AWS_SECRET_ACCESS_KEY",
-      "DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "dbPass2", "dbPwd2", "pwdHash", "pass_v3", "access_tokens", "refreshTokens", "accesstokens"])
+      "DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "dbPass2", "dbPwd2", "pwdHash", "pass_v3", "access_tokens", "refreshTokens", "accesstokens",
+      "pwdhash", "PWDHASH", "dbpwd2", "DBPWD2", "dbpass", "DBPASS", "mysqlpwd", "rootpwd", "adminpass", "sessionsid", "passold", "github_tokens", "keystorepwd"])
       expect(isSensitiveKey(n), n).toBe(true);
   });
 
   it("ordinary key-named and id-named data fields are not", () => {
     for (const n of ["key", "gate_key", "model_key", "storage_key", "preview_key", "idempotency_key", "format_key", "dedupe_key", "modelKey", "storageKey", "id", "user_id", "max_tokens", "input_tokens", "signature_count", "authorName",
       "tokenizer", "secretary", "passenger", "pass_rate", "bypass", "sidebar", "monkey", "keyboard", "author", "pass_count", "boarding_pass_id", "pwd_policy",
-      "sid_lookup", "total_tokens", "output_tokens", "PASS_COUNT"])
+      "sid_lookup", "total_tokens", "output_tokens", "PASS_COUNT", "compass", "passport", "trespass", "pwdpolicy", "ssid", "passes"])
       expect(isSensitiveKey(n), n).toBe(false);
   });
 });

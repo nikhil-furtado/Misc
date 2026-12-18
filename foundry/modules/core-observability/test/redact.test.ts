@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  assertNoLeak, captureLogs, clearSecrets, containsCredentialShape, createLogger, createRedactor, DEFAULT_DETECTORS, redactDeep, redactText, rememberSecret,
+  assertNoLeak, captureLogs, clearSecrets, containsCredentialShape, createLogger, createRedactor, redactDeep, redactText, rememberSecret,
 } from "../src/index";
 
 // Secret-shaped strings are built at test time from pieces, never committed whole.
@@ -10,12 +10,16 @@ const AKID = j("AKIA", "IOSFODNN7", "EXAMPLE");
 const JWT = j("eyJhbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", ".", "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9P");
 const counted = (v: unknown) => createRedactor().counted(v);
 const red = (n: number): string => `[redacted:${n}chars]`;
-/** An OpenPGP armored private key with its header lines, built at run time; `nl` is the line break (`\\n` when escaped). */
-const pgpArmor = (nl: string): string => {
+/**
+ * An OpenPGP armored private key with its header lines, built at run time; `nl` is the line break (`\\n` when escaped),
+ * `lines` the number of 64-character body lines (190 is past 8 KB, an rsa4096 key with subkeys) and `comment` the
+ * Comment header's value.
+ */
+const pgpArmor = (nl: string, lines = 2, comment = "rotation key, keep offline"): string => {
   const armor = (edge: string): string => j("-----", edge, " PGP ", "PRIVATE", " KEY", " BLOCK", "-----");
-  const line = (k: number): string => Array.from({ length: 48 }, (_, i) => "Aa0+/Zz9Qk"[(k * 7 + i * i * 13) % 10]).join("");
-  const body = [line(1), line(2), j("=", line(3).slice(0, 4))];
-  return [armor("BEGIN"), j("Version: ", "Tool v2.1 (gnu)"), j("Comment: ", "rotation key, keep offline"), "", ...body, armor("END")].join(nl);
+  const line = (k: number): string => Array.from({ length: 64 }, (_, i) => "Aa0+/Zz9Qk"[(k * 7 + i * i * 13) % 10]).join("");
+  const body = [...Array.from({ length: lines }, (_, k) => line(k + 1)), j("=", line(0).slice(0, 4))];
+  return [armor("BEGIN"), j("Version: ", "Tool v2.1 (gnu)"), j("Comment: ", comment), "", ...body, armor("END")].join(nl);
 };
 
 afterEach(() => clearSecrets());
@@ -154,6 +158,16 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["abbreviation, environment suffix", `SMTP_PASS_PROD: ${j("mail ", "relay word")}`, j("mail ", "relay word"), "SMTP_PASS_PROD: "],
     ["abbreviation, camel digits", JSON.stringify({ dbPwd2: j("camel", "Pw-42x") }), j("camel", "Pw-42x"), "\"dbPwd2\":\""],
     ["qualified plural tokens", `access_tokens=${j("ab12cd", "34ef56")}`, j("ab12cd", "34ef56"), "access_tokens="],
+    // Run together, whatever the case: the rule does not depend on a camel or separator split.
+    ["run together, lower case", JSON.stringify({ pwdhash: j("lower ", "hash 1") }), j("lower ", "hash 1"), "\"pwdhash\":\""],
+    ["run together, upper case", `PWDHASH=${j("upper", "Hash-2x")}`, j("upper", "Hash-2x"), "PWDHASH="],
+    ["run together, digits", `dbpwd2: ${j("digit", "s-two-3")}`, j("digit", "s-two-3"), "dbpwd2: "],
+    ["run together, upper digits", `DBPWD2=${j("UPPER", "digits4")}`, j("UPPER", "digits4"), "DBPWD2="],
+    ["run together, prefix", `dbpass=${j("pre", "fix-pw-5")}`, j("pre", "fix-pw-5"), "dbpass="],
+    ["run together, upper prefix", `DBPASS=${j("UP", "prefix-6")}`, j("UP", "prefix-6"), "DBPASS="],
+    ["run together, pwd after a name", `mysqlpwd=${j("mysql", "word-7x")}`, j("mysql", "word-7x"), "mysqlpwd="],
+    ["short abbreviation pw", `DB_PW=${j("short", "Pw-8x")}`, j("short", "Pw-8x"), "DB_PW="],
+    ["short abbreviation pswd", `db_pswd: ${j("ps", "wd-9xx")}`, j("ps", "wd-9xx"), "db_pswd: "],
     // Ruby and PHP dumps: `=>` is a separator, and the value after it is read as usual.
     ["hash rocket, Rails parameters", `Parameters: {"user"=>{"password"=>"${j("two ", "words here")}"}}`, j("two ", "words here"), "\"password\"=>\""],
     ["hash rocket, spaced", `{"password" => "${j("spaced ", "rocket 9")}"}`, j("spaced ", "rocket 9"), "\"password\" => \""],
@@ -254,7 +268,7 @@ describe("credentials named by their label, in every form a log carries", () => 
 
   it("labels decide by the whole name: data names before a separator stay readable, a credential after one is still found", () => {
     for (const s of ["gate_key=wide-crop-4", "monkey=bananas123", "max_tokens=409600 input_tokens=12345", "user_id=12345678", "passenger=Somebody", "tokenizer=bpe-v2-base",
-      "pass_count=12 pass_rate=0.75 boarding_pass_id=BP-4471", "{\"pass_count\" => 3, \"pwd_policy\" => \"strict\"}"])
+      "pass_count=12 pass_rate=0.75 boarding_pass_id=BP-4471", "compass=north-west bypass=local-only passenger=Some passport=X12-77", "{\"pass_count\" => 3, \"pwd_policy\" => \"strict\"}"])
       expect(redactText(s), s).toBe(s);
     expect(redactText(`config: password=${j("hid", "den12")}`)).toBe(`config: password=${red(8)}`);
   });
@@ -276,7 +290,23 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["JSON-escaped private key block", j("-----BEGIN ", "PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\\nMIIEvQIBADANBgkqh+/=\\n", "-----END ", "PRIVATE KEY-----")],
     ["OpenPGP armored private key", pgpArmor("\n")],
     ["JSON-escaped OpenPGP armored private key", pgpArmor("\\n")],
+    ["OpenPGP armor longer than 8192 characters", pgpArmor("\n", 190)],
+    ["JSON-escaped OpenPGP armor longer than 8192 characters", JSON.stringify(pgpArmor("\n", 190)).slice(1, -1)],
+    ["OpenPGP armor with a backslash in a Comment line", pgpArmor("\n", 6, j("C:\\", "keys\\", "main.asc"))],
+    ["JSON-escaped OpenPGP armor with a backslash in a Comment line", JSON.stringify(pgpArmor("\n", 6, j("C:\\", "keys\\", "main.asc"))).slice(1, -1)],
   ];
+  it("[INV-core-observability-15] an armor past 8 KB, or with a backslash in a header line, loses every body line", () => {
+    for (const armored of [pgpArmor("\n", 190), pgpArmor("\n", 6, j("C:\\", "keys\\", "main.asc"))]) {
+      expect(armored.length).toBeGreaterThan(armored.includes("C:") ? 400 : 8192);
+      const out = redactText(`upstream said: ${armored} (retrying)`);
+      for (const bodyLine of armored.split("\n").filter((l) => l.length === 64)) expect(out).not.toContain(bodyLine.slice(0, 12));
+    }
+  });
+
+  it("[INV-core-observability-15] a token after a raw backslash (a domain user, a Windows path) goes whole", () => {
+    const tok = j("A1b2C3d4E5", "f6G7h8I9j0");
+    expect(redactText(`DOMAIN\\${tok} and C:\\keys\\${tok}`)).toBe(`DOMAIN\\${red(20)} and C:\\keys\\${red(20)}`);
+  });
   it.each(shapes)("the %s shape is replaced inside prose", (_name, secret) => {
     const out = redactText(`upstream said: ${secret} (retrying)`);
     expect(out).not.toContain(secret);
@@ -306,6 +336,9 @@ describe("credentials named by their label, in every form a log carries", () => 
       JSON.stringify({ msg: `line one\n${j("A1b2C3d4E5", "f6G7h8I9j0K")}`, n: 1 }),
       `{"user"=>{"password"=>"two words", "${j("A1b2C3d4E5", "f6G7h8I9j0K")}"=>"x"}}`,
       `${j("A1b2C3d4E5", "f6G7h8I9j0K")}-key=value`,
+      `Set-Cookie: sid=${j("s3ss", "ionvalue")}; Secure; HttpOnly; SameSite=Lax`,
+      "Set-Cookie: sid=; Max-Age=0; Path=/",
+      JSON.stringify({ headers: { "set-cookie": `sid=${j("s3ss", "ionvalue")}; Secure; HttpOnly` } }),
     ];
     for (const s of again) {
       const first = counted(s);
@@ -315,6 +348,11 @@ describe("credentials named by their label, in every form a log carries", () => 
     }
     expect(counted(JSON.stringify({ msg: JSON.stringify({ url: "/cb?pwd=ab" }) })).value).toBe(`{"msg":"{\\"url\\":\\"/cb?pwd=${red(2)}\\"}"}`);
     expect(redactText(`password=x ${"ab12".repeat(8)}=1`)).toBe(`password=${red(1)} ${red(32)}=1`);
+    // A Set-Cookie line keeps every attribute, and a logout line (an empty value) has nothing to redact.
+    const sv = j("s3ss", "ionvalue");
+    expect(redactText(`Set-Cookie: sid=${sv}; Secure; HttpOnly; SameSite=Lax`)).toBe(`Set-Cookie: sid=${red(sv.length)}; Secure; HttpOnly; SameSite=Lax`);
+    expect(counted("Set-Cookie: sid=; Max-Age=0; Path=/").value).toBe("Set-Cookie: sid=; Max-Age=0; Path=/");
+    expect(counted("Set-Cookie: sid=; Max-Age=0; Path=/").redactions).toBe(0);
     // The escape stays whole: a query value stops before the backslash of `\"`, a token after `\n` keeps the `n`, and a
     // token before `=>` leaves the separator.
     expect(redactText(JSON.stringify({ msg: JSON.stringify({ url: `/cb?pwd=${j("abcd", "ef")}` }) }))).toBe(`{"msg":"{\\"url\\":\\"/cb?pwd=${red(6)}\\"}"}`);
@@ -329,44 +367,5 @@ describe("credentials named by their label, in every form a log carries", () => 
     });
     assertNoLeak(value, [SK, j("Q1w2E3r4", "T5y6U7i8")]);
     expect(redactions).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe("the shape table is data", () => {
-  it("an app adds its own shape without editing the module, and a non-global pattern still replaces every match", () => {
-    const r = createRedactor({ detectors: [...DEFAULT_DETECTORS, { name: "house-token", pattern: /\bhtk_[a-z]{6}\b/ }] });
-    expect(r.text("a htk_abcdef b htk_ghijkl")).toBe("a [redacted:10chars] b [redacted:10chars]");
-    expect(redactText("a htk_abcdef")).toBe("a htk_abcdef");
-  });
-
-  it("personal mode removes emails, non-loopback IPv4 and home-folder user names, idempotently, and logs keep them by default", () => {
-    const text = "mail someone@example.test from 10.0.0.12, local 127.0.0.1, C:\\Users\\Someone\\Desktop and /home/someone/x";
-    const r = createRedactor({ personal: true });
-    const out = r.text(text);
-    for (const leak of ["someone@example.test", "10.0.0.12", "Someone", "/home/someone"]) expect(out).not.toContain(leak);
-    expect(out).toContain("127.0.0.1");
-    expect(r.counted(out).redactions).toBe(0);
-    expect(redactText(text)).toContain("someone@example.test");
-  });
-
-  it("extraKeys adds the app's own credential field names", () => {
-    const r = createRedactor({ extraKeys: ["pan", "otpSeed"] });
-    expect(r.deep({ pan: "4111", otp_seed: "abcdef", panel: "kept" })).toEqual({ pan: "[redacted:4chars]", otp_seed: "[redacted:6chars]", panel: "kept" });
-    expect(r.isSensitiveKey("customer_pan")).toBe(true);
-  });
-
-  it("[INV-core-observability-19] extraKeys name text labels too: in a message, a query and a logger built with that redactor", () => {
-    const r = createRedactor({ extraKeys: ["pan", "mfa_code"] });
-    expect(r.text("mfa_code: 482913")).toBe(`mfa_code: ${red(6)}`);
-    expect(r.text(`login pan=${j("ABCDE", "1234F")} panel=open`)).toBe(`login pan=${red(10)} panel=open`);
-    expect(r.text("/verify?mfa_code=482913&n=1")).toBe(`/verify?mfa_code=${red(6)}&n=1`);
-    expect(redactText(`login pan=${j("ABCDE", "1234F")}`)).toBe(`login pan=${j("ABCDE", "1234F")}`); // not a default credential word
-    const cap = captureLogs();
-    try {
-      createLogger({ service: "svc", redact: r }).info(`login pan=${j("ABCDE", "1234F")}`, { note: "mfa_code: 482913" });
-      assertNoLeak(cap.lines().join("\n"), [j("ABCDE", "1234F"), "482913"]);
-    } finally {
-      cap.restore();
-    }
   });
 });

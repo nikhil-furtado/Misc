@@ -1,6 +1,6 @@
 {
   "unit": "design-tokens-build",
-  "round": 3,
+  "round": 4,
   "verdict": "fail",
   "status_confirmed": "draft",
   "status_claimed": "verified-partial",
@@ -11,49 +11,47 @@
     {
       "item": "foundry verify design-tokens-build --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
       "holds": true,
-      "evidence": "verify --strict through run-heavy: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), exit 1, verified-partial for reasons outside the unit. Strict tsc (temp tsconfig extending tsconfig.base.json over src, test, examples): exit 0. Root tsc: no error in this module. vitest from cwd /tmp: 159/159 under TZ=Asia/Kolkata and TZ=UTC with random shuffle seeds and FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw (real Tailwind compile test ran, 0 skipped). eslint 0 problems. guard --copy-set --layer design --kind lib: 37 files, 0 findings. No stray user/ directory."
+      "evidence": "verify --strict through run-heavy: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), exit 1, verified-partial for reasons outside the unit. Strict tsc (temp tsconfig extending tsconfig.base.json over src, test, examples): exit 0. Root tsc (tools/toolchain/tsconfig.root.json): errors only in other units, none in this module. vitest from cwd /tmp: 169/169 under TZ=Asia/Kolkata (seed 21402) and TZ=UTC (seed 32350) with FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw (real Tailwind tests ran). eslint 0 problems. guard --copy-set --layer design --kind lib: 37 files, 0 findings. No stray user/ directory."
     },
     {
       "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
       "holds": true,
-      "evidence": "C24 passes; ledger lessons L0289-L0303 mapped (INV-1, INV-2, INV-15..18)."
+      "evidence": "C24 passes; PROVENANCE maps the candidate verification items (golden files, round trip, 3.97:1 fixture, reference theme, parser self-test, size budget)."
     },
     {
       "item": "Golden-file snapshot tests per emitter (CSS, tailwind4, tailwind3, hsl, dart, hex module)",
       "holds": true,
-      "evidence": "test/emit.test.ts golden files pass."
+      "evidence": "test/emit.test.ts compares 9 golden files (tokens.css, tailwind-theme.css, tailwind.preset.mjs, shadcn-hsl.css, tokens.g.dart, tokens.hex.ts, tokens.json, manifest, dtcg)."
     },
     {
-      "item": "Round-trip toDtcg then readDtcg; alias cycle and depth over 8 throw a typed error",
+      "item": "Round-trip toDtcg then readDtcg returns the original; alias cycle and depth over 8 throw a typed error",
       "holds": true,
-      "evidence": "test/dtcg.test.ts INV-6/INV-7 pass; hostile DTCG input (__proto__, 5,000-deep nesting, injected names/values, Dart className, scope selectors) all refused with typed TokenBuildError, no prototype pollution."
+      "evidence": "Reproduced: readDtcg(toDtcg(reference)) is JSON-identical; INV-6 tests assert alias-cycle, alias-depth (9 and 200 hops), alias-missing, bad-value."
     },
     {
-      "item": "Gate fails on ink-3 at 3.97:1 (edubuddy light #7c8085) and passes after the documented fix (#666a70)",
+      "item": "Gate fails on ink-3 3.97:1 (#7c8085) and passes after the fix (#666a70)",
       "holds": true,
-      "evidence": "INV-2 test passes; reproduced 3.97:1 against white through gateCss; probe INV-9 killed."
+      "evidence": "INV-2 test on white: 3.97:1 fails, #666a70 passes (on the reference theme's own surface-3, #666a70 is 4.34:1 and fails, which is correct for that theme)."
     },
     {
-      "item": "Gate passes the tokens-core reference theme and every shipped preset in both modes",
+      "item": "Gate passes the reference theme in both modes (and every shipped preset)",
       "holds": true,
-      "evidence": "node bin/foundry.mjs tokens build --target dart --out <tmp> from a temp cwd: exit 0, wrote tokens.g.dart, 'gate: 174 measurements, 0 problems'; Wire lines in a scratch app: build gate ok, check mode clean, defineContrastSuite 175 tests pass with a benign override. No preset module exists yet (recorded deviation)."
+      "evidence": "Reference tokens.css alone and with the emitted tailwind-theme.css: ok, 174 measurements, 0 problems, light and dark; no preset module exists yet."
     },
     {
-      "item": "Parser self-test across hex, rgb, hsl triplet and oklch fixtures and alias chains",
+      "item": "Parser self-test across hex, rgb, hsl triplet, oklch and alias chains",
       "holds": true,
-      "evidence": "tests pass; each form plus a 3-hop var() chain read through gateCss."
+      "evidence": "gate.test.ts reader test plus the postcss agreement test and INV-8."
     },
     {
-      "item": "src line count within the size budget (2500)",
+      "item": "src line count within the size budget",
       "holds": true,
-      "evidence": "C19 pass; find src | wc -l = 2391 lines (the claim says 2491)."
+      "evidence": "src+bin 2488 of 2500; C19 passes."
     }
   ],
   "invariants_attacked": [
     "INV-design-tokens-build-3",
     "INV-design-tokens-build-4",
-    "INV-design-tokens-build-5",
-    "INV-design-tokens-build-8",
     "INV-design-tokens-build-9",
     "INV-design-tokens-build-19",
     "INV-design-tokens-build-20",
@@ -62,70 +60,66 @@
   "invariants_survived_attack": [
     "INV-design-tokens-build-3",
     "INV-design-tokens-build-4",
-    "INV-design-tokens-build-5",
-    "INV-design-tokens-build-8",
     "INV-design-tokens-build-9",
+    "INV-design-tokens-build-20",
     "INV-design-tokens-build-21"
   ],
   "mutations": [
     "Declared probes: INV-3 KILLED, INV-4 KILLED, INV-9 KILLED, INV-19 (unplacedProblems disabled) KILLED, INV-21 KILLED.",
-    "Own, KILLED: unknown pseudo-class counted as matching; :not(<unknown>) counted as matching; MAX_VARIANTS problem removed; combinations reduced to singles; MAX_RULE_SELECTORS cap off; var() colour closure off; layer tree flattened; parent layer's own styles ranked before its sublayers; [] not a block; @import not reported; @property inherits check off; @property initial values off; resolveVars memo off; coverage per rule instead of per selector; exclusive groups ignored; flattened-selector cap off; tw- extension prefix allowed.",
-    "Own, SURVIVED (158 passed, 1 skipped only because bin/foundry.mjs is absent in the copy): island inheritance removed (gate.ts:200 inherited = []); inherited root conditions dropped from island variants (gate.ts:202 all = [...own]); MAX_EXPANSION budget removed (cascade.ts:108); ignore entry excusing the whole rule when any selector is named (coverage.ts:118-125); canvas dropped from the measurement de-duplication key (gate.ts:247); all-true combination dropped past MAX_VARIANTS (harmless: the gate already fails there)."
+    "Round-3 guards, all KILLED: island inherits nothing (withInherited empty parent); parent root's conditions dropped from island variants (gate.ts:218); per-cascade expansion budget off (MAX_EXPANSION 8e15); ignore excuses any selector of the rule (coverage.ts:123); canvas dropped from the de-dupe key (gate.ts:237); @keyframes gated token no longer always fails; @theme --color-<token> shadow no longer always fails; skipped at-rule declarations not reported; islands never measured; islands only under :root; alias exemption without the equal-value check; island inherits raw values instead of computed ones (value and memo seed); islands skipped even when roots are empty."
   ],
   "commands_run": [
     "python3 tools/unit_brief.py design-tokens-build --stdout",
-    "FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict (exit 1: runtime checks not installed only)",
-    "cd /tmp && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy vitest run --root /home/user/Misc/foundry modules/design-tokens-build (159 passed)",
-    "cd /tmp && TZ=UTC FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy vitest run --root /home/user/Misc/foundry modules/design-tokens-build (159 passed)",
-    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (0 errors in this module)",
-    "run-heavy tsc -p /tmp/fv-design-tokens-build-3/tsconfig.strict.json --noEmit (exit 0)",
+    "FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict (exit 1, verified-partial: runtime checks not installed)",
+    "cd /tmp/fv-design-tokens-build-4/run && TZ=Asia/Kolkata|UTC FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy vitest run --root /home/user/Misc/foundry modules/design-tokens-build (169/169 each)",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (no error in this module)",
+    "run-heavy npx tsc -p /tmp/fv-design-tokens-build-4/repo/tsconfig.strict.json --noEmit (strict over src, test, examples: exit 0)",
     "run-heavy npx eslint modules/design-tokens-build (0 problems)",
     "node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib (37 files, 0 findings)",
-    "cd /tmp/fv-design-tokens-build-3/cwd && node /home/user/Misc/foundry/bin/foundry.mjs tokens build --target dart --out /tmp/fv-design-tokens-build-3/out (exit 0)",
-    "foundry tokens build: bad target, ../../x theme, unknown theme, --input, --check, missing --out value (exit 2 each); node bin/tokens.mjs build --target css,dart --json / --check / drift / bad JSON / missing input (exit 0/0/1/1/4)",
-    "node gate harness over the built reference tokens.css + tokens.manifest.json: every round-2 repro, layer trees, !important reversal, anonymous and dotted layers, [] blocks, @import, @property, ignore precision, conditions and exclusive groups, 100+ selector forms, tokenizer edge cases (escapes, comments, strings, url(), CDO, BOM, CR/FF, NUL, unclosed), colour syntaxes, CSS-wide keywords, @scope/@starting-style/@container/@keyframes/@theme/@page, island inheritance cases, performance (nested selectors, var() fan-out, 40 conditions, 3.6 MB files: at most 8.9 s)",
-    "node with tailwindcss 4.3.5 (/tmp/fdtb-tw) compile of the emitted tailwind-theme.css plus '@theme { --color-ink-3: #c8c8c8 }' and '@theme inline {...}'",
-    "AGENT.md Wire lines run in a scratch app (/tmp/fv-design-tokens-build-3/app) with node type stripping; CI=true check mode",
-    "python3 mutation runner over a copy in /tmp/fv-design-tokens-build-3/m (5 declared probes + 23 own mutations)",
-    "git status --short / git diff --stat (no change under modules/design-tokens-build; other paths belong to concurrent agents)"
+    "18 mutations in /tmp/fv-design-tokens-build-4 copy, vitest per mutation (all killed)",
+    "gate harness over the built reference tokens.css + manifest (node --import a resolve hook): selector forms, island-in-island, @scope, @starting-style, @KEYFRAMES, keyframes knob, @config, @plugin, --alpha(), shadcn HSL, themeScopes",
+    "tailwindcss 4.3.5 compile (read-only from /tmp/fdtb-tw) of tailwind-theme.css plus @theme --text-color-ink-3 / --background-color-canvas / --border-color-line-2, @config, @plugin with addBase",
+    "performance ladders: many conditional rules up to 3.9 MB (9.8 s, 655 MB, linear); many unnamed colour tokens with 5 conditions (0.5 MB 15 s 1.7 GB; 1.6 MB 80 s 4.4 GB)",
+    "node bin/foundry.mjs tokens build --target dart --out <tmp> (exit 0, 174 measurements, 0 problems); node bin/tokens.mjs build --target css,tailwind,json and --check from a temp cwd (exit 0); foundry tokens build --check gives FND-E002 as AGENT.md now says; --theme ../../etc refused",
+    "git status --short (no change under modules/design-tokens-build; modified paths belong to concurrent agents)"
   ],
   "findings": [
     {
       "severity": "major",
-      "where": "src/gate.ts:191 (rootMatches = matchRules(css, ':root', skip)), src/gate.ts:200, src/gate.ts:207, src/gate.ts:62-65 (DEFAULT_GATE_SCOPES)",
-      "what": "The island model added for the round-2 blocker is incomplete and wrong, so the gate passes overrides a browser renders below the minimum (INV-19 fail-open). (a) Every island inherits only from the plain ':root' state (html with no class), never from html.theme-light, html[data-mode=light], html.dark or html[data-mode=dark]. (b) There are no light islands, although the emitted tokens.css writes '.theme-light' and '[data-mode=\"light\"]' as bare subtree selectors, FRAMEWORK-SPEC line 997 says any subtree can force a mode, and emit-css.ts:4 itself names forced-light islands inside dark. (c) Inherited declarations are merged raw into the island's cascade and their var() references are then resolved against the island's own custom properties, whereas CSS inherits the parent's computed value (var() already substituted on html). Reproduced with the built reference tokens.css and its manifest, each ok:true with 0 problems: (1) ':root, .theme-light, [data-mode=\"light\"] { --ink-3: hsl(0 0% var(--l)); } :root:not(.dark):not([data-mode=\"dark\"]) { --l: 35%; } :root.dark, :root[data-mode=\"dark\"] { --l: 90%; }' - a .theme-light island inside html.dark shows ink-3 #e6e6e6 on canvas #f7f7f6 (about 1.2:1); (2) '.dark, [data-mode=\"dark\"] { --ink-3: hsl(0 0% var(--l)); } :root { --l: 70%; } :root.theme-light { --l: 20%; } :root.dark, :root[data-mode=\"dark\"] { --l: 70%; }' - a .dark island inside html.theme-light shows #333 on #121211 (about 1.6:1); the same with :root[data-mode=\"light\"]; (3) ':root { --l: var(--base); --base: 20%; } .dark { --base: 70%; --ink-3: hsl(0 0% var(--l)); }' - a .dark island in a default page inherits --l = 20% (ink-3 #333 on the dark canvas, about 1.6:1), the gate resolves --l through the island's --base 70% and passes. End to end, overrides.css with (3) through the AGENT.md Wire lines: defineContrastSuite registers 184 tests, all passing. Each knob sits on a state the gate measures, which is exactly what the AGENT.md gotcha tells the reader to do.",
-      "fix": "Model islands for both modes (light islands '.theme-light' and '[data-mode=\"light\"]' too) and let each island inherit from every root state (at minimum each root state of the other mode plus the default). Inherit computed values: resolve the parent root state's cascade first and pass the island the resolved strings for every name it does not declare itself, instead of the raw declarations. Add tests for the three repros above (light island in html.dark, dark island in html.theme-light / html[data-mode=light], var() knob resolved on the parent)."
-    },
-    {
-      "severity": "major",
-      "where": "src/css-parse.ts:10 and :206 (every other at-rule block, including @theme and @keyframes, is pushed as 'skip' with no report)",
-      "what": "Colour declarations inside skipped at-rules disappear without a word, so the gate passes stylesheets that change a gated token on the page. (1) Tailwind v4 @theme, the normal way a Tailwind app tweaks a colour in its CSS: overrides.css '@theme { --color-ink-3: #c8c8c8; }' passes the gate (ok:true, 0 problems); compiling the emitted tailwind-theme.css plus that block with the pinned tailwindcss 4.3.5 gives '.text-ink-3 { color: var(--color-ink-3); }' with '--color-ink-3: #c8c8c8' (and '@theme inline' inlines #c8c8c8 into the utility), i.e. 1.56:1 metadata text. (2) '@keyframes k { to { --ink-3: #c8c8c8 } } :root { animation: k 1ms forwards }' (also @-webkit-keyframes): custom properties animate discretely and 'forwards' keeps the value on html; the gate passes. INV-19 promises that every override a browser applies is measured or reported.",
-      "fix": "Report, with file:line, every colour custom-property declaration found inside a skipped at-rule; for @theme, fail when a --color-<name> shadows a name the bridge maps (or measure it as that token on :root in layer theme), and for @keyframes fail when a frame sets a colour token. Add both repros as tests."
-    },
-    {
-      "severity": "major",
-      "where": "test/gate-states.test.ts, test/gate-fail-closed.test.ts (INV-19, INV-20); src/gate.ts:200 and :202, src/cascade.ts:108",
-      "what": "Three guards that the round-2 fix claims and the invariants name have no killing test (mutations survive with every test green): (a) island inheritance removed ('const inherited = []' at gate.ts:200) - with it removed, '.dark { --ink-3: hsl(0 0% var(--l, 70%)) } :root:not(.dark) { --l: 20% }' passes, which the real code correctly fails; (b) the inherited root rules' conditions dropped from island variants ('const all = [...own]' at gate.ts:202) - '@media screen { :root:not(.dark) { --l: 20% } }' with the same island rule would then pass; (c) the per-cascade expansion budget removed (MAX_EXPANSION = 8e12): a 3.4 MB stylesheet of 1,500 names each '250 x var(--a)' over a 250-character --a then gates in 7.5 s with 724 MB RSS and answers ok:true, versus 0.2 s, 148 MB and fail-closed with the budget. INV-19's rule text names the island inheritance and INV-20's names the expansion cap and a fan-out performance guard, so both tests are vacuous for these clauses.",
-      "fix": "Add an INV-19 test whose island value only fails through a knob inherited from html (base and under a condition), and an INV-20 test with many names that each expand to a large value (not one shared value, which the memo already covers) asserting the unmeasurable problem and a time bound."
+      "where": "src/coverage.ts:144-150 (only '@theme --color-<name>' is mapped to a gated token)",
+      "what": "Tailwind v4 reads a colour utility from its own namespace before --color: in tailwindcss 4.3.5 text-* uses ['--text-color','--color'], bg-* ['--background-color','--color'], border-* ['--border-color','--color'], and likewise --ring-color, --ring-offset-color, --outline-color, --divide-color, --accent-color, --caret-color, --placeholder-color, --fill, --stroke, --text-decoration-color, --box-shadow-color, --drop-shadow-color, --text-shadow-color. Compiling the emitted tailwind-theme.css plus '@theme { --text-color-ink-3: #c8c8c8; }' gives '.text-ink-3 { color: var(--text-color-ink-3) }' with --text-color-ink-3: #c8c8c8 (and '@theme inline' writes 'color: #c8c8c8'); '--background-color-canvas: #000' and '--border-color-line-2: #fff' shadow bg-canvas and border-line-2 the same way. The gate treats these as ordinary @theme colours, so with ignore [{ selector: '@theme', reason: 'brand colours' }] - the escape AGENT.md documents for an app's own Tailwind colours - the reference tokens.css plus that override answers ok:true, 0 problems, while metadata text renders at 1.56:1. INV-19 says a @theme value that shadows the bridge's mapping of a gated token always fails, whatever the ignore list says.",
+      "fix": "In unplacedProblems, map a @theme name '<ns>-<token>' for every Tailwind colour namespace (color, text-color, background-color, border-color, divide-color, ring-color, ring-offset-color, outline-color, accent-color, caret-color, placeholder-color, fill, stroke, text-decoration-color, box-shadow-color, drop-shadow-color, text-shadow-color) to the token and fail it unignorably when the token is gated (the bridge's own --color-<token>: var(--<token>) stays allowed); add the --text-color-ink-3 repro with the @theme ignore as a test, plus the real-Tailwind compile."
     },
     {
       "severity": "minor",
-      "where": "src/coverage.ts:118-125 (isIgnored)",
-      "what": "The round-2 minor fix (an ignore entry excuses only the selector it names) works, but no test kills its removal: mutating isIgnored to excuse a rule when any of its selectors is named leaves all tests green, so '@media screen { :root:not(.dark), .print-only { --ink-3: #c8c8c8 } }' with ignore [{ selector: '.print-only' }] would pass again unnoticed.",
-      "fix": "Add the round-2 repro as a test."
+      "where": "src/gate.ts:208-210 (islands sit only directly under a root state; recorded deviation)",
+      "what": "A mode island nested in an island of the other mode is not modelled, and FRAMEWORK-SPEC 8.4 says any subtree can force a mode. With the reference tokens.css, '.theme-light { --ink-3: hsl(0 0% var(--l, 35%)); } .dark, [data-mode=\"dark\"] { --l: 90%; } :root.dark, :root[data-mode=\"dark\"] { --l: 35%; }' passes (ok:true, 0 problems) although a .theme-light card inside a .dark section shows ink-3 at about 1.2:1; '.dark:not(:root) { --l: 90% }' and the mirrored dark-in-light case pass too. It needs a knob whose island value differs from the same-mode html, so it is an edge case.",
+      "fix": "Also measure each island inside each island of the other mode (one level more, or until no new values appear), or report a colour knob whose value on an island differs from the same mode's root state."
     },
     {
       "severity": "minor",
-      "where": "src/gate.ts:247 (de-duplication key)",
-      "what": "Dropping the canvas signature from the 'already measured' key survives every test; no test has a translucent background whose canvas differs between two states, so a regression that skips the second state would go unnoticed.",
-      "fix": "Add a test with a translucent bg pair and a state-specific canvas."
+      "where": "src/gate.ts:245-259 (one 'in no pair' problem per token per state per variant)",
+      "what": "The problem list grows with input times states times variants: 5,000 unnamed colour tokens declared on the five default selectors plus the same block under 5 media queries (0.5 MB) yields 3.9 million problems in 15 s and 1.7 GB RSS; 1.6 MB yields 11.6 million problems in 80 s and 4.4 GB, so a 4 MB file exhausts memory. It fails closed, but one unnamed token under 5 conditions is reported 777 times.",
+      "fix": "Report each undeclared token once per declaration (file:line) with the states it appears in, and cap the list with a count of the rest."
     },
     {
       "severity": "minor",
-      "where": "AGENT.md Install",
-      "what": "AGENT.md presents '--input theme.json' and '--check' right after the 'foundry tokens build ...' command, but through the CLI 'foundry tokens build --input x', '--check' and '--json' fail with FND-E002 and '--target css,dart' with FND-E001; they work only through 'node bin/tokens.mjs build' or the app script 'npm run tokens:build'.",
-      "fix": "Say that --input, --check, --json and comma-separated targets belong to the tokens:build script (or have the CLI owner forward them)."
+      "where": "src/css-parse.ts:160-162 (only @layer and @import statements are recognised)",
+      "what": "@plugin and @config pass silently, although they load code the gate cannot follow, just as @import does. Verified with tailwindcss 4.3.5: a plugin's addBase({ ':root': { '--ink-3': '#c8c8c8 !important' } }) emits '@layer base { :root { --ink-3: #c8c8c8 !important } }', which beats the unlayered tokens.css, and the gate answers ok:true for '@plugin \"./p.js\";'.",
+      "fix": "Report @plugin and @config with file:line like @import (ignorable with a reason)."
+    },
+    {
+      "severity": "minor",
+      "where": "src/emit-css.ts / src/emit-data.ts (tokenManifest) with emitShadcnHsl",
+      "what": "The emitted shadcn-hsl.css fails the gate against the emitted manifest: emitCss(theme, { aliases: false }) plus shadcn-hsl.css (plus tailwind-theme.css) gives 46 problems ('colour token --background is in no pair ...'), because the alias exemption works only through var(). An HSL-mode app that gates the stylesheets the browser loads, as AGENT.md 'Use when' suggests, gets false failures and has to exempt every shadcn name by hand.",
+      "fix": "Have tokenManifest (or an option of it) list the shadcn names as aliases of their roles, or accept a bare triplet equal to its role's value; or say in AGENT.md which files to pass in HSL mode."
+    },
+    {
+      "severity": "minor",
+      "where": "src/gate.ts:249 (unnamed-token skip test)",
+      "what": "An unnamed token written with Tailwind's --alpha() ('--soft: --alpha(var(--ink-1) / 20%)' on every scope selector) is skipped as not a colour, so a new translucent text colour passes as uncovered; color-mix() and relative rgb(from ...) are reported.",
+      "fix": "Treat a value that reads a colour token through var() (refsAny) as a colour in this check too."
     }
   ],
-  "notes": "Round 3. Every round-2 finding's own repro now behaves correctly: the html/.theme-light, .dark/[data-mode] and prefers-color-scheme repros fail; 'html, *', ':where(:root), *' and '.theme-light, body' report the '*' or 'body' part with file:line; var() lightness knobs (conditional and on an unmatched selector) fail; @media screen + @supports combinations fail and 'exclusive' lets the colour-scheme pair pass; nested layers rank as a tree (also anonymous, dotted, !important reversal and parent-own-after-sublayer, both directions checked so it is not just failing everything); '[' blocks, @import (with and without layer()), non-inheriting @property fail; ignore is exact; tw- extension names are refused. The nested-selector and var() fan-out inputs from round 2 now throw RangeError or fail closed in milliseconds; a 3.6 MB file of complex selectors gates in 8.9 s. 100+ selector forms, tokenizer edge cases and colour syntaxes all fail closed where a browser would apply a bad value. bin/tokens.mjs works from a temp cwd on Node 22.23 and through 'foundry tokens build --target dart --out <tmpdir>' (exit 0, tokens.g.dart, 174 measurements, 0 problems); exit codes 0/1/2/4 behave as documented; --theme refuses path traversal. The Wire lines run as written in a scratch app. The remaining majors are the island model (new in this round) and colour declarations hidden in skipped at-rules (@theme, @keyframes), plus survived mutations for the new guards. git status shows no change under modules/design-tokens-build; the modified paths belong to concurrent agents. Experiments were in /tmp/fv-design-tokens-build-3, deleted afterwards."
+  "notes": "Round 4. The fixer's round-3 claims hold: islands of both modes are measured inside every root state and inherit computed values with the parent's conditions; skipped at-rules are reported with file:line, with @theme --color-<token> shadows and @keyframes frames on gated tokens failing even when ignored; the new killing tests catch all 13 targeted mutations, and the declared probes are all killed. The reference theme passes alone and with the emitted tailwind-theme.css (174 measurements, 0 problems), and a typical Tailwind overrides file (@custom-variant, @theme inline fonts, @utility, @keyframes without tokens, @apply, print media) passes. 35 more selector forms (attribute operators and flags, @scope with limits and bare declarations, :lang, :dir, :has, :host, structural pseudo-classes) fail closed or pass only where the browser value really passes. The reader is linear for conditional rules up to the 4 MB cap (3.9 MB in 9.8 s). The remaining major is Tailwind's per-utility colour namespaces (--text-color-<token> and others) shadowing the bridge, which an '@theme' ignore lets pass; the minors are nested islands (a recorded deviation), an unbounded problem list, @plugin/@config not reported, false failures on the emitted shadcn-hsl.css and --alpha() tokens. AGENT.md is 60 lines with the fixed headings, and its Install line now says correctly which flags work only through bin/tokens.mjs. git status shows no change under modules/design-tokens-build. Experiments were in /tmp/fv-design-tokens-build-4, deleted afterwards; /tmp/fdtb-tw was only read."
 }

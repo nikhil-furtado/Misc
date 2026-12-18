@@ -31,8 +31,10 @@ describe("the structured logger", () => {
     log.error(`failed: ${LEARNED}`, new Error("outer", { cause }), { requestBody: { password: "hunter2-pw" } });
     log.child({ scope: "jobs", token: SK }).debug("child");
     log.info("boxed", { v: new String(LEARNED), w: [new String(SK)] }); // never one character per key
-    expect(records).toHaveLength(5);
-    assertNoLeak(records, [SK, LEARNED, "abcdefgh", "hunter2-pw"]);
+    // A shapeless password under a run-together name in either case: a lower-cased SQL column, an env-style label.
+    log.info("DBPASS=plainword9 retried", { row: { pwdhash: "plainword8" } });
+    expect(records).toHaveLength(6);
+    assertNoLeak(records, [SK, LEARNED, "abcdefgh", "hunter2-pw", "plainword9", "plainword8"]);
     expect(records.every((r) => (r.redactions ?? 0) > 0)).toBe(true);
   });
 

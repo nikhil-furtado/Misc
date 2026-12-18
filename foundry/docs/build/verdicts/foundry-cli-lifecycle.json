@@ -1,6 +1,6 @@
 {
   "unit": "foundry-cli-lifecycle",
-  "round": 5,
+  "round": 6,
   "verdict": "fail",
   "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
@@ -11,27 +11,27 @@
     {
       "item": "node --test tools/lifecycle/test passes",
       "holds": true,
-      "evidence": "105/105, 0 skipped, through tools/toolchain/run-heavy with cwd and HOME under /tmp/fv-foundry-cli-lifecycle-5, TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=23 and TZ=UTC FOUNDRY_TEST_SHUFFLE=7; the 27 in-suite probes ran; no stray user/ or .claude/ in the repo."
+      "evidence": "106/106, 0 skipped, through tools/toolchain/run-heavy with cwd and HOME under /tmp/fv-foundry-cli-lifecycle-6, TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=41 and TZ=UTC FOUNDRY_TEST_SHUFFLE=5; the 27 in-suite probes ran; no stray user/ or .claude/ in the repo."
     },
     {
       "item": "Managed module: upgrade overwrites cleanly and doctor exits non-zero when a managed file hash differs from the lock",
       "holds": true,
-      "evidence": "Only blank lines changed outside contrast.mjs/css-read.mjs since round 4 (git diff a9efca1..407b01b); upgrade-managed and doctor tests (real CLI in process) pass in both time zones; round 4's real-CLI demonstration stands."
+      "evidence": "Real CLI on a scratch app: doctor 0 and status --ci 0 when clean; after editing src/foundry/core-guard/src/index.ts doctor exits 1 ('FAIL drift: DRIFT core-guard: src/index.ts differ from the lock') and status --ci exits 1. upgrade-managed tests pass; only contrast.mjs/css-read.mjs changed in src since round 5."
     },
     {
       "item": "Owned module: separate hunks merge via git merge-file against .foundry/base; overlapping hunks leave markers, UPGRADE-REPORT.md, exit 3, tree unchanged",
       "holds": true,
-      "evidence": "INV-6/7/8/25 tests pass; merge/stage code unchanged since the round 4 real-CLI check."
+      "evidence": "upgrade-owned tests (INV-6/7/8/25) pass in both time zones; merge/stage code unchanged since the round 4 real-CLI check."
     },
     {
       "item": "upgrade --security-only applies only [security] patch releases; status --ci exits non-zero on an unapplied advisory or managed drift",
       "holds": true,
-      "evidence": "status and upgrade-managed tests pass; code unchanged since round 4's real-CLI check."
+      "evidence": "status and upgrade-managed tests pass; status --ci drift exit 1 reproduced through the real CLI."
     },
     {
       "item": "backport <id> emits a patch git apply accepts against modules/<id>/ in the kit",
       "holds": true,
-      "evidence": "INV-15 test (git apply --check and git apply in the kit) passes."
+      "evidence": "backport tests (git apply --check and git apply in the kit) pass; code unchanged."
     },
     {
       "item": "upgrade never needs the Foundry git history or an absolute Foundry path from the lock",
@@ -41,85 +41,89 @@
     {
       "item": "theme overrides.css is preserved across upgrades and the contrast gate runs over the final cascade (theme + overrides)",
       "holds": false,
-      "evidence": "Preservation holds (INV-13) and the round 4 major is fixed for well-formed CSS: theme value at (0,2,0), (0,1,0) and --color- alias repairs refused, (0,2,0)/!important repairs accepted (real CLI test INV-14 passes; my mutations M1-M3, M8, M9, M14 killed). But the gate still reads overrides a browser discards as applying: a custom property value holding a bad-url or bad-string token is dropped by a browser (CSS Syntax 3 <declaration-value>), yet the gate takes its payload as the colour and drops the theme value. Real CLI (scratch kit, theme calm ink-1 #aaaaaa = 2.32:1): overrides.css '[data-theme=\"calm\"][data-mode=\"light\"] { --ink-1: url(#1a1c20 x); }' or ':root { --ink-1: \"#1a1c20<newline>!important; }' -> 'foundry upgrade --all' exit 0 installs the theme and 'foundry doctor' exit 0 with no contrast FAIL; a browser renders ink-1 at 2.32:1. See findings[0]."
+      "evidence": "Preservation holds and every round 5 claim checks out (bad string/bad url() at any depth dropped, comment boundary, CSS Color 4 grammar, list guard, linear indexing, max-of-list parent; 13 own mutations killed). But the gate still passes themes a browser renders below AA. Real CLI, scratch kit, theme calm ink-1 #aaaaaa (2.32:1), 'foundry upgrade --all' exit 0 (theme installed) and 'foundry doctor' exit 0 with each of: '[data-theme=\"calm\"][data-mode=\"light\"] { --y: #1a1c20; --ink-1: var(--y, x ]); }' and the same with '}' (a browser drops --ink-1: unmatched closer); '[data-theme=\"calm\"][data-mode=\"light\"]html { --ink-1: #1a1c20; }' and '[data-mode=\"light\"]html { --ink-1: #1a1c20 !important; }' (a browser drops the rule: a type selector must open its compound); '[data-theme=\"calm\"][data-mode=\"light\"] { --ink-1: #1a1c20; }' (the AGENT.md repair) leaves every forced-mode subtree, which tokens.css themes through '[data-theme=\"calm\"] [data-mode=\"light\"]', at 2.32:1; 'o<U+212A>lch(0.2 0.02 260)' (Kelvin sign) is read as a colour. See findings[0..3]."
     },
     {
       "item": "install-skills --print prints exactly what would be written and writes nothing; without --user refuses; with --user writes a skill and a pointer line only",
       "holds": true,
-      "evidence": "INV-21/22 tests and the symlink/missing SKILL.md test pass; code unchanged since round 4."
+      "evidence": "Real CLI with HOME a scratch dir: --print exit 0 and the HOME snapshot unchanged; no flag exit 2; --user exit 0. INV-21/22 tests pass."
     },
     {
       "item": "A [breaking] release ships MIGRATION: text and an optional codemod the CLI runs before the merge",
       "holds": true,
-      "evidence": "INV-10/11/29 tests pass (refusal without --major with MIGRATION text, codemod before merge, permission model, SIGKILL at timeout)."
+      "evidence": "breaking tests (INV-10/11/29) pass; code unchanged since round 4."
     }
   ],
   "invariants_attacked": [
-    "INV-12",
-    "INV-14",
-    "INV-28"
+    "INV-foundry-cli-lifecycle-12",
+    "INV-foundry-cli-lifecycle-14"
   ],
   "invariants_survived_attack": [],
   "prior_findings": [
     {
-      "finding": "major: theme placed below (0,1,0) overrides and --color-<role> read as the role",
-      "status": "fixed for well-formed CSS",
-      "evidence": "contrast.mjs:176-190 THEME_SPEC=2000, addDecl adds the alias only as a may-apply candidate; themes.test.mjs:138-157 and :204-229 pin it; mutations THEME_SPEC 1000 (3 fail), any sure override drops theme (3), alias sure (2), important ignored (1), nested & loses parent specificity (1), @-rule keeps sure (3) all killed."
+      "finding": "major: bad-string/bad-url values read as colours; comment joins tokens; parseColor accepts syntax CSS rejects",
+      "status": "partly fixed",
+      "evidence": "Fixed as claimed: hasBad recurses (css-read.mjs:81), contents() drops the declaration (:115), text() keeps the comment boundary (:61, :78), components() follows the Color 4 grammar (contrast.mjs:40-50); mutations M1 hasBad top-level only (1 fail), M2 keep bad decl (2), M3 drop comment boundary (1), M4 commas in oklch (2), M8 alpha without '/' (2), M9 NUM accepting '1.' (1), M11 rgb legacy mixing (1), M12 hsl legacy numbers (1) all killed. Not fixed: the same CSS Syntax rule also excludes unmatched ), ], } (findings[0]); ASCII case folding of function names (findings[3])."
     },
     {
-      "finding": "minor: closer matching and newline-ended strings unpinned",
+      "finding": "minor: untrusted-selector-list guard unpinned",
       "status": "fixed",
-      "evidence": "themes.test.mjs:102-105; mutations killed (1 each)."
+      "evidence": "M5 (guard removed) fails themes.test.mjs (1)."
     },
     {
-      "finding": "minor: unbounded recursion on deep nesting",
+      "finding": "minor: roleValues quadratic",
       "status": "fixed",
-      "evidence": "css-read.mjs:64-75 MAX_DEPTH; gate problem line pinned at themes.test.mjs:121-123 and CLI :216-219; removing the cap fails 3 tests."
+      "evidence": "2k/16k/128k rules: 0.25/0.55/3.4 s on the shared host (linear); ladder test present."
     },
     {
-      "finding": "minor: tracked() ls-files failure unpinned",
+      "finding": "minor: max-of-list parent specificity unpinned",
       "status": "fixed",
-      "evidence": "doctor.test.mjs fake git; flipping to untracked fails 1 test."
+      "evidence": "M10 Math.max -> Math.min fails themes.test.mjs (1)."
     }
   ],
   "commands_run": [
     "python3 tools/unit_brief.py foundry-cli-lifecycle --stdout",
-    "cd /tmp/fv-foundry-cli-lifecycle-5 && HOME=/tmp/fv-foundry-cli-lifecycle-5/home TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=23 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 105 pass, 0 fail",
-    "same with TZ=UTC FOUNDRY_TEST_SHUFFLE=7 -> 105 pass, 0 fail",
-    "HOME=/tmp/fv-foundry-cli-lifecycle-5/home tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> exit 1 FND-E050 only for not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 n/a",
+    "git diff --stat 81b9158 6c00595 -- tools/lifecycle (contrast.mjs, css-read.mjs, themes.test.mjs, AGENT.md, CHANGELOG.md, lessons.json)",
+    "cd /tmp/fv-foundry-cli-lifecycle-6 && HOME=/tmp/fv-foundry-cli-lifecycle-6/home TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=41 tools/toolchain/run-heavy node --test tools/lifecycle/test -> 106 pass, 0 fail",
+    "same with TZ=UTC FOUNDRY_TEST_SHUFFLE=5 -> 106 pass, 0 fail",
+    "HOME=/tmp/fv-foundry-cli-lifecycle-6/home tools/toolchain/run-heavy node bin/foundry.mjs verify foundry-cli-lifecycle --strict -> exit 1 FND-E050 only for not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 n/a",
     "node tools/scanners/guard.mjs tools/lifecycle -> 86 files, 0 errors, 0 warnings",
-    "git diff --stat a9efca1 407b01b -- tools/lifecycle (round 4 fix touched contrast.mjs, css-read.mjs, tests; lib.mjs blank lines only)",
-    "15 own mutations on a scratch copy (/tmp/fv-foundry-cli-lifecycle-5/f), each against its test file",
-    "gateCascade probes with bad-url, bad-string, comment-joined and non-CSS colour syntaxes",
-    "real-CLI probe (helpers newApp + foundry upgrade --all + doctor) with five overrides.css variants",
-    "timing probe: gateCascade over 2k/8k/32k root declarations",
-    "git status --short; check for stray user/ and .claude/; rm -rf /tmp/fv-foundry-cli-lifecycle-5"
+    "gateCascade probes on a scratch copy (unmatched closers in var() fallback, type selector after attributes, Kelvin sign, CDO, CSS-wide keywords, empty value, scientific notation, island repairs, 300k-item selector list, 2k/16k/128k rule ladder)",
+    "real CLI through the test helpers on a scratch kit (TMPDIR and HOME under the scratch dir): upgrade --all and doctor for each candidate override; doctor/status --ci on managed drift; install-skills --print/none/--user",
+    "13 mutations on the scratch copy against themes.test.mjs (M1-M13, all killed, including the declared INV-12 and INV-14 probes)",
+    "git status --short (only other units' files modified); rm -rf /tmp/fv-foundry-cli-lifecycle-6"
   ],
   "findings": [
     {
       "severity": "major",
-      "where": "tools/lifecycle/src/css-read.mjs:78-79 (text() prints a bad/bad-url token's payload and joins tokens a comment separated), :81-96 (declaration() keeps a custom property value a browser rejects); tools/lifecycle/src/contrast.mjs:43-57 (parseColor accepts colour syntax CSS rejects), :190 (the theme value is dropped for such a declaration)",
-      "what": "INV-12/INV-14 still fail open, now on values the browser discards or cannot use. (1) CSS Syntax 3 <declaration-value> excludes bad-string and bad-url tokens, so a browser drops '--ink-1: url(#1a1c20 x)' and '--ink-1: \"#1a1c20<newline>' entirely and the theme's [data-theme][data-mode] value applies; the gate reads the payload '#1a1c20' as the role's value and, because the rule surely sets the root at (0,2,0) or is !important, drops the theme value. Real CLI, theme calm ink-1 #aaaaaa (2.32:1): overrides '[data-theme=\"calm\"][data-mode=\"light\"] { --ink-1: url(#1a1c20 x); }' and ':root { --ink-1: \"#1a1c20<newline>!important; }' -> foundry upgrade --all exit 0 (theme installed) and foundry doctor exit 0; the page renders body text at 2.32:1. (2) The gate also certifies values a browser computes as invalid (color then reverts to the inherited value, which the gate never checks; under a registered <color> @property the declaration is dropped and the theme value shows): '#1a1/**/c20' (hash + ident, read as #1a1c20), 'rgb(26, 28 32)', 'hsl(220, 13% 10%)', 'rgb(26 28 32 0.9)', 'rgb(26 28 32 /)', 'rgba(26 28 32, 1)', 'oklch(0.25, 0.02, 260)' all parse as colours; the same CLI upgrade with '--ink-1: rgb(26, 28 32)' at (0,2,0) exits 0. This contradicts INV-12's own rule ('reads CSS as a browser does') and the gate's 'an unreadable colour fails closed'. Mutation M15 (drop bad tokens from text()) survives themes.test.mjs: nothing pins bad tokens in a value.",
-      "fix": "In declaration() (or walk), drop a custom property declaration whose value contains a bad or bad-url token at any depth, as a browser does (then the theme value stays). In text(), keep a token boundary that only a comment marked (emit a space, or mark the value unreadable), so '#1a1/**/c20' does not become '#1a1c20'. Make parseColor follow CSS Color 4: commas only in rgb/rgba/hsl/hsla and then between every component (no mixing), modern syntax needs '/' before an alpha and a value after it, no commas in oklch. Add each input above as a fails(...) case in the INV-12 'reads CSS as a browser does' test (with the weak #bdbdbd theme and a (0,2,0) selector, so the case cannot pass by the theme value alone) and one CLI case to the INV-14 refusal test."
+      "where": "tools/lifecycle/src/css-read.mjs:81 (hasBad looks only for bad tokens), :95-96, :115",
+      "what": "INV-12/INV-14 fail open on a value a browser discards. CSS Syntax 3 <declaration-value> excludes unmatched ), ] and } as well as bad tokens (Firefox reports UnbalancedClose*InDeclarationValueBlock; Chrome's variable parser refuses them), so '--ink-1: var(--y, x ])' or 'var(--y, x })' is dropped and the theme's (0,2,0) value applies. The reader keeps the declaration, and resolveRole never reads the fallback when --y is surely defined, so it reads --y's colour and drops the theme value. Real CLI, theme calm ink-1 #aaaaaa (2.32:1), overrides '[data-theme=\"calm\"][data-mode=\"light\"] { --y: #1a1c20; --ink-1: var(--y, x ]); }' (and with '}'): foundry upgrade --all exit 0 installs the theme, foundry doctor exit 0; the page renders body text at 2.32:1. A stray bracket in a fallback ('var(--brand-ink, #1a1c20])') is an ordinary typo.",
+      "fix": "In blocks() every closer that ends up as a kid is unmatched by construction, so make hasBad also return true for x.t === ')' || ']' || '}' at any depth (and for a top-level '!' delim other than the !important suffix). Add both inputs as failsWeak cases in the INV-12 'reads CSS as a browser does' test and one to the INV-14 CLI refusal test."
+    },
+    {
+      "severity": "major",
+      "where": "tools/lifecycle/src/contrast.mjs:102 (complex() accepts a type selector anywhere in a compound)",
+      "what": "Selectors 4 requires a type (or universal) selector to open its compound; browsers drop a rule whose selector is '[data-theme=\"calm\"][data-mode=\"light\"]html' or '[data-mode=\"light\"]html', so the theme value applies. complex() trusts both, facts() counts them as plain root tests at (0,2,1) / (0,1,1), so the rule surely beats the theme block (the second with !important). Real CLI with theme ink-1 #aaaaaa: '[data-theme=\"calm\"][data-mode=\"light\"]html { --ink-1: #1a1c20; }' and '[data-mode=\"light\"]html { --ink-1: #1a1c20 !important; }' -> upgrade --all exit 0, doctor exit 0, rendered 2.32:1.",
+      "fix": "In complex(), return null (untrusted) when a type or universal selector follows any simple selector in its compound other than '&' (CSS Nesting allows '&div'). Pin it with a failsWeak case."
+    },
+    {
+      "severity": "major",
+      "where": "tools/lifecycle/src/contrast.mjs:180-197 (roleValues judges the page root only); AGENT.md:53 (repair recipe); FRAMEWORK-SPEC.md:997; modules/design-tokens-build/src/emit-css.ts:29",
+      "what": "Spec 8.4 says any subtree can force a mode, and the token build themes such a subtree through '[data-theme=\"<id>\"] [data-mode=\"<m>\"]' (0,2,0) on the subtree element itself (defaultScopes does the same with '[data-mode]', '.dark', '.theme-light'). The repairs the gate accepts, the AGENT.md recipe '[data-theme=\"<id>\"][data-mode=\"<m>\"]' or ':root { ... !important }', only set the root, and inheritance never beats the island's own declaration, so every forced-mode subtree keeps the failing theme value. Real CLI: theme ink-1 #aaaaaa, overrides '[data-theme=\"calm\"][data-mode=\"light\"] { --ink-1: #1a1c20; }' -> upgrade --all and doctor exit 0, while any element with data-mode=\"light\" renders ink-1 at 2.32:1. Module level: theme with dark ink-1 #555555 on canvas #111111 (2.53:1) passes with '[data-theme=\"calm\"][data-mode=\"dark\"] { --ink-1: #eeeeee; }' or ':root { --ink-1: #eeeeee !important; }'. The deviation 'judges the page root' states the model; but the acceptance item is the final cascade, and the recipe the unit teaches certifies a theme the spec's own islands render below AA.",
+      "fix": "Gate a second element state per mode: an island <x data-mode=\"m\"> under the themed root, holding the theme value at (0,2,0) from the descendant block. An override beats it there only when one of its selectors surely matches such an element (e.g. '[data-theme=\"<id>\"] [data-mode=\"<m>\"]' or a plain '[data-mode=\"<m>\"]' compound at >= (0,2,0) or !important). Teach the repair as '[data-theme=\"<id>\"][data-mode=\"<m>\"], [data-theme=\"<id>\"] [data-mode=\"<m>\"]' in AGENT.md and add a failing-then-passing pair to the INV-14 CLI test."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/contrast.mjs:149 (a list with an untrusted selector makes nothing sure); test/themes.test.mjs:147",
-      "what": "The guard that an unknown or malformed selector in a list drops the whole rule is no longer pinned: the cases ':root, ::-x-unknown' and ':root, a[' use a (0,1,0) selector, which since round 4 can never beat the theme block anyway. Replacing the guard with the raw state survives themes.test.mjs (0 fail) and then ':root:root, ::-x-unknown { --ink-1: #202020; }' repairs a failing theme although a browser drops that rule. Shipped behaviour is correct.",
-      "fix": "Change the two cases to ':root:root, ::-x-unknown { ... }' and ':root:root, a[ { ... }' (or '[data-theme=\"calm\"][data-mode=\"light\"], ::-x-unknown')."
+      "where": "tools/lifecycle/src/contrast.mjs:53 (String.toLowerCase on the colour text)",
+      "what": "CSS matches function names ASCII case-insensitively, but toLowerCase folds U+212A KELVIN SIGN to 'k', so 'o<U+212A>lch(0.2 0.02 260)' (raw or as the escape 'o\\212A lch(...)') is read as a dark oklch colour; a browser treats it as an invalid colour (the property using var() becomes unset). Real CLI: upgrade --all and doctor exit 0 with it on ink-1; on --signal the fill would go transparent and a white on-signal label would sit on the white canvas. Needs a deliberate code point, hence minor.",
+      "fix": "Lower-case ASCII only (lowerAscii already exists in contrast.mjs) before matching hex and function names; add the input to the parseColor 'bad' list."
     },
     {
       "severity": "minor",
-      "where": "tools/lifecycle/src/contrast.mjs:185-188 (roleValues: sure.some(...) inside the loop over every declaration); no size cap on overrides.css",
-      "what": "Gate time is quadratic in the number of root declarations: 2k declarations 0.16 s, 8k 1.3 s, 32k (470 KB) 12.5 s per theme, so a few MB of overrides.css stalls doctor and upgrade for many minutes. Unrealistic for an app-owned file, but unbounded.",
-      "fix": "Index the sure declarations by name (Map name -> list) once per mode, or refuse overrides.css above a size cap with a gate problem line like the depth cap."
-    },
-    {
-      "severity": "minor",
-      "where": "tools/lifecycle/src/contrast.mjs:153 (selectorInfo parent spec uses Math.max)",
-      "what": "Mutation Math.max -> Math.min for a nested parent's specificity survives; it only makes the gate stricter (a parent list like ':root, html { &[data-mode=\"light\"] {...} }' would no longer repair), so it is not a fail-open, but the :is()-style 'max of the list' rule is unpinned.",
-      "fix": "Optional: add ':root, html { &[data-theme=\"calm\"] { --ink-1: #202020; } }' as a passing repair."
+      "where": "tools/lifecycle/src/contrast.mjs:155 and :157 (Math.max(...array) over a selector list)",
+      "what": "A selector list of about 300k items throws RangeError (Maximum call stack size exceeded) from the spread, and doctor and upgrade --all exit 4 with 'FND-E090 Environment problem: internal error'. It fails closed, but names the environment instead of overrides.css, as round 4's depth cap was fixed to do.",
+      "fix": "Reduce with a loop (or cap the list length and add a problem line naming overrides.css); pin it beside the depth-cap case."
     }
   ],
-  "notes": "Verdict fail at verified-partial; the claimed status is confirmed (105/105 in both time zones through run-heavy with cwd and HOME under /tmp; verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks; guard scanner clean; AGENT.md 63 lines with the standard headings and an accurate theme-cascade gotcha; nothing written outside tools/lifecycle, the uncommitted changes in the tree are core-observability's). Every round 4 finding is fixed and pinned: the theme value now sits at (0,2,0) per FRAMEWORK-SPEC 8.4, (0,1,0) and --color- alias repairs are refused, the closer/newline-string rules, the depth cap (problem line, not FND-E090) and tracked() failing closed are all killed by mutation. Mutation summary (own, 15): killed 12 (THEME_SPEC 1000, any sure override drops theme, alias sure, depth cap removed, any closer pops, strings past newline, ls-files failure untracked, !important ignored, nested & drops parent spec, lost ignores cand, type counted as class, @-rule keeps sure); survived 3 (untrusted-list guard: minor, fail-open under mutation; parent spec max->min: stricter only; bad tokens dropped from text(): shows the major). The remaining major is narrower than round 4's (it needs malformed or non-CSS colour syntax in overrides.css), but it is a reproducible real-CLI install of a theme rendering at 2.32:1 with doctor green, against INV-12's stated rule. Scratch /tmp/fv-foundry-cli-lifecycle-5 deleted; no processes of mine left running; no stray files in the repo."
+  "notes": "Verdict fail at verified-partial; the claimed status is confirmed (106/106 in both time zones through run-heavy with cwd and HOME under /tmp; verify --strict passes every installed check and exits 1 FND-E050 only for the not-installed runtime checks; guard scanner clean; nothing written outside tools/lifecycle; the other modified files in the tree belong to core-observability and core-money). Every round 5 claim holds and is pinned: 13 own mutations killed (bad tokens top-level only, bad declaration kept, comment boundary removed, commas in oklch, untrusted-list guard removed, theme beaten at (0,1,0), the declared INV-12 and INV-14 probes, alpha without '/', NUM accepting '1.', parent max->min, rgb legacy mixing, hsl legacy numbers). Inputs that did not break it: CDO before a rule, CSS-wide keywords and an empty value through var(), '!' inside a function, scientific notation, comment-split selectors and values, var() cycles. Three majors remain, each a reproducible real-CLI install of a theme rendering ink-1 at 2.32:1 with doctor green: an unmatched ] or } in a var() fallback (sibling of the bad-token rule fixed this round), a type selector after attribute tests, and root-only repairs that miss the forced-mode subtrees spec 8.4 and the token build provide. Scratch /tmp/fv-foundry-cli-lifecycle-6 deleted; no processes of mine left running; no stray user/ or .claude/ in the repo."
 }

@@ -118,10 +118,15 @@ function labelledValueEnd(text: string, from: number, label: string): number {
   const query = lead === "?" || lead === "&" || lead === "#" || lead === ";";
   const jsonKey = /["'][ \t]*[:=]/.test(label);
   const n = text.length;
+  // A value that is empty or starts with a placeholder (the cookie detector's work) ends at `; `, so `sid=; Max-Age=0`
+  // and `sid=[redacted:9chars]; Secure; HttpOnly` keep their attributes and a second pass reads what the first did.
+  PLACEHOLDER_AT.lastIndex = from;
+  const attrs = text[from] === ";" || PLACEHOLDER_AT.test(text);
   const stops = (i: number): boolean => {
     const c = text[i];
     return c === "\r" || c === "\n" || (c === '"' && closesString(text, i + 1)) || (c === "\\" && text[i + 1] === '"' && closesString(text, i + 2)) ||
-      (query && (c === "&" || c === "#")) || (jsonKey && (c === "," || c === "}" || c === "]"));
+      (query && (c === "&" || c === "#")) || (jsonKey && (c === "," || c === "}" || c === "]")) ||
+      (attrs && c === ";" && (i + 1 >= n || isBlank(text[i + 1]) || text[i + 1] === "\r" || text[i + 1] === "\n"));
   };
   let i = from;
   while (i < n && !stops(i) && !isBlank(text[i])) {
@@ -146,12 +151,13 @@ function labelledValueEnd(text: string, from: number, label: string): number {
 }
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
-  // The body may hold escaped line breaks (`\\n`, `\\\\n`): a PEM inside JSON or a quoted .env value.
-  // An OpenPGP armored key ends its armor lines with `KEY BLOCK` and may carry `Version:`/`Comment:` header lines.
+  // The body may hold escaped line breaks (`\\n`, `\\\\n`): a PEM inside JSON or a quoted .env value. An OpenPGP armored
+  // key ends its armor lines with `KEY BLOCK`, may carry `Version:`/`Comment:` header lines (a path's backslash too) and
+  // runs past 8 KB for an rsa4096 key with subkeys: the body bound is 64 KB, still one linear scan.
   {
     name: "private-key-block",
-    pattern: new RegExp(String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:(?:\s|\\{1,3}[rn]){1,6}(?:Version|Comment|Hash|Charset|MessageID): [^\r\n\\]{0,256}){0,8}` +
-      String.raw`(?:[A-Za-z0-9+/=\s]|\\{1,3}[rn]){0,8192}(?:-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----)?`, "g"),
+    pattern: new RegExp(String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:(?:\s|\\{1,3}[rn]){1,6}(?:Version|Comment|Hash|Charset|MessageID): (?:[^\r\n\\]|\\(?![rn])){0,256}){0,8}` +
+      String.raw`(?:[A-Za-z0-9+/=\s]|\\{1,3}[rn]){0,65536}(?:-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----)?`, "g"),
   },
   // user:password@ inside a URL authority (the user may be empty: redis://:password@host); the user stays, the password
   // goes. A user never holds `[`, so a redacted token-as-user (`//[redacted:40chars]@`) is not read as `user:password`.
@@ -210,8 +216,9 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   { name: "hex-blob", pattern: /\b[0-9a-fA-F]{32,}\b/g },
   // The general case: 20+ characters of a token alphabet with both letters and digits. `-`, `/` and `.` are not in
   // the run, so ISO timestamps, UUIDs, URL paths and dotted identifiers stay readable.
-  // It never starts on the letter of an escape (`\\n` in JSON text) nor takes the `=` of `=>`, so a second pass sees both.
-  { name: "high-entropy", pattern: /(?<!(?:^|[^\\])\\)[A-Za-z0-9_]{20,}(?:={1,2}(?![=>\w]))?/g, accept: (s) => /[0-9]/.test(s) && /[A-Za-z]/.test(s) },
+  // It never starts on the letter of an escape (`\\n` in JSON text; `DOMAIN\\<token>` is still read whole) nor takes the
+  // `=` of `=>`, so a second pass sees both.
+  { name: "high-entropy", pattern: /(?:(?<!(?:^|[^\\])\\)|(?![nrtbfu]))[A-Za-z0-9_]{20,}(?:={1,2}(?![=>\w]))?/g, accept: (s) => /[0-9]/.test(s) && /[A-Za-z]/.test(s) },
 ];
 
 /** Personal details, applied only when a redactor is made with `personal: true` (reports meant to be pasted). */

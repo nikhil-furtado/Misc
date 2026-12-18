@@ -19,12 +19,16 @@ const SECRET_STEMS = ["password", "passwd", "passphrase", "passcode", "secret", 
 const NOT_SECRET = new Set(["secretary", "secretaries", "secretariat"]);
 
 /**
- * Abbreviations that are a credential only as the last word of a name, or when every later word is a rotation,
- * environment or encoding suffix (`DB_PASS`, `MYSQL_PWD_2`, `SMTP_PASS_PROD`, `dbPwd2`, `pwdHash`, `connect.sid`);
- * `pass_count`, `pass_rate` and `boarding_pass_id` stay data.
+ * Abbreviations (`pass`, `pwd`, `pw`, `pswd`, `pword`, `sid`) are a credential only as the last word of a name, or when
+ * every later word is a rotation, environment or encoding suffix (`DB_PASS`, `MYSQL_PWD_2`, `SMTP_PASS_PROD`, `pwdHash`,
+ * `connect.sid`). Written as one word they count whatever the case: after a known prefix (`dbpass`, `MYSQLPWD`, `DBPWD2`,
+ * `sessionsid`), `pwd` after anything, or with a suffix run on (`pwdhash`, `passold`). `pass_count`, `boarding_pass_id`,
+ * `compass`, `bypass`, `passenger` and `passport` stay data.
  */
-const LAST_WORD_SECRET = /^(?:pass|pwd|sid)\d{0,4}$/;
-const SUFFIX_WORD = /^(?:\d{1,9}|v\d{1,9}|old|new|prev|previous|next|current|live|test|prod|dev|staging|backup|hash|enc|b64|plain)$/;
+const SUFFIX = String.raw`\d{1,9}|v\d{1,9}|old|new|prev|previous|next|current|live|test|prod|dev|staging|backup|hash|enc|b64|plain`;
+const ABBR_PREFIX = "db|admin|root|user|smtp|mail|mysql|pg|postgres|redis|ftp|sftp|ssh|sql|ldap|bind|proxy|app|api|master|sa|session|connect|login|auth";
+const LAST_WORD_SECRET = new RegExp(`^(?:(?:${ABBR_PREFIX})?(?:pass|pwd|pw|pswd|pword|sid)|[a-z0-9]{0,12}pwd)(?:${SUFFIX})?$`);
+const SUFFIX_WORD = new RegExp(`^(?:${SUFFIX})$`);
 
 /** A credential only in company: `api_key`, `signing_key`, `auth_sig`, `priv_key`. */
 const AMBIGUOUS_WORDS = new Set(["key", "keys", "sig", "signature", "auth", "id", "tokens"]);
@@ -34,7 +38,8 @@ const KEY_QUALIFIERS = new Set(["api", "access", "refresh", "auth", "bearer", "c
   "session", "signing", "encryption", "master", "root", "kek", "dek", "wrapped", "data", "hmac", "x", "license", "webhook"]);
 const SIG_QUALIFIERS = new Set(["auth", "request", "webhook", "hmac", "x", "url"]);
 /** `access_tokens`, `refreshTokens`, `id_tokens` are credentials; `max_tokens`, `input_tokens` are counts. */
-const TOKENS_QUALIFIERS = new Set(["api", "access", "refresh", "auth", "bearer", "client", "session", "id", "oauth", "csrf", "xsrf", "secret", "signing", "private"]);
+const TOKENS_QUALIFIERS = new Set(["api", "access", "refresh", "auth", "bearer", "client", "session", "id", "oauth", "csrf", "xsrf", "secret", "signing", "private",
+  "github", "device"]);
 const QUALIFIERS: Readonly<Record<string, ReadonlySet<string>>> = {
   key: KEY_QUALIFIERS, keys: KEY_QUALIFIERS, sig: SIG_QUALIFIERS, signature: SIG_QUALIFIERS, tokens: TOKENS_QUALIFIERS,
   auth: new Set(["x", "basic", "http", "proxy"]), id: new Set(["session"]),
@@ -58,7 +63,7 @@ const MAX_KEY_LENGTH = 256;
  * removed, holds one of these. It is implied by the rules above (every secret word, stem, run-together form, last word,
  * ambiguous word and bare label contains one), so it only skips work; `isCredentialLabel` decides the rest.
  */
-const MAY_NAME_CREDENTIAL = /pass|pwd|secret|token|key|sig|auth|cred|cookie|sid|sessionid|otp|jwt|csrf|xsrf|bearer|cipher/i;
+const MAY_NAME_CREDENTIAL = /pass|pw|pswd|secret|token|key|sig|auth|cred|cookie|sid|sessionid|otp|jwt|csrf|xsrf|bearer|cipher/i;
 
 /** `apiKey`, `api_key`, `X-Api-Key`, `API_KEY` and `api key` all read as `["api", "key"]`. */
 export function keyWords(key: string): string[] {

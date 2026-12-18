@@ -19,6 +19,8 @@ const SEEDS: Readonly<Record<string, readonly string[]>> = {
     // OpenPGP armor: the BLOCK word, header lines (also escaped) and a header line that never ends.
     ["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----"].join(""), ["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----\nVersion: "].join(""),
     ["-----BEGIN ", "PRIVATE ", "KEY BLOCK-----\\nComment: "].join(""), ["-----BEGIN ", "PRIVATE ", "KEY-----\n\n\n\n\n\nHash:"].join(""),
+    // A header value holding backslashes (a Windows path), raw and escaped.
+    ["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----\nComment: C:\\"].join(""), ["-----BEGIN ", "PRIVATE ", "KEY BLOCK-----\\nComment: \\\\r"].join(""),
   ],
   "url-userinfo": ["//u:", "//", "//:", "//[redacted:3chars]:"],
   bearer: ["Bearer ", "Bearer"],
@@ -32,6 +34,8 @@ const SEEDS: Readonly<Record<string, readonly string[]>> = {
     // Hash rockets, placeholders inside names and after a multi-word value, suffixed abbreviations.
     "\"password\" => \"", "a=>", "=>", "password=>a ", "[redacted:3chars]", "[redacted:3chars]_password=", "password=a [redacted:3chars]",
     "DB_PASS_OLD=", "pass_2_", "access_tokens=",
+    // Run-together abbreviations, and an empty or placeholder value ended by `; ` (a Set-Cookie line).
+    "dbpwd2=", "PWDHASH", "sid=; ", "sid=[redacted:3chars]; ", "sid=[redacted:3chars];",
   ],
   "provider-sk": ["sk-"],
   "provider-google": ["AIza"],
@@ -43,7 +47,7 @@ const SEEDS: Readonly<Record<string, readonly string[]>> = {
   jwt: ["eyJ", "eyJabcdef."],
   "prefixed-token": ["sk_", "key-"],
   "hex-blob": ["ab", "0"],
-  "high-entropy": ["a1", "Z", "\\n", "\\\\a", "a1=="],
+  "high-entropy": ["a1", "Z", "\\n", "\\\\a", "a1==", "\\A1", "\\u"],
   email: ["a.", "a@b"],
   ipv4: ["1.", "255.255.255."],
   "home-path": ["/home/", "C:\\Users\\"],

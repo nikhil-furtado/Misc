@@ -44,11 +44,13 @@ describe("the structural walk", () => {
     const names = ["passPhrase", "passCode", "PassWord", "pass_phrase", "sessId", "authkey", "AUTHKEY", "masterkey", "encryptionkey", "ENCRYPTIONKEY",
       "clientkey", "refreshkey", "rootkey", "hmackey", "webhookkey", "licensekey", "datakey", "kekkey", "hmacsig",
       // An abbreviation followed by rotation or environment suffixes, and qualified plural tokens.
-      "DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "dbPwd2", "dbPass2", "pwdHash", "SESSION_SID_V2", "access_tokens", "refreshTokens", "id_tokens"];
+      "DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "dbPwd2", "dbPass2", "pwdHash", "SESSION_SID_V2", "access_tokens", "refreshTokens", "id_tokens",
+      // The same run together, whatever the case (an unquoted SQL column comes back lower-cased).
+      "pwdhash", "PWDHASH", "dbpwd2", "DBPWD2", "dbpass", "DBPASS", "mysqlpwd", "MYSQLPWD", "smtppass", "sessionsid", "keystorepwd", "DB_PW", "db_pswd", "user_pword"];
     const out = redactDeep(Object.fromEntries(names.map((n) => [n, phrase]))) as Record<string, unknown>;
     for (const n of names) expect(out[n], n).toBe(`[redacted:${phrase.length}chars]`);
     for (const n of ["secretary_id", "monkey", "keyboard_layout", "turnkey_mode", "passenger_count", "pass_count", "pass_rate", "boarding_pass_id", "pwd_policy",
-      "max_tokens", "input_tokens", "total_tokens"]) expect(redactDeep({ [n]: "kept" }), n).toEqual({ [n]: "kept" });
+      "max_tokens", "input_tokens", "total_tokens", "compass", "bypass", "passenger", "passport", "pwdpolicy", "ssid"]) expect(redactDeep({ [n]: "kept" }), n).toEqual({ [n]: "kept" });
   });
 
   it("a real key under an innocent name is still caught by its shape", () => {
