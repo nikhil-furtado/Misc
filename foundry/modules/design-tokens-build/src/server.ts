@@ -13,10 +13,7 @@ export interface WriteResult extends BuildResult {
   readonly drift: readonly string[];
 }
 
-/**
- * Build `input` (theme file or DTCG JSON) into `outDir`. With `check`, nothing is written and `drift` lists every
- * output that is missing or differs, so CI fails on a hand edit or a stale build.
- */
+/** Build `input` (theme file or DTCG JSON) into `outDir`. With `check`, nothing is written and `drift` lists every output that is missing or differs, so CI fails on a hand edit or a stale build. */
 export function buildTokenFiles(input: string, outDir: string, opts: BuildOptions & { check?: boolean } = {}): WriteResult {
   const source = readThemeSource(readFileSync(input, "utf8"));
   const result = buildTokens(source, opts);

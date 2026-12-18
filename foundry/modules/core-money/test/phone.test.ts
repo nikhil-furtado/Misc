@@ -14,7 +14,7 @@ describe("normalising a number", () => {
     }
     expect(normalisePhone("+91 43210 98765")).toMatchObject({ valid: true, mobileLike: false }); // a landline
     // mobileLike is the first digit only: a landline whose area code starts 6-8 looks like a mobile (never gate SMS on it).
-    expect(normalisePhone("+91 80 0000 0000")).toMatchObject({ valid: true, mobileLike: true });
+    expect(normalisePhone("+91 89 0123 4567")).toMatchObject({ valid: true, mobileLike: true }); // a landline-style area code
     expect(normalisePhone("(+1) 212 555 0142")).toMatchObject({ valid: true, e164: "+12125550142" });
     for (const raw of ["(+91 98765 43210", "((+91)) 98765 43210", "98765 (+91) 43210"]) {
       expect(normalisePhone(raw).reason, raw).toBe("bad_characters");

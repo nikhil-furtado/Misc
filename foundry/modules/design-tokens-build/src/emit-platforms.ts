@@ -23,10 +23,7 @@ function aliasColors(): Record<string, string | Record<string, string>> {
   return out;
 }
 
-/**
- * A Tailwind v3 preset (ES module source) that maps every role, alias and extension, and the contract scales, to
- * their variables. The tokens stylesheet still has to be loaded; the preset only names utilities.
- */
+/** A Tailwind v3 preset (ES module source) that maps every role, alias and extension, and the contract scales, to their variables. The tokens stylesheet still has to be loaded; the preset only names utilities. */
 export function emitTailwind3Preset(theme: ResolvedTheme): string {
   const t = checkResolved(theme);
   const colors: Record<string, unknown> = {};

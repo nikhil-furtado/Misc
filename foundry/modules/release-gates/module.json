@@ -276,7 +276,7 @@
       "id": "INV-release-gates-26",
       "class": "defect",
       "severity": "security",
-      "rule": "A credential name matches in any case and separator style (API_KEY, apiKey, client_secret, db.password, \"API_KEY\": in JSON), so YAML and JSON keys are read; plural list names (tokens, SECRETS), environment references (process.env.NAME) and redaction markers ([redacted:32chars]) are not values.",
+      "rule": "A credential name matches in any case and separator style (API_KEY, apiKey, client_secret, db.password, \"API_KEY\": in JSON), including the words pass and passphrase (DB_PASS, GPG_PASSPHRASE) and one-word compounds that start with secret, token or password (SECRETKEY), so YAML and JSON keys are read; plural list names (tokens, SECRETS, passwords), PWD, environment references (process.env.NAME) and redaction markers ([redacted:32chars]) are not values.",
       "test": "test/credentials.test.mjs::[INV-release-gates-26] credential names match in any case and quoted, so YAML and JSON keys are read; plurals, environment references and redaction markers are not values",
       "probe": {
         "file": "src/scan.mjs",
@@ -288,19 +288,19 @@
       "id": "INV-release-gates-27",
       "class": "defect",
       "severity": "security",
-      "rule": "In a git work tree the secret rules read the staged content (the index) as well as the working tree: a key deleted, edited away or hidden (sparse-checkout, skip-worktree) in the working tree is still found, an unstaged one is found too, and a tracked entry with no readable content is counted (checks.scan.unread) and named in a note.",
+      "rule": "In a git work tree the secret rules read the staged content (the index) as well as the working tree: a key deleted, edited away or hidden (sparse-checkout, skip-worktree) in the working tree is still found, an unstaged one is found too, and a tracked entry with no readable content is counted (checks.scan.unread) and named in a note. The index is read as an iterator, one batch of blobs (about 64 MB) at a time, so memory does not grow with the tracked text.",
       "test": "test/credentials.test.mjs::[INV-release-gates-27] the staged content is scanned: a key deleted or edited away in the working tree is still found, and so is one only in the working tree",
       "probe": {
         "file": "src/scan.mjs",
-        "find": "    const versions = [...(staged?.get(file) ?? []), read(file)];",
-        "replace": "    const versions = [read(file)];"
+        "find": "scanOne(file, [...versions, read(file)]);",
+        "replace": "scanOne(file, [read(file)]);"
       }
     },
     {
       "id": "INV-release-gates-28",
       "class": "defect",
       "severity": "security",
-      "rule": "A secret allow entry may carry the keyed fingerprint of every value its rule matched on the line; a different value, or a second one beside the reviewed fixture, no longer matches. A secret finding's fingerprint is printed only with --secret-fingerprints, never the value.",
+      "rule": "A secret allow entry may carry the keyed fingerprint of every value its rule matched on the line; a different value, or a second one beside the reviewed fixture, no longer matches. A secret finding's fingerprint is printed only with --secret-fingerprints, never the value. A secret entry without a fingerprint covers any value on its line and is named in a note on the scan check.",
       "test": "test/credentials.test.mjs::[INV-release-gates-28] a secret allow entry may pin its value: another value on the line, or one added beside it, is reported; the fingerprint is printed only when asked for",
       "probe": {
         "file": "src/integrity.mjs",
@@ -318,6 +318,18 @@
         "file": "src/scan.mjs",
         "find": "createHmac(\"sha256\", key)",
         "replace": "createHmac(\"sha256\", DEFAULT_FINGERPRINT_KEY)"
+      }
+    },
+    {
+      "id": "INV-release-gates-30",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A credential value holds any character: a closed quoted literal runs to its own quote (other quotes, commas and semicolons inside), an unquoted value in an env-style file (.env*, properties, ini, YAML, TOML, shell) runs to whitespace with a trailing comma or semicolon trimmed, and in program source a value a quote opened is a literal when that quote closes it later on the line or it is longer than 512 characters, so it is reported rather than taken for an expression. Unquoted values in code comments (a random run, one with ( not after an identifier, a bare identifier-like run) are reported. A call followed by a return-type arrow (an interface sketch) is not a value.",
+      "test": "test/credentials.test.mjs::[INV-release-gates-30] a credential value holds any character: a literal up to its own quote, an unquoted value up to a space, and in code a literal closed later on the line or longer than 512 characters is reported",
+      "probe": {
+        "file": "src/scan.mjs",
+        "find": "(?=((?:(?!\\2)\\S){16,512}))",
+        "replace": "(?=([^\\s\"'`]{16,512}))"
       }
     }
   ],

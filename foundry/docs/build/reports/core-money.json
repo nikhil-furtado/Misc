@@ -1,20 +1,21 @@
 {
  "unit": "core-money",
  "dest": "modules/core-money",
- "role": "builder",
- "round": 1,
+ "role": "fixer",
+ "round": 2,
  "status": "verified-partial",
- "status_reason": "`foundry verify core-money --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 is not applicable to a foundation lib; C07-C10, C15, C16, C18, C20-C22 and C25 are not installed until module-verify-runtime lands, so the receipt is verified-partial and --strict exits 1 for that reason alone. The Tier A bootstrap acceptance (strict tsc, the unit's tests under TZ=Asia/Kolkata and UTC, guard-scanners) is met.",
+ "status_reason": "`foundry verify core-money --strict` passes every installed check (C01-C06, C11-C13, C17, C19, C23, C24); C14 not applicable; C07-C10, C15, C16, C18, C20-C22 and C25 are not installed until module-verify-runtime lands, so the receipt is verified-partial and --strict exits 1 for that reason alone. Tier A bootstrap acceptance (strict tsc, the unit's tests under TZ=Asia/Kolkata and UTC, guard-scanners) is met. Round-1 major (parseMoney grouping) and all five minors are fixed.",
  "gates_available": [
-  "node bin/foundry.mjs verify core-money --strict (run-heavy, cwd repo root): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed; exit 1",
-  "node tools/scanners/guard.mjs modules/core-money --copy-set --layer foundation --kind lib: 25 files, 0 errors, 0 warnings",
-  "strict tsc over src, test and examples (temp tsconfig in /tmp/bcm/run extending tsconfig.base.json, types node, noUnusedLocals/Parameters; packages from a temp prefix /tmp/bcm/tc): exit 0",
-  "root program tsc -p tools/toolchain/tsconfig.root.json in a /tmp mirror of the repo config whose node_modules adds fast-check and jsdom: 0 errors in core-money (4 errors remain in core-ids-utils tests for zod/ioredis). In the real repo root the same command reports core-money test errors only because fast-check is not installed in the root node_modules",
-  "eslint with the root eslint.config.mjs over modules/core-money in the same /tmp mirror: 0 problems. In the real repo root: 91 problems, all 'type could not be resolved'/'any' from the missing fast-check package, 0 others",
-  "vitest 5.1.2 run modules/core-money with cwd /tmp/bcm/run (copy of the root vitest.config.ts, run-heavy): 72 passed under TZ=Asia/Kolkata, UTC and America/New_York; shuffled FOUNDRY_TEST_SHUFFLE=7 (Asia/Kolkata) and 11 (UTC): 72 passed",
-  "coverage (@vitest/coverage-v8 5.1.2) over modules/core-money/src: 98.5% statements, 93.04% branches, 100% functions, 99.81% lines",
-  "manual C25-style probe run (/tmp/bcm/probes.mjs) on a fresh /tmp copy per probe: all 12 module.json probes (INV-1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 17) find their seam exactly once and make the cited test fail; unmutated, every cited test passes",
-  "check for a stray user/ directory in the repo after the runs: none"
+  "node bin/foundry.mjs verify core-money --strict (run-heavy, cwd repo root): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed; exit 1 (verified-partial)",
+  "node tools/scanners/guard.mjs modules/core-money --copy-set --layer foundation --kind lib: 26 files, 0 errors, 0 warnings",
+  "strict tsc over src, test and examples (/tmp/bcm/run/tsconfig.json extending tsconfig.base.json, types node, noUnusedLocals/Parameters; packages from the temp prefix /tmp/bcm/tc): exit 0",
+  "root program tsc -p tools/toolchain/tsconfig.root.json in a /tmp mirror (/tmp/bcm/lint: root config + core-money, core-errors, core-time, core-ids-utils; node_modules = root entries + prefix entries): 0 errors in core-money (4 pre-existing errors in core-ids-utils tests for zod/ioredis)",
+  "eslint with the root eslint.config.mjs over modules/core-money in the same mirror: 0 problems",
+  "vitest 5.1.2 run modules/core-money (cwd /tmp/bcm/run, run-heavy): 73 passed under TZ=Asia/Kolkata, UTC and America/New_York; TZ=Pacific/Kiritimati with FOUNDRY_TEST_SHUFFLE=7, 11, 23: 73 passed",
+  "coverage (@vitest/coverage-v8 5.1.2) over modules/core-money/src: 98.98% statements, 93.1% branches, 100% functions, 99.81% lines",
+  "declared probes (/tmp/bcm/probes.mjs, fresh /tmp copy per probe): all 12 (INV-1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 17) find their seam once and make the cited test fail",
+  "own mutations (/tmp/bcm/x/extra.mjs): 13 of 13 killed, among them the round-1 permissive grouping regex, a leading-zero group, a trailing two-digit group (INV-11), the ChainExpression unwrap, template keys and globalThis.Intl (INV-15), an unknown kind as b2c and legacy states (INV-14), the bracketed +91, tiny-number rounding, relative-unit rounding, 'One Paisa', and words past the quintillions",
+  "stray user/ directory after the runs: none in the repo or in /tmp/bcm/run"
  ],
  "verify": {
   "command": "node bin/foundry.mjs verify core-money --strict",
@@ -53,10 +54,10 @@
    "C25"
   ],
   "receipt": ".verify/core-money.json",
-  "output": "core-money (module)\n  C01 Manifest schema: pass, 6 scanned\n  C02 Required files and layout: pass, 11 scanned\n  C03 AGENT.md lint: pass, 93 scanned\n  C04 Invariant linkage: pass, 31 scanned\n  C05 Import graph: pass, 22 scanned\n  C06 Env discipline: pass, 10 scanned\n  C07 runtime check: not-installed (module-verify-runtime has no C07)\n  C08 runtime check: not-installed (module-verify-runtime has no C08)\n  C09 runtime check: not-installed (module-verify-runtime has no C09)\n  C10 runtime check: not-installed (module-verify-runtime has no C10)\n  C11 Secrets and personal data: pass, 26 scanned\n  C12 Fail-closed: pass, 26 scanned\n  C13 Copy-set hygiene: pass, 25 scanned\n  C14 Design lint: not-applicable (layer foundation is not linted for design)\n  C15 runtime check: not-installed (module-verify-runtime has no C15)\n  C16 runtime check: not-installed (module-verify-runtime has no C16)\n  C17 Docs in sync: pass\n  C18 runtime check: not-installed (module-verify-runtime has no C18)\n  C19 Size budget: pass, 32 scanned\n  C20 runtime check: not-installed (module-verify-runtime has no C20)\n  C21 runtime check: not-installed (module-verify-runtime has no C21)\n  C22 runtime check: not-installed (module-verify-runtime has no C22)\n  C23 Dependencies and licences: pass, 11 scanned\n  C24 Provenance and aliases: pass, 83 scanned\n  C25 runtime check: not-installed (module-verify-runtime has no C25)\ncore-money: FAIL (C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/core-money.json\n1 target(s), 1 failed, 0 unchanged\nFND-E050 Verification of core-money failed check C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25.\nFix: Fix the findings printed above, then rerun `foundry verify core-money --strict`.\n"
+  "output": "core-money (module)\n  C01 Manifest schema: pass, 6 scanned\n  C02 Required files and layout: pass, 11 scanned\n  C03 AGENT.md lint: pass, 98 scanned\n  C04 Invariant linkage: pass, 31 scanned\n  C05 Import graph: pass, 23 scanned\n  C06 Env discipline: pass, 11 scanned\n  C07 runtime check: not-installed (module-verify-runtime has no C07)\n  C08 runtime check: not-installed (module-verify-runtime has no C08)\n  C09 runtime check: not-installed (module-verify-runtime has no C09)\n  C10 runtime check: not-installed (module-verify-runtime has no C10)\n  C11 Secrets and personal data: pass, 27 scanned\n  C12 Fail-closed: pass, 27 scanned\n  C13 Copy-set hygiene: pass, 26 scanned\n  C14 Design lint: not-applicable (layer foundation is not linted for design)\n  C15 runtime check: not-installed (module-verify-runtime has no C15)\n  C16 runtime check: not-installed (module-verify-runtime has no C16)\n  C17 Docs in sync: pass\n  C18 runtime check: not-installed (module-verify-runtime has no C18)\n  C19 Size budget: pass, 34 scanned\n  C20 runtime check: not-installed (module-verify-runtime has no C20)\n  C21 runtime check: not-installed (module-verify-runtime has no C21)\n  C22 runtime check: not-installed (module-verify-runtime has no C22)\n  C23 Dependencies and licences: pass, 11 scanned\n  C24 Provenance and aliases: pass, 83 scanned\n  C25 runtime check: not-installed (module-verify-runtime has no C25)\ncore-money: FAIL (C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/core-money.json\n1 target(s), 1 failed, 0 unchanged\nFND-E050 Verification of core-money failed check C07, C08, C09, C10, C15, C16, C18, C20, C21, C22, C25.\nFix: Fix the findings printed above, then rerun `foundry verify core-money --strict`.\n"
  },
- "typecheck": "strict tsc (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, noUnusedLocals/Parameters) over src, test and examples: exit 0; no `any` in src.",
- "lint": "root eslint config: 0 problems when fast-check resolves (/tmp mirror); in the repo root only unresolved-fast-check type errors (91), no other finding.",
+ "typecheck": "strict tsc (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, noUnusedLocals/Parameters) over src, test and examples: exit 0; root program in a /tmp mirror: 0 core-money errors; no `any` in src.",
+ "lint": "root eslint config over modules/core-money in a /tmp mirror where fast-check resolves: 0 problems.",
  "tests": {
   "files": [
    "test/money.test.ts",
@@ -73,13 +74,13 @@
   "helpers": [
    "test/helpers.ts"
   ],
-  "result": "72 passed, 0 skipped, 0 failed under TZ=Asia/Kolkata, UTC and America/New_York and two shuffle seeds; fast-check properties are seeded",
+  "result": "73 passed, 0 skipped, 0 failed under TZ=Asia/Kolkata, UTC and America/New_York and three shuffle seeds (Pacific/Kiritimati); fast-check properties are seeded",
   "needs_packages": "fast-check, jsdom, react, react-dom, eslint (all in pins.json; fast-check and jsdom are not in the repo root node_modules, so the suite was run from a temp prefix)"
  },
  "size": {
-  "src_lines": 1311,
+  "src_lines": 1379,
   "budget": 2500,
-  "largest_file": "src/formatter.ts (254 lines)",
+  "largest_file": "src/formatter.ts (270 lines)",
   "entry_exports": 40,
   "files_over_400_lines": 0
  },
@@ -170,7 +171,7 @@
    "class": "defect",
    "severity": "security",
    "test": "test/money.test.ts::[INV-core-money-11] more decimals than the currency has, exponents, stray commas and junk are refused, never rounded",
-   "probe": "yes: verified on a /tmp copy, the cited test fails under the probe and passes without it"
+   "probe": "yes: declared probe (fraction guard) verified; the round-1 permissive grouping regex, a leading-zero group and a trailing two-digit group were also applied as mutations and each makes the cited test fail"
   },
   {
    "id": "INV-core-money-12",
@@ -191,14 +192,14 @@
    "class": "defect",
    "severity": "correctness",
    "test": "test/gst.test.ts::[INV-core-money-14] SEZ is always inter-state, exports are place 96, both zero-rated under a LUT, and a bad declared state is refused",
-   "probe": "yes: verified on a /tmp copy, the cited test fails under the probe and passes without it"
+   "probe": "yes: verified on a /tmp copy; own mutations (unknown kind as b2c, legacy state accepted) are also killed"
   },
   {
    "id": "INV-core-money-15",
    "class": "defect",
    "severity": "correctness",
    "test": "test/lint-rule.test.ts::[INV-core-money-15] a raw toLocale call is reported, and with intl on so is a hand-built Intl formatter",
-   "probe": "none"
+   "probe": "none declared (correctness); own mutations of the ChainExpression unwrap, template-literal keys and globalThis.Intl are each killed"
   },
   {
    "id": "INV-core-money-16",
@@ -244,7 +245,7 @@
   },
   {
    "item": "merged suite; coverage over 95 percent",
-   "status": "met: 72 tests (many tables and seeded properties), 98.5% statements"
+   "status": "met: 73 tests (many tables and seeded properties), 98.98% statements"
   },
   {
    "item": "property tests: allocate always sums exactly; add/sub inverse",
@@ -284,7 +285,7 @@
   },
   {
    "item": "src line count within budget",
-   "status": "met: 1311 of 2500"
+   "status": "met: 1379 of 2500"
   }
  ],
  "ported_tests": "See modules/core-money/PROVENANCE.md 'Ported tests': every test of the cited source files is mapped (evntx 25, getfit 3 + 19, stridez 14, harness 14, grouped into rows); not portable: ratioBps, milli quantities, PAN/account masking, FY/day counts (core-time), proration (pay-billing), harness product labels and core-time helpers.",
@@ -298,51 +299,91 @@
   "INV-7 GSTINs are synthetic, assembled at test time with an independently computed check character.",
   "No libphonenumber-js dependency: other countries go through an injected parser; without one a well-formed +country number is accepted with country null.",
   "Natural-language numbers ('about two lakh') not ported (backlog).",
-  "No src/server.ts or src/next.ts: nothing needs framework APIs. The entry exports exactly 40 names; divRound, exponentOf, gstState and GstSplit stay internal."
+  "No src/server.ts or src/next.ts: nothing needs framework APIs. The entry exports exactly 40 names; divRound, exponentOf and gstState stay internal; input and result types (SupplyInput, GstLineInput, GstRateVersion, GstSplit, GstTotals, PhoneOptions, PhoneParser, MoneyFormatOptions, TaxRegime, ...) are the one type-only namespace MoneyTypes (`export * as` of src/types.ts); TaxRegime moved into it to stay within the cap.",
+  "parseMoney accepts only plain digits, international threes or Indian pairs ending in a three, with no comma group starting the amount with 0 ('0,000', '01,000' refused); only '.' is a decimal point (a KWD '1,500' in comma-decimal style still reads as 1,500; no locale guessing).",
+  "PhoneResult.mobile renamed mobileLike (first-digit heuristic; AGENT.md says never gate SMS/OTP on it); a bracketed +country prefix '(+91) 98765 43210' is accepted.",
+  "placeOfSupply refuses an unknown kind (invalid_kind) and legacy codes 25/28 as supplierState or a declared customer state; validateGstin still accepts them inside older GSTINs (documented).",
+  "duration keeps its behaviour (largest unit plus the next when non-zero, so 1d 0h 5m is '1d'); the doc now says so instead of 'two largest non-zero units'.",
+  "noRawToLocale still does not catch Number.prototype.toLocaleString.call(n) or `const { NumberFormat } = Intl` (backlog, PROVENANCE Deviations)."
  ],
  "pins_requests": [],
  "installs": [
-  "npm --no-save, exact pins from pins.json into the temp prefix /tmp/bcm/tc (outside the repo): vitest@5.1.2, @vitest/coverage-v8@5.1.2, vite@8.4.3, fast-check@4.11.0, jsdom@31.3.0, react@19.3.1, react-dom@19.3.1, @types/react@19.3.4, @types/react-dom@19.3.0, typescript@5.9.3, @types/node@22.20.8, eslint@10.17.0"
+  "none new: reused the temp prefix /tmp/bcm/tc (outside the repo) with the exact pins.json versions vitest@5.1.2, @vitest/coverage-v8@5.1.2, vite@8.4.3, fast-check@4.11.0, jsdom@31.3.0, react@19.3.1, react-dom@19.3.1, @types/react@19.3.4, @types/react-dom@19.3.0, typescript@5.9.3, @types/node@22.20.8, eslint@10.17.0"
  ],
  "open_issues": [
-  "fast-check and jsdom are pinned but not installed in the repo root node_modules, so `npx vitest run modules/core-money` and the root tsc/eslint from the repo root fail on those imports until the root install includes them (integrator).",
+  "fast-check and jsdom (and @vitest/coverage-v8, react, react-dom) are pinned but not in the repo root node_modules, so the suite and the root tsc/eslint fail on those imports from the repo root until the root install includes them (integrator).",
   "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 not installed; re-run verify --strict when module-verify-runtime lands.",
-  "The supplier's GST state/GSTIN env names (GST_SUPPLIER_STATE, GST_SUPPLIER_GSTIN) are not owned here per the brief; the app's env module reads them and passes supplierState in."
+  "The supplier's GST state/GSTIN env names are not owned here per the brief; the app's env module reads them and passes supplierState in.",
+  "CGST takes the odd paisa (both sources did so); an equal-halves option may be wanted if an e-invoice validator insists on CGST = SGST (unconfirmed, as the verifier noted).",
+  "A periodic integrator checkpoint (2dccd7d) committed part of this fix mid-work; the working tree now holds the rest (no git commands were run by the fixer)."
  ],
  "notes": [
   "Source repository rolo was not available and is not cited by this unit.",
   "Lessons: L0473, L0475, L0477, L0478 are defect invariants (INV-2, 5, 6, 7; 6 and 7 security with probes); design lessons L0471/L0804 became INV-3 with a probe, L0474 INV-4/16, L0811 INV-10 with a probe, L0472 INV-18 and L0476 INV-19 map to AGENT.md#gotchas; INV-11 and INV-13 are security invariants with probes.",
-  "Other agents' concurrent edits under modules/design-tokens-build and docs/build reports/verdicts were left untouched."
+  "Round 2 fixes: major INV-11 (parseMoney grouping) with 17 new refused and 12 accepted INR cases, 4 refused USD cases, and a seeded property that every amount the en-IN and en-US formatters print parses back exactly; minors 1-5 as listed in prior_findings.",
+  "Concurrent agents' edits (tools/lifecycle, modules/release-gates, modules/design-tokens-build, modules/core-observability, other reports) were left untouched."
  ],
  "files_written": [
-  "modules/core-money/module.json",
-  "modules/core-money/AGENT.md",
-  "modules/core-money/PROVENANCE.md",
-  "modules/core-money/CHANGELOG.md",
-  "modules/core-money/src/index.ts",
   "modules/core-money/src/money.ts",
-  "modules/core-money/src/digits.ts",
-  "modules/core-money/src/locale.ts",
-  "modules/core-money/src/calendar.ts",
-  "modules/core-money/src/formatter.ts",
-  "modules/core-money/src/lint-rule.ts",
-  "modules/core-money/src/india.ts",
   "modules/core-money/src/phone.ts",
   "modules/core-money/src/gst.ts",
-  "modules/core-money/test/helpers.ts",
+  "modules/core-money/src/digits.ts",
+  "modules/core-money/src/formatter.ts",
+  "modules/core-money/src/calendar.ts",
+  "modules/core-money/src/lint-rule.ts",
+  "modules/core-money/src/index.ts",
+  "modules/core-money/src/types.ts (new)",
   "modules/core-money/test/money.test.ts",
-  "modules/core-money/test/format.test.ts",
-  "modules/core-money/test/dates.test.ts",
-  "modules/core-money/test/ssr.test.ts",
-  "modules/core-money/test/india.test.ts",
   "modules/core-money/test/phone.test.ts",
   "modules/core-money/test/gst.test.ts",
+  "modules/core-money/test/format.test.ts",
+  "modules/core-money/test/dates.test.ts",
   "modules/core-money/test/lint-rule.test.ts",
-  "modules/core-money/test/client-safe.test.ts",
   "modules/core-money/test/usage.test.ts",
   "modules/core-money/examples/usage.ts",
+  "modules/core-money/AGENT.md",
+  "modules/core-money/module.json",
+  "modules/core-money/PROVENANCE.md",
+  "modules/core-money/CHANGELOG.md",
   "docs/build/reports/core-money.json",
   ".verify/core-money.json (receipt written by foundry verify, gitignored)"
  ],
- "prior_findings": []
+ "prior_findings": [
+  {
+   "severity": "major",
+   "finding": "parseMoney accepted mixed 2/3-digit comma groups and a final 2-digit group ('1,50' read as Rs 150)",
+   "fixed": true,
+   "how": "src/money.ts WELL_GROUPED: /^(\\d+|[1-9]\\d{0,2}(?:,\\d{3})+|[1-9]\\d?(?:,\\d{2})*,\\d{3})(?:\\.(\\d*))?$/ (plain digits, international threes, Indian pairs ending in a three; no leading-zero group, so '0,000' is refused, documented). INV-11 refuses '1,50', '10,00', '1,000,00', '12,345,67', '0,000', '01,000', '$1,00' (USD) and more; an accepted list covers well-formed Indian and international grouping; a round-trip property covers formatter output. Declared probe still bites; the old regex as a mutation is killed."
+  },
+  {
+   "severity": "minor",
+   "finding": "PhoneResult.mobile true for landlines with area codes 6-9",
+   "fixed": true,
+   "how": "renamed mobileLike, documented as a first-digit heuristic in the type and AGENT.md Gotchas (never gate SMS/OTP on it); test shows a landline-style number is mobileLike"
+  },
+  {
+   "severity": "minor",
+   "finding": "placeOfSupply treated an unknown kind as b2c and accepted legacy states 25/28",
+   "fixed": true,
+   "how": "invalid_kind for a kind outside b2b|b2c|sez|export; knownState refuses legacy codes for supplierState and declared customerState; a legacy GSTIN is still accepted (documented); tested in INV-14 with mutations killed"
+  },
+  {
+   "severity": "minor",
+   "finding": "tiny numbers printed 0, 'One Paise', '60m ago'/'24h ago', duration doc, moneyWords RangeError",
+   "fixed": true,
+   "how": "scaleNumber expands exponent text before rounding (5e-7 -> 0.000001); singular minor names (Paisa, Cent, Penny); relative rounds before choosing the unit; duration doc corrected (behaviour kept); words/moneyWords return the empty mark when integerWords cannot write the number"
+  },
+  {
+   "severity": "minor",
+   "finding": "lint rule ChainExpression unwrap untested; template-literal keys missed",
+   "fixed": true,
+   "how": "fixtures '(when?.toLocaleString)()', x[`toLocaleString`](), new globalThis.Intl.NumberFormat(); a TemplateLiteral with no expressions is a property name; Intl through globalThis/window/self flagged with {intl:true}; each mutation killed"
+  },
+  {
+   "severity": "minor",
+   "finding": "AGENT.md Wire passed Money | null and an undefined rate; input types not exported; '(+91) ...' refused",
+   "fixed": true,
+   "how": "Wire shows the null check and gstRateOn; examples/usage.ts (type-checked, tested) does the same with MoneyTypes.SupplyInput/GstRateVersion; type-only namespace MoneyTypes exports the input types within the 40-export cap; normalisePhone accepts a bracketed +country prefix (tested, idempotence property extended)"
+  }
+ ]
 }

@@ -1,12 +1,9 @@
 // The scan check: secret-shaped strings in every tracked text file; personal data, machine-local paths and
 // truncated-log markers in committed docs; stray artefacts among tracked files. Findings carry path, line and kind
-// and a keyed fingerprint of the values, so an allow entry can pin them; never the matched text.
-//
-// Every built-in pattern runs in time linear in the line, because a committed doc may be hostile or minified:
-// a pattern may start only where its run starts (a lookbehind refuses mid-run starts), a run is taken whole with
-// `(?=(run))\N` (a possessive match: no backtracking into it), and every other quantifier is bounded. They read the
-// whole line, however long, so a secret is never split at a window edge; only a repository's own secretPatterns
-// (whose cost is not checked) are read in overlapping windows of SCAN_WINDOW characters.
+// and a keyed fingerprint of the values, so an allow entry can pin them; never the matched text. Built-in patterns
+// are linear in the line (a hostile or minified doc): a run starts only where it starts (lookbehind), is taken whole
+// with `(?=(run))\N` (possessive), every other quantifier is bounded, so they read whole lines; only a repository's
+// own secretPatterns (cost unchecked) read overlapping windows of SCAN_WINDOW characters.
 import { createHmac } from "node:crypto";
 import { finding } from "./finding.mjs";
 import { DEFAULT_MAX_FILE_BYTES, entrySize, matcher, readForScan, readText } from "./files.mjs";
@@ -27,9 +24,11 @@ export function credentialName(name) {
 }
 /** Program source by extension: only there may an assigned value be an expression (codeShaped). */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kts?|cs|swift|rb|php|c|h|c(?:c|pp)|hpp|scala|dart)$/i;
-// Code only, and only for a value that is not a quoted literal: a dotted or indexed path, a call (cut or balanced and
-// chained), a regex literal, a short string's tail; or a whole-value `{name}` field. Docs and config never get it.
-const CODE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[[^[\]\s]{1,128}\])+$/;
+// Code only, and only for a value that is not a quoted literal: a dotted path, a call (cut or balanced and chained),
+// a regex literal, a short string's tail; or a whole-value `{name}` field. Docs and config never get it.
+const CODE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+/** Env-style files (.env*, properties, ini, YAML, TOML, shell): an unquoted value runs to a space, quotes and all. */
+export const ENV_FILE = /(?:\.(?:properties|ini|cfg|conf|ya?ml|toml|sh|bash|zsh)|(?:^|\/)\.env[^/]*)$/i;
 const CODE_CALL = /^[A-Za-z_$][\w$.]*\((?:[^()]*\)[\w$.]*\()*[^()]*(?:\)[\w$.]*)?$/;
 const FORMAT_FIELD = /^\{[A-Za-z_][A-Za-z0-9_.]{0,64}\}$/;
 // Any file: a call followed by a return-type arrow is an interface sketch (`auth.password: hash(plain) -> str`).
@@ -41,16 +40,11 @@ export const codeShaped = (value, literal, afterQuote = false) => FORMAT_FIELD.t
 export function entropy(s) {
   const n = new Map();
   for (const c of s) n.set(c, (n.get(c) ?? 0) + 1);
-  let h = 0;
-  for (const k of n.values()) h -= (k / s.length) * Math.log2(k / s.length);
-  return h;
+  return [...n.values()].reduce((h, k) => h - (k / s.length) * Math.log2(k / s.length), 0);
 }
 
-/**
- * Conservative built-in secret shapes: published key prefixes, key blocks, tokens, credentials in URLs, assignments.
- * `group` lists the groups that may hold the value (checked against placeholders); `name` is the group credentialName
- * judges; `literal` is set when the value was a closed quoted literal, `quote` when a quote opened an unclosed run.
- */
+/** Built-in secret shapes. `group`: the groups that may hold the value (checked against placeholders); `name`: the
+ * group credentialName judges; `literal`: set for a closed quoted literal; `quote`: the quote of an unclosed run. */
 export const SECRET_RULES = [
   { id: "private-key", re: new RegExp(["-----BEGIN [A-Z0-9 ]{0,40}PRIV", "ATE KEY-----"].join("")) },
   { id: "aws-access-key", re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -92,19 +86,13 @@ export function lineWindows(line, size = SCAN_WINDOW, overlap = WINDOW_OVERLAP) 
   if (!(size > overlap) || !(overlap >= 0)) throw new RangeError(`a scan window (${size}) must be larger than its overlap (${overlap})`);
   if (line.length <= size) return [line];
   const out = [];
-  for (let at = 0; at < line.length; at += size - overlap) {
-    out.push(line.slice(at, at + size));
-    if (at + size >= line.length) break;
-  }
+  for (let at = 0; out.length === 0 || at + overlap < line.length; at += size - overlap) out.push(line.slice(at, at + size));
   return out;
 }
 
-/**
- * The values of every match of `rule` in `text` that is not a placeholder (the captured value group, or the whole
- * match for rules without one). In a code file (`code`) a value that is an expression or a format field is not a
- * secret either (codeShaped).
- */
-function ruleValues(rule, text, code) {
+/** The values (value group, or the whole match) of every match of `rule` in `text` that is not a placeholder, nor in
+ * a code file (`code`) an expression or a format field (codeShaped); `env` reads an unquoted run to whitespace. */
+function ruleValues(rule, text, code, env) {
   const out = [];
   const lastQuote = {};
   for (const m of text.matchAll(rule.g)) {
@@ -115,10 +103,11 @@ function ruleValues(rule, text, code) {
     const end = m.index + m[0].length;
     if (rule.quote && !literal) {
       // A run a quote opened: its quote inside the run closed a literal too short to judge; its quote later on the line
-      // (a space inside) or a run longer than the rule reads makes it a literal. An unquoted run loses a trailing , ;.
+      // (a space inside) or a run longer than the rule reads makes it a literal. An unquoted run ends at a quote outside
+      // env-style files (where a string opens in code or quoted code) and loses a trailing , or ;.
       if (quote && value.includes(quote)) continue;
       if (quote) literal = value.length >= 512 || (lastQuote[quote] ??= text.lastIndexOf(quote)) >= end;
-      else value = value.replace(/[,;]+$/, "");
+      else if ((value = (env ? value : value.split(/["'`]/)[0]).replace(/[,;]+$/, "")).length < 16) continue;
       SIGNATURE.lastIndex = end;
       if (!quote && CODE_CALL.test(value) && SIGNATURE.test(text)) continue;
     }
@@ -145,26 +134,22 @@ function personalData(text, emailOk) {
   return [["pii:email", emails], ["pii:phone", phones]].filter(([, v]) => v.size > 0);
 }
 
-/**
- * A 16-hex-character fingerprint of a set of values (order does not matter): it tells a new value from a pinned one
- * and never shows it. It is an HMAC-SHA-256 keyed with `key` (integrity.config.json's fingerprintKey): a reader of a
- * report who does not have the key cannot test guesses against it, which matters for low-entropy values such as a
- * phone number. Without a key a fixed one is used and a phone number or a common address CAN be recovered by guessing.
- */
+/** A 16-hex fingerprint of a set of values (any order): HMAC-SHA-256 keyed with fingerprintKey, so a report reader
+ * without the key cannot test guesses (a phone number); with the fixed default key such a value CAN be guessed. */
 export const DEFAULT_FINGERPRINT_KEY = "release-gates/fingerprint/v1";
 export const fingerprintOf = (values, key = DEFAULT_FINGERPRINT_KEY) => createHmac("sha256", key).update([...values].sort().join("\n")).digest("hex").slice(0, 16);
 
 /**
- * Findings on one line, each kind at most once: `{kind, fingerprint}`. Built-in secret rules read the whole line,
- * custom ones (`custom: true`) windows. `docKinds: false` runs the secret rules only; `code` (a CODE_FILE line) lets
- * an assigned expression pass. A secret's fingerprint covers every value its rule matched on the line.
+ * Findings on one line, each kind at most once: `{kind, fingerprint}` (of every value the rule matched). Built-in
+ * rules read the whole line, custom ones windows. `docKinds: false`: secret rules only; `code` (a CODE_FILE line) lets
+ * an assigned expression pass; `env` (an ENV_FILE line) reads an unquoted value up to a space, quotes included.
  */
-export function lineFindings(line, { rules = BUILT_IN, emailOk = () => false, window = SCAN_WINDOW, docKinds = true, code = false, fingerprintKey = DEFAULT_FINGERPRINT_KEY } = {}) {
+export function lineFindings(line, { rules = BUILT_IN, emailOk = () => false, window = SCAN_WINDOW, docKinds = true, code = false, env = false, fingerprintKey = DEFAULT_FINGERPRINT_KEY } = {}) {
   const out = [];
   let windows = null;
   for (const rule of rules) {
     const parts = rule.custom ? (windows ??= lineWindows(line, window)) : [line];
-    const values = new Set(parts.flatMap((p) => ruleValues(rule, p, code)));
+    const values = new Set(parts.flatMap((p) => ruleValues(rule, p, code, env)));
     // Only the rule id and a keyed hash of every value it matched leave this function: the text is dropped here.
     if (values.size) out.push({ kind: `secret:${rule.id}`, fingerprint: fingerprintOf(values, fingerprintKey) });
   }
@@ -190,12 +175,10 @@ const HINTS = {
 const rulesWith = (extra) => [...BUILT_IN, ...extra.map((p) => compile({ id: p.id, re: new RegExp(p.regex, (p.flags ?? "").replace(/[gy]/g, "")) }, true))];
 
 /**
- * Scan tracked files. The secret rules read every non-binary file whatever the doc scope or maxBytes says (the config
- * is the checked repository's); a text file over `cap` is `secret:unscanned`, which no allow entry covers. Doc files
- * that fit `maxBytes` also get the doc checks. `staged` (readIndex's `[path, versions]` pairs) adds the index content:
- * a file is scanned as staged and as in the working tree when the two differ. Returns `{findings, stats: {scanned,
- * docs, excluded, binary, unread}}` (`excluded`: secret rules only; `unread`: no readable content). CODE_FILE paths
- * get codeShaped.
+ * Scan tracked files: secret rules on every non-binary file whatever the doc scope or maxBytes says; a text file over
+ * `cap` is `secret:unscanned` (no allow entry covers it); docs within `maxBytes` get the doc checks too. `staged`
+ * (readIndex's pairs) adds the index content, scanned with the working copy. Returns `{findings, stats: {scanned, docs,
+ * excluded (secret rules only), binary, unread}}`.
  */
 export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_MAX_FILE_BYTES, cap = SECRET_SCAN_CAP, read = (f) => readForScan(root, f, cap), staged = null, extraSecretPatterns = [], emailDomainsOk = [], window = SCAN_WINDOW, fingerprintKey } = {}) {
   const rules = rulesWith(extraSecretPatterns);
@@ -213,12 +196,13 @@ export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_
     }
     stats.scanned++;
     const code = CODE_FILE.test(file);
+    const env = ENV_FILE.test(file);
     let anyDoc = false;
     for (const r of texts) {
       const docKinds = isDoc(file) && r.size <= maxBytes && !r.text.includes("\0");
       anyDoc ||= docKinds;
       r.text.split("\n").forEach((line, i) => {
-        for (const { kind, fingerprint } of lineFindings(line, { rules, emailOk, window, docKinds, code, fingerprintKey })) {
+        for (const { kind, fingerprint } of lineFindings(line, { rules, emailOk, window, docKinds, code, env, fingerprintKey })) {
           out.push(finding("scan", file, i + 1, kind, kind.startsWith("secret:") ? SECRET_HINT : HINTS[kind], fingerprint));
         }
       });
@@ -226,10 +210,9 @@ export function scanFiles(root, files, { isDoc = () => true, maxBytes = DEFAULT_
     stats[anyDoc ? "docs" : "excluded"]++;
   };
   // The staged versions arrive in index order, one batch of blobs at a time; each is scanned with its working copy.
-  const wanted = new Set(files);
-  const done = new Set();
-  for (const [file, versions] of staged ?? []) if (wanted.has(file) && !done.has(file)) { done.add(file); scanOne(file, [...versions, read(file)]); }
-  for (const file of files) if (!done.has(file)) scanOne(file, [read(file)]);
+  const left = new Set(files);
+  for (const [file, versions] of staged ?? []) if (left.delete(file)) scanOne(file, [...versions, read(file)]);
+  for (const file of left) scanOne(file, [read(file)]);
   return { findings: out, stats };
 }
 

@@ -44,10 +44,7 @@ export interface ContrastGateOptions {
   readonly minDeltaE?: number;
   /** Require an unlayered, unconditional `:focus-visible` rule that sets the outline style to solid. */
   readonly focusRing?: boolean;
-  /**
-   * Measure every combination of the conditions (@media, @supports, @container) that set a colour as an extra variant
-   * of each state, beside the base (default true). false leaves them unmeasured, and the gate then reports each one.
-   */
+  /** Measure every combination of the conditions (@media, @supports, @container) that set a colour as an extra variant of each state, beside the base (default true). false leaves them unmeasured, and the gate then reports each one. */
   readonly conditions?: boolean;
   /** Groups of conditions that are never true together (`["media (prefers-color-scheme: dark)", "media (prefers-color-scheme: light)"]`). */
   readonly exclusive?: readonly (readonly string[])[];
@@ -61,7 +58,7 @@ export type ContrastGateResult = { readonly ok: boolean; readonly problems: read
 
 /** Element states per mode: html with no class, with the class, with the attribute, and the islands that force the mode. */
 export const DEFAULT_GATE_SCOPES = Object.freeze({
-  light: [":root", ":root.theme-light", ':root[data-mode="light"]'],
+  light: [":root", ":root.theme-light", ':root[data-mode="light"]', ".theme-light", '[data-mode="light"]'],
   dark: [":root.dark", ':root[data-mode="dark"]', ".dark", '[data-mode="dark"]'],
 });
 
@@ -210,7 +207,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
     if (states.length === 0) problems.push(`${scope}: the scope names no element state`);
     // an island is measured inside every root state of every scope (html with no class when no scope names one); one
     // that no rule matches computes exactly its parent's values, which that parent's own run already measures
-    const runs = states.flatMap((state) => (isRootState(state) ? [[state, null] as const] : roots.length > 0 && matchesOf(state).length === 0 ? [] : (roots.length > 0 ? roots : [":root"]).map((p) => [state, p] as const)));
+    const runs = states.flatMap((state): (readonly [string, string | null])[] => (isRootState(state) ? [[state, null] as const] : roots.length > 0 && matchesOf(state).length === 0 ? [] : (roots.length > 0 ? roots : [":root"]).map((p) => [state, p] as const)));
     for (const [k, [state, parent]] of runs.entries()) {
       const name = k === 0 ? scope : `${scope} (${parent === null ? state : `${state} in ${parent}`})`;
       const baseTokens = tokensOf(state, parent, []);

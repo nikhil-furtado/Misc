@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { integrityMain, resolveConfig, runIntegrity, scanFiles, scanLine, UsageError } from "../src/index.mjs";
 import { fingerprintKey } from "../src/integrity.mjs";
 import { readIndex } from "../src/files.mjs";
-import { credentialName, fingerprintOf } from "../src/scan.mjs";
+import { credentialName, fingerprintOf, lineFindings } from "../src/scan.mjs";
 import { captureIo, git, gitRepo, scratch, writeTree } from "./helpers.mjs";
 
 // Credential-shaped values are assembled at test time so no whole one is ever committed.
@@ -116,7 +116,7 @@ test("[INV-release-gates-28] a secret allow entry may pin its value: another val
   git(dir, "add", "-A");
   assert.equal((await cli(dir, ["--only", "scan"])).code, 1, "a second value beside the pinned one is reported");
   assert.throws(() => resolveConfig({ allow: [{ ...entry, fingerprint: "XYZ" }] }), UsageError);
-  const { fingerprint: _, ...loose } = entry;
+  const loose = { ...entry, fingerprint: undefined };
   assert.match(scan(dir, { allow: [loose] }).checks.scan.note, /allow\[0\] allow a secret kind without a fingerprint/, "an entry that covers any value is named");
 });
 
@@ -161,17 +161,24 @@ function charsetValues(count, seed = 7) {
 
 test("[INV-release-gates-30] a credential value holds any character: a literal up to its own quote, an unquoted value up to a space, and in code a literal closed later on the line or longer than 512 characters is reported", (t) => {
   const values = charsetValues(300);
-  const missed = (line, code = false) => values.filter((v) => scanLine(line(v), { code }).length === 0).length;
-  assert.equal(missed((v) => `DB_PASSWORD=${v}`), 0, ".env, unquoted");
+  const missed = (line, code = false, env = false) => values.filter((v) => scanLine(line(v), { code, env }).length === 0).length;
+  assert.equal(missed((v) => `DB_PASSWORD=${v}`, false, true), 0, ".env, unquoted");
   assert.equal(missed((v) => `  password: "${v.replaceAll('"', "'")}"`), 0, "YAML, double-quoted");
   assert.equal(missed((v) => `const apiKey = '${v.replaceAll("'", '"')}';`, true), 0, "a JS literal");
-  assert.equal(missed((v) => `TOKEN=${v},`), 0, "a trailing comma is punctuation");
+  assert.equal(missed((v) => `TOKEN=${v},`, false, true), 0);
+  const fp = (line) => lineFindings(line, { env: true })[0]?.fingerprint;
+  assert.ok(values.every((v) => /[,;]$/.test(v) || fp(`TOKEN=${v},`) === fp(`TOKEN=${v}`)), "a trailing comma is punctuation, not part of the value");
+  const unquoted = values.filter((v) => !/["'`]/.test(v));
+  assert.ok(unquoted.length > 100 && unquoted.every((v) => scanLine(`token: ${v}`).length > 0), "in a doc an unquoted value holds commas and semicolons");
+  const dir0 = gitRepo(t, { "deploy/.env.production.example": `DB_PASSWORD=${values[0]}\n`, "conf/app.properties": `db.password=${values[1]}\n` });
+  assert.equal(secrets(scan(dir0)).length, 2, "env-style files are read as such");
   const long = `${PLAIN}${OTHER}`.repeat(14);
   const spaced = `${PLAIN.slice(0, 17)} ${OTHER}`;
   for (const ext of ["js", "ts", "py"]) {
     for (const value of [`"${long}"`, `"${spaced}"`, `'${PLAIN}"${OTHER}'`]) assert.deepEqual(scanLine(`apiKey = ${value}`, { code: true }), ["secret:secret-assignment"], `${ext}: ${value.length} characters`);
   }
   assert.deepEqual(scanLine('const apiKey = "short-prefix/".concat(settings.keySuffixValue);', { code: true }), [], "a short literal's tail is still an expression");
+  assert.deepEqual(scanLine(`const apiKey = "${long}`, { code: true }), ["secret:secret-assignment"], "an over-long literal not closed on its line is reported");
   assert.deepEqual(scanLine("- auth.password: hash_password(plain) -> str ; verify_password(p, h) -> bool"), [], "an interface sketch is not a value");
   assert.deepEqual(scanLine(`DB_PASSWORD: ${PAREN}`), ["secret:secret-assignment"], "without the arrow a call shape in a doc is still a value");
   const dir = gitRepo(t, { "src/long.ts": `export const apiKey = "${long}";\n` });

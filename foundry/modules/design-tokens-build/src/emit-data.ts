@@ -29,10 +29,7 @@ export function hexTokens(theme: ResolvedTheme): HexTokens {
   return { themeId: t.id, modes, tokens, themeColor: emitThemeColors(t), fonts: { ...(t.fonts ?? {}) } };
 }
 
-/**
- * `<meta name="theme-color">` and manifest values per mode: the canvas as opaque hex, so the browser chrome matches
- * the page.
- */
+/** `<meta name="theme-color">` and manifest values per mode: the canvas as opaque hex, so the browser chrome matches the page. */
 export function emitThemeColors(theme: ResolvedTheme): Partial<Record<Mode, string>> {
   const t = checkResolved(theme);
   const out: Partial<Record<Mode, string>> = {};
@@ -82,10 +79,7 @@ export interface TokenManifest {
 
 const CONTRACT_EXEMPT = "not a text or control colour in contract v1 (decorative, structural, fill or chart context)";
 
-/**
- * The manifest of a theme: every contract pair, every extension pair, and the contract roles no pair names, exempt
- * with a reason. An extension with no pair is NOT exempt: the gate fails on it until a pair or an exemption is added.
- */
+/** The manifest of a theme: every contract pair, every extension pair, and the contract roles no pair names, exempt with a reason. An extension with no pair is NOT exempt: the gate fails on it until a pair or an exemption is added. */
 export function tokenManifest(theme: ResolvedTheme, extra: { pairs?: readonly PairEntry[]; exempt?: readonly Exemption[] } = {}): TokenManifest {
   const t = checkResolved(theme);
   const pairs: PairEntry[] = [

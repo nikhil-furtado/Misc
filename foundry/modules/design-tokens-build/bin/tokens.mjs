@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `tokens build [--theme id | --input file] [--target css|tailwind|dart|json[,...]] [--out dir] [--check] [--json]`, run
-// by `foundry tokens build` and the app script `tokens:build` in any directory. It loads this module's TypeScript on
+// by the app script `tokens:build` in any directory (`foundry tokens build` passes only --theme, one --target, --out). It loads this module's TypeScript on
 // plain Node 22.18+ (type stripping plus an in-process resolve hook), builds a theme packaged with design-tokens-contract
 // (default its reference theme) or the app's own file, gates the emitted CSS and writes only when the gate passes.
 // --out defaults to src/styles/foundry; --check writes nothing and lists drift. Exit: 0 done, 1 gate failed or drift,

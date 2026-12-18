@@ -27,10 +27,7 @@ export function hexOf(c: Rgb): string {
   return c.a < 1 ? `${base}${byte(c.a * 255)}` : base;
 }
 
-/**
- * An opaque #rrggbb for targets that cannot show alpha (email clients, PDF, the PWA manifest): a translucent value is
- * painted over `under` (the mode's canvas) first.
- */
+/** An opaque #rrggbb for targets that cannot show alpha (email clients, PDF, the PWA manifest): a translucent value is painted over `under` (the mode's canvas) first. */
 export function opaqueHex(value: string, under: string, path: string): string {
   const c = readOrThrow(value, path);
   if (c.a >= 1) return hexOf(c);
@@ -89,10 +86,7 @@ export function toDtcgColor(value: string, path: string): DtcgColor {
 
 const fmt = (n: number): string => String(r4(n));
 
-/**
- * A CSS colour string from a DTCG colour value: a string is taken as written (older drafts), an object by its colour
- * space (srgb through `hex` or components, oklch as an oklch() literal). Null when it is not a colour.
- */
+/** A CSS colour string from a DTCG colour value: a string is taken as written (older drafts), an object by its colour space (srgb through `hex` or components, oklch as an oklch() literal). Null when it is not a colour. */
 export function fromDtcgColor(v: unknown): string | null {
   if (typeof v === "string") return parseColor(v) === null ? null : v;
   if (typeof v !== "object" || v === null) return null;

@@ -133,7 +133,7 @@
     {
       "severity": "minor",
       "where": "modules/core-money/AGENT.md Wire, src/index.ts",
-      "what": "The Wire snippet passes parseMoney's Money | null straight into gstInvoice (a strict-mode type error when pasted) and uses an undefined 'rate'. Types an agent needs to write a call are not exported (PhoneParser/PhoneOptions for the documented injected parser, SupplyInput, GstLineInput, GstRateVersion, MoneyFormatOptions), so callers must use Parameters<typeof ...>. '(+91) 98765 43210', a common way Indians write numbers, is refused as bad_characters.",
+      "what": "The Wire snippet passes parseMoney's Money | null straight into gstInvoice (a strict-mode type error when pasted) and uses an undefined 'rate'. Types an agent needs to write a call are not exported (PhoneParser/PhoneOptions for the documented injected parser, SupplyInput, GstLineInput, GstRateVersion, MoneyFormatOptions), so callers must use Parameters<typeof ...>. a bracketed +91 number, a common way Indians write numbers, is refused as bad_characters.",
       "fix": "Show the null check (if (!price) return badRequest(...)) and gstRateOn in the snippet; export the input types (type-only exports, or raise the export cap for types); allow a parenthesised +country prefix in normalisePhone."
     }
   ],

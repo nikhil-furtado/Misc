@@ -98,10 +98,9 @@ export function loadIntegrityConfig(root, configPath) {
 }
 
 /**
- * An allow entry matches by path glob, kind (exact, or a prefix ending in "*"), optional line and optional value
- * fingerprint. An entry without a kind matches nothing, a secret finding is matched only by an entry naming its exact
- * kind, path and line (and its fingerprint when the entry has one), whatever the entry says (resolveConfig refuses the rest; this holds for entries passed in
- * directly too), and a file too large to scan for secrets (secret:unscanned) is never matched.
+ * An allow entry matches by path glob, kind (exact, or a prefix ending in "*"), optional line and value fingerprint.
+ * Without a kind it matches nothing; a secret only by its exact kind, path and line (and fingerprint when given), even
+ * for entries passed in directly; secret:unscanned never.
  */
 export function applyAllow(findings, allow) {
   const used = allow.map(() => false);

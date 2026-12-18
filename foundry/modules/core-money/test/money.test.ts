@@ -187,6 +187,18 @@ describe("parsing typed amounts", () => {
     expect(p("1,234,567.00")).toBe(123456700n);
   });
 
+  it("reads back every amount the formatter prints, in Indian and in international grouping", () => {
+    const india = createFormatter({ locale: "en-IN", currency: "INR" });
+    const us = createFormatter({ locale: "en-US", currency: "USD" });
+    fc.assert(
+      fc.property(fc.bigInt({ min: -(10n ** 18n), max: 10n ** 18n }), (minor) => {
+        expect(parseMoney(india.money(minor), "INR")?.minor).toBe(minor);
+        expect(parseMoney(us.money(minor), "USD")?.minor).toBe(minor);
+      }),
+      { seed: 20261218, numRuns: 400 },
+    );
+  });
+
   it("[INV-core-money-11] more decimals than the currency has, exponents, stray commas and junk are refused, never rounded", () => {
     const refused = [
       "", "   ", "12.345", "0.001", "1e5", "abc", "1,2", "12,", ",12", "1..2", "--5", "\u20B9", "5 5", "0x10", "$5", "Infinity",

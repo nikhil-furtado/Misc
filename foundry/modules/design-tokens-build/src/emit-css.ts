@@ -12,10 +12,7 @@ import { THEME_ID, TokenBuildError, checkResolved, modesOf, short, tokenNames, v
 /** Selectors per mode. */
 export type Scopes = Readonly<Partial<Record<Mode, readonly string[]>>>;
 
-/**
- * The default scopes, the same as the contract's stylesheet: the default mode also owns `:root`; light is
- * `.theme-light` and `[data-mode="light"]`, dark is `.dark` and `[data-mode="dark"]`.
- */
+/** The default scopes, the same as the contract's stylesheet: the default mode also owns `:root`; light is `.theme-light` and `[data-mode="light"]`, dark is `.dark` and `[data-mode="dark"]`. */
 export function defaultScopes(theme: Pick<ResolvedTheme, "modes">): Record<Mode, string[]> {
   const [def] = modesOf(theme);
   return {
@@ -24,10 +21,7 @@ export function defaultScopes(theme: Pick<ResolvedTheme, "modes">): Record<Mode,
   };
 }
 
-/**
- * Selectors under one theme id, for an app that ships several themes: `[data-theme="<id>"]` (plus `:root` when
- * `root` is true) for the default mode, and the mode attribute on or under that element for every mode.
- */
+/** Selectors under one theme id, for an app that ships several themes: `[data-theme="<id>"]` (plus `:root` when `root` is true) for the default mode, and the mode attribute on or under that element for every mode. */
 export function themeScopes(theme: Pick<ResolvedTheme, "modes" | "id">, root = false): Record<Mode, string[]> {
   if (typeof theme.id !== "string" || !THEME_ID.test(theme.id)) throw new TokenBuildError("bad-name", "id", `theme id ${short(theme.id)} must be a lower-case slug`);
   const [def] = modesOf(theme);

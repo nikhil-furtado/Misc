@@ -101,10 +101,7 @@ export function withInherited(parent: ReadonlyMap<string, ScopedValue>, own: Rea
   return out;
 }
 
-/**
- * Every custom property (name without `--`) declared for one element state. `conditions`: false (default) leaves
- * conditional rules out, true takes every one, a list takes the rules whose every condition is in it.
- */
+/** Every custom property (name without `--`) declared for one element state. `conditions`: false (default) leaves conditional rules out, true takes every one, a list takes the rules whose every condition is in it. */
 export function scopeTokens(css: ParsedCss, state: string, opts: { conditions?: boolean | readonly string[] } = {}): Map<string, ScopedValue> {
   const c = opts.conditions ?? false;
   const keep = (r: CssRule): boolean => r.conditions.length === 0 || c === true || (Array.isArray(c) && r.conditions.every((x) => c.includes(x)));
@@ -210,10 +207,7 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
 
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
 
-/**
- * A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through
- * design-color-science, plus the shadcn bare HSL triplet `222 47% 11%` (read as hsl()).
- */
+/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science, plus the shadcn bare HSL triplet `222 47% 11%` (read as hsl()). */
 export function readCssColor(value: string | null): Rgb | null {
   if (value === null) return null;
   const v = value.trim();

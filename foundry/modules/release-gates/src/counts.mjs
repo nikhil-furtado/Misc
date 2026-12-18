@@ -38,12 +38,12 @@ function tokens(list) {
 export function parseTestCounts(raw) {
   const text = stripAnsi(raw);
   if (!text.trim()) return null;
-  const nodePass = num(/^(?:#|ℹ)\s*pass\s+(\d+)/m, text);
-  const nodeFail = num(/^(?:#|ℹ)\s*fail\s+(\d+)/m, text);
-  if (nodePass !== null || nodeFail !== null) {
+  const nodePassed = num(/^(?:#|ℹ)\s*pass\s+(\d+)/m, text);
+  const nodeFailed = num(/^(?:#|ℹ)\s*fail\s+(\d+)/m, text);
+  if (nodePassed !== null || nodeFailed !== null) {
     const total = num(/^(?:#|ℹ)\s*tests\s+(\d+)/m, text);
     const skipped = (num(/^(?:#|ℹ)\s*skipped\s+(\d+)/m, text) ?? 0) + (num(/^(?:#|ℹ)\s*todo\s+(\d+)/m, text) ?? 0);
-    return counts(nodePass ?? 0, nodeFail ?? 0, skipped, total !== null || /^ℹ/m.test(text) ? "node:test" : "tap", total ?? undefined);
+    return counts(nodePassed ?? 0, nodeFailed ?? 0, skipped, total !== null || /^ℹ/m.test(text) ? "node:test" : "tap", total ?? undefined);
   }
   const vitest = lastMatch(/^[ \t]*Tests[ \t]{2,}([^\n]+?)\((\d+)\)[ \t]*$/m, text);
   if (vitest) {

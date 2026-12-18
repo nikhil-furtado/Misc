@@ -135,11 +135,10 @@ function gitBytes(root, args, input, maxBuffer) {
 }
 
 /**
- * What the index (the staged content: what the next commit holds) has for each tracked path, as an iterator of
- * `[path, versions]` in index order: each version `{text, size}` or `{skip}` ("symlink", "submodule", "binary",
- * "too-large", "unread"), one per stage (a conflicted path has several). A file deleted, hidden by sparse-checkout or
- * edited in the working tree is still read as it is staged. Blobs are read in batches of about 64 MB as the caller
- * iterates, so one batch (`batch` bytes) is held at a time. Returns null when the index cannot be listed.
+ * The index (staged content: what the next commit holds) as an iterator of `[path, versions]` in index order, each
+ * version `{text, size}` or `{skip}` ("symlink", "submodule", "binary", "too-large", "unread"), one per stage. A file
+ * deleted, hidden or edited in the working tree is read as staged. Blobs are read `batch` bytes at a time as the
+ * caller iterates, so one batch is held at once. Null when the index cannot be listed.
  */
 export function readIndex(root, cap, batch = 64 * 1024 * 1024) {
   const ls = gitBytes(root, ["ls-files", "-s", "-z", "--", "."], undefined, 256 * 1024 * 1024);
@@ -154,8 +153,7 @@ export function readIndex(root, cap, batch = 64 * 1024 * 1024) {
   const sizes = check.toString("utf8").split("\n");
   blobs.forEach((e, i) => {
     const size = Number(/^\S+ blob (\d+)$/.exec(sizes[i] ?? "")?.[1] ?? NaN);
-    if (Number.isFinite(size) && size <= cap) e.size = size;
-    else e.skip = Number.isFinite(size) ? "too-large" : "unread";
+    Object.assign(e, Number.isFinite(size) && size <= cap ? { size } : { skip: Number.isFinite(size) ? "too-large" : "unread" });
   });
   return byPath(stagedVersions(root, entries, batch));
 }
@@ -182,14 +180,9 @@ function* stagedVersions(root, entries, batch) {
 
 /** Group consecutive `[path, version]` pairs into `[path, versions]` (the stages of one path are adjacent). */
 function* byPath(pairs) {
-  let path = null;
-  let list = [];
-  for (const [p, v] of pairs) {
-    if (p !== path && list.length) { yield [path, list]; list = []; }
-    path = p;
-    list.push(v);
-  }
-  if (list.length) yield [path, list];
+  let group = null;
+  for (const [p, v] of pairs) if (group?.[0] === p) group[1].push(v); else { if (group) yield group; group = [p, [v]]; }
+  if (group) yield group;
 }
 
 /** Size of a tracked entry itself (a symlink is not followed), or null when it is gone. */

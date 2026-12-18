@@ -1,5 +1,5 @@
 {
-  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). The secret rules read every tracked text file; the secret entries are reviewed fixture or example lines (guard-scanners tests and patterns, a verifier's quoted fake password, a code expression in the build plan), each pinned to its exact path, kind, line and value fingerprint (default key), so a different value on the same line is reported; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
+  "$comment": "Smoke config for running the integrity check on the Foundry checkout itself (excluded from the copy set). The secret rules read every tracked text file; the secret entries are reviewed fixture or example lines (guard-scanners tests and patterns), each pinned to its exact path, kind, line and value fingerprint (default key), so a different value on the same line is reported. Files rewritten every round (docs/build/verdicts, docs/build/reports, BUILD-PLAN.json) are never pinned: secret-shaped text there is redacted at the source; every entry names a kind, and personal-data entries are pinned to their path and line so new personal data is reported. maxFileBytes is raised so the 2.2 MB survey index is scanned instead of skipped. ignoredOk adds the generated next-env.d.ts stub of the toolchain spike, which the repository ignores on purpose.",
   "sourceDirs": [
     "modules",
     "tools",
@@ -240,27 +240,6 @@
       "kind": "pii:email",
       "line": 352,
       "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
-    },
-    {
-      "path": "BUILD-PLAN.json",
-      "kind": "secret:secret-assignment",
-      "line": 15576,
-      "fingerprint": "e85c4f99ca16f77e",
-      "reason": "the build plan quotes a code expression (a password-hashing call) in prose, not a credential; pinned to its exact line and value fingerprint"
-    },
-    {
-      "path": "docs/build/verdicts/core-observability.json",
-      "kind": "secret:secret-assignment",
-      "line": 145,
-      "fingerprint": "eba34c2057b6038a",
-      "reason": "a verifier quotes an obviously fake fixture password while describing a redaction defect; pinned to its exact line and value fingerprint"
-    },
-    {
-      "path": "docs/build/verdicts/core-observability.json",
-      "kind": "secret:secret-assignment",
-      "line": 163,
-      "fingerprint": "4bec9625e6b56e25",
-      "reason": "a verifier quotes an obviously fake fixture password while describing a redaction defect; pinned to its exact line and value fingerprint"
     },
     {
       "path": "tools/scanners/patterns/failopen.json",

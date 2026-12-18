@@ -27,10 +27,7 @@ function tokenNode(t: ResolvedTheme, values: ModeValues, path: string, foundry: 
   };
 }
 
-/**
- * A resolved theme as a DTCG 2025.10 document. Roles carry `$extensions.foundry.required` and the contract pairs they
- * are the foreground of; extensions carry `extension: true` and their own pairs.
- */
+/** A resolved theme as a DTCG 2025.10 document. Roles carry `$extensions.foundry.required` and the contract pairs they are the foreground of; extensions carry `extension: true` and their own pairs. */
 export function toDtcg(theme: ResolvedTheme): Node {
   const t = checkResolved(theme);
   const color: Node = { $type: "color" };

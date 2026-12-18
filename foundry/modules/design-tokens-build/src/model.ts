@@ -74,10 +74,7 @@ export function assertExtensionName(name: string, path = name): void {
   if (RESERVED_NAMES.has(name) || name.startsWith("tw-")) throw new TokenBuildError("reserved-name", path, `extension name ${short(name)} is reserved by the token contract (a role, an alias, a mode-scope variable or Tailwind's tw- prefix); rename it`);
 }
 
-/**
- * A colour value an emitter may write: the contract's anchored colour literal (hex, rgb, hsl, oklch) that the colour
- * reader can also read, so nothing can leave its CSS declaration and nothing unreadable reaches an output.
- */
+/** A colour value an emitter may write: the contract's anchored colour literal (hex, rgb, hsl, oklch) that the colour reader can also read, so nothing can leave its CSS declaration and nothing unreadable reaches an output. */
 export function assertColorValue(value: unknown, path: string): string {
   if (typeof value !== "string" || !COLOR_VALUE.test(value) || parseColor(value) === null) {
     throw new TokenBuildError("bad-value", path, `${path} is not a plain colour value (${short(value)})`);
@@ -110,10 +107,7 @@ export function valueOf(theme: ResolvedTheme, name: string, mode: Mode): string 
 
 export type SourceExtras = { readonly extensions?: Readonly<Record<string, ModeValues>>; readonly extensionPairs?: readonly ExtensionPair[] };
 
-/**
- * A theme file (token contract v1) as a ResolvedTheme. The contract's `themeProblems` runs first; extensions are
- * checked for names, modes, values and pairs. Throws ThemeContractError or TokenBuildError.
- */
+/** A theme file (token contract v1) as a ResolvedTheme. The contract's `themeProblems` runs first; extensions are checked for names, modes, values and pairs. Throws ThemeContractError or TokenBuildError. */
 export function resolveSource(theme: ThemeFile, extras: SourceExtras = {}): ResolvedTheme {
   const problems = themeProblems(theme);
   if (problems.length > 0) throw new ThemeContractError(problems);
