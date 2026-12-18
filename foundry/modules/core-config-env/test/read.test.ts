@@ -81,8 +81,8 @@ describe("reading never throws; problems are collected", () => {
     const r = read({ LABEL: ["change", "me"].join("_") });
     expect(r.env.LABEL).toBeUndefined();
     expect(r.problems).toEqual([{ key: "LABEL", severity: "warning", message: "LABEL holds a placeholder, which counts as unset; treated as unset" }]);
-    for (const p of ["CHANGE_ME_SESSION", "replace-me", "your_api_key", "<secret>", "${SECRET}", "xxxx", ["TO", "DO"].join(""), "undefined"]) expect(isPlaceholder(p), p).toBe(true);
-    for (const v of ["changes", "my-app", "production", freshSecret(32), "none"]) expect(isPlaceholder(v), v).toBe(false);
+    for (const p of ["CHANGE_ME_SESSION", "replace-me", "your_api_key", "<secret>", "${SECRET}", "xxxx", ["TO", "DO"].join(""), "undefined", "[YOUR-PASSWORD]", " <secret> "]) expect(isPlaceholder(p), p).toBe(true);
+    for (const v of ["changes", "my-app", "production", freshSecret(32), "none", "pool[2]", "a<b>", "app-${x}"]) expect(isPlaceholder(v), v).toBe(false);
   });
 
   it("[INV-core-config-env-4] no problem message and no log line ever contains a value, secret or not", () => {

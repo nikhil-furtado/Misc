@@ -38,7 +38,7 @@
       "required": true,
       "secret": true,
       "dev_default": null,
-      "doc": "postgres:// or postgresql:// connection URL. Required in production and staging; never defaulted, never logged; a placeholder or committed password inside it is refused in production.",
+      "doc": "postgres:// or postgresql:// connection URL. Required in production and staging; never defaulted, never logged; a placeholder, committed, user-name or short password inside it is refused in production.",
       "min_length": 16
     },
     {
@@ -60,7 +60,7 @@
       "id": "INV-core-config-env-1",
       "class": "defect",
       "severity": "security",
-      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (case and surrounding spaces folded, at any length up to the value cap; a base64 key compared by its decoded bytes, so a base64url or unpadded spelling is still refused), under its minimum length in characters, a base64 key whose bytes are all one value, or a postgres URL whose password is a placeholder or committed value refuses boot; the problem names the variable and never the value. resolveSecret reads an appEnv outside the four as production.",
+      "rule": "In production and staging a required secret that is missing, a placeholder (a bracketed form included), a committed development value, on the app's denylist (case and surrounding spaces folded, at any length up to the value cap; a base64 key compared by its decoded bytes, so a base64url or unpadded spelling is still refused), under its minimum length in characters, a base64 key whose bytes are all one value, or a postgres URL whose password is a placeholder or committed value refuses boot; the problem names the variable and never the value. resolveSecret reads an appEnv outside the four as production.",
       "test": "test/production.test.ts::[INV-core-config-env-1] each required secret missing, placeholder, short or a committed value refuses boot and names the variable, never the value",
       "probe": {
         "file": "src/read.ts",
@@ -227,11 +227,11 @@
       "id": "INV-core-config-env-17",
       "class": "defect",
       "severity": "security",
-      "rule": "A postgres URL secret (DATABASE_URL) is judged by its decoded password as well as its whole text: a password that is a placeholder, a built-in committed development value or on the app's denylist, or a template's user and host, refuses boot in production and staging (a warning elsewhere); the problem names the variable only.",
+      "rule": "A postgres URL secret (DATABASE_URL) is judged by its decoded password (userinfo, else a password query parameter; a bad percent-escape is left as written, never a reason to skip) as well as its whole text: a password that is a placeholder (bracketed forms included), a built-in committed development value (postgres, root, pass and the like) or on the app's denylist (spaces and case folded), equal to its user name (case folded) or under 8 characters, or a template's user and host (decoded, matched whole), refuses boot in production and staging (a warning elsewhere); the problem names the variable only.",
       "test": "test/production.test.ts::[INV-core-config-env-17] a postgres URL whose password is a placeholder or committed value, or a user and host template, refuses by name",
       "probe": {
         "file": "src/read.ts",
-        "find": "if (c.password !== \"\" && (isPlaceholder(c.password) || isCommittedDevValue(c.password, denylist))) return",
+        "find": "if (p !== \"\" && (isPlaceholder(p) || isCommittedDevValue(p, denylist) || p.toLowerCase() === c.user.trim().toLowerCase())) return",
         "replace": "if (false) return"
       }
     }

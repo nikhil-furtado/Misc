@@ -27,18 +27,20 @@ function keyBytes(v: string): string | null {
 /** A key on the denylist in any spelling (base64url, unpadded): bytes are compared, not text. */
 const listedKey = (v: string, list: readonly string[] = [], k = keyBytes(v)): boolean => k !== null && list.some((d) => keyBytes(d.trim()) === k);
 
-/** A URL's user, password and host, percent-decoded; null when it does not parse. Shared by redaction and judgement. */
-function credentials(v: string): { user: string; password: string; host: string } | null {
-  try { const u = URL.parse(v); return u && { user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), host: u.hostname }; } catch { return null; } // bad %-escape
-}
+/** Percent-decoded; a bad escape stays as written and the rest is still decoded, so it never switches a judgement off. */
+const decode = (s: string): string => { try { return decodeURIComponent(s); } catch { return s.replace(/%([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))); } };
+/** A URL's user, password (or `password` query parameter) and host, decoded; null when it does not parse. For redaction and judgement. */
+const credentials = (v: string, u = URL.parse(v)) => u && { user: decode(u.username), password: u.password ? decode(u.password) : u.searchParams.get("password") ?? "", host: u.hostname };
 const TEMPLATE_PART = /^(?:user(?:name)?|host(?:name)?)$/i;
 
-/** A kind's own weakness: a listed or one-byte key; a postgres URL's placeholder or committed password, or template. */
+/** A kind's own weakness: a listed or one-byte key; a postgres URL's weak password (placeholder, committed, its user, short) or template. */
 function kindWeakness(v: string, f: FieldSpec, denylist?: readonly string[]): string | null {
   if (f.kind === "base64Key") return listedKey(v, denylist) ? "holds a committed development value" : new Set(keyBytes(v)).size === 1 ? "decodes to one repeated byte, a placeholder" : null;
   const c = f.kind === "postgresUrl" ? credentials(v) : null;
   if (c === null) return null;
-  if (c.password !== "" && (isPlaceholder(c.password) || isCommittedDevValue(c.password, denylist))) return "has a placeholder or committed development value as its password";
+  const p = c.password.trim();
+  if (p !== "" && (isPlaceholder(p) || isCommittedDevValue(p, denylist) || p.toLowerCase() === c.user.trim().toLowerCase())) return "has a placeholder, a committed development value or its user name as its password";
+  if (p !== "" && [...p].length < 8) return "has a password under 8 characters";
   return TEMPLATE_PART.test(c.user) && TEMPLATE_PART.test(c.host) ? "has a template's user and host (a placeholder)" : null;
 }
 

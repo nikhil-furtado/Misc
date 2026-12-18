@@ -9,8 +9,7 @@ const PLACEHOLDERS: readonly RegExp[] = [
   /^change[_ -]?me/i,
   /^replace[_ -]?me/i,
   /^your[_ -]/i,
-  /^<[^<>]{0,200}>$/,
-  /^\$\{[^{}]{0,200}\}$/,
+  /^(?:<[^<>]{0,200}>|\[[^[\]]{0,200}\]|\$\{[^{}]{0,200}\})$/,
   /^(?:x{3,}|\*{3,}|\.{3,})$/i,
   /^(?:todo|tbd|placeholder|example|dummy|undefined|null|unset|fill[_ -]?me)$/i,
 ];
@@ -20,8 +19,8 @@ const PLACEHOLDERS: readonly RegExp[] = [
  * own history committed (`denylist`). Compared case-insensitively after trimming.
  */
 export const COMMITTED_DEV_VALUES: readonly string[] = [
-  "secret", "password", "changeit", "development", "dev", "test", "admin", "letmein", "supersecret",
-  "dev-secret", "dev_secret", "devsecret", "development-secret", "test-secret", "insecure", "not-a-secret",
+  "secret", "password", "changeit", "development", "dev", "test", "admin", "letmein", "supersecret", "postgres", "root",
+  "dev-secret", "dev_secret", "devsecret", "development-secret", "test-secret", "insecure", "not-a-secret", "pass", "randompassword",
 ];
 
 /** A string, trimmed; undefined for anything else, blank included (an empty line in a .env file is not a value). */
@@ -32,7 +31,7 @@ export function present(raw: unknown): string | undefined {
 }
 
 export function isPlaceholder(value: string): boolean {
-  return value.length <= 512 && PLACEHOLDERS.some((p) => p.test(value));
+  return value.length <= 512 && PLACEHOLDERS.some((p) => p.test(value.trim()));
 }
 
 /** Exact comparison (linear at any length), so a long committed key on the app's denylist is still refused. */

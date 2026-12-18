@@ -53,6 +53,7 @@ describe("production boot refusal", () => {
         ["committed", ["dev", "secret"].join("-"), /committed development value/],
         ["app denylist", "x" + freshSecret(40), /committed development value/],
         ["long app denylist", freshSecret(600), /committed development value; refused in production$/],
+        ["bracketed placeholder", ["[", "YOUR", "-SESSION-SECRET-", freshSecret(32).toUpperCase(), "]"].join(""), /holds a placeholder, which counts as unset and is required in production/],
       ];
       for (const [label, value, why] of cases) {
         const env = productionEnv();
@@ -75,7 +76,7 @@ describe("production boot refusal", () => {
     // This module's own required secret: the password inside DATABASE_URL is judged too.
     const url = pgUrl("app", placeholder);
     const db = composeEnv(specs, { ...productionEnv(), DATABASE_URL: url });
-    expect(db.envProblems).toEqual(["DATABASE_URL has a placeholder or committed development value as its password; refused in production"]);
+    expect(db.envProblems).toEqual(["DATABASE_URL has a placeholder, a committed development value or its user name as its password; refused in production"]);
     expect(db.env.DATABASE_URL).toBeUndefined();
     assertNoLeak(db.problems, [url, placeholder]);
   });
@@ -83,8 +84,23 @@ describe("production boot refusal", () => {
   it("[INV-core-config-env-17] a postgres URL whose password is a placeholder or committed value, or a user and host template, refuses by name", () => {
     const w = (...parts: string[]) => parts.join("");
     const retired = "x" + freshSecret(30);
-    const weakPassword = "DATABASE_URL has a placeholder or committed development value as its password";
+    const weakPassword = "DATABASE_URL has a placeholder, a committed development value or its user name as its password";
+    const raw = (user: string, password: string, rest = "@db.internal.test:5432/app") => [`postgres://${user}`, password].join(":") + rest;
     const cases: [string, string, string][] = [
+      ["container default user and password", pgUrl(w("post", "gres"), w("post", "gres"), "localhost"), weakPassword],
+      ["committed password, container default", pgUrl("app", w("post", "gres")), weakPassword],
+      ["committed password, superuser word", pgUrl("app", w("ro", "ot")), weakPassword],
+      ["committed password, short word", pgUrl("app", w("pa", "ss")), weakPassword],
+      ["framework init example password", pgUrl("app", w("random", "pass", "word")), weakPassword],
+      ["square-bracket template password", pgUrl(w("post", "gres"), w("[", "YOUR-", "PASS", "WORD", "]")), weakPassword],
+      ["password equal to its user name, other case", pgUrl(w("ware", "house"), w("Ware", "House")), weakPassword],
+      ["password equal to its user name, with spaces", pgUrl(w("ware", "house"), w(" ware", "house ")), weakPassword],
+      ["committed password with surrounding spaces", pgUrl("app", w(" sec", "ret ")), weakPassword],
+      ["password with a bad percent-escape", raw("app", w("CHANGE", "_ME%zz")), weakPassword],
+      ["bracketed password with a bad percent-escape", raw("app", w("<pass", "%word>")), weakPassword],
+      ["committed password as a query parameter", raw("app", "", w("@db.internal.test:5432/app?sslmode=require&pass", "word=", "sec", "ret")), weakPassword],
+      ["short password", pgUrl("app", freshSecret(7)), "DATABASE_URL has a password under 8 characters"],
+      ["percent-encoded template user", pgUrl(w("%75", "ser"), freshSecret(24), w("ho", "st")), "DATABASE_URL has a template's user and host (a placeholder)"],
       ["readme template", pgUrl(w("US", "ER"), w("PASS", "WORD"), w("HO", "ST")), weakPassword],
       ["user and password on localhost", pgUrl(w("us", "er"), w("pass", "word"), "localhost"), weakPassword],
       ["placeholder password", pgUrl("app", ["CHANGE", "ME"].join("_")), weakPassword],
@@ -105,7 +121,8 @@ describe("production boot refusal", () => {
       expect([dev.env.DATABASE_URL, dev.problems.filter((p) => p.key === "DATABASE_URL")], label).toEqual([url, [{ key: "DATABASE_URL", severity: "warning", message: `${why}; allowed outside production only` }]]);
     }
     // A real password, or none (peer or certificate authentication), still boots.
-    for (const url of [pgUrl("app", freshSecret(24)), "postgres://app@db.internal.test:5432/app", pgUrl("user", freshSecret(24), "db.internal.test")]) {
+    const boots = [pgUrl("app", freshSecret(24)), "postgres://app@db.internal.test:5432/app", pgUrl("user", freshSecret(24), "db.internal.test"), pgUrl("app_user", freshSecret(24), "dbhost"), pgUrl("user1", freshSecret(24), "host1")];
+    for (const url of [...boots, pgUrl("app", freshSecret(8)), raw("app", "", `@db.internal.test:5432/app?password=${freshSecret(24)}`)]) {
       expect(composeEnv(specs, { ...productionEnv(), DATABASE_URL: url }).envProblems).toEqual([]);
     }
   });
