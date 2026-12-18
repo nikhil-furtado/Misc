@@ -60,7 +60,7 @@
       "id": "INV-core-config-env-1",
       "class": "defect",
       "severity": "security",
-      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (at any length up to the value cap, base64 keys included) or under its minimum length refuses boot; the problem names the variable and never the value.",
+      "rule": "In production and staging a required secret that is missing, a placeholder, a committed development value, on the app's denylist (case and surrounding spaces folded, at any length up to the value cap; a base64 key compared by its decoded bytes, so a base64url or unpadded spelling is still refused) or under its minimum length in characters refuses boot; the problem names the variable and never the value. resolveSecret reads an appEnv outside the four as production.",
       "test": "test/production.test.ts::[INV-core-config-env-1] each required secret missing, placeholder, short or a committed value refuses boot and names the variable, never the value",
       "probe": {
         "file": "src/read.ts",
@@ -124,8 +124,8 @@
       "test": "test/secrets.test.ts::[INV-core-config-env-6] a source that fails refuses rather than falling through to a lower, possibly stale, source",
       "probe": {
         "file": "src/secrets.ts",
-        "find": "      return { value: undefined, from: null, problems };\n    }\n    if (raw === undefined) continue;",
-        "replace": "      continue;\n    }\n    if (raw === undefined) continue;"
+        "find": "    } catch {\n      return refuse(`could not be read from source",
+        "replace": "    } catch {\n      continue;\n      return refuse(`could not be read from source"
       }
     },
     {
@@ -139,12 +139,12 @@
       "id": "INV-core-config-env-8",
       "class": "defect",
       "severity": "security",
-      "rule": "The aggregate boot check asks every installed module's hook; a hook that throws or returns anything but a list refuses boot, and a returned entry that is not a variable name is never printed.",
-      "test": "test/production.test.ts::[INV-core-config-env-8] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed",
+      "rule": "The aggregate boot check fails closed: every installed module's hook is asked about the deployment the reading decided (platform signals included, never laxer than what the source alone says), through env.APP_ENV and a { appEnv, strict } argument; a boot check given no source refuses, as composeEnv does.",
+      "test": "test/production.test.ts::[INV-core-config-env-8] a hook judges the deployment the reading decided (platform signals included), and no source refuses",
       "probe": {
         "file": "src/compose.ts",
-        "find": "    if (!Array.isArray(r)) out.push(\"a module's boot check failed or returned no list; refusing\");",
-        "replace": "    if (!Array.isArray(r)) continue;"
+        "find": "return hook({ ...src, APP_ENV: appEnv }, { appEnv, strict: !lax(appEnv) });",
+        "replace": "return hook(source ?? {}, { appEnv, strict: !lax(appEnv) });"
       }
     },
     {
@@ -175,7 +175,7 @@
       "id": "INV-core-config-env-11",
       "class": "defect",
       "severity": "security",
-      "rule": "Every secret value read (and a postgres URL's password alone) is loaded into the logger's redaction registry before any parser sees it, so a later log line cannot carry it; a secret the registry cannot learn is refused (an error in production and staging, unset with a warning elsewhere).",
+      "rule": "Every secret value read (and a postgres URL's password alone) is loaded into the logger's redaction registry before any parser sees it, so a later log line cannot carry it; a secret the registry cannot learn is refused (an error in production and staging, unset with a warning elsewhere); a full registry (256 secrets) is named as such in the refusal.",
       "test": "test/read.test.ts::[INV-core-config-env-11] every secret read is loaded into the log redaction registry, so a later log line cannot carry it",
       "probe": {
         "file": "src/read.ts",
@@ -210,6 +210,18 @@
       "severity": "correctness",
       "rule": "One secret name end to end: an app reads each secret under one variable name everywhere (no aliases, no fallback names), declared once in a spec so the example env file lists it.",
       "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-config-env-16",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A boot hook that throws or returns anything but a list refuses boot, and a returned entry that is not a variable name is never printed.",
+      "test": "test/production.test.ts::[INV-core-config-env-16] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed",
+      "probe": {
+        "file": "src/compose.ts",
+        "find": "    if (!Array.isArray(r)) out.push(\"a module's boot check failed or returned no list; refusing\");",
+        "replace": "    if (!Array.isArray(r)) continue;"
+      }
     }
   ],
   "verify": {

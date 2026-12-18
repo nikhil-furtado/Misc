@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { assertNoLeak, clearSecrets, knownSecretLabels } from "../../core-observability/src/index";
-import { composeEnv, envSource, ephemeralNames, EnvError, recordSource, requireSecret, resolveSecret, secret, type SecretSource } from "../src/index";
+import { assertNoLeak, clearSecrets, knownSecretLabels, rememberSecret } from "../../core-observability/src/index";
+import { composeEnv, envSource, ephemeralNames, EnvError, recordSource, requireSecret, resolveSecret, secret, type AppEnv, type SecretSource } from "../src/index";
 import { ephemeralSecret } from "../src/secrets";
 import { freshSecret, newProcess, plainWords, rawLogger } from "./helpers";
 
@@ -121,6 +121,26 @@ describe("secret resolution", () => {
     expect([dev.value === stored, dev.from, dev.problems.map((p) => p.severity)]).toEqual([true, "stored", ["warning"]]);
     expect(knownSecretLabels().map((l) => l.length)).toEqual([stored.length]);
     assertNoLeak([prod.problems, dev.problems], [value]);
+  });
+
+  it("[INV-core-config-env-1] resolveSecret reads a deployment outside the four as production", () => {
+    const sources = [envSource({ API_SECRET: freshSecret(12) })];
+    const odd = "preview" as AppEnv;
+    expect(resolveSecret("API_SECRET", { policy: "require", sources, appEnv: odd }).problems).toEqual([
+      { key: "API_SECRET", severity: "error", message: "API_SECRET is 12 characters, under the minimum of 32 (source env); refused in production" },
+    ]);
+    const unset = resolveSecret("API_SECRET", { policy: "require", sources: [envSource({})], appEnv: odd, ephemeralOk: true });
+    expect([unset.value, unset.from, ephemeralNames()]).toEqual([undefined, null, []]);
+  });
+
+  it("[INV-core-config-env-11] a full redaction registry refuses a new production secret with its own message", () => {
+    while (knownSecretLabels().length < 256) rememberSecret(freshSecret(40));
+    const value = freshSecret(48);
+    const r = resolveSecret("API_SECRET", { policy: "require", sources: [envSource({ API_SECRET: value })], appEnv: "production" });
+    expect(r.problems.map((p) => p.message)).toEqual(["API_SECRET in source env cannot be added to the log redaction registry: it is full (256 secrets held); refused in production"]);
+    const c = composeEnv([{ API_SECRET: secret({ required: true, doc: "An API secret." }) }], { APP_ENV: "production", API_SECRET: value });
+    expect(c.envProblems).toEqual(["API_SECRET cannot be added to the log redaction registry: it is full (256 secrets held); refused in production"]);
+    assertNoLeak([r.problems, c.problems], [value]);
   });
 
   it("each found value is remembered for log redaction, labelled by name", () => {

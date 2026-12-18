@@ -69,6 +69,11 @@ describe("reading never throws; problems are collected", () => {
     expect(r.envProblems).toEqual(["ROOT_KEY decodes to 16 bytes, expected 32"]);
     assertNoLeak(r.problems, [short]);
     expect(read({ ROOT_KEY: "!!!!" }).envProblems).toEqual(["ROOT_KEY is not base64"]);
+    // Padding only up to a multiple of four, one alphabet, no dangling character: anything else is not base64.
+    const body = key.replace(/=+$/, "");
+    for (const ill of [body + "==", body.slice(0, -1) + "=", body + "===", "A" + key, "-" + body.slice(1, -1) + "+", body + "AA"]) {
+      expect(read({ ROOT_KEY: ill }).envProblems, `${ill.length} characters`).toEqual(["ROOT_KEY is not base64"]);
+    }
   });
 
   it("treats a blank value as unset, and a placeholder as unset with a warning", () => {

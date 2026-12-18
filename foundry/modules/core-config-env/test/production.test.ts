@@ -88,6 +88,31 @@ describe("production boot refusal", () => {
     expect([dev.env.ROOT_KEY, dev.problems.map((p) => p.severity)]).toEqual([key, ["warning"]]);
   });
 
+  it("[INV-core-config-env-1] the denylist folds case and surrounding spaces, and a key is matched by its bytes in any spelling", () => {
+    const retired = "Retired-" + freshSecret(40);
+    const folded = composeEnv(specs, { ...productionEnv(), WEBHOOK_SECRET: retired.toUpperCase() }, { denylist: [`  ${retired.toLowerCase()}\t`] });
+    expect(folded.envProblems).toEqual(["WEBHOOK_SECRET holds a committed development value; refused in production"]);
+    expect(composeEnv(specs, { ...productionEnv(), WEBHOOK_SECRET: ["Dev", "SECRET"].join("_") }).envProblems).toEqual([
+      "WEBHOOK_SECRET holds a committed development value; refused in production",
+    ]);
+    const keySpec = { ROOT_KEY: base64Key({ required: "production", bytes: 32, doc: "Root key." }) } as const;
+    const key = btoa(String.fromCharCode(...globalThis.crypto.getRandomValues(new Uint8Array(32))));
+    const urlSafe = key.replace(/\+/g, "-").replace(/\//g, "_");
+    for (const spelling of [urlSafe, urlSafe.replace(/=+$/, ""), key.replace(/=+$/, "")]) {
+      const r = composeEnv([keySpec], { APP_ENV: "production", ROOT_KEY: spelling }, { denylist: [` ${key}\n`] });
+      expect(r.envProblems).toEqual(["ROOT_KEY holds a committed development value; refused in production"]);
+      assertNoLeak(r.problems, [spelling, key]);
+    }
+    const listedUnpadded = composeEnv([keySpec], { APP_ENV: "production", ROOT_KEY: key }, { denylist: [urlSafe.replace(/=+$/, "")] });
+    expect(listedUnpadded.envProblems).toHaveLength(1);
+  });
+
+  it("[INV-core-config-env-1] a secret's length is counted in characters, not UTF-16 code units", () => {
+    const astral = Array.from({ length: 20 }, (_, i) => String.fromCodePoint(0x1f300 + i)).join("");
+    const r = composeEnv(specs, { ...productionEnv(), WEBHOOK_SECRET: astral });
+    expect(r.envProblems).toEqual(["WEBHOOK_SECRET is 20 characters, under the minimum of 32; refused in production"]);
+  });
+
   it("staging refuses exactly as production does", () => {
     const env = { ...productionEnv(), APP_ENV: "staging", WEBHOOK_SECRET: freshSecret(12) };
     expect(refusal(env)?.lines).toEqual(["WEBHOOK_SECRET is 12 characters, under the minimum of 32; refused in staging"]);
@@ -167,7 +192,7 @@ describe("APP_ENV decides, NODE_ENV never alone", () => {
 describe("the aggregate boot check", () => {
   const devFlagHook: BootHook = (env) => (isProduction(env) && env["DEV_FLAG_EXAMPLE"] === "1" ? ["DEV_FLAG_EXAMPLE"] : []);
 
-  it("[INV-core-config-env-8] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed", () => {
+  it("[INV-core-config-env-16] asks every installed module's hook; a hook that throws or returns no list refuses, and a non-name is never printed", () => {
     const env = { ...productionEnv(), DEV_FLAG_EXAMPLE: "1" };
     expect(refusal(env, [devFlagHook])?.lines).toEqual(["DEV_FLAG_EXAMPLE is refused by an installed module's boot check"]);
     expect(refusal({ ...env, APP_ENV: "development" }, [devFlagHook])).toBeNull();
@@ -182,5 +207,25 @@ describe("the aggregate boot check", () => {
     const lines = bootProblems(composeEnv(specs, productionEnv()), productionEnv(), [leaky]);
     expect(lines).toEqual(Array(3).fill("[not a variable name] is refused by an installed module's boot check"));
     assertNoLeak(lines, [value]);
+  });
+
+  it("[INV-core-config-env-8] a hook judges the deployment the reading decided (platform signals included), and no source refuses", () => {
+    const env: Record<string, string> = { ...productionEnv(), HOST_DEPLOYMENT: "1", DEV_FLAG_EXAMPLE: "1" };
+    delete env["APP_ENV"];
+    const reading = composeEnv(specs, env, { platformSignals: [{ name: "HOST_DEPLOYMENT" }] });
+    expect([reading.appEnv, reading.envProblems]).toEqual(["production", []]);
+    const flagged = ["DEV_FLAG_EXAMPLE is refused by an installed module's boot check"];
+    expect(bootProblems(reading, env, [devFlagHook])).toEqual(flagged);
+    const seen: unknown[] = [];
+    bootProblems(reading, env, [(_e, deployment) => (seen.push(deployment), [])]);
+    expect(seen).toEqual([{ appEnv: "production", strict: true }]);
+    // A laxer reading never lowers what the source itself says.
+    expect(bootProblems(composeEnv(specs, { APP_ENV: "development" }), { APP_ENV: "production", DEV_FLAG_EXAMPLE: "1" }, [devFlagHook])).toEqual(flagged);
+    const dev = { APP_ENV: "development", DEV_FLAG_EXAMPLE: "1" };
+    expect(bootProblems(composeEnv(specs, dev), dev, [devFlagHook])).toEqual([]);
+    // No source: refused, as composeEnv refuses without one.
+    const none = bootProblems(reading, undefined, [devFlagHook]);
+    expect(none).toEqual([expect.stringMatching(/^no environment source was given to the boot check/)]);
+    expect(() => assertBoot(reading, undefined, [])).toThrow(EnvError);
   });
 });

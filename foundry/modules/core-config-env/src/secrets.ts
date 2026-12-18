@@ -1,9 +1,8 @@
-// Secret resolution: an ordered list of sources (environment first, then a vault-style source, then a decrypted stored
-// value), a policy, and no default anywhere. In production a missing, placeholder, committed or short secret is
-// refused and named. Outside production a required secret may be ephemeral (random per process, logged once) only
-// when its field says so. Every value found is handed to the logger's redaction registry; none is ever logged.
-import { createLogger, rememberSecret, type Logger } from "../../core-observability/src/index";
-import type { AppEnv, EnvSource } from "./fields";
+// Secret resolution: ordered sources (environment, a vault-style source, a decrypted stored value), a policy, no default.
+// Production refuses a missing, placeholder, committed or short secret by name; outside it a required secret may be
+// ephemeral (random per process, warned once) only where declared. Every value found is learned by the log redactor.
+import { createLogger, knownSecretLabels, rememberSecret, type Logger } from "../../core-observability/src/index";
+import { APP_ENVS, type AppEnv, type EnvSource } from "./fields";
 import { EnvError, present, unusable, weakSecret, type EnvProblem } from "./checks";
 
 /** Where a secret may come from. A vault driver implements this over a prefetched, allow-listed field map. */
@@ -40,6 +39,9 @@ export function ephemeralSecret(variable: string, logger?: Logger): string {
   return value;
 }
 
+/** Why the redaction registry refused a value; a full registry (core-observability holds 256) has its own reason. */
+export const unlearnable = (): string => `cannot be added to the log redaction registry${knownSecretLabels().length >= 256 ? ": it is full (256 secrets held)" : " (too short, too long or not well-formed text)"}`;
+
 export interface ResolveOptions {
   /** require: absent is a problem (an error in production); optional: absent is undefined. */
   readonly policy: "require" | "optional";
@@ -60,17 +62,19 @@ export interface SecretResolution {
 }
 
 export function resolveSecret(variable: string, opts: ResolveOptions): SecretResolution {
-  const strict = opts.appEnv === "production" || opts.appEnv === "staging";
+  const appEnv: AppEnv = APP_ENVS.includes(opts.appEnv) ? opts.appEnv : "production"; // unreadable is production
+  const strict = appEnv === "production" || appEnv === "staging";
   const minLength = opts.minLength ?? 32;
   const problems: EnvProblem[] = [];
   const say = (severity: EnvProblem["severity"], text: string) => problems.push({ key: variable, severity, message: `${variable} ${text}` });
+  const none: SecretResolution = { value: undefined, from: null, problems };
+  const refuse = (text: string): SecretResolution => (say("error", text), none);
   for (const src of opts.sources) {
     let raw: string | undefined;
     try {
       raw = present(src.read(variable));
     } catch {
-      say("error", `could not be read from source ${src.name}; refusing rather than falling through to a lower source`);
-      return { value: undefined, from: null, problems };
+      return refuse(`could not be read from source ${src.name}; refusing rather than falling through to a lower source`);
     }
     if (raw === undefined) continue;
     const bad = unusable(raw);
@@ -79,26 +83,21 @@ export function resolveSecret(variable: string, opts: ResolveOptions): SecretRes
       continue;
     }
     const weak = weakSecret(raw, minLength, opts.denylist);
-    if (weak !== null && strict) {
-      say("error", `${weak} (source ${src.name}); refused in ${opts.appEnv}`);
-      return { value: undefined, from: null, problems };
-    }
+    if (weak !== null && strict) return refuse(`${weak} (source ${src.name}); refused in ${appEnv}`);
     if (!rememberSecret(raw, { label: variable })) {
-      const why = `in source ${src.name} cannot be added to the log redaction registry (too short, too long, not well-formed text, or the registry is full)`;
-      say(strict ? "error" : "warning", `${why}; ${strict ? `refused in ${opts.appEnv}` : "treated as unset"}`);
-      if (strict) return { value: undefined, from: null, problems };
+      if (strict) return refuse(`in source ${src.name} ${unlearnable()}; refused in ${appEnv}`);
+      say("warning", `in source ${src.name} ${unlearnable()}; treated as unset`);
       continue;
     }
     if (weak !== null) say("warning", `${weak} (source ${src.name}); allowed outside production only`);
     return { value: raw, from: src.name, problems };
   }
-  if (opts.policy === "optional") return { value: undefined, from: null, problems };
+  if (opts.policy === "optional") return none;
   if (!strict && opts.ephemeralOk === true) {
     say("warning", "is unset; a random per-process value is used (ephemeral)");
     return { value: ephemeralSecret(variable, opts.logger), from: "ephemeral", problems };
   }
-  say("error", `is required${strict ? ` in ${opts.appEnv}` : ""} and is unset`);
-  return { value: undefined, from: null, problems };
+  return refuse(`is required${strict ? ` in ${appEnv}` : ""} and is unset`);
 }
 
 /** resolveSecret, then refuse: throws EnvError naming the variable (never the value) when an error was found. */

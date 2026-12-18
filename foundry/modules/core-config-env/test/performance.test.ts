@@ -37,6 +37,15 @@ function timeRead(n: number): number {
   return performance.now() - t0;
 }
 
+// Placeholder patterns only run on values up to 512 characters, so time them there too, one hostile shape at a time: a
+// pattern made super-linear would otherwise never be measured. Every value is exactly n characters.
+const shapes = (n: number): string[] => [...SEEDS.map((s) => s.repeat(Math.ceil(n / s.length)).slice(0, n)), ...RUNS.map(([head, run, tail]) => (head + run.repeat(n)).slice(0, n - 1) + tail)];
+function timePlaceholder(v: string): number {
+  const t0 = performance.now();
+  for (let rep = 0; rep < 5_000; rep++) isPlaceholder(v);
+  return performance.now() - t0;
+}
+
 describe("performance guard", () => {
   it("[INV-core-config-env-14] judging values runs in linear time on hostile input at ascending sizes", () => {
     timeRead(1_000);
@@ -45,5 +54,15 @@ describe("performance guard", () => {
     // 16 times the input; quadratic work would take ~256 times as long. Allow a generous constant for noise.
     expect(large).toBeLessThan(small * 64 + 50);
     expect(timeRead(200_000)).toBeLessThan(2_000);
+  });
+
+  it("[INV-core-config-env-14] placeholder patterns run in linear time on hostile input up to their 512-character limit", () => {
+    const [small, large] = [shapes(32), shapes(512)];
+    large.forEach(timePlaceholder);
+    small.forEach((v, i) => {
+      // 16 times the input; quadratic work would take ~256 times as long.
+      const base = Math.max(timePlaceholder(v), 1);
+      expect(timePlaceholder(large[i] ?? ""), `shape ${i}`).toBeLessThan(base * 48 + 20);
+    });
   });
 });

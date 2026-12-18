@@ -4,7 +4,7 @@
 import { rememberSecret, type Logger } from "../../core-observability/src/index";
 import type { AppEnv, EnvSource, EnvSpec, FieldSpec, ParserLike } from "./fields";
 import { present, unusable, weakSecret, type EnvProblem } from "./checks";
-import { ephemeralSecret } from "./secrets";
+import { ephemeralSecret, unlearnable } from "./secrets";
 
 export interface ReadContext {
   readonly appEnv: AppEnv;
@@ -18,12 +18,14 @@ const FALSE = ["false", "0", "no", "off"];
 const NO_PLACEHOLDER_CHECK = new Set(["int", "bool", "enum"]);
 type Parsed = { ok: true; value: unknown } | { ok: false; why: string };
 
-function base64Bytes(v: string): number | null {
+/** A base64 or base64url key's bytes (one alphabet, padding only to a multiple of four), or null. */
+function keyBytes(v: string): string | null {
   const body = v.replace(/={1,2}$/, "");
-  if (!/^[A-Za-z0-9+/]*$/.test(body) && !/^[A-Za-z0-9_-]*$/.test(body)) return null;
-  if (body.length % 4 === 1 || (v.length !== body.length && v.length % 4 !== 0)) return null;
-  return Math.floor((body.length * 3) / 4);
+  if ((!/^[A-Za-z0-9+/]*$/.test(body) && !/^[A-Za-z0-9_-]*$/.test(body)) || (v !== body && v.length % 4 !== 0)) return null;
+  try { return atob(body.replace(/-/g, "+").replace(/_/g, "/")); } catch { return null; } // a dangling character throws
 }
+/** A key on the denylist in any spelling (base64url, unpadded): bytes are compared, not text. */
+const listedKey = (v: string, list: readonly string[] = [], k = keyBytes(v)): boolean => k !== null && list.some((d) => keyBytes(d.trim()) === k);
 
 function parseUrl(v: string, f: FieldSpec, ctx: ReadContext): Parsed {
   let u: URL;
@@ -60,8 +62,8 @@ function parse(v: string, f: FieldSpec, ctx: ReadContext): Parsed {
       if (!/^postgres(?:ql)?:\/\//i.test(v)) return { ok: false, why: "does not start with postgres:// or postgresql://" };
       return URL.canParse(v) ? { ok: true, value: v } : { ok: false, why: "is not a URL" };
     case "base64Key": {
-      const n = base64Bytes(v);
-      if (n === null) return { ok: false, why: "is not base64" };
+      const n = keyBytes(v)?.length;
+      if (n === undefined) return { ok: false, why: "is not base64" };
       return n === f.bytes ? { ok: true, value: v } : { ok: false, why: `decodes to ${n} bytes, expected ${f.bytes ?? "?"}` };
     }
     case "custom": {
@@ -85,7 +87,6 @@ function whenUnset(name: string, f: FieldSpec, ctx: ReadContext, why: string): {
   return { value: fallback?.ok === true ? fallback.value : undefined, problem };
 }
 
-const UNLEARNABLE = "cannot be added to the log redaction registry (too short, too long, not well-formed text, or the registry is full)";
 /** Learn a secret before any parser sees it (a value that fails parsing is still a secret); a postgres URL's password too. */
 function learn(name: string, f: FieldSpec, v: string): boolean {
   if (f.kind === "postgresUrl") try { rememberSecret(decodeURIComponent(new URL(v).password), { label: name }); } catch { /* the parser reports it */ }
@@ -105,10 +106,11 @@ function readField(name: string, f: FieldSpec, raw: unknown, ctx: ReadContext): 
   }
   let problem: EnvProblem | null = null;
   if (f.secret) {
-    const weak = weakSecret(v, f.kind === "base64Key" ? 0 : f.minLength ?? 32, ctx.denylist); // a key's bytes were measured
+    const key = f.kind === "base64Key"; // a key's bytes were measured, and a listed key matches in any spelling
+    const weak = weakSecret(v, key ? 0 : f.minLength ?? 32, ctx.denylist) ?? (key && listedKey(v, ctx.denylist) ? "holds a committed development value" : null);
     if (weak !== null && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${weak}; refused in ${ctx.appEnv}` } };
-    if (!learned && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${UNLEARNABLE}; refused in ${ctx.appEnv}` } };
-    if (!learned) return whenUnset(name, f, ctx, UNLEARNABLE);
+    if (!learned && ctx.strict) return { value: undefined, problem: { key: name, severity: "error", message: `${name} ${unlearnable()}; refused in ${ctx.appEnv}` } };
+    if (!learned) return whenUnset(name, f, ctx, unlearnable());
     if (weak !== null) problem = { key: name, severity: "warning", message: `${name} ${weak}; allowed outside production only` };
   }
   return { value: parsed.value, problem };

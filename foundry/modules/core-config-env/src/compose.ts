@@ -2,7 +2,7 @@
 // passes (this foundation module never reads process.env itself), plus the aggregate boot check that also asks every
 // installed module's bootProblems hook. No source means no reading: the result fails closed.
 import type { Logger } from "../../core-observability/src/index";
-import type { EnvSource, EnvSpec, EnvValues, AppEnv } from "./fields";
+import { APP_ENVS, type EnvSource, type EnvSpec, type EnvValues, type AppEnv } from "./fields";
 import { readAppEnv, type AppEnvOptions } from "./appenv";
 import { readSpec } from "./read";
 import { EnvError, nameOrMarker, present, unusable, type EnvProblem } from "./checks";
@@ -84,22 +84,23 @@ export function composeEnv<const S extends readonly EnvSpec[]>(specs: S, source?
   return readEnv(merged, source, opts, clashes) as EnvReading<Composed<S>>;
 }
 
-/** A module's dev-only flag check: the names of variables that must not be set here (never their values). */
-export type BootHook = (env: EnvSource) => readonly string[];
+/** A dev-only flag check: names (never values) of variables refused here. `env.APP_ENV` is the deployment as decided. */
+export type BootHook = (env: EnvSource, deployment: { readonly appEnv: AppEnv; readonly strict: boolean }) => readonly string[];
+const NO_BOOT_SOURCE = "no environment source was given to the boot check: pass the app's environment record, assertBoot(reading, process.env, hooks)";
+const lax = (e: unknown): boolean => e === "development" || e === "test";
 
 /**
- * The aggregate boot check: the reading's errors plus every installed module's bootProblems hook. A hook that throws or
- * returns something that is not a variable name fails closed without printing what it returned.
+ * The aggregate boot check: the reading's errors plus every module's hook, asked about the stricter of the reading's and
+ * the source's deployment. No source, or a hook that throws or returns a non-name, refuses without printing what it got.
  */
-export function bootProblems(reading: { readonly envProblems: readonly string[] }, source: EnvSource | undefined, hooks: readonly BootHook[] = []): string[] {
-  const out = [...reading.envProblems];
+export function bootProblems(reading: { readonly envProblems: readonly string[]; readonly appEnv: AppEnv }, source: EnvSource | undefined, hooks: readonly BootHook[] = []): string[] {
+  const given = source !== undefined && source !== null && typeof source === "object";
+  const src: EnvSource = given ? source : {};
+  const own = readAppEnv(src).appEnv;
+  const appEnv: AppEnv = !lax(reading.appEnv) ? (APP_ENVS.includes(reading.appEnv) ? reading.appEnv : "production") : lax(own) ? reading.appEnv : own;
+  const out = [...reading.envProblems, ...(given ? [] : [NO_BOOT_SOURCE])];
   for (const hook of hooks) {
-    let r: unknown;
-    try {
-      r = hook(source ?? {});
-    } catch {
-      r = null;
-    }
+    const r: unknown = (() => { try { return hook({ ...src, APP_ENV: appEnv }, { appEnv, strict: !lax(appEnv) }); } catch { return null; } })();
     if (!Array.isArray(r)) out.push("a module's boot check failed or returned no list; refusing");
     else for (const n of r as unknown[]) out.push(`${nameOrMarker(n)} is refused by an installed module's boot check`);
   }
@@ -107,7 +108,7 @@ export function bootProblems(reading: { readonly envProblems: readonly string[] 
 }
 
 /** Throws EnvError (names and conditions only) when bootProblems finds anything. Call it first thing at boot. */
-export function assertBoot(reading: { readonly envProblems: readonly string[] }, source: EnvSource | undefined, hooks: readonly BootHook[] = []): void {
+export function assertBoot(reading: Parameters<typeof bootProblems>[0], source: EnvSource | undefined, hooks: readonly BootHook[] = []): void {
   const lines = bootProblems(reading, source, hooks);
   if (lines.length > 0) throw new EnvError(lines);
 }

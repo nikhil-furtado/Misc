@@ -1,6 +1,6 @@
 {
   "unit": "design-tokens-build",
-  "round": 6,
+  "round": 7,
   "verdict": "fail",
   "status_confirmed": "draft",
   "status_claimed": "verified-partial",
@@ -11,42 +11,42 @@
     {
       "item": "foundry verify design-tokens-build --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
       "holds": true,
-      "evidence": "Rerun by the verifier through run-heavy with FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), so verify exits 1 / verified-partial for reasons outside the unit. Strict tsc (temp tsconfig extending tsconfig.base.json over src, test, examples): 0 errors. Root tsc (tools/toolchain/tsconfig.root.json): 39 errors, 0 in this module. vitest from cwd /tmp: 187/187 under TZ=Asia/Kolkata (seed 4242) and TZ=UTC (seed 77), real-Tailwind tests ran. eslint 0 problems. guard --copy-set --layer design --kind lib: 38 files, 0 findings. No stray user/ directory."
+      "evidence": "Rerun through run-heavy with FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), so verify exits 1 for reasons outside the unit. Strict tsc (temp tsconfig extending tsconfig.base.json over src, test, examples): 0 errors. Root tsc (tools/toolchain/tsconfig.root.json): 39 errors, none in design-tokens-build, design-color-science or design-tokens-contract. vitest with cwd and HOME in a temp dir: 193/193 under TZ=Asia/Kolkata (seed 2172) and TZ=UTC (seed 3835), Tailwind compile tests ran. eslint 0 problems; guard --copy-set --layer design --kind lib: 38 files, 0 findings. No stray user/ or .claude/ directory in the repository."
     },
     {
       "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
       "holds": true,
-      "evidence": "C24 passes; PROVENANCE line 36 maps golden files, round trip, alias errors, the 3.97:1 fixture, the reference theme, the parser self-test and the size budget."
+      "evidence": "C24 passes; unchanged mapping since round 6 (golden files, round trip, alias errors, the 3.97:1 fixture, reference theme, parser self-test, size budget)."
     },
     {
       "item": "Golden-file snapshot tests per emitter (CSS, tailwind4, tailwind3, hsl, dart, hex module)",
       "holds": true,
-      "evidence": "test/emit.test.ts compares 9 golden files in test/fixtures/golden; passes in both time zones."
+      "evidence": "test/emit.test.ts golden comparisons pass in both time zones."
     },
     {
       "item": "Round-trip toDtcg then readDtcg returns the original; alias cycle and depth over 8 throw a typed error",
       "holds": true,
-      "evidence": "INV-7 and INV-6 tests pass (8 hops resolve, 9 and 200 hops alias-depth, cycle alias-cycle, missing alias-missing, non-colour bad-value)."
+      "evidence": "INV-6 and INV-7 tests pass in both time zones."
     },
     {
       "item": "Gate fails on ink-3 at 3.97:1 (#7c8085) and passes after the fix (#666a70)",
       "holds": true,
-      "evidence": "Verifier's own gateCss run: #7c8085 on #ffffff fails at 3.97:1 (raw 3.975, floored), #666a70 passes at 5.44:1; INV-2 test passes."
+      "evidence": "Verifier's own gateCss over the reference tokens.css with canvas #ffffff: ink-3 #7c8085 on canvas fails at raw 3.975; #666a70 passes at 5.440. Test 'light muted text #7c8085 on white is 3.97:1 and fails' passes."
     },
     {
       "item": "Gate passes the reference theme and every shipped preset in both modes",
       "holds": true,
-      "evidence": "buildTokens(foundry-plain) gate ok: 174 measurements, 0 problems, light and dark; no preset module exists yet (recorded deviation)."
+      "evidence": "gateCss(reference tokens.css, emitted manifest): ok, 174 measurements over light and dark; bin smoke from /tmp 'foundry tokens build --target dart' wrote tokens.g.dart, 174 measurements, 0 problems. No preset module exists yet (recorded deviation)."
     },
     {
       "item": "Parser self-test across hex, rgb, hsl triplet and oklch fixtures and alias chains",
       "holds": true,
-      "evidence": "Tests 'reads hex, rgb(), hsl(), oklch() and the shadcn bare triplet' and the postcss 8.5.35 agreement test pass."
+      "evidence": "'reads hex, rgb(), hsl(), oklch() and the shadcn bare triplet' and the postcss agreement test pass; verifier probed 130 colour spellings against lightningcss (see findings for the one divergence)."
     },
     {
       "item": "src line count within the size budget for effort L (2500)",
       "holds": true,
-      "evidence": "C19 passes; src+bin 2490 lines."
+      "evidence": "C19 passes; wc over src and bin: 2496 lines."
     }
   ],
   "invariants_attacked": [
@@ -62,57 +62,76 @@
   "invariants_survived_attack": [
     "INV-design-tokens-build-3",
     "INV-design-tokens-build-4",
-    "INV-design-tokens-build-8",
     "INV-design-tokens-build-9",
     "INV-design-tokens-build-21"
   ],
   "mutations": [
-    "Declared probes, all KILLED (run with the cited test title, -t escaped): INV-3 (1 test fails), INV-4 (1), INV-9 (2), INV-19 (7), INV-21 (1).",
-    "Round-5 fixes, all KILLED: declaration names not decoded (3 tests fail), at-keywords not decoded (2), @property name not decoded (1), hslAliases opaque check dropped (1), hslAliases tolerance 1 -> 2 per channel (1), gated token in a skipped at-rule only failing for @theme (4), @theme bridge exemption loosened to any var(-- (1), --theme()/theme() reads not colours (1), backslash-in-value not a colour (1), colour @property syntax unchecked (1), same-scope island nesting excluded again (1), variant cap after 500 token problems removed (1, the ascending-size guard), @property inherits unchecked (1).",
-    "SURVIVED, equivalent: sameRgb's own alpha check removed (painted() only ever returns an opaque colour or null, so the mutant cannot change a result; not a test gap).",
-    "Selector attack (49 selectors and constructs that match html in a browser with --ink-3 #3a3a3a in dark: html, HTML, :ROOT, :root:is(.dark), html:where(.dark), :not(:not(.dark)), [class~=dark], [class*=ar], [data-mode^=d], [data-mode=\"DARK\" i], [data-mode], :root:first-child, :nth-child(1 of .dark), :root:has(body), *, *|html, :scope, nested &.dark, @scope (html) :scope, @scope to, layered !important, body, ::selection, :hover ...): every one fails or is reported. CSS-wide keywords (revert, REVERT, Inherit, unset, initial, revert-layer), var() to an undeclared name or to itself, empty value: all fail closed. Lenient-value masks ('#a1a19b )', '#a1a19b]', 'rgb(...))', double !important, a value after !important): all unreadable, so they fail."
+    "Declared probes, all KILLED: INV-3 (1 test fails), INV-4 (1), INV-9 (4), INV-19 (22), INV-21 (1).",
+    "Round-6 fixes, KILLED: url() branch removed (1), bad-url never marked (1), bad-url declaration kept (1), {} value block allowed outside a declaration list (1), cssTrim as JS trim() (1), cssNorm with \\s (1), declaration-name identifier check removed (1), readCssColor non-CSS-whitespace check removed (2), triplet read for every token (3), depth pre-check removed (1), hsl alias accepting a full colour (1), a quote inside url() not making it bad (1).",
+    "SURVIVED: cascade.ts:197 'if (typeof r === \"string\" || room === MAX_VAR_DEPTH) memo.done.set(name, out)' replaced by an unconditional memo.done.set. Not equivalent: after resolving --v0 of a 12-link chain, --v5 (7 hops, which a browser resolves) becomes 'var() chain from --v5 is deeper than 8'. Fail-closed direction, so minor (see findings)."
   ],
   "commands_run": [
     "python3 tools/unit_brief.py design-tokens-build --stdout",
     "FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict (exit 1: runtime checks not installed, every static check passes)",
-    "cd /tmp/fv-design-tokens-build-6 && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=4242 FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build (187 passed)",
-    "same with TZ=UTC FOUNDRY_TEST_SHUFFLE=77 (187 passed)",
+    "cd <tmp home> && for tz in Asia/Kolkata UTC: HOME=<tmp> TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build (193 passed each)",
     "run-heavy npx eslint modules/design-tokens-build (0 problems)",
     "node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib (38 files, 0 findings)",
-    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (39 errors, none in this module)",
-    "run-heavy tsc -p /tmp/fv-design-tokens-build-6/tsconfig.strict.json (extends tsconfig.base.json over src, test, examples: 0 errors)",
-    "node scripts in /tmp/fv-design-tokens-build-6/x calling buildTokens/gateCss on a copy of the module plus design-tokens-contract and design-color-science (Node type stripping, resolve hook as in bin/tokens.mjs)",
-    "lightningcss (root node_modules) transform of the divergence repros, as the CSS-engine oracle",
-    "python3 mutation harness over /tmp/fv-design-tokens-build-6/mut (5 declared probes, 15 mutations), vitest --root that copy, cwd /tmp",
-    "run-heavy node --max-old-space-size=4096 perf.mjs (40k identical rules 1.8 s, 3,000 conditions 0.5 s, 900x900 :is() 0.16 s, var() chains of 1,000 / 3,000 / 6,000 / 20,000 links)",
-    "cd /tmp/fv-design-tokens-build-6/smoke && node bin/foundry.mjs tokens build --target dart --out ... (exit 0, 174 measurements); bin/tokens.mjs build --target css,tailwind,json, then --check (exit 0), a hand edit then --check (exit 1, drift listed), --theme ../etc (exit 2)",
-    "git status --short / git log -1 -- modules/design-tokens-build (no change under the unit, nothing outside dest; the only working-tree changes are the concurrent core-config-env agent's)"
+    "run-heavy npx tsc -p <temp strict tsconfig over src, test, examples> (0 errors)",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (39 errors, none in this unit or its dependencies)",
+    "cd /tmp/fv-design-tokens-build-7 && node bin/foundry.mjs tokens build --target dart --out <tmp>/out (exit 0, 174 measurements)",
+    "node probe scripts in /tmp/fv-design-tokens-build-7/p: gateCss over the reference tokens.css + overrides.css against the emitted manifest (color form and hsl form), each repro compared with lightningcss 1.33.0 transform(errorRecovery) from the root node_modules (read-only)",
+    "python3 mutation runner over a copy of the module and its two dependencies (vitest per mutation through run-heavy)",
+    "git status --short; git show --stat 800ee0e (read-only)"
   ],
   "findings": [
     {
       "severity": "major",
-      "where": "src/css-parse.ts:232-239 (any '/*' starts a comment), :247-255 (any quote starts a string), :264 ('{' opens a custom-property value block even at the top level)",
-      "what": "The reader's tokenizer diverges from CSS Syntax in two places, and each hides every later rule of the file from the gate, which then answers ok:true with 0 problems while a browser applies those rules. (a) An unquoted url() is one url-token in a browser: '/*' inside it is not a comment, and a quote inside it makes a bad-url that still ends at the first ')'. The gate starts a comment or a string there. (b) At the top level, '--x:hover { }' is a qualified rule in a browser (its selector is invalid or matches nothing; parsing goes on after its '}'), but the gate sees a custom-property name before ':' and reads '{' as the start of a value block, so it reads the next rule's '{...}' as more value text and drops the whole thing at end of input. Repros against the reference tokens.css and the emitted manifest, no ignore entries. Each one gives ok:true with 0 problems, while lightningcss keeps the dark rule in all three: '.x { --a: url(/*); }\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n.z { --b: 1 } /**/' (also with '.hero { background-image: url(/*); }' and a closing '/* end */'); '.x { --a: url(a\\'b); }\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; } /*\\'); } */'; '--x:hover { }\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }'. The unescaped dark rule alone fails at 1.64:1. This is the same class as round 5's escape major: a fail-open where an override the browser applies is neither measured nor reported.",
-      "fix": "In css-parse.ts, tokenise url( like CSS Syntax 4.3.6: when the buffer ends in the ident 'url' (case-insensitive, no ident character before it) and the next non-whitespace character is not a quote, read up to the first unescaped ')' as one token, with no comment or string scanning inside it. Mark a bad url (a quote, '(' or non-printable inside it) so its declaration is dropped, as a browser drops it. Open a custom-property value block on '{' only when the innermost frame is a style rule (inside a declaration list), never at the top level or directly in an @layer/@media body that holds rules. Add the three repros to test/gate-escapes.test.ts under INV-19."
+      "where": "src/css-parse.ts:260-262 (url detection on raw buffer text) and :276-281 (nested {} in a custom property's value block)",
+      "what": "Round-6 major (1) is only partly closed: the reader still diverges from CSS Syntax in ways that hide or invent rules, and the gate answers ok:true with 0 problems while lightningcss (and the spec) show the dark rule at 1.64:1. All repros are against the reference tokens.css and the emitted manifest, no ignore entries. (a) The url( test looks at the last four raw characters, so an escaped spelling of the keyword is missed: 'u\\72l(', 'ur\\l(', '\\55RL(' are url-tokens in a browser (CSS Syntax 4.3.4 compares the decoded ident), but the gate scans '/*' and quotes inside them. Repro: '.hero { background-image: u\\72l(/*); }\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n/* end */' gives ok:true. (b) Conversely '#url(' (a hash token), '@url(' (an at-keyword) and '\\#url(' (an ident '#url') are NOT url-tokens, but the gate swallows them as one. Repro: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n.x { --a: #url(a'b); }\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }\\n/* ' */' gives ok:true; in a browser the quote opens a string that eats the fixing rule. Same with '@url(/*)'. (c) Inside a custom property's {} value block an inner '{' is not pushed on the block stack, so the inner '}' closes the outer block: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; --x: { a { b } c; --ink-3: #a1a19b; } }' gives ok:true, while a browser keeps all of it in --x and --ink-3 stays #3a3a3a.",
+      "fix": "Decide url( from the token, not the text: track where the current ident-like token started (an ident sequence with escapes, not preceded by '#', '@', a digit or another ident character, including an escape) and compare its decoded value case-insensitively with 'url'. Push '}' for every '{' inside an open value block (and match closers on a stack, as for () and []). Add the three repros to test/gate-escapes.test.ts under INV-19."
     },
     {
       "severity": "major",
-      "where": "src/css-parse.ts:89 (declName .trim()), :82 (norm: /\\s+/), :106 (importance trimEnd); src/cascade.ts:154 and :204 (.trim())",
-      "what": "JavaScript's \\s, trim() and trimEnd() strip characters that are not whitespace in CSS: U+00A0, U+FEFF, U+000B, U+2000-U+200A, U+2028, U+3000. So two names or selectors that a browser keeps apart become one in the gate. A browser keeps a declaration named '--ink-3' plus U+00A0 apart from --ink-3; with U+000B or a leading U+00A0, it drops the declaration or treats it as an unknown property. The gate reads all of them as --ink-3. Fail-open masks against the reference build, no ignores: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }' followed by the same selectors with '{ --ink-3<U+00A0>: #a1a19b; }' gives ok:true. So do U+FEFF, U+000B, U+2028 and U+3000 after the name, and U+00A0 before it. A browser shows #3a3a3a at 1.64:1. lightningcss keeps '--ink-3\\u00a0' and '--ink-3\\ufeff' as separate properties and refuses the U+000B declaration. The same holds for selectors: ':root.dark<U+00A0>, :root[data-mode=dark<U+00A0>], .dark<U+00A0>, [data-mode=dark<U+00A0>] { --ink-3: #a1a19b }' after the failing rule gives ok:true. The gate reads those selectors as the dark states, but in a browser they name a class 'dark ' and an attribute value 'dark ' that no element has (lightningcss prints them with the U+00A0 kept). A U+00A0 pasted from documentation or chat is an ordinary way for this to happen.",
-      "fix": "Use CSS whitespace only, [ \\t\\n\\r\\f], in norm(), declName(), importance() and resolveVars/readCssColor (for example a helper cssTrim = s.replace(/^[ \\t\\n\\r\\f]+|[ \\t\\n\\r\\f]+$/g, '')). Treat a declaration name or selector that still holds U+000B or another non-ident character, after escapes are decoded, as an invalid declaration or rule. Pin the U+00A0 mask, the U+FEFF mask and the selector mask in a test under INV-19."
+      "where": "src/css-parse.ts:283-287 (';' and '}' end a statement at the top level)",
+      "what": "At the top level CSS Syntax has no statement ending in ';' and no stray '}': 'consume a qualified rule' appends both to the prelude of the next rule, whose selector is then invalid, and a stray declaration ('--ink-3: #a1a19b;' or 'color: red;') swallows the next rule's block. The gate instead drops the junk and measures the next rule. So an override the browser never applies passes. Repros (lightningcss drops the fixing rule in every one; the browser shows 1.64:1): the common '};' typo ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n.a { color: red };\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }' gives ok:true; also ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n}\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }', ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n.foo;\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }', ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n--ink-3: #a1a19b;\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }', ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\ncolor: red;\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }' and ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n@media screen { .a{} };\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b; }'.",
+      "fix": "At the top level (stack empty), a ';' or '}' that does not end an at-rule statement must poison the next qualified rule: keep the text in the prelude (or a flag), parse that rule's block for balance and drop it (its declarations neither measured nor counted), as a browser does; a top-level prelude that starts with a custom-property name and ':' consumes the next {} block and is dropped. Pin the '};' typo and the stray '}' under INV-19."
     },
     {
       "severity": "major",
-      "where": "src/cascade.ts:200-206 (TRIPLET read as hsl() for every token); src/gate.ts:111-125 (measure) and :276-278 (hslAliases)",
-      "what": "The gate reads a bare 'H S% L%' triplet as a colour for any token, and a full colour as valid for a shadcn alias. It never checks the form against how the token is used, so it measures colours a browser never paints. The contract's roles are full colours used directly: the Tailwind bridge emits '--color-on-signal: var(--on-signal)', the alias block emits '--primary-foreground: var(--on-signal)', and AGENT.md line 55 itself says 'ring is a contract role (a full colour), so hsl(var(--ring)) does not work'. Repros against the reference build: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --on-signal: 0 0% 5%; }' gives ok:true (on-signal measured as hsl(0 0% 5%) on signal). In a browser, '.text-on-signal { color: var(--on-signal) }' is invalid at computed-value time, so the label inherits its parent's colour, dark ink-1 #ededea, on #7a93ff: about 2.4:1. Also '--ink-3: 60 3% 62%' and, with the alias block, '--primary-foreground: 0 0% 5%' pass. The reverse also passes: with shadcn-hsl.css gated (tokens.css aliases:false plus shadcn-hsl.css plus tailwind-theme.css, against the emitted manifest), ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --primary: #7a93ff; }' gives ok:true, but shadcn components write hsl(var(--primary)), which is invalid with a hex inside. A host coming from shadcn writing '--on-signal: 0 0% 5%' in overrides.css is a plausible mistake, and the gate approves it.",
-      "fix": "Read a bare triplet only for the names the manifest marks as triplets (hslAliases, when the HSL stylesheet is gated), and report a triplet on any other token as unmeasurable ('--on-signal holds an HSL triplet, but it is used as var(--on-signal); write hsl(...)'). When shadcn-hsl.css is the alias form, require each hslAliases name to hold a bare triplet and fail a full colour there. The manifest could record the alias form ('hsl' or 'color') so the gate knows which applies. Add both directions to test/gate.test.ts under INV-1 or INV-9."
+      "where": "src/css-parse.ts:210-216 (at-rule name by /^@([\\w-]+)/, @layer prelude taken verbatim)",
+      "what": "The block form of @layer is accepted with any prelude, and the at-rule name stops at the first character outside [\\w-]. Browsers drop '@layer a b { }', '@layer a, b { }', '@layer \"a\" { }', '@layer 1a { }', '@layer a. { }', '@layer a..b { }', '@layer a() { }', '@layer.a { }' (invalid <layer-name>) and '@layer<U+00A0>a { }', '@layer<U+200B>a { }', '@layeré { }' (unknown at-keywords, since non-ASCII is an ident character), but the gate measures them as layers. This is also an unclosed corner of round-6 major (2): every one of U+00A0, U+FEFF, U+000B, U+2028, U+2029, U+3000, U+2002, U+200A, U+0085, U+200B, U+180E, U+202F, U+205F and U+1680 after '@layer' passes. Repro: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }\\n@layer fix more { :root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b !important; } }' (and the U+00A0 form) gives ok:true; lightningcss drops the block and the browser shows 1.64:1. An important override in a layer is an ordinary way to fix a token.",
+      "fix": "Take the at-rule name from the full AT_KEYWORD match (decoded), so '@layer<U+00A0>fix' is an unknown at-rule and skipped. Accept a @layer block only when its prelude is empty or one <ident>('.'<ident>)* with no whitespace; otherwise skip the block as a browser does (and refuse the same in the '@layer a, b;' statement form). Pin both under INV-19."
     },
     {
       "severity": "minor",
-      "where": "src/cascade.ts:158-198 (deep/expand recurse through the whole var() chain before the depth check at :179)",
-      "what": "MAX_VAR_DEPTH (8) is checked only after the recursion returns, so a long var() chain is walked to its end. Every level also copies its 'via' set, which makes it quadratic. In a dark rule, a chain '--k0: var(--k1); --k1: var(--k2); ...' of 1,000 links takes 0.7 s, 3,000 links take 7.3 s, and 6,000 links (about 130 KB, far under the 4 MB input limit) throw 'RangeError: Maximum call stack size exceeded' out of gateCss. That throw is fail-closed, since the suite errors, but it names no token, and INV-20 claims the var() resolver is bounded.",
-      "fix": "Pass the remaining depth into deep() and return the 'deeper than 8' problem before recursing once d + 1 > MAX_VAR_DEPTH. Do not memoise a result that was cut by depth for use at a shallower depth (or memoise per remaining depth). Add a 10,000-link chain to the ascending-size guard."
+      "where": "test/gate.test.ts:99-109 versus src/cascade.ts:197",
+      "what": "The round-6 claim 'does not memoise a problem found with less than the full depth' is not pinned: making the memo unconditional survives the suite, because the test resolves v0 and then v(n-8), which is never in the cut region. With the mutation, --v5 of a 12-link chain is reported deeper than 8 after --v0 was resolved (fail-closed false positive).",
+      "fix": "In the long-chain test, resolve v0 first and then a name inside the first 8 links whose own chain fits (for example v5 of a 12-link chain) and expect its value."
+    },
+    {
+      "severity": "minor",
+      "where": "src/gate.ts:190-192 and the alias checks around :276-282",
+      "what": "With aliasForm 'hsl' an hslAliases name that no gated stylesheet declares passes: tokens.css from emitCss(theme, { aliases: false }) alone against the hsl manifest gives ok:true, and so does shadcn-hsl.css with the --primary-foreground line removed. shadcn components then read hsl(var(--primary-foreground)), which is invalid, so the button label inherits its parent's colour. The AGENT.md Wire example lists only tokens.css and overrides.css, so a host in the hsl form who follows it gates no alias at all. (The color form likewise accepts a stylesheet with no alias block.)",
+      "fix": "When aliasForm is 'hsl', report every hslAliases name that is not declared in a measured state ('--primary-foreground is read as hsl(var(--primary-foreground)) but no gated stylesheet declares it; add shadcn-hsl.css to css'); consider the same for the color form."
+    },
+    {
+      "severity": "minor",
+      "where": "AGENT.md Gotchas ('The shadcn HSL file replaces the alias block ... never sits beside it') versus src/build.ts:58-66",
+      "what": "buildTokens with the 'hsl' target writes tokens.css with the alias block beside shadcn-hsl.css (emitCss is called without aliases:false), the opposite of the Gotcha; and bin/tokens.mjs offers no hsl target. Gating them in that order passes because shadcn-hsl.css comes later, so this is a documentation and expectation mismatch, not a fail-open.",
+      "fix": "Either emit tokens.css with aliases:false when the hsl target is built, or reword the Gotcha to say shadcn-hsl.css must load after tokens.css."
+    },
+    {
+      "severity": "minor",
+      "where": "src/cascade.ts:205 (readCssColor) through design-color-science parseColor",
+      "what": "Numbers with a trailing dot are read as colours although CSS tokenises '161.' as a number plus a '.' delim, which makes the function invalid: 'rgb(161. 161 155)', 'hsl(60. 3% 62%)', 'hsl(60 3.% 62%)', 'oklch(0.7 0.01 100.)', 'rgb(161 161 155 / 1.)'. lightningcss leaves all of them unparsed. ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: rgb(161. 161 155); }' gives ok:true; in a browser var(--ink-3) is invalid at computed-value time and the text inherits. Every other of about 130 spellings probed agrees with lightningcss or fails closed.",
+      "fix": "Reject a number that ends in '.' before parseColor (or fix the number grammar in design-color-science, its owner); add the spellings to the parser self-test."
+    },
+    {
+      "severity": "minor",
+      "where": "src/gate.ts / src/cascade.ts (per-state token maps)",
+      "what": "Bounded but heavy at the 4 MB input cap: 250,000 plain custom properties in one dark rule (3.9 MB) take 22 s and about 2 GB RSS; a 140,000-link var() chain (3.6 MB) takes 29 s and over 2 GB. 50,000 declarations take 3-9 s and 0.5-1 GB. The input is the app's own CSS, so this is a CI-cost note against INV-20, not a fail-open.",
+      "fix": "Share one token map across states (copy on write) or lower the cap for the gate; add an ascending-size guard on declaration count."
     }
   ],
-  "notes": "Round 6, the final verification. Every round-5 claim holds and is pinned by a test: escapes are decoded in declaration names, skipped at-rule bodies, at-keywords (@\\import, @th\\65me, @\\6d edia) and @property names; an escape in a value makes the colour unmeasurable; '@theme { --text-color-ink-3: var(--ink-1) }' fails with @theme ignored; hslAliases need an opaque triplet within 1 per channel; a gated token inside @keyframes/@utility/@theme fails even when ignored; --theme()/theme() reads are unmeasurable; colour @property with syntax <length> or inherits:false fails; same-scope island nesting is measured; the variant cap after 500 token problems is guarded. All 5 declared probes and 14 of 15 new mutations are killed; the survivor is equivalent. Selector matching held against 49 constructs that reach html in a browser, and CSS-wide keywords fail closed. Performance is fine at hostile sizes except long var() chains (minor). Three new majors remain, all fail-open: an override the browser applies passes with ok:true and 0 problems. (1) url() and top-level '--x:y {}' tokenizing hides every later rule. (2) JavaScript whitespace (U+00A0, U+FEFF, U+000B ...) merges names and selectors a browser keeps apart. (3) A bare HSL triplet is measured as a colour on contract roles that are used as var(--x), and a full colour is accepted on shadcn names used as hsl(var(--x)). So the unit fails and status_confirmed is draft, below the claimed verified-partial. Everything else is in order: acceptance 8/8, strict tsc 0, eslint 0, guard 0, both time zones green, the CLI and bin smoke (build, --check, drift exit 1, bad --theme exit 2), and AGENT.md (60 lines, fixed headings). git shows no change under modules/design-tokens-build and nothing outside the unit's dest; the only working-tree changes belong to the concurrent core-config-env agent. Literal colours on a utility class stay with design-lint (C14), which is not built yet; they are not counted here."
+  "notes": "Round 7. The four round-6 findings were each re-probed. Their exact repros are closed and pinned: url(/*) and url(a'b) no longer hide later rules, a top-level or @layer-body '--x:hover { }' is a rule, the U+00A0/U+FEFF/U+000B/U+2028/U+3000 name and selector masks fail (14 non-CSS whitespace characters tried before and after names, in selectors, before 'important' and in values), the bare-triplet rule holds in both directions (color form: a triplet on --on-signal, --ink-3 or --primary-foreground fails; hsl form: a full colour, hsl(), var() to a full colour or a translucent triplet on an alias fails; aliasForm values other than 'hsl' read as the color form and fail shadcn-hsl.css), and a 12,000-link chain is cut quickly. All five declared probes and 12 of 13 mutations of the round-6 fixes are killed; the survivor is the depth memo (minor). But the tokenizer fix keys on raw text, and the parser's top-level and at-rule handling still differ from CSS Syntax: escaped or hash/at-keyword spellings of url(, nested {} in a custom property's value, top-level ';' and '}' (the common '};' typo), and invalid or non-CSS-whitespace @layer preludes each let the gate answer ok:true while lightningcss and a browser show a dark ink-3 at 1.64:1. These are three majors of the same fail-open class as rounds 5 and 6, so the unit fails and status_confirmed is draft, below the claimed verified-partial. Selector validity held against 40 more constructs (every disagreement with lightningcss was the gate failing closed). Over-strict but fail-closed: '--x: 0 0% 5%; --on-signal: hsl(var(--x))' is rejected although a browser paints it. Everything else is in order: acceptance 8/8, strict tsc 0, eslint 0, guard 0, both time zones green, bin smoke, AGENT.md within limits. git shows no change under modules/design-tokens-build and nothing outside the unit's dest; the only working-tree changes belong to the concurrent core-config-env agent. A suggestion for the fixer: a differential test that runs a corpus of hostile stylesheets through both the reader and lightningcss (as an oracle in tests, dev-only) would catch this class at once rather than one spelling per round."
 }

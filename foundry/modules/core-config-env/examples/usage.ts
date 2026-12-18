@@ -13,7 +13,7 @@ export function runUsage(): { appEnv: string; appUrl: string | undefined; refuse
   assertBoot(local, {}, []);
   const fakeVault = recordSource("vault", { SESSION_SECRET: strong });
   requireSecret("SESSION_SECRET", { sources: [fakeVault], appEnv: "production" });
-  const noFlags: BootHook = () => [];
+  const noFlags: BootHook = (env, { strict }) => (strict && env["DEV_FLAG_EXAMPLE"] === "1" ? ["DEV_FLAG_EXAMPLE"] : []);
   const prod = composeEnv([envSpec, appSpec], { APP_ENV: "production" });
   let refused: readonly string[] = [];
   try {
