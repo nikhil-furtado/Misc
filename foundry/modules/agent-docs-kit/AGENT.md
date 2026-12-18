@@ -1,0 +1,61 @@
+# agent-docs-kit
+
+The documents agents work from, stamped into an app and kept true by checks: the rules file, the memory protocol, the architecture contract and the Claude Code settings. Plain Node 22 scripts, no dependencies.
+
+## Use when
+
+An app will be built or maintained by coding agents. `npm run agent-docs:init` stamps `CLAUDE.md` (rules with a reason and an enforcing check per row), `AGENTS.md` (a generated pointer), `docs/PROGRESS.md` (append-only log with a resume block), `docs/ARCHITECTURE.md` (pinned stack, invariants with status and owner check, env table), `docs/DECISIONS.md` (deviations with cost and reversal), `.claude/settings.json` (least-privilege baseline plus a Stop hook) and an empty `.claude/skills.lock.json`. The checks are copied to `tools/agent-docs/` so the app runs them without Foundry.
+If you need "agents keep finding the same rules and the log survives compaction", stamp the lite profile. If several agents work in parallel, stamp `--profile full` (constitution, task plan with the Protocol 0 gate, save-first work log, build contract with path ownership and migration ranges).
+
+## Not for
+
+- Linting application code: the module gates and the app's own tests do that. These checks read documents and settings only.
+- A full repository secret and brand scan: guard-scanners. These checks flag credential shapes and machine paths in the agent documents only.
+- Decision records traced to requirements and tests: adr-trace-kit. Permissions on a developer's own machine: `.claude/settings.local.json`, which stays untracked.
+
+## Install
+
+`foundry add agent-docs-kit`, then `npm run agent-docs:init -- --name "<project>" [--profile lite|full] [--packs money,tenancy] [--trailer "<line>"] [--verify-command "<cmd>"] [--dry-run]`.
+Env: `CLAUDE_PROJECT_DIR` (optional; Claude Code sets it for hooks). Every check reads `--dir`, else `CLAUDE_PROJECT_DIR`, else the current directory. No packages.
+<!-- foundry:generated:env -->
+| Variable | Required | Secret | Dev default | Purpose |
+| --- | --- | --- | --- | --- |
+| `CLAUDE_PROJECT_DIR` | no | no | none | Project root the checks and the Stop hook read; set by Claude Code for hooks. Unset means --dir or the current directory. |
+<!-- /foundry:generated:env -->
+
+Packs: money, tenancy, audit-log, idempotency, soft-delete, ai-drafts, integrations. Each adds rule rows to `CLAUDE.md` and invariant rows to `docs/ARCHITECTURE.md`.
+
+## Wire
+
+```
+npm run agent-docs:rules            # CLAUDE.md + AGENTS.md: sections, Why and Enforced-by per row, size, paths, credential shapes, blanket grants
+npm run agent-docs:protocol -- --base origin/main   # append-only logs lost no line since that ref; truncation markers; resume block
+npm run agent-docs:architecture     # invariant ids/status/paths, pinned stack, env names, decisions, ownership and migration overlaps
+npm run agent-docs:skills-install -- --settings     # install skills from the lock (hash + licence), merge the settings baseline
+npm run agent-docs:skills-verify    # installed trees match their pins; committed settings grant nothing blanket
+```
+
+Every check takes `--json` and `--dir`; exit 0 clean, 1 findings, 2 usage. In the app the same scripts run as `node tools/agent-docs/<name>.mjs`.
+The Stop hook (`.claude/settings.json`): `node "$CLAUDE_PROJECT_DIR/tools/agent-docs/stop-hook.mjs"`. It runs the checks above in-process and, when `FOUNDRY_HOME` is set, `foundry verify --app --fast`.
+Skill lock entry: `{ name, source, sourceType: "local"|"git", ref (40-hex commit for git), skillPath, computedHash, license, licenseVerified }`. An empty `computedHash` is pinned on the first install.
+The entry file `templates/index.json` is the stamp list: params, profiles, packs, and each file's source, target and mode (text, copy, merge-json, lines).
+
+## Gotchas
+
+- init never overwrites: an existing `CLAUDE.md` is kept and reported, `.claude/settings.json` is merged (your keys win, hooks are not duplicated), `.gitignore` only gains lines. Only `--force-pointer` rewrites `AGENTS.md`, because it is generated.
+- A rule nobody checks says `UNENFORCED` in its Enforced-by cell. Do not imply a guarantee; replace it with a path once a test or lint exists. A path that does not exist fails.
+- Write the reason with every rule (the Why column), so an agent can handle cases the rule did not foresee.
+- Blanket "run anything without asking" lines do not belong in `CLAUDE.md`: permissions live in settings, and committed settings never allow `Bash(*)`, bypass mode or a machine-local path.
+- The commit trailer is a parameter (`--trailer`); without it no trailer line is stamped. Session links never go in the rules file.
+- Cite work by its backlog or issue id and update the changelog before every push; the stamped Conventions section says where.
+- Generated blocks between `<!-- foundry:begin -->` and `<!-- foundry:end -->` (or a framework's BEGIN/END markers) are left alone by the checks; an unpaired marker fails.
+- Protocol files are committed documents: they are scanned for credential shapes and machine paths like code. A finding names the rule and line, never the value.
+- `--base <ref>` needs git and a commit to compare with. Without `--base` the append-only rule cannot be checked; run it in CI against the target branch.
+- The constitution points to the code-owned schema (a backticked path); a copied schema (a code fence or more than 15 lines) fails.
+- Permissive skill licences still require their notices: an install keeps the upstream licence beside the copy (`UPSTREAM-LICENSE`) and lists it in `.claude/README.md`. Prefer the lock over vendoring; a vendored tree with an unknown licence fails.
+- A changed upstream skill is refused until you review it and clear `computedHash` to re-pin. Git sources must be pinned to a commit, not a branch.
+- The Stop hook exits 2 to make the agent fix findings, and 1 (shown, not blocking) when the host says it is already continuing because of the hook, so it cannot loop. It never runs the full verify.
+
+## Verify
+
+`foundry verify agent-docs-kit --strict` exits 0. In the app: `npm run agent-docs:rules && npm run agent-docs:protocol && npm run agent-docs:architecture && npm run agent-docs:skills-verify`.

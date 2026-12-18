@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "$comment": "The stamp list read by bin/init.mjs. Text entries fill {{placeholders}}; a line whose value is empty is dropped. mode copy is verbatim, merge-json merges into an existing file, lines appends missing lines. Nothing is ever overwritten.",
+  "params": {
+    "project_name": {
+      "flag": "--name",
+      "required": true,
+      "doc": "Project name shown in titles."
+    },
+    "verify_command": {
+      "flag": "--verify-command",
+      "default": "npm run verify",
+      "doc": "The command that must pass before work is reported done."
+    },
+    "commit_trailer": {
+      "flag": "--trailer",
+      "default": "",
+      "doc": "Commit trailer line; empty means the Conventions line is not stamped."
+    },
+    "pack_rules": {
+      "from": "--packs",
+      "doc": "Rule rows of the chosen packs, inserted into the Non-negotiables table."
+    },
+    "pack_invariants": {
+      "from": "--packs",
+      "doc": "Invariant rows of the chosen packs, inserted into the invariants table."
+    }
+  },
+  "profiles": [
+    "lite",
+    "full"
+  ],
+  "packs": {
+    "money": "templates/packs/money.md",
+    "tenancy": "templates/packs/tenancy.md",
+    "audit-log": "templates/packs/audit-log.md",
+    "idempotency": "templates/packs/idempotency.md",
+    "soft-delete": "templates/packs/soft-delete.md",
+    "ai-drafts": "templates/packs/ai-drafts.md",
+    "integrations": "templates/packs/integrations.md"
+  },
+  "stamp": [
+    {
+      "from": "templates/rules/CLAUDE.md",
+      "to": "CLAUDE.md"
+    },
+    {
+      "from": "templates/rules/AGENTS.md",
+      "to": "AGENTS.md",
+      "pointer": true
+    },
+    {
+      "from": "templates/protocol/PROGRESS.lite.md",
+      "to": "docs/PROGRESS.md",
+      "profiles": [
+        "lite"
+      ]
+    },
+    {
+      "from": "templates/protocol/PROGRESS.full.md",
+      "to": "docs/PROGRESS.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/CONSTITUTION.md",
+      "to": "CONSTITUTION.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/task_plan.md",
+      "to": "task_plan.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/findings.md",
+      "to": "findings.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/WORK_LOG.md",
+      "to": "WORK_LOG.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/SOP_TEMPLATE.md",
+      "to": "architecture/SOP_TEMPLATE.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/protocol/tools-README.md",
+      "to": "tools/README.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/architecture/ARCHITECTURE.lite.md",
+      "to": "docs/ARCHITECTURE.md",
+      "profiles": [
+        "lite"
+      ]
+    },
+    {
+      "from": "templates/architecture/ARCHITECTURE.full.md",
+      "to": "docs/ARCHITECTURE.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/architecture/DECISIONS.md",
+      "to": "docs/DECISIONS.md"
+    },
+    {
+      "from": "templates/architecture/BUILD_CONTRACT.md",
+      "to": "docs/BUILD_CONTRACT.md",
+      "profiles": [
+        "full"
+      ]
+    },
+    {
+      "from": "templates/claude/settings.json",
+      "to": ".claude/settings.json",
+      "mode": "merge-json"
+    },
+    {
+      "from": "templates/claude/skills.lock.json",
+      "to": ".claude/skills.lock.json"
+    },
+    {
+      "to": ".gitignore",
+      "mode": "lines",
+      "lines": [
+        ".claude/skills/",
+        ".claude/settings.local.json",
+        ".tmp/"
+      ]
+    },
+    {
+      "from": "bin/_lib.mjs",
+      "to": "tools/agent-docs/_lib.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/_skills.mjs",
+      "to": "tools/agent-docs/_skills.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/check-rules-file.mjs",
+      "to": "tools/agent-docs/check-rules-file.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/protocol-lint.mjs",
+      "to": "tools/agent-docs/protocol-lint.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/check-architecture-doc.mjs",
+      "to": "tools/agent-docs/check-architecture-doc.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/skills-install.mjs",
+      "to": "tools/agent-docs/skills-install.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/skills-verify-lock.mjs",
+      "to": "tools/agent-docs/skills-verify-lock.mjs",
+      "mode": "copy"
+    },
+    {
+      "from": "bin/stop-hook.mjs",
+      "to": "tools/agent-docs/stop-hook.mjs",
+      "mode": "copy"
+    }
+  ]
+}

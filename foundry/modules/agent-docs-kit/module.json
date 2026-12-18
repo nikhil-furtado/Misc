@@ -1,0 +1,352 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "agent-docs-kit",
+  "title": "Agent rules, memory protocol, architecture contract, Claude config",
+  "summary": "Stamps CLAUDE.md, AGENTS.md, the memory protocol, architecture contract and Claude settings into an app, with lint checks.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "process",
+  "kind": "process",
+  "track": "cross",
+  "tier": "A",
+  "cut": "core",
+  "install": "owned",
+  "status": "draft",
+  "requires": [],
+  "provides": [
+    "process.agent-docs"
+  ],
+  "env": [
+    {
+      "name": "CLAUDE_PROJECT_DIR",
+      "required": false,
+      "secret": false,
+      "dev_default": null,
+      "doc": "Project root the checks and the Stop hook read; set by Claude Code for hooks. Unset means --dir or the current directory."
+    }
+  ],
+  "exports": {
+    ".": "templates/index.json"
+  },
+  "scripts": {
+    "agent-docs:init": "node bin/init.mjs",
+    "agent-docs:rules": "node bin/check-rules-file.mjs",
+    "agent-docs:protocol": "node bin/protocol-lint.mjs",
+    "agent-docs:architecture": "node bin/check-architecture-doc.mjs",
+    "agent-docs:skills-install": "node bin/skills-install.mjs",
+    "agent-docs:skills-verify": "node bin/skills-verify-lock.mjs",
+    "agent-docs:stop-hook": "node bin/stop-hook.mjs"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-agent-docs-kit-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A non-negotiable counts only with its reason and its enforcement: a row without a Why, or whose Enforced-by names a path that does not exist, fails the rules-file check (UNENFORCED is allowed and says so).",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-1] a rule without a Why fails, and an Enforced-by naming a missing path fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Blanket permission to run commands never goes in the rules file; a blanket-autonomy phrase fails the check, because permissions belong in settings.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-2] a blanket-autonomy phrase in the rules file fails",
+      "probe": {
+        "file": "bin/_lib.mjs",
+        "find": "export const blanketLines = (text) => linesOf(text).filter(({ t }) => BLANKET.some((re) => re.test(t))).map(({ n }) => n);",
+        "replace": "export const blanketLines = (text) => [];"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "AGENTS.md is a generated pointer to CLAUDE.md; any drift from the generated text fails.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-3] AGENTS.md that drifts from the generated pointer fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The rules file has a line budget (400 by default); a longer file fails.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-4] a rules file over its size budget fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-5",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A credential-shaped string in a rules or protocol file is reported by rule and line only; the matched value never appears in text or JSON output.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-5] a credential-shaped string is reported by rule and line; the value never appears in the output",
+      "probe": {
+        "file": "bin/_lib.mjs",
+        "find": "out.push({ rule, line: n });",
+        "replace": "out.push({ rule: `${rule}:${t}`, line: n });"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Framework-injected blocks between begin/end markers are left alone by the checks and by regeneration; an unpaired marker fails.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-6] generated blocks are left alone, and an unpaired marker fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A machine-local absolute path in the rules file or a protocol file fails; docs use repository-relative paths.",
+      "test": "test/rules.test.mjs::[INV-agent-docs-kit-7] a machine-local absolute path in the rules file or a protocol file fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A truncation marker (such as a bracketed rest-of-log note) in an append-only log fails.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-8] a truncation marker in a log fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The progress log must carry a resume block so a session that lost its context can restart from the file.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-9] the progress log without a resume block fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "In the full profile the work log must have the save-first section (write the request down before acting) and the task plan must have the Protocol 0 gate.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-10] the full profile without the save-first work log section, or without the Protocol 0 gate, fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With --base <ref>, an append-only log that lost any line since that commit fails; a log that only grew passes.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-11] with --base, a log that lost a line fails and a log that only grew passes"
+    },
+    {
+      "id": "INV-agent-docs-kit-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The constitution stays within its line budget and points to the code-owned schema instead of copying it.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-12] a constitution over budget or copying the schema fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Invariant ids are unique, and an enforced invariant must name an existing file that mentions its id.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-13] duplicate invariant ids fail, and an enforced invariant whose path is missing or does not mention the id fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Parallel agents own disjoint path globs and disjoint migration-number ranges; an overlap between different owners fails.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-14] overlapping ownership globs of different owners fail, and overlapping migration ranges fail"
+    },
+    {
+      "id": "INV-agent-docs-kit-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every decision that departs from the PRD records the clause, what was built, why, its cost and its reversal path; a missing field fails.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-15] a decision without its cost or reversal line fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The stack in the architecture contract is pinned to exact versions; a range fails.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-16] a stack version written as a range fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-17",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An invariant's status is enforced, manual or aspirational, so an unchecked claim says so instead of reading as a guarantee.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-17] an invariant status other than enforced, manual or aspirational fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-18",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A skill pinned by computedHash whose content changed is refused on install (the tree is left for review) and fails verify-lock.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-18] a pinned skill whose content changed is refused on install and fails verify-lock",
+      "probe": {
+        "file": "bin/skills-verify-lock.mjs",
+        "find": "if (hash !== e.computedHash) out.push(",
+        "replace": "if (false) out.push("
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-19",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A skill with no licence file, or a licence off the allowlist, is never installed and fails verify-lock.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-19] a skill with no licence file or a licence off the allowlist is not installed and fails verify-lock"
+    },
+    {
+      "id": "INV-agent-docs-kit-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "skills-install is idempotent: a second run changes no byte.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-20] installing twice leaves byte-identical files"
+    },
+    {
+      "id": "INV-agent-docs-kit-21",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The settings merge keeps the project's existing keys and never duplicates a hook.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-21] the settings merge keeps existing keys and never duplicates a hook"
+    },
+    {
+      "id": "INV-agent-docs-kit-22",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Committed settings never grant everything: a blanket allow, bypassPermissions or a machine-local path grant fails; local grants belong in the untracked local settings file.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-22] committed settings with a blanket allow, bypass mode or a machine-local grant fail",
+      "probe": {
+        "file": "bin/skills-verify-lock.mjs",
+        "find": "if (p.defaultMode === \"bypassPermissions\") out.push(",
+        "replace": "if (false) out.push("
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-23",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Hooks reach their scripts through $CLAUDE_PROJECT_DIR; an absolute path or a bare relative script path fails.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-23] a hook that names an absolute path or reaches a script without the project-dir variable fails"
+    },
+    {
+      "id": "INV-agent-docs-kit-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A vendored skill tree without a lock entry and a permissive verified licence fails; the personal local settings file must be ignored, not committed.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-24] a vendored skill tree with an unknown licence fails, and the personal settings file must not be committed"
+    },
+    {
+      "id": "INV-agent-docs-kit-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "init is idempotent, never overwrites an existing file (settings are merged, ignore lines appended) and --dry-run writes nothing.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-25] init is idempotent, never overwrites an existing file, and --dry-run writes nothing"
+    },
+    {
+      "id": "INV-agent-docs-kit-26",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The stamped CLAUDE.md holds no absolute path, secret shape or blanket grant, and no commit trailer unless one is passed.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-26] snapshot: the stamped CLAUDE.md has no absolute path, secret shape, blanket grant or unasked trailer"
+    },
+    {
+      "id": "INV-agent-docs-kit-27",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every rule pack names its enforcement: manual, or a rule id the Foundry gates know.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-27] every pack names its enforcement: manual, or a rule id the gates know"
+    },
+    {
+      "id": "INV-agent-docs-kit-28",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The Stop hook runs only the fast subset, blocks with exit 2 on findings, and returns 1 instead of blocking again when the host says it is already continuing because of the hook.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-28] the stop hook runs only the fast subset, blocks on findings and cannot loop"
+    },
+    {
+      "id": "INV-agent-docs-kit-29",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A template placeholder with no value fails the stamp before anything is written; braces never reach a stamped file.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-29] a template placeholder with no value fails the stamp instead of shipping braces"
+    },
+    {
+      "id": "INV-agent-docs-kit-30",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The kit ships no third-party skill (no SKILL.md, no skill front matter) and nothing matching a locked skill hash.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-30] the kit ships no third-party skill and nothing matching a locked skill hash"
+    },
+    {
+      "id": "INV-agent-docs-kit-31",
+      "class": "design",
+      "severity": "ux",
+      "rule": "A rule nobody checks is marked UNENFORCED in its Enforced-by cell rather than implying a guarantee.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-agent-docs-kit-32",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Each rule carries its reason so an agent can handle cases the rule did not foresee.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-agent-docs-kit-33",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Work is cited by its backlog or issue id and the changelog is updated before every push; the stamped Conventions section says so.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-agent-docs-kit-34",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Permissive skill licences still require their notices: installs keep the upstream licence beside the copy and list it in .claude/README.md; prefer referencing over vendoring.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-agent-docs-kit-35",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Protocol files are committed documents: scan them like code (the kit's checks catch paths and credential shapes; the guard-scanners module covers the rest).",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "process.agent-docs"
+    ],
+    "keywords": [
+      "CLAUDE.md",
+      "AGENTS.md",
+      "agent rules",
+      "memory protocol",
+      "progress log",
+      "resume block",
+      "architecture contract",
+      "invariants",
+      "decisions",
+      "ownership",
+      "migration ranges",
+      "claude settings",
+      "stop hook",
+      "skills lock",
+      "skill licence"
+    ],
+    "when_to_use": "Every generated app that agents will work on: stamp the rules file, memory protocol, architecture contract and Claude settings, and lint them so they stay true.",
+    "not_for": [
+      "linting application code (module gates and the app's own tests)",
+      "a full repository secret and brand scan (guard-scanners)",
+      "decision records traced to requirements and tests (adr-trace-kit)",
+      "managing permissions on a developer's own machine"
+    ],
+    "suggests": [
+      "release-gates"
+    ]
+  }
+}
