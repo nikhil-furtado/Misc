@@ -83,7 +83,7 @@ describe("secret resolution", () => {
     expect(again.env.SESSION_SECRET).toBe(first.env.SESSION_SECRET);
     expect(first.env.API_SECRET).toBeUndefined();
     expect(first.envProblems).toEqual(["API_SECRET is unset and is required"]);
-    expect(calls).toEqual([{ level: "warn", msg: "ephemeral secret", fields: expect.objectContaining({ variable: "SESSION_SECRET" }) }]);
+    expect(calls.map((c) => [c.level, c.msg, (c.fields as { variable?: string }).variable])).toEqual([["warn", "ephemeral secret", "SESSION_SECRET"]]);
     assertNoLeak(calls, [first.env.SESSION_SECRET ?? ""]);
     expect(ephemeralNames()).toEqual(["SESSION_SECRET"]);
     expect(knownSecretLabels().some((k) => k.label === "SESSION_SECRET")).toBe(true);
