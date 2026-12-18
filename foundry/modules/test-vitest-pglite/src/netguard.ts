@@ -126,7 +126,7 @@ export function installNetworkGuard(opts: { allowHosts?: readonly string[] } = {
   patch(globalThis, "fetch", "fetch", (orig) =>
     function (this: unknown, ...args: unknown[]) {
       const input = args[0];
-      let url: URL | null = null;
+      let url: URL | null;
       try {
         url = new URL(input instanceof Request ? input.url : String(input));
       } catch {

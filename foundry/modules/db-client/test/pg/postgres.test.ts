@@ -85,6 +85,30 @@ describePg("postgres-js only", () => {
     }
   });
 
+  it("[INV-db-client-16] a pooled connection the server kills does not crash the process; the next query reconnects", async () => {
+    const d = await freshDatabase(base ?? "", "kill");
+    const h = await openPostgres(d.url, { poolMax: 1 });
+    const crashes: unknown[] = [];
+    const onCrash = (e: unknown) => crashes.push(e);
+    process.on("uncaughtException", onCrash);
+    process.on("unhandledRejection", onCrash);
+    try {
+      const [before] = await queryRows<{ pid: number }>(h, sql`SELECT pg_backend_pid() AS pid`);
+      const admin = await openPostgres(d.url, { poolMax: 1 });
+      await queryRows(admin, sql`SELECT pg_terminate_backend(${before?.pid ?? 0})`);
+      await admin.close();
+      await new Promise((r) => setTimeout(r, 200));
+      const [after] = await queryRows<{ pid: number }>(h, sql`SELECT pg_backend_pid() AS pid`);
+      expect(after?.pid).not.toBe(before?.pid);
+      expect(crashes).toEqual([]);
+    } finally {
+      process.off("uncaughtException", onCrash);
+      process.off("unhandledRejection", onCrash);
+      await h.close();
+      await d.drop();
+    }
+  });
+
   it("every pooled connection carries the statement and idle-in-transaction timeouts", async () => {
     const d = await freshDatabase(base ?? "", "conf");
     const h = await createDb({ env: { APP_ENV: "test", DATABASE_STATEMENT_TIMEOUT_MS: "1500" }, url: d.url });

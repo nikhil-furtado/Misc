@@ -37,7 +37,7 @@ describe("callRoute and CookieJar", () => {
     expect(jar.header("/")).toBe("");
   });
 
-  it("reads an Expires attribute against the jar's clock", async () => {
+  it("reads an Expires attribute against the jar's clock", () => {
     const clock = new ManualClock("2026-01-01T00:00:00Z");
     const jar = new CookieJar({ now: clock.now });
     const res = new Response(null);

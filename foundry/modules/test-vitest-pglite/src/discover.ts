@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Seeder } from "./seed";
 
-function isSeeder(x: unknown): x is Seeder<unknown> {
+function isSeeder<D>(x: unknown): x is Seeder<D> {
   if (x === null || typeof x !== "object") return false;
   const s = x as Partial<Seeder<unknown>>;
   return typeof s.id === "string" && Array.isArray(s.after) && typeof s.run === "function";
@@ -23,7 +23,7 @@ export async function discoverSeeders<D>(roots: readonly string[], opts: { file?
       if (!statSync(join(base, name)).isDirectory() || !existsSync(path)) continue;
       const mod = (await import(pathToFileURL(path).href)) as Record<string, unknown>;
       for (const value of Object.values(mod)) {
-        for (const item of Array.isArray(value) ? value : [value]) if (isSeeder(item) && !out.includes(item as Seeder<D>)) out.push(item as Seeder<D>);
+        for (const item of Array.isArray(value) ? value : [value]) if (isSeeder<D>(item) && !out.includes(item)) out.push(item);
       }
     }
   }

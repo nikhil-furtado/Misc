@@ -16,7 +16,7 @@ export const pgUrl = (): string | undefined => process.env["FOUNDRY_PG_URL"]?.tr
 export const tempDir = (label: string): string => mkdtempSync(join(tmpdir(), `dbc-${label}-`));
 
 /** A fresh database on the sandbox server, so parallel files never share tables. Returns its URL and a dropper. */
-export async function freshDatabase(baseUrl: string, label: string): Promise<{ url: string; drop(): Promise<void> }> {
+export async function freshDatabase(baseUrl: string, label: string): Promise<{ url: string; drop: () => Promise<void> }> {
   const name = `dbc_${label}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
   const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE DATABASE "${name}"`);
@@ -25,7 +25,7 @@ export async function freshDatabase(baseUrl: string, label: string): Promise<{ u
   if (url === baseUrl) throw new Error("could not derive a database URL from FOUNDRY_PG_URL");
   return {
     url,
-    async drop() {
+    drop: async () => {
       const a = postgres(baseUrl, { max: 1, onnotice: () => {} });
       await a.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
       await a.end();

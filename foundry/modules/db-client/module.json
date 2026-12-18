@@ -1,0 +1,292 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "db-client",
+  "title": "Postgres client with a PGlite twin, Drizzle column helpers and data-layer checks",
+  "summary": "One Drizzle handle: postgres-js on Postgres, PGlite when DATABASE_URL is unset outside production (never in it); column helpers and lints.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-config-env@1",
+    "core-ids-utils@1"
+  ],
+  "provides": [
+    "db.client"
+  ],
+  "npm": {
+    "drizzle-orm": "pin",
+    "postgres": "pin",
+    "@electric-sql/pglite": "pin"
+  },
+  "npm_dev": {
+    "drizzle-kit": "pin"
+  },
+  "env": [
+    {
+      "name": "DATABASE_POOL_MAX",
+      "required": false,
+      "secret": false,
+      "dev_default": null,
+      "doc": "Most connections the postgres-js pool opens (default 10). Keep pool size times replicas under the server's limit."
+    },
+    {
+      "name": "DATABASE_SSL",
+      "required": false,
+      "secret": false,
+      "dev_default": null,
+      "doc": "disable, require (encrypted, certificate not checked) or verify-full. Unset leaves TLS to the URL's sslmode."
+    },
+    {
+      "name": "DATABASE_STATEMENT_TIMEOUT_MS",
+      "required": false,
+      "secret": false,
+      "dev_default": "30000",
+      "doc": "statement_timeout and idle_in_transaction_session_timeout for every pooled connection, in ms; 0 turns them off."
+    },
+    {
+      "name": "PGLITE_DATA_DIR",
+      "required": false,
+      "secret": false,
+      "dev_default": ".data/pglite",
+      "doc": "Directory of the embedded PGlite database used when DATABASE_URL is unset outside production; memory:// keeps it in memory."
+    },
+    {
+      "name": "ALLOW_PGLITE_IN_PROD",
+      "required": false,
+      "secret": false,
+      "dev_default": null,
+      "doc": "true lets a production or staging process run on embedded PGlite (a throwaway demo whose data is lost on restart). Never set it for real data."
+    }
+  ],
+  "uses_env": [
+    "DATABASE_URL"
+  ],
+  "db": {
+    "prefix": "dbc_",
+    "tables": [],
+    "schema": "src/schema.ts",
+    "migrations": "migrations"
+  },
+  "exports": {
+    ".": "src/index.ts",
+    "./server": "src/server.ts"
+  },
+  "ports": [
+    {
+      "name": "TenantRunner",
+      "file": "src/tenant-scope.ts",
+      "contract_test": "test/tenant-scope-contract.ts",
+      "adapters": [
+        "memory"
+      ]
+    }
+  ],
+  "scripts": {
+    "db:check": "node bin/check-data-layer.mjs"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-db-client-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A production-like process (APP_ENV production or staging, an unreadable APP_ENV, a platform signal, or NODE_ENV=production with APP_ENV unset) never opens embedded PGlite: createDb and getDb refuse when DATABASE_URL is unset, blank or a placeholder, and when the caller forces the pglite driver, unless ALLOW_PGLITE_IN_PROD=true; nothing falls back.",
+      "test": "test/guard.test.ts::[INV-db-client-1] createDb and getDb refuse to open PGlite in a production-like process and never fall back",
+      "probe": {
+        "file": "src/guard.ts",
+        "find": "throw new EnvError([NO_URL]);",
+        "replace": "return;"
+      }
+    },
+    {
+      "id": "INV-db-client-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The boot check (dbBootProblems, assertProductionSafe) refuses a production-like process without a usable DATABASE_URL and names variables only, never a value.",
+      "test": "test/guard.test.ts::[INV-db-client-2] the boot check refuses production without DATABASE_URL and names the variable, never a value",
+      "probe": {
+        "file": "src/guard.ts",
+        "find": "return s.url === undefined && !s.allowPgliteInProd ? [...s.problems, \"DATABASE_URL\"] : s.problems;",
+        "replace": "return s.problems;"
+      }
+    },
+    {
+      "id": "INV-db-client-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The postgres-js path is exercised against a real Postgres 16 server: the leg fails when FOUNDRY_PG_URL is unset, unless FOUNDRY_PG_OPTIONAL=1 records a PGlite-only (verified-partial) run.",
+      "test": "test/pg/postgres.test.ts::[INV-db-client-3] the postgres-js leg ran against a real Postgres server"
+    },
+    {
+      "id": "INV-db-client-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A multi-statement script or a transaction is atomic on both drivers: a failure leaves nothing behind, a success lands whole.",
+      "test": "test/driver-suite.ts::[INV-db-client-4] a failing script or transaction leaves nothing behind; a good one lands whole"
+    },
+    {
+      "id": "INV-db-client-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "queryRows returns the same plain row objects (same keys, same value types, bigint as text) on PGlite and on postgres-js.",
+      "test": "test/driver-suite.ts::[INV-db-client-5] queryRows returns the same plain rows on both drivers"
+    },
+    {
+      "id": "INV-db-client-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "money() columns hold whole minor units within the safe-integer range: values round-trip at the boundary, a fraction, NaN, infinity or a value past 2^53 is refused on write, and a stored value past the range is refused on read rather than rounded.",
+      "test": "test/driver-suite.ts::[INV-db-client-6] money round-trips at the safe-integer boundary and refuses overflow explicitly"
+    },
+    {
+      "id": "INV-db-client-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Concurrency is tested on real Postgres, never PGlite: transactions on the pool overlap (a NOWAIT lock is refused while held) and row locks keep concurrent read-modify-writes exact.",
+      "test": "test/pg/postgres.test.ts::[INV-db-client-7] concurrent transactions really overlap, and row locks keep a read-modify-write exact"
+    },
+    {
+      "id": "INV-db-client-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An extension PGlite cannot provide is refused by name, with the supported list, before any connection opens, on either driver.",
+      "test": "test/client.test.ts::[INV-db-client-8] an extension PGlite cannot provide is refused before any connection opens"
+    },
+    {
+      "id": "INV-db-client-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "getDb caches one handle per key on globalThis, so a module reload (hot reload) reuses the pool; a failed open is not cached.",
+      "test": "test/client.test.ts::[INV-db-client-9] getDb keeps one handle per key on globalThis, across a module reload; a failed open is not cached"
+    },
+    {
+      "id": "INV-db-client-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "check-data-layer exits 1 with rule, file and line for a schema push script, a timestamp without time zone, floating-point money, an unguarded PGlite fallback and interpolated SQL text, and exits 0 on a clean repository.",
+      "test": "test/check-data-layer.test.ts::[INV-db-client-10] flags every rule in a violating repository with exit 1 and a located message, and passes a clean one with exit 0"
+    },
+    {
+      "id": "INV-db-client-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "lintSchema flags every timestamp without a time zone, every floating-point column with a money name and every table without a primary key.",
+      "test": "test/schema-lint.test.ts::[INV-db-client-11] flags timestamps without a time zone, floating-point money and tables without a primary key"
+    },
+    {
+      "id": "INV-db-client-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With updatedAtTrigger installed, updated_at moves even when a row is changed by raw SQL that bypasses the ORM.",
+      "test": "test/driver-suite.ts::[INV-db-client-12] the updated_at trigger bumps a row changed by raw SQL"
+    },
+    {
+      "id": "INV-db-client-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "countOrphans counts ref() values that point at no parent row (soft references have no foreign key).",
+      "test": "test/driver-suite.ts::[INV-db-client-13] countOrphans finds soft references that point at no row"
+    },
+    {
+      "id": "INV-db-client-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The tenant-scope contract holds for a TenantRunner: tenant A's rows are invisible from tenant B, a query outside a run is refused, and no tenant setting stays on a pooled connection after a run (success, failure or interleaved). db-client implements no isolation; the tenancy modules run the same suite against their real runners.",
+      "test": "test/tenant-scope.test.ts::[INV-db-client-14] the in-memory runner leaves no tenant setting on its pooled connections after a run, success or failure"
+    },
+    {
+      "id": "INV-db-client-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "drizzle-kit generates exactly the committed SQL for a schema built from every column helper (timestamptz, bigint money, varchar(36) ids, jsonb, defaults).",
+      "test": "test/columns.test.ts::[INV-db-client-15] drizzle-kit generates exactly the committed SQL snapshot for a schema using every helper"
+    },
+    {
+      "id": "INV-db-client-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A pooled connection that the server kills does not crash the process (no unhandled error) and the next query reconnects.",
+      "test": "test/pg/postgres.test.ts::[INV-db-client-16] a pooled connection the server kills does not crash the process; the next query reconnects"
+    },
+    {
+      "id": "INV-db-client-17",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Migrations apply directory by directory, each file in filename order inside its own transaction, so hand-written SQL (CHECKs, partial indexes, triggers) runs after the generated tables it needs.",
+      "test": "test/driver-suite.ts::[INV-db-client-17] migrations apply directory by directory, files in filename order, hand-written SQL after generated"
+    },
+    {
+      "id": "INV-db-client-18",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "On the postgres-js pool a hand-written BEGIN is refused (UNSAFE_TRANSACTION); scripts and transactions go through runScript and withTx, which work.",
+      "test": "test/pg/postgres.test.ts::[INV-db-client-18] a hand-written BEGIN on the pool is refused (UNSAFE_TRANSACTION) while runScript and withTx work"
+    },
+    {
+      "id": "INV-db-client-19",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Integrity belongs in the database: CHECK constraints, partial unique indexes and immutability triggers are hand-written SQL migrations beside the generated ones, not application-only checks.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-db-client-20",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Schema changes reach every environment only through generated migrations applied by db:migrate; a schema push is never a deployment step.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "needs": [
+      "postgres16"
+    ],
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "db.client"
+    ],
+    "keywords": [
+      "database",
+      "postgres",
+      "postgresql",
+      "pglite",
+      "drizzle",
+      "orm",
+      "migrations",
+      "money",
+      "timestamptz",
+      "soft-delete",
+      "pool",
+      "test-db"
+    ],
+    "when_to_use": "A Drizzle app needs one Postgres handle that runs on PGlite in development and tests and on real Postgres in production, plus the shared column vocabulary and checks for the data-layer rules.",
+    "not_for": [
+      "Prisma apps: this module is Drizzle-only and a Prisma app keeps its own client",
+      "Applying migrations in a deployment with checksums (db-migrate owns that)",
+      "Tenant isolation itself (tenancy-app-scoped or tenancy-rls implement the TenantRunner contract)",
+      "Vector search on PGlite (the vector extension is not available here)"
+    ],
+    "suggests": [
+      "db-migrate",
+      "test-vitest-pglite"
+    ]
+  }
+}

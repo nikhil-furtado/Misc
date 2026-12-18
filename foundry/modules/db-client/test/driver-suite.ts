@@ -22,7 +22,7 @@ export const EXPECTED_ROW = {
   at: "2026-03-01T10:00:00Z",
 };
 
-export function runDriverSuite(label: string, open: () => Promise<{ handle: Handle; done(): Promise<void> }>): void {
+export function runDriverSuite(label: string, open: () => Promise<{ handle: Handle; done: () => Promise<void> }>): void {
   describe(`driver suite: ${label}`, () => {
     let h: Handle;
     let done: () => Promise<void>;

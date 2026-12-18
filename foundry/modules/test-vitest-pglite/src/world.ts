@@ -56,6 +56,6 @@ function builder<D, W>(steps: readonly (readonly [string, Factory<D, never, unkn
 }
 
 /** Start an empty world builder for services of type D. */
-export function defineWorld<D>(): WorldBuilder<D, {}> {
-  return builder<D, {}>([]);
+export function defineWorld<D>(): WorldBuilder<D, Record<never, never>> {
+  return builder<D, Record<never, never>>([]);
 }

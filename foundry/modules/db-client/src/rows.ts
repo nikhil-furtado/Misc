@@ -8,7 +8,7 @@ import type { Db, DbHandle, DbSchema } from "./client";
 export type Tx<S extends DbSchema = DbSchema> = PgTransaction<PgQueryResultHKT, S, ExtractTablesWithRelations<S>>;
 type Executor = { execute(query: SQL): PromiseLike<unknown> };
 
-const dbOf = (x: Db | DbHandle | Executor): Executor => ("db" in x && "driver" in x ? x.db : (x as Executor));
+const dbOf = (x: Db | DbHandle | Executor): Executor => ("db" in x && "driver" in x ? x.db : x);
 
 /**
  * Runs a raw SQL query and returns its rows as plain objects, the same shape on both drivers: int8 and numeric as
@@ -18,7 +18,7 @@ export async function queryRows<T extends Record<string, unknown> = Record<strin
   target: Db | DbHandle | Tx | Executor,
   query: SQL,
 ): Promise<T[]> {
-  const result = await dbOf(target as Executor).execute(query);
+  const result = await dbOf(target).execute(query);
   const rows = Array.isArray(result) ? result : ((result as { rows?: unknown } | null)?.rows ?? []);
   if (!Array.isArray(rows)) throw new TypeError("queryRows: the driver returned no rows array");
   return rows.map((r) => ({ ...(r as T) }));

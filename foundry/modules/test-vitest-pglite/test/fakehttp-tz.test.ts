@@ -4,7 +4,7 @@ import { readTestEnv, runWithTz, startFakeHttp, vitestBase, SETUP_FILE } from ".
 describe("fake HTTP service", () => {
   it("[INV-test-vitest-pglite-11] binds 127.0.0.1 only, answers routes, records requests and 404s the rest", async () => {
     const fake = await startFakeHttp({
-      "POST /items": async (req) => ({ got: await req.json(), auth: req.headers.get("authorization") === null ? "none" : "set" }),
+      "POST /items": async (req) => ({ got: (await req.json()) as unknown, auth: req.headers.get("authorization") === null ? "none" : "set" }),
       "/any": () => new Response("text", { status: 202, headers: { "x-fake": "1" } }),
       "GET /boom": () => {
         throw new Error("route failed");

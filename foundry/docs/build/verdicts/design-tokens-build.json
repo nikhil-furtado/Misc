@@ -1,6 +1,6 @@
 {
   "unit": "design-tokens-build",
-  "round": 9,
+  "round": 10,
   "verdict": "fail",
   "status_confirmed": "draft",
   "status_claimed": "verified-partial",
@@ -11,12 +11,12 @@
     {
       "item": "foundry verify design-tokens-build --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
       "holds": true,
-      "evidence": "Rerun through run-heavy with HOME in a temp dir and FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), so verify exits 1 for reasons outside the unit. Root tsc: no error in design-tokens-build, design-color-science or design-tokens-contract. vitest with cwd and HOME in a temp dir, shuffled: 206/206 under TZ=Asia/Kolkata and TZ=UTC. eslint 0 problems; guard --copy-set --layer design --kind lib: 39 files, 0 findings. No stray user/ or .claude/ in the repository afterwards."
+      "evidence": "Rerun through run-heavy with HOME in a temp dir and FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), so verify exits 1 for reasons outside the unit. Root tsc: no error in design-tokens-build, design-color-science or design-tokens-contract. Strict tsc over src, test and examples in a /tmp copy: exit 0. vitest with cwd and HOME in a temp dir, shuffled: 219/219 under TZ=Asia/Kolkata and TZ=UTC. eslint 0 problems; guard --copy-set --layer design --kind lib: 40 files, 0 findings. No stray user/ or .claude/ afterwards."
     },
     {
       "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
       "holds": true,
-      "evidence": "C24 passes; mapping unchanged since round 6."
+      "evidence": "C24 passes; mapping unchanged."
     },
     {
       "item": "Golden-file snapshot tests per emitter (CSS, tailwind4, tailwind3, hsl, dart, hex module)",
@@ -31,22 +31,22 @@
     {
       "item": "Gate fails on ink-3 at 3.97:1 (#7c8085) and passes after the fix (#666a70)",
       "holds": true,
-      "evidence": "test/gate.test.ts INV-2 regression passes (#7c8085 on #ffffff is 3.97:1 and fails, #666a70 passes). Note: in the reference theme itself #666a70 still fails on surface-3 (4.34:1); the acceptance fixture is the white-card pair, so the item holds."
+      "evidence": "test/gate.test.ts:133 (#7c8085 on #ffffff fails, #666a70 passes) passes in both time zones."
     },
     {
       "item": "Gate passes the tokens-core reference theme and every shipped preset in both modes",
       "holds": true,
-      "evidence": "Reference theme: 174 measurements, ok:true (direct gateCss run and bin smoke 'foundry tokens build --target dart' from /tmp: 174 measurements, 0 problems). No preset module exists yet, so presets cannot be gated (recorded deviation)."
+      "evidence": "buildTokens on FOUNDRY_PLAIN: ok:true, 174 measurements over light and dark states; bin smoke 'foundry tokens build --target dart' from /tmp: 174 measurements, 0 problems; --check reports a hand edit as drift (exit 1). No preset module exists yet (recorded deviation)."
     },
     {
       "item": "Parser self-test across hex, rgb, hsl triplet and oklch fixtures and alias chains",
       "holds": true,
-      "evidence": "Tests pass; see finding 3 for colour spellings the reader accepts that a browser rejects."
+      "evidence": "Tests pass. A 63,000-spelling differential of readCssColor against lightningcss 1.33.0 (rgb, rgba, hsl, hsla, hwb, lab, lch, oklab, oklch, hex, named) found no rgb/hsl/hex disagreement; only out-of-sRGB oklch differs (minor finding 4)."
     },
     {
       "item": "src line count within the size budget for effort L",
       "holds": true,
-      "evidence": "C19 passes."
+      "evidence": "C19 passes; src+bin 2,498 of 2,500."
     }
   ],
   "invariants_attacked": [
@@ -62,70 +62,66 @@
   "invariants_survived_attack": [
     "INV-design-tokens-build-3",
     "INV-design-tokens-build-4",
-    "INV-design-tokens-build-9",
-    "INV-design-tokens-build-19",
+    "INV-design-tokens-build-8",
+    "INV-design-tokens-build-20",
     "INV-design-tokens-build-21",
     "INV-design-tokens-build-22"
   ],
   "mutations": [
-    "Declared probes, all KILLED (whole module suite in a /tmp copy): INV-3 (1 failing test), INV-4 (1), INV-9 (4), INV-19 (21), INV-21 (1), INV-22 (18). A no-op mutation passes (205 passed, 1 skipped in the copy), so the harness is sound.",
-    "Own mutations of the round-8 guards, all KILLED: '&' then an identifier allowed (2), '&' elsewhere allowed (1), declaration after a nested rule allowed (1), @scope skipped instead of refused (2), unknown at-rule statements allowed (1), @layer statement inside a conditional allowed (1), @layer block inside a conditional allowed (1), top-level '&' allowed (1), any implicit-descendant nested selector allowed (1).",
-    "Not killable because no test exists: the four semantic gaps and the cost gap in findings 1-5."
+    "Declared probes, all KILLED (whole module suite in a /tmp copy): INV-3, INV-4, INV-9, INV-19, INV-21, INV-22. A no-op mutation passes (218 passed, 1 skipped in the copy), so the harness is sound.",
+    "Own mutations of the round-9 guards, all KILLED: combinator allowed inside :not(), [class]/[id] allowed inside :not(), any type allowed inside :not(), an unknown name decided as NO, @import with conditions read as bare, @import after a block read, @container and @starting-style read as conditions, var( after '#' counted, the glue check removed, the legacy comma grammar check removed, MAX_CONDITIONS disabled.",
+    "Candidate fix for finding 1 (skip the 'alias of a gated token' shortcut for hslAliases names: role === undefined && !trip && ...) SURVIVES the suite (no test pins the var() alias path) and closes all four repros while ':root.dark ... { --muted-foreground: var(--ink-3) }' still passes."
   ],
   "findings": [
     {
       "severity": "major",
-      "where": "src/selector.ts:288-330 (anyOf/simpleHit/complexHit: a combinator is a definite NO, an attribute is matched only against the state's own attribute list, a type selector on an island is NO), used inside :not() at :310-313",
-      "what": "Inside :not() the matcher decides under a closed world that a browser does not share, so a NO becomes a certain YES and the gate applies a rule the browser never applies. With the reference tokens.css plus the emitted manifest and no ignore entries, each of these overrides gives ok:true with 0 problems while the browser shows the dark --ink-3 at 1.64:1: (a) '.dark { --ink-3: #3a3a3a; }\\n.dark:not(:root .dark) { --ink-3: #a1a19b; }' (an island always has :root as an ancestor; the gate's complexHit returns NO for any combinator, which :not() turns into yes); (b) ':root.dark, .dark { --ink-3: #3a3a3a; }\\n.dark:not([class~=dark]) { --ink-3: #a1a19b; }', and the same with ':not([class])' or ':not([class*=dar])' (a class selector is [class~=x] in HTML, but the state's attribute list holds no class attribute); (c) '.dark { --ink-3: #3a3a3a; }\\n:root.dark, .dark:not(body) { --ink-3: #a1a19b; }' (an island of unknown type is taken as not body; <body class=\"dark\"> is a common island). Oracle: jsdom 31.3.0 (pinned, installed in a temp prefix outside the repo) Element.matches on <html class=dark> with an island: '.dark:not(:root .dark)' false on the island, '.dark:not([class~=dark])', '.dark:not([class])' and '.dark:not([class*=dar])' false on both, '.dark:not(body)' false on <body class=dark>. The same closed world makes ':root.dark:not([lang])' apply in the gate while a page with <html lang> never applies it.",
-      "fix": "In the allow-list spirit of round 8: inside :not() (and :is()/:where() under it) refuse, as unreadable, a complex selector with a combinator, an attribute selector on class or id, and a type selector other than html; or return UNKNOWN for them on a non-root state (and map [class~=x]/[class]/[id=x] onto the state's classes/ids). Pin the three repros under INV-22/INV-19 and add a jsdom-free spec citation (Selectors 4: a class selector is equivalent to [class~=x] in HTML)."
+      "where": "src/gate.ts:284 (the 'alias of a gated or exempt token' continue) runs before the hslAliases role check at :286",
+      "what": "A shadcn alias re-pointed through var() to ANY gated or exempt token passes in the default color alias form, though the manifest knows its role and the same value written as a literal is reported ('stands for --ink-3 (shadcn), but shows another colour here'). Line 284 skips any token whose var() chain reaches a named token with the same value, so the role check never runs. With the reference tokens.css and its manifest, each of these overrides on the light and dark selectors gives ok:true with 0 problems: '--primary-foreground: var(--ink-1)' (shadcn Button label bg-primary text-primary-foreground: 2.77:1 light, 2.40:1 dark), '--destructive-foreground: var(--ink-1)' (2.76:1 / 2.16:1), '--muted-foreground: var(--ink-4)' (ink-4 is exempt: 2.45:1 on surface-2 light, 2.86:1 dark), '--primary-foreground: var(--signal)' (1.00:1). This is plausible app CSS: a careless agent maps 'foreground' to ink-1 or 'muted' to ink-4. The hsl form is not affected (a var() there is not a triplet and is reported). No test covers it (the candidate fix below survives the whole suite).",
+      "fix": "Apply the role check to hslAliases names before the alias shortcut: change :284 to 'if (role === undefined && !trip && r.via.slice(1).some(...)) continue;' (verified: closes the four repros, ':root.dark ... { --muted-foreground: var(--ink-3) }' still passes, 219 tests still pass), and add a test that pins '--primary-foreground: var(--ink-1)' and '--muted-foreground: var(--ink-4)' as reported in both modes."
     },
     {
       "severity": "major",
-      "where": "src/css-parse.ts:202 (@import recorded as text only) and src/coverage.ts:150-154 (ignore selector \"@import\" excuses it)",
-      "what": "An @import's layer(), supports() and media list are dropped. With the documented ignore entry for an import (AGENT.md: 'selector: \"@import\" excuses imports'; the module's own test uses the reason 'more.css is passed to its own gate'), overrides.css = '@import url(\"fonts.css\") layer(fix);\\n@layer base { :root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b !important; } }\\n@layer fix { :root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a !important; } }' with fonts.css holding only an @font-face gives ok:true, because the gate orders base before fix; in a browser the import declares layer fix first, so the important #3a3a3a in fix wins (1.64:1). lightningcss 1.33.0 bundle() of the same two files emits '@layer fix { @font-face ...; dark rule #3a3a3a }' before '@layer base', and the gate run on that bundled output fails at 1.64:1. Following the gate's own advice ('pass the imported file in css, in cascade order') also loses the import's condition: css [tokens.css, fix.css = ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b !important; }', overrides.css = '@import url(\"fix.css\") supports(display: nonsense-value);\\n:root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; }'] with the import ignored gives ok:true, but a browser never loads fix.css (its supports() is false) and shows 1.64:1.",
-      "fix": "Register the name in an @import's layer(name) with addLayer at that point (an anonymous layer for a bare 'layer'), and make an @import carrying layer(), supports() or a media list unreadable (no ignore silences it), or at least refuse to let ignore excuse such an import; say in AGENT.md that a file passed in css for an import is read without the import's layer and conditions. Pin the repro with the lightningcss bundle comparison."
-    },
-    {
-      "severity": "major",
-      "where": "src/cascade.ts:118-143 (findVar: textual var() search) and :189-190 (textual splice), :204-208 (readCssColor delegates to design-color-science parseColor)",
-      "what": "Custom-property values are read as colours a browser does not have. (a) 'var(' is substituted wherever the text matches, even inside a hash token: '--h: a1a19; --ink-3: #var(--h)b' is read as #a1a19b, while CSS tokenises '#var' as a hash token, so there is no var() at all (lightningcss's visitor reports no variable reference and the tokens hash 'var', '(', ')', ident 'b'). (b) Substitution is textual, so 'rgb(var(--d)1 161 155)' with --d: 16 is read as rgb(161 161 155), while a browser substitutes tokens (16 then 1: four channels, invalid). (c) parseColor accepts legacy comma rgb()/rgba() that mixes numbers and percentages: 48 of 19,208 generated rgb/hsl spellings are read as colours and rejected by lightningcss ('Unexpected token'), e.g. 'rgb(63%, 161, 155)'. With '@property --ink-3 { syntax: \"<color>\"; inherits: true; initial-value: #3a3a3a; }' (which the gate reads and accepts as a colour registration) and ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #3a3a3a; --ink-3: <any of the three>; }', the gate answers ok:true with the dark --ink-3 at 5.54:1, while in a browser the registered property's value is not a <color>, so the earlier #3a3a3a (parse-time reading) or the initial #3a3a3a (computed-time reading) applies: 1.64:1 either way. Without @property the browser makes 'color: var(--ink-3)' invalid at computed-value time (inherited colour), which the gate does not model either.",
-      "fix": "findVar: only a var( that starts a function token (not preceded by '#', '@', an identifier or number character, or inside a string) is a reference; treat each substitution as a token boundary (refuse, as unreadable, a value where a substituted result is glued to a following or preceding identifier/number/hash character). readCssColor: validate the CSS Color 4 grammar before parseColor (legacy comma syntax all numbers or all percentages; refuse anything else) or report it unmeasurable. Pin all three under INV-9/INV-22 with lightningcss as the differential oracle."
-    },
-    {
-      "severity": "major",
-      "where": "src/gate.ts:204-214 and :238-243 (an island's variant inherits its parent's cascade under the same condition set)",
-      "what": "@container conditions are evaluated per element in a browser but jointly for the root and an island in the gate. The root html never matches a container query (it has no container ancestor), while an island inside a size container can. Overrides ':root { --k: #a1a19b; }\\n:root.dark, :root[data-mode=dark] { --k: #3a3a3a; }\\n@container (min-width: 0px) {\\n  :root.dark, :root[data-mode=dark] { --k: #a1a19b; }\\n  .dark, [data-mode=dark] { --ink-3: var(--k); }\\n}' with the manifest plus a reasoned exemption for --k (a knob read by --ink-3) give ok:true: the gate measures the island under the container condition with --k inherited from the root under the same condition (#a1a19b, 7.22:1). In a browser a .dark island inside any size container reads --k inherited from html.dark, where the container rule does not apply: #3a3a3a, 1.64:1. Without the exemption the gate fails only on '--k is in no pair', not on the contrast.",
-      "fix": "For @container (and @starting-style, which is also per element) measure an island's variants against every condition set of its parent independently (parent set and island set combined freely), or make @container unreadable in the gated files until that is modelled."
-    },
-    {
-      "severity": "major",
-      "where": "src/gate.ts:208 (m.rule.conditions.every((x) => set.includes(x)) over an array) with combos' all-true variant at :165",
-      "what": "Cost is quadratic in the number of distinct conditions and has no total bound (each file is capped at 4,000,000 characters, the number of files is not). Rules '@media (min-width:Npx){.dark{--ink-3:#a1a19b}}' with distinct N: 10k rules 1.1 s, 20k 2.8 s, 40k 18 s, 66k (3.35 MB, one file under the cap) 56 s; two files of 45k each 100 s. INV-20 says the reader and resolver are linear and bounded. Also still heavy near the cap as in round 8 (100,000 custom properties in one dark rule: 5.8 s, about 910 MB RSS on this shared machine).",
-      "fix": "Use a Set for the condition set, and fail (as with MAX_VARIANTS) past a cap on distinct conditions per gate run, e.g. 1,000; add an ascending-size performance guard for many distinct conditions under INV-20. If a total input cap across files is preferred as the bound, this can be downgraded to minor."
+      "where": "src/selector.ts:290-292 (anyOf returns the first 'yes' alternative) with :318-330 and matchSpecificity :336-345; src/css-parse.ts:106 (a nested parent list is flattened to :is(list))",
+      "what": "An alternative hidden inside :is()/:where() that matches elements no state stands for is neither measured nor reported, because the whole complex selector counts as placed once one alternative matches a state. The same text as a plain selector list is reported ('.dark * sets --ink-3, but no measured scope matches that selector'), so INV-19 and the AGENT.md claim 'selector by selector ... the body part still fails' do not hold. Reference tokens.css plus manifest, no ignore: ':where(.dark, .dark *) { --ink-3: #a1a19b; }' (the Tailwind v4 dark-variant idiom, even with the dark value unchanged) gives ok:true; in a browser every descendant of html.dark or .dark gets #a1a19b directly, including the content of a .theme-light island, where it sits on #ffffff at 2.60:1 (jsdom 31.3.0 getComputedStyle: section.theme-light --ink-3 #5a5a55, its <p> #a1a19b). Also ok:true: ':is(.dark, [data-mode=dark], .card) { --ink-3: #a1a19b; }' (.card in a light page at 2.60:1), ':is(:root.dark, :root.dark *) {...}', ':is(.dark, *) {...}' (while ':is(*, .dark)' IS reported: the result depends on alternative order), and nesting '.dark, .card { &:not(.theme-light) { --ink-3: #a1a19b; } }' (flattened to :is(.dark, .card):not(.theme-light)).",
+      "fix": "Treat each :is()/:where() alternative of a placed rule as its own selector for coverage: a colour rule is placed only when every alternative is a state match (anchored yes) or ignored; otherwise report it with file:line like a list item (or make :is()/:where() with an alternative that contains a combinator, '*', or a name no state names unreadable). Make anyOf order-independent (prefer an anchored yes). Pin ':where(.dark, .dark *)', ':is(.dark, *)' and the nested parent-list case as reported."
     },
     {
       "severity": "minor",
-      "where": "modules/design-color-science (parseColor)",
-      "what": "parseColor accepts the 48 legacy mixed number/percentage rgb()/rgba() spellings noted in finding 3; it is the root cause there and may mislead other callers that treat it as a browser oracle.",
-      "fix": "Fix in design-color-science (owner) or keep the strict pre-check in this unit's readCssColor."
+      "where": "src/selector.ts:273 (absent: a name some state names is decided absent) with DEFAULT_GATE_SCOPES in src/gate.ts:57-60",
+      "what": "The default states assume the mode markers partition (html.dark has no data-mode, html[data-mode=dark] has no .dark), but next-themes with attribute={['class','data-mode']} puts both on html. ':root.dark, :root[data-mode=dark] { --ink-3: #3a3a3a; }\\n:root.dark:not([data-mode]), :root[data-mode=dark]:not(.dark) { --ink-3: #a1a19b; }' gives ok:true; on <html class=\"dark\" data-mode=\"dark\"> neither :not() holds, so #3a3a3a shows at 1.64:1. Needs a rule that deliberately tells the two markers apart, so minor; AGENT.md says ':not([data-mode=\"light\"]) reads exactly' without stating the assumption.",
+      "fix": "Add the combined states (':root.dark[data-mode=\"dark\"]', ':root.theme-light[data-mode=\"light\"]' and the island forms) to the default scopes, or decide a :not() over another marker of the same mode as unknown; state the assumption in AGENT.md."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/design-color-science parseColor (oklchToHex gamut mapping by chroma reduction), reached through src/cascade.ts:217",
+      "what": "An out-of-sRGB oklch() is measured after CSS Color 4 gamut mapping (lightness kept), while current browsers clip per channel. For moderately vivid tokens the error is small (Tailwind v4 palette: at most about 0.25 of ratio), but at chroma 0.23-0.25 in cyan/teal it overstates contrast by more than 1: oklch(50% 0.24 180) on white is 5.73:1 in the gate and 4.49:1 when clipped (1,744 grid points with C <= 0.26 cross 4.5 this way).",
+      "fix": "Report a colour token whose oklch() is outside sRGB as unmeasurable (or measure the worse of mapped and clipped), and note it in AGENT.md."
+    },
+    {
+      "severity": "minor",
+      "where": "src/cascade.ts:149 and :193-194 (GLUE leaves out '+' and '(')",
+      "what": "Two token-level substitutions a browser rejects are read as colours (adversarial, needs a custom property holding a lone function name or sign): '--f: rgb; --ink-3: var(--f)(161 161 155)' (an ident followed by a () block is not a function) and '--p: +; --ink-3: rgb(161 161 var(--p)155)' (a '+' delim before a number) both give ok:true.",
+      "fix": "Treat a substitution followed by '(' or a substituted lone '+'/'-' sign before a number as glued (unresolved)."
     }
   ],
   "commands_run": [
     "python3 tools/unit_brief.py design-tokens-build --stdout",
-    "cd /home/user/Misc/foundry && HOME=<tmp> FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict  (exit 1: runtime checks not installed; static checks pass)",
-    "cd <tmp home> && for tz in Asia/Kolkata UTC; do HOME=<tmp> TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build; done  (206/206 twice)",
+    "cd <tmp home> && HOME=<tmp> FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict  (exit 1: runtime checks not installed; static checks pass)",
+    "cd <tmp home> && for tz in Asia/Kolkata UTC; do HOME=<tmp> TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build; done  (219/219 twice)",
     "tools/toolchain/run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit | grep design-  (no output)",
+    "run-heavy npx tsc -p <tmp copy>/tsconfig.strict.json (strict over src, test, examples; exit 0)",
     "npx eslint modules/design-tokens-build  (0)",
-    "node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib  (39 files, 0 findings)",
-    "cd /tmp && node /home/user/Misc/foundry/bin/foundry.mjs tokens build --target dart --out <tmp>/out  (174 measurements, 0 problems)",
-    "copy of design-tokens-build, design-color-science, design-tokens-contract under /tmp/fv-design-tokens-build-9 (node_modules symlinked); probe scripts run with node and a type-stripping resolve hook against gateCss with the reference tokens.css and manifest",
-    "round-8 repros (nesting &k, &-dark, declarations after nested rules, five @scope forms, @namespace, unknown statement, late @charset, @layer inside @media, top-level &, nested type, :is(&), &.x&): all unreadable, ok:false; benign .dark, [data-mode=dark], :hover, &.dark nesting, nested @layer, declarations before nested @media: ok:true",
-    "cascade semantics probes (important across layers, sublayers, anonymous layers, :is()/:not()/:where() specificity, nested conditions, var() fallback, CSS-wide keywords): agree with the cascade rules",
-    "npm install --prefix <tmp>/jsd --ignore-scripts jsdom@31.3.0 (pinned) and Element.matches checks for finding 1",
-    "lightningcss 1.33.0: bundle() for finding 2, transform() and the Variable/Token visitors for finding 3, a 19,208-case rgb/hsl spelling differential against readCssColor",
-    "python3 mutation runner: 6 declared probes + 9 own mutations + no-op on the /tmp copy, whole module suite each",
-    "timing probes for finding 5 (10k-66k distinct @media conditions, one and two files)",
-    "git status --short; git show --stat HEAD (nothing outside dest from this unit); ls for stray user/ and .claude/ (none); rm -rf /tmp/fv-design-tokens-build-9"
+    "node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib  (40 files, 0 findings)",
+    "cd /tmp && node bin/foundry.mjs tokens build --target dart --out <tmp>/out (174 measurements, 0 problems); bin/tokens.mjs build --target css,json --json; --check clean exit 0, after a hand edit exit 1",
+    "copy of design-tokens-build, design-color-science, design-tokens-contract under /tmp/fv-design-tokens-build-10 (node_modules symlinked); probe scripts on gateCss with the reference tokens.css and manifest via a type-stripping resolve hook",
+    "round-9 closure repros (:not combinators, [class~], type, :is/:where under :not, @import layer()/layer/supports()/media/after a block/inside @media, #var(), glued var(), legacy mixed rgb(), @container, @starting-style, nested @container): all reported or unreadable, ok:false",
+    "cascade semantics probes (important across layers, statement reorder, sublayers, anonymous layers, :where/:is specificity, nested @media/@supports, nesting, revert-layer, inherit, initial, missing semicolon, ! important spacing): agree with the cascade",
+    "lightningcss 1.33.0 transform oracle: 63,000-spelling colour differential against readCssColor; Tailwind 4.3.5 theme.css palette and an oklch grid for gamut mapping vs clipping",
+    "Tailwind 4.3.5 dist: colour theme-key chains compared with the gate's @theme namespaces (all covered)",
+    "npm install --prefix <tmp>/jsd --ignore-scripts jsdom@31.3.0 (pinned) and getComputedStyle checks for finding 2",
+    "perf probes: 2k-48k rules under 5-999 distinct conditions near the 4,000,000-character cap (max 7.7 s, 364 MB); 64k rules refused by MAX_CSS_BYTES",
+    "python3 mutation runner: 6 declared probes + 11 own mutations + no-op + candidate fix, whole module suite each, on the /tmp copy",
+    "git status --short; git show --stat 4126447 (fix round 9 touched only modules/design-tokens-build and its report); ls for stray user/ and .claude/ (none); rm -rf /tmp/fv-design-tokens-build-10"
   ],
-  "notes": "Round 9. The round-8 majors are closed: every round-8 repro and the round-8 minor ('@media print { @layer b, a; }') now stop the file as unreadable, the benign overrides the integrator listed still pass, all 6 declared probes and 9 own mutations of the new allow-list guards are killed, and the gates are green apart from the runtime checks that are not installed. The fail-closed reader holds at the structural level. What remains are semantic gaps in constructs the subset still READS: (1) :not() decided under a closed world (combinators, class/id as attributes, island types), confirmed with jsdom matches(); (2) @import layer()/supports()/media dropped, so an ignored or followed import reorders layers or loses its condition, confirmed by lightningcss bundle(); (3) custom-property values: textual var() substitution (inside a hash token, glued to the next token) and legacy mixed rgb() read as colours the browser rejects, a break with a registered <color> @property, confirmed by lightningcss's tokenizer and colour parser; (4) @container evaluated jointly for root and island, per CSS Containment (the root has no container ancestor), needs a reasoned exemption for a knob; (5) quadratic cost in distinct conditions with no total bound (56 s for one capped file, 100 s for two). Each fail-open gives ok:true with the dark --ink-3 at 1.64:1 against the reference tokens.css and its emitted manifest. Status confirmed: draft (below the claimed verified-partial) because majors remain. Suggested direction, in the round-7/8 spirit: refuse inside :not() any combinator, class/id attribute and non-html type selector; make an @import with layer()/supports()/media unreadable and register a layer() name; refuse a var( not starting a function token and a substitution glued to an identifier/number, and pre-validate the colour grammar; make @container unreadable or measure island conditions independently; use a Set and cap distinct conditions. Temp copy, jsdom install and probes were in /tmp/fv-design-tokens-build-9 and are deleted; the core-config-env working-tree changes belong to the concurrent fixer and were not touched."
+  "notes": "Round 10. All five round-9 majors are closed: every round-9 repro and my variants (upper-case attribute names, :is/:where under :not, @import layer keyword, glued or commented layer(), @import inside @media or after a block, nested @container) are unreadable or reported, the declared probes and 11 own mutations of the new guards are killed, and the condition cap holds (a 3 MB stylesheet with 999 distinct conditions gates in about 1.3 s; worst case 7.7 s near the size cap). Gates are green apart from the runtime checks that are not installed. Two NEW fail-open cases reachable by plausible app CSS remain, each confirmed against the reference tokens.css and its emitted manifest with no ignore entries: (1) a shadcn alias re-pointed through var() to another token ('--primary-foreground: var(--ink-1)' gives a 2.40:1 dark button label) passes because the alias-of-a-gated-token shortcut runs before the hslAliases role check; (2) an alternative inside :is()/:where() that is not a state is neither measured nor reported, so the Tailwind idiom ':where(.dark, .dark *) { --ink-3: ... }' passes while a browser gives the content of a light island the dark ink at 2.60:1 (jsdom confirms), and ':is(.dark, *)' passes while ':is(*, .dark)' is reported. Minors: the mode-marker partition assumption (next-themes with both class and data-mode), gamut mapping vs browser clipping for vivid oklch, and two adversarial token-glue cases. Status confirmed: draft (below the claimed verified-partial) because majors remain. Temp copy, jsdom install and probes were in /tmp/fv-design-tokens-build-10 and are deleted; the modules/db-client working-tree change belongs to a concurrent builder and was not touched."
 }

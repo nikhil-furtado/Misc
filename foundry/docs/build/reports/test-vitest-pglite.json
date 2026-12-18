@@ -1,0 +1,102 @@
+{
+  "unit": "test-vitest-pglite",
+  "round": "1",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && HOME=/tmp/tvp-home tools/toolchain/run-heavy node bin/foundry.mjs verify test-vitest-pglite --strict ; scratch copy /tmp/tvp-run (repo files + @electric-sql/pglite@0.6.3 from /tmp/tvp-deps): HOME=/tmp/tvp-home run-heavy npx tsc -p tsconfig.json --noEmit && TZ=UTC FOUNDRY_TEST_SHUFFLE=7 run-heavy npx vitest run modules/test-vitest-pglite && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=99 run-heavy npx vitest run modules/test-vitest-pglite && TZ=Asia/Kolkata run-heavy --postgres node tools/pg-sandbox/with-pg.mjs --id test-vitest-pglite -- sh -c 'DB_MODE=postgres FOUNDRY_TEST_SHUFFLE=5 npx vitest run modules/test-vitest-pglite/test/db.test.ts modules/test-vitest-pglite/test/pg' && run-heavy npx eslint modules/test-vitest-pglite ; node tools/scanners/guard.mjs modules/test-vitest-pglite --copy-set --layer tooling --kind lib",
+  "verify_exit": 1,
+  "summary": "Round 1 build of test-vitest-pglite (absorbs vitest-pglite-kit, test-kit-node, seeded-data-rng). Pure entry src/index.ts: named seeded streams (makeRand, fork, injective part encoding), ManualClock with timers driven by tick, date helpers on an injected instant, seeders (defineSeeder, orderSeeders, seedAll refusing production before any seeder runs, checks after all, insertChunked), defineWorld factory builder, callRoute + CookieJar, the test-database guard (assertTestDatabase, parsePgUrl incl. unix-socket ?host=, isLocalHost, whole-word looksLikeTestName) and truncationOrder. Node entry src/server.ts: createTestDb (PGlite by default, real Postgres via DB_MODE=postgres + FOUNDRY_PG_URL, never DATABASE_URL, never a fallback; one foundry_test_<pid>_<hex> schema per database; migrations in file-name order; reset with TRUNCATE ... RESTART IDENTITY children first, kept lookup tables validated), network guard (sockets, fetch, UDP, DNS; swallowed refusals fail in afterEach), temp-folder cleanup at clean exit, startFakeHttp on 127.0.0.1, runWithTz, discoverSeeders, vitestBase + setup file. Both acceptance items demonstrated: the same test/db.test.ts contract passes on PGlite and on pg-sandbox Postgres 16; a fixture test opening a socket to a non-local address fails its child Vitest run with the network-guard error even when it swallows the error.",
+  "findings_addressed": null,
+  "files_written": [
+    "modules/test-vitest-pglite/module.json",
+    "modules/test-vitest-pglite/AGENT.md",
+    "modules/test-vitest-pglite/PROVENANCE.md",
+    "modules/test-vitest-pglite/CHANGELOG.md",
+    "modules/test-vitest-pglite/examples/usage.ts",
+    "modules/test-vitest-pglite/src/{index,server,env,rand,dates,clock,seed,world,route,dbguard,graph,netguard,tmp,testdb,fakehttp,tz,discover,setup,vitest}.ts",
+    "modules/test-vitest-pglite/test/{clock,db,dbguard,fakehttp-tz,netguard,rand,route,seed,tmp,usage,world}.test.ts",
+    "modules/test-vitest-pglite/test/db-contract.ts",
+    "modules/test-vitest-pglite/test/pg/postgres.test.ts",
+    "modules/test-vitest-pglite/test/fixtures/migrations/{0001_init,0002_lookup}.sql",
+    "modules/test-vitest-pglite/test/fixtures/seeders/{types.ts,alpha/seed.ts,beta/seed.ts,gamma-no-seed/README.txt}",
+    "modules/test-vitest-pglite/test/fixtures/netguard/{victim,clean}.test.ts",
+    "docs/build/reports/test-vitest-pglite.json",
+    ".verify/test-vitest-pglite.json (receipt, gitignored)"
+  ],
+  "src_lines": "1477 / 1500 (19 files, largest under 400)",
+  "invariants": {
+    "defect": [
+      "INV-test-vitest-pglite-1 security: no reset of a database that is not plainly a test one (production/staging/ambiguous NODE_ENV refuse; whole-word test database name; this machine unless FOUNDRY_PG_ALLOW_REMOTE; PGlite folder names a test db; DATABASE_URL never read; no PGlite fallback; reset refuses outside its own schema; URL never echoed) (probe)",
+      "INV-test-vitest-pglite-2 security: network guard refuses socket/fetch/UDP/DNS to other machines with NetworkGuardError, records it, and a swallowed refusal still fails (probe)",
+      "INV-test-vitest-pglite-3: injected ManualClock, never the wall clock or sleeps; ordered timers; no backwards time",
+      "INV-test-vitest-pglite-4: temp folders removed at clean exit/cleanupTmp, only this process's and only inside tmpdir; kept after failure or FOUNDRY_KEEP_TMP=1",
+      "INV-test-vitest-pglite-5: named streams byte-identical per seed; injective parts; a new stream/seeder never shifts another",
+      "INV-test-vitest-pglite-6 security: seedAll refuses production before any seeder runs; dependency order, duplicates/unknowns/cycles refuse (probe)",
+      "INV-test-vitest-pglite-7: per-test schema isolation, migrations in order, TRUNCATE reset bypasses row triggers, same contract on PGlite and Postgres 16",
+      "INV-test-vitest-pglite-8: children-first truncation; keeping a table that references a reset one refuses",
+      "INV-test-vitest-pglite-9: cookies carried across callRoute calls, expiry honoured",
+      "INV-test-vitest-pglite-10: runWithTz restores TZ even when the suite throws",
+      "INV-test-vitest-pglite-11: fake third party binds 127.0.0.1 only, records requests, 404s the rest"
+    ],
+    "design": [
+      "INV-test-vitest-pglite-12 (L1079: keep the real-Postgres mode) -> AGENT.md#gotchas",
+      "INV-test-vitest-pglite-13 (L1100: seed through real services, check per seeder) -> AGENT.md#gotchas"
+    ]
+  },
+  "probes": {
+    "INV-test-vitest-pglite-1": "src/dbguard.ts `if (!looksLikeTestName(t.database)) {` -> `if (false) {`: cited test fails",
+    "INV-test-vitest-pglite-2": "src/netguard.ts `if (host !== null && !allowed(host)) {` -> `if (false) {`: cited test fails",
+    "INV-test-vitest-pglite-6": "src/seed.ts assertNotProduction line removed: cited test fails",
+    "method": "applied one at a time in the scratch copy, cited test run with -t (passes unmutated, fails mutated), file restored and diffed against the repo"
+  },
+  "tests": {
+    "files": [
+      "test/clock.test.ts (4)",
+      "test/db.test.ts (4 + the 6-test contract from test/db-contract.ts)",
+      "test/dbguard.test.ts (6)",
+      "test/fakehttp-tz.test.ts (4)",
+      "test/netguard.test.ts (5, incl. a child Vitest run of test/fixtures/netguard)",
+      "test/rand.test.ts (7)",
+      "test/route.test.ts (4)",
+      "test/seed.test.ts (6)",
+      "test/tmp.test.ts (3, incl. a child node process)",
+      "test/usage.test.ts (1)",
+      "test/world.test.ts (3)",
+      "test/pg/postgres.test.ts (3, skipped without FOUNDRY_PG_URL)"
+    ],
+    "results": [
+      "PGlite: 53 passed, 3 skipped (pg file) under TZ=UTC shuffle 7/99/3 and TZ=Asia/Kolkata shuffle 7/99/3",
+      "Postgres 16 via pg-sandbox (DB_MODE=postgres, TZ=Asia/Kolkata, shuffle 5): db.test.ts + test/pg, 19 passed, sandbox removed afterwards"
+    ],
+    "fixed_during_build": "shuffled order exposed contract tests sharing lookup rows; tests now restore plan_kind and the parameter test writes to org"
+  },
+  "gates_available": [
+    "node bin/foundry.mjs verify test-vitest-pglite --strict (run-heavy, HOME=/tmp/tvp-home): C01-C06, C11-C13, C17, C19 (1477/1500), C23, C24 pass; C14 not applicable (tooling); C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime, wave 6); exit 1 for those only; receipt status verified-partial",
+    "node tools/scanners/guard.mjs modules/test-vitest-pglite --copy-set --layer tooling --kind lib: 44 files, 0 errors, 0 warnings",
+    "strict tsc --noEmit over src, test and examples in the scratch copy (tsconfig extending tsconfig.base.json, node types): exit 0",
+    "eslint with the root config and tools/toolchain/tsconfig.root.json in the scratch copy: exit 0",
+    "vitest (root vitest.config.ts) in the scratch copy under two time zones and three shuffle seeds; Postgres 16 leg through tools/pg-sandbox/with-pg.mjs under run-heavy --postgres",
+    "mutation probes for the three security invariants (see probes)"
+  ],
+  "smoke_result": "examples/usage.ts runUsage() run twice by test/usage.test.ts: creates a PGlite test database, writes, resets, calls a route with a cookie and draws from a named stream; identical results both runs",
+  "acceptance": {
+    "same test file on PGlite and pg-sandbox Postgres": "met: test/db.test.ts (runDbContract in the DB_MODE mode) passes plain and under with-pg with DB_MODE=postgres",
+    "non-localhost socket fails with a network-guard error": "met: [INV-test-vitest-pglite-2] a test that opens a non-localhost socket fails its run under the setup file, even when it swallows the error"
+  },
+  "deviations": [
+    "defineWorld is a builder (.with(name, factory).make(...)) so each factory's type sees the earlier ones",
+    "createTestDb isolates by a fresh foundry_test_ schema rather than a database per test; the server's database must still be named like a test one",
+    "no migrations/ folder and no src/next.ts: the module owns no tables and needs no Next glue (fixture migrations under test/fixtures)",
+    "no module.json env entries (tooling adds nothing to an app's .env.example); test-run variables are documented in AGENT.md",
+    "packages declared under npm (not npm_dev) because src imports them (C05); AGENT.md says they are normally the app's dev dependencies",
+    "guard also covers UDP and DNS; the source's /test/i name check replaced by a whole-word check; stream labels encoded injectively; the source's step helper not taken"
+  ],
+  "open_issues": [
+    "runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) not installed yet (wave 6), so status is at most verified-partial",
+    "the root package.json/node_modules lacks @electric-sql/pglite (pinned 0.6.3 in pins.json, no new pin needed): tsc, eslint and vitest ran in a scratch copy with it installed under /tmp; integrator should add it to the root devDependencies so the root `npm run typecheck`, `npm run lint` and `vitest run` resolve it",
+    "the rolo source repository is not available on this machine; nothing taken from it",
+    "the network guard covers this process only: child processes and native libraries are outside it (documented in AGENT.md)",
+    "tools/toolchain/tsconfig.root.json does not include modules/*/examples, so examples/usage.ts is typechecked only by the scratch tsconfig and exercised by test/usage.test.ts"
+  ],
+  "pins_requests": [],
+  "verify_note": "verify exits 1 only for runtime checks that are not installed; every static check passes"
+}

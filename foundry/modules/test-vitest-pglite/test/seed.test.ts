@@ -73,9 +73,9 @@ describe("seeders", () => {
 
   it("insertChunked splits rows, skips an empty list and refuses a bad chunk size", async () => {
     const chunks: number[][] = [];
-    expect(await insertChunked([1, 2, 3, 4, 5], 2, async (c) => void chunks.push(c))).toBe(3);
+    expect(await insertChunked([1, 2, 3, 4, 5], 2, (c) => { chunks.push(c); return Promise.resolve(); })).toBe(3);
     expect(chunks).toEqual([[1, 2], [3, 4], [5]]);
-    expect(await insertChunked([], 10, async () => { throw new Error("never called"); })).toBe(0);
-    await expect(insertChunked([1], 0, async () => undefined)).rejects.toThrow(/positive integer/);
+    expect(await insertChunked([], 10, () => Promise.reject(new Error("never called")))).toBe(0);
+    await expect(insertChunked([1], 0, () => Promise.resolve())).rejects.toThrow(/positive integer/);
   });
 });

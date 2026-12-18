@@ -47,21 +47,31 @@ function fakeHarness(): TenantScopeHarness<FakeTx> {
   };
   return {
     runner,
-    insert: async (tx, note) => void tx.staged.push({ tenant: scoped(tx), note }),
-    list: async (tx) => {
-      const t = scoped(tx);
-      return [...rows, ...tx.staged].filter((r) => r.tenant === t).map((r) => r.note);
-    },
-    unscopedList: async () => {
-      throw new TenantScopeError("a query outside runInTenant is refused");
-    },
-    currentTenant: async (tx) => tx.conn.setting,
-    settingsOutside: async () => pool.map((c) => c.setting),
-    close: async () => {},
+    insert: (tx, note) => Promise.resolve().then(() => void tx.staged.push({ tenant: scoped(tx), note })),
+    list: (tx) =>
+      Promise.resolve().then(() => {
+        const t = scoped(tx);
+        return [...rows, ...tx.staged].filter((r) => r.tenant === t).map((r) => r.note);
+      }),
+    unscopedList: () => Promise.reject(new TenantScopeError("a query outside runInTenant is refused")),
+    currentTenant: (tx) => Promise.resolve(tx.conn.setting),
+    settingsOutside: () => Promise.resolve(pool.map((c) => c.setting)),
+    close: () => Promise.resolve(),
   };
 }
 
-runTenantScopeContract("in-memory fake", async () => fakeHarness());
+runTenantScopeContract("in-memory fake", () => Promise.resolve(fakeHarness()));
+
+describe("in-memory runner", () => {
+  it("[INV-db-client-14] the in-memory runner leaves no tenant setting on its pooled connections after a run, success or failure", async () => {
+    const h = fakeHarness();
+    await h.runner.runInTenant("tenant-a", (tx) => h.insert(tx, "a-1"));
+    expect(await h.settingsOutside()).toEqual([null, null]);
+    await expect(h.runner.runInTenant("tenant-b", () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+    expect(await h.settingsOutside()).toEqual([null, null]);
+    await expect(h.runner.runInTenant("tenant a", () => Promise.resolve("never"))).rejects.toThrow(TenantScopeError);
+  });
+});
 
 describe("checkTenantId", () => {
   it("accepts ordinary ids and refuses empty, spaced, quoted or over-long ones", () => {

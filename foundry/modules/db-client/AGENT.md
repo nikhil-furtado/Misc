@@ -1,0 +1,70 @@
+# db-client
+
+## Use when
+A Drizzle app needs one database handle: postgres-js against real Postgres when `DATABASE_URL` is set, embedded PGlite (on disk, or in memory for tests) when it is unset outside production, and never PGlite in production. Also the shared column vocabulary (money in integer minor units, timestamptz, prefixed ids, soft delete), a schema lint, and `db:check`, a checker for the data-layer rules.
+- If you need "a database in a test", use `createTestDb` (in-memory PGlite, migrations applied).
+- If you need "rows from raw SQL", use `queryRows`: the same plain objects on both drivers.
+
+## Not for
+- Prisma apps: this module is Drizzle-only.
+- Applying migrations at deploy time with checksums and a lock (db-migrate). `applyMigrations` here is for tests and local boots.
+- Tenant isolation itself: tenancy-app-scoped or tenancy-rls implement `TenantRunner` and run the shared contract suite.
+- Vector search on PGlite: `vector` is not among `SUPPORTED_EXTENSIONS` and is refused.
+
+## Install
+`foundry add db-client` (requires `core-config-env@1`, `core-ids-utils@1`; packages drizzle-orm, postgres, @electric-sql/pglite; drizzle-kit for development). Run `node bin/check-data-layer.mjs` (script `db:check`) in CI. Variables, from `src/env.ts`:
+
+<!-- foundry:generated:env -->
+| Variable | Required | Secret | Dev default | Purpose |
+| --- | --- | --- | --- | --- |
+| `DATABASE_POOL_MAX` | no | no | none | Most connections the postgres-js pool opens (default 10). Keep pool size times replicas under the server's limit. |
+| `DATABASE_SSL` | no | no | none | disable, require (encrypted, certificate not checked) or verify-full. Unset leaves TLS to the URL's sslmode. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | no | no | `30000` | statement_timeout and idle_in_transaction_session_timeout for every pooled connection, in ms; 0 turns them off. |
+| `PGLITE_DATA_DIR` | no | no | `.data/pglite` | Directory of the embedded PGlite database used when DATABASE_URL is unset outside production; memory:// keeps it in memory. |
+| `ALLOW_PGLITE_IN_PROD` | no | no | none | true lets a production or staging process run on embedded PGlite (a throwaway demo whose data is lost on restart). Never set it for real data. |
+
+Reads, owned elsewhere: `DATABASE_URL`.
+<!-- /foundry:generated:env -->
+
+## Wire
+```ts
+// schema/orders.ts (a barrel schema/index.ts re-exports every table; drizzle.config.ts reads schema/*)
+export const orders = pgTable("orders", { id: id("ord"), customerId: ref<"cus">("customer_id").notNull(),
+  totalPaise: money("total_paise", { unit: "paise" }).notNull(), meta: json<Meta>("meta"), ...timestamps(), ...softDelete() });
+// db.ts (server only)
+export const handle = await getDb({ env: process.env, schema });        // cached on globalThis per key
+assertProductionSafe(process.env);                                      // or pass dbBootProblems to assertBoot
+const live = await handle.db.select().from(orders).where(softDeleteWhere(orders, eq(orders.customerId, c)));
+```
+Pure entry `db-client` (no driver loaded):
+- Columns: `money(name, { unit })` (`MoneyUnit` paise, cents or minor; name must end in `_<unit>`; bigint, whole numbers within 2^53, `assertSafeMinor`), `ts(name)` (timestamptz, Date), `createdAt()`, `updatedAt()`, `deletedAt()`, `timestamps()`, `softDelete()`, `flag(name, default = false)`, `id(prefix)` (varchar(`ID_LENGTH`) with a core-ids-utils `newId` default), `ref<P>(name)` (soft reference, no FK), `json<T>(name)` (jsonb)
+- `softDeleteWhere(table, ...conditions)`: `deleted_at IS NULL` and the conditions; `updatedAtTrigger(table, schema?)`: SQL for a migration that installs the `dbc_set_updated_at` trigger
+- `lintSchema(schemaOrTables): SchemaFinding[]` (`SchemaRule`: timestamp-without-time-zone, float-money, no-primary-key); `MONEY_NAME` is the money-name pattern
+- Guard: `isProductionLike(env)`, `dbBootProblems(env)` (a core-config-env `BootHook`: names only), `assertProductionSafe(env)` (throws `EnvError`)
+- Settings: `envSpec`, `dbSettings(env): DbSettings` (`url`, `poolMax`, `ssl`, `statementTimeoutMs`, `pgliteDir`, `allowPgliteInProd`, `problems`), `SSL_MODES`, `SslMode`
+- Extensions: `SUPPORTED_EXTENSIONS`, `checkExtensions(names)` (RangeError naming the unsupported one), `SupportedExtension`
+- Tenancy contract: `TenantRunner<Tx>` (`runInTenant(tenantId, fn)`), `TenantScopeError` (`code` TENANT_SCOPE), `checkTenantId(id)`; suite `test/tenant-scope-contract.ts`
+- Types: `Db<S>`, `DbHandle<S>` (`db`, `driver`, `raw`, `close()`), `DbSchema`, `DriverName` (postgres or pglite)
+Server entry `db-client/server`:
+- `createDb({ env, driver?, schema?, url?, poolMax?, pgliteDir?, extensions?, prepare?, logger? })`, `getDb({ ...same, key? })`, `closeDb(key?)`, `sslOption(mode)`; types `CreateDbOptions`, `DbLogger`
+- `queryRows<T>(db | handle | tx, sql)`, `withTx(db | handle, fn)` (type `Tx`), `runScript(handle, sqlText)` (multi-statement, atomic)
+- `createTestDb({ schema?, extensions?, migrationsDirs?, own? })` (`TestDbOptions`), `applyMigrations(handle, dirs)`, `migrationScript(text)`, `DB_CLIENT_MIGRATIONS`, `countOrphans(db, child, parent)`
+
+## Gotchas
+- Production never falls back. In a production-like process (APP_ENV production or staging, an unknown APP_ENV, a platform signal, or NODE_ENV=production with APP_ENV unset) a missing, blank or placeholder `DATABASE_URL` makes `createDb` and `getDb` throw, even with `driver: "pglite"`. `ALLOW_PGLITE_IN_PROD=true` is for a throwaway demo only.
+- `env` is required: pass `process.env` (or the generated env record). Nothing reads the environment implicitly.
+- Schema changes go through generated migrations and `db:migrate`, never a schema push: `db:check` fails a `db:push` or `drizzle-kit push` script.
+- Integrity lives in the database: CHECK constraints, partial unique indexes and immutability triggers go in hand-written `migrations/NNNN_*.sql` beside the generated ones; files apply in filename order, each in its own transaction. Call `applyMigrations` with the generated directory first.
+- `updatedAt()` is bumped by Drizzle updates only. Raw SQL skips it: install `updatedAtTrigger("table")` in a migration where the timestamp must be true (the module's own migration defines the function; apply `DB_CLIENT_MIGRATIONS` first).
+- `ref()` has no foreign key. Check soft references with `countOrphans(db, child.col, parent.id)` in tests or a nightly job.
+- Money is a JS number of minor units; a value past 2^53, a fraction or NaN throws on write, and a stored value past the range throws on read instead of rounding. Never `real`/`doublePrecision` for money (`lintSchema` and `db:check` fail it).
+- postgres-js pools connections: a raw `BEGIN` through `db.execute` throws UNSAFE_TRANSACTION. Use `withTx` or `runScript`. Prepared statements are off by default (pgbouncer transaction mode); pass `prepare: true` for a direct connection.
+- PGlite runs one query at a time, so it cannot show a race. Concurrency and lock tests belong in `test/pg/*.test.ts` on real Postgres (`tools/pg-sandbox/with-pg.mjs`).
+- PGlite returns int8 as text here, as Postgres does, so `queryRows` gives the same shape on both: cast in SQL (`::int`) or use `money()` columns.
+- An idle connection the server drops is replaced on the next query; postgres-js needs no pool `error` listener (a raw `pg` Pool does, or the process crashes).
+- `getDb` caches the handle on globalThis per `key`, so hot reload reuses one pool; call `closeDb(key)` on shutdown and between test files that open real pools.
+- `DATABASE_SSL=require` encrypts without checking the certificate; use `verify-full` for a public network.
+- `db:check` rules: DL1 schema push script, DL2 timestamp without time zone (Drizzle, SQL, Prisma), DL3 float money, DL4 a PGlite fallback with no production guard, DL5 SQL built by interpolation. Silence one line with a `data-layer-allow: <reason>` comment; scope with `data-layer.config.json` `{ include, exclude }`.
+
+## Verify
+`node bin/foundry.mjs verify db-client --strict`; tests on PGlite with `npx vitest run modules/db-client`, the real-Postgres leg with `node tools/pg-sandbox/with-pg.mjs --id db-client -- npx vitest run modules/db-client` (it fails without a server unless `FOUNDRY_PG_OPTIONAL=1`); smoke `node scripts/smoke-db.mjs` (both drivers).

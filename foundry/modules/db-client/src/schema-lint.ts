@@ -42,7 +42,7 @@ export function lintSchema(schema: Record<string, unknown> | readonly unknown[])
   return out;
 }
 
-const tableOf = (c: PgColumn): PgTable => c.table as PgTable;
+const tableOf = (c: PgColumn): PgTable => c.table;
 const ident = (t: PgTable) => {
   const s = getTableConfig(t).schema;
   return s ? sql`${sql.identifier(s)}.${sql.identifier(getTableName(t))}` : sql.identifier(getTableName(t));
