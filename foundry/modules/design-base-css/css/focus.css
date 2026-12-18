@@ -1,0 +1,11 @@
+/*
+ * The focus-ring repair, UNLAYERED on purpose and loaded last.
+ *
+ * Tailwind v4's `outline-none` sets `--tw-outline-style: none`, and `outline-2` / `outline` read that variable, so
+ * `outline-none focus-visible:outline-2` draws nothing. Unlayered normal declarations beat every layered one, so a
+ * focused element always gets a solid style back; width, offset and colour still come from base.css (or utilities).
+ * It must stay outside every @layer, after the last @layer block of the cascade. Harmless without Tailwind.
+ */
+:focus-visible {
+  --tw-outline-style: solid;
+}

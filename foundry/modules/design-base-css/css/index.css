@@ -1,0 +1,18 @@
+/*
+ * design-base-css: the accessible base layer, motion tokens and the safe-area kit, for every app and static site.
+ *
+ * Import AFTER the token stylesheets (and after `@import "tailwindcss"` in a Tailwind app): the layer statement below
+ * then adds nothing new to Tailwind's order (theme, base, components, utilities), and in a plain-CSS site it creates
+ * base before components. Every part can be imported alone; focus.css must stay last and unlayered.
+ *
+ * Tailwind-only variants (short:, reduced:, motion-static:) live in tailwind.css; import it from a Tailwind entry only.
+ */
+@layer base, components;
+
+@import "./base.css";
+@import "./safe-area.css";
+@import "./a11y.css";
+@import "./motion.css";
+@import "./forced-colors.css";
+@import "./print.css";
+@import "./focus.css";

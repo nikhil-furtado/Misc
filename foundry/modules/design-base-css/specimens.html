@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>design-base-css specimens</title>
+    <!-- The token contract first (installed beside this module), then the base layer. No CDN, no framework. -->
+    <link rel="stylesheet" href="../design-tokens-contract/css/tokens.css" />
+    <link rel="stylesheet" href="css/index.css" />
+    <style>
+      .specimen-grid {
+        display: grid;
+        gap: 1rem;
+        padding: 1rem;
+      }
+      .specimen {
+        padding: 1rem;
+        background-color: var(--surface-1);
+        border: 1px solid var(--line-2);
+        border-radius: var(--radius-control);
+      }
+      .specimen-bar {
+        position: sticky;
+        bottom: 0;
+        --fd-pad: 1rem;
+        background-color: var(--surface-2);
+      }
+      .shimmer-box {
+        height: 1rem;
+        border-radius: var(--radius-control);
+      }
+      .chip {
+        padding: 0 0.75rem;
+        border: 1px solid var(--line-3);
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body class="fd-min-h-screen-safe">
+    <a class="fd-skip-link" href="#main">Skip to content</a>
+    <header class="fd-pt-safe fd-px-safe fd-short-static">
+      <nav aria-label="Specimens">
+        <a class="fd-touch-target" href="#motion">Motion</a>
+        <a class="fd-touch-target" href="#forms">Forms</a>
+        <a class="fd-touch-target fd-short-hide" href="#numbers">Numbers</a>
+      </nav>
+      <p>
+        Motion:
+        <button type="button" data-motion-choice="full">Full</button>
+        <button type="button" data-motion-choice="reduced">Reduced</button>
+        <button type="button" data-motion-choice="static">Static</button>
+        <span class="fd-sr-only" aria-live="polite" id="motion-status"></span>
+      </p>
+    </header>
+
+    <main id="main" class="specimen-grid fd-px-safe">
+      <section class="specimen fd-reveal" id="motion" aria-labelledby="motion-h">
+        <h2 id="motion-h">Motion</h2>
+        <p class="fd-fade-up">Fades up once (an opacity fade only when motion is reduced).</p>
+        <p class="fd-fade-in">Fades in once.</p>
+        <ul class="fd-stagger">
+          <li>First</li>
+          <li>Second</li>
+          <li>Third</li>
+        </ul>
+        <div class="fd-shimmer shimmer-box" aria-hidden="true"></div>
+        <p><span class="fd-pulse">Live</span> updates pulse until motion is reduced.</p>
+        <div class="fd-ring-room" style="overflow-x: auto">
+          <div class="fd-marquee" aria-label="Partners, scrolling" tabindex="0">
+            <span class="chip">One</span><span class="chip">Two</span><span class="chip">Three</span>
+            <span class="chip" aria-hidden="true">One</span><span class="chip" aria-hidden="true">Two</span
+            ><span class="chip" aria-hidden="true">Three</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="specimen fd-reveal" id="forms" aria-labelledby="forms-h">
+        <h2 id="forms-h">Forms on a phone</h2>
+        <p>Fields keep 16px text on touch screens, so focusing one never zooms the page.</p>
+        <label>Name <input type="text" autocomplete="name" /></label>
+        <label>Notes <textarea rows="3"></textarea></label>
+        <label>Plan <select><option>Monthly</option><option>Yearly</option></select></label>
+        <button type="button">Save</button>
+        <span class="fd-sr-only-focusable" tabindex="0">Shown while focused</span>
+      </section>
+
+      <section class="specimen fd-reveal" id="numbers" aria-labelledby="numbers-h">
+        <h2 id="numbers-h">Numbers</h2>
+        <p class="fd-tnum">Total: <output data-count-to="1284">0</output></p>
+        <p><a class="fd-print-url" href="#main">A link that prints its address</a></p>
+      </section>
+    </main>
+
+    <footer class="specimen-bar fd-pb-safe fd-px-safe fd-short-static" data-print="hide">
+      <a class="fd-touch-target" href="#main">Back to top</a>
+    </footer>
+
+    <script type="module">
+      import { countUp, ensureViewportFit, initMotion, initSkipLinks, observeReveal, printInLight, setMotionPreference, staggerIndex } from "./js/index.js";
+
+      ensureViewportFit(document);
+      const motion = initMotion();
+      initSkipLinks(document);
+      printInLight();
+      staggerIndex(document);
+      observeReveal(document);
+      const status = document.getElementById("motion-status");
+      for (const button of document.querySelectorAll("[data-motion-choice]")) {
+        button.addEventListener("click", () => {
+          const level = setMotionPreference(button.getAttribute("data-motion-choice"));
+          status.textContent = `Motion: ${level}`;
+        });
+      }
+      for (const el of document.querySelectorAll("[data-count-to]")) countUp(el, Number(el.getAttribute("data-count-to")));
+      status.textContent = `Motion: ${motion.level}`;
+    </script>
+  </body>
+</html>

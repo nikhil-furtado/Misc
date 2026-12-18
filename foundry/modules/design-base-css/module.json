@@ -1,0 +1,282 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "design-base-css",
+  "title": "Accessible base layer, motion tokens and safe-area kit",
+  "summary": "Reset, a focus ring Tailwind outline-none cannot remove, 44px touch targets, reduced motion, forced colours, print and a safe-area kit.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "static",
+  "track": "static",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "design-tokens-contract@1",
+    "design-tokens-build@1"
+  ],
+  "provides": [
+    "design.base-css"
+  ],
+  "npm_dev": {
+    "postcss": "pin",
+    "tailwindcss": "pin",
+    "typescript": "pin",
+    "jsdom": "pin"
+  },
+  "exports": {
+    ".": "css/index.css",
+    "./client": "js/index.js"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-design-base-css-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The focus ring is the contract's opaque --ring, solid, at least 2px wide (max(2px, --fd-focus-width)) and 2px out, as !important longhands in @layer base: a component reset, Tailwind's outline-none / outline-0 / outline-transparent in utilities and an unlayered !important override all lose to it (an earlier layer's !important is the strongest author declaration); forced colours switch it to Highlight.",
+      "test": "test/base.test.mjs::[INV-design-base-css-1] the focus ring is solid, opaque, at least 2px and 2px out, and nothing an app writes removes it"
+    },
+    {
+      "id": "INV-design-base-css-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The Tailwind v4 repair ':focus-visible { --tw-outline-style: solid }' is the only rule of focus.css, unlayered, outside any @media or @supports, imported last by index.css, and after every layered rule of the bundle.",
+      "test": "test/base.test.mjs::[INV-design-base-css-2] the --tw-outline-style repair is unlayered and comes after the last @layer block"
+    },
+    {
+      "id": "INV-design-base-css-3",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "On a coarse pointer buttons, summaries, selects, role=button and text-like inputs have a !important min-height of max(44px, --fd-target-min) (min-h-* utilities cannot shrink it; --fd-target-min can only grow it), buttons the same min-width, and select, textarea and text-like inputs a !important font-size of at least 16px over a text-sm utility; a textarea's floor is normal so its own min-h-* still applies; checkboxes, radios and desktop mice get no floor.",
+      "test": "test/base.test.mjs::[INV-design-base-css-3] on a coarse pointer, buttons and fields are at least 44px and fields compute at least 16px text"
+    },
+    {
+      "id": "INV-design-base-css-4",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every :hover rule the module ships is inside @media (hover: hover) and (pointer: fine), so a tap never leaves a hover state (the marquee pause) stuck on a phone.",
+      "test": "test/base.test.mjs::[INV-design-base-css-4] every :hover rule sits inside (hover: hover) and (pointer: fine)"
+    },
+    {
+      "id": "INV-design-base-css-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The reset reads only contract roles (body background var(--canvas), text var(--ink-1), font var(--font-ui)), sets border-box, and hides [hidden] with !important except hidden=until-found; the body height writes 100vh then 100dvh.",
+      "test": "test/base.test.mjs::[INV-design-base-css-5] the reset reads contract roles and hides [hidden] but not hidden=until-found"
+    },
+    {
+      "id": "INV-design-base-css-6",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every @keyframes in motion.css is run by an fd- utility, and under the OS setting, data-motion=reduced and the OS setting over a stored full, each infinite one is 'animation: none' by name (never shortened, which flickers) and each one-shot one becomes a transform-free fade of at most 150ms run once; under data-motion=static every utility is 'animation: none'.",
+      "test": "test/motion.test.mjs::[INV-design-base-css-6] every @keyframes has a reduced and a static override, and no infinite animation survives either"
+    },
+    {
+      "id": "INV-design-base-css-7",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "The OS reduced-motion setting caps a stored 'full' preference: the CSS applies the reduced rules whatever data-motion says, and resolveMotion('full', true) is 'reduced' while 'static' is never loosened.",
+      "test": "test/motion.test.mjs::[INV-design-base-css-7] the OS reduced-motion setting caps a stored full preference, in the CSS and in the script"
+    },
+    {
+      "id": "INV-design-base-css-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "DURATION and EASE in js/motion.js equal the parsed CSS (the contract's --duration-* and --ease-*, motion.css's --fd-duration-*, --fd-stagger-step and --fd-ease-out-expo) and the contract's MOTION scale, so JS and CSS motion cannot drift.",
+      "test": "test/motion.test.mjs::[INV-design-base-css-8] DURATION and EASE equal the parsed CSS and the contract's MOTION scale"
+    },
+    {
+      "id": "INV-design-base-css-9",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Under reduced motion a pending reveal has no transform and transitions opacity only within 150ms; under static every reveal is opacity 1 with no transform and no transition; print shows a pending reveal; a reveal without script is never hidden; the contract's --duration-* are zeroed by data-motion=reduced|static from an unlayered rule (a layered one loses to the unlayered contract).",
+      "test": "test/motion.test.mjs::[INV-design-base-css-9] reduced motion reveals without a transform, and static shows every reveal at once"
+    },
+    {
+      "id": "INV-design-base-css-10",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "The reduced-motion blanket (OS setting, data-motion=reduced, data-motion=static) shortens every other animation and transition to 0.01ms run once, including third-party and utility animations and ::before/::after, so animationend and transitionend still fire; an element with [data-motion-keep] keeps its own timing.",
+      "test": "test/motion.test.mjs::[INV-design-base-css-10] the blanket stops third-party infinite animations, keeps end events and honours data-motion-keep"
+    },
+    {
+      "id": "INV-design-base-css-11",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Safe-area variables cover all four sides from env(safe-area-inset-*, 0px); fd-p*-safe padding is max(--fd-pad, inset) so neither the inset nor a design minimum is undercut, and the skip link is offset past the inset.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-11] safe-area padding covers all four sides and never undercuts a design minimum"
+    },
+    {
+      "id": "INV-design-base-css-12",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every vh height the module writes is followed in the same rule by the same declaration in dvh, so the browser toolbar never clips a bottom bar and old browsers keep the vh fallback.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-12] every vh height is followed by its dvh line in the same rule"
+    },
+    {
+      "id": "INV-design-base-css-13",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "html scroll-padding-top/bottom add --fd-header-h / --fd-footer-h to the safe-area inset, and .fd-scroll-pad-header does the same for an inner scroller, so a sticky header never hides an anchor or the focused control.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-13] scroll padding keeps anchors below a sticky header and above a bottom bar"
+    },
+    {
+      "id": "INV-design-base-css-14",
+      "class": "defect",
+      "severity": "ux",
+      "rule": ".fd-ring-room pads a scroller by at least the focus ring's width plus offset, for the default and any custom --fd-focus-width / --fd-focus-offset, so overflow never clips a child's ring.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-14] a scroller with fd-ring-room has room for the whole focus ring of its children"
+    },
+    {
+      "id": "INV-design-base-css-15",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "At max-height 480px in landscape, .fd-short-hide is display none and .fd-short-static position static; portrait phones, desktops and taller landscape screens are untouched.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-15] short landscape phones hide and unstick bars; portrait and desktop do not"
+    },
+    {
+      "id": "INV-design-base-css-16",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "VIEWPORT_CONTENT and withViewportFit() always carry viewport-fit=cover (without it every safe-area inset is 0), keep the page's other entries, never add maximum-scale or user-scalable, and specimens.html has exactly one such viewport meta.",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-16] the viewport is cover-fit everywhere, without zoom limits"
+    },
+    {
+      "id": "INV-design-base-css-17",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "initMotion applies the stored level capped by the OS, follows the OS setting's change event both ways, never loosens static, treats an unknown or unreadable stored value as full and blocked storage as absent; setMotionPreference stores the choice and applies it capped; an invalid level or a window without a document is a TypeError.",
+      "test": "test/js.test.mjs::[INV-design-base-css-17] the stored preference is applied, capped by the OS, and followed when the OS setting changes"
+    },
+    {
+      "id": "INV-design-base-css-18",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "countUp always ends on the exact final value (also when cancelled), calls requestAnimationFrame with its window as this, and writes the final value at once under reduced or static motion (including the OS setting alone), without requestAnimationFrame, or for a non-positive duration; non-finite numbers are a TypeError.",
+      "test": "test/js.test.mjs::[INV-design-base-css-18] countUp ends on the exact value, and writes it at once when motion is reduced or static"
+    },
+    {
+      "id": "INV-design-base-css-19",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "observeReveal marks elements pending only when it can observe them: under static, or without IntersectionObserver, every element is shown at once and no observer is created; an element is shown once and unobserved; dispose disconnects and shows whatever is still pending.",
+      "test": "test/js.test.mjs::[INV-design-base-css-19] a reveal hides nothing without script, without IntersectionObserver or under static"
+    },
+    {
+      "id": "INV-design-base-css-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "staggerIndex numbers children 0..n per container; a skip link moves focus to its fragment target with a temporary tabindex removed on blur and leaves a missing, empty, external or malformed fragment to the browser; printInLight switches html to the light scope for the print and restores the exact mode and dark class afterwards, and is a no-op without a document.",
+      "test": "test/js.test.mjs::[INV-design-base-css-20] stagger numbers children, the skip link moves focus, the viewport meta is fixed and print goes light"
+    },
+    {
+      "id": "INV-design-base-css-21",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Against a real DOM (jsdom), the skip link focuses main and leaves no lasting Tab stop, a natively focusable target gets no tabindex, ensureViewportFit creates or fixes exactly one viewport meta, and staggerIndex sets --fd-i inline.",
+      "test": "test/js.test.mjs::[INV-design-base-css-21] in a real DOM the skip link focuses main without making it a Tab stop"
+    },
+    {
+      "id": "INV-design-base-css-22",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "design-tokens-build's contrast gate, with focusRing on, passes over the built theme plus every gated stylesheet (all of css/ but tailwind.css); adding a colour custom property or removing focus.css makes it fail, so the base CSS stays inside what the gate measures.",
+      "test": "test/gate.test.mjs::[INV-design-base-css-22] the contrast gate passes over every gated stylesheet and fails when one adds a colour token"
+    },
+    {
+      "id": "INV-design-base-css-23",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No stylesheet writes a hex, colour function or named colour (only system colour keywords), an @apply, @tailwind or remote URL; every custom property it declares is --fd-* (except the Tailwind repair and the contract durations it zeroes) and every class is fd-*; the scripts import only their siblings and have no any type.",
+      "test": "test/gate.test.mjs::[INV-design-base-css-23] no stylesheet writes a literal colour, an @apply, a CDN or a non-prefixed class or property"
+    },
+    {
+      "id": "INV-design-base-css-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "In a Tailwind v4 build, outline-none focus-visible:outline-2 computes a solid ring in the contract's ring colour; the unlayered repair alone restores it (Tailwind alone draws none), and in the compiled output it is outside every layer and after the utilities layer.",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-24] with Tailwind, outline-none focus-visible:outline-2 still draws a solid ring, and the repair is outside every layer"
+    },
+    {
+      "id": "INV-design-base-css-25",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "tailwind.css emits short: (the same short-landscape query), reduced: (the OS setting or data-motion=reduced|static) and motion-static: (data-motion=static only).",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-25] the Tailwind entry emits short:, reduced: and motion-static: with the plain-CSS conditions"
+    },
+    {
+      "id": "INV-design-base-css-26",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "In a Tailwind v4 build, animate-spin, animate-pulse and animate-ping run once under the OS setting and under data-motion=reduced|static, and a text-sm min-h-8 input still computes 16px text and a 44px floor on a coarse pointer.",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-26] with Tailwind, animate-spin, pulse and ping run once under reduced motion and fields keep 16px"
+    },
+    {
+      "id": "INV-design-base-css-27",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Motion added later (an animation library, a preset, a carousel) must read the same preference: call initMotion() before it starts and gate it on currentMotion() or the reduced: variant, so static short-circuits observers before they mount.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-base-css-28",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "print.css declares no colour token (the gate measures every one); a dark theme prints light through printInLight() and the system Canvas / CanvasText colours.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-base-css-29",
+      "class": "design",
+      "severity": "ux",
+      "rule": "The blanket's 0.01ms can still surprise a component that times its own animation; mark it data-motion-keep and give it its own reduced rule.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "design.base-css"
+    ],
+    "keywords": [
+      "reset",
+      "focus ring",
+      "focus-visible",
+      "tailwind outline-none",
+      "reduced motion",
+      "prefers-reduced-motion",
+      "touch targets",
+      "safe area",
+      "dvh",
+      "viewport-fit",
+      "forced colors",
+      "print css",
+      "skip link",
+      "motion tokens"
+    ],
+    "when_to_use": "Any web app or static site on the token contract that needs the base stylesheet: reset, a focus ring nothing removes, phone touch and zoom rules, a three-level reduced-motion contract with keyframes and tokens, forced colours, print and safe-area/dvh helpers.",
+    "not_for": [
+      "defining colour roles or scales (design-tokens-contract)",
+      "building or gating a theme (design-tokens-build)",
+      "React motion components or a theme switcher (ui-motion-kanban, design-theme-runtime)",
+      "checking rendered pages in a browser (the catalog-site tour)"
+    ],
+    "suggests": [
+      "design-theme-runtime",
+      "ui-motion-kanban"
+    ]
+  }
+}

@@ -1,0 +1,359 @@
+{
+  "unit": "design-base-css",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && HOME=/tmp/fdbc-run FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-base-css --strict; $R node_modules/.bin/tsc --allowJs --checkJs --noEmit --strict --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noImplicitReturns --target es2022 --module esnext --moduleResolution bundler --lib es2023,dom,dom.iterable --skipLibCheck modules/design-base-css/js/*.js (no output, exit 0); $R node tools/scanners/guard.mjs modules/design-base-css --copy-set --layer design --kind static (29 files, 0 errors, 0 warnings); cd /tmp/fdbc-run && for tz in Asia/Kolkata UTC; do (twice, files in shuf order) HOME=/tmp/fdbc-run TZ=$tz FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw FOUNDRY_JSDOM_DIR=/tmp/fdbc-jsdom $R node --test --test-concurrency=1 <shuffled modules/design-base-css/test/*.test.mjs>; done",
+  "verify_exit": 1,
+  "verify_output": [
+    "design-base-css (module)",
+    "  C01 Manifest schema: pass, 4 scanned",
+    "  C02 Required files and layout: pass, 13 scanned",
+    "  C03 AGENT.md lint: pass, 54 scanned",
+    "  C04 Invariant linkage: pass, 36 scanned",
+    "  C05 Import graph: pass, 16 scanned",
+    "  C06 Env discipline: pass, 6 scanned",
+    "  C11 Secrets and personal data: pass, 30 scanned",
+    "  C12 Fail-closed: pass, 30 scanned",
+    "  C13 Copy-set hygiene: pass, 29 scanned",
+    "  C14 Design lint: skipped (design-lint-absent)",
+    "  C17 Docs in sync: pass",
+    "  C19 Size budget: pass, 40 scanned",
+    "  C23 Dependencies and licences: pass, 4 scanned",
+    "  C24 Provenance and aliases: pass, 23 scanned",
+    "design-base-css: FAIL (C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/design-base-css.json",
+    "1 target(s), 1 failed, 0 unchanged",
+    "FND-E050 Verification of design-base-css failed check C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25.",
+    "Fix: Fix the findings printed above, then rerun `foundry verify design-base-css --strict`."
+  ],
+  "summary": "Built design-base-css (kind static): css/index.css imports base.css (reset on contract roles, the focus ring as !important longhands in @layer base, coarse-pointer 44px and 16px floors), safe-area.css (four insets, vh then dvh, scroll padding, ring room, short landscape), a11y.css, motion.css (tokens, five keyframes, fd- utilities, full / reduced / static with per-name animation:none for infinite ones and a 0.01ms blanket with a data-motion-keep opt-out), forced-colors.css, print.css and, last and unlayered, focus.css (the Tailwind v4 --tw-outline-style repair); css/tailwind.css adds short:, reduced: and motion-static:. js/index.js is vanilla ESM: DURATION/EASE equal to the CSS, a motion preference capped by the OS setting, countUp, observeReveal, staggerIndex, skip links, a viewport-fit helper and printInLight. 26 defect invariants each have a test (27 tests across 7 files, all pass under both time zones in shuffled order; 4 skip with a reason when tailwindcss or jsdom is absent); 3 design lessons map to AGENT.md gotchas. Tests compute the cascade over the shipped CSS (postcss parse, layers both ways, !important, specificity, @media/@supports, custom properties, @property) and over Tailwind 4.3.5's compiled output. design-tokens-build's contrast gate passes over the built plain theme plus every gated part with focusRing (174 pairs). All static gates pass; runtime gates are not installed, so verify exits 1 and the status is verified-partial.",
+  "files_written": [
+    "modules/design-base-css/AGENT.md",
+    "modules/design-base-css/CHANGELOG.md",
+    "modules/design-base-css/PROVENANCE.md",
+    "modules/design-base-css/css/a11y.css",
+    "modules/design-base-css/css/base.css",
+    "modules/design-base-css/css/focus.css",
+    "modules/design-base-css/css/forced-colors.css",
+    "modules/design-base-css/css/index.css",
+    "modules/design-base-css/css/motion.css",
+    "modules/design-base-css/css/print.css",
+    "modules/design-base-css/css/safe-area.css",
+    "modules/design-base-css/css/tailwind.css",
+    "modules/design-base-css/js/index.js",
+    "modules/design-base-css/js/motion.js",
+    "modules/design-base-css/js/print.js",
+    "modules/design-base-css/js/reveal.js",
+    "modules/design-base-css/js/skip-link.js",
+    "modules/design-base-css/js/viewport.js",
+    "modules/design-base-css/module.json",
+    "modules/design-base-css/specimens.html",
+    "modules/design-base-css/test/base.test.mjs",
+    "modules/design-base-css/test/gate.test.mjs",
+    "modules/design-base-css/test/helpers/cascade.mjs",
+    "modules/design-base-css/test/helpers/css-model.mjs",
+    "modules/design-base-css/test/helpers/files.mjs",
+    "modules/design-base-css/test/js.test.mjs",
+    "modules/design-base-css/test/motion.test.mjs",
+    "modules/design-base-css/test/safe-area.test.mjs",
+    "modules/design-base-css/test/tailwind.test.mjs",
+    "modules/design-base-css/test/types.test.mjs",
+    "docs/build/reports/design-base-css.json"
+  ],
+  "src_lines": 1139,
+  "tests": {
+    "files": [
+      "test/base.test.mjs",
+      "test/motion.test.mjs",
+      "test/safe-area.test.mjs",
+      "test/js.test.mjs",
+      "test/gate.test.mjs",
+      "test/tailwind.test.mjs",
+      "test/types.test.mjs"
+    ],
+    "helpers": [
+      "test/helpers/css-model.mjs",
+      "test/helpers/cascade.mjs",
+      "test/helpers/files.mjs"
+    ],
+    "count": 27,
+    "passed": 27,
+    "failed": 0,
+    "runner": "node --test (node:test, Node 22.23.5)",
+    "time_zones": [
+      "Asia/Kolkata",
+      "UTC"
+    ],
+    "shuffled": "2 runs per time zone, file order from shuf",
+    "without_optional_deps": "23 pass, 4 skip with reasons (INV-21 needs jsdom via FOUNDRY_JSDOM_DIR; INV-24..26 need tailwindcss via FOUNDRY_TAILWIND_DIR)"
+  },
+  "acceptance": {
+    "foundry verify --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)": "met: static gates C01-C06, C11-C13, C17, C19, C23, C24 pass; strict checkJs tsc clean; 27/27 tests under both TZ shuffled; guard 0 findings. Runtime gates not installed (verified-partial).",
+    "PROVENANCE lists every source test file as ported or not portable (C24); every candidate verification item maps to a test, lesson, gotcha or reason": "met: no source tests exist for these seams (table lists every new test file as new); C24 pass; each verification item maps to INV tests or the verified-partial browser note in PROVENANCE Deviations and AGENT.md Verify",
+    "Playwright reducedMotion: no running infinite animation on a fixture using every motion utility": "proved in the computed cascade (INV-6, INV-10, INV-26 incl. Tailwind animate-spin/pulse/ping); real-browser getAnimations() leg deferred to the catalog-site tour (verified-partial, no Chrome)",
+    "Tailwind v4 fixture with outline-none still shows a solid ring on :focus-visible": "met: INV-24 compiles with the pinned tailwindcss 4.3.5 and computes outline-style solid in the ring colour; the repair alone restores it, Tailwind alone draws none",
+    "Coarse pointer: buttons and inputs at least 44px, inputs 16px": "met in the computed cascade (INV-3, INV-26 over Tailwind's text-sm and min-h-8); real-device measurement belongs to the browser tour",
+    "Playwright reduced: no transform change on reveal": "proved in the cascade (INV-9): pending reveal has transform none and opacity-only transition within 150ms under the OS setting, data-motion=reduced and a stored full; static shows it; browser leg deferred",
+    "Unit: every @keyframes has a reduced override; TS constants equal parsed CSS": "met: INV-6 (all five keyframes, three reduced contexts plus static) and INV-8 (DURATION/EASE equal motion.css, the contract's tokens.css and its MOTION scale)",
+    "Playwright screenshots at 320x568, 390x844, 844x390 with safe-area insets": "logic proved (INV-11..15 with simulated insets and those sizes); screenshots deferred to the browser tour, no pixel snapshots committed",
+    "Lint with stylelint; Tailwind plugin emits the variants": "partly: stylelint is not pinned (pins request below); INV-23 enforces the lint rules (no literal colour, fd- prefixes, no @apply/CDN, no any). Variants emitted and evaluated: INV-25",
+    "Viewport meta includes viewport-fit=cover in the example app": "met: INV-16 (specimens.html, VIEWPORT_CONTENT, withViewportFit, ensureViewportFit in jsdom INV-21)",
+    "src line count within the size budget for effort M": "met: 1139 of 1500 (C19 pass)",
+    "contrast gate over the output (integrator)": "met: INV-22 gates built tokens.css plus every part except tailwind.css with focusRing:true and @import ignored: ok, 0 problems; a colour token or removing focus.css fails it"
+  },
+  "invariants": [
+    {
+      "id": "INV-design-base-css-1",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/base.test.mjs::[INV-design-base-css-1] the focus ring is solid, opaque, at least 2px and 2px out, and nothing an app writes removes it"
+    },
+    {
+      "id": "INV-design-base-css-2",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/base.test.mjs::[INV-design-base-css-2] the --tw-outline-style repair is unlayered and comes after the last @layer block"
+    },
+    {
+      "id": "INV-design-base-css-3",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/base.test.mjs::[INV-design-base-css-3] on a coarse pointer, buttons and fields are at least 44px and fields compute at least 16px text"
+    },
+    {
+      "id": "INV-design-base-css-4",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/base.test.mjs::[INV-design-base-css-4] every :hover rule sits inside (hover: hover) and (pointer: fine)"
+    },
+    {
+      "id": "INV-design-base-css-5",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/base.test.mjs::[INV-design-base-css-5] the reset reads contract roles and hides [hidden] but not hidden=until-found"
+    },
+    {
+      "id": "INV-design-base-css-6",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/motion.test.mjs::[INV-design-base-css-6] every @keyframes has a reduced and a static override, and no infinite animation survives either"
+    },
+    {
+      "id": "INV-design-base-css-7",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/motion.test.mjs::[INV-design-base-css-7] the OS reduced-motion setting caps a stored full preference, in the CSS and in the script"
+    },
+    {
+      "id": "INV-design-base-css-8",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/motion.test.mjs::[INV-design-base-css-8] DURATION and EASE equal the parsed CSS and the contract's MOTION scale"
+    },
+    {
+      "id": "INV-design-base-css-9",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/motion.test.mjs::[INV-design-base-css-9] reduced motion reveals without a transform, and static shows every reveal at once"
+    },
+    {
+      "id": "INV-design-base-css-10",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/motion.test.mjs::[INV-design-base-css-10] the blanket stops third-party infinite animations, keeps end events and honours data-motion-keep"
+    },
+    {
+      "id": "INV-design-base-css-11",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-11] safe-area padding covers all four sides and never undercuts a design minimum"
+    },
+    {
+      "id": "INV-design-base-css-12",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-12] every vh height is followed by its dvh line in the same rule"
+    },
+    {
+      "id": "INV-design-base-css-13",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-13] scroll padding keeps anchors below a sticky header and above a bottom bar"
+    },
+    {
+      "id": "INV-design-base-css-14",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-14] a scroller with fd-ring-room has room for the whole focus ring of its children"
+    },
+    {
+      "id": "INV-design-base-css-15",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-15] short landscape phones hide and unstick bars; portrait and desktop do not"
+    },
+    {
+      "id": "INV-design-base-css-16",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/safe-area.test.mjs::[INV-design-base-css-16] the viewport is cover-fit everywhere, without zoom limits"
+    },
+    {
+      "id": "INV-design-base-css-17",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/js.test.mjs::[INV-design-base-css-17] the stored preference is applied, capped by the OS, and followed when the OS setting changes"
+    },
+    {
+      "id": "INV-design-base-css-18",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/js.test.mjs::[INV-design-base-css-18] countUp ends on the exact value, and writes it at once when motion is reduced or static"
+    },
+    {
+      "id": "INV-design-base-css-19",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/js.test.mjs::[INV-design-base-css-19] a reveal hides nothing without script, without IntersectionObserver or under static"
+    },
+    {
+      "id": "INV-design-base-css-20",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/js.test.mjs::[INV-design-base-css-20] stagger numbers children, the skip link moves focus, the viewport meta is fixed and print goes light"
+    },
+    {
+      "id": "INV-design-base-css-21",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/js.test.mjs::[INV-design-base-css-21] in a real DOM the skip link focuses main without making it a Tab stop"
+    },
+    {
+      "id": "INV-design-base-css-22",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/gate.test.mjs::[INV-design-base-css-22] the contrast gate passes over every gated stylesheet and fails when one adds a colour token"
+    },
+    {
+      "id": "INV-design-base-css-23",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/gate.test.mjs::[INV-design-base-css-23] no stylesheet writes a literal colour, an @apply, a CDN or a non-prefixed class or property"
+    },
+    {
+      "id": "INV-design-base-css-24",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-24] with Tailwind, outline-none focus-visible:outline-2 still draws a solid ring, and the repair is outside every layer"
+    },
+    {
+      "id": "INV-design-base-css-25",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-25] the Tailwind entry emits short:, reduced: and motion-static: with the plain-CSS conditions"
+    },
+    {
+      "id": "INV-design-base-css-26",
+      "class": "defect",
+      "severity": "ux",
+      "test": "test/tailwind.test.mjs::[INV-design-base-css-26] with Tailwind, animate-spin, pulse and ping run once under reduced motion and fields keep 16px"
+    },
+    {
+      "id": "INV-design-base-css-27",
+      "class": "design",
+      "severity": "ux",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-base-css-28",
+      "class": "design",
+      "severity": "correctness",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-base-css-29",
+      "class": "design",
+      "severity": "ux",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "probes": [],
+  "gates_available": {
+    "static": "C01-C06, C11-C13, C17, C19, C23, C24 ran and passed (foundry verify --strict through run-heavy, temp HOME)",
+    "runtime": "C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so verify exits 1 and the status is verified-partial",
+    "C14": "skipped: design-lint absent",
+    "browser": "no Chrome on this machine; browser legs recorded as verified-partial"
+  },
+  "ported_tests": [
+    {
+      "source": "none: evntx, gmblr, nitksaa, vep, getfit, isw, content-machine and stridez ship no tests for these seams",
+      "status": "new",
+      "titles": [
+        "[INV-design-base-css-1] the focus ring is solid, opaque, at least 2px and 2px out, and nothing an app writes removes it",
+        "[INV-design-base-css-2] the --tw-outline-style repair is unlayered and comes after the last @layer block",
+        "[INV-design-base-css-3] on a coarse pointer, buttons and fields are at least 44px and fields compute at least 16px text",
+        "[INV-design-base-css-4] every :hover rule sits inside (hover: hover) and (pointer: fine)",
+        "[INV-design-base-css-5] the reset reads contract roles and hides [hidden] but not hidden=until-found",
+        "[INV-design-base-css-6] every @keyframes has a reduced and a static override, and no infinite animation survives either",
+        "[INV-design-base-css-7] the OS reduced-motion setting caps a stored full preference, in the CSS and in the script",
+        "[INV-design-base-css-8] DURATION and EASE equal the parsed CSS and the contract's MOTION scale",
+        "[INV-design-base-css-9] reduced motion reveals without a transform, and static shows every reveal at once",
+        "[INV-design-base-css-10] the blanket stops third-party infinite animations, keeps end events and honours data-motion-keep",
+        "[INV-design-base-css-11] safe-area padding covers all four sides and never undercuts a design minimum",
+        "[INV-design-base-css-12] every vh height is followed by its dvh line in the same rule",
+        "[INV-design-base-css-13] scroll padding keeps anchors below a sticky header and above a bottom bar",
+        "[INV-design-base-css-14] a scroller with fd-ring-room has room for the whole focus ring of its children",
+        "[INV-design-base-css-15] short landscape phones hide and unstick bars; portrait and desktop do not",
+        "[INV-design-base-css-16] the viewport is cover-fit everywhere, without zoom limits",
+        "[INV-design-base-css-17] the stored preference is applied, capped by the OS, and followed when the OS setting changes",
+        "[INV-design-base-css-18] countUp ends on the exact value, and writes it at once when motion is reduced or static",
+        "[INV-design-base-css-19] a reveal hides nothing without script, without IntersectionObserver or under static",
+        "[INV-design-base-css-20] stagger numbers children, the skip link moves focus, the viewport meta is fixed and print goes light",
+        "[INV-design-base-css-21] in a real DOM the skip link focuses main without making it a Tab stop",
+        "[INV-design-base-css-22] the contrast gate passes over every gated stylesheet and fails when one adds a colour token",
+        "[INV-design-base-css-23] no stylesheet writes a literal colour, an @apply, a CDN or a non-prefixed class or property",
+        "[INV-design-base-css-24] with Tailwind, outline-none focus-visible:outline-2 still draws a solid ring, and the repair is outside every layer",
+        "[INV-design-base-css-25] the Tailwind entry emits short:, reduced: and motion-static: with the plain-CSS conditions",
+        "[INV-design-base-css-26] with Tailwind, animate-spin, pulse and ping run once under reduced motion and fields keep 16px",
+        "the scripts type-check under strict checkJs"
+      ]
+    }
+  ],
+  "deviations": [
+    "React parts (MotionProvider, Reveal, Stagger, useMotionPreference) and skip-link.tsx are not shipped: the unit is kind static; the same behaviour is vanilla JS (initMotion, observeReveal, staggerIndex, initSkipLinks, focusTarget) for ui-motion-kanban and design-theme-runtime to wrap.",
+    "fd- prefixed names (.fd-sr-only, --fd-safe-top, --fd-ease-out-expo ...) instead of the sketch's bare names; durations reuse the contract's --duration-fast|base|slow and --ease-standard instead of --dur-*.",
+    "Constants are a JSDoc-typed JS module compared to the parsed CSS by a test, not generated from the CSS.",
+    "stylelint not pinned: INV-23 is the stand-in lint; pins request filed in this report.",
+    "Coarse-pointer min-height/min-width floors are !important (a min-h-8 utility otherwise shrank a phone target below 44px); textarea keeps a normal floor so its own min-h-* applies.",
+    "Print declares no colour token: printInLight() plus Canvas/CanvasText.",
+    "The phone-audit checklist file for shell-conventions-and-lint is not written; its checks are INV-11..16 and AGENT.md gotchas.",
+    "Browser legs (getAnimations, real coarse-pointer measurement, safe-area screenshots) are proved on a computed cascade and in jsdom; real-browser assertions belong to the catalog-site tour."
+  ],
+  "open_issues": [
+    "Browser legs remain for the catalog-site tour / e2e-generated-apps (getAnimations under reducedMotion reduce, coarse-pointer measurement, screenshots at 320x568, 390x844, 844x390 with insets).",
+    "js/*.js are ESM in a directory with no package.json type, so Node prints MODULE_TYPELESS_PACKAGE_JSON when the tests import them from the repo (harmless; an app's package.json or a bundler decides). Not changed: adding a nested package.json to the copy set was judged riskier than the warning.",
+    "The test cascade (test/helpers) models the CSS this module and Tailwind 4.3.5 emit; sibling combinators, structural pseudo-classes and @container throw rather than guess, so a future utility using them needs the model extended."
+  ],
+  "pins_requests": [
+    {
+      "package": "stylelint",
+      "version": "18.2.0",
+      "kind": "devDependency of modules/design-base-css (test only)",
+      "license": "MIT",
+      "why": "The brief asks to lint the CSS with stylelint; not in pins.json. Not written as PINS-REQUEST.json because an open request fails C23; INV-23 is the stand-in until merged."
+    }
+  ],
+  "notes": [
+    "Reused tailwindcss 4.3.5 and postcss 8.5.35 at /tmp/fdtb-tw (FOUNDRY_TAILWIND_DIR). Installed jsdom 31.3.0 (the pinned version) into /tmp/fdbc-jsdom outside the repo with --ignore-scripts; tests find it through FOUNDRY_JSDOM_DIR. Nothing written to root config, package.json or pins.json; lightningcss not used.",
+    "The contrast gate is driven with buildTokens(readThemeSource(foundry-plain.theme.json), {targets:[css, manifest]}); the contract's own contract/tokens.manifest.json is not a complete gate manifest for its tokens.css.",
+    "No stray user/ or .claude/ directory in the repo; tests ran with cwd and HOME in /tmp/fdbc-run. design-tokens-contract and design-tokens-build were not edited.",
+    "Dependency modules are reached as siblings (../../design-tokens-*), the same layout their own tests use; design-tokens-build's TypeScript is loaded with a registerHooks type-stripping loader on Node 22."
+  ],
+  "round": 1,
+  "own_mutations": "25 mutants plus a clean baseline, each applied alone in a /tmp copy of the four design modules (removed afterwards), all KILLED: ring !important dropped (INV-1); repair wrapped in a layer (INV-22, INV-24, INV-2); coarse min-height not important (INV-26, INV-3); hover outside (hover: hover) (INV-4); pulse shortened, not stopped (OS) (INV-6, INV-7); reduced fade keeps the transform (INV-6); reveal duration drifts from DURATION (INV-8); contract durations override layered (INV-9); blanket keeps infinite (INV-10, INV-26); static reveal stays hidden (INV-9); right inset missing (INV-11); vh without dvh (INV-12); scroll padding ignores the header (INV-13); ring room without offset (INV-14); short query on portrait too (INV-15); viewport-fit not forced (INV-16); OS does not cap full (INV-17, INV-7); countUp unbound rAF (INV-18); reveal observes under static (INV-19); skip link tabindex kept (INV-20, INV-21); print does not restore dark (INV-20); colour literal in a part (INV-23); colour token in a part (INV-22, INV-23); reduced variant misses static (INV-25); typed any in a script (INV-23)",
+  "findings_fixed": [
+    "Coarse-pointer min-height lost to a min-h-* utility (utilities layer beats base): floors made !important for buttons, selects, summaries, role=button and text inputs; textarea kept normal (INV-3).",
+    "The data-motion=reduced|static zeroing of the contract's --duration-* sat in @layer base and lost to the unlayered contract tokens.css: moved to an unlayered rule (INV-9).",
+    "focusTarget gave a natively focusable target tabindex=-1: it now focuses first and adds a temporary tabindex only when needed (INV-21).",
+    "countUp called requestAnimationFrame unbound (Illegal invocation in a browser): bound to its window (INV-18).",
+    "JSDoc any removed (WindowLike typedef, globalWindow()); strict checkJs clean."
+  ]
+}

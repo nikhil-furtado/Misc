@@ -1,0 +1,67 @@
+/*
+ * Accessibility utilities. Class names carry the fd- prefix so they never collide with Tailwind's own `sr-only`.
+ */
+@layer components {
+  /* Hidden on screen, read by screen readers. clip-path, not the deprecated clip. */
+  .fd-sr-only,
+  .fd-sr-only-focusable:not(:focus, :focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  /*
+   * Skip link: the first focusable element of the page, pointing at #main. Visually hidden until focused (never
+   * pushed off-screen with left: -9999px, which breaks right-to-left pages and scroll), then shown above everything,
+   * clear of the notch. js/skip-link.js moves focus to the target so the next Tab continues from there.
+   */
+  .fd-skip-link {
+    position: fixed;
+    top: calc(var(--fd-safe-top, 0px) + 0.5rem);
+    left: calc(var(--fd-safe-left, 0px) + 0.5rem);
+    z-index: calc(var(--z-toast) + 1);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    background-color: var(--surface-1);
+    color: var(--ink-1);
+    border: 2px solid var(--ring);
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .fd-skip-link:not(:focus, :focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  /* Tabular figures wherever numbers are compared down a column (amounts, times, counts). */
+  .fd-tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A 44px target for anything that is not a button: an icon link, a chip, a close glyph. */
+  .fd-touch-target {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: max(44px, var(--fd-target-min, 44px));
+    min-width: max(44px, var(--fd-target-min, 44px));
+  }
+}

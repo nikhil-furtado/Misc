@@ -1,8 +1,8 @@
 {
   "unit": "test-vitest-pglite",
-  "round": 1,
-  "verdict": "fail",
-  "status_confirmed": "draft",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
   "status_claimed": "verified-partial",
   "acceptance_checked": 4,
   "acceptance_total": 4,
@@ -11,22 +11,22 @@
     {
       "item": "Same test file runs against PGlite and against pg-sandbox Postgres and passes on both",
       "holds": true,
-      "evidence": "Scratch copy /tmp/fv-test-vitest-pglite-1/run (repo files + @electric-sql/pglite 0.6.3 in a temp prefix). PGlite: vitest run modules/test-vitest-pglite under TZ=UTC and TZ=Asia/Kolkata with FOUNDRY_TEST_SHUFFLE 7 and 99: 11 files passed, 53 passed / 3 skipped (the pg file) each time. Postgres 16: run-heavy --postgres node tools/pg-sandbox/with-pg.mjs --id fv-tvp -- sh -c 'DB_MODE=postgres FOUNDRY_TEST_SHUFFLE=5 npx vitest run .../test/db.test.ts .../test/pg' under TZ=Asia/Kolkata: 2 files, 19 passed, exit 0, sandbox removed."
+      "evidence": "Scratch copy /tmp/fv-test-vitest-pglite-2/run (module + core-config-env, core-observability, core-errors, tools/pg-sandbox, tools/toolchain, root configs; @electric-sql/pglite 0.6.3 in a temp prefix). PGlite: run-heavy npx vitest run modules/test-vitest-pglite under TZ=UTC and TZ=Asia/Kolkata with FOUNDRY_TEST_SHUFFLE 2 and 13: 11 files passed, 62 passed / 5 skipped (the pg file) each time. Postgres 16: run-heavy --postgres node tools/pg-sandbox/with-pg.mjs --id fv-tvp2 -- sh -c 'DB_MODE=postgres FOUNDRY_TEST_SHUFFLE=5 npx vitest run .../test/db.test.ts .../test/pg' under IST and UTC: 2 files, 24 passed, exit 0. Independently, a scratch app wired by the AGENT.md text ran a real drizzle-kit 0.31.11 migration (2 public-qualified enums, uuid default, check, unique index, composite PK, 3 FKs) through createTestDb({ migrations: 'src/db/drizzle' }), reset the FK chain with identities restarting, and drove drizzle(t.client) with drizzle-orm 0.45.4 on both engines: 2 passed on PGlite and 2 passed under with-pg DB_MODE=postgres."
     },
     {
       "item": "A test that opens a non-localhost socket fails with a network-guard error",
       "holds": true,
-      "evidence": "The child-Vitest test in test/netguard.test.ts passes; independently, my own victim test (net.connect to 192.0.2.30, error swallowed) under a config spreading ...vitestBase() fails with 'network guard: 1 refused attempt(s): 192.0.2.30 (socket)'. It does NOT fail when wired the way AGENT.md Wire shows (see findings)."
+      "evidence": "Scratch app with vitest.config.ts copied verbatim from the AGENT.md Wire block ({ ...vitestBase({ include }) }): swallowed fetch to 192.0.2.50, a swallowed dns.promises.Resolver instance query and a swallowed WebSocket to 192.0.2.51 each failed with 'network guard: 1 refused attempt(s): ... ; a swallowed refusal is not a pass'. Under the same setup file tls.connect, https.get, http2.connect, net.createConnection, Socket#connect(port, host), a v4-mapped TEST-NET address, named imports from node:dns/promises, fetch(URL object) and fetch to a hex v4-mapped IPv6 literal were all refused and recorded; no packet left (all refusals are synchronous, before the original connect). The module's own child-Vitest test of the AGENT.md text also passes."
     },
     {
       "item": "Tier A bootstrap gates: foundry verify --strict (static checks), strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners, eslint",
       "holds": true,
-      "evidence": "run-heavy node bin/foundry.mjs verify test-vitest-pglite --strict (HOME temp): C01-C06, C11-C13, C17, C19, C23, C24 pass, C14 n/a, C07-C10, C15, C16, C18, C20-C22, C25 not-installed -> exit 1 / verified-partial for that reason only. Strict tsc over src, test, examples (tsconfig extending tsconfig.base.json, node types; needs core-observability and core-errors in the closure): exit 0. eslint modules/test-vitest-pglite: exit 0. guard.mjs --copy-set --layer tooling --kind lib: 44 files, 0 errors, 0 warnings."
+      "evidence": "HOME=<tmp> run-heavy node bin/foundry.mjs verify test-vitest-pglite --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass, C14 not applicable, C07-C10, C15, C16, C18, C20-C22, C25 not-installed -> exit 1 and receipt status verified-partial for that reason only. Strict tsc (tsconfig extending tsconfig.base.json, node types, src+test+examples) in the scratch copy: exit 0. eslint modules/test-vitest-pglite (root config): exit 0. guard.mjs --copy-set --layer tooling --kind lib: 47 files, 0 errors, 0 warnings."
     },
     {
       "item": "Deliverables present (module.json, AGENT.md <= 90 lines with fixed headings, PROVENANCE.md with Ported tests table, CHANGELOG.md, src/index.ts pure, src/server.ts, tests citing INV ids, test/pg leg; no migrations/ and no src/next.ts by a stated deviation)",
       "holds": true,
-      "evidence": "All files present; AGENT.md 65 lines; C02/C03/C04/C17/C24 pass; the module owns no tables so no migrations/ is reasonable. Content problems are listed as findings."
+      "evidence": "All present; AGENT.md 68 lines with Use when / Not for / Install / Wire / Gotchas / Verify; C02, C03, C04, C17, C24 pass; deviations for migrations/ and src/next.ts stated in PROVENANCE.md."
     }
   ],
   "invariants_attacked": [
@@ -37,110 +37,56 @@
     "INV-test-vitest-pglite-5",
     "INV-test-vitest-pglite-6",
     "INV-test-vitest-pglite-7",
-    "INV-test-vitest-pglite-8",
     "INV-test-vitest-pglite-9",
-    "INV-test-vitest-pglite-10",
-    "INV-test-vitest-pglite-11"
+    "INV-test-vitest-pglite-11",
+    "INV-test-vitest-pglite-14",
+    "INV-test-vitest-pglite-15"
   ],
   "invariants_survived_attack": [
-    "INV-test-vitest-pglite-1",
-    "INV-test-vitest-pglite-11"
+    "All five declared probes are killed by their cited tests (INV-1 dbguard name check, INV-2 netguard socket check, INV-6 seedAll production check, INV-14 DATABASE_URL fallback, INV-15 remoteCheck).",
+    "Own mutants killed (20 of 25 PGlite-side): '#' refusal, repeated-key refusal, no-host refusal, *.localhost as loopback, guardLookup bypass, Resolver prototypes unpatched, setup afterAll assertion removed, failing-file temp cleanup, clock end without Math.max, clock loop limit, fakehttp bind 0.0.0.0, CookieJar default path '/', vitestBase .foundry/src/foundry excludes, fs.promises.mkdtemp untracked, insideTmp check removed, production check in createTestDb, unknown DB_MODE fallback; on Postgres, dropping the explicit database option.",
+    "Equivalent or stricter survivors (not counted): empty ?host= read via has/get (same value), '..' handling in folderName removed (only makes the guard stricter), reset's landed check on PGlite (PGlite cannot change database), explicit host/port options removed (parsePgUrl already refuses every URL where the driver would fall back to PGHOST/PGPORT).",
+    "Postgres 16 attacks held: a URL whose own database is a victim database (fv_victim) never received the setupSql table nor a reset; a ?database=fv_victim query parameter was caught by the landed check and nothing was written; PGDATABASE/PGOPTIONS/options= search_path changed nothing; 8 concurrent createTestDb got 8 distinct databases, all dropped, double close idempotent; close with a reserved connection in an open transaction still dropped the database (5 s, the end timeout); a pre-existing foundry_test_1_aaaaaaaaaaaa database not made by the process survived every close; a ?host= list with a TEST-NET second host refused before connecting.",
+    "AGENT.md Wire text run as-is in a scratch app: guard and cleanup registered (failing file kept its tempDir folder, passing file's mkdtemp folder removed); vitestBase() default include does not pick up .foundry/base/*/test or src/foundry/*/test files."
   ],
   "commands_run": [
-    "python3 tools/unit_brief.py test-vitest-pglite --stdout; read src/*.ts, AGENT.md, PROVENANCE.md, CHANGELOG.md, module.json, test titles; core-config-env appenv.ts; postgres 4.3.0 src/index.js parseOptions/parseUrl/hosts; stridez tests/helpers/db.ts assertTestDatabase",
-    "HOME=<tmp> tools/toolchain/run-heavy node bin/foundry.mjs verify test-vitest-pglite --strict (exit 1: not-installed runtime checks only)",
-    "npm install --no-save --prefix /tmp/fv-test-vitest-pglite-1/deps @electric-sql/pglite@0.6.3 (pinned); scratch copy with modules/{test-vitest-pglite,core-config-env,core-observability,core-errors}, tools/{pg-sandbox,toolchain}, root configs, node_modules symlinked",
-    "run-heavy npx tsc -p tsconfig.json --noEmit (scratch, strict, src+test+examples): exit 0",
-    "TZ={UTC,Asia/Kolkata} FOUNDRY_TEST_SHUFFLE={7,99} run-heavy npx vitest run modules/test-vitest-pglite: 53 passed, 3 skipped each",
-    "TZ=Asia/Kolkata run-heavy --postgres node tools/pg-sandbox/with-pg.mjs --id fv-tvp -- sh -c 'DB_MODE=postgres FOUNDRY_TEST_SHUFFLE=5 npx vitest run .../db.test.ts .../test/pg': 19 passed",
-    "run-heavy npx eslint modules/test-vitest-pglite (scratch): exit 0; node tools/scanners/guard.mjs modules/test-vitest-pglite --copy-set --layer tooling --kind lib: 0 errors",
-    "mutation runner (30 mutants incl. the 3 declared probes) each against its cited test file: 27 killed; survivors: env.ts DATABASE_URL fallback (INV-1), fakehttp listen 0.0.0.0 (INV-11), CookieJar immediate delete (equivalent mutant)",
-    "attack/url.test.ts: parsePgUrl/assertTestDatabase/createTestDb vs the postgres driver with the network guard as a tripwire (empty ?host=, repeated host, '#' in authority, PGHOST with no host, non-test database name)",
-    "wireapp: AGENT.md Wire config literally (defineConfig({ test: vitestBase(...) })) vs spread form, with a swallowed socket to 192.0.2.30; vitest list with vitestBase defaults over .foundry/base and src/foundry test files; failing test with tempDir under the setup file",
-    "attack/g-dns.test.ts, g-sock.test.ts under the setup file: dns.Resolver instances, reverse, lookupService, resolveSoa, *.localhost, worker_threads socket, custom lookup on 'localhost' (net and http), refusals after the last test and in afterAll",
-    "attack/misc.test.ts: re-entrant ManualClock tick/set, zero-delay rescheduling, fs/promises mkdtemp tracking, weighted zero-weight fallback; tsx attack/tmp-sym.mts (symlinks inside and in place of tracked temp folders); tsx attack/guard-edges.mts (dataDir '..', ancestor segments, repeated dbname, APP_ENV cases)",
-    "attack/drizzle.test.ts and attack/reset.test.ts on PGlite and under with-pg (DB_MODE=postgres): drizzle-kit style migration, public-qualified leak after close, hostile table names and search_path change during reset",
-    "git status --short / git log --stat for paths outside dest; checked no stray user/ or .claude/ in the repo and no leftover sandbox or process of mine"
+    "python3 tools/unit_brief.py test-vitest-pglite --stdout; read the round-1 verdict, src/{dbguard,testdb,env,setup,vitest,netguard,clock,tmp,route,rand}.ts, AGENT.md, CHANGELOG.md, PROVENANCE.md, module.json lessons, test/{db,dbguard,netguard,db-contract}.ts, test/pg/postgres.test.ts; node_modules/postgres 4.3.0 src/index.js parseOptions/parseUrl/hosts/split, src/startup.js startup packet; PGlite 0.6.3 dataDir prefix parsing",
+    "HOME=/tmp/fv-test-vitest-pglite-2/home tools/toolchain/run-heavy node bin/foundry.mjs verify test-vitest-pglite --strict (exit 1: not-installed runtime checks only)",
+    "node tools/scanners/guard.mjs modules/test-vitest-pglite --copy-set --layer tooling --kind lib (0 errors, 0 warnings)",
+    "npm install --no-save --prefix /tmp/fv-test-vitest-pglite-2/deps @electric-sql/pglite@0.6.3 drizzle-kit@0.31.11 drizzle-orm@0.45.4 (pinned, temp HOME)",
+    "run-heavy npx tsc -p tsconfig.json --noEmit (scratch, strict): exit 0; run-heavy npx eslint modules/test-vitest-pglite: exit 0",
+    "TZ={UTC,Asia/Kolkata} FOUNDRY_TEST_SHUFFLE={2,13} run-heavy npx vitest run modules/test-vitest-pglite: 62 passed, 5 skipped each",
+    "TZ={Asia/Kolkata,UTC} run-heavy --postgres node tools/pg-sandbox/with-pg.mjs --id fv-tvp2 -- sh -c 'DB_MODE=postgres FOUNDRY_TEST_SHUFFLE=5 npx vitest run .../db.test.ts .../test/pg': 24 passed each",
+    "scripts/mutate.py: 25 PGlite-side mutants (5 declared probes + 20 own), each against its cited tests with its own timeout; 5 Postgres mutants under with-pg (landed check at creation, explicit database, explicit host/port, WITH (FORCE), drop gate)",
+    "attack/pgattack.test.ts under with-pg (DB_MODE=postgres): victim URL database, ?database= redirect (with and without the landed check), PGDATABASE/PGOPTIONS/options=, 8 concurrent databases, close with an open transaction, foreign foundry_test_ database, multi-host ?host= list with the guard on",
+    "drizzle-kit generate (0.31.11) of a richer schema in /tmp/fv-test-vitest-pglite-2/drz; scratch app /tmp/fv-test-vitest-pglite-2/app with src/foundry/<modules>, vitest.config.ts extracted verbatim from AGENT.md Wire; vitest run on PGlite and under with-pg DB_MODE=postgres; network-guard probe files (tls, https, http2, createConnection, Socket#connect, v4-mapped, dns/promises named imports, fetch URL/hex IPv6, listen on 0.0.0.0/::/127.0.0.1, UDP on loopback); vitest list with ...vitestBase() defaults over a .foundry/base test file",
+    "git status --short; git show --stat HEAD for paths outside dest; checked no stray user/ or .claude/ in the repo, no leftover sandbox under /tmp/foundry-pg and no postgres or vitest process of mine"
   ],
   "findings": [
     {
-      "severity": "major",
-      "where": "modules/test-vitest-pglite/src/dbguard.ts:32-56 (parsePgUrl), src/testdb.ts:121-124 (createTestDb postgres branch)",
-      "what": "INV-1's remote-server refusal fails open on URL spellings the pinned postgres 4.3.0 driver accepts, because parsePgUrl reads them differently from the driver: (a) an empty `?host=` gives the guard no hosts (treated as local) while the driver uses the authority host; (b) repeated `host` params: the guard takes the first, the driver the last (`?host=/tmp/sock&host=192.0.2.22`); (c) '#' in the authority: the guard ends the authority at '#', the driver only at '/' or '?' (`postgres://localhost#@192.0.2.23:5432/app_test`); (d) a URL with no host: the guard treats the empty list as local, the driver falls back to process.env.PGHOST. In all four, createTestDb({mode:'postgres', url}) passed remoteCheck without FOUNDRY_PG_ALLOW_REMOTE and the driver opened a TCP socket to the TEST-NET address (only my installed network guard stopped it). assertTestDatabase has the same gaps plus repeated `dbname` (guard first `app_test`, driver last), and a PGlite dataDir check that accepts '..' (`/srv/app/test/../pgdata` is accepted and opens /srv/app/pgdata) or any ancestor folder named test/tests.",
-      "fix": "Parse exactly as the driver does (authority ends at '/' or '?', last value wins for repeated keys, empty host= is absent) and refuse ambiguous URLs outright (repeated host/dbname/user/port keys, '#', no host at all); pass explicit host/port/database options to postgres() from the guard's own parse so PGHOST/PGDATABASE are never consulted; path.resolve the dataDir and require the test word in the data folder's own name (last segment). Add a test per spelling."
-    },
-    {
-      "severity": "major",
-      "where": "modules/test-vitest-pglite/src/testdb.ts:120-125; PROVENANCE.md Deviations; CHANGELOG.md [security] line 1; module.json INV-test-vitest-pglite-1 rule",
-      "what": "The postgres mode never checks that the server's database is named like a test one, although the INV-1 rule, the CHANGELOG [security] entry and the PROVENANCE deviation ('the server's database must still be named like a test one (assertTestDatabase)') say it does; only remoteCheck runs. createTestDb with url postgres://u@127.0.0.1:1/myapp_dev got as far as connecting (ECONNREFUSED) instead of refusing; pg-sandbox's own URL names the database 'postgres'. Schema isolation does not confine what migrations or setupSql write: on pg-sandbox Postgres 16, `CREATE TABLE public.fv_leak` from setupSql was still in the server database after close() (count 1). So a FOUNDRY_PG_URL pointing at a developer database lets the test world write into its public schema, which the stridez source this lesson came from refused (it checked the database name of the real-DB path).",
-      "fix": "In postgres mode require looksLikeTestName(database) unless the URL's socket directory is a pg-sandbox sandbox (assertSandboxDir from tools/pg-sandbox/lib.mjs), or have the harness CREATE DATABASE foundry_test_<pid>_<hex> per createTestDb and drop it on close; add a test that a non-test database name refuses. If the check is intentionally dropped, correct INV-1, CHANGELOG and PROVENANCE and say in AGENT.md that migrations can write outside the schema."
-    },
-    {
-      "severity": "major",
-      "where": "modules/test-vitest-pglite/test/db.test.ts:20-28 and test/fakehttp-tz.test.ts:62-73 (INV-1 clause 'DATABASE_URL is never read')",
-      "what": "Vacuous security clause: mutating src/env.ts to `pgUrl: blank(source['FOUNDRY_PG_URL']) ?? blank(source['DATABASE_URL'])` survives both test files (14 passed). The only DATABASE_URL test runs in pglite mode, where pgUrl is never used, and readTestEnv's test never passes DATABASE_URL.",
-      "fix": "Add: createTestDb({ env: { APP_ENV: 'test', DB_MODE: 'postgres', DATABASE_URL: <built at test time> } }) rejects with /needs FOUNDRY_PG_URL/, and readTestEnv({ DATABASE_URL: ... }).pgUrl is undefined; declare it as a second probe."
-    },
-    {
-      "severity": "major",
-      "where": "modules/test-vitest-pglite/AGENT.md:26-30 (Wire) with src/vitest.ts:18-36",
-      "what": "The documented wiring silently turns the network guard and temp cleanup off. vitestBase() returns { test: {...} }, and Wire passes it as `defineConfig({ test: vitestBase({ include }) })`, which nests test.test: Vitest ignores it, so the setup file is never registered and the include is lost. Reproduced: with that exact config a test that connects to 192.0.2.30 and swallows the error passes and the SYN goes out ('timeout (no guard)'); with `defineConfig({ ...vitestBase() })` the same test fails with the network-guard error. A future agent following AGENT.md gets no guard. (The import path is also relative to src/, not to an app-root vitest.config.ts.)",
-      "fix": "Change Wire to `export default defineConfig({ ...vitestBase({ include: [...] }) })` (or make vitestBase return the inner test object and keep the snippet), give the path from the app root (./src/foundry/test-vitest-pglite/src/server), and add a test that runs the AGENT.md config text in a child Vitest, as netguard.test.ts already does for the setup file."
-    },
-    {
-      "severity": "major",
-      "where": "modules/test-vitest-pglite/src/testdb.ts:70-90 (search_path set to the test schema only)",
-      "what": "The schema-per-database design cannot apply drizzle-kit generated migrations, which is how apps' own schemas are migrated (FRAMEWORK-SPEC src/db/drizzle, drizzle-kit pinned 0.31.11): drizzle-kit qualifies types and foreign keys with \"public\" (`CREATE TYPE \"public\".\"role\" ...`, `REFERENCES \"public\".\"org\"(\"id\")`). A migration in that format failed with 'type \"role\" does not exist' on PGlite and on Postgres 16, for every createTestDb. AGENT.md does not mention the limitation, and the brief asks for the same API to run an app's tests on both engines.",
-      "fix": "On PGlite each createTestDb is already a fresh database, so use its public schema; on Postgres create a fresh database per createTestDb (which also gives the database a test name for finding 2). If the schema design stays, refuse public-qualified migrations with a clear message and document it as a gotcha."
+      "severity": "minor",
+      "where": "modules/test-vitest-pglite/src/dbguard.ts:33-74 (parsePgUrl) and src/testdb.ts:189 (landed check after creation); INV-test-vitest-pglite-15 rule",
+      "what": "A ?database=<name> query parameter is not refused. postgres-js 4.3.0 passes every unknown query key into options.connection, and startup.js sends { user, database, ...options.connection }, so ?database= overrides the explicit database option on both the admin and the test connection. The INV-15 rule says such spellings refuse before connecting; instead the connection lands in the named database and only the post-connection check (home !== driver.database) stops it. That check is the sole guard and is untested: removing it survives db.test.ts + test/pg on Postgres 16 (24 passed), and with it removed setupSql created public.pwned in the database named by ?database= (reproduced against a sandbox database fv_victim). With the code as shipped nothing is written (I confirmed the refusal and that the victim stayed clean), so this is a test gap and an inaccurate rule, not a fail-open.",
+      "fix": "Refuse a 'database' query key in parsePgUrl (it is never needed: dbname or the path names the database), add it to the INV-15 refusal list in test/db.test.ts, and add a with-pg test that a URL whose ?database= names another database refuses without writing there (kills the landed-check mutant)."
     },
     {
       "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/netguard.ts:72-124, src/setup.ts:12-18, AGENT.md Gotchas",
-      "what": "Network guard gaps (INV-2): dns.Resolver / dns.promises.Resolver instances, dns.reverse, lookupService and resolveSoa (and resolvePtr/Naptr/Caa) are not patched, so the real query left the machine (ENOTFOUND) and nothing was recorded; a worker_threads socket to 192.0.2.41 went out unrecorded (AGENT.md names only child processes and native libraries); a custom `lookup` option on host 'localhost' that resolves to 192.0.2.40 connects remotely through net and http; '*.localhost' names are allowed by name but resolved by real DNS; refusals in afterAll or after a file's last test are recorded but never asserted (the file passes). FOUNDRY_PG_ALLOW_REMOTE has no effect under the setup file because the guard still refuses the server unless allowHosts names it, which AGENT.md does not say.",
-      "fix": "Patch dns.Resolver.prototype, dns.promises.Resolver.prototype and the remaining resolve*/reverse/lookupService; check the resolved address on the socket's 'lookup' event and destroy+record when it is not loopback; answer '*.localhost' with loopback without DNS (or refuse it); call assertNoBlockedAttempts in the setup's afterAll; name workers in the Gotchas and the allowHosts need for a remote server."
+      "where": "modules/test-vitest-pglite/src/netguard.ts:119-135 (dns patch) and 116 (dgram send address)",
+      "what": "Fail-closed false positives on purely local work: net.Server#listen(0, '0.0.0.0') and listen(0, '::') fail with 'network guard: a test tried to reach 0.0.0.0 (dns)' because Node resolves the bind address through the patched dns.lookup; an unbound dgram socket's first send or connect implicitly binds 0.0.0.0 and raises the same refusal as an unhandled error (the test then timed out); udpSocket.send('pong', port) with the default loopback address records the payload text 'pong' as the host. A test that starts the app's server on 0.0.0.0 or sends UDP to 127.0.0.1 fails with a misleading message. (Also observed: http2.connect to a refused host emits 'connect' because the guarded Socket#connect returns without marking the socket connecting; the attempt is still recorded and fails the test, so no leak.)",
+      "fix": "In the lookup patch, let IP literals that are loopback or unspecified (0.0.0.0, ::) through (a lookup of an IP literal never queries DNS, and connecting to them is still judged at the socket layer); in the dgram send patch read the address only from its position after the port, not the last string argument."
     },
     {
       "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/clock.ts:52-72",
-      "what": "INV-3 says time never runs backwards, but a timer that calls tick() or set() re-entrantly moves the clock forward and the outer tick then sets it back to its own end (tick inside a timer: 1010 -> 100; set(5000) inside a timer: 5000 -> 100). tick has no loop limit: a timer that reschedules itself at 0 ms fired 2,000,000 times in one tick(1), and an unbounded one spins forever, which a Vitest timeout cannot interrupt.",
-      "fix": "End tick with `this.#t = Math.max(this.#t, end)` (or refuse re-entrant tick) and throw after a loop limit (e.g. 10,000 firings in one call, as fake-timer libraries do); add tests for both."
+      "where": "modules/test-vitest-pglite/src/testdb.ts:102-107 (close: DROP ... WITH (FORCE) and the created.delete gate)",
+      "what": "Defence-in-depth around the drop is untested: removing WITH (FORCE) and replacing the created.delete gate with an unconditional drop both survive db.test.ts + test/pg on Postgres 16. Behaviour is correct (my attack test: close with a reserved connection inside an open transaction still dropped the database; a pre-existing foundry_test_ database not made by the process survived), but no test would notice a regression.",
+      "fix": "Add a with-pg test that closes while a reserved connection is open and asserts the database is gone, and one that closes twice / closes a db whose CREATE failed and asserts no other foundry_test_ database is dropped."
     },
     {
       "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/setup.ts:16-18 vs AGENT.md Gotchas last line and INV-4",
-      "what": "AGENT.md says temp folders are kept after a failing run for inspection, but the setup file's afterAll calls cleanupTmp() unconditionally: a test that made tempDir('fvkeep-') and then failed left no folder behind. The source lesson (keep after failure so it can be looked at) is lost under vitestBase.",
-      "fix": "Skip cleanupTmp in the setup's afterAll when a test in the file failed (record failure with onTestFailed or the task result), or correct the gotcha."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/vitest.ts:42-43",
-      "what": "vitestBase's default include **/*.test.ts with excludes node_modules, .next and fixtures only picks up `.foundry/base/<id>/test/*.test.ts` and `src/foundry/<id>/test/*.test.ts` (vitest list showed both), while FRAMEWORK-SPEC ERG-3 and the app layout say .foundry/base and module tests are excluded from app test runs.",
-      "fix": "Add '**/.foundry/**' and 'src/foundry/**/test/**' to the default exclude."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/test-vitest-pglite/test/fakehttp-tz.test.ts:5-28 (INV-11)",
-      "what": "The 'binds 127.0.0.1 only' clause is untested: mutating server.listen(0, '127.0.0.1') to '0.0.0.0' survives (4 passed), because the test only checks fake.url, which is built from a literal.",
-      "fix": "Assert the bound address (e.g. a connect to a non-loopback interface address of the host is refused, or expose address() in a test hook)."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/route.ts:66-89",
-      "what": "CookieJar defaults a cookie without Path to '/' instead of the request's default-path (RFC 6265 5.1.4) and keys cookies by name only, so a Set-Cookie from POST /api/auth/login without Path is sent to /dashboard here although a browser would not send it, which can hide a missing Path=/ in an app (read from code).",
-      "fix": "Use the default-path of the request URL and key cookies by (name, path)."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/rand.ts:112-123,208-210",
-      "what": "Stream labels are injectively encoded but then hashed to 32 bits and fed to Mulberry32 (2^32 states), so distinct named streams can coincide (about 1 percent chance at 10,000 streams), which quietly correlates two seeders' data.",
-      "fix": "Derive a 128-bit seed (e.g. cyrb128) and use a generator with that state (sfc32), or document the limit."
-    },
-    {
-      "severity": "minor",
-      "where": "modules/test-vitest-pglite/src/server.ts:3 vs modules/db-client (built concurrently)",
-      "what": "db-client also exports a createTestDb (options schema, migrationsDirs, extensions, own), so the framework would ship two test-database helpers with different contracts and guards.",
-      "fix": "Integrator: choose one owner (this unit's brief names it) and have the other import it."
+      "where": "modules/test-vitest-pglite/AGENT.md:47 (Node exports line)",
+      "what": "The type exports of src/server.ts are not named in AGENT.md: CreateTestDbOptions, DbMode, BlockedAttempt, GuardLayer, FakeHttp, FakeRoute, RecordedRequest, VitestBaseOptions, TestEnv (C03 passes; the pure entry names its types).",
+      "fix": "Add a 'types ...' clause to the Node exports line, as the pure exports lines do."
     }
   ],
-  "notes": "Verdict fail: both acceptance items hold and every gate I ran is green (verify --strict fails only on not-installed runtime checks), but five majors remain, so verified-partial is not confirmed (status_confirmed draft). Two are fail-open gaps in the security invariant INV-1 (URL spellings the driver reads differently, and no database-name check in postgres mode with migrations able to write outside the schema), one is a vacuous INV-1 clause (DATABASE_URL), one is the AGENT.md Wire snippet that silently leaves the network guard and temp cleanup off, and one is that drizzle-kit migrations cannot be applied under the schema-per-database design. What held under attack: the three declared probes and 24 of my own mutants were killed; reset stayed inside its schema on both engines with hostile table names (quote and SQL-comment names, a table literally named public.x) and refused after a search_path change; temp cleanup never followed symlinks inside or in place of tracked folders and never removed anything outside the temp directory; fs/promises mkdtemp is tracked; named streams and seeders were deterministic across seeds 7/99/5 and both zones; weighted never returned a zero-weight item in 200,000 draws; the network guard refused sockets, fetch, UDP and dns.lookup for TEST-NET and IPv6/v4-mapped forms and failed swallowed refusals inside tests. No files outside dest were written by the builder other than its report; no stray user/ or .claude/ dirs appeared; my sandboxes were removed by with-pg. npx fetched tsx 4.23.16 (the pinned version) into the temporary HOME, deleted with /tmp/fv-test-vitest-pglite-1."
+  "notes": "Verdict pass: all four acceptance items hold, every gate I ran is green (verify --strict exits 1 only on not-installed runtime checks, so verified-partial is the justified status), and no blocker or major remains. All five round-1 majors are closed at the root: (1) parsePgUrl matches postgres 4.3.0's parseUrl/hosts/ports (authority ends at the first / or ?, query host/port/dbname win, empty host= falls back) and refuses '#', repeated host/port/dbname/user/password, no host and bad ports; host, port and database go to postgres() explicitly; a PGlite dataDir's last segment after . and .. must say test; (2)+(5) each createTestDb is its own database (PGlite instance or CREATE DATABASE foundry_test_<pid>_<hex>), real drizzle-kit 0.31.11 output applies on both engines, the URL's own database never received a write in my attacks, reset acts only on public tables of its own database, and the drop is gated to names this process created; (3) DATABASE_URL is read nowhere (env.ts reads only DB_MODE, FOUNDRY_*), the declared probe is killed; (4) the AGENT.md Wire text run verbatim registers the guard and cleanup. Round-1 minors checked as fixed: Resolver instances, reverse, lookupService and resolve* refused; custom lookup on localhost refused; *.localhost not loopback; ManualClock never runs backwards and throws on a 0 ms loop; failing file keeps temp folders; vitestBase excludes .foundry and src/foundry tests; fakehttp url from the bound 127.0.0.1 address (mutant killed); CookieJar keyed by name and path with RFC 6265 default path; 128-bit streams (cyrb128 + sfc32 with warm-up). The createTestDb overlap with db-client was not counted (integrator decision). Hygiene: no files outside dest changed by the builder besides its report; no stray user/ or .claude/ dirs in the repo. About 109 /tmp/tvp-clean-* and /tmp/tvp-keep-* folders dated 03:07-03:10 (before this verification) were left in /tmp, apparently by the builder's own mutation runs; I left them in place. My scratch dirs (/tmp/fv-test-vitest-pglite-2) are removed; every pg sandbox was torn down by with-pg."
 }

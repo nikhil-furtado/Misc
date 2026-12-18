@@ -1,0 +1,76 @@
+/*
+ * Print: ink on paper, nothing hidden by motion, no chrome. A dark theme prints light when js printInLight() is wired
+ * (it switches the page to the light scope for the print and back), because this file declares no colour token.
+ */
+@layer base {
+  @media print {
+    html {
+      color-scheme: light;
+    }
+
+    html,
+    body {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      background-color: Canvas !important;
+      color: CanvasText !important;
+    }
+
+    *,
+    ::before,
+    ::after {
+      box-shadow: none !important;
+      text-shadow: none !important;
+      animation: none !important;
+      transition: none !important;
+    }
+
+    /* Navigation, toasts and controls: mark them data-print="hide" (or .fd-no-print). */
+    [data-print="hide"],
+    .fd-no-print,
+    .fd-skip-link {
+      display: none !important;
+    }
+
+    /* Content that waits for a scroll reveal or fills a screen must print whole. */
+    .fd-reveal[data-reveal="pending"] {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .fd-min-h-screen-safe,
+    .fd-h-screen-safe {
+      height: auto !important;
+      min-height: 0 !important;
+    }
+
+    tr,
+    li,
+    figure,
+    img,
+    pre,
+    blockquote {
+      break-inside: avoid;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      break-after: avoid;
+    }
+
+    p {
+      orphans: 3;
+      widows: 3;
+    }
+
+    /* Opt-in: print the address after a link a reader may need on paper. */
+    .fd-print-url[href]::after {
+      content: " (" attr(href) ")";
+      font-size: 0.875em;
+      overflow-wrap: anywhere;
+    }
+  }
+}
