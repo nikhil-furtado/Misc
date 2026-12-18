@@ -70,7 +70,7 @@ describe("[INV-design-tokens-build-19] every override a browser applies is measu
     );
   });
   it("the same overrides with a safe value pass where they are placed and measured", () => {
-    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark):not([data-mode=dark]) { --ink-3: #3a3a36; } }", "@scope (:root) { --ink-3: #c8c8c8; }"]) {
+    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark):not([data-mode=dark]) { --ink-3: #3a3a36; } }", ":root { &:not(.dark):not([data-mode=dark]) { --ink-3: #4a4a46; } }"]) {
       expect(gate(css).problems, css).toEqual([]);
     }
   });
@@ -183,9 +183,9 @@ describe("[INV-design-tokens-build-20] the reader and resolver are linear and bo
     ladder([25_000, 50_000, 100_000, 200_000, 400_000], (n) => gateCss([{ name: "a.css", text: `:root${" ".repeat(n)}{ --ink: #000; --paper: #fff; }` }], { pairs: [["ink", "paper", "text"]], modes: ["light"] }), 1500);
   });
   it("nested selector lists and deep nesting are refused or read without blowing up", () => {
-    ladder([8, 12, 16, 20, 24, 30], (n) => tryParse(`${"a,b{".repeat(n)}--x: #fff;${"}".repeat(n)}`), 1500);
-    ladder([100, 1_000, 16_000, 160_000], (n) => tryParse("a{".repeat(n)), 1500);
-    expect(() => parseCss([{ name: "d.css", text: "a{".repeat(MAX_CSS_DEPTH + 1) }])).toThrow(RangeError);
+    ladder([8, 12, 16, 20, 24, 30], (n) => tryParse(`${".a,.b{".repeat(n)}--x: #fff;${"}".repeat(n)}`), 1500);
+    ladder([100, 1_000, 16_000, 160_000], (n) => tryParse(".a{".repeat(n)), 1500);
+    expect(() => parseCss([{ name: "d.css", text: ".a{".repeat(MAX_CSS_DEPTH + 1) }])).toThrow(RangeError);
   });
   it("many layer names, deep :is() nesting and long selector lists", () => {
     ladder([4_000, 16_000, 64_000], (n) => tryParse(`@layer ${Array.from({ length: n }, (_, i) => `l${i}`).join(", ")}; @layer l${n - 1} { :root { --a: #fff; } }`), 1500);

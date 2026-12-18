@@ -66,7 +66,7 @@ describe("[INV-design-tokens-build-22] the reader fails closed on any structure 
       failsOn(`${low}\n${junk}\n${fix}`, `overrides.css:2: ${UNREADABLE} (`);
     failsOn(`${low}\ncolor: red`, `overrides.css:2: ${UNREADABLE} (text outside a declaration list`);
     failsOn(`${DARK} { @apply [--ink-3:#3a3a3a]; }`, `${UNREADABLE} (an at-rule statement inside a style rule`);
-    expect(gate('@import url(a.css);\n@charset "x";\n@layer a, b.c;').problems.join("\n")).not.toContain(UNREADABLE);
+    expect(gate('@charset "x";\n@import url(a.css);\n@layer a, b.c;\n@layer a { @layer d, e; }').problems.join("\n")).not.toContain(UNREADABLE);
   });
   it("an at-rule name not followed by whitespace, '(', a quote or its end, and a @layer that is not plain a or a.b names, fail", () => {
     for (const ch of ["\u00a0", "\ufeff", "\u2028", "\u2029", "\u3000", "\u2002", "\u200a", "\u0085", "\u200b", "\u180e", "\u202f", "\u205f", "\u1680", "é", "."])
@@ -76,13 +76,13 @@ describe("[INV-design-tokens-build-22] the reader fails closed on any structure 
     expect(gate(`@layer fix.more { ${fix} }\n@layer { ${fix} }\n@media(min-width:1px) { ${fix} }`).problems.join("\n")).not.toContain(UNREADABLE);
   });
   it("a selector list holding one selector the reader does not read with certainty fails, as a browser drops the whole rule", () => {
-    for (const sel of [`${DARK}*`, `${DARK},`, `, ${DARK}`, `${DARK}, .a:foo`, `${DARK}, .a:nth-child(foo)`, `${DARK}, .1a`, `${DARK}, #1a`, `${DARK}, [a=1]`, `${DARK}, [a=b s]`, `${DARK}, .a::before.b`, `${DARK}, .a::before .b`, `${DARK}, :is(::before)`, `${DARK}, .a::-webkit-x`, `${DARK}, &div`])
+    for (const sel of [`${DARK}*`, `${DARK},`, `, ${DARK}`, `${DARK}, .a:foo`, `${DARK}, .a:nth-child(foo)`, `${DARK}, .1a`, `${DARK}, #1a`, `${DARK}, [a=1]`, `${DARK}, [a=b s]`, `${DARK}, .a::before.b`, `${DARK}, .a::before .b`, `${DARK}, :is(::before)`, `${DARK}, .a::-webkit-x`])
       failsOn(`${low}
 ${sel} { --ink-3: #a1a19b; }`, `overrides.css:2: ${UNREADABLE} (a selector list`);
     failsOn(`${low}
 , { ${fix} }`, `overrides.css:2: ${UNREADABLE} (a selector list`);
     failsOn(`${low}
-@scope (${DARK}, .a:foo) { :scope { --ink-3: #a1a19b; } }`, `overrides.css:2: ${UNREADABLE} (a @scope`);
+@scope (${DARK}, .a:foo) { :scope { --ink-3: #a1a19b; } }`, `overrides.css:2: ${UNREADABLE} (@scope`);
     expect(gate(`${DARK}, .card:hover > .x::before, :is(.a, .b):not(.c) { --gap: 1px; }`).problems).toEqual([]);
   });
   it("a custom-property-like selector at the top level or in a group rule is a rule, not a declaration with a {} value", () => {
@@ -103,6 +103,43 @@ ${sel} { --ink-3: #a1a19b; }`, `overrides.css:2: ${UNREADABLE} (a selector list`
   it("an unclosed string, comment or block, a closer that matches nothing and an HTML comment marker fail", () => {
     for (const t of [`${fix}\n.a { --q: "open\n}`, `${fix}\n/* open`, `${fix}\n:root.dark { --a: #111;`, `${fix}\n.a { --b: (x; }`, `${fix}\n.a { --b: x) }`, `${fix}\n.a { --b: ( ] ) }`, `${fix}\n<!-- .a { } -->`])
       failsOn(t, `overrides.css:2: ${UNREADABLE} (`);
+  });
+});
+
+describe("[INV-design-tokens-build-22] round 8: nesting, @scope and at-rule statements outside the plain subset are unreadable", () => {
+  const D = DARK.replace(/"/g, "");
+  const low = `${D} { --ink-3: #3a3a3a; }`; // 1.64:1 in dark
+  it("'&' before an identifier or '*', an '&' not at the start, and a nested selector starting otherwise than '&', '.', '#', '[' or ':' fail", () => {
+    failsOn(".dark { --ink-3: #3a3a3a; }\n.dar { &k { --ink-3: #a1a19b; } }", `overrides.css:2: ${UNREADABLE} (a nested selector`);
+    failsOn(`.theme-dark { --ink-3: #3a3a3a; }\n.theme { &-dark { --ink-3: #a1a19b; } }`, `overrides.css:2: ${UNREADABLE} (a nested selector`);
+    for (const sel of ["&*", "&", ".a &", "&.x&", ":is(&)", "div", "*", "> .x", "~ .x", "&_x", "&\u00e9"]) failsOn(`${low}\n${D} { ${sel} { --ink-3: #a1a19b; } }`, `overrides.css:2: ${UNREADABLE} (a nested selector`);
+    for (const top of ["&div", "& .x", ".a &"]) failsOn(`${low}\n${top} { --ink-3: #a1a19b; }`, `overrides.css:2: ${UNREADABLE} (a nested selector`);
+  });
+  it("a declaration after a nested rule or nested group rule in the same block fails (CSS Nesting moves it later)", () => {
+    failsOn(".dark { & { --ink-3: #a1a19b; } --ink-3: #3a3a3a; }", UNREADABLE);
+    for (const inner of ["&:hover { --gap: 1px; }", ".x { --gap: 1px; }", "@media all { --ink-3: #a1a19b; }", "@supports (color: red) { &.x { } }"])
+      failsOn(`${D} { ${inner} --ink-3: #3a3a3a; }`, `overrides.css:1: ${UNREADABLE} (a declaration after a nested rule`);
+    failsOn(`${D} { @media all { &.x { } --ink-3: #3a3a3a; } }`, `${UNREADABLE} (a declaration after a nested rule`);
+  });
+  it("every @scope fails, whatever its prelude or place", () => {
+    for (const css of ["@scope (:root.dark) foo { :scope { --ink-3: #a1a19b; } }", "@scope (:root.dark) (x) { :scope { --ink-3: #a1a19b; } }", "@scope (:root.dark) to { :scope { --ink-3: #a1a19b; } }", "@scope (:root.dark) to (:scope) { :scope { --ink-3: #a1a19b; } }", "@scope (:root.dark) { :scope { --ink-3: #a1a19b; } }", "@scope (:root.dark) { & { --ink-3: #3a3a3a; } }", "@scope { --ink-3: #a1a19b; }", "@media all { @scope (.dark) { } }", ".dark { @scope (.x) { } }"])
+      failsOn(`${low}\n${css}`, `overrides.css:2: ${UNREADABLE} (@scope`);
+  });
+  it("an at-rule statement other than @layer, @import, @plugin, @config or a first @charset fails; so does a @layer inside a conditional rule", () => {
+    const r = gateCss([{ name: "tokens.css", text: tokensCss }, { name: "overrides.css", text: low }, { name: "extra.css", text: `@namespace url(urn:x);\n${D} { --ink-3: #a1a19b; }` }], manifest);
+    expect(r.ok).toBe(false);
+    expect(r.problems.some((p) => p.startsWith(`extra.css:1: ${UNREADABLE} (an at-rule statement other than`))).toBe(true);
+    for (const st of ["@namespace svg url(urn:x);", "@foo x;", "@charset 'x';", "@custom-variant dark (&:where(.dark));", "@tailwind base;"]) failsOn(`${low}\n${st}`, `overrides.css:2: ${UNREADABLE} (an at-rule statement other than`);
+    failsOn(`${D} { --gap: 1px; }\n@charset "x";`, `overrides.css:2: ${UNREADABLE} (an at-rule statement other than`);
+    failsOn(` @charset "x";\n${low}`, `overrides.css:1: ${UNREADABLE} (an at-rule statement other than`);
+    const flip = `@layer a { ${D} { --ink-3: #3a3a3a !important; } }\n@layer b { ${D} { --ink-3: #a1a19b !important; } }`;
+    failsOn(`@media print { @layer b, a; }\n${flip}`, `overrides.css:1: ${UNREADABLE} (a @layer statement inside a conditional rule`);
+    for (const c of ["@media print", "@supports (color: red)", "@container (min-width: 1px)", ".x { @media print"]) failsOn(`${c} { @layer b { } }${c.startsWith(".") ? " }" : ""}\n${flip}`, `overrides.css:1: ${UNREADABLE} (a @layer block inside a conditional rule`);
+  });
+  it("the plain forms still pass: '&' then '.', ':', '[', '#', a space or a combinator, an implicit descendant, @media (prefers-color-scheme) and a nested @layer", () => {
+    for (const css of [`:root { &.dark, &[data-mode=dark] { --gap: 1px; } &:hover { --gap: 2px; } & > .x, & .y, & + .z, &#a { --gap: 3px; } .w, :is(.v), [data-x], #b { --gap: 4px; } }`, `@media (prefers-color-scheme: dark) { ${D} { --ink-3: #a1a19b; } }`, `:root { --gap: 1px; @media (min-width: 1px) { --gap: 2px; } }`, `:root { @layer x { --gap: 1px; } }`])
+      expect(gate(css).problems, css).toEqual([]);
+    expect(gate(`${low}\n${D} { &:not(.never) { --ink-3: #a1a19b; } }`).problems).toEqual([]); // nested and later: it wins
   });
 });
 

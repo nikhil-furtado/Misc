@@ -1,8 +1,10 @@
 // A small, linear CSS reader for token stylesheets: style rules with their selectors, declarations (`!important`
 // noted), cascade layer (`@layer a { }`, nested `a.b`, anonymous, `@layer a, b;` statements) and the conditional
-// at-rules around them (@media, @supports, @container, @starting-style). Nested rules are flattened (`&` is the parent,
-// a list as `:is(...)`, else a descendant); bare declarations in a nested group rule belong to the parent's selectors
-// under that condition; `@scope (X)` puts `:scope` = `:is(X)` and its bare declarations on `:where(X)`.
+// at-rules around them (@media, @supports, @container, @starting-style). Nested rules are flattened: a nested selector
+// is `&` then `.`, `:`, `[`, `#`, whitespace or a combinator (`&` is the parent, a list as `:is(...)`), or starts with
+// `.`, `#`, `[` or `:` (a descendant); bare declarations in a nested group rule belong to the parent's selectors under
+// that condition. Any other `&`, a declaration after a nested block in the same block, `@scope`, a `@layer` inside a
+// conditional rule and an at-rule statement other than @layer, @import, @charset (first), @plugin, @config are unreadable.
 // It reads only a plain, well-formed subset with certainty and FAILS CLOSED on the rest: anything it does not fully
 // model (an escape or control character outside a string, an unclosed string, comment or block, a closer that matches
 // no opener, a `{` inside ( ), [ ] or a custom property's { } value, url( holding anything but a plain address, an HTML
@@ -55,8 +57,8 @@ export const MAX_CSS_DEPTH = 64;
 export const MAX_RULE_SELECTORS = 1_000;
 /** Most characters the flattened selectors of one rule may hold. */
 const MAX_RULE_SELECTOR_CHARS = 200_000;
-type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; scopeRoot: string | null; prop?: string };
-type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "scope" } | { kind: "skip"; at: string };
+type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; nested: boolean; prop?: string };
+type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "skip"; at: string };
 const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
 /** Split on commas that are not inside parentheses, brackets or strings. */
 export function splitTopLevel(s: string, sep = ","): string[] {
@@ -101,14 +103,12 @@ function declName(buf: string): { prop: string; at: number } {
   return at < 0 ? { prop: "", at: -1 } : { prop: IDENT.test(raw) ? raw : "", at };
 }
 const STOP = new Error("unreadable");
-function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[] {
-  if (!parent) return child;
-  if (parent.scopeRoot !== null) {
-    const root = parent.scopeRoot;
-    return child.map((c) => (/:scope\b/i.test(c) ? c.replace(/:scope\b/gi, `:is(${root})`) : c.includes("&") ? c.split("&").join(`:where(${root})`) : `:where(${root}) ${c}`));
-  }
+/** Nested selectors flattened onto the parent, or null when one is outside the nesting forms read with certainty. */
+function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[] | null {
+  if (!parent) return child.some((c) => c.includes("&")) ? null : child;
   const p = parent.selectors.length === 1 ? (parent.selectors[0] ?? "") : `:is(${parent.selectors.join(", ")})`;
-  return child.map((c) => (c.includes("&") ? c.split("&").join(p) : `${p} ${c}`));
+  const ok = child.every((c) => (c.startsWith("&") ? /^&[.:[#>+~ \t\n\r\f]/.test(c) : /^[.#[:]/.test(c)) && c.indexOf("&", 1) < 0);
+  return ok ? child.map((c) => (c.startsWith("&") ? p + c.slice(1) : `${p} ${c}`)) : null;
 }
 
 /** `value !important` split, without a backtracking expression. */
@@ -189,6 +189,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
         const s = norm(buf);
         if (top?.kind === "style") {
           if (s.startsWith("@")) bad("an at-rule statement inside a style rule", bufLine);
+          if (top.nested) bad("a declaration after a nested rule in the same block (CSS Nesting moves it after that rule)", bufLine);
           if (prop !== "") top.decls.push(decl());
         } else {
           const a = s.startsWith("@") ? atRule(s) : bad("text outside a declaration list that is neither a rule nor an at-rule statement", bufLine);
@@ -196,8 +197,10 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
           else if (a.name === "layer") {
             const names = a.rest.split(",").map(cssTrim);
             if (!names.every(layerName)) bad("a @layer statement whose names are not plain a or a.b identifiers", bufLine);
+            if (conds.length > 0) bad("a @layer statement inside a conditional rule", bufLine);
             for (const n of names) addLayer([...layerPath, n].join("."));
           } else if (/^(?:import|plugin|config)$/.test(a.name)) imports.push({ file: src.name, line: bufLine, text: s.slice(0, 120) });
+          else if (a.name !== "charset" || i !== (/^@charset "[^"\\\n]*";/.exec(text)?.[0].length ?? 0) - 1) bad("an at-rule statement other than @layer, @import, @plugin, @config or a first @charset \"...\";", bufLine);
         }
       }
       reset();
@@ -208,7 +211,6 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       if (f.kind === "style") styles.push(f);
       if (f.kind === "skip" && skip++ === 0) skipAt = f.at;
     };
-    const implicitStyle = (selectors: string[], scopeRoot: string | null): void => push({ kind: "style", selectors, decls: [], line, order: order++, implicit: true, scopeRoot });
     const pop = (): void => {
       const f = stack.pop();
       if (!f) return;
@@ -227,6 +229,8 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       const prelude = norm(buf);
       const parent = styles[styles.length - 1];
       const startLine = blank ? line : bufLine;
+      const top = stack[stack.length - 1];
+      if (top?.kind === "style") top.nested = true;
       reset();
       if (skip > 0) return push({ kind: "skip", at: skipAt });
       if (prelude === "") bad("a { } block with no selector or at-rule before it", startLine);
@@ -234,34 +238,29 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
         const { name, rest } = atRule(prelude) ?? bad("an at-rule name not followed by a space, '(', a quote or '{'", startLine);
         if (name === "layer") {
           if (rest !== "" && !layerName(rest)) bad("a @layer block whose name is not one plain a or a.b identifier", startLine);
+          if (conds.length > 0) bad("a @layer block inside a conditional rule", startLine);
           layerPath.push(rest === "" ? `<anonymous-${++anon}>` : rest);
           addLayer(layerPath.join("."));
           push({ kind: "layer" });
         } else if (CONDITIONAL.has(name)) {
           conds.push(`${name} ${rest}`.trim());
           push({ kind: "cond" });
-        } else if (name === "scope") {
-          const start = /^\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(rest)?.[1]?.trim() ?? "";
-          const root = nestSelectors(parent, splitTopLevel(start)).join(", ");
-          if (!isReadableSelector(root)) bad("a @scope whose root is not one plain selector list in ( )", startLine);
-          push({ kind: "scope" });
-          implicitStyle([`:where(${root})`], root);
-          return;
-        } else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null, prop: rest.slice(2) });
+        } else if (name === "scope") bad("@scope, which the gate does not model", startLine);
+        else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, nested: false, prop: rest.slice(2) });
         else {
           if (name === "plugin" || name === "config") imports.push({ file: src.name, line: startLine, text: prelude.slice(0, 120) });
           return push({ kind: "skip", at: name });
         }
-        if (parent) implicitStyle(parent.selectors, parent.scopeRoot);
+        if (parent) push({ kind: "style", selectors: parent.selectors, decls: [], line, order: order++, implicit: true, nested: false });
         return;
       }
       const own = splitTopLevel(prelude);
       if (own.length > MAX_RULE_SELECTORS) throw new RangeError(`${src.name}:${startLine}: a rule has more than ${MAX_RULE_SELECTORS} selectors`);
-      const selectors = nestSelectors(parent, own.map(norm));
+      const selectors = nestSelectors(parent, own.map(norm)) ?? bad("a nested selector other than '&' then '.', ':', '[', '#', a space or a combinator, or one starting with '.', '#', '[' or ':'", startLine);
       if (own.includes("") || prelude.endsWith(",") || !selectors.every(isReadableSelector)) bad("a selector list the gate cannot read with certainty (one invalid selector drops the whole rule)", startLine);
       const chars = selectors.reduce((n, s) => n + s.length, 0);
       if (chars > MAX_RULE_SELECTOR_CHARS || (selectorChars -= chars) < 0) throw new RangeError(`${src.name}:${startLine}: nested selectors flatten to more than ${MAX_RULE_SELECTOR_CHARS} characters in a rule or 4 times the file's size`);
-      push({ kind: "style", selectors, decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null });
+      push({ kind: "style", selectors, decls: [], line: startLine, order: order++, implicit: false, nested: false });
     };
     try {
       for (; i < text.length; i++) {
