@@ -1,0 +1,829 @@
+{
+  "repo": "cc",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/cc/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/cc/platform.json",
+  "one_liner": "Two apps in one repo: a generic Express + TypeScript starter and agencyos, a Next.js 16 / Auth.js v5 / Prisma-Postgres operations dashboard for a digital marketing agency (clients, retainers, content-calendar approvals, tasks, shoots, CRM) that is half live data and half mock, with no jobs, AI or integrations built and with permissions enforced only in the browser.",
+  "stack": [
+    "Next.js 16.1.6 App Router (Turbopack), React 19.2.3, TypeScript 5.9.3 (agencyos/)",
+    "Tailwind CSS 4.1.18 via @tailwindcss/postcss, lucide-react 0.563.0, clsx 2.1.1, tailwind-merge 3.4.0",
+    "next-auth 5.0.0-beta.30 (Auth.js v5, @auth/core 0.41.1), JWT sessions, Google + demo Credentials providers",
+    "Prisma 5.22.0 + @prisma/client 5.22.0 on PostgreSQL (Supabase-oriented setup.sql); @auth/prisma-adapter installed but not wired",
+    "ESLint 9 + eslint-config-next 16.1.6; tsx 4.21 for seeding; class-variance-authority installed but never imported",
+    "Vercel (agencyos/vercel.json: framework nextjs, region bom1)",
+    "Root starter: Express 4.22 (^4.21), helmet 7.2, cors 2.8, dotenv 16.6, TypeScript ^5.4.5 (5.9.3 resolved), ts-node-dev",
+    "Root tooling: jest 29.7 + ts-jest + supertest 7.3, ESLint 8.57 + Prettier 3.10, Docker node:20-alpine + compose 3.8",
+    "Absent: queue or cron runner, payments library, AI SDK, email or WhatsApp SDK, object storage, error tracking, CI config, Next middleware"
+  ],
+  "modules": [
+    {
+      "id": "express-ts-service-skeleton",
+      "name": "Express + TypeScript service skeleton",
+      "category": "other",
+      "paths": [
+        "src/app.ts",
+        "src/index.ts",
+        "src/config/index.ts",
+        "src/middleware/errorHandler.ts",
+        "src/routes/index.ts",
+        "tsconfig.json",
+        ".eslintrc.json",
+        ".prettierrc",
+        ".prettierignore",
+        "package.json"
+      ],
+      "summary": "Express 4 + TS service skeleton: helmet + cors(origin from env), json/urlencoded parsing, /api router with a discovery root, GET /health, notFound + error middleware (AppError.statusCode, stack only in development), dotenv config object, graceful SIGTERM/SIGINT shutdown, strict tsconfig, ESLint + Prettier.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "default export `app` (src/app.ts) kept separate from listen() in src/index.ts so supertest can import it; config {nodeEnv, port, corsOrigin}; errorHandler/notFoundHandler; AppError {statusCode?}; npm scripts dev/build/start/test/test:coverage/lint/lint:fix/format",
+      "external": [
+        "express ^4.21.0 (resolved 4.22.3)",
+        "cors ^2.8.5",
+        "helmet ^7.1.0 (7.2.0)",
+        "dotenv ^16.4.5",
+        "typescript ^5.4.5 (resolved 5.9.3)",
+        "ts-node-dev ^2.0.0",
+        "env: NODE_ENV, PORT, CORS_ORIGIN"
+      ],
+      "parameterize": "Drop the in-memory users demo (src/routes/userRoutes.ts); add request validation, auth, rate limiting, structured logger + request id; CORS_ORIGIN must not default to '*' in production; add a force-exit timer to shutdown; pin a lockfile; fix lint script quoting/tsconfig for tests",
+      "evidence": "12 supertest tests pass (verified by running in a scratch copy); tsc build passes; no production-use evidence; no CI"
+    },
+    {
+      "id": "node-docker-multistage-healthcheck",
+      "name": "Node multi-stage Dockerfile + compose with healthcheck",
+      "category": "devops-deploy",
+      "paths": [
+        "Dockerfile",
+        "Dockerfile.dev",
+        "docker-compose.yml",
+        ".env.example",
+        ".gitignore"
+      ],
+      "summary": "node:20-alpine two-stage build (npm ci + tsc, then prod-only deps), non-root user nodejs:1001, HEALTHCHECK via wget on /health, docker-compose with `app` (prod) and `dev` (bind mount + hot reload) services and a ${PORT:-3000} mapping.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "docker build -t cc-app .; docker-compose up app | dev; HEALTHCHECK GET http://localhost:3000/health",
+      "external": [
+        "node:20-alpine",
+        "env: NODE_ENV, PORT"
+      ],
+      "parameterize": "Commit a lockfile (npm ci needs it), replace deprecated `npm ci --only=production` with `--omit=dev`, parameterise the port in HEALTHCHECK/EXPOSE, add .dockerignore, drop obsolete compose `version: '3.8'`",
+      "evidence": "No evidence it was ever built: the repo has no root lockfile so `npm ci` in the builder stage cannot succeed"
+    },
+    {
+      "id": "ts-jest-supertest-harness",
+      "name": "ts-jest + supertest API test harness",
+      "category": "testing-qa",
+      "paths": [
+        "jest.config.js",
+        "src/__tests__/app.test.ts",
+        "src/__tests__/users.test.ts"
+      ],
+      "summary": "Jest 29 + ts-jest preset, node environment, supertest against the exported Express app (no port binding), 70% global coverage threshold, lcov/html reports, @/ path alias.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "`npx jest`; tests `import request from 'supertest'; import app from '../app'`; coverageThreshold.global 70 for branches/functions/lines/statements",
+      "external": [
+        "jest ^29.7.0",
+        "ts-jest ^29.1.5",
+        "supertest ^7.0.0",
+        "@types/jest",
+        "@types/supertest"
+      ],
+      "parameterize": "Per-module coverage thresholds, test DB/setup hooks, isolation of module-level state between tests, a tsconfig.test.json so ESLint can lint tests",
+      "evidence": "12/12 passing when run; threshold gate fails on branches (63.63%) so the gate is real but currently red"
+    },
+    {
+      "id": "nextjs-vercel-prisma-deploy",
+      "name": "Next.js + Prisma + Vercel deploy baseline",
+      "category": "devops-deploy",
+      "paths": [
+        "agencyos/vercel.json",
+        "agencyos/package.json",
+        "agencyos/.env.example",
+        "agencyos/next.config.ts",
+        "agencyos/tsconfig.json",
+        "agencyos/eslint.config.mjs",
+        "agencyos/postcss.config.mjs",
+        "agencyos/.gitignore"
+      ],
+      "summary": "Vercel project config (framework nextjs, region bom1) plus the scripts that make Prisma work on Vercel: `postinstall: prisma generate` and `build: prisma generate && next build`; db:push/db:seed/db:reset scripts; path alias @/* -> src/*; ESLint 9 flat config with eslint-config-next.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "npm run dev|build|start|lint|db:push|db:seed|db:reset; vercel.json {framework, regions}; .env.example lists DATABASE_URL, NEXTAUTH_URL, NEXTAUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET",
+      "external": [
+        "next 16.1.6",
+        "react 19.2.3",
+        "prisma/@prisma/client 5.22.0",
+        "tsx ^4.21.0 (seed runner)",
+        "eslint ^9 + eslint-config-next 16.1.6",
+        "tailwindcss ^4 + @tailwindcss/postcss",
+        "env: DATABASE_URL, NEXTAUTH_URL, NEXTAUTH_SECRET/AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+      ],
+      "parameterize": "regions (bom1 = Mumbai) per app, project name, env var set per generated app, add engines/node version and CI",
+      "evidence": "Verified in a scratch copy: `npm ci`, `prisma generate`, `tsc --noEmit` (clean) and `next build` (Next 16.1.6 Turbopack, 33 routes) all succeed; deployed to Vercel per WORK_LOG (PR #18 'add-live-data-pages')"
+    },
+    {
+      "id": "health-and-env-diagnostics",
+      "name": "Health endpoint and env diagnostics",
+      "category": "observability-security",
+      "paths": [
+        "src/app.ts",
+        "Dockerfile",
+        "docker-compose.yml",
+        "agencyos/src/app/api/debug/route.ts"
+      ],
+      "summary": "Two patterns: (1) GET /health -> {status:'ok', timestamp} wired into Docker HEALTHCHECK/compose healthcheck (good, tested); (2) a Next route /api/debug that reports DB connectivity + row counts + which env vars are set (useful idea, unsafe as written).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "GET /health -> 200 {status, timestamp}; GET /api/debug -> {database:{connected,message,counts}, env:{VAR:'Set'|'Missing'}}",
+      "external": [
+        "env names checked: AUTH_SECRET, NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DATABASE_URL, NODE_ENV"
+      ],
+      "parameterize": "Admin-only (or build-time secret header) env diagnostics that reports only set/unset; separate liveness vs readiness (DB ping); version/commit field",
+      "evidence": "/health has tests; /api/debug verified on a running build: unauthenticated 200"
+    },
+    {
+      "id": "authjs-v5-session-auth",
+      "name": "Auth.js v5 session auth (Google + demo credentials, JWT)",
+      "category": "auth-identity",
+      "paths": [
+        "agencyos/src/lib/auth.ts",
+        "agencyos/src/app/api/auth/[...nextauth]/route.ts",
+        "agencyos/src/app/login/page.tsx",
+        "agencyos/src/app/(dashboard)/layout.tsx",
+        "agencyos/src/app/page.tsx",
+        "agencyos/src/components/providers.tsx"
+      ],
+      "summary": "Auth.js v5 (next-auth 5.0.0-beta.30) config exporting {handlers, signIn, signOut, auth}: Google OAuth (prompt=consent, access_type=offline), a Credentials 'demo' provider, JWT sessions (30 days), trustHost for Vercel, same-origin redirect callback, custom /login page with error-code mapping, server-layout guard that redirect()s unauthenticated users, session type augmentation (id, role).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "server: `const session = await auth()`; route file re-exports `handlers` (GET, POST); client: <SessionProvider>, signIn('google'|'demo', {callbackUrl}), signOut({callbackUrl}); login page maps ?error=Configuration|AccessDenied|Verification",
+      "external": [
+        "next-auth 5.0.0-beta.30 (@auth/core 0.41.1)",
+        "@auth/prisma-adapter 2.11.1 (installed, NOT wired)",
+        "env: AUTH_SECRET or NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"
+      ],
+      "parameterize": "Gate the demo provider behind an explicit env flag and remove the literal secret fallback (throw at boot if no secret in production); load role from the DB (PrismaAdapter or jwt-callback lookup) instead of constant; email/domain allow-list; provider list and brand copy from config; typed role enum shared with RBAC",
+      "evidence": "Verified on a local production build with no auth env vars: demo login succeeds (302) and /api/auth/session returns a session; used by 7 authenticated route files and the dashboard layout"
+    },
+    {
+      "id": "client-side-rbac-permission-gate",
+      "name": "Role -> permission map with React gates",
+      "category": "rbac-tenancy",
+      "paths": [
+        "agencyos/src/lib/auth-context.tsx",
+        "agencyos/src/app/(dashboard)/settings/page.tsx",
+        "agencyos/src/app/(dashboard)/retainers/page.tsx"
+      ],
+      "summary": "Static ROLE_PERMISSIONS matrix (ADMIN, MANAGER, TEAM_MEMBER, CLIENT x 8 permissions such as viewFinancials, manageTeam, exportData) exposed through AuthProvider/useAuth (hasPermission, isAdmin, isManager) and the <PermissionGate> and <AdminOnly> components; used to hide financial data and admin tabs.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "type UserRole = 'ADMIN'|'MANAGER'|'TEAM_MEMBER'|'CLIENT'; ROLE_PERMISSIONS[role][permission]; useAuth(): {user,isLoading,hasPermission(p),isAdmin,isManager}; <PermissionGate permission fallback>; <AdminOnly fallback>",
+      "external": [
+        "next-auth/react useSession"
+      ],
+      "parameterize": "Move the matrix to a shared typed module imported by BOTH client gates and a server `requirePermission(session, p)` used in every route handler; fail closed when role is missing; permission names from app config; add tenant scoping",
+      "evidence": "Used on settings (admin tabs), retainers (financial columns); WORK_LOG item 17 marks it done; enforcement is UI-only"
+    },
+    {
+      "id": "prisma-postgres-data-layer",
+      "name": "Prisma + Postgres data layer (client singleton, Auth.js tables, seed, SQL export)",
+      "category": "database-data",
+      "paths": [
+        "agencyos/src/lib/db.ts",
+        "agencyos/prisma/schema.prisma",
+        "agencyos/prisma/seed.ts",
+        "agencyos/prisma/setup.sql",
+        "agencyos/package.json"
+      ],
+      "summary": "PrismaClient globalThis singleton (dev hot-reload safe, error-only logging in prod), Auth.js adapter-compatible User/Account/Session/VerificationToken models, cuid ids, createdAt/updatedAt on every model, composite uniques for (clientId, month, year), idempotent upsert seed script (tsx), and a generated setup.sql for pasting into the Supabase SQL editor.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "import { db } from '@/lib/db' (also exported as `prisma`); npm run db:push | db:seed | db:reset; prisma/setup.sql",
+      "external": [
+        "@prisma/client 5.22.0",
+        "prisma 5.22.0",
+        "@auth/prisma-adapter 2.11.1",
+        "tsx",
+        "env: DATABASE_URL"
+      ],
+      "parameterize": "Use Json/jsonb or relations instead of String JSON; real migrations (prisma migrate) plus CI drift check against setup.sql; add @@index on FK columns; tenant id on every model; separate demo seed from production bootstrap",
+      "evidence": "11 of 16 models queried by 14 route files in a deployed app; schema generates cleanly (verified: prisma generate 5.22.0)"
+    },
+    {
+      "id": "next-route-handler-crud-pattern",
+      "name": "Next.js route-handler CRUD pattern over Prisma",
+      "category": "database-data",
+      "paths": [
+        "agencyos/src/app/api/clients/route.ts",
+        "agencyos/src/app/api/clients/[id]/route.ts",
+        "agencyos/src/app/api/tasks/route.ts",
+        "agencyos/src/app/api/shoots/route.ts",
+        "agencyos/src/app/api/users/route.ts",
+        "agencyos/src/app/api/retainers/route.ts",
+        "agencyos/src/app/api/crm-leads/route.ts",
+        "agencyos/src/app/api/campaigns/route.ts",
+        "agencyos/src/app/api/leads/route.ts"
+      ],
+      "summary": "Repeated shape for every resource: `auth()` -> 401, parse query filters, prisma findMany with `select` includes, map to a view shape (ISO dates, JSON.parse'd arrays, nested {id,name}), try/catch -> JSON error with 500; POST/PATCH build data explicitly or spread the body. Dynamic segment uses Next 15+ `params: Promise<{id}>`.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "GET/POST/PATCH/PUT/DELETE exports per route.ts; filters via searchParams (status, clientId, assigneeId, month, year, stage, source)",
+      "external": [
+        "next/server NextRequest/NextResponse",
+        "@/lib/auth",
+        "@/lib/db"
+      ],
+      "parameterize": "Generate handlers from a resource config (model, filters, view mapper, zod schema, permission) instead of copy-paste; uniform error envelope; pagination; ownership/tenant scoping; allow-list updatable fields",
+      "evidence": "36 handlers across 15 files; live against Postgres in the deployed app per WORK_LOG; no tests"
+    },
+    {
+      "id": "dashboard-app-shell",
+      "name": "Authenticated dashboard shell (sidebar, header, theme, providers)",
+      "category": "layout-page-template",
+      "paths": [
+        "agencyos/src/app/(dashboard)/layout.tsx",
+        "agencyos/src/components/layout/sidebar.tsx",
+        "agencyos/src/components/layout/header.tsx",
+        "agencyos/src/components/providers.tsx",
+        "agencyos/src/lib/theme-context.tsx",
+        "agencyos/src/app/layout.tsx"
+      ],
+      "summary": "Server layout that guards on auth() then renders a fixed collapsible sidebar (state in localStorage 'sidebar-collapsed', mobile drawer with overlay, active-link detection, sign-out) and per-page <Header title description action> with search box, light/dark toggle (localStorage 'agencyos-theme', `.light` class on <html>) and notification bell. Providers chain: SessionProvider > ThemeProvider > AuthProvider.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "interface": "navigation[] = {name, href, icon}; <Sidebar/>; <Header title description? action?/>; useTheme(); useSidebarState(); <Providers>",
+      "external": [
+        "lucide-react 0.563.0",
+        "next/navigation usePathname/useRouter",
+        "next-auth/react",
+        "tailwindcss 4"
+      ],
+      "parameterize": "Nav items and brand/tagline from config; per-role nav filtering; localStorage keys namespaced per app; move <Header> into the layout; real search",
+      "evidence": "Wraps all 15 dashboard pages in a deployed app; no tests"
+    },
+    {
+      "id": "modal-dialog-primitive",
+      "name": "Modal dialog primitive",
+      "category": "ui-component",
+      "paths": [
+        "agencyos/src/components/ui/modal.tsx"
+      ],
+      "summary": "Controlled modal: isOpen/onClose/title/size (sm..full), Escape-to-close, backdrop click, body scroll lock, scrollable body, header with close button.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "<Modal isOpen onClose title? size?='md'>{children}</Modal>",
+      "external": [
+        "lucide-react"
+      ],
+      "parameterize": "Theme classes (glass-strong), focus trap + return focus, aria-modal/role=dialog/labelledby, portal, stacking for nested modals",
+      "evidence": "Imported by calendar page, post-editor, approval-review-modal, settings page; other pages re-implement overlays inline"
+    },
+    {
+      "id": "inline-editable-cell",
+      "name": "Click-to-edit table cell",
+      "category": "ui-component",
+      "paths": [
+        "agencyos/src/app/(dashboard)/calendar/page.tsx",
+        "agencyos/src/app/(dashboard)/crm/page.tsx"
+      ],
+      "summary": "EditableCell: shows text, click turns it into input/textarea, Enter saves (single line), Escape cancels, blur saves, placeholder 'Click to edit...'. Implemented twice (calendar/page.tsx:259-326, crm/page.tsx:84-125).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "<EditableCell value onChange(value) type='text' multiline? className?/>",
+      "external": [],
+      "parameterize": "Type variants (number, select, date), validation hook, async save with pending/error state, a11y (role, aria-label), controlled external value sync",
+      "evidence": "Defined in the calendar and crm pages (PRD changelog also claims retainers/ads tables); duplicated code"
+    },
+    {
+      "id": "kanban-status-board-dnd",
+      "name": "Kanban status board with HTML5 drag and drop",
+      "category": "ui-component",
+      "paths": [
+        "agencyos/src/app/(dashboard)/tasks/page.tsx",
+        "agencyos/src/app/(dashboard)/shoots/page.tsx",
+        "agencyos/src/app/(dashboard)/crm/page.tsx"
+      ],
+      "summary": "Three kanban boards built on native draggable/dataTransfer: columns from a stage list, dragged id state, dragOver highlight, drop -> PATCH status -> local state update (tasks, shoots) or local-only (crm). Stage config objects carry label/color/icon.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "handlers: handleDragStart(e,id), handleDragOver(e,stage), handleDragLeave, handleDrop(e,stage); config: stageOrder[], stageConfig{label,color,icon}; PATCH /api/<res> {id|shootId, status}",
+      "external": [
+        "lucide-react",
+        "native HTML5 DnD (no library)"
+      ],
+      "parameterize": "One generic <KanbanBoard columns items onMove renderCard> with optimistic update + rollback; touch/keyboard support (dnd-kit); WIP limits; column ordering within a stage",
+      "evidence": "Tasks and shoots persist moves via API; crm does not"
+    },
+    {
+      "id": "notification-bell-dropdown",
+      "name": "Notification bell dropdown",
+      "category": "messaging-notifications",
+      "paths": [
+        "agencyos/src/components/layout/header.tsx"
+      ],
+      "summary": "Bell icon with unread badge, dropdown list with per-type icon/color (task, deadline, feedback, collaboration, review), mark one/all read, clear, click-through navigation via router.push(link). Data is a static mockNotifications array with manifesto subtext.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "notifications[] = {id,type,title,message,subtext,time,read,link}; markAsRead, markAllAsRead, clearNotification",
+      "external": [
+        "lucide-react",
+        "next/navigation"
+      ],
+      "parameterize": "Notification table + API (list, mark read), delivery channels (email/WhatsApp/Telegram/push), per-user preferences, realtime or polling, relative-time formatting",
+      "evidence": "UI only; no persistence or sender anywhere in the repo; PRD lists WhatsApp/Telegram as unbuilt"
+    },
+    {
+      "id": "multi-step-wizard-form",
+      "name": "Multi-step onboarding wizard form",
+      "category": "forms-validation",
+      "paths": [
+        "agencyos/src/app/(dashboard)/clients/new/page.tsx"
+      ],
+      "summary": "6-step wizard (Basic Info, Services, Business, Content, Contacts, Commercial): step tabs with completed state, per-step canProceed() gate, array fields with add/remove (competitors, USPs, goals, do-not-post), repeatable contacts with a single primary toggle, service/platform multi-select chips.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "steps[]; formData state; canProceed(step) switch; addToList/removeFromList(field,value); contact add/update/remove/setPrimary",
+      "external": [
+        "lucide-react",
+        "next/navigation"
+      ],
+      "parameterize": "Declarative step schema (fields, validators via zod) driving render + gating; persisted draft; inline field errors; async submit with API call",
+      "evidence": "UI only; draft state is local"
+    },
+    {
+      "id": "approval-review-modal",
+      "name": "Approval review modal (media carousel + comments + decision)",
+      "category": "ui-component",
+      "paths": [
+        "agencyos/src/components/approvals/approval-review-modal.tsx"
+      ],
+      "summary": "Modal for reviewing a submitted item: image/video carousel with prev/next, metadata, comment thread (client vs internal), and three decisions (approve with optional comment, reject and request-revision both requiring a comment).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "<ApprovalReviewModal isOpen onClose approval onApprove(id, comment?) onReject(id, comment) onRequestRevision(id, comment)/>; ApprovalData {id, client, type, title, media[], comments[], status: pending|approved|rejected|revision_requested}",
+      "external": [
+        "components/ui/modal",
+        "lucide-react"
+      ],
+      "parameterize": "Backing API + persisted comments, attachment storage, reviewer identity from session, notification on decision",
+      "evidence": "Wired on the dashboard with mock data; handlers only console.log (dashboard/page.tsx:397-410)"
+    },
+    {
+      "id": "multi-stage-content-approval-workflow",
+      "name": "Two-stage (internal then client) approval workflow",
+      "category": "other",
+      "paths": [
+        "agencyos/src/app/(dashboard)/calendar/page.tsx",
+        "docs/sops/03-content-approval-workflow.md",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "State machine for a calendar: DRAFT -> INTERNAL_REVIEW -> INTERNAL_APPROVED -> CLIENT_REVIEW -> CLIENT_APPROVED (+ CHANGES_REQUESTED), with approver name/date audit fields, visual progress indicator, 'Send to Client' share step, and auto-generation of design/content/schedule tasks when the client approves. Documented as SOP 03 with timeboxes (internal 24h, client 48h, revisions 24h, 2 included rounds).",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "CalendarApprovalStatus union; handleCalendarApproval(calendarId, 'internal'|'client'); handleSendToClient(calendar); CalendarApprovalModal",
+      "external": [],
+      "parameterize": "Generic stage list + transition table + role-per-transition; persisted audit log (who/when/note); reminders (escalate after 48h per SOP); notifications; server-side transition guard",
+      "evidence": "SOP written in detail; UI implemented on mock state; DB model only has single-stage approvedById/approvedAt"
+    },
+    {
+      "id": "task-management-board",
+      "name": "Task board with departments, priorities and filters",
+      "category": "other",
+      "paths": [
+        "agencyos/src/app/(dashboard)/tasks/page.tsx",
+        "agencyos/src/app/api/tasks/route.ts",
+        "agencyos/src/lib/store.ts",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "Task model (priority LOW..URGENT, status TODO|IN_PROGRESS|REVIEW|COMPLETED|BLOCKED, department, assignee, client, due date, tags) with list/kanban views, department tabs, client/assignee/priority/search filters, attachments, edit modal, random completion micro-copy, and generateTasksFromCalendar(posts) that makes design (-3d), content review (-2d) and schedule (0d) tasks per post.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "GET/POST/PATCH /api/tasks (filters status, clientId, assigneeId); generateTasksFromCalendar(posts, clientName, clientId); filterBySearch(items, query, fields); getUniqueValues(items, key)",
+      "external": [
+        "@prisma/client",
+        "lucide-react"
+      ],
+      "parameterize": "Department list and default assignees from config; due-date offsets; subtasks/dependencies (PRD asks, schema lacks); real attachment storage; audit trail",
+      "evidence": "DB-backed list/create/status-drag; edit path likely broken (see crud pattern); no tests"
+    },
+    {
+      "id": "crm-sales-pipeline",
+      "name": "CRM sales pipeline (kanban/table/cards)",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/src/app/(dashboard)/crm/page.tsx",
+        "agencyos/src/app/api/crm-leads/route.ts",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "CRMLead model (company, contact, source, stage PROSPECT..WON|LOST, value, probability, nextFollowUp, assignedTo) with full CRUD API, kanban/table/card views, search + stage filter, and pipeline metrics (active leads, pipeline value, weighted pipeline = value x probability, won value).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "interface": "GET/POST/PATCH/DELETE /api/crm-leads (?stage, ?source, ?id); stageOrder[], stageConfig; metrics reducers in page",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Stage list + default probability per stage (PRD: 20/30/50/60/75/100/0) as config; owner = User FK; activity log; multi-tenant; unauthenticated API must be protected",
+      "evidence": "DB-backed CRUD in a deployed app; stage drag not persisted; no tests"
+    },
+    {
+      "id": "content-calendar-planner",
+      "name": "Social content calendar planner",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/src/app/(dashboard)/calendar/page.tsx",
+        "agencyos/src/components/calendar/post-editor.tsx",
+        "agencyos/src/app/api/calendars/route.ts",
+        "agencyos/src/lib/store.ts",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "Monthly calendar per client: Google-Sheet-style list view with inline editing, month grid with click-to-add, post editor modal (type, platform, concept suggestions, photo copy, caption, hashtags, media files, status), share-calendar modal, and the approval workflow. Prisma models SocialMediaCalendar/CalendarPost exist but are unused.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "CalendarPost {id,date,day,type,platform,concept,photoCopy,description,hashtags,status,clientId,mediaFiles?}; PostEditorModal {isOpen,onClose,post,onSave,isNew}",
+      "external": [
+        "lucide-react",
+        "components/ui/modal"
+      ],
+      "parameterize": "Use the Prisma models; platform list from config; posting adapter (see social-publishing-integration-research); month/year from today instead of constants",
+      "evidence": "UI-complete on mock data; /api/calendars is an in-memory array; no DB calls for calendars/posts anywhere"
+    },
+    {
+      "id": "retainer-quota-tracker",
+      "name": "Retainer quota vs delivered tracker (with contract terms)",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/prisma/schema.prisma",
+        "agencyos/src/app/api/retainers/route.ts",
+        "agencyos/src/app/(dashboard)/retainers/page.tsx",
+        "agencyos/src/lib/utils.ts",
+        "agencyos/src/lib/store.ts"
+      ],
+      "summary": "RetainerMonth (unique per client+month+year) holds quotas vs delivered per deliverable type (posts, stories, reels, shoots, ad campaigns), five team-role FKs, ad budget/spent, invoice status (NOT_SENT|SENT|PAID|OVERDUE); Contract holds monthly fee, GST, auto-renewal, hike %, notice days and ownership terms. Progress = round(delivered/quota*100); at-risk below 40% (retainers page) and health bands excellent >=85, at_risk <60 (analytics API).",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "GET/POST/PATCH /api/retainers (?clientId ?month ?year ?status); calculateProgress(delivered, quota); calculateRetainerDeliverables(posts, clientId, month, year)",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Generalise to 'entitlement period' (subject, period, quota lines JSON, delivered counters, billing status); thresholds from config; derive delivered from published items instead of manual counters",
+      "evidence": "API is DB-backed but the retainers page uses mockRetainers and never fetches; only the dashboard reads /api/retainers"
+    },
+    {
+      "id": "shoot-production-workflow",
+      "name": "Photo/video shoot production workflow",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/src/app/(dashboard)/shoots/page.tsx",
+        "agencyos/src/app/api/shoots/route.ts",
+        "agencyos/prisma/schema.prisma",
+        "docs/sops/04-shoot-planning-execution.md"
+      ],
+      "summary": "7-stage workflow REQUESTED -> APPROVED -> SCHEDULED -> SHOT -> EDITING -> POSTED -> PORTFOLIO with kanban + month calendar views, schedule/mark-shot/details modals, checklist (JSON) with progress, equipment/props/team JSON arrays, deliverables (photos, reels) and drive link.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "interface": "GET/POST/PATCH /api/shoots (PATCH {shootId, status|checklistIndex+completed|...})",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Stage list as config (any production pipeline), checklist templates, asset storage link",
+      "evidence": "DB-backed list/PATCH; the stage vocabulary is not stored faithfully (see kanban gotchas)"
+    },
+    {
+      "id": "ads-campaign-lead-tracker",
+      "name": "Ad campaign and lead tracker",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/src/app/(dashboard)/ads/page.tsx",
+        "agencyos/src/app/api/campaigns/route.ts",
+        "agencyos/src/app/api/leads/route.ts",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "Campaign (platform, objective, budget/spent, reach, impressions, clicks, conversions, ctr, costPerResult, conversionRate) and Lead (source, status NEW..WON|LOST, value, campaign link) models with list APIs, totals cards and per-client lead grouping for sharing to chat.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "interface": "GET/POST /api/campaigns, GET/POST /api/leads (?clientId ?campaignId ?status)",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Ad-platform API sync (Meta/Google/LinkedIn) instead of manual metric entry; derive ctr/cpr/conversionRate from raw counts",
+      "evidence": "Read paths DB-backed; ads page performs no writes (no POST/PATCH fetch in ads/page.tsx); APIs unauthenticated"
+    },
+    {
+      "id": "team-chat-channels",
+      "name": "Slack-style team and client chat",
+      "category": "realtime-sync",
+      "paths": [
+        "agencyos/src/app/(dashboard)/chat/page.tsx",
+        "agencyos/src/app/api/chat/channels/route.ts",
+        "agencyos/src/app/api/chat/messages/route.ts",
+        "agencyos/prisma/schema.prisma"
+      ],
+      "summary": "Channels (TEAM|CLIENT|DM), messages with reactions, threads (parentMessageId), @mentions, emoji picker, file attach UI, and 'shared content' cards (calendar/report/post with status and link) posted via URL params ?channel=&share=&title=. Persists channels and channel messages through two REST routes.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "GET/POST /api/chat/channels; GET /api/chat/messages?channelId=; POST /api/chat/messages {channelId, senderId, senderName, content, contentType, sharedContent, reactions, parentMessageId}",
+      "external": [
+        "@prisma/client",
+        "lucide-react"
+      ],
+      "parameterize": "Realtime transport (SSE/WebSocket/Pusher or polling), membership model + authorization per channel, sender from session, attachment storage, unread counts, search",
+      "evidence": "Channels and channel messages persist; everything else is client state"
+    },
+    {
+      "id": "analytics-kpi-rollup-and-reports",
+      "name": "Agency analytics rollup and client reports",
+      "category": "analytics-reporting",
+      "paths": [
+        "agencyos/src/app/api/analytics/route.ts",
+        "agencyos/src/app/(dashboard)/analytics/page.tsx",
+        "agencyos/src/app/(dashboard)/reports/page.tsx",
+        "agencyos/src/app/(dashboard)/dashboard/page.tsx"
+      ],
+      "summary": "One endpoint aggregates clients, retainers, campaigns and tasks into revenue, deliverables, engagement, per-client performance (health good/excellent/at_risk) and per-platform metrics; the analytics page renders agency vs client views; reports page generates/shares client report documents; the dashboard computes live stats (active clients, open tasks, month progress) from three APIs.",
+      "coupling": "high",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "GET /api/analytics -> {revenue, clients, deliverables, engagement, campaigns, tasks, clientPerformance[], platformMetrics[]}",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Real period filtering (timeRange state is ignored), snapshot tables for trends, no random numbers, auth + role gate, cache",
+      "evidence": "Mixed: real sums from DB plus fabricated values (see gotchas); reports are mock data"
+    },
+    {
+      "id": "admin-settings-console",
+      "name": "Admin settings console (tabs, invite, role overview)",
+      "category": "admin-console",
+      "paths": [
+        "agencyos/src/app/(dashboard)/settings/page.tsx"
+      ],
+      "summary": "Settings page with General, Team, Agency, Data tabs (last three admin-only via isAdmin): profile/notification toggles, team list from /api/users with role badges and an invite modal, agency info/billing/branding form, data export and 'delete all data' buttons.",
+      "coupling": "medium",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "M",
+      "interface": "tabs[] with adminOnly flag; <SettingSection icon title description adminOnly>; role badge map",
+      "external": [
+        "next-auth/react",
+        "lib/auth-context"
+      ],
+      "parameterize": "Wire save endpoints (settings table / org profile), invite flow (email token), real export (CSV/JSON streaming), audit log, typed-confirm for destructive actions",
+      "evidence": "Only the team list is data-backed"
+    },
+    {
+      "id": "team-directory-and-allocation",
+      "name": "Team directory, employee onboarding and client allocation",
+      "category": "admin-console",
+      "paths": [
+        "agencyos/src/app/(dashboard)/team/page.tsx",
+        "agencyos/src/app/api/users/route.ts"
+      ],
+      "summary": "Employee CRUD over /api/users (create, PATCH, delete), role filter/search, a 4-section onboarding modal (personal, bank, contact, employment), a role-permissions tab, and a client-allocation matrix that assigns SMM/designer/photographer etc. per client with toast notifications.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "GET/POST/PATCH/DELETE /api/users (?status ?role ?department; DELETE ?id); mapApiRoleToRole(); TeamAllocationView",
+      "external": [
+        "@prisma/client"
+      ],
+      "parameterize": "Role model shared with RBAC, soft delete, field-level encryption or exclusion for PII, allocation persisted to RetainerMonth role FKs",
+      "evidence": "Member CRUD persists; allocation uses hard-coded clientAllocations; PII sections are collected but not sent"
+    },
+    {
+      "id": "social-platform-icon-set",
+      "name": "Social platform icon set",
+      "category": "ui-component",
+      "paths": [
+        "agencyos/src/components/ui/social-icons.tsx"
+      ],
+      "summary": "Inline SVG path map for 8 platforms (Instagram, Facebook, YouTube, LinkedIn, Twitter/X, TikTok, Pinterest, Threads) with brand colors and a <SocialIcon platform size className/> component plus PlatformIcon export.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "<SocialIcon platform size? className?/>; SocialPlatform union",
+      "external": [],
+      "parameterize": "Brand-color map and platform list from config; confirm brand-asset licensing",
+      "evidence": "Used on clients, client detail, reports and analytics pages"
+    },
+    {
+      "id": "app-utils-formatters",
+      "name": "App utilities (cn, formatters, status colors)",
+      "category": "other",
+      "paths": [
+        "agencyos/src/lib/utils.ts",
+        "agencyos/src/lib/store.ts"
+      ],
+      "summary": "cn (clsx + tailwind-merge), formatDate and formatCurrency via Intl en-IN/INR, getMonthName, getInitials, slugify, calculateProgress, getStatusColor (maps ~20 status strings to success/warning/error/info/neutral), plus store.ts helpers getUniqueValues and filterBySearch.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "cn(...classes); formatDate(d); formatCurrency(amount, currency='INR'); getMonthName(1-12); getInitials(name); slugify(text); calculateProgress(delivered, quota); getStatusColor(status)",
+      "external": [
+        "clsx ^2.1.1",
+        "tailwind-merge ^3.4.0",
+        "class-variance-authority ^0.7.1 (installed, never imported)"
+      ],
+      "parameterize": "Locale and currency from app config; status->tone map per domain",
+      "evidence": "Imported across most pages; no tests"
+    },
+    {
+      "id": "manifesto-microcopy-engine",
+      "name": "Values/manifesto microcopy engine",
+      "category": "other",
+      "paths": [
+        "agencyos/src/lib/manifesto.ts",
+        "agencyos/src/components/manifesto/quote-of-day.tsx"
+      ],
+      "summary": "Deterministic quote-of-the-day (day-of-year modulo list), random task-completion and quality-check prompts, value-driven notification messages. Pattern is reusable (microcopy catalogue + selectors); content is the Merako manifesto.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "S",
+      "interface": "getQuoteOfTheDay(); getCompletionMessage(); getQualityPrompt(); MANIFESTO_TAGLINE, MANIFESTO_VALUES, NOTIFICATION_PROMPTS",
+      "external": [],
+      "parameterize": "Replace content with per-brand copy file (JSON); keep selector functions",
+      "evidence": "Used on login, sidebar, tasks completion toast"
+    },
+    {
+      "id": "worklog-save-first-protocol",
+      "name": "WORK_LOG save-first session protocol",
+      "category": "dev-process-agents",
+      "paths": [
+        "WORK_LOG.md",
+        "docs/WORK_LOG.md"
+      ],
+      "summary": "A repo-root ledger that gives an AI agent continuity across sessions: Current Status (what is built / pending), numbered user-feedback items with status markers, per-session notes, and a 'Rules for Claude' block: (1) save user feedback to the file, commit and push BEFORE working, (2) read the file first each session, (3) update statuses after each item and commit often, (4) before ending: document all feedback, update statuses, note blockers. docs/WORK_LOG.md is the companion engineering log (features, file tree, commits, design decisions).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "interface": "Markdown template: Current Status / User Feedback (numbered, DONE|pending) / Session Notes / Rules for Claude",
+      "external": [],
+      "parameterize": "Project name, branch convention; optionally machine-checkable status markers; a CLAUDE.md pointer telling agents to read it first",
+      "evidence": "Created because a prior session lost user feedback (WORK_LOG.md 'Session: 2026-02-04'); then kept updated through 19 numbered feedback items"
+    },
+    {
+      "id": "prd-maintenance-policy-and-changelog",
+      "name": "PRD as single source of truth with changelog",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/PRD.md"
+      ],
+      "summary": "PRD structure (exec summary, values, pain points with P0-P2 priority, goals, users, workflow, modules with data models, integration tiers, stack, SOP list, MVP scope, NFRs, roadmap, confirmed decisions, design system) plus a maintenance policy ('MUST be documented here before implementation', change-type process table), a dated changelog, 'Removed features' section and an approval checklist.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "docs/PRD.md sections 1-17; Changelog table (Date | Change | Reason); Approval table",
+      "external": [],
+      "parameterize": "Replace domain sections; keep the maintenance policy, changelog and decisions-confirmed table",
+      "evidence": "853 lines; changelog has 30 entries; but the policy was not followed for stack and design changes (see lessons)"
+    },
+    {
+      "id": "sop-template-library",
+      "name": "SOP template and agency SOP set",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/sops/01-client-onboarding.md",
+        "docs/sops/02-monthly-calendar-creation.md",
+        "docs/sops/03-content-approval-workflow.md",
+        "docs/sops/04-shoot-planning-execution.md",
+        "docs/sops/05-daily-execution.md",
+        "docs/sops/06-monthly-reporting.md",
+        "docs/sops/07-team-handoff-protocols.md"
+      ],
+      "summary": "Seven SOPs sharing one template (Purpose, Trigger, Owner, Timeline, Checklist with checkbox steps, Quality Checkpoints table, Escalation, '<App> Integration' mapping to screens, Templates, closing manifesto line). Each SOP maps process steps to app screens and statuses, which makes the docs double as feature specs.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "docs/sops/NN-name.md; PRD section 10 template (Purpose, Roles, Trigger, Steps, Checkpoints, Escalation, Tools Used, Related SOPs)",
+      "external": [],
+      "parameterize": "Keep the template and 'App Integration' section; replace content per vertical",
+      "evidence": "1,749 lines across 7 files; several SOP statuses (INTERNAL_REVIEW etc.) were implemented in UI"
+    },
+    {
+      "id": "social-publishing-integration-research",
+      "name": "Social publishing/analytics integration research",
+      "category": "third-party-integrations",
+      "paths": [
+        "docs/social-media-api-research.md"
+      ],
+      "summary": "Decision record comparing unified APIs (Ayrshare from $49/mo for 3 profiles, Late, Sociality.io, Outstand) with direct APIs (Meta Graph v22.0 two-step publish ~25 posts/24h, LinkedIn Posts API with Linkedin-Version YYYYMM header and 60-day tokens and w_organization_social scope, YouTube 10,000 units/day with 1,600 per upload, TikTok approval flow), brand-monitoring tools (Awario, Brandwatch, Mention), and a 3-phase plan (unified API MVP, direct APIs, ORM).",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 3,
+      "effort": "L",
+      "interface": "Design input only; sample `new Ayrshare(process.env.AYRSHARE_API_KEY)` post/analytics calls",
+      "external": [
+        "proposed env: AYRSHARE_API_KEY"
+      ],
+      "parameterize": "Build a provider-agnostic SocialPublisher adapter (post, schedule, analytics) with Ayrshare as first driver",
+      "evidence": "Research only; no code in repo calls any social API"
+    },
+    {
+      "id": "agency-domain-schema",
+      "name": "Agency operations domain schema",
+      "category": "domain-vertical",
+      "paths": [
+        "agencyos/prisma/schema.prisma",
+        "agencyos/prisma/setup.sql",
+        "agencyos/prisma/seed.ts"
+      ],
+      "summary": "The 16-model Prisma schema: User(+Auth.js tables), Client, Contract, RetainerMonth, SocialMediaCalendar, CalendarPost, Shoot, Task, Campaign, Lead, CRMLead, ChatChannel, ChatMessage, with relations, cascade rules and uniques.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "interface": "prisma/schema.prisma (553 lines)",
+      "external": [
+        "env: DATABASE_URL"
+      ],
+      "parameterize": "Strip to a generic core (User, Organization, Client/Account, Task, Lead) with tenant id; replace JSON strings with Json",
+      "evidence": "Generates and pushes cleanly; 5 of 16 models never queried"
+    }
+  ],
+  "lessons": [
+    "[DOC] Feedback and context were lost between sessions, which produced the WORK_LOG.md 'Save First, Work Second' protocol (WORK_LOG.md session of 2026-02-04): read the log first, update statuses, commit often, record feedback and blockers before ending.",
+    "[DOC] Login failed on the first Vercel deploy, so a demo Credentials provider was added, `trustHost: true` was set ('Required for Vercel'), both AUTH_SECRET and NEXTAUTH_SECRET were accepted, and the login page gained a Configuration-error message. Auth.js v5 on Vercel needs trustHost and a secret under either name.",
+    "[DOC] The 'Clients page not opening' report was closed as 'Build verified - links work, may need deployment sync': when a fix looks absent in production, first check that the deployed commit matches the branch.",
+    "[DOC] The first build shipped every API route on mock data ('Connect to real PostgreSQL / Replace mock data' stayed pending); live-data wiring landed later in PR #18 (claude/add-live-data-pages-EFtAd). Mock-only screens still remain: calendar approvals, retainers, clients/new, reports, parts of dashboard, header notifications.",
+    "[CODE] The PRD says it is the single source of truth and must be updated before implementation, yet it still describes Next 14, tRPC, shadcn/ui, Inngest, Cloudflare R2 and a blue-and-white theme, while the code is Next 16.1.6, plain route handlers, a dark glass theme (#050810) and has no jobs or storage. A doc policy without a check drifts.",
+    "[CODE] Several Prisma columns hold JSON in String fields (default \"[]\", e.g. schema.prisma:300 hashtags) and api/debug still prints 'Using default (SQLite)' while `*.db` is gitignored: an SQLite-era hangover on Postgres that blocks querying inside those fields.",
+    "[CODE] Three incompatible role vocabularies coexist (Prisma ADMIN|PROJECT_MANAGER|CREATIVE; auth-context ADMIN|MANAGER|TEAM_MEMBER|CLIENT; team page ACCOUNT_MANAGER and others) and the mapping code is duplicated in settings/page.tsx:132 and team/page.tsx:1416-1461. Define one role enum and one mapper.",
+    "[CODE, verified by running a build] The jwt callback hard-codes role 'CREATIVE' (auth.ts:57), so every signed-in session, including the demo user declared ADMIN, reports CREATIVE and the admin-only UI never renders.",
+    "[CODE, verified by probing a build] Authorization lives in the browser: ROLE_PERMISSIONS in auth-context.tsx is client-only, API routes at most check that a session exists, 8 of 15 route files have no auth() call (analytics, campaigns, chat/channels, chat/messages, crm-leads, leads, debug, seed), and PATCH handlers for tasks, retainers, users and shoots spread `...updates` straight into Prisma. Enforce permissions in the handler or a middleware, never only in the UI.",
+    "[CODE] UI workflow vocabularies are written into DB status columns that use a different vocabulary (shoot workflow stages and calendar approval statuses are mapped lossy via mapStatusToWorkflow, shoots/page.tsx:1416-1426), so state is lost on reload. The UI state machine and the schema enum must be one definition.",
+    "[CODE] The calendar and retainers pages hard-code useState(2) / useState(2026) for month and year (calendar/page.tsx:832-833, retainers/page.tsx), so the planner is frozen to one month.",
+    "[CODE] The analytics API fabricates numbers: Math.random at api/analytics/route.ts:80 and :99, previous = 0.9x and target = 1.1x at :105-107, on-time = 0.9x at :119. Mock-derived metrics must be labelled or removed before real users see them.",
+    "[CODE, verified by running a build] ThemeProvider returns null until mounted (theme-context.tsx:41-43), so server-rendered HTML for /login contains zero visible text: no SSR content, flash of blank page, bad for first paint and any crawler.",
+    "[CODE, verified by running scratch copies] Root starter is red on its own gates: Dockerfile `npm ci` cannot work (no root lockfile is committed), `npm run test:coverage` fails the 70% branch gate (63.63%), and `npm run lint` fails (2 parser errors because src/__tests__ is excluded from tsconfig, 1 prefer-const; the unquoted `src/**/*.ts` glob also skips app.ts and index.ts). agencyos has 24 lint errors and 140 warnings but tsc and `next build` pass.",
+    "[CODE, verified] List handlers swallow errors and answer 200 with [] or zeros (analytics, crm-leads, chat/channels, campaigns, leads), so a dead database is indistinguishable from an empty one; api/debug additionally echoes the raw Prisma error text including host:port.",
+    "[CODE] Several screens look finished but are not wired: CRM drag-and-drop is local-only (crm/page.tsx:361-392), the onboarding wizard submit is a console.log plus redirect (clients/new/page.tsx:210-214), settings Save/Export/Delete have no handlers, shoot creation is local-only (shoots/page.tsx:1524), the approval modal comment box only console.logs, and crm-leads uses `probability: body.probability || 20` which turns an explicit 0 into 20. Track UI-only features explicitly so demos do not over-promise."
+  ],
+  "secrets_found": [
+    {
+      "path": "agencyos/src/lib/auth.ts",
+      "kind": "hard-coded fallback Auth.js signing secret literal (line 21, a publicly guessable demo value used when AUTH_SECRET and NEXTAUTH_SECRET are unset); not a live credential but makes session JWTs forgeable if the env is missing"
+    },
+    {
+      "path": "agencyos/src/app/api/debug/route.ts",
+      "kind": "unauthenticated endpoint that echoes the first 30 characters of DATABASE_URL and the first 20 of GOOGLE_CLIENT_ID plus raw Prisma errors (secret-leak endpoint, no stored secret)"
+    }
+  ],
+  "coverage": "Surveyed all 103 git-tracked files at path level and read the load-bearing ones fully: both package.json files, agencyos/prisma/schema.prisma (553 lines, all 16 models), agencyos/vercel.json, next.config.ts, .env.example files (variable names only), every agencyos/src/lib file, every api route handler (16 route files, 36 handlers), components/ui, layout, providers and manifesto, the whole Express starter under src/, README.md, WORK_LOG.md, docs/WORK_LOG.md, docs/PRD.md (853 lines) and docs/social-media-api-research.md, and SOPs 01, 03, 06, 07 fully. Read partially: SOP 04 and 05 (first 120 lines), SOP 02 (grepped), agencyos/prisma/seed.ts (first 60 of 873), api/seed/route.ts (first 120 of 468), prisma/setup.sql (head and tail; 16 CREATE TABLE confirmed), components/calendar/post-editor.tsx (first 90 of 580), approval-review-modal.tsx (first 110 of 508), globals.css (first 120 of 778, design lens), package-lock.json (resolved versions only). The nine largest dashboard pages (clients/[id] 2048 lines, team 1934, shoots 1813, chat 1468, calendar 1202, tasks 1126, reports 1071, crm 962, ads 921) were studied through symbol greps and targeted slices, not line by line; behavioural claims about them cite line numbers and may miss secondary handlers. Skipped as non-informative: agencyos/public/*.svg (default create-next-app assets), favicon.ico, next-env.d.ts. Verification was by running, not only reading, in scratch copies outside the repo (the repo stays read-only and git status is clean): root npm test passed 12/12, test:coverage failed its 70% gate, lint failed, tsc passed; agencyos npm ci, prisma generate, tsc --noEmit (0 errors), eslint (24 errors, 140 warnings) and `next build` (33 routes) ran, then a production server was started on a scratch port and probed unauthenticated and with a demo login, and stopped. Not verified: any behaviour against a live PostgreSQL database (none was available, so authenticated CRUD results are from code reading), chat/messages and seed endpoints were not probed, the Vercel deployment itself was not inspected, and git history beyond the commit style and PR #18 mention was not mined."
+}

@@ -1,0 +1,483 @@
+{
+ "$comment": "Personal-data SHAPES. Fixtures are segment arrays joined at test time. allowCardSha256 holds sha-256 digests of the published payment test card numbers (allowed in test files only).",
+ "reservedEmailDomain": "(?:^|\\.)(?:example\\.(?:com|org|net)|example|test|invalid|localhost|local)$",
+ "fileLikeDomain": "\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|js|mjs|cjs|ts|tsx|jsx|json|md|html|txt|woff2?|ttf|otf|eot|map|py|ya?ml)$",
+ "allowEmails": [
+  "git@github.com",
+  "noreply@anthropic.com"
+ ],
+ "genericUser": "^(?:user|users|username|you|me|name|runner|root|app|node|ubuntu|ci|build|builder|home|shared|public|default|test|dev|someone|yourname|your-name|your_user|developer|foo|bar|example|www-data|postgres|vscode|github|circleci|jenkins|deploy|admin)$",
+ "maxCsvRows": 3,
+ "personalColumns": [
+  "(?:^|_)e_?mail(?:_?(?:address|id))?$|^mail$",
+  "(?:^|_)(?:phone|mobile|msisdn|telephone|tel|whatsapp|cell)(?:_?(?:number|no|num))?$",
+  "^(?:(?:full|first|last|sur|given|family|display|customer|client|member|student|patient|contact|user|owner|person|parent|guardian|employee|staff)_?)?name$|^surname$|^username$"
+ ],
+ "allowCardSha256": [
+  "477bba133c182267fe5f086924abdc5db71f77bfc27f01f2843f2cdc69d89f05",
+  "68594afe9c9cda525f6aca7a7316ca06c9db4952ba6f5217944581dc4a07e0b6",
+  "2f725bbd1f405a1ed0336abaf85ddfeb6902a9984a76fd877c3b5cc3b5085a82",
+  "3a134ef77d4e2e4cdad2d2945ff1f76c1a23296c93c851f6244220a8cedea130",
+  "19ff47cc8024c133d5845d3f8938caca289929031e7d508c3adf7adff177f0c2",
+  "9bbef19476623ca56c17da75fd57734dbf82530686043a6e491c6d71befe8f6e",
+  "304945e91de3deff52a61d08733141d72dd42ec9d47972f1060534d54c0c7f90",
+  "10f6a49b3088d98187bf43161da352a767662efa07658531b811edcf1b34fed6",
+  "51a4ae4c6ae999146474a67cbcb3b05fbcf4c17ab683043a066459da95513ea8",
+  "d8086d483c15c711ebba19f966b97d3c2adcba74025ff8d7e07c3698c9531deb",
+  "1c9d38ed26cd808fa3b02b9b3b988a7caf474e2e42d95789c0fe07e267c80d8f",
+  "d79449f462cec9af0d857c3e1af888d4fa8bbdaa511b9eaaafcd2805c4ea6471",
+  "dd13cdf9af9dd3baf46ce96aecd7163cabf381ccb21e63f15f0fa10b1c663fa9",
+  "b40e9bc7a74d50ab4f006ab0d3e85a8b96a5092989d5934623555f94ae48c836",
+  "576c15a8072461c216efb9bd7306a6fc6039b43a6763c4c1a05930a2dd7b788f",
+  "acd08f29a41f2e55ab0c4f774b1562b03ff01a905ed5b100f4facd43af572b1b",
+  "1d942407169d8f20c6f6152ff0c398ad1da85fd8694def8105b72140e5853472"
+ ],
+ "rules": [
+  {
+   "id": "pii.email",
+   "severity": "error",
+   "message": "An e-mail address is present.",
+   "hint": "Use a reserved example domain (example.com) in fixtures, docs and defaults.",
+   "regex": "(?<![\\w.%+/@-])[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@((?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,24})(?![\\w-])",
+   "validate": "realEmail",
+   "skipLock": true,
+   "selfTest": {
+    "flag": [
+     [
+      "maintainer",
+      "@",
+      "acme-client",
+      ".com"
+     ]
+    ],
+    "clean": [
+     [
+      "maintainer",
+      "@example",
+      ".com"
+     ],
+     [
+      "icon",
+      "@2x",
+      ".png"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.phone",
+   "severity": "error",
+   "message": "A phone number is present.",
+   "hint": "Use an obviously fictional number in fixtures and examples.",
+   "regex": "(?<![\\w+.])\\+\\d{1,3}[ .-]?(?:\\(?\\d{1,5}\\)?[ .-]?){1,4}\\d{2,6}(?![\\w])",
+   "validate": "phone",
+   "skipLock": true,
+   "selfTest": {
+    "flag": [
+     [
+      "Phone: +91 ",
+      "91234 ",
+      "56780"
+     ]
+    ],
+    "clean": [
+     [
+      "time: 2024-01-01T10:00:00+05:30"
+     ],
+     [
+      "call +1 555 ",
+      "0100"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.phone",
+   "severity": "error",
+   "message": "A phone number is present.",
+   "hint": "Use an obviously fictional number in fixtures and examples.",
+   "regex": "(?<![\\w.+-])(?:(?:\\+?91|0)[ -]?)?[6-9]\\d{4}[ -]?\\d{5}(?![\\w-])|(?<![\\w.+-])\\(?\\d{3}\\)?[ .-]\\d{3}[ .-]\\d{4}(?![\\w-])",
+   "validate": "phone",
+   "skipLock": true,
+   "context": "phone|mobile|\\bmob\\b|\\btel\\b|call|whatsapp|contact|cell|msisdn|sms",
+   "selfTest": {
+    "flag": [
+     [
+      "mobile: 91234 ",
+      "56780"
+     ]
+    ],
+    "clean": [
+     [
+      "mobile: 98765 ",
+      "43210"
+     ],
+     [
+      "order 91234 ",
+      "56780"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.local-path",
+   "severity": "error",
+   "message": "A path into a personal home directory is present.",
+   "hint": "Use a relative path or a generic placeholder such as /home/user.",
+   "regex": "(?:/home/|/Users/|[A-Za-z]:\\\\{1,2}Users\\\\{1,2})([^/\\\\\\s\\\"'<>:*?|]{1,40})",
+   "validate": "realUser",
+   "selfTest": {
+    "flag": [
+     [
+      "/home/",
+      "qa-tester-7",
+      "/project/src"
+     ]
+    ],
+    "clean": [
+     [
+      "/home/",
+      "user",
+      "/project/src"
+     ],
+     [
+      "C:\\Users\\",
+      "<name>",
+      "\\project"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.pan",
+   "severity": "error",
+   "message": "A tax permanent account number shape is present.",
+   "hint": "Remove it; fixtures use obviously fictional identifiers.",
+   "regex": "\\b[A-Z]{3}[ABCFGHJLPT][A-Z]\\d{4}[A-Z]\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "ABCP",
+      "E1234",
+      "F"
+     ]
+    ],
+    "clean": [
+     [
+      "ABCDE",
+      "12345"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.gstin",
+   "severity": "error",
+   "message": "A GST identification number shape is present.",
+   "hint": "Remove it; fixtures use obviously fictional identifiers.",
+   "regex": "\\b\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "27ABCPE",
+      "1234F1",
+      "Z5"
+     ]
+    ],
+    "clean": [
+     [
+      "27ABCPE",
+      "1234F"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.ifsc",
+   "severity": "error",
+   "message": "A bank branch code shape is present.",
+   "hint": "Remove it; fixtures use obviously fictional identifiers.",
+   "regex": "\\b[A-Z]{4}0[A-Z0-9]{6}\\b",
+   "context": "ifsc|bank|branch|account|beneficiary|payee|payout",
+   "selfTest": {
+    "flag": [
+     [
+      "ifsc: ABCD",
+      "0123456"
+     ]
+    ],
+    "clean": [
+     [
+      "const NODE",
+      "0ABCDEF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.aadhaar",
+   "severity": "error",
+   "message": "A national identity number shape is present.",
+   "hint": "Remove it; fixtures use obviously fictional identifiers.",
+   "regex": "\\b[2-9]\\d{3}[ -]\\d{4}[ -]\\d{4}\\b",
+   "context": "aadhaar|aadhar|uidai|\\buid\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "aadhaar 2345 ",
+      "6789 ",
+      "0123"
+     ]
+    ],
+    "clean": [
+     [
+      "order 2345 ",
+      "6789 ",
+      "0123"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.us-ssn",
+   "severity": "error",
+   "message": "A US social security number is present.",
+   "hint": "Remove it; use a reserved fake value built at test time.",
+   "regex": "(?<![\\d-])(?!000|666|9\\d\\d)\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}(?![\\d-])",
+   "context": "\\bssn\\b|social[ _-]?security",
+   "selfTest": {
+    "flag": [
+     [
+      "const ssn = '",
+      "512",
+      "-48",
+      "-2391';"
+     ]
+    ],
+    "clean": [
+     [
+      "const ssn = '",
+      "000",
+      "-48",
+      "-2391';"
+     ],
+     [
+      "const id = '512",
+      "-48",
+      "-2391';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.us-ein",
+   "severity": "error",
+   "message": "A US employer identification number is present.",
+   "hint": "Remove it; tax identifiers never ship in a copied file.",
+   "regex": "(?<![\\d-])\\d{2}-\\d{7}(?![\\d-])",
+   "context": "\\bf?ein\\b|employer[ _-]?id|tax[ _-]?id\\b|\\btin\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "const ein = '",
+      "54",
+      "-2391047';"
+     ]
+    ],
+    "clean": [
+     [
+      "const ref = '",
+      "54",
+      "-2391047';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.bank-account",
+   "severity": "error",
+   "message": "A bank account number is present next to an account word.",
+   "hint": "Remove it; payout details come from the payment provider, never from a file.",
+   "regex": "(?<![\\d.])\\d{9,18}(?![\\d.])",
+   "context": "account[ _-]?(?:no|number|num)\\b|\\bacct\\b|\\ba/c\\b|routing|bank[ _-]?account",
+   "selfTest": {
+    "flag": [
+     [
+      "const bankAccount = '",
+      "50100",
+      "2391047';"
+     ]
+    ],
+    "clean": [
+     [
+      "const orderId = '",
+      "50100",
+      "2391047';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.card-number",
+   "severity": "error",
+   "message": "A payment card number is present.",
+   "hint": "Use a documented test card only in test files, or build the number at test time.",
+   "regex": "\\b\\d{4}[ -]\\d{4}[ -]\\d{4}[ -]\\d{1,7}\\b|\\b3[47]\\d{2}[ -]\\d{6}[ -]\\d{5}\\b",
+   "validate": "card",
+   "selfTest": {
+    "flag": [
+     [
+      "card 4539 ",
+      "1488 ",
+      "0343 ",
+      "6467"
+     ]
+    ],
+    "clean": [
+     [
+      "card 4539 ",
+      "1488 ",
+      "0343 ",
+      "6468"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.card-number",
+   "severity": "error",
+   "message": "A payment card number is present.",
+   "hint": "Use a documented test card only in test files, or build the number at test time.",
+   "regex": "(?<![\\d.])\\d{13,19}(?![\\d.])",
+   "validate": "card",
+   "context": "card|visa|mastercard|amex|\\bpan\\b|c{2}[_-]?num",
+   "selfTest": {
+    "flag": [
+     [
+      "cardNumber = '",
+      "4539148803",
+      "436467",
+      "'"
+     ]
+    ],
+    "clean": [
+     [
+      "cardNumber = '",
+      "4539148803",
+      "436468",
+      "'"
+     ],
+     [
+      "orderId = '",
+      "4539148803",
+      "436467",
+      "'"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.iban",
+   "severity": "error",
+   "message": "An international bank account number is present.",
+   "hint": "Remove it; fixtures use obviously fictional identifiers.",
+   "regex": "\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b",
+   "validate": "iban",
+   "selfTest": {
+    "flag": [
+     [
+      "GB82 ",
+      "WEST ",
+      "1234 ",
+      "5698 ",
+      "7654 ",
+      "32"
+     ]
+    ],
+    "clean": [
+     [
+      "GB82 ",
+      "WEST ",
+      "1234 ",
+      "5698 ",
+      "7654 ",
+      "33"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.data-file",
+   "severity": "error",
+   "message": "A database or dump file is committed.",
+   "hint": "Remove the file; seeds and fixtures are synthetic and generated at run time.",
+   "nameRegex": "\\.(?:sqlite3?|db3?|dump|mdb)$",
+   "selfTest": {
+    "file": "data/store.sqlite",
+    "flag": [
+     [
+      ""
+     ]
+    ],
+    "clean": [
+     [
+      ""
+     ]
+    ],
+    "cleanFile": "data/store.json"
+   }
+  },
+  {
+   "id": "pii.data-file",
+   "severity": "error",
+   "message": "A database or dump file is committed.",
+   "hint": "Remove the file; seeds and fixtures are synthetic and generated at run time.",
+   "regex": "^-- (?:PostgreSQL database dump|MySQL dump|Dumping data for table)",
+   "selfTest": {
+    "file": "db/backup.sql",
+    "flag": [
+     [
+      "-- PostgreSQL database dump"
+     ]
+    ],
+    "clean": [
+     [
+      "-- seed data is generated"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pii.csv-columns",
+   "severity": "error",
+   "message": "A CSV, TSV or SQL file with personal columns and more than three data rows is committed.",
+   "hint": "Remove the file or generate synthetic rows at run time.",
+   "selfTest": {
+    "file": "seed/members.csv",
+    "flag": [
+     [
+      "email,name\n",
+      "a,b\n",
+      "c,d\n",
+      "e,f\n",
+      "g,h\n"
+     ]
+    ],
+    "clean": [
+     [
+      "email,name\n",
+      "a,b\n",
+      "c,d\n"
+     ],
+     [
+      "sku,price\n",
+      "a,1\n",
+      "b,2\n",
+      "c,3\n",
+      "d,4\n"
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,3159 @@
+{
+ "version": 1,
+ "candidates": {
+  "llm-gateway": {
+   "disposition": "unit",
+   "unit": "ai-gateway",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-drivers": {
+   "disposition": "unit",
+   "unit": "ai-gateway",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-structured-output": {
+   "disposition": "unit",
+   "unit": "ai-structured-output",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-pricing": {
+   "disposition": "unit",
+   "unit": "ai-gateway",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-usage-ledger": {
+   "disposition": "unit",
+   "unit": "ai-structured-output",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-controls": {
+   "disposition": "unit",
+   "unit": "ai-controls",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-kit-py": {
+   "disposition": "unit",
+   "unit": "py-llm-kit",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-guardrails": {
+   "disposition": "unit",
+   "unit": "ai-controls",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-fact-grounding": {
+   "disposition": "unit",
+   "unit": "ai-structured-output",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-eval-harness": {
+   "disposition": "unit",
+   "unit": "ai-eval-review",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-review-queue": {
+   "disposition": "unit",
+   "unit": "ai-eval-review",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "prompt-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "bm25-memory": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "outcome-learning": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-media-adapters": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "agent-runtime-kit": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-cascade-router": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "intent-router": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-feature-doctrine": {
+   "disposition": "unit",
+   "unit": "ai-controls",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-honesty-gate-py": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "ai-copy-critic-humanizer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "copy-lint": {
+   "disposition": "unit",
+   "unit": "design-lint",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "copy-registry": {
+   "disposition": "unit",
+   "unit": "content-blog",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "llm-extraction-jobs": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "forecast-scoring-py": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "seo-jsonld": {
+   "disposition": "unit",
+   "unit": "seo-kit",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "seo-next-kit": {
+   "disposition": "unit",
+   "unit": "seo-kit",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "seo-static-site-kit": {
+   "disposition": "unit",
+   "unit": "seo-static-kit",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "seo-html-parsers": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "seo-audit": {
+   "disposition": "unit",
+   "unit": "seo-kit",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "a11y-static-audit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "og-brand-assets": {
+   "disposition": "unit",
+   "unit": "design-brand-assets",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "markdown-lite-renderer": {
+   "disposition": "unit",
+   "unit": "content-blog",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "blog-engine": {
+   "disposition": "unit",
+   "unit": "content-blog",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "legal-pages-kit": {
+   "disposition": "unit",
+   "unit": "content-blog",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "site-identity": {
+   "disposition": "unit",
+   "unit": "seo-kit",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "public-static-pages-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "editorial-lifecycle": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "i18n-core": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "marketing-sections": {
+   "disposition": "unit",
+   "unit": "marketing-ui",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "marketing-shell-pricing": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "lead-magnet-tools": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "marketing-page-templates": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "directory-monetisation-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "search-analytics-tools": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "consent-attribution": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "static-article-generator": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "public-site-template": {
+   "disposition": "unit",
+   "unit": "tpl-marketing-next",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "dataviz-math": {
+   "disposition": "unit",
+   "unit": "ui-dataviz-core",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-frame": {
+   "disposition": "unit",
+   "unit": "ui-dataviz-core",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "stat-tile": {
+   "disposition": "unit",
+   "unit": "ui-dataviz-core",
+   "priority": "P0",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-line-area": {
+   "disposition": "unit",
+   "unit": "ui-charts",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-bars": {
+   "disposition": "unit",
+   "unit": "ui-charts",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-heatmap-grid": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-micro-meters": {
+   "disposition": "unit",
+   "unit": "ui-dataviz-core",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-palette-tokens": {
+   "disposition": "unit",
+   "unit": "design-dataviz-palette",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "chart-insight-engine": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "metric-registry": {
+   "disposition": "unit",
+   "unit": "page-dashboards",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "csv-export": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "report-delivery": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "report-page-kit": {
+   "disposition": "unit",
+   "unit": "page-dashboards",
+   "priority": "P1",
+   "cluster": "ai-content-analytics"
+  },
+  "social-metrics-sync": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "flutter-dataviz-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ai-content-analytics"
+  },
+  "data-layer-conventions": {
+   "disposition": "unit",
+   "unit": "db-client",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "ids-ulid-prefixed": {
+   "disposition": "unit",
+   "unit": "core-ids-utils",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "db-client-postgres": {
+   "disposition": "unit",
+   "unit": "db-client",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "db-migrate-runner": {
+   "disposition": "unit",
+   "unit": "db-migrate",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "db-ops-guards": {
+   "disposition": "unit",
+   "unit": "db-migrate",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "drizzle-schema-helpers": {
+   "disposition": "unit",
+   "unit": "db-client",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "db-soft-delete-recycle-bin": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "db-integrity-triggers": {
+   "disposition": "unit",
+   "unit": "db-integrity",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "pg-rls-policy-kit": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "pg-concurrency-toolkit": {
+   "disposition": "unit",
+   "unit": "db-integrity",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "db-document-numbering": {
+   "disposition": "unit",
+   "unit": "db-integrity",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "prisma-client-kit": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "py-sqlalchemy-db-kit": {
+   "disposition": "unit",
+   "unit": "py-data",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "py-sqlite-data-layer": {
+   "disposition": "unit",
+   "unit": "py-data",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "sqlite-store-node": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "cache-kit": {
+   "disposition": "unit",
+   "unit": "core-ids-utils",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "csv-import-engine": {
+   "disposition": "unit",
+   "unit": "data-csv",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "tenant-data-bundle": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "fs-atomic-json-store": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "retry-backoff": {
+   "disposition": "unit",
+   "unit": "core-errors",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "jobs-queue": {
+   "disposition": "unit",
+   "unit": "jobs-queue",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "job-runs-ledger": {
+   "disposition": "unit",
+   "unit": "jobs-queue",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "jobs-queue-bullmq": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "scheduler-core": {
+   "disposition": "unit",
+   "unit": "jobs-scheduler",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "cron-endpoint-guard": {
+   "disposition": "unit",
+   "unit": "jobs-scheduler",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "cron-http-tick": {
+   "disposition": "unit",
+   "unit": "jobs-scheduler",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "outbox-core": {
+   "disposition": "unit",
+   "unit": "jobs-outbox",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "exactly-once-send-claim": {
+   "disposition": "unit",
+   "unit": "jobs-outbox",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "due-item-dispatch": {
+   "disposition": "unit",
+   "unit": "jobs-outbox",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "job-batch-fairness": {
+   "disposition": "unit",
+   "unit": "jobs-scheduler",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "typed-event-bus": {
+   "disposition": "unit",
+   "unit": "core-ids-utils",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "py-supervised-loops": {
+   "disposition": "unit",
+   "unit": "py-runtime",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "py-pg-job-queue": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "rules-engine-core": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "sse-event-stream": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "polling-etag-hook": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "pg-event-log-cursor": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "optimistic-concurrency": {
+   "disposition": "unit",
+   "unit": "db-integrity",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "offline-write-queue": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "flutter-offline-sync-queue": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "storage-driver": {
+   "disposition": "unit",
+   "unit": "storage-kit",
+   "priority": "P0",
+   "cluster": "data-jobs-storage"
+  },
+  "storage-file-route": {
+   "disposition": "unit",
+   "unit": "storage-kit",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "upload-validate-sniff": {
+   "disposition": "unit",
+   "unit": "storage-kit",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "image-variants-sharp": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "assets-metadata-service": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "media-build-pipeline": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "ui-photo-credit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "ui-asset-library": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "py-storage-driver": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "py-gdrive-delivery": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "list-filter-state": {
+   "disposition": "unit",
+   "unit": "ui-data-views",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "ui-filter-bar": {
+   "disposition": "unit",
+   "unit": "ui-data-views",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "search-pg-trgm-fts": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "search-text-fold": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "search-ladder": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "search-bm25-rrf": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "vector-retrieval-pgvector": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "ui-command-palette": {
+   "disposition": "unit",
+   "unit": "ui-command",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "search-endpoint-registry": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "static-search-palette": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "static-filter-toolbar": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "data-jobs-storage"
+  },
+  "ui-search-surface": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "tag-taxonomy": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "flutter-smart-list-rules": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "data-jobs-storage"
+  },
+  "tokens-core": {
+   "disposition": "unit",
+   "unit": "design-tokens-contract",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "tokens-build": {
+   "disposition": "unit",
+   "unit": "design-tokens-build",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "color-science": {
+   "disposition": "unit",
+   "unit": "design-color-science",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "palette-solver": {
+   "disposition": "unit",
+   "unit": "design-color-science",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "tenant-accent": {
+   "disposition": "unit",
+   "unit": "design-dataviz-palette",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "contrast-gate": {
+   "disposition": "unit",
+   "unit": "design-tokens-build",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "theme-runtime": {
+   "disposition": "unit",
+   "unit": "design-theme-runtime",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "theme-switcher": {
+   "disposition": "unit",
+   "unit": "design-theme-runtime",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "display-preferences": {
+   "disposition": "unit",
+   "unit": "design-theme-runtime",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "base-css": {
+   "disposition": "unit",
+   "unit": "design-base-css",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "type-system": {
+   "disposition": "unit",
+   "unit": "design-brand-assets",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "font-pipeline": {
+   "disposition": "unit",
+   "unit": "design-brand-assets",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "motion-tokens": {
+   "disposition": "unit",
+   "unit": "design-base-css",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "surface-elevation": {
+   "disposition": "unit",
+   "unit": "design-tokens-contract",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "dataviz-palette": {
+   "disposition": "unit",
+   "unit": "design-dataviz-palette",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "class-merge-cn": {
+   "disposition": "unit",
+   "unit": "ui-scaffold",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "tone-variants": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "design-doctrine": {
+   "disposition": "unit",
+   "unit": "design-doctrine",
+   "priority": "P0",
+   "cluster": "design-tokens-themes"
+  },
+  "design-lint": {
+   "disposition": "unit",
+   "unit": "design-lint",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "design-specimen": {
+   "disposition": "unit",
+   "unit": "design-theme-runtime",
+   "priority": "P1",
+   "cluster": "design-tokens-themes"
+  },
+  "theme-presets-app": {
+   "disposition": "unit",
+   "unit": "themes-core",
+   "priority": "P1",
+   "cluster": "design-tokens-themes",
+   "split": [
+    [
+     "themes-core",
+     0.5
+    ],
+    [
+     "themes-ops",
+     0.5
+    ]
+   ]
+  },
+  "theme-presets-expressive": {
+   "disposition": "unit",
+   "unit": "themes-expressive",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "theme-presets-marketing": {
+   "disposition": "unit",
+   "unit": "themes-marketing",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "design-language-personalities": {
+   "disposition": "unit",
+   "unit": "themes-marketing",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "flutter-theme": {
+   "disposition": "unit",
+   "unit": "flutter-app-kit",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "brand-assets-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "design-tokens-themes"
+  },
+  "agent-rules-file": {
+   "disposition": "unit",
+   "unit": "agent-docs-kit",
+   "priority": "P0",
+   "cluster": "dev-process"
+  },
+  "project-memory-protocol": {
+   "disposition": "unit",
+   "unit": "agent-docs-kit",
+   "priority": "P0",
+   "cluster": "dev-process"
+  },
+  "architecture-contract-template": {
+   "disposition": "unit",
+   "unit": "agent-docs-kit",
+   "priority": "P0",
+   "cluster": "dev-process"
+  },
+  "arch-rules-enforcer": {
+   "disposition": "unit",
+   "unit": "module-verify",
+   "priority": "P0",
+   "cluster": "dev-process"
+  },
+  "release-gate-runner": {
+   "disposition": "unit",
+   "unit": "module-verify",
+   "priority": "P0",
+   "cluster": "dev-process"
+  },
+  "repo-integrity-check": {
+   "disposition": "unit",
+   "unit": "release-gates",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "requirements-trace": {
+   "disposition": "unit",
+   "unit": "adr-trace-kit",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "adr-kit": {
+   "disposition": "unit",
+   "unit": "adr-trace-kit",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "spec-driven-lint": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "dev-process"
+  },
+  "evidence-claims-lint": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "dev-process"
+  },
+  "parallel-agent-playbook": {
+   "disposition": "unit",
+   "unit": "process-pack",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "audit-and-review-protocol": {
+   "disposition": "unit",
+   "unit": "process-pack",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "prd-template-pack": {
+   "disposition": "unit",
+   "unit": "process-pack",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "engineering-doc-templates": {
+   "disposition": "unit",
+   "unit": "process-pack",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "sop-runbook-templates": {
+   "disposition": "unit",
+   "unit": "process-pack",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "design-doc-and-brief-templates": {
+   "disposition": "unit",
+   "unit": "design-doctrine",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "ui-conventions-contract": {
+   "disposition": "unit",
+   "unit": "ui-scaffold",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "component-gallery": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "dev-process"
+  },
+  "claude-config-kit": {
+   "disposition": "unit",
+   "unit": "agent-docs-kit",
+   "priority": "P1",
+   "cluster": "dev-process"
+  },
+  "skill-frontmatter-parser": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P2",
+   "cluster": "dev-process"
+  },
+  "node-cli-conventions": {
+   "disposition": "unit",
+   "unit": "foundry-cli-core",
+   "priority": "P2",
+   "cluster": "dev-process"
+  },
+  "format-locale": {
+   "disposition": "unit",
+   "unit": "core-money",
+   "priority": "P0",
+   "cluster": "domain-verticals"
+  },
+  "india-identifiers": {
+   "disposition": "unit",
+   "unit": "core-money",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "date-tz-kit": {
+   "disposition": "unit",
+   "unit": "core-time",
+   "priority": "P0",
+   "cluster": "domain-verticals"
+  },
+  "py-locale-time-kit": {
+   "disposition": "unit",
+   "unit": "py-runtime",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "core-utils": {
+   "disposition": "unit",
+   "unit": "core-time",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "ports-adapters-di": {
+   "disposition": "unit",
+   "unit": "core-ids-utils",
+   "priority": "P0",
+   "cluster": "domain-verticals"
+  },
+  "http-service-kernel": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "embed-widget-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "qr-svg-encoder": {
+   "disposition": "unit",
+   "unit": "core-ids-utils",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "city-portal-data-pack": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "workflow-state-machine": {
+   "disposition": "unit",
+   "unit": "dom-workflow",
+   "priority": "P0",
+   "cluster": "domain-verticals"
+  },
+  "approval-chain": {
+   "disposition": "unit",
+   "unit": "dom-workflow",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "rule-checks-with-override": {
+   "disposition": "unit",
+   "unit": "dom-workflow",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "escalation-sla-engine": {
+   "disposition": "unit",
+   "unit": "dom-workflow",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "intake-review-queue": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "versioned-document": {
+   "disposition": "unit",
+   "unit": "dom-client-portal",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "client-approval-portal": {
+   "disposition": "unit",
+   "unit": "dom-client-portal",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "signed-ruleset-engine": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "india-gst-rulepack": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "india-tds-rulepack": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "invoice-receipts-collections": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "task-core": {
+   "disposition": "unit",
+   "unit": "dom-crm-tasks",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "recurring-checklist": {
+   "disposition": "unit",
+   "unit": "dom-crm-tasks",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "field-job-checklist-portal": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "booking-core": {
+   "disposition": "unit",
+   "unit": "dom-booking",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "provider-slot-scheduler": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "capacity-booking-waitlist": {
+   "disposition": "unit",
+   "unit": "dom-booking",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "pricing-rules-quote": {
+   "disposition": "unit",
+   "unit": "dom-membership",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "stock-ledger": {
+   "disposition": "unit",
+   "unit": "dom-membership",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "reservable-inventory-core": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "seat-layout-document": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "seat-map-canvas": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "waitlist-offers": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "offline-scan-queue": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "scanner-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "claimable-directory-pages": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "directory-marketplace-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "attendance-geofence-sessions": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "crm-pipeline-core": {
+   "disposition": "unit",
+   "unit": "dom-crm-tasks",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "kanban-board-optimistic": {
+   "disposition": "unit",
+   "unit": "ui-motion-kanban",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "entity-resolution-core": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "merge-ledger-reconcile": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "merge-review-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "membership-lifecycle": {
+   "disposition": "unit",
+   "unit": "dom-membership",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "referral-program-rules": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "reviews-reputation": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "entitlement-quota-tracker": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "kb-articles": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "inbox-two-pane": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "lead-scoring-signals": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "content-calendar-approval": {
+   "disposition": "unit",
+   "unit": "vertical-content-engine",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "post-preview-frames": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "design-template-spec": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "api-client-actions": {
+   "disposition": "unit",
+   "unit": "server-actions",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "workflow-dag-viewer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "calculator-registry-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "shopify-theme-starter": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-events-ticketing": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "vertical-gym-studio": {
+   "disposition": "unit",
+   "unit": "vertical-institution-os",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "vertical-school-os": {
+   "disposition": "unit",
+   "unit": "vertical-institution-os",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-expense-approvals": {
+   "disposition": "unit",
+   "unit": "tpl-telegram-bot",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "vertical-legal-matters": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-content-engine": {
+   "disposition": "unit",
+   "unit": "vertical-content-engine",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-city-portal": {
+   "disposition": "unit",
+   "unit": "city-portal-kit",
+   "priority": "P1",
+   "cluster": "domain-verticals"
+  },
+  "vertical-agency-ops": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-rental-host-ops": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-event-agency-finance": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "vertical-conference-ops": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "trust-surfaces-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "event-day-ui-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "domain-verticals"
+  },
+  "auth-password-hashing": {
+   "disposition": "unit",
+   "unit": "auth-credentials",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-tokens-signed": {
+   "disposition": "unit",
+   "unit": "auth-credentials",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-login-throttle": {
+   "disposition": "unit",
+   "unit": "auth-credentials",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-request-guards": {
+   "disposition": "unit",
+   "unit": "sec-http-guards",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-sessions": {
+   "disposition": "unit",
+   "unit": "auth-sessions",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-credential-lifecycle": {
+   "disposition": "unit",
+   "unit": "auth-sessions",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-otp-signin": {
+   "disposition": "unit",
+   "unit": "auth-access",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-magic-link": {
+   "disposition": "unit",
+   "unit": "auth-access",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-mfa-totp": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-passkeys": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-access-links": {
+   "disposition": "unit",
+   "unit": "auth-access",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-api-keys": {
+   "disposition": "unit",
+   "unit": "auth-access",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "authjs-integration": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "oauth-connect-accounts": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "identity-access"
+  },
+  "auth-single-operator-gate": {
+   "disposition": "unit",
+   "unit": "auth-bootstrap",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-bootstrap": {
+   "disposition": "unit",
+   "unit": "auth-bootstrap",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "auth-ui-screens": {
+   "disposition": "unit",
+   "unit": "auth-ui",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-python-session-kit": {
+   "disposition": "unit",
+   "unit": "py-security",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-telegram-access": {
+   "disposition": "unit",
+   "unit": "py-telegram",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "rbac-core": {
+   "disposition": "unit",
+   "unit": "rbac",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "rbac-action-guards": {
+   "disposition": "unit",
+   "unit": "rbac",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "rbac-custom-roles-grants": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "rbac-ui-gates": {
+   "disposition": "unit",
+   "unit": "auth-ui",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "auth-route-wall": {
+   "disposition": "unit",
+   "unit": "rbac",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "authz-testkit": {
+   "disposition": "unit",
+   "unit": "rbac",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "tenancy-rls-postgres": {
+   "disposition": "unit",
+   "unit": "tenancy-rls",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "tenancy-isolation-guard": {
+   "disposition": "unit",
+   "unit": "tenancy-rls",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "tenancy-app-scoped": {
+   "disposition": "unit",
+   "unit": "tenancy-app-scoped",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "tenancy-membership-invites": {
+   "disposition": "unit",
+   "unit": "tenancy-app-scoped",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "entitlements-plans": {
+   "disposition": "unit",
+   "unit": "tenancy-app-scoped",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "feature-flags-settings": {
+   "disposition": "unit",
+   "unit": "ops-runtime",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "admin-user-management": {
+   "disposition": "unit",
+   "unit": "admin-console",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "operator-identity-break-glass": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "platform-tenant-console": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "identity-access"
+  },
+  "admin-shell-layout": {
+   "disposition": "unit",
+   "unit": "admin-console",
+   "priority": "P0",
+   "cluster": "identity-access"
+  },
+  "admin-flag-settings-panels": {
+   "disposition": "unit",
+   "unit": "admin-console",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "admin-crud-panels": {
+   "disposition": "unit",
+   "unit": "admin-console",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "admin-review-queue": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "identity-access"
+  },
+  "admin-audit-viewer": {
+   "disposition": "unit",
+   "unit": "admin-console",
+   "priority": "P1",
+   "cluster": "identity-access"
+  },
+  "admin-broadcast-maintenance": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "identity-access"
+  },
+  "admin-in-app-guide": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "identity-access"
+  },
+  "integration-kit": {
+   "disposition": "unit",
+   "unit": "int-webhooks",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "webhook-inbound": {
+   "disposition": "unit",
+   "unit": "int-webhooks",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "webhook-outbound": {
+   "disposition": "unit",
+   "unit": "jobs-outbox",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "idempotency-store": {
+   "disposition": "unit",
+   "unit": "int-webhooks",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "api-operation-registry": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "signed-public-api": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "connector-runtime": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "mcp-client-hub": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "mcp-server-surface": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "credential-vault-byok": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "email-sender": {
+   "disposition": "unit",
+   "unit": "comms-email",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "email-deliverability": {
+   "disposition": "unit",
+   "unit": "comms-email",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "email-bulk-guardrails": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "email-templates": {
+   "disposition": "unit",
+   "unit": "comms-email",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "contact-enrichment-waterfall": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "consent-precedence-rules": {
+   "disposition": "unit",
+   "unit": "sec-consent-dsr",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "outbound-send-policy": {
+   "disposition": "unit",
+   "unit": "comms-email",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "whatsapp-cloud": {
+   "disposition": "unit",
+   "unit": "comms-notify",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "sms-gateway": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "telegram-notify-py": {
+   "disposition": "unit",
+   "unit": "py-telegram",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "telegram-bot-py": {
+   "disposition": "unit",
+   "unit": "py-telegram",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "telegram-bot-node": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "web-push": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "wallet-passes": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "notification-dispatcher": {
+   "disposition": "unit",
+   "unit": "comms-notify",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "in-app-notifications": {
+   "disposition": "unit",
+   "unit": "ui-notices",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "alert-gating": {
+   "disposition": "unit",
+   "unit": "comms-notify",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "broadcast-sequence-engine": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "digest-builder": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "message-template-editor-ui": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "money-core": {
+   "disposition": "unit",
+   "unit": "core-money",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "razorpay-client": {
+   "disposition": "unit",
+   "unit": "pay-gateway",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "payment-gateway-core": {
+   "disposition": "unit",
+   "unit": "pay-gateway",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "payment-fulfilment-idempotent": {
+   "disposition": "unit",
+   "unit": "pay-gateway",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "stripe-billing-engine": {
+   "disposition": "unit",
+   "unit": "pay-billing",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "billing-entitlements-lifecycle": {
+   "disposition": "unit",
+   "unit": "pay-billing",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "usage-metering-wallet": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "gst-tax-engine": {
+   "disposition": "unit",
+   "unit": "core-money",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "invoice-engine": {
+   "disposition": "unit",
+   "unit": "pay-billing",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "ledger-double-entry": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "payout-orchestration": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "recurring-mandate-billing": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "accounting-export-tally-einvoice": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "identity-verification-india": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "esign-providers": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "integration-kit-py": {
+   "disposition": "unit",
+   "unit": "py-runtime",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "csv-safe": {
+   "disposition": "unit",
+   "unit": "data-csv",
+   "priority": "P0",
+   "cluster": "integrations-comms-money"
+  },
+  "zip-writer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "pdf-render-chromium": {
+   "disposition": "unit",
+   "unit": "doc-pdf",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "pdf-lib-documents": {
+   "disposition": "unit",
+   "unit": "doc-pdf",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "print-css-pagination-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "pdf-document-templates": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "og-share-card": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "markdown-safe-renderer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "report-deck-studio": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "share-links-tracked": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "polite-scraper": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "product-scraper-py": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "apify-client": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "evidence-fetch-cache": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "source-rights-register": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "ingestion-pipeline": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "review-queue-entity-resolution": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "csv-decode-resumable-import": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "csv-import-wizard-ui": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "browser-session-downloader": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "open-media-search": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "domain-registrar-clients": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "ical-sync-engine": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "notion-sync-adapter": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "google-workspace-client": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "google-workspace-py": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P1",
+   "cluster": "integrations-comms-money"
+  },
+  "social-provider-contract-py": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "social-providers-linkedin-x": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "social-providers-meta-youtube": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "social-quota-budgets": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "postiz-scheduler-client": {
+   "disposition": "backlog",
+   "class": "needs-human-decision",
+   "priority": "P2",
+   "cluster": "integrations-comms-money"
+  },
+  "nav-registry": {
+   "disposition": "unit",
+   "unit": "ui-layout-nav",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "app-shell-dashboard": {
+   "disposition": "unit",
+   "unit": "shell-app",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "page-frame-primitives": {
+   "disposition": "unit",
+   "unit": "shell-app",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "route-state-pages": {
+   "disposition": "unit",
+   "unit": "shell-app",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "safe-redirect": {
+   "disposition": "unit",
+   "unit": "sec-http-guards",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "auth-screens-kit": {
+   "disposition": "unit",
+   "unit": "auth-ui",
+   "priority": "P0",
+   "cluster": "layouts-shells-templates"
+  },
+  "shell-topbar-kit": {
+   "disposition": "unit",
+   "unit": "shell-app",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "shell-keyboard-layer": {
+   "disposition": "unit",
+   "unit": "ui-command",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "app-shell-consumer": {
+   "disposition": "unit",
+   "unit": "shell-public",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "mobile-bottom-nav": {
+   "disposition": "unit",
+   "unit": "shell-public",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "safe-area-viewport-css": {
+   "disposition": "unit",
+   "unit": "design-base-css",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "react-spa-runtime-kit": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "next-api-runtime-proxy": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "pwa-service-worker-kit": {
+   "disposition": "unit",
+   "unit": "shell-pwa",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "pwa-install-kit": {
+   "disposition": "unit",
+   "unit": "shell-pwa",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "electron-secure-shell": {
+   "disposition": "unit",
+   "unit": "electron-shell",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "electron-package-and-smoke": {
+   "disposition": "unit",
+   "unit": "electron-shell",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "page-skeleton-kit": {
+   "disposition": "unit",
+   "unit": "shell-app",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "list-page-template": {
+   "disposition": "unit",
+   "unit": "page-templates-core",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "settings-page-template": {
+   "disposition": "unit",
+   "unit": "page-templates-core",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "dashboard-page-templates": {
+   "disposition": "unit",
+   "unit": "page-dashboards",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "onboarding-wizard-kit": {
+   "disposition": "unit",
+   "unit": "page-dashboards",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "public-portal-shell": {
+   "disposition": "unit",
+   "unit": "shell-public",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "token-link-pages": {
+   "disposition": "unit",
+   "unit": "shell-public",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "marketing-site-shell": {
+   "disposition": "unit",
+   "unit": "marketing-ui",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "marketing-sections-kit": {
+   "disposition": "unit",
+   "unit": "marketing-ui",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "astro-multi-tenant-site-template": {
+   "disposition": "unit",
+   "unit": "city-portal-kit",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "shell-conventions-and-lint": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "shell-conformance-tests": {
+   "disposition": "unit",
+   "unit": "page-templates-core",
+   "priority": "P1",
+   "cluster": "layouts-shells-templates"
+  },
+  "app-shell-vanilla": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "flutter-app-shell": {
+   "disposition": "unit",
+   "unit": "flutter-app-kit",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "flutter-api-client": {
+   "disposition": "unit",
+   "unit": "flutter-app-kit",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "flutter-screen-templates": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "detail-page-template": {
+   "disposition": "unit",
+   "unit": "page-templates-core",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "review-desk-template": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "billing-pricing-pages": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "event-pages-template": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "directory-and-registry-pages": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "view-model-layer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "layouts-shells-templates"
+  },
+  "request-context": {
+   "disposition": "unit",
+   "unit": "core-errors",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "error-model": {
+   "disposition": "unit",
+   "unit": "core-errors",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "structured-logging": {
+   "disposition": "unit",
+   "unit": "core-observability",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "secret-redaction": {
+   "disposition": "unit",
+   "unit": "core-observability",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "secret-redaction-py": {
+   "disposition": "unit",
+   "unit": "py-security",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "observability-tracing-sentry": {
+   "disposition": "unit",
+   "unit": "ops-observability",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "health-checks": {
+   "disposition": "unit",
+   "unit": "ops-runtime",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "python-health-and-safe-boot": {
+   "disposition": "unit",
+   "unit": "py-runtime",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "config-env": {
+   "disposition": "unit",
+   "unit": "core-config-env",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "boot-guard-readiness": {
+   "disposition": "unit",
+   "unit": "ops-runtime",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "secret-resolver": {
+   "disposition": "unit",
+   "unit": "core-config-env",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "ssrf-safe-fetch": {
+   "disposition": "unit",
+   "unit": "sec-headers-ssrf",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "ssrf-guard-py": {
+   "disposition": "unit",
+   "unit": "py-security",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "rate-limit-core": {
+   "disposition": "unit",
+   "unit": "sec-rate-limit",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "client-ip-trusted-proxy": {
+   "disposition": "unit",
+   "unit": "sec-rate-limit",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "rate-limit-redis-lockout": {
+   "disposition": "unit",
+   "unit": "sec-rate-limit",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "fastapi-security-kit": {
+   "disposition": "unit",
+   "unit": "py-security",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "audit-log": {
+   "disposition": "unit",
+   "unit": "sec-audit-log",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "audit-hash-chain": {
+   "disposition": "unit",
+   "unit": "sec-audit-log",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "security-headers-csp": {
+   "disposition": "unit",
+   "unit": "sec-headers-ssrf",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "http-hardening-express": {
+   "disposition": "backlog",
+   "class": "stack-decision",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "input-guards": {
+   "disposition": "unit",
+   "unit": "sec-http-guards",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "envelope-encryption": {
+   "disposition": "unit",
+   "unit": "sec-field-crypto",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "credentials-vault-py": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "kill-switch-flags": {
+   "disposition": "unit",
+   "unit": "ops-runtime",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "consent-ledger": {
+   "disposition": "unit",
+   "unit": "sec-consent-dsr",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "dsr-export-erasure": {
+   "disposition": "unit",
+   "unit": "sec-consent-dsr",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "signed-links-cron-auth": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "db-least-privilege-role": {
+   "disposition": "unit",
+   "unit": "db-integrity",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "integrity-checks-self-healing": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "status-banners": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "safe-html-templating": {
+   "disposition": "unit",
+   "unit": "seo-static-kit",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "ci-guard-scanners": {
+   "disposition": "unit",
+   "unit": "guard-scanners",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "site-monitoring": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "docker-kit-node": {
+   "disposition": "unit",
+   "unit": "ops-deploy-kit",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "docker-kit-python": {
+   "disposition": "unit",
+   "unit": "ops-deploy-targets",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "railway-deploy-kit": {
+   "disposition": "unit",
+   "unit": "ops-deploy-kit",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "render-blueprint": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "deploy-vercel-static-hosts": {
+   "disposition": "unit",
+   "unit": "ops-deploy-targets",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "deploy-systemd-vps": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "backup-restore-sqlite-py": {
+   "disposition": "unit",
+   "unit": "py-data",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "s3-offsite-py": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "backup-postgres-node": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "ci-github-actions": {
+   "disposition": "unit",
+   "unit": "ops-deploy-kit",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "ci-electron-installer": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "monorepo-ts-baseline": {
+   "disposition": "unit",
+   "unit": "toolchain-root",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "flutter-build-baseline": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "demo-mode-seed-guard": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "hardened-static-server": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "vitest-pglite-kit": {
+   "disposition": "unit",
+   "unit": "test-vitest-pglite",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "test-rls-golden-acceptance": {
+   "disposition": "unit",
+   "unit": "tenancy-rls",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "test-fake-network-py": {
+   "disposition": "unit",
+   "unit": "toolchain-root",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "test-kit-node": {
+   "disposition": "unit",
+   "unit": "test-vitest-pglite",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "test-source-invariants": {
+   "disposition": "unit",
+   "unit": "module-verify",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "e2e-playwright-kit": {
+   "disposition": "unit",
+   "unit": "test-browser",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "a11y-gate": {
+   "disposition": "unit",
+   "unit": "test-browser",
+   "priority": "P0",
+   "cluster": "ops-security-quality"
+  },
+  "ui-guard-tests": {
+   "disposition": "unit",
+   "unit": "design-lint",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "quality-budget-gates": {
+   "disposition": "unit",
+   "unit": "test-browser",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "eval-harness": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "verify-all-gate": {
+   "disposition": "unit",
+   "unit": "release-gates",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "seeded-data-rng": {
+   "disposition": "unit",
+   "unit": "test-vitest-pglite",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "seo-html-audit-gate": {
+   "disposition": "unit",
+   "unit": "seo-kit",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "offline-smoke-harness": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ops-security-quality"
+  },
+  "pytest-ruff-dualdb-baseline": {
+   "disposition": "unit",
+   "unit": "toolchain-root",
+   "priority": "P1",
+   "cluster": "ops-security-quality"
+  },
+  "ui-package-scaffold": {
+   "disposition": "unit",
+   "unit": "ui-scaffold",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-button": {
+   "disposition": "unit",
+   "unit": "ui-atoms",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-form-field": {
+   "disposition": "unit",
+   "unit": "ui-forms",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-form-controls": {
+   "disposition": "unit",
+   "unit": "ui-forms",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-form-rhf-zod": {
+   "disposition": "unit",
+   "unit": "ui-forms",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-specialised-inputs": {
+   "disposition": "unit",
+   "unit": "ui-forms",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-date-time-pickers": {
+   "disposition": "unit",
+   "unit": "ui-overlays",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-form-wizard": {
+   "disposition": "unit",
+   "unit": "ui-form-flows",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-form-composition-patterns": {
+   "disposition": "unit",
+   "unit": "ui-form-flows",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "server-action-result-contract": {
+   "disposition": "unit",
+   "unit": "server-actions",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "public-form-kit": {
+   "disposition": "unit",
+   "unit": "ui-form-flows",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "public-intake-endpoint": {
+   "disposition": "unit",
+   "unit": "ui-form-flows",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "request-input-guards": {
+   "disposition": "unit",
+   "unit": "sec-http-guards",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "schema-validation-kit": {
+   "disposition": "unit",
+   "unit": "server-actions",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "python-strict-input-models": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "csv-import-export": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-overlays": {
+   "disposition": "unit",
+   "unit": "ui-overlays",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-overlays-headless": {
+   "disposition": "backlog",
+   "class": "merged-duplicate",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-confirm-consequence-dialogs": {
+   "disposition": "unit",
+   "unit": "ui-overlays",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-toast": {
+   "disposition": "unit",
+   "unit": "ui-feedback",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-feedback-states": {
+   "disposition": "unit",
+   "unit": "ui-feedback",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-query-state-freshness": {
+   "disposition": "unit",
+   "unit": "ui-feedback",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-table-primitives": {
+   "disposition": "unit",
+   "unit": "ui-data-views",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-data-table": {
+   "disposition": "unit",
+   "unit": "ui-data-views",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-status-tones": {
+   "disposition": "unit",
+   "unit": "ui-atoms",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-stat-metric": {
+   "disposition": "unit",
+   "unit": "ui-charts",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-money-display": {
+   "disposition": "unit",
+   "unit": "ui-atoms",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-surface-layout": {
+   "disposition": "unit",
+   "unit": "ui-layout-nav",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-avatar-icons-brand": {
+   "disposition": "unit",
+   "unit": "ui-atoms",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-navigation-tabs": {
+   "disposition": "unit",
+   "unit": "ui-layout-nav",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-navigation-structure": {
+   "disposition": "unit",
+   "unit": "ui-layout-nav",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-command-palette-core": {
+   "disposition": "unit",
+   "unit": "ui-command",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-app-shell-sidebar": {
+   "disposition": "backlog",
+   "class": "low-reuse",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-small-utilities": {
+   "disposition": "unit",
+   "unit": "ui-atoms",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-keyboard-shortcuts": {
+   "disposition": "unit",
+   "unit": "ui-command",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-a11y-kit": {
+   "disposition": "unit",
+   "unit": "ui-scaffold",
+   "priority": "P0",
+   "cluster": "ui-components"
+  },
+  "ui-preferences-speech": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "ui-motion-primitives": {
+   "disposition": "unit",
+   "unit": "ui-motion-kanban",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-kanban-dnd": {
+   "disposition": "unit",
+   "unit": "ui-motion-kanban",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-timeline-history": {
+   "disposition": "unit",
+   "unit": "ui-layout-nav",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-media-lightbox-gallery": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "ui-carousel-scroller": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "ui-markdown-lite": {
+   "disposition": "unit",
+   "unit": "content-blog",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-marketing-blocks": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "static-editorial-kit": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "static-overlay-toast-kit": {
+   "disposition": "unit",
+   "unit": "static-ui-kit",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "static-css-controls": {
+   "disposition": "unit",
+   "unit": "static-ui-kit",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "static-css-data-display": {
+   "disposition": "unit",
+   "unit": "static-ui-kit",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "static-forms-kit": {
+   "disposition": "unit",
+   "unit": "seo-static-kit",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "static-motion-rig": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "flutter-core-widgets": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "flutter-feedback-sheets-forms": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "ui-chart-kit-a11y": {
+   "disposition": "unit",
+   "unit": "ui-charts",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-qr-code-scanner": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  },
+  "consent-and-cookie-ui": {
+   "disposition": "unit",
+   "unit": "ui-notices",
+   "priority": "P1",
+   "cluster": "ui-components"
+  },
+  "ui-calendar-grids": {
+   "disposition": "backlog",
+   "class": "p2-defer",
+   "priority": "P2",
+   "cluster": "ui-components"
+  }
+ },
+ "aliases": {
+  "errors-core": "error-model",
+  "ui-primitives": "ui-package-scaffold",
+  "db-postgres": "db-client-postgres",
+  "ui-overlay": "ui-overlays",
+  "rate-limit": "rate-limit-core",
+  "logger": "structured-logging",
+  "logging-core": "structured-logging",
+  "authz-permission-matrix": "rbac-core",
+  "feature-flags": "feature-flags-settings",
+  "file-storage-signed-urls": "storage-driver",
+  "email-send": "email-sender",
+  "tenancy-rls": "tenancy-rls-postgres",
+  "auth-session": "auth-sessions",
+  "legal-pages": "legal-pages-kit",
+  "seo-metadata-kit": "seo-next-kit",
+  "explainable-score": "trust-surfaces-ui"
+ }
+}

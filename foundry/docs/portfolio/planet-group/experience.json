@@ -1,0 +1,1152 @@
+{
+  "repo": "planet-group",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/planet-group/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/planet-group/experience.json",
+  "one_liner": "City OS: six Astro editorial city portals plus a Next.js admin sharing one hand-written 'Brisk Neo-Editorial' CSS design system (2px ink outlines, hard offset shadows, cream canvas, four tinted accents, Bricolage Grotesque + Figtree) with a rich set of magazine, registry, SEO and CMS UI modules, no dark mode, no i18n and several accessibility gaps.",
+  "stack": [
+    "Astro 5 (static, per-city build via CITY env)",
+    "Next.js 15 + React 19 (admin dashboard)",
+    "TypeScript (dashboard) / .astro + .mjs (site, tools)",
+    "Hand-written CSS custom properties (no Tailwind, no component library)",
+    "marked ^14",
+    "gray-matter ^4",
+    "Leaflet 1.9.4 (unpkg CDN) + CARTO tiles",
+    "Open-Meteo (live temperature)",
+    "Google Fonts (Bricolage Grotesque, Figtree)",
+    "Cloudflare Pages (portals)",
+    "Railway (dashboard)",
+    "Node >= 20",
+    "Playwright (used here only for screenshots)"
+  ],
+  "modules": [
+    {
+      "id": "brisk-design-tokens",
+      "name": "Brisk design tokens (colour, type, shadow, radius)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/dashboard/src/app/globals.css"
+      ],
+      "summary": "The :root custom properties that define the whole Brisk Neo-Editorial look: ink/cream/surface neutrals, four saturated accents each with -ink and -tint companions, three hard-offset shadows, radius set and the Bricolage Grotesque + Figtree font stack. Duplicated (and already drifted) between site and dashboard.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by every one of 6 portals plus the admin dashboard; no tests; two copies drifted (--muted vs --ink-muted, --cream-2 #f2eee4 vs #f6f4ee, --line missing in dashboard).",
+      "interface": "CSS vars: --font-display --font-sans --surface --cream --cream-2 --ink --ink-muted --line --line-soft --blue/-ink/-tint --red/-ink/-tint --yellow/-tint --green/-ink/-tint --shadow-sm/--shadow/--shadow-lg --radius/--radius-md/--radius-pill",
+      "external": [
+        "Google Fonts (Bricolage Grotesque, Figtree)"
+      ],
+      "parameterize": "Promote to a semantic layer (--bg --fg --muted --border --primary --accent --success --warning --danger --info), add -ink for yellow, a spacing scale, a type scale, motion tokens (--dur-*, --ease-*), z-index scale, breakpoints; ship a dark theme and a per-brand accent override; self-host fonts."
+    },
+    {
+      "id": "neo-editorial-primitives",
+      "name": "Neo-editorial primitives (button, pill, chip, sticker, badge, panel)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/dashboard/src/app/globals.css"
+      ],
+      "summary": "Hand-written CSS primitives sharing one signature: 2px ink border plus hard offset shadow that 'pops' on hover (translate -1px/-1px, shadow +1px). Button (blue default, ghost, green, yellow, red), filter pill with .active, status chip, rotated sticker label, badge-tag, panel, section head.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Core of all pages; hover feedback is the only interaction state; no :focus-visible, :active or :disabled styles on the site (dashboard has :disabled only).",
+      "interface": ".b-btn(.ghost|.green|.yellow) .b-pill(.active) .b-chip(.green|.amber|.blue) .b-sticker(.blue|.green|.red) .badge-tag(.gold|.royal) .b-panel .b-section-head; dashboard: .btn(.ghost|.yellow|.green|.red|.sm) .chip(.live|.preview|.draft|.rejected) .panel",
+      "parameterize": "Merge the site and dashboard copies into one package, add real states (focus-visible, active, disabled, loading), size scale (sm/md/lg with 44px touch target), a11y-safe colour pairs (white on #0a84d0 is 4.02:1), remove the !important colour hack, convert to React and Astro components with variant props."
+    },
+    {
+      "id": "neo-content-card",
+      "name": "Content card with media, badges and footer",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/components/RegistryHub.astro",
+        "apps/site/src/pages/guides/index.astro"
+      ],
+      "summary": "Card with 200px media area (object-fit cover, hover zoom 1.04), top-left uppercase badge, bottom-right pill badge, body (title, accent subtitle, muted description) and a ruled footer with chips and a full-width ghost button. Falls back to a gradient initials placeholder when no image.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Rendered for guides, registries, events and related-items across 6 cities with audit 100/100 on every build.",
+      "interface": ".b-card > .b-card-media(.tall) + .b-badge-tl/.b-badge-br + .b-card-body(.b-card-title .b-card-sub .b-card-desc .b-card-foot); .b-placeholder (initials)",
+      "parameterize": "Make props explicit (image, badgeTL, badgeBR, title, subtitle, description, chips, cta), add width/height or aspect-ratio to stop CLS, make the whole card a single link target, add srcset."
+    },
+    {
+      "id": "kpi-stat-tile",
+      "name": "KPI / stat tile",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/dashboard/src/app/globals.css",
+        "apps/dashboard/src/components/DashboardHomeClient.tsx"
+      ],
+      "summary": "Small bordered tile with a large display-font number and an uppercase micro-label; background tint cycles by nth-child on the site, set inline on the dashboard. Used in page-header KPI grids and the admin KPI strip.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Seen on every list page and all dashboard screens.",
+      "interface": ".b-kpi > strong + span; .kpi > strong + span; .kpis grid auto-fit minmax(170px,1fr)",
+      "parameterize": "Add trend delta, loading skeleton, tabular-nums, tint prop instead of nth-child and inline background; fix orphan wrap (7th tile on its own row)."
+    },
+    {
+      "id": "hero-card-page-header",
+      "name": "Hero card page header with KPI grid",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/components/RegistryHub.astro",
+        "apps/site/src/pages/guides/index.astro",
+        "apps/site/src/pages/events/index.astro",
+        "apps/site/src/pages/directory/index.astro",
+        "apps/site/src/pages/404.astro"
+      ],
+      "summary": "Two-column bordered hero (sticker + H1 + muted lead on the left, 2x2 KPI tiles on the right) with a crumb row above. The common head of every index page; collapses to one column at 960px.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Identical structure reused on 5 page types (registry hub, guides, events, directory, 404).",
+      "interface": ".b-hero-card > div(.b-sticker .b-h1 .b-sub) + .b-kpis",
+      "parameterize": "Slot-based component (eyebrow, title, lead, actions, stats)."
+    },
+    {
+      "id": "editorial-site-shell",
+      "name": "Editorial site shell (topbar, masthead, sticky nav, footer)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "Astro base layout: dark utility strip, optional preview banner, centred masthead, sticky 3-column nav with mega dropdowns and search button, main slot, mobile dock, 4-column dark footer with network chips, and three modal mounts. Emits full SEO head, JSON-LD graph, speculation rules and Google Fonts.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Wraps every page of all 6 portals; build gate audit 100/100 (40 pages for Goa).",
+      "interface": "<Base title description canonicalPath ogType ogImage schemas noindex><slot/><slot name=\"head\"/>",
+      "external": [
+        "astro ^5",
+        "Google Fonts"
+      ],
+      "parameterize": "Drive nav, footer columns, utility-strip buttons and tagline from a config object instead of 913 lines of hard-coded Goa-style links; move the several hundred lines of inline scripts into modules; remove city imports."
+    },
+    {
+      "id": "mobile-bottom-dock-nav",
+      "name": "Mobile floating bottom dock (5 items)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/layouts/Base.astro"
+      ],
+      "summary": "Fixed, rounded, bordered 5-slot dock under 900px (Home, Events, Map, Directory, Search-action) with icon over 0.68rem label, is-active tint, footer gets 96px bottom padding. Desktop nav hides at the same breakpoint.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Verified in Playwright at 390px: dock display grid, 5 buttons each 72x44px, no horizontal overflow.",
+      "interface": ".pm-mobile-dock > a.pm-dock-btn(.is-active) | button[data-search-open]",
+      "parameterize": "Config-driven items and badges, safe-area-inset-bottom, hide-on-scroll option, aria-current instead of class only, hit area >= 48px."
+    },
+    {
+      "id": "mega-dropdown-nav",
+      "name": "Mega dropdown nav with coloured link dots",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/layouts/Base.astro"
+      ],
+      "summary": "Pill nav items with a pulsing red live dot, and two 440px dropdown panels (tinted header strip + 2-column grid of dot/title/subtitle links). Opens on hover and on click; click-away closes.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "aria-expanded is hard-coded false and never updated, role=menu without arrow-key handling, no Escape.",
+      "interface": ".pm-has-dropdown > button.pm-dropdown-trigger + .pm-dropdown-menu(.pm-dropdown-head .pm-dropdown-grid a.pm-dropdown-link)",
+      "parameterize": "Rebuild on a disclosure/popover pattern with correct aria and focus handling; data-driven."
+    },
+    {
+      "id": "masthead-brand-lockup",
+      "name": "Brand lockup (4-quadrant emblem + eyebrow + wordmark)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/layouts/Base.astro"
+      ],
+      "summary": "Brand mark built from a 2x2 CSS grid in blue/yellow/green/red with ink border and hard shadow, stacked with spaced uppercase eyebrow ('PLANET'), display wordmark and strapline. Replaced by an uploaded logo image when logoUrl is set; mini variant in the sticky nav.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for all 6 cities; same emblem is generated as favicon.svg by tools/assets.mjs.",
+      "interface": "brand.logoEyebrow, brand.logoText, brand.logoUrl; .pm-masthead-* , .nav-logo-mini, .b-logo-mark",
+      "parameterize": "Brand tokens (accent quadrants as variables), SVG lockup component, size variants."
+    },
+    {
+      "id": "command-palette-search",
+      "name": "Ctrl+K / '/' search palette over a prebuilt index",
+      "category": "search-filtering",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "apps/site/src/pages/search-index.json.ts",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "Modal palette opened by header button, Ctrl/Cmd+K, '/' (outside inputs) or any [data-search-open]; lazy-fetches /search-index.json, AND-matches whitespace terms against a lowercase text field, renders up to 14 results with type badge, ArrowUp/Down/Enter/Esc navigation and body scroll lock.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Works in the built site (screenshot 02); static index generated at build for guides, registries and events.",
+      "interface": "GET /search-index.json -> [{title,type,badge,url,summary,text}]; triggers [data-search-open]; .b-modal#b-search-modal",
+      "parameterize": "Add combobox/listbox ARIA with aria-activedescendant, focus trap and focus return, fuzzy ranking and highlight, recent searches, empty-state suggestions; move script to a module."
+    },
+    {
+      "id": "client-filter-toolbar",
+      "name": "Client-side filter toolbar (search + pills + select + empty state)",
+      "category": "search-filtering",
+      "paths": [
+        "apps/site/src/components/RegistryHub.astro",
+        "apps/site/src/pages/guides/index.astro",
+        "apps/site/src/pages/events/index.astro",
+        "apps/site/src/pages/directory/index.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "No-framework filtering: each card carries data-search/data-cat/data-timing/data-hood, a search input and pill groups toggle display, counts shown in pill labels, empty state with reset. Implemented four separate times with near-identical inline scripts.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Live on guides, events, registries and directory pages.",
+      "interface": "[data-search] [data-cat] [data-group] on items; #xx-search input; .b-pills > button[data-*]; .b-empty with reset button",
+      "parameterize": "One generic web component or hook with filter definitions, URL-state sync, aria-pressed on pills, aria-live result count, debounced input."
+    },
+    {
+      "id": "registry-hub-template",
+      "name": "Registry hub (directory listing) template",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/components/RegistryHub.astro",
+        "apps/site/src/lib/registries.ts",
+        "apps/site/src/pages/jobs/index.astro"
+      ],
+      "summary": "One generic listing page rendering any of five entity registries from a REGISTRIES config (label, path, noun, portrait flag, searchHint, blurb, schema type): breadcrumb, registry switcher pills, hero card with KPIs, filter toolbar, card grid, empty state, CollectionPage + ItemList JSON-LD. Each registry route is a 4-line wrapper.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "5 registries x 6 cities build at 100/100; routes jobs/startups/industries/legends/creators are 4-line files.",
+      "interface": "<RegistryHub registryKey=\"startups\"/>; REGISTRIES[key] config",
+      "parameterize": "Rename Registry to a neutral Directory/Collection concept; take entity shape and filters from config; remove geo/city copy."
+    },
+    {
+      "id": "registry-detail-template",
+      "name": "Entity profile (detail) template with sticky sidebar",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/components/RegistryDetail.astro",
+        "apps/site/src/lib/registries.ts",
+        "apps/site/src/lib/city.ts"
+      ],
+      "summary": "Profile page: crumbs, detail hero (4:3 or 4:5 photo with yellow offset shadow, sticker group, status chip, tags, Save and Copy-link pills), two-column body (answer box, highlights, FAQ) with sticky sidebar (fact sheet, CTA, claim panel, embeddable badge, back link) and related cards. Emits JobPosting/Person/Organization + FAQPage + BreadcrumbList.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Rendered for 20 Goa registry entries plus other cities; audit checks one h1, canonical, JSON-LD.",
+      "interface": "<RegistryDetail registryKey entity/>; Entity type in lib/city.ts (slug,name,tag,summary,description,group,tags,facts,highlights,faqs,ctaUrl,image,photoCredit)",
+      "parameterize": "Entity shape and sections configurable; remove claim/badge or make optional; related items by tag."
+    },
+    {
+      "id": "guide-article-template",
+      "name": "Editorial article template (crumbs, meta row, cover, answer, prose, FAQ, related)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/pages/guides/[slug].astro",
+        "apps/site/src/pages/guides/index.astro",
+        "apps/site/src/lib/city.ts"
+      ],
+      "summary": "Long-form article page: sticker category + read time, H1, byline/published/updated meta with Save and Copy buttons, cover figure with photo credit, direct-answer callout, rendered Markdown, FAQ, sponsor strip, newsletter box and related cards. Markdown + YAML frontmatter via gray-matter and marked.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "7 guides in Goa render; BUT a merge accident (lines 183-197) duplicates the sponsor + newsletter block inside the related-cards map, so each guide page carries 4 lead forms instead of 1 (verified in a scratch build of the Goa portal).",
+      "interface": "Frontmatter: title category excerpt readTime published updated status image photoCredit answer faqs[]",
+      "external": [
+        "gray-matter ^4",
+        "marked ^14"
+      ],
+      "parameterize": "Fix the duplicated block, sanitise HTML (set:html on marked output), add table of contents, heading anchors, reading-progress, author model."
+    },
+    {
+      "id": "home-magazine-template",
+      "name": "Magazine home page composition (14 sections)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/pages/index.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "Home assembled from stories reel, cover story + curator stack, four icon hub cards, ranked trending strip, 48h itinerary tabs, on-page search band, events strip, photo pillar hubs, bento registry panels, dish tiles, 35mm filmstrip, pull quote, bucket-list checklist and sponsor + newsletter. All content is derived from city.json, guides and registries so no copy is hard-wired except section chrome.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "Home page of all 6 portals; heavy inline styles; legacy 'mysuru-*' class names.",
+      "interface": "Data: city.hubs, city.dishes, city.itineraries, city.hero.featuredGuideSlug/curatorGuideSlugs, guides(), events(), registries",
+      "parameterize": "Split into section components with props; section order/visibility from config; replace inline styles with classes; remove Mysuru naming."
+    },
+    {
+      "id": "directory-dock-scrollspy",
+      "name": "Sectioned reference page with sticky anchor dock and scroll-spy",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/pages/directory/index.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "Utility directory (helplines, transit, hospitals, civic, climate): sticky pill dock of section anchors with IntersectionObserver scroll-spy (rootMargin -140px 0 -60% 0), smooth scroll + history.replaceState, in-page filter box, sectioned panels of value/detail/link tiles.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Live on 6 cities; data schema documented in docs/CITY-DATA-SCHEMA.md.",
+      "interface": "directory.json {intro, sections[{id,title,shortTitle,badge,description,items[{name,zone,value,detail,href,linkLabel}]}]}",
+      "parameterize": "Generic 'anchored sections' layout (docs, settings, help centre); aria-current on active link; respect reduced motion."
+    },
+    {
+      "id": "events-calendar-page",
+      "name": "Events calendar page with filters and .ics export",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/pages/events/index.astro",
+        "apps/site/src/lib/city.ts"
+      ],
+      "summary": "Event cards with poster, category and price badges, timing/category pills, neighbourhood select, free count KPI, per-card Add to Calendar (client-built .ics Blob), booking and map links, per-event Event JSON-LD (first 30), sponsor slot and newsletter box.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "61 Goa events render; ICS builder uses Date.now() UID and does not escape commas/newlines (RFC 5545 gap).",
+      "interface": "events.json item: title slug summary category timing_group start_date end_date venue{name,address,neighborhood,latitude,longitude,maps_url} pricing{is_free,price_type,amount,booking_url}",
+      "parameterize": "Extract ICS builder as a util with proper escaping and stable UID; month/week calendar view; timezone from config."
+    },
+    {
+      "id": "empty-and-404-states",
+      "name": "Empty, no-results and 404 states",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/pages/404.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "404 reuses the hero-card header with a red sticker, three CTAs (home, open search, guides) and four quick-link KPI tiles; no-results panels share .b-empty (title, hint, reset button). Loading states are plain text only.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "audit.mjs requires 404.html in every build.",
+      "interface": ".b-empty#xx-empty; 404.astro",
+      "parameterize": "Add illustrated empty states, error boundary pages (500/offline), skeleton loaders."
+    },
+    {
+      "id": "faq-accordion",
+      "name": "FAQ accordion on native <details> with FAQPage JSON-LD",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/components/RegistryDetail.astro",
+        "apps/site/src/pages/guides/[slug].astro",
+        "apps/site/src/lib/registries.ts"
+      ],
+      "summary": "Bordered details/summary rows with +/minus glyph via ::after, first item open; the same faqs[] array feeds faqSchema() so UI and structured data cannot drift.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Keyboard and screen-reader behaviour comes free from <details>; schema validated by audit.mjs.",
+      "interface": ".b-faq > details > summary + p; faqSchema(faqs, pageUrl)",
+      "parameterize": "Animate open/close with reduced-motion guard, deep-link by id."
+    },
+    {
+      "id": "answer-callout",
+      "name": "Direct-answer / executive-brief callout",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/guides/[slug].astro",
+        "apps/site/src/components/RegistryDetail.astro"
+      ],
+      "summary": "Green-tint boxed summary with tiny uppercase label placed above the prose: a 2-sentence AEO answer from frontmatter 'answer' (guides) or description (registries). A content pattern designed for AI and snippet extraction.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used on every guide and profile.",
+      "interface": ".b-answer > b + p",
+      "parameterize": "Variants (tip, warning, note) and an icon slot."
+    },
+    {
+      "id": "prose-markdown-article-styles",
+      "name": "Prose styles for rendered Markdown",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/lib/city.ts"
+      ],
+      "summary": "Typography for long-form HTML: 1.05rem base, bordered rounded tables with yellow-tint header, bordered images, h2/h3 scale; pipeline gray-matter + marked in guides().",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Guides include comparison tables that rely on these styles.",
+      "interface": ".b-prose; guides(): Guide[] {html,words,...}",
+      "external": [
+        "marked ^14",
+        "gray-matter ^4"
+      ],
+      "parameterize": "Add code block, blockquote, list, callout styles; sanitise; table overflow scroll on mobile."
+    },
+    {
+      "id": "breadcrumbs-jsonld",
+      "name": "Breadcrumb trail with BreadcrumbList JSON-LD",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/guides/[slug].astro",
+        "apps/site/src/components/RegistryDetail.astro"
+      ],
+      "summary": "Slash-separated crumb row ('Home / Guides / Title') in bold muted small type with a matching BreadcrumbList schema built per page by hand.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Present on all inner pages; schema hand-duplicated 6+ times.",
+      "interface": ".b-crumbs; BreadcrumbList items",
+      "parameterize": "Single component that renders both UI and schema from one items array; aria-current on last item."
+    },
+    {
+      "id": "seo-head-and-jsonld-graph",
+      "name": "SEO head + linked JSON-LD @graph builder",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "apps/site/src/lib/registries.ts"
+      ],
+      "summary": "Title/description/canonical/robots (noindex while status != live), OG + Twitter, geo meta, alternate links, and an @graph with NewsMediaOrganization, WebSite, TouristDestination plus per-page schemas linked by @id; schemaFor() maps registries to JobPosting, Person, Organization/LocalBusiness.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Gate in tools/audit.mjs fails builds on missing h1, title, description, canonical or invalid JSON-LD.",
+      "interface": "<Base schemas={[...]}/>; schemaFor(k, entity); faqSchema(faqs, url)",
+      "parameterize": "Replace hard-coded en-IN, TouristDestination and geo meta with config; per-page schema registry."
+    },
+    {
+      "id": "seo-geo-machine-endpoints",
+      "name": "Machine-readable endpoints (robots, llms.txt, sitemaps, rss, search index)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/pages/robots.txt.ts",
+        "apps/site/src/pages/llms.txt.ts",
+        "apps/site/src/pages/llms-full.txt.ts",
+        "apps/site/src/pages/sitemap.xml.ts",
+        "apps/site/src/pages/registry-sitemap.xml.ts",
+        "apps/site/src/pages/rss.xml.ts",
+        "apps/site/src/pages/search-index.json.ts"
+      ],
+      "summary": "Seven build-time endpoints: robots flips between Disallow-all (preview) and explicit allows for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended (live); llms.txt and llms-full.txt briefs; sitemap + registry sitemap; RSS 2.0; search-index.json.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "audit.mjs requires 11 endpoint/asset files per build (all present on 6 cities, 11/11).",
+      "interface": "GET /robots.txt /llms.txt /llms-full.txt /sitemap.xml /registry-sitemap.xml /rss.xml /search-index.json",
+      "external": [
+        "astro"
+      ],
+      "parameterize": "Generic collection registry feeds all endpoints; configurable bot allow-list."
+    },
+    {
+      "id": "svg-brand-asset-generator",
+      "name": "SVG favicon, OG card and per-article cover generator",
+      "category": "content-seo-marketing",
+      "paths": [
+        "tools/assets.mjs"
+      ],
+      "summary": "Node script that writes a 4-quadrant favicon with city initial, a 1200x630 default OG card (offset ink shadow, sticker, tagline wrapped to 2 lines) and a per-guide cover SVG cycling four colour palettes, plus Cloudflare _headers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "37 generated SVG files are tracked across 6 cities; idempotent unless --force; city:build runs it first.",
+      "interface": "node tools/assets.mjs <cityId> [--force]",
+      "external": [
+        "gray-matter"
+      ],
+      "parameterize": "Take brand tokens and font stack from a config; add PNG rasterisation (SVG OG images are not accepted by several social crawlers)."
+    },
+    {
+      "id": "cover-story-with-side-stack",
+      "name": "Cover story hero with curator side stack",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "1.6fr/1fr grid: large cover card (350px image, gradient scrim, yellow flagship badge, meta row, display title, excerpt, CTAs) beside a bordered list of 6 thumbnail + category + title rows with count pill.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Screenshot 01.",
+      "interface": ".cover-story-card + .editor-side-stack",
+      "parameterize": "Props-driven; single h1 rule (the cover title is the page h1)."
+    },
+    {
+      "id": "story-avatars-reel",
+      "name": "Story avatars reel",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "Horizontally scrolling row of 74px circular images in an amber gradient ring with a black pill badge and two-line label, Instagram-stories style entry points into hubs, guides, dishes and events.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Screenshot 01; images use loading=eager (8 at once).",
+      "interface": ".story-avatar-item > .story-avatar-ring > .story-avatar-img-wrap img + .story-avatar-badge",
+      "parameterize": "Seen/unseen ring state, keyboard scroll affordance, off-palette amber gradient (#d97706..#92400e) should become tokens."
+    },
+    {
+      "id": "icon-hub-card-grid",
+      "name": "Colour-coded icon hub cards",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "Four-up grid (2 at 1100px, 1 at 600px) of cards with a tinted 44px icon tile, uppercase status badge, title, muted description and bold link; colour class chooses tint.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Screenshot 01.",
+      "interface": ".pm-hub-grid > a.pm-hub-card.hub-(yellow|red|blue|green)",
+      "parameterize": "Accept any icon set (inline SVG today), colour as prop."
+    },
+    {
+      "id": "photo-overlay-card-grid",
+      "name": "Photo cards with gradient overlay (pillar, filmstrip, ranked)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "Full-bleed image cards with bottom gradient and text overlay: pillar hubs (auto-fit 260px), dark '35mm' filmstrip section with location badge and caption, and ranked trending thumbs with 01-04 numerals.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Home page; text-on-image contrast relies on a 0.88-0.96 alpha scrim.",
+      "interface": ".pm-pillar-card, .filmstrip-card, .trending-ranked-item",
+      "parameterize": "Single card with overlay variant; lazy + sized images."
+    },
+    {
+      "id": "pull-quote-card",
+      "name": "Pull-quote card with author deck",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "Cream card with oversized yellow quote mark (text-shadow ink), display-font quote, initials avatar, name and title; stacks at 640px.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Home page; the quote is just the brand tagline.",
+      "interface": ".curator-quote-card",
+      "parameterize": "Testimonial component with avatar image, rating, source."
+    },
+    {
+      "id": "interactive-checklist-progress",
+      "name": "Interactive checklist with progress bar (localStorage)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/pages/index.astro"
+      ],
+      "summary": "Grid of toggle buttons with checkbox, number and text; green fill progress track and 'n / total Completed' counter; state persisted per city in localStorage.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Home page.",
+      "interface": "#bucket-grid[data-total] .bucket-item[data-bucket-id]; localStorage key planet_bucket_<city>",
+      "parameterize": "aria-pressed, role=progressbar, multi-list support, server sync."
+    },
+    {
+      "id": "itinerary-pill-tabs-share",
+      "name": "Itinerary tabs with WhatsApp copy",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/pages/index.astro",
+        "apps/site/src/styles/brisk.css"
+      ],
+      "summary": "Pill tabs switch panes of time-stamped stop cards; a button composes plain text from the visible pane and copies it for WhatsApp, with transient 'Copied' feedback.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Home page of 6 cities; tabs lack role=tab/aria-selected.",
+      "interface": "city.itineraries[{id,label,summary,stops[{time,place,note}]}]",
+      "parameterize": "Proper tab semantics; share via Web Share API fallback to clipboard."
+    },
+    {
+      "id": "copy-link-share-actions",
+      "name": "Copy-link / copy-brief buttons with transient feedback",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "apps/site/src/pages/index.astro",
+        "apps/site/src/components/RegistryDetail.astro"
+      ],
+      "summary": "[data-copy-url] buttons copy a URL or HTML badge snippet via navigator.clipboard and swap their label for 1.6-1.8s ('Link Copied', 'Copied Brief', 'Copy Unsupported').",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on guides, profiles, itineraries, shortlist.",
+      "interface": "button[data-copy-url]",
+      "parameterize": "Toast instead of label swap, aria-live announcement, Web Share API."
+    },
+    {
+      "id": "shortlist-bookmarks",
+      "name": "Saved shortlist (bookmark) with modal and brief export",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "apps/site/src/components/RegistryDetail.astro"
+      ],
+      "summary": "Header pill with live count, toggle buttons on every profile and guide, modal listing saved items with remove, Copy Brief for WhatsApp and Clear; per-city localStorage and a window.PlanetShortlist API.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Works on built site; renders list with innerHTML from stored title/url (XSS-prone if storage is tampered).",
+      "interface": "window.PlanetShortlist.toggle({url,title,type}); [data-shortlist-btn]",
+      "parameterize": "Escape output (textContent), cross-tab sync via storage event, sync to account."
+    },
+    {
+      "id": "reading-progress-bar",
+      "name": "Reading progress bar",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/layouts/Base.astro"
+      ],
+      "summary": "Fixed 3px blue bar whose width tracks scroll percentage; aria-hidden; passive scroll listener.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Every page.",
+      "interface": "#b-read-progress",
+      "parameterize": "Use scroll-timeline where supported, honour reduced motion, token colour."
+    },
+    {
+      "id": "live-pulse-topbar-clock-weather",
+      "name": "Live pulse utility strip (IST clock + Open-Meteo temperature)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/layouts/Base.astro"
+      ],
+      "summary": "Dark strip text updated to 'City Live . HH:MM IST . 28 C' from the browser clock and a no-key Open-Meteo call, with Switch City and Shortlist pills on the right.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Screenshot 01.",
+      "interface": "#b-city-pulse[data-lat][data-lng][data-city]",
+      "external": [
+        "api.open-meteo.com"
+      ],
+      "parameterize": "Timezone from config, interval tick, cache, locale formatting."
+    },
+    {
+      "id": "modal-dialog-primitive",
+      "name": "Modal / dialog shell",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/site/src/layouts/Base.astro",
+        "apps/dashboard/src/app/globals.css",
+        "apps/dashboard/src/components/cms/ItemModal.tsx"
+      ],
+      "summary": "Site .b-modal (fixed scrim rgba(16,17,20,.56), 680px card, yellow-tint head with 'Esc' pill, scroll list) used for search, network switcher and shortlist; dashboard .modal-backdrop/.modal-card (860px) for the editor.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Only the search modal handles Escape; the network and shortlist modals show an 'Esc' button but ignore the key; none trap focus or restore it; dashboard modal has no role=dialog.",
+      "interface": ".b-modal[hidden] > .b-modal-card > .b-modal-head + body; .modal-backdrop > .panel.modal-card",
+      "parameterize": "Rebuild on <dialog> or Radix Dialog: focus trap, aria-labelledby, Esc, scroll lock, return focus, size variants, drawer variant for mobile."
+    },
+    {
+      "id": "city-map-leaflet-explorer",
+      "name": "Leaflet map explorer with filter pills and synced list",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/pages/map/index.astro"
+      ],
+      "summary": "Map page: Leaflet 1.9.4 with CARTO Voyager tiles, colour-coded circle markers (hubs #0a84d0, events #f50a0a, tech #0bc5a5, culture #ffa90f), filter pills, search box, scrolling pin list that flies to marker and opens popup, deterministic FNV-style offsets when coordinates are missing.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Built for 6 cities; markers for registries are synthetic (hash offsets), not real addresses.",
+      "interface": "pins: {id,group,badge,title,subtitle,href,lat,lng}",
+      "external": [
+        "leaflet 1.9.4 (unpkg CDN, no SRI)",
+        "CARTO basemap tiles"
+      ],
+      "parameterize": "Real coordinates only, SRI/self-host Leaflet, escape popup HTML, marker clustering, keyboard access to pins."
+    },
+    {
+      "id": "network-switcher-waitlist-modal",
+      "name": "Network switcher with waitlist vote form",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/site/src/layouts/Base.astro",
+        "cities/_network/network.json"
+      ],
+      "summary": "Modal grid of sibling portals (current highlighted) plus a 'vote for next city' form posting to the lead API; footer chips and a /switch/<id> cookie hop on local hosts.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Specific to the 150-city network concept.",
+      "interface": "form#b-waitlist-form -> POST {cityId,kind:'waitlist',requestedCity,email}",
+      "parameterize": "Generic multi-site switcher with config."
+    },
+    {
+      "id": "lead-capture-form-suite",
+      "name": "Lead capture forms (newsletter, sponsor, submission)",
+      "category": "forms-validation",
+      "paths": [
+        "apps/site/src/components/LeadCaptureBox.astro"
+      ],
+      "summary": "One card component with three variants: newsletter (name, email, button), sponsor (name, email, company, phone, tier select, URL, notes) and submission (category select, URL, notes). Honeypot field, JSON POST to a lead endpoint, coloured status line, button disabled while sending, query-string prefill for 'claim' flow.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used on guides, events, advertise, submit, home; placeholders replace labels, no aria-live, 5 repeated inline input style strings.",
+      "interface": "<LeadCaptureBox kind title subtitle ctaLabel compact/>; POST {cityId,kind,name,email,company,phone,tierId,category,websiteUrl,notes,estimatedValueInr,sourceUrl}",
+      "parameterize": "Use real labels + error text per field, aria-live status, shared Input/Select/Textarea components, schema validation shared with the server, CAPTCHA option."
+    },
+    {
+      "id": "native-sponsor-slot-card",
+      "name": "Native sponsor slot card",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/pages/index.astro",
+        "apps/site/src/pages/guides/[slug].astro",
+        "apps/site/src/pages/events/index.astro",
+        "cities/goa/monetization.json"
+      ],
+      "summary": "Tinted horizontal card (sticker badge, title, summary, CTA) rendered when monetization.json has an active sponsor for a named slot (home-strip, guide-inline, events-top); inline-styled and copy-pasted on three pages.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Slot editor exists in the dashboard.",
+      "interface": "activeSponsors[{slot,badge,title,summary,ctaLabel,ctaUrl,active}]",
+      "parameterize": "Single <SponsorSlot name/> component; labelled 'Sponsored' for ad disclosure; tracking."
+    },
+    {
+      "id": "pricing-tier-cards-media-kit",
+      "name": "Media-kit pricing tier cards",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/pages/advertise/index.astro"
+      ],
+      "summary": "Advertise page: yellow-tint hero panel, four stat cards, grid of tier cards (badge chip, monthly INR price in display font, summary, deliverables list, Book CTA) from monetization.sponsorshipTiers.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Data-driven for 6 cities.",
+      "interface": "sponsorshipTiers[{id,name,priceMonthly,billingCycle,badge,summary,deliverables[]}]",
+      "parameterize": "Generic pricing section (monthly/annual toggle, highlight tier, feature checklist); remove 'Mysuru' text."
+    },
+    {
+      "id": "sponsor-roi-estimator",
+      "name": "Sponsorship ROI / price estimator",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/pages/advertise/index.astro"
+      ],
+      "summary": "Calculator: tier select, 1-25 range slider, duration pills (3/6/12 months = 5/10/20 percent off), city-volume discount (15/25/35 percent), outputs monthly, total, reach and newsletter views; 'Apply Estimate' fills the sponsor form.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Reach multipliers (28000, 4800 per city) are hard-coded guesses.",
+      "interface": "#roi-tier #roi-cities #roi-months -> #roi-*-out; latestEstimate",
+      "parameterize": "Pure function with tests, config for discounts and reach, currency formatting from Intl."
+    },
+    {
+      "id": "claim-listing-and-trust-badge",
+      "name": "Claim listing panel and embeddable trust badge",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/components/RegistryDetail.astro",
+        "apps/site/src/components/LeadCaptureBox.astro"
+      ],
+      "summary": "Sidebar panels: 'Claim and Upgrade This Profile' linking to /submit/?claim=&registry= (prefills the form) and a copyable HTML 'Featured on <brand>' badge (backlink).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Flow works end to end through the lead API.",
+      "interface": "/submit/?claim=<name>&registry=<key>",
+      "parameterize": "Verification workflow, badge variants and SVG."
+    },
+    {
+      "id": "newsletter-html-email-template",
+      "name": "Weekly dispatch HTML + text email template",
+      "category": "messaging-notifications",
+      "paths": [
+        "tools/newsletter.mjs"
+      ],
+      "summary": "600px table-based inline-styled email: green header, optional sponsor block, latest guides, upcoming events, registry picks, dark footer; also .txt and .json meta. Compiled per city on demand.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "cities/goa/newsletters/2026-12-11.{html,txt,json} exist; dashboard previews it in an iframe.",
+      "interface": "node tools/newsletter.mjs <city|--all>",
+      "parameterize": "Uses a different palette (#14532D green, #C2410C) from the Brisk site: align tokens; add dark-mode meta, preheader, unsubscribe footer, MJML or react-email."
+    },
+    {
+      "id": "editorial-quality-gates",
+      "name": "Build gates: zero-emoji rule + HTML/SEO audit score",
+      "category": "testing-qa",
+      "paths": [
+        "tools/audit.mjs",
+        "tools/validate.mjs"
+      ],
+      "summary": "validate.mjs scans JSON/MD/Astro/TS/CSS for pictographic emoji (allows (c) (R) TM) and checks schemas; audit.mjs crawls dist/ for one h1, title, description, canonical, og:image, valid JSON-LD @graph types, broken internal links and images, emoji; score = 100 - 10*issues - 2*warnings; exit 1 on issues.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "audit-report.json for all 6 cities: score 100, 26-40 pages, 0 issues.",
+      "interface": "node tools/validate.mjs <id|--all>; node tools/audit.mjs <id>",
+      "parameterize": "Add accessibility checks (axe, alt text, labels, contrast), image dimension and weight budgets, token-usage lint (no raw hex), link checker for externals."
+    },
+    {
+      "id": "admin-ui-primitives",
+      "name": "Admin UI primitives (button, chip, input, table, tabs, log)",
+      "category": "ui-component",
+      "paths": [
+        "apps/dashboard/src/app/globals.css",
+        "apps/dashboard/src/components/TopBar.tsx"
+      ],
+      "summary": "Dashboard CSS kit: .btn variants + .sm, status chips (live/preview/draft/rejected), .input/.select (12px radius, 2px ink), yellow-header table, pill tabs, terminal-style .log, media cards, modal. The same visual language as the site in 254 lines.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Screenshot 05; 205 inline style objects supplement it.",
+      "interface": ".btn .chip .input .select .panel .kpi .tabs .tab table .log .media-card .modal-*",
+      "parameterize": "Merge with site primitives into one package; React components with variants; table dense mode; label/aria-support."
+    },
+    {
+      "id": "admin-shell-topbar",
+      "name": "Admin shell: top bar + page wrap",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/TopBar.tsx",
+        "apps/dashboard/src/app/layout.tsx",
+        "apps/dashboard/src/app/globals.css"
+      ],
+      "summary": "Sticky white bar with the emblem and 'City OS Admin' wordmark, ghost pill nav (All Cities, Network CRM, 150-City Expansion, Sign Out) over a 1240px cream page wrap.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by every dashboard route.",
+      "interface": "<TopBar/>; .wrap",
+      "parameterize": "Left sidebar variant, nav config and active state, user menu, mobile drawer."
+    },
+    {
+      "id": "admin-login-screen",
+      "name": "Admin sign-in screen",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/dashboard/src/app/login/page.tsx"
+      ],
+      "summary": "Centred 460px panel with emblem, H1, helper text, password input, error chip and busy-state submit button. Posts to /api/auth.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Works in dev; input has only a placeholder (no label).",
+      "interface": "POST /api/auth {password}",
+      "parameterize": "Label + autocomplete attributes, show-password, error aria-live, SSO buttons slot."
+    },
+    {
+      "id": "admin-kpi-cockpit-home",
+      "name": "Admin home cockpit (KPI strip + readiness matrix + cards + create form)",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/DashboardHomeClient.tsx"
+      ],
+      "summary": "Yellow-tint hero, 7 KPI tiles, readiness table (status chip, audit score chip, counts, Manage/Preview), per-city cards with metrics and last-run times, and a scaffold-a-city form with a log panel.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Observed in a local scratch run (not saved as a shot); the Quick Links cell uses display:flex on a <td>, which breaks row borders.",
+      "interface": "Props: initialCities: CitySummary[], analytics: FleetAnalytics",
+      "parameterize": "Generic 'entity fleet' dashboard: configurable KPIs, columns and actions."
+    },
+    {
+      "id": "tabbed-workspace-with-op-log",
+      "name": "Tabbed workspace with global busy lock and operation log",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/CityDetailClient.tsx"
+      ],
+      "summary": "Header action cluster, KPI strip, eight pill tabs, shared runAction(action) that locks all buttons while busy and appends a timestamped result to a dismissible Operation Log panel. A cheap, consistent feedback model for long server tasks.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Screenshot 05; tablist has role=tablist but tabs lack role=tab/aria-selected.",
+      "interface": "runAction(action, extra) -> POST /api/cities/:id/action",
+      "parameterize": "Toast + job-status stream, per-action busy state, proper tab semantics."
+    },
+    {
+      "id": "review-queue-lifecycle-table",
+      "name": "Draft / published / rejected review queue table",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/CityDetailClient.tsx"
+      ],
+      "summary": "Filterable table with status chip, type, title+slug, summary and row actions (Edit, Approve, Draft, Delete) plus 'Approve All Drafts' and New Guide/Profile buttons; PUBLISH_ONLY semantics explained inline.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Screenshot 05; Delete has no confirmation and no undo.",
+      "interface": "items: DraftReviewItem[] {kind,slug,title,category,summary,status,registryKey}",
+      "parameterize": "Confirmation dialog + undo toast, bulk selection, pagination, diff view."
+    },
+    {
+      "id": "content-editor-modal",
+      "name": "Content editor modal (fields, FAQ builder, media picker, markdown preview)",
+      "category": "forms-validation",
+      "paths": [
+        "apps/dashboard/src/components/cms/ItemModal.tsx"
+      ],
+      "summary": "Modal form that switches between guide and registry editors: text fields, tags (comma) and highlights (one per line), dynamic FAQ pair rows, featured photo with library picker and credit, textarea body with a regex-based preview toggle, Save draft vs Approve.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Preview does not render tables or lists although guides rely on them; inputs use placeholders not labels.",
+      "interface": "<ItemModal cityId mode initial mediaList busy onClose onSave/>",
+      "parameterize": "Field components with labels and validation; real Markdown preview (same renderer as site); unsaved-changes guard."
+    },
+    {
+      "id": "media-library-manager",
+      "name": "Media library grid with upload and external search import",
+      "category": "storage-media",
+      "paths": [
+        "apps/dashboard/src/components/cms/MediaLibraryTab.tsx",
+        "apps/dashboard/src/app/globals.css"
+      ],
+      "summary": "Upload with folder select, Wikimedia Commons search with author/licence and Import, thumbnail grid with path, size, credit, Copy Path and Delete.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Attribution captured to media-manifest.json and shown on site as 'Photo: X (CC BY) via Wikimedia Commons'.",
+      "interface": "GET/POST/DELETE /api/cities/:id/media",
+      "external": [
+        "Wikimedia Commons API"
+      ],
+      "parameterize": "Generic asset manager: drag-drop, bulk delete, usage tracking, alt-text field (missing today)."
+    },
+    {
+      "id": "crm-leads-subscribers-console",
+      "name": "CRM console (leads pipeline, subscribers, waitlist, CSV)",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/CrmClient.tsx"
+      ],
+      "summary": "Pipeline KPIs (total, sponsor count, pipeline INR, won INR, subscribers, waitlist votes), tab set with city/kind filters, lead table with status transitions and delete, subscriber table, waitlist demand roll-up and CSV export links.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Wired to /api/network/leads and /subscribers.",
+      "interface": "PATCH /api/network/leads {id,status}; DELETE ...; GET ?format=csv",
+      "parameterize": "Kanban view, assignee, notes timeline, confirm-on-delete."
+    },
+    {
+      "id": "json-raw-editor-panel",
+      "name": "Raw JSON editor panel",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/cms/DirectoryTab.tsx"
+      ],
+      "summary": "Monospace textarea editing directory.json with parse-on-save and alert() on error.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Used because no structured editor exists.",
+      "interface": "PUT /api/cities/:id/directory",
+      "parameterize": "Schema-driven form (sections/items repeater) with inline validation."
+    },
+    {
+      "id": "fleet-expansion-console",
+      "name": "Fleet expansion console (progress bar, batch actions, blueprint table)",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/ExpansionClient.tsx"
+      ],
+      "summary": "Progress meter 'n / 150 cities', five fleet-wide action buttons, blueprint table with tier, hubs, status chip and Seed/Launch actions, region filter.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Uses var(--line), which is undefined in the dashboard stylesheet, so the progress card loses its border.",
+      "interface": "POST /api/network/fleet {action,cityId,limit}",
+      "parameterize": "Generic batch-operation console."
+    },
+    {
+      "id": "sponsor-tier-editor-with-email-preview",
+      "name": "Sponsor slot + tier editor with email iframe preview",
+      "category": "admin-console",
+      "paths": [
+        "apps/dashboard/src/components/cms/MonetizationTab.tsx"
+      ],
+      "summary": "Editors for active sponsor slots (slot select, name, badge, headline, CTA, URL, active) and pricing tiers; newsletter name/cadence; 'Compile Weekly Issue' with srcDoc iframe preview and Copy HTML.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Closes the loop with the site's sponsor slot and the email template.",
+      "interface": "GET/PUT /api/cities/:id/monetization; POST /newsletter",
+      "parameterize": "Sandbox the iframe, add test-send, A/B subject."
+    },
+    {
+      "id": "terminal-log-panel",
+      "name": "Terminal-style log panel",
+      "category": "ui-component",
+      "paths": [
+        "apps/dashboard/src/app/globals.css",
+        "apps/dashboard/src/components/CityDetailClient.tsx"
+      ],
+      "summary": "Dark mono pre block (max 260px, scroll) used for operation output; timestamp + action header; Clear button.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in 3 screens.",
+      "interface": ".log",
+      "parameterize": "ANSI colour, copy button, streaming via SSE, aria-live=polite."
+    },
+    {
+      "id": "progress-meter-bar",
+      "name": "Progress meter bar",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/site/src/styles/brisk.css",
+        "apps/dashboard/src/components/ExpansionClient.tsx"
+      ],
+      "summary": "Bordered 12px track with a green fill and numeric caption: used for the home bucket-list completion (width transition .25s) and the dashboard 'n / 150 cities' network scale meter. The only data-visualisation primitive in the repo (there are no chart components).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Site: .bucket-progress-track/.bucket-progress-fill; dashboard: inline-styled div with var(--line), which is undefined there.",
+      "interface": ".bucket-progress-track > .bucket-progress-fill[style=width:%]",
+      "parameterize": "role=progressbar with aria-valuenow, colour tokens (success/warning), segmented and circular variants, reduced-motion guard."
+    }
+  ],
+  "lessons": [
+    "A distinctive brand needs very few tokens: the whole Brisk look is about ten values (ink, cream, four accents with -tint/-ink, 3 hard shadows, pill radius, 2 fonts). Foundry should ship it as a semantic token file and generate site CSS, dashboard CSS, OG/favicon SVG and email colours from the same source instead of the four hand-copied palettes found here.",
+    "One template plus per-tenant JSON (city.json brand fields, registries, FAQs) scales to six portals with zero template forks; add per-tenant accent tokens, otherwise every tenant looks identical.",
+    "The same faqs[] and entity arrays drive both visible UI (details/summary, cards) and JSON-LD (FAQPage, ItemList, TouristDestination), so SEO structured data cannot drift from content.",
+    "Build-time quality gates (validate.mjs schema + emoji regex, audit.mjs one-H1, canonical, og:image, JSON-LD types, broken links, score 100 - 10*issues - 2*warnings) keep six sites consistent and are a reusable pattern, but they missed a duplicated lead-form block (4 forms per guide page), so add DOM-count assertions for singleton components.",
+    "A preview/live status flag that drives banner, robots Disallow and noindex in one place is a safe release switch worth reusing.",
+    "Data-attribute client filtering (data-title/data-tags + a tiny inline script) and a command palette over a static search-index.json give app-like UX without a framework or server.",
+    "Mobile-first Indian UX: floating bottom dock with a search action, WhatsApp-ready plain-text share/copy, IST clock, INR with en-IN grouping, horizontal scroll rails; the dock is the only touch-target-compliant control (72x44), pills are 36px.",
+    "Hand-pasted inline SVG icons and 283 + 205 inline style attributes made restyling and theming painful: Foundry needs an Icon component, variant props, and a rule that inline style is only for dynamic values.",
+    "Declare every token you reference: --line is undefined in the dashboard (borders vanish), --ease-pop is undefined on the site; lint for undefined custom properties and for classes that have no CSS rule (.b-btn.primary, .b-sticker.amber).",
+    "Do not duplicate the design system across apps: the dashboard copy already drifted (--muted vs --ink-muted, different cream-2, no shadows/--line); share one package.",
+    "Accessibility must be baked into primitives: no :focus-visible, no prefers-reduced-motion, no aria-live on form status, placeholders as labels, tablist without tab roles, modals without focus trap or Esc on two of three, white on #0a84d0 at 4.02:1 and on #f50a0a at 4.26:1.",
+    "Destructive and publish actions need confirmation and undo: the admin console deletes queue items, media, events and leads immediately and uses alert() for errors; Foundry's admin primitives should include ConfirmDialog, Toast and aria-live regions.",
+    "Naming debt compounds: legacy Planet Mysuru class names (.mysuru-*, .pm-*) coexist with .b-* and kebab names, and 'Mysuru' copy leaked into a Goa-era page; keep module names neutral from day one.",
+    "Images are the weight (74MB repo, 182 avif/161 jpg/4 png, 1.9MB PNG) with no srcset or Astro Image and 0 of 15 img tags carrying width/height; media modules should include a responsive image component and an optimiser step.",
+    "String-built HTML (shortlist modal innerHTML from localStorage, Leaflet popups) is an XSS risk; shared client modules should render with textContent or a tiny escaping helper."
+  ],
+  "secrets_found": [
+    {
+      "path": "apps/dashboard/src/lib/auth.ts",
+      "kind": "hard-coded default admin password fallback in source (dev fallback when env var missing)"
+    },
+    {
+      "path": "apps/dashboard/src/lib/auth.ts",
+      "kind": "hard-coded default session signing secret fallback in source"
+    },
+    {
+      "path": "README.md",
+      "kind": "default admin password documented in plaintext"
+    },
+    {
+      "path": ".env.example",
+      "kind": "example values populated for DASHBOARD_PASSWORD and SESSION_SECRET (placeholders, other keys empty)"
+    }
+  ],
+  "coverage": "Covered: apps/site/src (all 9+ pages incl. registry wrappers, 3 components, Base layout 913 lines, brisk.css 1314 lines, lib/city.ts and registries.ts, robots/llms/search-index endpoints), apps/dashboard/src (globals.css, layout, login, TopBar, DashboardHomeClient, CityDetailClient, ItemModal, CrmClient first 200 lines, ExpansionClient, DirectoryTab, MonetizationTab, MediaLibraryTab, EventsScraperTab parts, middleware, auth head), tools/assets.mjs, newsletter.mjs, validate.mjs, audit.mjs, README and 3 docs, city/directory/events/registry/guide samples and all six audit reports. Dynamic: built Goa (40 pages) and ran the dashboard in a scratch copy; 6 screenshots; computed contrast ratios, dock sizes at 390px, counts. Skipped with reason: cities/*/public images (~74MB binaries; only formats/sizes inspected), dashboard api/** route handlers and lib/cities.ts (platform lens), tools scraper/events/discover/draft/fleet/gsc/deploy/build/serve (data pipeline, not visual), most of media.mjs and new-city.mjs (copy strings only), package-lock.json, newsletters/*.html outputs (generator read instead). Absent in repo: charts, Tailwind/shadcn/radix, dark mode, i18n, tests, CLAUDE.md/DESIGN.md.",
+  "design": {
+    "dark_mode": "none: no prefers-color-scheme, no data-theme, no toggle; #fff hard-coded about 81 times and white/ink literals in inline styles, so a token migration is required first",
+    "fonts": [
+      "Bricolage Grotesque (display, 600/700/800, opsz 12..96, Google Fonts, display=swap)",
+      "Figtree (body, 400-800, Google Fonts)",
+      "ui-monospace stack (kbd, admin log)",
+      "Arial Black as display fallback; OG SVGs use Arial Black"
+    ],
+    "language": "English only. lang=en-IN, og:locale en_IN, timezone Asia/Kolkata hard-coded, currency INR written as code ('INR 4,500'), en-IN number and date formatting; no i18n mechanism, no hreflang, no regional-script fonts (Kannada/Malayalam appear only in photo credits)",
+    "palette": [
+      "ink #101114 (text, borders, shadows)",
+      "ink-muted #565a66",
+      "cream #faf7f0 (canvas)",
+      "cream-2 #f6f4ee (dashboard #f2eee4)",
+      "surface #ffffff",
+      "line-soft #e2e4e9",
+      "blue #0a84d0 / ink #0868a8 / tint #dcf0fc (primary, info, hubs pin)",
+      "red #f50a0a / ink #c40a0a / tint #fde1e1 (danger, live dot, events pin)",
+      "yellow #ffa90f / tint #fff0d0 (accent, stickers, preview banner; text #92400e literal)",
+      "green #0bc5a5 / ink #087a66 / tint #d3f6ee (success, progress, tech pin)",
+      "shadows 2px/4px/6px 2px 0 offset hard ink, radius 16/10/9999"
+    ],
+    "theming": "Global CSS custom properties in :root of apps/site/src/styles/brisk.css (lines 5-26), a separate drifted copy in apps/dashboard/src/app/globals.css (lines 3-19). Per-tenant variation is build-time data only: CITY env selects cities/<id>/city.json supplying brand.name, logoEyebrow, logoText, logoUrl, tagline, topbarText, domain; all cities share the identical palette. No runtime theme switch; artefact generators (tools/assets.mjs, newsletter, Leaflet pins) carry their own colour copies.",
+    "ui_libs": [
+      "none (hand-written CSS classes; no Tailwind, shadcn, Radix, cva, framer-motion, recharts)",
+      "Leaflet 1.9.4 via unpkg CDN (no SRI)",
+      "marked ^14 and gray-matter ^4 for markdown",
+      "Astro 5 components and Next.js 15 / React 19 client components"
+    ]
+  }
+}

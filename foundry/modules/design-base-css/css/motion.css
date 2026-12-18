@@ -1,0 +1,242 @@
+/*
+ * Motion: tokens, five keyframes, utilities and the reduced-motion contract.
+ *
+ * Three levels on <html data-motion>: absent or "full", "reduced", "static" (js/motion.js writes it). The OS setting
+ * (prefers-reduced-motion: reduce) applies the reduced rules whatever the attribute says, so a stored "full" never
+ * overrides it.
+ *   full     everything below runs.
+ *   reduced  no transform anywhere; one-shot entrances become an opacity fade of at most --fd-duration-reduced
+ *            (150ms); every infinite animation is `animation: none` by name; anything else is shortened to 0.01ms
+ *            and runs once (0.01ms, not none, so animationend and transitionend still fire for code waiting on them).
+ *   static   nothing moves: every utility here is `animation: none`, reveals are shown at once.
+ * An element with [data-motion-keep] is left out of the blanket shortening (it keeps its own timing); the named
+ * overrides below still apply to the fd- utilities.
+ * Durations and easings equal DURATION and EASE in js/motion.js (a test compares them).
+ */
+@keyframes fd-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--fd-reveal-shift));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fd-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fd-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes fd-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes fd-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@layer base {
+  :root {
+    --fd-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --fd-duration-reveal: 520ms;
+    --fd-duration-reduced: 150ms;
+    --fd-duration-shimmer: 1400ms;
+    --fd-duration-pulse: 2000ms;
+    --fd-duration-marquee: 40000ms;
+    --fd-stagger-step: 50ms;
+    --fd-stagger-max: 8;
+    --fd-reveal-shift: 12px;
+  }
+}
+
+/*
+ * The contract's durations follow the stored preference too (the contract zeroes them for the OS setting itself).
+ * Unlayered on purpose: the contract's tokens.css is unlayered, and a layered rule would lose to it.
+ */
+:root[data-motion="reduced"],
+:root[data-motion="static"] {
+  --duration-fast: 0ms;
+  --duration-base: 0ms;
+  --duration-slow: 0ms;
+}
+
+@layer components {
+  /* The blanket: everything not named below, including third-party and utility animations. */
+  @media (prefers-reduced-motion: reduce) {
+    :where(:not([data-motion-keep])),
+    :where(:not([data-motion-keep]))::before,
+    :where(:not([data-motion-keep]))::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      animation-delay: 0s !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  :root[data-motion="reduced"] :where(:not([data-motion-keep])),
+  :root[data-motion="reduced"] :where(:not([data-motion-keep]))::before,
+  :root[data-motion="reduced"] :where(:not([data-motion-keep]))::after,
+  :root[data-motion="static"] :where(:not([data-motion-keep])),
+  :root[data-motion="static"] :where(:not([data-motion-keep]))::before,
+  :root[data-motion="static"] :where(:not([data-motion-keep]))::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Full motion. */
+  .fd-fade-up {
+    animation: fd-fade-up var(--fd-duration-reveal) var(--fd-ease-out-expo) both;
+  }
+
+  .fd-fade-in {
+    animation: fd-fade-in var(--duration-slow) var(--ease-standard) both;
+  }
+
+  /* Children enter one after another; js staggerIndex() sets --fd-i (capped by --fd-stagger-max). */
+  .fd-stagger > * {
+    animation: fd-fade-up var(--fd-duration-reveal) var(--fd-ease-out-expo) both;
+    animation-delay: calc(min(var(--fd-i, 0), var(--fd-stagger-max)) * var(--fd-stagger-step));
+  }
+
+  .fd-shimmer {
+    background-image: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+    background-size: 200% 100%;
+    animation: fd-shimmer var(--fd-duration-shimmer) ease-in-out infinite;
+  }
+
+  .fd-pulse {
+    animation: fd-pulse var(--fd-duration-pulse) var(--ease-standard) infinite;
+  }
+
+  /* The track holds the items twice; -50% loops seamlessly. Paused while hovered or holding focus (WCAG 2.2.2). */
+  .fd-marquee {
+    display: flex;
+    width: max-content;
+    animation: fd-marquee var(--fd-duration-marquee) linear infinite;
+  }
+
+  .fd-marquee:focus-within {
+    animation-play-state: paused;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .fd-marquee:hover {
+      animation-play-state: paused;
+    }
+  }
+
+  /* Scroll reveal: hidden only after js observeReveal() marks it pending, so a page without script is complete. */
+  .fd-reveal {
+    transition:
+      opacity var(--fd-duration-reveal) var(--fd-ease-out-expo),
+      transform var(--fd-duration-reveal) var(--fd-ease-out-expo);
+  }
+
+  .fd-reveal[data-reveal="pending"] {
+    opacity: 0;
+    transform: translateY(var(--fd-reveal-shift));
+  }
+
+  /* Reduced, from the OS setting. Each infinite animation is stopped by name (shortening one makes it flicker). */
+  @media (prefers-reduced-motion: reduce) {
+    .fd-fade-up,
+    .fd-stagger > * {
+      animation-name: fd-fade-in !important;
+    }
+
+    .fd-fade-up,
+    .fd-fade-in,
+    .fd-stagger > * {
+      animation-duration: var(--fd-duration-reduced) !important;
+      animation-timing-function: linear !important;
+    }
+
+    .fd-shimmer,
+    .fd-pulse,
+    .fd-marquee {
+      animation: none !important;
+    }
+
+    .fd-reveal {
+      transition-property: opacity !important;
+      transition-duration: var(--fd-duration-reduced) !important;
+    }
+
+    .fd-reveal[data-reveal="pending"] {
+      transform: none !important;
+    }
+  }
+
+  /* Reduced, from the stored preference (the same rules). */
+  :root[data-motion="reduced"] .fd-fade-up,
+  :root[data-motion="reduced"] .fd-stagger > * {
+    animation-name: fd-fade-in !important;
+  }
+
+  :root[data-motion="reduced"] .fd-fade-up,
+  :root[data-motion="reduced"] .fd-fade-in,
+  :root[data-motion="reduced"] .fd-stagger > * {
+    animation-duration: var(--fd-duration-reduced) !important;
+    animation-timing-function: linear !important;
+  }
+
+  :root[data-motion="reduced"] .fd-shimmer,
+  :root[data-motion="reduced"] .fd-pulse,
+  :root[data-motion="reduced"] .fd-marquee {
+    animation: none !important;
+  }
+
+  :root[data-motion="reduced"] .fd-reveal {
+    transition-property: opacity !important;
+    transition-duration: var(--fd-duration-reduced) !important;
+  }
+
+  :root[data-motion="reduced"] .fd-reveal[data-reveal="pending"] {
+    transform: none !important;
+  }
+
+  /* Static: nothing moves, whatever the OS says. */
+  :root[data-motion="static"] .fd-fade-up,
+  :root[data-motion="static"] .fd-fade-in,
+  :root[data-motion="static"] .fd-stagger > *,
+  :root[data-motion="static"] .fd-shimmer,
+  :root[data-motion="static"] .fd-pulse,
+  :root[data-motion="static"] .fd-marquee {
+    animation: none !important;
+  }
+
+  :root[data-motion="static"] .fd-reveal,
+  :root[data-motion="static"] .fd-reveal[data-reveal="pending"] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

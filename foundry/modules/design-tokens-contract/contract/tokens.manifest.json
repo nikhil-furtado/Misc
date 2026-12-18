@@ -1,0 +1,837 @@
+{
+  "contract": 1,
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "roles": [
+    "canvas",
+    "surface-1",
+    "surface-2",
+    "surface-3",
+    "surface-sunken",
+    "surface-inverse",
+    "on-inverse",
+    "scrim",
+    "ink-1",
+    "ink-2",
+    "ink-3",
+    "ink-4",
+    "line-1",
+    "line-2",
+    "line-3",
+    "line-ink",
+    "ring",
+    "signal",
+    "signal-hover",
+    "signal-press",
+    "signal-edge",
+    "on-signal",
+    "signal-ink",
+    "signal-wash",
+    "positive",
+    "positive-mark",
+    "positive-wash",
+    "positive-line",
+    "caution",
+    "caution-mark",
+    "caution-wash",
+    "caution-line",
+    "critical",
+    "critical-mark",
+    "critical-wash",
+    "critical-line",
+    "info",
+    "info-mark",
+    "info-wash",
+    "info-line",
+    "on-state",
+    "viz-1",
+    "viz-2",
+    "viz-3",
+    "viz-4",
+    "viz-5",
+    "viz-6",
+    "viz-7",
+    "viz-8",
+    "viz-seq-1",
+    "viz-seq-2",
+    "viz-seq-3",
+    "viz-seq-4",
+    "viz-div-neg",
+    "viz-div-mid",
+    "viz-div-pos",
+    "viz-grid",
+    "viz-axis",
+    "viz-context-1",
+    "viz-context-2"
+  ],
+  "groups": {
+    "surface": [
+      "canvas",
+      "surface-1",
+      "surface-2",
+      "surface-3",
+      "surface-sunken",
+      "surface-inverse",
+      "on-inverse",
+      "scrim"
+    ],
+    "ink": [
+      "ink-1",
+      "ink-2",
+      "ink-3",
+      "ink-4"
+    ],
+    "line": [
+      "line-1",
+      "line-2",
+      "line-3",
+      "line-ink",
+      "ring"
+    ],
+    "signal": [
+      "signal",
+      "signal-hover",
+      "signal-press",
+      "signal-edge",
+      "on-signal",
+      "signal-ink",
+      "signal-wash"
+    ],
+    "state": [
+      "positive",
+      "positive-mark",
+      "positive-wash",
+      "positive-line",
+      "caution",
+      "caution-mark",
+      "caution-wash",
+      "caution-line",
+      "critical",
+      "critical-mark",
+      "critical-wash",
+      "critical-line",
+      "info",
+      "info-mark",
+      "info-wash",
+      "info-line",
+      "on-state"
+    ],
+    "viz": [
+      "viz-1",
+      "viz-2",
+      "viz-3",
+      "viz-4",
+      "viz-5",
+      "viz-6",
+      "viz-7",
+      "viz-8",
+      "viz-seq-1",
+      "viz-seq-2",
+      "viz-seq-3",
+      "viz-seq-4",
+      "viz-div-neg",
+      "viz-div-mid",
+      "viz-div-pos",
+      "viz-grid",
+      "viz-axis",
+      "viz-context-1",
+      "viz-context-2"
+    ]
+  },
+  "aliases": {
+    "background": "canvas",
+    "foreground": "ink-1",
+    "card": "surface-1",
+    "card-foreground": "ink-1",
+    "popover": "surface-1",
+    "popover-foreground": "ink-1",
+    "primary": "signal",
+    "primary-foreground": "on-signal",
+    "secondary": "surface-2",
+    "secondary-foreground": "ink-1",
+    "muted": "surface-2",
+    "muted-foreground": "ink-3",
+    "accent": "surface-2",
+    "accent-foreground": "ink-1",
+    "destructive": "critical",
+    "destructive-foreground": "on-state",
+    "border": "line-1",
+    "input": "line-3",
+    "chart-1": "viz-1",
+    "chart-2": "viz-2",
+    "chart-3": "viz-3",
+    "chart-4": "viz-4",
+    "chart-5": "viz-5"
+  },
+  "scales": {
+    "space": {
+      "3xs": "--space-3xs",
+      "2xs": "--space-2xs",
+      "xs": "--space-xs",
+      "s": "--space-s",
+      "m": "--space-m",
+      "l": "--space-l",
+      "xl": "--space-xl",
+      "2xl": "--space-2xl",
+      "3xl": "--space-3xl"
+    },
+    "type": {
+      "0": "--step-0",
+      "1": "--step-1",
+      "2": "--step-2",
+      "3": "--step-3",
+      "4": "--step-4",
+      "5": "--step-5",
+      "-2": "--step--2",
+      "-1": "--step--1",
+      "display-l": "--step-display-l",
+      "display-xl": "--step-display-xl"
+    },
+    "font": {
+      "ui": "--font-ui",
+      "display": "--font-display",
+      "mono": "--font-mono"
+    },
+    "radius": {
+      "sm": "--radius-sm",
+      "md": "--radius-md",
+      "lg": "--radius-lg",
+      "pill": "--radius-pill",
+      "control": "--radius-control",
+      "card": "--radius-card",
+      "overlay": "--radius-overlay"
+    },
+    "shadow": {
+      "1": "--shadow-1",
+      "2": "--shadow-2",
+      "3": "--shadow-3",
+      "none": "--shadow-none",
+      "overlay": "--shadow-overlay"
+    },
+    "density": {
+      "row-h": "--row-h",
+      "ctl-h": "--ctl-h",
+      "cell-x": "--cell-x"
+    },
+    "motion": {
+      "duration-fast": "--duration-fast",
+      "duration-base": "--duration-base",
+      "duration-slow": "--duration-slow",
+      "ease-standard": "--ease-standard",
+      "ease-emphasis": "--ease-emphasis"
+    },
+    "z": {
+      "base": "--z-base",
+      "sticky": "--z-sticky",
+      "overlay": "--z-overlay",
+      "modal": "--z-modal",
+      "toast": "--z-toast"
+    }
+  },
+  "breakpoints": {
+    "sm": "40rem",
+    "md": "48rem",
+    "lg": "64rem",
+    "xl": "80rem",
+    "2xl": "96rem"
+  },
+  "modeScopeVars": [
+    "--shadow-ambient",
+    "--shadow-key",
+    "--grain-opacity",
+    "--shadow-1",
+    "--shadow-2",
+    "--shadow-3",
+    "--shadow-overlay"
+  ],
+  "elevationTint": {
+    "light": {
+      "base": "ink-1",
+      "ambient": 6,
+      "key": 14
+    },
+    "dark": {
+      "base": "surface-sunken",
+      "ambient": 50,
+      "key": 70
+    }
+  },
+  "reducedMotion": {
+    "duration": "0ms"
+  },
+  "glass": {
+    "surface": "surface-1",
+    "opacity": 0.82,
+    "blurPx": 12,
+    "saturate": 1.4,
+    "text": [
+      {
+        "fg": "ink-1",
+        "min": 4.5
+      },
+      {
+        "fg": "ink-2",
+        "min": 4.5
+      }
+    ]
+  },
+  "pairs": [
+    {
+      "fg": "ink-1",
+      "bg": "canvas",
+      "min": 7,
+      "purpose": "body text on canvas"
+    },
+    {
+      "fg": "ink-2",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "secondary text on canvas"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "metadata on canvas"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "surface-1",
+      "min": 7,
+      "purpose": "body text on surface-1"
+    },
+    {
+      "fg": "ink-2",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "secondary text on surface-1"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "metadata on surface-1"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "surface-2",
+      "min": 7,
+      "purpose": "body text on surface-2"
+    },
+    {
+      "fg": "ink-2",
+      "bg": "surface-2",
+      "min": 4.5,
+      "purpose": "secondary text on surface-2"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "surface-2",
+      "min": 4.5,
+      "purpose": "metadata on surface-2"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "surface-3",
+      "min": 7,
+      "purpose": "body text on surface-3"
+    },
+    {
+      "fg": "ink-2",
+      "bg": "surface-3",
+      "min": 4.5,
+      "purpose": "secondary text on surface-3"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "surface-3",
+      "min": 4.5,
+      "purpose": "metadata on surface-3"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "surface-sunken",
+      "min": 7,
+      "purpose": "body text on surface-sunken"
+    },
+    {
+      "fg": "ink-2",
+      "bg": "surface-sunken",
+      "min": 4.5,
+      "purpose": "secondary text on surface-sunken"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "surface-sunken",
+      "min": 4.5,
+      "purpose": "metadata on surface-sunken"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "positive-wash",
+      "min": 4.5,
+      "purpose": "text inside a positive row"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "positive-wash",
+      "min": 4.5,
+      "purpose": "detail inside a positive row"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "caution-wash",
+      "min": 4.5,
+      "purpose": "text inside a caution row"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "caution-wash",
+      "min": 4.5,
+      "purpose": "detail inside a caution row"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "critical-wash",
+      "min": 4.5,
+      "purpose": "text inside a critical row"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "critical-wash",
+      "min": 4.5,
+      "purpose": "detail inside a critical row"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "info-wash",
+      "min": 4.5,
+      "purpose": "text inside a info row"
+    },
+    {
+      "fg": "ink-3",
+      "bg": "info-wash",
+      "min": 4.5,
+      "purpose": "detail inside a info row"
+    },
+    {
+      "fg": "signal-ink",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "the signal as text (links) on canvas"
+    },
+    {
+      "fg": "signal-ink",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "the signal as text (links) on surface-1"
+    },
+    {
+      "fg": "signal-ink",
+      "bg": "surface-2",
+      "min": 4.5,
+      "purpose": "the signal as text (links) on surface-2"
+    },
+    {
+      "fg": "signal-ink",
+      "bg": "surface-3",
+      "min": 4.5,
+      "purpose": "the signal as text (links) on surface-3"
+    },
+    {
+      "fg": "signal-ink",
+      "bg": "signal-wash",
+      "min": 4.5,
+      "purpose": "signal text on a selected wash"
+    },
+    {
+      "fg": "ink-1",
+      "bg": "signal-wash",
+      "min": 7,
+      "purpose": "body text on a selected wash or the atmosphere"
+    },
+    {
+      "fg": "on-signal",
+      "bg": "signal",
+      "min": 4.5,
+      "purpose": "primary button label"
+    },
+    {
+      "fg": "on-signal",
+      "bg": "signal-hover",
+      "min": 4.5,
+      "purpose": "primary button label on hover"
+    },
+    {
+      "fg": "on-signal",
+      "bg": "signal-press",
+      "min": 4.5,
+      "purpose": "primary button label while pressed"
+    },
+    {
+      "fg": "signal",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "primary fill against the page (1.4.11)"
+    },
+    {
+      "fg": "signal-edge",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "active tab or nav indicator"
+    },
+    {
+      "fg": "signal-edge",
+      "bg": "surface-3",
+      "min": 3,
+      "purpose": "selection bar on a selected row"
+    },
+    {
+      "fg": "ring",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "focus ring on the page"
+    },
+    {
+      "fg": "ring",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "focus ring on a field or card"
+    },
+    {
+      "fg": "ring",
+      "bg": "surface-2",
+      "min": 3,
+      "purpose": "focus ring on a hovered row"
+    },
+    {
+      "fg": "ring",
+      "bg": "surface-3",
+      "min": 3,
+      "purpose": "focus ring on a selected or raised surface",
+      "regression": "focus-ring-on-raised-surface"
+    },
+    {
+      "fg": "line-3",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "control edge on the page (1.4.11)"
+    },
+    {
+      "fg": "line-3",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "control edge on a field"
+    },
+    {
+      "fg": "line-3",
+      "bg": "surface-2",
+      "min": 3,
+      "purpose": "control edge on a hovered row"
+    },
+    {
+      "fg": "line-ink",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "datum rule and totals line"
+    },
+    {
+      "fg": "on-inverse",
+      "bg": "surface-inverse",
+      "min": 7,
+      "purpose": "toast and tooltip text"
+    },
+    {
+      "fg": "positive",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "positive text on the page"
+    },
+    {
+      "fg": "positive",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "positive text on a card"
+    },
+    {
+      "fg": "positive",
+      "bg": "positive-wash",
+      "min": 4.5,
+      "purpose": "positive text on its wash"
+    },
+    {
+      "fg": "positive-mark",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "positive glyph or bar on the page"
+    },
+    {
+      "fg": "positive-mark",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "positive glyph or bar on a card"
+    },
+    {
+      "fg": "on-state",
+      "bg": "positive",
+      "min": 4.5,
+      "purpose": "label on a filled positive control"
+    },
+    {
+      "fg": "caution",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "caution text on the page"
+    },
+    {
+      "fg": "caution",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "caution text on a card"
+    },
+    {
+      "fg": "caution",
+      "bg": "caution-wash",
+      "min": 4.5,
+      "purpose": "caution text on its wash"
+    },
+    {
+      "fg": "caution-mark",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "caution glyph or bar on the page"
+    },
+    {
+      "fg": "caution-mark",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "caution glyph or bar on a card"
+    },
+    {
+      "fg": "on-state",
+      "bg": "caution",
+      "min": 4.5,
+      "purpose": "label on a filled caution control"
+    },
+    {
+      "fg": "critical",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "critical text on the page"
+    },
+    {
+      "fg": "critical",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "critical text on a card"
+    },
+    {
+      "fg": "critical",
+      "bg": "critical-wash",
+      "min": 4.5,
+      "purpose": "critical text on its wash"
+    },
+    {
+      "fg": "critical-mark",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "critical glyph or bar on the page"
+    },
+    {
+      "fg": "critical-mark",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "critical glyph or bar on a card"
+    },
+    {
+      "fg": "on-state",
+      "bg": "critical",
+      "min": 4.5,
+      "purpose": "label on a filled critical control"
+    },
+    {
+      "fg": "info",
+      "bg": "canvas",
+      "min": 4.5,
+      "purpose": "info text on the page"
+    },
+    {
+      "fg": "info",
+      "bg": "surface-1",
+      "min": 4.5,
+      "purpose": "info text on a card"
+    },
+    {
+      "fg": "info",
+      "bg": "info-wash",
+      "min": 4.5,
+      "purpose": "info text on its wash"
+    },
+    {
+      "fg": "info-mark",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "info glyph or bar on the page"
+    },
+    {
+      "fg": "info-mark",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "info glyph or bar on a card"
+    },
+    {
+      "fg": "on-state",
+      "bg": "info",
+      "min": 4.5,
+      "purpose": "label on a filled info control"
+    },
+    {
+      "fg": "viz-1",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-1 mark on the page"
+    },
+    {
+      "fg": "viz-1",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-1 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-2",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-2 mark on the page"
+    },
+    {
+      "fg": "viz-2",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-2 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-3",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-3 mark on the page"
+    },
+    {
+      "fg": "viz-3",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-3 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-4",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-4 mark on the page"
+    },
+    {
+      "fg": "viz-4",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-4 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-5",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-5 mark on the page"
+    },
+    {
+      "fg": "viz-5",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-5 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-6",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-6 mark on the page"
+    },
+    {
+      "fg": "viz-6",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-6 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-7",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-7 mark on the page"
+    },
+    {
+      "fg": "viz-7",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-7 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-8",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "viz-8 mark on the page"
+    },
+    {
+      "fg": "viz-8",
+      "bg": "surface-1",
+      "min": 3,
+      "purpose": "viz-8 mark on a card",
+      "regression": "viz-mark-on-card"
+    },
+    {
+      "fg": "viz-axis",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "chart baseline"
+    },
+    {
+      "fg": "viz-div-neg",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "diverging negative mark"
+    },
+    {
+      "fg": "viz-div-pos",
+      "bg": "canvas",
+      "min": 3,
+      "purpose": "diverging positive mark"
+    }
+  ],
+  "vizRules": {
+    "slotOrder": [
+      "viz-1",
+      "viz-2",
+      "viz-3",
+      "viz-4",
+      "viz-5",
+      "viz-6",
+      "viz-7",
+      "viz-8"
+    ],
+    "maxSeries": 8,
+    "minDeltaEAdjacent": 20,
+    "minDeltaECvdAdjacent": 12,
+    "allPairsMaxSeries": 3,
+    "maxSeriesWithoutDirectLabels": 4,
+    "signalHueGapDegrees": 20,
+    "achromaticSaturation": 0.12
+  },
+  "regressions": {
+    "viz-mark-on-card": "A chart colour passed on the page and failed on a card; every slot is checked on surface-1 too.",
+    "viz-signal-hue": "The signal (action) hue appeared as a chart series and read as 'act'; slots keep a hue gap from it.",
+    "focus-ring-on-raised-surface": "The focus ring vanished on raised surfaces; it is checked on surface-3 (its CSS half, the unlayered :focus-visible rule, is design-base-css)."
+  }
+}

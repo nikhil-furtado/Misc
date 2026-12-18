@@ -1,0 +1,122 @@
+{
+  "unit": "design-color-science",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 8,
+  "acceptance_total": 8,
+  "acceptance_held": 8,
+  "acceptance": [
+    {
+      "item": "foundry verify design-color-science --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "verify --strict (run-heavy): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not installed, so the CLI exits 1 with status verified-partial for reasons outside the unit. Strict tsc of src+test+examples (scratch tsconfig extending tsconfig.base.json): exit 0. Root tsc: 4 errors, none in this module (all in modules/core-ids-utils tests). vitest 58/58 under TZ=Asia/Kolkata (shuffle 7) and TZ=UTC (shuffle 3). eslint 0 problems. guard --copy-set --layer design --kind lib: 19 files, 0 errors, 0 warnings."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable; every verification item maps somewhere",
+      "holds": true,
+      "evidence": "C24 passes; the round 1 gap is closed: all 15 test titles of harness tests/brain/color.test.ts are listed (cross-checked against the source file), the 20,000-conversion performance guard is ported. tokens.test.ts, cohost public-color.test.ts and picasso tests remain listed."
+    },
+    {
+      "item": "Published vectors: WCAG (21, #777 4.48), OKLab reference, CIEDE2000 Sharma pairs, Machado primaries",
+      "holds": true,
+      "evidence": "Unchanged since round 1 (conversion/contrast/science code untouched except null-safety); tests pass. Independent Python WCAG recompute (below) agrees with every solver ratio."
+    },
+    {
+      "item": "Property tests: round-trip within 1/255; gamut mapping never out of range; ratioLabel(4.499) is '4.4'",
+      "holds": true,
+      "evidence": "convert.test.ts round-trip (3000), INV-9 (5000 incl. non-finite, now pinned to the gamut edge), INV-1 (probe killed)."
+    },
+    {
+      "item": "Fuzz parseColor with 1000 malformed strings: null, never throws",
+      "holds": true,
+      "evidence": "INV-8 passes; own fuzz of all 22 exported functions with 111,012 junk-argument combinations found no throw from parseColor."
+    },
+    {
+      "item": "Every PAIR_RULES pair meets its minimum for 200 random seeds incl. near-white, near-black, yellow, mid-tone",
+      "holds": true,
+      "evidence": "INV-7 passes; independent Python (python3 -I, own WCAG luminance) over 1500 seeds from six families (random, near-white, near-black, yellow, mid-tone) with random secondaries and papers in both modes: 1500/1500 ok, 0 failing rule rows, 0 non-#RRGGBB roles, 0 toneVars slot failures."
+    },
+    {
+      "item": "Golden snapshots for 12 fixed seeds; deterministic",
+      "holds": true,
+      "evidence": "Compared with deepEqual, never written. The regeneration is justified: the 11 changed values (grey seeds #777777, #FAFAFA, #050505) each still pass every rule on their role (worst-case score >= 1.002) and sit one 8-bit step nearer the search start than before (e.g. light ink-2 #636363 L 0.4997 -> #646363 L 0.5006, score 1.011 -> 1.008), which is exactly the finer two-sided search's 'nearest passing colour'; every ok flag unchanged."
+    },
+    {
+      "item": "src line count within the size budget",
+      "holds": true,
+      "evidence": "src = 1044 lines (index 32, parse 163, oklab 125, contrast 94, science 202, solver 305, toward 123) <= 1500; every file < 400; C19 pass."
+    }
+  ],
+  "invariants_attacked": 16,
+  "invariants_survived_attack": 0,
+  "mutations": [
+    "INV-2 probe (unanchored SAFE_HEX) killed by the cited test; own: toneVars without safeHex killed",
+    "INV-16 probe (m flag) killed by the cited test; own: m flag plus a \\s*-tolerant pattern without trim killed",
+    "INV-13: signal-ink walked at chroma 0, x0.3, x0.8, chroma x0.85 inside the toward walk, hue +15: all killed by the cited test",
+    "toward: one direction in the solver killed; one direction in toward() killed; surface-inverse dropped as a constraint killed; per-rule minimum replaced by 4.5 killed (all by 'rules that pull a role toward a dark AND a light background')",
+    "toward: bisection returns the failing side killed (17 tests); no bisection killed; scan step 0.01 killed (golden); best-of fallback replaced by start killed; INV-4 probe (min->max) killed",
+    "INV-3 probe killed; ring solved from the brand killed by INV-5; hairline 1.2->1 and 1.2->1.1 killed by the hairline test; tint loop disabled killed by INV-6; INV-1 probe killed",
+    "INV-9: chroma collapse to 0, 3-step and 6-step bisection, chroma x0.7 all killed by the cited test",
+    "Null-safety: harmony/isVision/TONE_ROLES without Object.hasOwn killed; confusablePairs NaN threshold -> [] and unknown vision skipped killed; translucent seed without warning killed; malformed rule without warning killed; contrastMatrix null opts killed",
+    "Survived (minor, see findings): roleHex without Object.hasOwn (equivalent for plain objects); preferred-side-first tie order reversed (only matters on equal-distance ties)"
+  ],
+  "prior_findings": {
+    "major-1 INV-2 line-break inputs / m-flag": "fixed at the root and pinned: interior \\n, \\r\\n, U+2028, U+2029 cases plus a 3000-string fuzz asserting every non-null answer is #RRGGBB; m-flag probe declared as INV-16 and killed",
+    "major-2 INV-13 chroma retention": "fixed: chroma asserted for every seed against sRGB room at the twin's lightness and the signal's hue, t.c >= 0.04 skip removed; four chroma/hue mutations killed; independent check over 8000 signal-ink/secondary-ink twins: 0 chroma or hue violations",
+    "major-3 two-sided toward / construction guarantee": "fixed: src/toward.ts scans both sides in 0.0025 steps and bisects back to the nearest passing colour; every background role (incl. surface-inverse) exists before any foreground solve; the four verdict rules alone and together in both modes solve to ok (test); JSDoc and AGENT.md now state which rules are solved and which only checked. Independent brute force over 700 random seeds with 1-4 random injected two-sided rules: 0 cases where a passing band >= 0.0025 existed on the role's lightness line but the solver failed, 0 false ok",
+    "minor ring === ink-1": "fixed (asserted in INV-5, mutation killed)",
+    "minor hairline fallback": "fixed (exercised with a light-ink rule set, 1.2->1 killed)",
+    "minor INV-9 gamut edge": "fixed (collapse and coarse bisection killed by the cited test)",
+    "minor PROVENANCE color.test.ts": "fixed (15 rows, performance guard ported)",
+    "minor untyped arguments": "mostly fixed (Object.hasOwn, null-safe options); residual holes listed as a new minor",
+    "minor confusablePairs fail-open threshold": "fixed (null, tested)",
+    "minor translucent seed": "fixed (warning, ok false, tested)",
+    "minor Wire import / ConfusablePair export": "fixed (snippet type-checks and runs after foundry add in a scratch app)"
+  },
+  "commands_run": [
+    "python3 tools/unit_brief.py design-color-science --stdout",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify design-color-science --strict",
+    "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=7 tools/toolchain/run-heavy npx vitest run modules/design-color-science",
+    "TZ=UTC FOUNDRY_TEST_SHUFFLE=3 tools/toolchain/run-heavy npx vitest run modules/design-color-science",
+    "tools/toolchain/run-heavy npx eslint modules/design-color-science",
+    "node tools/scanners/guard.mjs modules/design-color-science --copy-set --layer design --kind lib",
+    "tools/toolchain/run-heavy npx tsc -p /tmp/fv-design-color-science-1/tsconfig.json (strict, src+test+examples)",
+    "tools/toolchain/run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit",
+    "mutation runner over /tmp/fv-design-color-science-2 (38 mutations, cited test via -t and full suite, run-heavy)",
+    "npx tsx hostile-rules/timing probe, feasibility brute force (700 seeds), golden-change justification, chroma/hue check (8000 twins), 111,012-call junk fuzz of every export (run-heavy)",
+    "npx tsx dump of 1500 solved palettes + python3 -I independent WCAG recompute",
+    "node bin/foundry.mjs add design-color-science --no-register in scratch app /tmp/fv-design-color-science-4 (minimal lock), strict tsc and tsx run of the AGENT.md Wire snippet; npx tsx examples/usage.ts",
+    "git status --short; git log/diff/show of 8b8cf33..e04b032 (read-only)"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/toward.ts:25 (score), src/oklab.ts:43-46 (toHex), src/science.ts:53 (harmony), src/solver.ts:283 (toneVars); AGENT.md 'Use when' ('never throws on bad input (typed or not...)')",
+      "what": "The untyped never-throws claim still has holes: toHex(null) / toHex(undefined) throw TypeError; harmony(c, Object.create(null)) and toneVars(roles, Object.create(null)) throw 'Cannot convert object to primitive value' (Object.hasOwn converts the key); toward with about 130,000 backgrounds and solvePalette with about 130,000 rules on one role throw RangeError (Math.min(...targets.map(...)) exceeds the argument limit; 65,536 still works). Time stays linear in the number of rules (10,000 infeasible rules: about 6 s), so this is not a hang.",
+      "fix": "Compute the minimum in score with a loop; check typeof kind/tone === 'string' before Object.hasOwn; guard toHex against a non-object; or narrow the AGENT.md claim to typed inputs and a bounded rule count. Add the three cases to 'untyped bad arguments never throw'."
+    },
+    {
+      "severity": "minor",
+      "where": "AGENT.md Gotchas ('`ring` is `ink-1`'); src/solver.ts:187, :270-274",
+      "what": "The gotcha states ring is ink-1 unconditionally, but with injected ring rules (the new two-sided test does this) the solver moves ring away from ink-1 (#1B2A55 light with {ring, signal, 3}: ring #6F7580, ink-1 #12161F) while toneVars' focus slot keeps reading the tone's text colour, so an injected ring rule never reaches toneVars.focus. Behaviour is consistent with L0296; only the wording overclaims.",
+      "fix": "Say 'with the default rules ring is ink-1; an injected ring rule solves roles.ring, while toneVars.focus stays the tone's text colour'."
+    },
+    {
+      "severity": "minor",
+      "where": "test/solver.test.ts (no case); src/solver.ts:75, src/toward.ts:122 / solver.ts:142",
+      "what": "Two behaviours are unpinned: roleHex's Object.hasOwn (dropping it survives the whole suite; equivalent for plain objects, matters only for role sets with an inherited prototype) and the documented 'better extreme first at equal distance' tie order (reversing it survives the whole suite).",
+      "fix": "Add an Object.create({ 'ink-1': '#000000' }) role set to the untyped-arguments test (expect the row to fail) and one toward case where both sides pass at the same scan step."
+    }
+  ],
+  "notes": [
+    "All three round 1 majors are fixed at the root and pinned; every round 1 mutation was re-applied and is now killed by the cited test. No blocker or major remains.",
+    "Status verified-partial is correct and not the unit's fault: runtime checks (module-verify-runtime) are not installed and C14 is skipped because design-lint does not exist yet.",
+    "The new search cannot return a colour that fails its rule when one passes (the bisection keeps the passing end; mutation to the failing end killed 17 tests); it is bounded (at most 2 x 401 scan steps and 16 bisections per solve, plus the 84-step tint loop) and linear in the number of rules; hostile mins (NaN, Infinity, negative, > 21) are clamped for the search and judged on the raw value in the matrix, so they fail closed.",
+    "Cross-unit open issue for the integrator (not a finding against this unit): the solver's secondary / secondary-ink roles are an extension beyond the token contract's role names; design-tokens-contract must decide whether to adopt or map them.",
+    "Cosmetic: a pure grey seed can yield a hex one 8-bit step off grey (#777777 -> ink-2 #646363) because hexToOklch keeps a ~1e-8 chroma at hue 0; snapping chroma below 1e-4 to 0 would keep greys grey.",
+    "foundry add design-color-science installs cleanly into a scratch app (PROVENANCE.md excluded); the Wire snippet type-checks strictly and runs; examples/usage.ts prints 'smoke ok: body on card 15.4:1 AAA'.",
+    "Scope: the fix arrived in integrator commit e04b032 together with other units; its design-color-science paths are only modules/design-color-science/** and the unit's report. Temp copies /tmp/fv-design-color-science-1..4 deleted."
+  ]
+}

@@ -1,0 +1,519 @@
+{
+  "repo": "content-machine",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/content-machine/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/content-machine/experience.json",
+  "one_liner": "Apple-flavoured, brand-neutral operations dashboard (React 19 + Vite 8, hand-written CSS custom properties, Radix primitives, Inter) with a measured-contrast token set, tri-state dark mode, and unusually mature a11y, undo-first approval, honest-copy and error-state conventions, all English-only.",
+  "stack": [
+    "React 19.2",
+    "Vite 8",
+    "react-router-dom 7.18",
+    "TanStack Query 5",
+    "Radix UI (dialog, dropdown-menu, popover, slider, switch, tabs, toggle-group, tooltip)",
+    "cmdk 1.1",
+    "sonner 2",
+    "lucide-react 0.577",
+    "recharts 3.8",
+    "@dnd-kit/core + sortable",
+    "date-fns 4",
+    "DOMPurify",
+    "plain CSS custom properties (no Tailwind, no CSS-in-JS)",
+    "Inter 400/700 self-hosted woff2",
+    "FastAPI + SQLite backend (tools/)"
+  ],
+  "modules": [
+    {
+      "id": "cm-design-tokens",
+      "name": "Design tokens, base styles and theme bootstrap",
+      "category": "design-tokens-theme",
+      "paths": [
+        "dashboard/src/styles/tokens.css",
+        "dashboard/src/styles/base.css",
+        "dashboard/public/theme-init.js",
+        "dashboard/public/fonts/",
+        "dashboard/src/app/theme.js"
+      ],
+      "summary": "Full semantic token set (surface tiers, label tiers, fills, separators, accent, semantic states, six chart colours, shadows, radius, space, type scale, motion, z-index) in light and dark, plus reset, utilities, keyframes, a pre-paint theme stamp and a tri-state useTheme hook.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Contrast ratios measured and commented in tokens.css; opaque 3px focus ring for 3:1; renders verified in light and dark with a mocked API; used by every page in a 600-file app.",
+      "external": ["Inter woff2 files", "localStorage key cm_theme"],
+      "interface": "CSS vars (--bg-*, --fg-*, --fill-*, --separator*, --accent*, --success/warning/danger/info, --chart-1..6, --shadow-1..4, --space-*, --radius-*, --text-*, --dur-*, --ease-*, --z-*); [data-theme=dark|light]; useTheme() returning theme and setter",
+      "parameterize": "Generate light, dark and prefers-color-scheme blocks from one source object; parameterise accent and font stack; ship Inter 500/600; add breakpoint constants; add --fg-on-dark to dark."
+    },
+    {
+      "id": "cm-component-css",
+      "name": "Core component stylesheet",
+      "category": "ui-component",
+      "paths": ["dashboard/src/styles/components.css"],
+      "summary": "776 lines of BEM-ish classes for buttons, forms, switch, slider, segmented, tabs, chips, badges, cards, lists, empty states, skeletons, spinner, progress, overlays, callouts, tables, command palette, stepper, toast overrides and the app shell, with mobile rules. Mixed with domain pieces (post frames, kanban, calendar, studio, carousel) that should be split out.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used across all pages; 24px tap-target rules, status silhouettes at 480px, scroll-edge fades, focus ring rules.",
+      "interface": "Class names .btn, .field, .input, .select, .switch, .segmented, .tabs, .chip, .badge, .card, .list, .empty, .skeleton, .callout, .table, .dialog, .sheet, .popover, .menu, .tooltip, .shell, .sidebar, .toolbar, .page",
+      "parameterize": "Split core vs domain; replace hardcoded #fff/#7A7A80/#111 with tokens; add breakpoint variables via build-time or documented constants."
+    },
+    {
+      "id": "cm-ui-primitives",
+      "name": "React UI primitives",
+      "category": "ui-component",
+      "paths": ["dashboard/src/ui/primitives.jsx"],
+      "summary": "Button, IconButton, Badge, Chip, Kbd, Spinner, Skeleton, EmptyState, StatTile, Card, Field (auto id and aria wiring), Input, Textarea, native Select, Switch, Slider, Segmented, Tabs, Callout, ProgressBar, Stepper, with consistent loading, error and a11y behaviour.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "319 lines used throughout; Field wires htmlFor, aria-describedby, role=alert and sr-only required marks; Button loading sets aria-busy and disabled; Segmented selects on focus.",
+      "external": ["@radix-ui/react-switch", "@radix-ui/react-slider", "@radix-ui/react-toggle-group", "@radix-ui/react-tabs", "lucide-react"],
+      "interface": "Named exports Button, IconButton, Badge, Chip, Kbd, Spinner, Skeleton, SkeletonRows, EmptyState, StatTile, Card, CardHeader, PanelTitle, Field, Input, Textarea, Select, Switch, Slider, Segmented, Tabs, TabPanel, Callout, ProgressBar, Stepper",
+      "parameterize": "Icon library import; add custom Select/combobox, date picker, data table; typed props if moving to TypeScript."
+    },
+    {
+      "id": "cm-ui-overlays",
+      "name": "Dialog, Sheet, Popover, Menu, Tooltip with focus restore",
+      "category": "ui-component",
+      "paths": ["dashboard/src/ui/overlays.jsx"],
+      "summary": "Radix-based Dialog (sizes 560/880/1100), ConfirmDialog (undo-over-confirm principle), right Sheet, Popover, non-modal Menu with separators and headings, TooltipProvider with tap-to-open on touch, Explained, and a focus-restore hook with MutationObserver fallback.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "221 lines; used by dozens of dialogs and sheets; z-index scale documented so portals outrank sheets.",
+      "external": ["@radix-ui/react-dialog", "@radix-ui/react-dropdown-menu", "@radix-ui/react-popover", "@radix-ui/react-tooltip"],
+      "interface": "Dialog, ConfirmDialog, Sheet, Popover, Menu, TooltipProvider, Tooltip, Explained, useDisclosure, useRestoreFocusOnClose",
+      "parameterize": "Z-index tokens; size set."
+    },
+    {
+      "id": "cm-query-state-and-errors",
+      "name": "Fetch-state and error UX contract",
+      "category": "ui-component",
+      "paths": [
+        "dashboard/src/ui/query.jsx",
+        "dashboard/src/ui/ai.jsx",
+        "dashboard/src/api/errors.js",
+        "dashboard/src/app/ErrorBoundary.jsx"
+      ],
+      "summary": "QueryState renders failed, then loading skeleton, then empty, then children with a stale-error compact banner; QueryError offers Retry with a 'Tried again at' line; readFailure writes copy per status class; ErrorBoundary/RouteError/PageError separate in-shell and frame-level crashes and detect chunk-load errors; friendlyAiError/friendlyImageError map provider codes to titles, bodies and Settings deep links.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by every data page; copy rules documented in comments; chunk-load detection copy 'This page needs a reload'.",
+      "external": ["@tanstack/react-query", "react-router-dom"],
+      "interface": "QueryState({query, empty, skeleton, children}), QueryError, failed(), retryOf(), readFailure(), ErrorBoundary, RouteError, PageError, friendlyAiError, friendlyImageError",
+      "parameterize": "Error-code catalogue in errors.js is AI-provider specific; keep shape and swap codes; Settings deep-link targets."
+    },
+    {
+      "id": "cm-api-client-and-actions",
+      "name": "API client and mutation conventions",
+      "category": "other",
+      "paths": [
+        "dashboard/src/api/client.js",
+        "dashboard/src/api/queries.js",
+        "dashboard/src/api/refreshKeys.js",
+        "dashboard/src/api/apiBase.js"
+      ],
+      "summary": "Fetch wrapper with ApiError {status, detail} where status 0 means unreachable, 401 broadcast to listeners, X-Requested-With header on writes, plus hierarchical query keys, soft() 404-to-null, and a useAction mutation wrapper that standardises success/failure toasts, inline errors, silent mode and invalidation.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "client.js lines 1-120 and queries.js read; used by all pages.",
+      "external": ["@tanstack/react-query", "sonner"],
+      "interface": "api.*, ApiError, keys, useAction, useInvalidate, inlineErrors, silent, errorText",
+      "parameterize": "Endpoint list and key factory per app; error copy; auth redirect handler."
+    },
+    {
+      "id": "cm-app-shell",
+      "name": "App shell: sidebar, toolbar, drawer, routing frame",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "dashboard/src/app/AppShell.jsx",
+        "dashboard/src/app/nav.js",
+        "dashboard/src/main.jsx",
+        "dashboard/src/app/theme.js"
+      ],
+      "summary": "Responsive shell with brand switcher menu, collapsible icon rail (persisted), mobile off-canvas drawer, skip link, sticky translucent toolbar with one-primary-action rule and phone overflow menu, route-change focus and scroll reset, nav badges, data-driven nav groups, lazy routes with errorElement and chunk splitting.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "436-line AppShell; 27 lazy routes; verified at 1280px and 390px in screenshots.",
+      "external": ["react-router-dom", "@radix-ui/react-dropdown-menu", "localStorage cm_sidebar_collapsed"],
+      "interface": "AppShell, Toolbar, ToolbarStrip, PrimaryButton, BrandPageFrame, RouteChange, useActiveBrand, workspaceNav, brandNavGroups",
+      "parameterize": "Nav config, product name, brand switcher noun (workspace/tenant), storage-key prefix, badge sources."
+    },
+    {
+      "id": "cm-command-palette",
+      "name": "Command palette with chords",
+      "category": "search-filtering",
+      "paths": [
+        "dashboard/src/app/CommandPalette.jsx",
+        "dashboard/src/app/nav.js"
+      ],
+      "summary": "cmdk palette inside a Radix Dialog with places-first scoring, nav keywords and chord hints, server-side debounced search, unique-value separator trick, and a two-step Enter to arm dangerous actions.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "173 lines; rendered in screenshot; cross-brand ranking weak for short queries on mocked data.",
+      "external": ["cmdk", "@radix-ui/react-dialog"],
+      "interface": "CommandPalette; nav entries with keywords and chord",
+      "parameterize": "Search endpoint, groups, dangerous-action list, ranking."
+    },
+    {
+      "id": "cm-shortcuts",
+      "name": "Keyboard shortcut engine",
+      "category": "ui-component",
+      "paths": [
+        "dashboard/src/app/theme.js",
+        "dashboard/src/app/AppShell.jsx",
+        "dashboard/src/pages/settings/SettingsPage.jsx"
+      ],
+      "summary": "useShortcuts with mod+shift combos and shortcutBlocked rules (typing, overlays, key repeat except j/k/arrows), g-then-key chords with a 900ms window, and a Settings reference table using Kbd chords (table is hardcoded, not generated).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in AppShell and ReviewPage (j k a r e); documented in Settings.",
+      "interface": "useShortcuts(map), shortcutBlocked(event), Kbd, KbdChord",
+      "parameterize": "Single registry feeding both behaviour and the help table."
+    },
+    {
+      "id": "cm-global-status-banners",
+      "name": "Connection and system-mode banners",
+      "category": "observability-security",
+      "paths": [
+        "dashboard/src/app/ConnectionBanner.jsx",
+        "dashboard/src/app/PublishingBanner.jsx"
+      ],
+      "summary": "ConnectionBanner probes the server every 4s when unreachable and invalidates queries on recovery; PublishingBanner shows paused/off/test/live modes with a confirm-gated Resume. The second is a reusable system-mode banner pattern.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Rendered on every page; banner visible in home screenshots.",
+      "external": ["@tanstack/react-query"],
+      "parameterize": "Mode names and copy; probe endpoint."
+    },
+    {
+      "id": "cm-auth-signin-gate",
+      "name": "Shared-password sign-in gate",
+      "category": "auth-identity",
+      "paths": ["dashboard/src/app/Auth.jsx"],
+      "summary": "AuthGate checks /api/health and /api/auth/session, shows a centred SignIn card (password input with lock icon) with distinct 401 vs 429 copy. Single shared login, not multi-user; useful as a layout and copy reference.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "78 lines read; Settings copy confirms 'one shared login, not separate accounts'.",
+      "external": ["/api/auth/session", "/api/health"],
+      "parameterize": "Product name, auth endpoints, multi-user fields."
+    },
+    {
+      "id": "cm-analytics-charts",
+      "name": "Analytics charts, KPI tiles and heatmap",
+      "category": "analytics-reporting",
+      "paths": [
+        "dashboard/src/pages/analytics/charts.jsx",
+        "dashboard/src/pages/analytics/Heatmap.jsx",
+        "dashboard/src/ui/primitives.jsx",
+        "dashboard/src/styles/pages.css"
+      ],
+      "summary": "Recharts small multiples with synced hover and bar fallback under 10 points, a platform comparison table with inline bars, a 7x24 best-times heatmap with role=img and table fallback, StatTile KPI grid, chart palette from tokens, and observational wording rules.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Charts read var(--chart-*); accessible table-view fallback; copy 'Too few posts to compare'.",
+      "external": ["recharts", "date-fns"],
+      "parameterize": "Metric names, caution copy, series colours."
+    },
+    {
+      "id": "cm-calendar-suite",
+      "name": "Content calendar (month, week, list, queue, plan)",
+      "category": "ui-component",
+      "paths": ["dashboard/src/pages/calendar/"],
+      "summary": "Month, week, list, queue and plan views with dnd-kit drag between days, dashed idea chips, group-by-idea, '+N more' popover, status silhouettes for colour-blind users at narrow widths, and add-concept actions.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "MonthView, WeekView, CalendarItem read; ties to job/idea model and brand zone.",
+      "external": ["@dnd-kit/core", "@dnd-kit/sortable", "date-fns"],
+      "parameterize": "Item renderer, status map, zone provider, drag handlers."
+    },
+    {
+      "id": "cm-approval-inbox",
+      "name": "Approval inbox with keyboard triage and undo",
+      "category": "layout-page-template",
+      "paths": [
+        "dashboard/src/pages/review/",
+        "dashboard/src/lib/review.js",
+        "dashboard/src/styles/pages.css"
+      ],
+      "summary": "List-plus-detail review queue with roving focus, j/k/a/r/e keys, 10 second undo toasts, bulk approve, send-back with reason, sticky action bar that raises toast clearance, and an 'invented details' hold for risky claims. Two gates (idea then finished copy).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "decisions.js and ReviewPage.jsx read; UNDO_MS constant; body:has(.inbox__actions) toast offset.",
+      "parameterize": "Decision verbs, gate names, reason options, domain nouns."
+    },
+    {
+      "id": "cm-post-preview-frames",
+      "name": "Per-platform post preview frames",
+      "category": "domain-vertical",
+      "paths": [
+        "dashboard/src/ui/brand.jsx",
+        "dashboard/src/lib/format.js",
+        "dashboard/src/styles/components.css"
+      ],
+      "summary": "PostPreview renders LinkedIn, X, Threads, Instagram, Facebook, blog, YouTube and generic frames with fold measurement from PREVIEW_SPEC, thread splitting, rich text tinting and DOMPurify-sanitised HTML/SVG; PLATFORMS table holds character limits and brand colours.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "ui/brand.jsx 395 lines; container-query frames in components.css.",
+      "external": ["dompurify"],
+      "parameterize": "Platform table, preview spec, sanitiser policy."
+    },
+    {
+      "id": "cm-brand-widgets",
+      "name": "Brand identity widgets and colour utilities",
+      "category": "ui-component",
+      "paths": [
+        "dashboard/src/ui/brand.jsx",
+        "dashboard/src/lib/format.js"
+      ],
+      "summary": "BrandMark (logo or initials on a hashed-hue tile with luminance-chosen text), ColorSwatch, PaletteStrip, ContrastPill (AA/AAA/Large), FontPreview, LogoTile (checker/white/black), and relLuminance/contrastRatio/textOn/hashHue/initials helpers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used on Home, Brands, Brand page, wizard; helpers pure and small.",
+      "parameterize": "useGoogleFont should be replaced by self-hosted font loading."
+    },
+    {
+      "id": "cm-wizard-and-checklist",
+      "name": "Onboarding kit: wizard, checklist, completeness meter",
+      "category": "forms-validation",
+      "paths": [
+        "dashboard/src/pages/brands/NewBrandWizard.jsx",
+        "dashboard/src/pages/brands/SetupChecklist.jsx",
+        "dashboard/src/pages/brands/ProfileEditor.jsx",
+        "dashboard/src/ui/primitives.jsx"
+      ],
+      "summary": "Stepper-driven wizard with unsaved-work blocker (useBlocker plus beforeunload) and polling for the analysis step, a six-step setup checklist with persisted hide per entity, ChipListEditor and a CompletenessMeter with jump badges.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Files read; localStorage cm_setup_hidden:<id>; poll every 1200ms.",
+      "external": ["react-router-dom"],
+      "parameterize": "Step list, completeness sections, storage keys."
+    },
+    {
+      "id": "cm-draft-autosave",
+      "name": "Draft autosave with local backup",
+      "category": "forms-validation",
+      "paths": ["dashboard/src/pages/posts/useDraftSaver.js"],
+      "summary": "Hook that serialises saves, mirrors the draft to localStorage (cm_draft_<id>), and flushes with keepalive on pagehide and visibilitychange so edits survive tab close.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "File read in full.",
+      "parameterize": "Storage key, save endpoint, conflict policy."
+    },
+    {
+      "id": "cm-generation-progress",
+      "name": "Slow-job progress and honest AI errors",
+      "category": "ai-llm",
+      "paths": [
+        "dashboard/src/pages/studio/GenerationProgress.jsx",
+        "dashboard/src/ui/ai.jsx",
+        "dashboard/src/api/errors.js"
+      ],
+      "summary": "Clock-driven step list with typical durations and an explicit 'Stop waiting' that states cost still counts; GenerationError via friendlyAiError; AiOffNote with recheck when AI is unconfigured.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Files read; copy is explicit about cost and what is kept.",
+      "parameterize": "Step names and durations, provider error codes."
+    },
+    {
+      "id": "cm-layer-editor",
+      "name": "Canvas layer editor",
+      "category": "ui-component",
+      "paths": [
+        "dashboard/src/pages/layers/",
+        "dashboard/src/styles/layers.css"
+      ],
+      "summary": "Full-screen design editor with a pure geometry/snap/align/history model (about 780 lines), pointer-gesture canvas with smart guides, marquee, pinch/zoom, Alt free-place, layer list, inspector, check chip, AI job overlay, and bottom-sheet panels on phones.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "model.js and LayerCanvas.jsx headers read; no JS unit tests found in dashboard/.",
+      "parameterize": "Layer document format (cm.layers) and server renderer."
+    },
+    {
+      "id": "cm-public-share-pages",
+      "name": "Public brand-coloured pages and share links",
+      "category": "content-seo-marketing",
+      "paths": [
+        "dashboard/src/PublicBioPage.jsx",
+        "dashboard/src/PublicReportPage.jsx",
+        "dashboard/src/SharedCalendar.jsx",
+        "tools/lib_brand_style.py"
+      ],
+      "summary": "Shell-less pages (link-in-bio, shareable performance report with 'what these numbers do not prove', client approval calendar) styled from tenant brand colours via a safe-to-publish brand style slice; SharedCalendar has its own focus trap and live region.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Files read; brand_style_for() documented as the single public slice.",
+      "parameterize": "Footer attribution, fallback colours, contrast guard, shared initials helper."
+    },
+    {
+      "id": "cm-format-and-zone-lib",
+      "name": "Format and time-zone helpers",
+      "category": "other",
+      "paths": [
+        "dashboard/src/lib/format.js",
+        "dashboard/src/lib/zone.js",
+        "dashboard/src/app/useZone.js"
+      ],
+      "summary": "Date, relative time, duration, number, percent, INR and pluralize helpers plus a wall-date time-zone approach (a Date whose local fields read as the brand's zone, converted at the edges, DST-safe) with validZone and zone abbreviations.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "251 and 102 lines read.",
+      "parameterize": "Locale and currency from config instead of hardcoded 'en', 'en-US' and 'en-IN'."
+    },
+    {
+      "id": "cm-settings-layout",
+      "name": "Settings page template",
+      "category": "layout-page-template",
+      "paths": [
+        "dashboard/src/pages/settings/SettingsPage.jsx",
+        "dashboard/src/styles/pages.css"
+      ],
+      "summary": "Two-column settings layout (220px section nav plus sections), nested rows, Appearance segmented control (System/Light/Dark), Shortcuts table with Kbd chords, actor-name card.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Nine sections read; screenshot saved.",
+      "parameterize": "Section registry."
+    },
+    {
+      "id": "cm-responsive-table-cards",
+      "name": "Tables that collapse to cards",
+      "category": "ui-component",
+      "paths": [
+        "dashboard/src/styles/components.css",
+        "dashboard/src/styles/pages.css"
+      ],
+      "summary": ".table and .table-wrap plus plan-table (cards at 720px) and channels table (cards at 640px via grid-template-areas); a pattern to turn into a real DataTable primitive.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "CSS read; tables are hand-written per page, no shared component.",
+      "parameterize": "Column spec to grid areas."
+    },
+    {
+      "id": "cm-asset-library-grid",
+      "name": "Image library grid with alt-text nudge",
+      "category": "storage-media",
+      "paths": [
+        "dashboard/src/pages/brands/AssetLibrary.jsx",
+        "dashboard/src/styles/postiz.css",
+        "dashboard/src/styles/pages.css"
+      ],
+      "summary": "Thumbnail grid with kind filter and search, 'Needs a description' and 'Logo looks blank' badges, picker mode, and the rule that alt text is the only reference an image model receives; plus a video dropzone style.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "First 60 lines of 318 read.",
+      "parameterize": "Asset kinds, upload endpoint."
+    },
+    {
+      "id": "cm-design-template-catalogue",
+      "name": "Server-side design template catalogue",
+      "category": "domain-vertical",
+      "paths": [
+        "tools/design_templates.json",
+        "tools/lib_designs.py",
+        "tools/api_designs.py",
+        "tools/fonts/"
+      ],
+      "summary": "Data-only TemplateSpec catalogue (version 1) with formats, content_type_formats, variants, platform_overlays and ten templates (quote, stat, listicle, announcement, blog_cover, story, tip_card, photo_overlay, photo_headline, carousel); boxes are fractions of a safe area, font sizes px at a 1080px short side, vertical rhythm in multiples of 0.025. Only header and keys were read.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "design_templates.json meta read; tests such as test_template_key_design_separation.py exist (not read).",
+      "parameterize": "Template data is portable; compiler is Python and mirrored by a React live preview."
+    }
+  ],
+  "lessons": [
+    "Keep brand-neutral chrome: one accent, neutral surface tiers, so tenant colours are the only saturated thing and public pages can be restyled safely.",
+    "Write tokens with measured contrast in comments, and make the focus ring opaque and !important so no component can weaken it.",
+    "Stamp the saved theme in a separate pre-paint script so CSP needs no unsafe-inline; support System with no attribute and mirror dark tokens from one source to avoid drift.",
+    "Prefer undo (10 second toast) to confirmation dialogs; reserve ConfirmDialog for irreversible actions.",
+    "Enforce a fixed fetch-state order (failed, loading, empty, data) and never show zero before data loads; show a dash.",
+    "Keep a vocabulary layer between API nouns and UI nouns in one map (client to Brand, job to Post, Rejected to Sent back).",
+    "Suppress single-key shortcuts while typing, in overlays and on key repeat; generate the shortcuts help table from the same registry (this repo hardcodes it).",
+    "Never encode status by colour alone: add shapes at narrow widths, text with deltas, and table fallbacks for charts.",
+    "Be honest about uncertainty and cost in copy: 'Too few posts to compare', 'Stop waiting still counts toward usage', 'What these numbers do not prove'.",
+    "Ship every font weight the CSS uses (this repo ships only 400 and 700 yet uses 500/600), and tokenise breakpoints, motion and hardcoded colours from the start.",
+    "Declare only dependencies you import (framer-motion, scroll-area and select are unused here) and build a real Select, DatePicker and DataTable primitive.",
+    "Put i18n in on day one: locale and currency from config, string catalogue, html lang; this app hardcodes en, en-US and en-IN."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in full or depth: dashboard/src/styles (tokens, base, components), dashboard/src/ui (6 files), dashboard/src/app (AppShell, Auth, CommandPalette, ConnectionBanner, ErrorBoundary, PublishingBanner, nav, theme), lib/format.js, lib/zone.js, api/queries.js, errors.js, client.js (first 120 lines), main.jsx, theme-init.js, index.html, package.json, root docs (README, gemini.md, findings.md, progress.md). Read in part: pages/Home.jsx, review/*, calendar views, settings/SettingsPage, brands (wizard, ProfileEditor, SetupChecklist, BrandsPage, AssetLibrary), posts/useDraftSaver and PublishCheck, studio/GenerationProgress, analytics/charts and Heatmap, layers/model and LayerCanvas, pages.css, layers.css, postiz.css, three public pages. Listed or grepped only: the remaining ~90 files under dashboard/src/pages (StudioPage 1189 lines, PostEditor, PostActions, ReviewDetail, GoLive, Usage, inbox/*, BrandPage, PlanView), lib/actor, alerts, oauthReturn, review, app/engine, useZone, api/apiBase, refreshKeys, eslint and vite config. Skipped with reason: tools/*.py backend and ~80 tests, tools/knowledge, tools/testdata/layers_ai (backend lens; only design_templates.json header, lib_brand_style.py and lib_designs/api_designs names noted), tools/test_ui_*.py (8 Playwright UI tests, first lines only), architecture/, docs/, task_plan.md (backend and process docs), Dockerfile, railway.toml, requirements.txt (devops), .env.template (not opened), lockfile and binaries. Built the dashboard in a scratch copy (npm ci, vite build succeeded) and captured 6 screenshots against a mocked API; settings-shortcuts.png was not reviewed visually. No secrets found; repo not modified.",
+  "design": {
+    "palette": [
+      "bg-canvas #F5F5F7 light / #0F0F11 dark",
+      "bg-surface #FFFFFF light / #18181B dark",
+      "bg-sidebar #F0F0F3 light / #131316 dark",
+      "fg-primary #1D1D1F light / #F5F5F7 dark",
+      "fg-secondary #5A5A60 light / #A6A6AD dark",
+      "accent #0A66E3 light / #0A6CF0 dark",
+      "accent-fg #0A56C0 light / #4C9DFF dark",
+      "success #146C2E light / #34C759 dark",
+      "warning #8A5200 light / #FFB340 dark",
+      "danger #A8241D light / #FF5F57 dark",
+      "chart-1..6 light #0A66E3 #E0862B #1F9D6B #8E5AD1 #D64570 #2A9CB8",
+      "chart-1..6 dark #5A9DFF #F0A048 #3FC182 #B084F0 #F06A93 #4FC0DC"
+    ],
+    "fonts": [
+      "Inter 400 and 700 (self-hosted woff2, font-display swap, cv11/ss01 features)",
+      "System fallback stack: -apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Roboto, system-ui",
+      "JetBrains Mono named for --font-mono but not shipped (falls back to ui-monospace)"
+    ],
+    "ui_libs": [
+      "Radix UI primitives (dialog, dropdown-menu, popover, slider, switch, tabs, toggle-group, tooltip)",
+      "cmdk",
+      "sonner",
+      "lucide-react",
+      "recharts",
+      "@dnd-kit/core and sortable",
+      "DOMPurify",
+      "date-fns"
+    ],
+    "theming": "Hand-written CSS custom properties on :root; dark values under [data-theme=dark] and duplicated in a prefers-color-scheme media block scoped to :root:not([data-theme=light]); public/theme-init.js stamps localStorage cm_theme onto <html data-theme> before first paint; useTheme via useSyncExternalStore, 'system' means no attribute; color-scheme meta set to light dark.",
+    "dark_mode": "First-class and tri-state (System, Light, Dark) with true neutral near-black surfaces (#0F0F11 canvas), separate chart, shadow and semantic colours, and persisted choice; dark block omits --fg-on-dark and is duplicated, a drift risk.",
+    "language": "English only (html lang en), no i18n library or catalogue; hardcoded en, en-US and en-IN formatting with INR as the only currency; mixed British and American spelling in UI copy; no RTL."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "foundry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Foundry root toolchain: one install, one set of standard scripts",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12 <23",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tools/toolchain/tsconfig.root.json --noEmit",
+    "lint": "eslint .",
+    "lint:py": "ruff check .",
+    "test": "npm run test:node && npm run test:vitest && npm run test:py",
+    "test:node": "node --test \"tools/*/test/**/*.test.mjs\"",
+    "test:vitest": "vitest run",
+    "test:py": "python3 -m pytest",
+    "build": "next build tools/toolchain/spike",
+    "check:pins": "node tools/toolchain/check-pins.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "jsqr": "1.4.0",
+    "next": "15.5.29",
+    "postgres": "4.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "postcss": "8.5.35"
+  }
+}

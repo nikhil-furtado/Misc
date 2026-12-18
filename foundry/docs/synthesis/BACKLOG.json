@@ -1,0 +1,4342 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "demo-mode-seed-guard",
+   "name": "Guarded demo mode and demo account seeding",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Guarded demo mode is app policy; the seeding guard becomes a recipe line (APP_ENV refuses seed in production) in ops-deploy-kit notes.",
+   "lessons": [
+    "Demo credentials must never be committed or default."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "db-soft-delete-recycle-bin",
+   "name": "Soft delete and recycle bin",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "A recycle-bin snapshot beats un-deleting by flipping a flag when related rows changed in between.",
+    "Unique indexes must be partial (WHERE deleted_at IS NULL) or soft-deleted rows block re-creation."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "hardened-static-server",
+   "name": "Hardened Node static server with optional read-only API proxy",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Static hosts (Netlify, Cloudflare, Railway static) provide the serving layer; header config lives in deploy-targets.",
+   "lessons": [
+    "Compute CSP style hashes from the served HTML at startup."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "a11y-static-audit",
+   "name": "Static accessibility audit (findings, no score)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "A numeric accessibility score from static checks misleads: it implies coverage that does not exist."
+   ],
+   "risks": [
+    "Complementary to, not a replacement for, axe in a real browser."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "signed-links-cron-auth",
+   "name": "Purpose-bound signed links and cron route auth",
+   "priority": "P1",
+   "effort": "S",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Fully covered by auth-tokens-signed plus cron-endpoint-guard.",
+   "lessons": [
+    "Bind tokens to a purpose or they can be replayed across endpoints."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "rbac-custom-roles-grants",
+   "name": "Custom roles (narrowing only) and scoped, expiring role grants",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Custom roles may narrow but never grant (getfit); otherwise tenant admins can escalate.",
+    "Expiry must be evaluated when the request is authorised, not only by a cron (isw).",
+    "A last-Super-Admin guard needs to ignore the dev bypass user (isw).",
+    "Changing a role must invalidate the target's sessions or the old privileges linger."
+   ],
+   "risks": [
+    "Scope semantics differ per app; the generic (type, id) scope needs per-app validation to avoid ambiguity."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "pg-rls-policy-kit",
+   "name": "Postgres RLS policy generator and parity test",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "The RLS policy generator is part of tenancy-rls-postgres (P0); the separate kit was seen in one repo.",
+   "lessons": [
+    "getfit's RLS SQL was never run against real Postgres; do not ship unverified RLS.",
+    "SET (session) on a pooled connection leaks tenant context; always SET LOCAL in a transaction."
+   ],
+   "risks": [
+    "PGlite RLS support for roles is limited; role-based tests need a real server.",
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "admin-broadcast-maintenance",
+   "name": "System banner, enforced maintenance mode and admin broadcast",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "A stored maintenance_mode that nothing reads is not maintenance mode (clinicos).",
+    "Operators and health checks must stay reachable during maintenance.",
+    "Broadcasts need a dry-run count and honour unsubscribes."
+   ],
+   "risks": [
+    "Bulk email affects sender reputation; keep budgets and batch limits on by default."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "image-variants-sharp",
+   "name": "Image variants with sharp (EXIF strip, size guards)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Native sharp dependency; add per app. Upload validation stays in storage-kit.",
+   "lessons": [
+    "Set limitInputPixels before decoding; decompression bombs pass byte-size checks (nitksaa).",
+    "Strip EXIF from derived variants but keep the original for evidence when required.",
+    "failOn:'error' rejects partially corrupt files rather than serving garbage."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "message-template-editor-ui",
+   "name": "Message template editor with chat-style preview",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "digest-builder",
+   "name": "Idempotent digest builder",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "sms-gateway",
+   "name": "SMS and OTP gateway transport",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "usage-metering-wallet",
+   "name": "Usage metering",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Meter usage with single atomic statements so concurrent jobs cannot overdraw (ecom)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "zip-writer",
+   "name": "Dependency-free ZIP writer",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "ledger-double-entry",
+   "name": "Double-entry ledger",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "markdown-safe-renderer",
+   "name": "Safe markdown renderer",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Superseded by the merged markdown-lite renderer.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "brand-assets-kit",
+   "name": "Brand asset kit (wordmark, app icons, favicons, OG image, manifest theme colours)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Manifest theme colour must be generated from tokens; hand-copied literals drift (cohost kept #E8441A in the manifest and tour as well).",
+    "Keep logo variants named consistently (mark, full, white, all-white) so consumers can pick by surface."
+   ],
+   "risks": [
+    "Image tooling (sharp, ICO writers) adds native dependencies; keep it a dev-time script."
+   ],
+   "cluster": "design-tokens-themes"
+  },
+  {
+   "id": "marketing-shell-pricing",
+   "name": "Marketing navbar, footer and pricing surface",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Pricing surface is part of marketing-sections; billing-specific pricing pages are P2.",
+   "lessons": [],
+   "risks": [
+    "Mega-dropdowns are an accessibility hotspot; audit with real screen readers."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "ui-marketing-blocks",
+   "name": "Marketing blocks: FAQ, comparison, pricing, bento, marquee, sticky CTA",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Sticky bars can cover focused elements; use scroll-padding."
+   ],
+   "risks": [
+    "Sibling marketing-sections-kit (layouts) owns hero and section header; keep only FAQ, pricing, bento, CTA here."
+   ],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "consent-attribution",
+   "name": "Cookie consent and last-touch attribution",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [],
+   "risks": [
+    "Compliance requirements vary by region; defaults need legal sign-off."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "component-gallery",
+   "name": "Component gallery (registry-driven living styleguide)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "The catalog site and kitchen-sink app are the gallery.",
+   "lessons": [
+    "A 2031-line hand-written styleguide is unmaintainable; derive it from metadata.",
+    "The gallery must cover every primitive in both themes and with motion off, or regressions hide there.",
+    "It makes the best surface for accessibility and visual regression sweeps.",
+    "Hide it from production by default."
+   ],
+   "risks": [
+    "The ui or design cluster may propose the same capability; merge at synthesis and keep one canonical id."
+   ],
+   "cluster": "dev-process"
+  },
+  {
+   "id": "status-banners",
+   "name": "System-mode and connection banners",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Tell the user when the server is unreachable; do not show stale data silently."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "csv-import-wizard-ui",
+   "name": "CSV import wizard UI",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "view-model-layer",
+   "name": "Server view-model layer with enforced layering",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Enforce layering with lint, not documentation.",
+    "Pages import view-models only; view-models own queries and shaping.",
+    "View-model outputs are plain serialisable data so they can be passed to client components."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "static-search-palette",
+   "name": "Static-site search palette (prebuilt index, no backend)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Keep the index small (titles, headings, short text) or first open is slow.",
+    "Do not hijack / inside inputs."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "static-filter-toolbar",
+   "name": "Static-site filter toolbar",
+   "priority": "P1",
+   "effort": "S",
+   "track": "static",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Announce result counts with aria-live.",
+    "Empty results need a reset action, not a blank page."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "static-editorial-kit",
+   "name": "Static editorial CSS kit: buttons, pills, cards, prose, glass and bezel surfaces",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Mega menus built on hover only fail keyboard users."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "provider-slot-scheduler",
+   "name": "Provider slot generation and appointment booking",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "SELECT FOR UPDATE locks nothing when no rows match; use advisory lock or unique index (clinicos defect)",
+    "Honour leaves and max_patients or the calendar lies"
+   ],
+   "risks": [
+    "clinicos code is maturity 2; treat as spec, not as code to copy"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "lead-scoring-signals",
+   "name": "Lead intent scoring from weighted signals",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "The unauthenticated log-only webhook and LLM-invented signals must not be carried over"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "ui-qr-code-scanner",
+   "name": "QR code rendering and browser barcode scanner",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "BarcodeDetector is not available everywhere; provide manual entry."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "scanner-ui",
+   "name": "Check-in scanner UI (camera, manual, feedback)",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "directory-and-registry-pages",
+   "name": "Directory, registry hub and detail pages",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "One generic hub driven by a registry config beats five hand-built listing pages.",
+    "Anchor docks must work as plain links with JS off.",
+    "Offset anchors under sticky headers (scroll-padding / rootMargin).",
+    "Audit every entity page for one h1, canonical and JSON-LD."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "city-portal-data-pack",
+   "name": "Data-pack scaffolder and validator for multi-tenant static portals",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Status default diverged between dashboard and site; one source of truth",
+    "Fabricated data in a draft must be impossible to publish",
+    "SVG og:image is ignored by crawlers; generate PNG"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "python-strict-input-models",
+   "name": "Strict Pydantic input base, UTC normalisation and reason-code errors",
+   "priority": "P1",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Python-side equivalents of the rest of the request guards are a gap."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "s3-offsite-py",
+   "name": "S3-compatible off-site upload (hand-rolled SigV4)",
+   "priority": "P1",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Test the signature against published SigV4 vectors."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "render-blueprint",
+   "name": "Render blueprint for FastAPI + Postgres",
+   "priority": "P2",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Secrets must be sync:false; never inline."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "deploy-systemd-vps",
+   "name": "systemd units, timers and headful browser runtime for a VPS",
+   "priority": "P2",
+   "effort": "S",
+   "track": "cross",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Hardening flags and a locked-down EnvironmentFile."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "spec-driven-lint",
+   "name": "Spec-driven lint (rules, plan and tasks coverage analyser)",
+   "priority": "P2",
+   "effort": "S",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "Coverage in both directions (every rule has a task, every task serves a rule) catches more than a prose 'looks complete' review.",
+    "Unresolved [needs answer] markers must block the plan step so guesses do not slip into code.",
+    "A plan without a task that writes a test should be flagged.",
+    "Label claims in specs as verified, documented or inferred (harness docs/specs)."
+   ],
+   "risks": [
+    "Low reuse outside harness (reuse 3); keep it small and optional."
+   ],
+   "cluster": "dev-process"
+  },
+  {
+   "id": "evidence-claims-lint",
+   "name": "Evidence-before-claims checker and evidence-doc templates",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2 candidate not needed by any template; deferred until a second app needs it.",
+   "lessons": [
+    "A claim of 'tests pass', 'build clean' or 'fixed' with no matching command run is the core finding.",
+    "A statement that something was not run is legitimate and should not be penalised.",
+    "A test is proven only by showing it fails without the fix (red-green).",
+    "Fix the decision rule before looking at the data (gmblr pre-registration).",
+    "Evidence documents list what only the owner can supply instead of inventing it."
+   ],
+   "risks": [
+    "Heuristic false positives; stay advisory by default.",
+    "Overlaps audit-and-review-protocol on process wording; keep this one as the executable part."
+   ],
+   "cluster": "dev-process"
+  },
+  {
+   "id": "ai-honesty-gate-py",
+   "name": "Honesty and originality gate for generated copy (Python)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in at most two repos and no other candidate depends on it; add it in the app that needs it and backport (see recipes), do not pre-build.",
+   "lessons": [
+    "Gate at send time, not only at generation time."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "email-bulk-guardrails",
+   "name": "Bulk email guardrails",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Bulk caps and unsubscribe are enforced by outbound-send-policy; the separate guardrail layer was seen in one repo.",
+   "lessons": [
+    "Bulk mail from the apex domain puts the transactional reputation at risk; force a sending subdomain (nitksaa)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "intake-review-queue",
+   "name": "Public submission intake and review queue",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in one repo; the SLA/escalation engine is kept, the queue is a list page with a status column.",
+   "lessons": [
+    "Dedupe groups candidates for the reviewer; auto-rejecting duplicates loses the second source",
+    "Public forms need rate limits and honeypot; intake without them is the spam path"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "csv-decode-resumable-import",
+   "name": "CSV decode and resumable import core",
+   "priority": "P1",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Resumable chunked import is needed only above ~100k rows; csv-import-engine reports row errors and supports dry-run.",
+   "lessons": [
+    "Lax parsing is a bug source: reject dates that are numbers or datetimes; \\d accepts other scripts' digits (gmblr)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "seo-html-parsers",
+   "name": "Dependency-free HTML, robots and sitemap extractors",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Folded into seo-audit; parsers are internal helpers.",
+   "lessons": [
+    "A quadratic regex in the robots parser blocked the event loop for minutes on a hostile file; scanners with a size cap, never nested-quantifier regexes."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "ui-app-shell-sidebar",
+   "name": "Collapsible sidebar primitive",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Second implementation of app-shell-dashboard sidebar (one repo); compared by the surviving unit.",
+   "lessons": [
+    "Collapsed icon-only navigation without accessible names is a common failure."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "shell-conventions-and-lint",
+   "name": "Shell and page conventions (doctrine and lint rules)",
+   "priority": "P1",
+   "effort": "S",
+   "track": "cross",
+   "repos_with_it": 6,
+   "class": "merged-duplicate",
+   "reason": "Conventions lint is a rule set inside design-lint.",
+   "lessons": [
+    "No sideways scrolling from 280 to 430px in portrait and landscape.",
+    "Sticky bars leave little room on short landscape phones at large text.",
+    "Focus rings clip inside scrollers.",
+    "A loading skeleton above a 404-able route makes the 404 a 200.",
+    "A shared primitive is bypassed unless lint enforces it."
+   ],
+   "risks": [
+    "Doc-heavy: keep it under 300 lines or nobody reads it."
+   ],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "eval-harness",
+   "name": "Eval harness with threshold gates and honest outcomes",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 3,
+   "class": "merged-duplicate",
+   "reason": "Second eval harness implementation.",
+   "lessons": [
+    "Unavailable must never pass.",
+    "Validate golden data before scoring it."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "csv-export",
+   "name": "CSV export with formula-injection guard",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "merged-duplicate",
+   "reason": "Same capability as a sibling candidate; its sources are read by the surviving unit (data-csv-safe) as a second implementation to compare, no separate build.",
+   "lessons": [
+    "CSV is an attack surface: a name of '=HYPERLINK(...)' executes in Excel; neutralise except for genuine numbers."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "csv-import-export",
+   "name": "CSV parse, export with formula-injection protection, import pipeline and wizard",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "merged-duplicate",
+   "reason": "Same capability as a sibling candidate; its sources are read by the surviving unit (data-csv-safe) as a second implementation to compare, no separate build.",
+   "lessons": [
+    "CSV export of user text without escaping is a formula-injection vector in Excel and Sheets.",
+    "Two helpers in one repo drifted; one module only."
+   ],
+   "risks": [
+    "Overlaps sibling csv-safe, csv-export, csv-import-engine and csv-import-wizard-ui; keep one CSV core and one wizard."
+   ],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "credential-vault-byok",
+   "name": "Bring-your-own-key credential vault",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "low-reuse",
+   "reason": "BYOK provider credentials are an app feature (per-tenant keys) used by three repos; the primitive now exists as sec-field-crypto (AES-256-GCM, AAD, key rotation), so build the vault screen in the app and backport on second use.",
+   "lessons": [
+    "Recipient addresses and integration secrets in plaintext columns are a standing risk."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "backup-postgres-node",
+   "name": "Scheduled Postgres logical backup to S3-compatible storage",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Managed Postgres backups (Railway) cover it; the SQLite backup module covers the Python bots. Revisit when a self-hosted Postgres appears.",
+   "lessons": [
+    "The exit code, not the stream finishing, signals a complete dump.",
+    "No scheduled backup counts until a restore has been rehearsed."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "auth-mfa-totp",
+   "name": "TOTP multi-factor with recovery codes",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "TOTP seen in one repo, passkeys in two; both need device-level testing the build session cannot do. Recipe note in recipes-app-features.",
+   "lessons": [
+    "Replay guard on the last used time step stops a shoulder-surfed code being reused inside its window.",
+    "Encrypt the TOTP secret at rest; recovery codes are hashed like passwords-with-high-entropy (SHA-256 is enough because they are random).",
+    "Rotate the session when MFA completes so a pre-MFA session id cannot be upgraded.",
+    "A hard-coded development code (evntx '000000') is exactly the kind of thing that ships; gate it out of the production build."
+   ],
+   "risks": [
+    "Lost-device recovery is the weak point (gap); without an operator-assisted flow users get locked out or support bypasses MFA by hand."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "auth-passkeys",
+   "name": "WebAuthn passkeys (primary or second factor)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "TOTP seen in one repo, passkeys in two; both need device-level testing the build session cannot do. Recipe note in recipes-app-features.",
+   "lessons": [
+    "A challenge must be consumed atomically (Redis GETDEL, SQL DELETE RETURNING); an in-process Map fails across instances and restarts (getfit).",
+    "Without decoy credentials the options endpoint reveals which emails have passkeys.",
+    "Require userVerification; derive rpID and origin from configuration, not the request.",
+    "Cap passkeys per user (10) and require step-up to remove one."
+   ],
+   "risks": [
+    "Browser and platform passkey UX still changes quickly; pin @simplewebauthn majors."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "sse-event-stream",
+   "name": "SSE event stream (hub, persisted replay, fetch client)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "SSE and ETag polling seen in two and three repos; no template needs them.",
+   "lessons": [
+    "Proxies buffer SSE unless X-Accel-Buffering: no and keepalive comments are sent (ecom).",
+    "A worker that crashes leaves no terminal event; the stream needs a synthetic closing frame or the UI spins forever (ecom).",
+    "Unbounded per-client buffers let one slow client exhaust memory (harness 16 MB drop).",
+    "Snapshot-per-event floods clients; throttle with a trailing edge so the last state always arrives (harness).",
+    "Rendering log lines with innerHTML is an XSS vector (ecom)."
+   ],
+   "risks": [
+    "Serverless platforms cap stream duration; document the cap and rely on reconnect.",
+    "Multi-replica fan-out needs a shared bus (Postgres LISTEN/NOTIFY or Redis); not solved by any repo (see gaps)."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "polling-etag-hook",
+   "name": "Conditional polling (ETag/304) and change stamps",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "SSE and ETag polling seen in two and three repos; no template needs them.",
+   "lessons": [
+    "Volatile fields (observed_at) in the hash defeat 304; omit them (gmblr).",
+    "Fixed fast polling forever wastes quota; settle after no change (gmblr).",
+    "A polling hook without an AbortController timeout hangs on a stalled request (gmblr).",
+    "Show a stale marker rather than silently showing old data (isw)."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "offline-write-queue",
+   "name": "Offline write queue (pure state, JSONL store, retry rules)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "p2-defer",
+   "reason": "Offline write queue needs real service-worker browsers to verify; PWA kit is the prerequisite and is also stretch.",
+   "lessons": [
+    "Treating 429 as a final 4xx dropped genuine admissions; only 4xx except 408, 425 and 429 are final (tcktng).",
+    "Losing a write is worse than duplicating it; make the server idempotent on the ref (getfit).",
+    "Fire-and-forget DB write-through silently loses data on failure (mrko); queue and ack instead.",
+    "Compact by writing a new file and renaming; never rewrite in place."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "offline-scan-queue",
+   "name": "Scan roster cache, local lookup and result states (over offline-write-queue)",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "Offline write queue needs real service-worker browsers to verify; PWA kit is the prerequisite and is also stretch.",
+   "lessons": [
+    "An item leaves the queue only when the server answered for THAT ref",
+    "Own-scan DUPLICATE should be treated as success",
+    "Show LOCKED vs VOID distinctly to door staff"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "print-css-pagination-kit",
+   "name": "Print CSS kit",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "p2-defer",
+   "reason": "Print pagination is document-specific; invoices use doc-pdf.",
+   "lessons": [
+    "PDF table breaking left an empty bordered strip when the outline was on an overflow:hidden box (isw)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "pdf-document-templates",
+   "name": "PDF document template set",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "Print pagination is document-specific; invoices use doc-pdf.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "polite-scraper",
+   "name": "Polite scraper",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 5,
+   "class": "needs-human-decision",
+   "reason": "Scraping needs a recorded legal basis per source; Nikhil decides which sources are allowed before any scraper is pre-built.",
+   "lessons": [
+    "Bot walls and Cloudflare Turnstile cannot be bypassed by automation: detect, wait briefly, then fail honestly (ecom)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "source-rights-register",
+   "name": "Source-rights register",
+   "priority": "P1",
+   "effort": "S",
+   "track": "cross",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Scraping needs a recorded legal basis per source; Nikhil decides which sources are allowed before any scraper is pre-built.",
+   "lessons": [
+    "Source terms matter: the club's terms forbid copying so the adapter refuses without --authorisation."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "i18n-core",
+   "name": "Lightweight i18n: cookie locale, catalogues, plurals, review gating",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "Two repos, no template needs a second locale; Indian-locale formatting is in core-money.",
+   "lessons": [
+    "Mark machine translations as unreviewed in data so they cannot silently ship as final."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "reservable-inventory-core",
+   "name": "Reservable inventory: holds, lock order, retry, invariant auditor",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "One repo (one L candidate); the holds-and-lock-order idea is in db-concurrency notes.",
+   "lessons": [
+    "Document one global lock order and use FOR NO KEY UPDATE, never FOR UPDATE, to avoid blocking FK inserts",
+    "Holds expire as a predicate (expires_at < now), not by a cleanup job that can lag",
+    "Prisma migrate dev / db push drops hand-written SQL guards (tcktng)",
+    "Three-path idempotent payment fulfilment: webhook, redirect and poller must converge",
+    "Buyer lock timeout 3s so one slow checkout cannot starve others"
+   ],
+   "risks": [
+    "Largest and most intricate module in the portfolio; split reviewable pieces: locks+retry, holds, guards, auditor",
+    "Heavy coupling to Prisma models; port to repository interface",
+    "Locks and transaction retry now come from pg-concurrency-toolkit (tcktng locks.ts is its primary source); keep only the domain lock-order declaration here"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-events-ticketing",
+   "name": "Vertical starter: events and ticketing",
+   "priority": "P1",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Two repos, no template in the core set; events and ticketing recipes live in recipes-verticals.",
+   "lessons": [
+    "Three-path idempotent payment fulfilment (webhook, redirect, poller) must converge on the same function",
+    "Demo sign-in must not forge admin sessions",
+    "Never run prisma migrate dev on a schema with hand-written SQL guards"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "event-pages-template",
+   "name": "Event microsite and calendar pages",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "low-reuse",
+   "reason": "Two repos, no template in the core set; events and ticketing recipes live in recipes-verticals.",
+   "lessons": [
+    "ICS UIDs must be stable across builds.",
+    "Escape commas, semicolons and newlines in ICS text.",
+    "Split single-file pages into components."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "review-desk-template",
+   "name": "Review desk (three-pane triage)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "Review desk and billing pages are P2 and single-repo.",
+   "lessons": [
+    "Selection, filters and page in the URL so every row is an address.",
+    "Undo calls the server reopen action, with a before() snapshot, not client state.",
+    "Raise toast clearance when a sticky action bar is present (body:has selector).",
+    "Three panes are cramped at 1440; collapse the filter rail.",
+    "Out-of-scope items look exactly like not-found."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "billing-pricing-pages",
+   "name": "Billing and pricing pages",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Review desk and billing pages are P2 and single-repo.",
+   "lessons": [
+    "Entitlement state must come from the server on each render.",
+    "Never trust the client for plan status.",
+    "Checkout, portal and subscribe are separate actions with distinct failure copy.",
+    "Ecom has no tests; the contract test is part of the work."
+   ],
+   "risks": [
+    "Payments cluster owns the backend; this is UI only."
+   ],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "ui-calendar-grids",
+   "name": "Month calendar grid and timetable grid",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "Calendar grids are used by booking apps only; dom-booking builds its own timetable view on the date pickers.",
+   "lessons": [
+    "Calendar grids are heavy for screen readers; keep roles minimal and labels precise."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "search-pg-trgm-fts",
+   "name": "Postgres search (pg_trgm, tsvector, identifier detection)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "p2-defer",
+   "reason": "Postgres search is seen in four repos but no template needs it; tenant-scoped search is a recipe in recipes-app-features.",
+   "lessons": [
+    "Compute search_text in SQL and sync set-based, writing only changed rows, or bulk edits rewrite the whole table (nitksaa).",
+    "Public search must apply the same visibility predicate as the public page (tcktng test-public-selects).",
+    "Detect identifiers first: fuzzy matching a phone number returns junk (clinicos).",
+    "Never build search SQL by string interpolation (clinicos public search)."
+   ],
+   "risks": [
+    "pg_trgm availability on managed Postgres tiers must be checked; PGlite must load the contrib extension."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "search-endpoint-registry",
+   "name": "Role-filtered global search endpoint",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "Postgres search is seen in four repos but no template needs it; tenant-scoped search is a recipe in recipes-app-features.",
+   "lessons": [
+    "Search endpoints are enumeration oracles; gate by role and require a minimum query length (isw).",
+    "Return empty results rather than 403 so UI composition stays simple."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "tone-variants",
+   "name": "Tone and variant system (tone map, status vocabularies, cva variants)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "merged-duplicate",
+   "reason": "Same tone map as ui-status-tones.",
+   "lessons": [
+    "Status colours lived in at least five separate maps in one repo; a single vocabulary mapped once removes drift and contrast bugs (cohost).",
+    "Colour alone never encodes status: shape plus word (evntx); this also covers colour-blind users.",
+    "Never hard-code status badge colours outside tokens: expenseflow's light theme measured 1.67 to 2.54:1 on badges."
+   ],
+   "risks": [
+    "cva class strings need Tailwind to see them in source; keep them literal, not generated at runtime."
+   ],
+   "cluster": "design-tokens-themes"
+  },
+  {
+   "id": "react-spa-runtime-kit",
+   "name": "React SPA runtime kit (API client, routing, error boundaries)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 5,
+   "class": "stack-decision",
+   "reason": "Vite SPA runtime: Foundry's web stack is Next 15 App Router; an SPA kit would be a second UI runtime with its own auth and routing story.",
+   "lessons": [
+    "Branching on 'loading' alone shows empty states during loading and errors; use a tri-state read helper.",
+    "Network failure and server refusal need different copy (status 0).",
+    "Do not keep tokens in localStorage; remove legacy keys on boot.",
+    "Stale shared links must fall back to a valid view, not an error."
+   ],
+   "risks": [
+    "Legalflow client deferred for XSS; content-machine source is JS and must be ported to TS."
+   ],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "next-api-runtime-proxy",
+   "name": "Next.js runtime API proxy",
+   "priority": "P1",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in two repos; thin proxy pattern, add in the app.",
+   "lessons": [
+    "next.config rewrites resolve at build time; use a runtime handler when the upstream URL appears only at runtime (Railway private domain).",
+    "Pass Set-Cookie back or every request stays anonymous.",
+    "Never forward privileged headers (x-admin-key, SSO subject) from the browser."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "app-shell-vanilla",
+   "name": "Vanilla JS dashboard shell (no framework)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Never interpolate server data into innerHTML; provide an html`` tagged template that escapes.",
+    "Strict CSP means no inline onclick; attach handlers with data attributes.",
+    "Role gating in CSS is cosmetic; enforce on the API."
+   ],
+   "risks": [
+    "Legalflow's variant has stored XSS and JWT in localStorage; do not copy."
+   ],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "flutter-screen-templates",
+   "name": "Flutter screen templates",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Test at large text scale; fixed heights overflow.",
+    "Profile header collapse needs pinned tabs and a minimum height.",
+    "Declare settings sections as data so screens stay short.",
+    "Use theme tokens, not hard-coded colours (rolo is dark-locked)."
+   ],
+   "risks": [],
+   "cluster": "layouts-shells-templates"
+  },
+  {
+   "id": "authjs-integration",
+   "name": "Auth.js (NextAuth) integration with Foundry guardrails",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 5,
+   "class": "stack-decision",
+   "reason": "Auth.js ties session shape to a library release; Foundry owns session auth (auth-sessions) so every app has one session model.",
+   "lessons": [
+    "Auth.js re-stamps iat on every session read, so a 'recent login' check needs a separate authTimeMs claim (cohost).",
+    "Edge middleware cannot query the database: do an optimistic cookie check there and the authoritative check in Node (cohost, isw).",
+    "Do not put the role in the JWT; re-read it so demotion and deactivation apply immediately (isw).",
+    "No literal secret fallbacks in source (cc).",
+    "Auth.js v4 vs v5 and adapter versions drift; pin exactly (rolo uses v4, others v5 beta)."
+   ],
+   "risks": [
+    "next-auth v5 is still a beta line across cc, cohost, isw and mrko; the module may need a swap for better-auth or Auth.js stable."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "oauth-connect-accounts",
+   "name": "OAuth account connect and linking engine",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Needs OAuth app registrations Nikhil must own per provider.",
+   "lessons": [
+    "One fixed callback URL simplifies provider registration and CSRF reasoning; the state record carries the return target.",
+    "Persist the rotated refresh token inside the lock, or a crash loses the account (content-machine).",
+    "Derive capabilities from the scopes actually granted, not the scopes requested.",
+    "Refuse to link a provider account that belongs to another user (rolo).",
+    "Never accept a mock or development token path in production code (rolo mobile)."
+   ],
+   "risks": [
+    "Per-provider API churn (Meta, X, LinkedIn) makes adapters expensive; keep them out of this module."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "operator-identity-break-glass",
+   "name": "Platform operator identity, break-glass and safe impersonation",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Seen in two repos; security-sensitive and app-specific, add through recipes-hardening-deploy review.",
+   "lessons": [
+    "Operators are a separate identity and never read tenant data except through a logged break-glass session (evntx).",
+    "Impersonation needs a session handle (revocable), a reason, a short TTL, read-only by default and a banner; clinicos's 2-hour full-write JWT has none of these.",
+    "The audit entry must be visible to the tenant, not just the operator.",
+    "Never lock the account on wrong codes; slow the attacker.",
+    "Dev shortcuts (OPS_DEV_USER) must be inert in production."
+   ],
+   "risks": [
+    "Highest-privilege code path in the platform: requires a security review before first use."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "platform-tenant-console",
+   "name": "Platform operator console: tenants, plans, usage and revenue",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "A cross-tenant console is the largest blast radius in the product: separate identity, step-up, reason on every write.",
+    "Compute MRR from normalised plan prices, not by summing mixed billing intervals (ecom).",
+    "Quotas edited in the console must be enforced elsewhere (clinicos stored them but nothing enforced them)."
+   ],
+   "risks": [
+    "Depends on a billing module for real revenue data; ships with a stub port."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "admin-review-queue",
+   "name": "Review and approval queue with sampling",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Deterministic sampling lets an auditor reproduce which items were reviewed (stridez).",
+    "Record the verdict against the item, not just a status flag.",
+    "Approvals need a distinct reviewer and an audit trail."
+   ],
+   "risks": [
+    "Workflow semantics are domain-specific; only the mechanism is generic."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "admin-in-app-guide",
+   "name": "In-app staff guide driven by typed content",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Derive access text from the nav config so documentation cannot contradict enforcement (isw).",
+    "Test that every screen is documented."
+   ],
+   "risks": [
+    "Documentation content rots; keep the coverage test in CI."
+   ],
+   "cluster": "identity-access"
+  },
+  {
+   "id": "prisma-client-kit",
+   "name": "Prisma client kit (singleton, text safety, pool, LIKE escape)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 5,
+   "class": "stack-decision",
+   "reason": "Drizzle + Postgres is the stack; Prisma would be a second ORM and a second migration story.",
+   "lessons": [
+    "Postgres text columns reject NUL and invalid surrogates with a cryptic error; sanitise at the client layer (cohost).",
+    "A request-body field passed straight into a Prisma where clause can be an object ({not: ...}) and match another tenant's row (cohost); validate id shape.",
+    "Prisma's default pool is CPUs*2+1 and sees host CPUs inside containers; set the pool explicitly (isw).",
+    "LIKE metacharacters in user input must be escaped (cohost, isw).",
+    "SERIALIZABLE transactions need retry on P2034 with 8 attempts and jitter (cohost)."
+   ],
+   "risks": [
+    "$use removal timing varies by Prisma major; verify against the pinned version.",
+    "Two ORMs double the template surface; keep this kit minimal and clearly secondary."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "sqlite-store-node",
+   "name": "Node SQLite entity store with migration ladder",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Refuse to open a database written by a newer app version rather than corrupting it.",
+    "Serialise writes through a queue; node:sqlite is synchronous but callers are not."
+   ],
+   "risks": [
+    "node:sqlite is experimental on older Node versions.",
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "tenant-data-bundle",
+   "name": "Tenant data export/import bundle and backup preview",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Exports must redact credentials by allow-list, not deny-list.",
+    "Importing across schema versions needs a manifest version check."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "fs-atomic-json-store",
+   "name": "Atomic JSON file store and JSONL history",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "fs.writeFileSync directly to the target corrupts on crash; write temp then rename.",
+    "Unlocked manifest writes lose updates (planet-group)."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "jobs-queue-bullmq",
+   "name": "BullMQ driver (Redis)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "stack-decision",
+   "reason": "Redis-backed BullMQ is a second queue driver; Postgres queue is the default and the jobs port allows adding it in an app.",
+   "lessons": [
+    "A queue that hangs when Redis is down turns an outage into timeouts everywhere; fail fast (isw).",
+    "Prefix queues per test run to avoid cross-test leakage (evntx)."
+   ],
+   "risks": [
+    "Adds Redis to the stack; prefer pg-boss unless Redis already exists."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "py-pg-job-queue",
+   "name": "Python Postgres job queue (SKIP LOCKED, heartbeat, requeue)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Heartbeat only per unit of work makes slow work look dead; heartbeat on a timer.",
+    "Without max attempts a poison job loops forever."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "rules-engine-core",
+   "name": "Rules engine (trigger, condition, action, run log)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Automations without a run log are impossible to debug.",
+    "Fire once per subject and event; retries must not re-run actions."
+   ],
+   "risks": [
+    "isw engine was only read from the survey summary; verify the code before building.",
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "pg-event-log-cursor",
+   "name": "Commit-ordered event log with cursor and state machine",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "SERIAL/IDENTITY values can commit out of order, so a reader using 'seq > last' can skip rows; serialise through a cursor row (gmblr).",
+    "Idempotent ids need payload comparison, not just existence."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "flutter-offline-sync-queue",
+   "name": "Flutter offline store and sync queue (Drift)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Same final-status rule as the TypeScript queue: retry 408, 425, 429.",
+    "Queue must survive app kill; persist before the network call."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "assets-metadata-service",
+   "name": "Asset and document metadata (attribution, expiry alerts)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Files without rows and rows without files both occur; reconcile periodically.",
+    "Licence and credit data must travel with the asset or attribution is lost."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "media-build-pipeline",
+   "name": "Build-time media pipeline (responsive ladder, harvester, manifests)",
+   "priority": "P2",
+   "effort": "L",
+   "track": "node",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Wikimedia Commons answers 429 to repeat fetches; cache by content hash (stridez).",
+    "Credit must be mandatory in the manifest or the component refuses to render (stridez).",
+    "Validate downloaded bytes by magic number, not extension (planet-group)."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "ui-photo-credit",
+   "name": "Responsive photo component with mandatory credit",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Missing intrinsic dimensions cause layout shift.",
+    "Overlays must be tested for text contrast per image, not once."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "ui-asset-library",
+   "name": "Asset library UI (grid, upload dialog, detail panel, public upload)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Show server validation errors per file; multi-file uploads must not fail as a unit.",
+    "Alt text should be asked at upload time or it is never written."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "py-storage-driver",
+   "name": "Python storage driver and token-safe file proxy",
+   "priority": "P1",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Python storage driver seen in two repos; storage-kit is the TS driver, port the idea when a Python service needs it.",
+   "lessons": [
+    "Never put provider tokens in URLs that reach the browser (expenseflow).",
+    "Store files outside the web root and serve through an authorising endpoint."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "py-gdrive-delivery",
+   "name": "Google Drive delivery (resumable upload, size routing, retention sweep)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Needs a Google Cloud project and service account Nikhil must create.",
+   "lessons": [
+    "Shared Drives need supportsAllDrives on every call.",
+    "Retention sweeps must default to dry run."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "search-text-fold",
+   "name": "Search text folding (transliteration, phonetic keys, bounded edit distance)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "A length gate and diagonal band make fuzzy matching affordable on large candidate sets.",
+    "Highlight spans must map to the ORIGINAL text, so normalisation has to be span-preserving."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "search-ladder",
+   "name": "Multi-stage search ladder and index builder",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Report which stage matched; explainable results make relevance bugs debuggable."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "search-bm25-rrf",
+   "name": "BM25 and reciprocal-rank-fusion recall",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Round scores (1e-9) so floating point noise does not reorder equal documents (harness).",
+    "Pool IDF over the corpus being ranked, and say so."
+   ],
+   "risks": [],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "vector-retrieval-pgvector",
+   "name": "pgvector retrieval and ingest",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Filter by scope in SQL before ranking or tenants leak through nearest neighbours.",
+    "Hash chunks to avoid re-embedding unchanged text."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "ui-search-surface",
+   "name": "Search surface (form, live status, grouped results, highlight)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Always show an explicit state (idle, loading, empty, error); a blank panel looks broken."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "tag-taxonomy",
+   "name": "Tag taxonomy manager",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Merging tags must dedupe (entity, tag) pairs inside one transaction."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "flutter-smart-list-rules",
+   "name": "Flutter smart lists, rule builder and search screens",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Keep the rule grammar identical across platforms so rules can sync."
+   ],
+   "risks": [
+    "Part of the primary source was assessed from the survey summary and interface, not read line by line in this synthesis; read the code before building."
+   ],
+   "cluster": "data-jobs-storage"
+  },
+  {
+   "id": "api-operation-registry",
+   "name": "Declarative API operation registry",
+   "priority": "P1",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Large (L), two repos; the design depends on whether a public API is wanted.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "signed-public-api",
+   "name": "HMAC-signed server-to-server write API",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "connector-runtime",
+   "name": "API connector runtime",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "mcp-client-hub",
+   "name": "MCP client hub with approval-by-hash",
+   "priority": "P2",
+   "effort": "L",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Agent tooling policy (which tools may run with approval) is a decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "mcp-server-surface",
+   "name": "MCP server and REST mirror",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Agent tooling policy is a decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "contact-enrichment-waterfall",
+   "name": "Contact verification and paid enrichment waterfall",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Paid data vendors and privacy basis for enrichment need a decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "telegram-bot-node",
+   "name": "Telegram bot for Node",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "stack-decision",
+   "reason": "Bots are a Python track (py-telegram); a Node bot would duplicate it.",
+   "lessons": [
+    "Telegram-native passwordless login (single-use link valid 5 minutes, or bot-button approval) works."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "web-push",
+   "name": "Web Push",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "needs-human-decision",
+   "reason": "Needs VAPID keys and a service worker; arrives with the PWA kit when a template needs it.",
+   "lessons": [
+    "Prune subscriptions that answer 404 or 410 and block endpoints that fail the allowlist (tcktng)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "wallet-passes",
+   "name": "Wallet passes",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Needs Apple and Google developer accounts and certificates.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "broadcast-sequence-engine",
+   "name": "Broadcast and drip engine",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 4,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "payout-orchestration",
+   "name": "Payout orchestration",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Payouts need a payment-partner agreement and compliance review.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "recurring-mandate-billing",
+   "name": "Recurring mandate billing run",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Recurring mandates need RBI-compliant partner setup and compliance review.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "accounting-export-tally-einvoice",
+   "name": "Accounting exports",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "needs-human-decision",
+   "reason": "Statutory e-invoice and Tally export need an accountant's sign-off on rules.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "identity-verification-india",
+   "name": "Identity verification",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "KYC and identity verification need a licensed partner and compliance review.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "esign-providers",
+   "name": "E-signature providers (Zoho Sign, DocuSign)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Provider contracts and legal validity of e-signatures are a business decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "og-share-card",
+   "name": "OG share-card and certificate images",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "report-deck-studio",
+   "name": "Report and deck studio",
+   "priority": "P2",
+   "effort": "L",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "share-links-tracked",
+   "name": "Tokenised public share links",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "product-scraper-py",
+   "name": "Product scrapers (Python)",
+   "priority": "P2",
+   "effort": "L",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Scraping needs a recorded legal basis per source.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "apify-client",
+   "name": "Apify actor client",
+   "priority": "P2",
+   "effort": "S",
+   "track": "cross",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Scraping vendor and source terms need a decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "evidence-fetch-cache",
+   "name": "Paced fetcher with content-hashed evidence cache",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Scraping needs a recorded legal basis per source.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "ingestion-pipeline",
+   "name": "Ingestion pipeline",
+   "priority": "P1",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "low-reuse",
+   "reason": "Large (L), two repos, app-specific.",
+   "lessons": [
+    "Show stale data as stale (sticky banner, state in the API) rather than silently serving old data (gmblr, stridez)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "review-queue-entity-resolution",
+   "name": "Human review queue and entity resolution",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "browser-session-downloader",
+   "name": "Logged-in browser session downloader",
+   "priority": "P2",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Logged-in scraping of third-party accounts needs a recorded legal basis.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "open-media-search",
+   "name": "Open media search",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "domain-registrar-clients",
+   "name": "Domain expiry (RDAP) and registrar API clients",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Registrar API credentials and registrar choice are a business decision.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "ical-sync-engine",
+   "name": "iCal two-way sync engine with fake-DB test harness",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "notion-sync-adapter",
+   "name": "Notion sync adapter",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Needs a Notion integration token and a decision about which data may leave the app.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "google-workspace-client",
+   "name": "Google client for Node",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "needs-human-decision",
+   "reason": "Needs a Google Workspace OAuth app and scopes Nikhil must approve.",
+   "lessons": [
+    "Service accounts have zero Drive quota; upload into a Shared Drive with supportsAllDrives=true (assetbot)."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "google-workspace-py",
+   "name": "Google Sheets and Drive for Python",
+   "priority": "P1",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 3,
+   "class": "needs-human-decision",
+   "reason": "Needs a Google Workspace OAuth app and scopes Nikhil must approve.",
+   "lessons": [
+    "Google Sheets is the durable replica on free hosts."
+   ],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "social-provider-contract-py",
+   "name": "Social publish provider contract",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 2,
+   "class": "needs-human-decision",
+   "reason": "Social network API terms and app review are per-provider business decisions.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "social-providers-linkedin-x",
+   "name": "LinkedIn and X social providers",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Social network API terms and app review are per-provider business decisions.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "social-providers-meta-youtube",
+   "name": "Meta and YouTube social providers",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Social network API terms and app review are per-provider business decisions.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "social-quota-budgets",
+   "name": "Per-network quota and budget counters",
+   "priority": "P2",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "postiz-scheduler-client",
+   "name": "Postiz scheduler client (API-only)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 3,
+   "class": "needs-human-decision",
+   "reason": "Depends on a self-hosted or SaaS Postiz instance Nikhil must choose.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "integrations-comms-money"
+  },
+  {
+   "id": "prompt-kit",
+   "name": "Prompt registry, templating and token economy",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Truncate the middle, not the end: instructions and the latest turn live at the edges."
+   ],
+   "risks": [
+    "Heavy harness coupling; scope strictly to the three listed capabilities."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "bm25-memory",
+   "name": "BM25 memory with privacy gate",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Hybrid retrieval is only as good as the embedder; there is no shared embedding or vector-store module yet (see gaps)."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "outcome-learning",
+   "name": "Outcome learning: holdout lift, bandit selection and explainable scores",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 4,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Report 'not enough data' instead of a lift number when the holdout is tiny.",
+    "Show the parts of every score; a bare number invites distrust."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "ai-media-adapters",
+   "name": "Image/video generation adapters with async job polling",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Always estimate and check caps before submitting a paid job."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "agent-runtime-kit",
+   "name": "CLI agent runner, env stripping and skill safety scan",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Running CLI agents from apps is a security-policy decision.",
+   "lessons": [
+    "A child agent inheriting ANTHROPIC_API_KEY or cloud credentials is the default failure; strip first, allow-list second."
+   ],
+   "risks": [
+    "Skill scanning is pattern-level; document as a tripwire."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "llm-cascade-router",
+   "name": "Cost-tiered LLM cascade and semantic cache (Python service)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Semantic cache threshold needs tuning per domain; wrong hits are silent."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "intent-router",
+   "name": "Deterministic multilingual intent router",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "When a pattern does not match, the honest answer is a person; guessing turns support into complaints.",
+    "A fallback nobody runs does not work: make the deterministic path the default so it is exercised daily."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "ai-copy-critic-humanizer",
+   "name": "Copy critic and AI-tell humanizer (Python)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Humanizing text to evade AI detection is a policy question; position it as a style/quality tool."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "llm-extraction-jobs",
+   "name": "URL/text/image to structured fields (extraction jobs)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "rolo shipped a client-side hard-coded model key; extraction belongs on the server."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "forecast-scoring-py",
+   "name": "Probabilistic forecast scoring and calibration (Python)",
+   "priority": "P2",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "public-static-pages-kit",
+   "name": "Static public pages with operator-settings templating",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "editorial-lifecycle",
+   "name": "Editorial lifecycle with publish ledger",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "lead-magnet-tools",
+   "name": "Calculators, ROI estimator and readiness quiz",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "A calculator result without visible assumptions is a claim you cannot defend."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "marketing-page-templates",
+   "name": "Comparison, product tour and host landing templates",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Competitor comparisons carry legal risk; sourcing and dating is the mitigation."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "directory-monetisation-kit",
+   "name": "Directory site monetisation components",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "search-analytics-tools",
+   "name": "GA4 tag enforcement and Search Console sync",
+   "priority": "P2",
+   "effort": "S",
+   "track": "node",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Duplicate GA4 tags double-count; enforce exactly one.",
+    "Missing data and 'not ranking' are different states; plotting both as position 0 or 100 lies."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "static-article-generator",
+   "name": "Data-driven SEO article generator (Python)",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "chart-heatmap-grid",
+   "name": "Accessible heatmap grid",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 5,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "chart-insight-engine",
+   "name": "Chart selection and no-model insight headlines",
+   "priority": "P2",
+   "effort": "L",
+   "track": "node",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "About 1,300 lines to extract; effort L; keep behind P2."
+   ],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "report-delivery",
+   "name": "Report exports and scheduled digests",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Exports run with the requester's permissions; a background job with elevated rights is a data-leak path."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "social-metrics-sync",
+   "name": "Metrics sync with NULL-versus-zero merge rule",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "NULL is not zero: a metric a platform did not report must not erase or flatten a value you already have."
+   ],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "flutter-dataviz-kit",
+   "name": "Flutter stat card and charts",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "ai-content-analytics"
+  },
+  {
+   "id": "ui-overlays-headless",
+   "name": "Dependency-free overlay hooks and components (modal layer, sheet, popover, menu, native dialog)",
+   "priority": "P1",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 9,
+   "class": "merged-duplicate",
+   "reason": "Hand-rolled headless overlays seen in nine repos; Foundry standardises on Radix primitives (stack decision). Its sources are read by ui-overlays as a second implementation of focus management.",
+   "lessons": [
+    "useModalLayer's body overflow lock clobbers the previous value when overlays nest (stridez); store and restore the previous value per layer.",
+    "A transition hook that waits for animationend never resolves under reduced motion; use timers plus a reduced-motion short-circuit."
+   ],
+   "risks": [
+    "Large surface for one day; build the layer hooks and Dialog first, then Sheet/Popover/Menu."
+   ],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "ui-preferences-speech",
+   "name": "User preferences: simple/expert density, language chooser and speech readout",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Web Speech support and voices vary; always show text and degrade silently."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "ui-media-lightbox-gallery",
+   "name": "Lightbox, gallery and image facades",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 8,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Third-party embeds that load eagerly leak visitor data before consent."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "ui-carousel-scroller",
+   "name": "Scroll-snap carousel and mobile peek scroller",
+   "priority": "P2",
+   "effort": "S",
+   "track": "static",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Auto-advancing carousels fail WCAG 2.2.2 unless pausable."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "static-motion-rig",
+   "name": "Static motion rig: smooth scroll, parallax, magnetic and tilt effects",
+   "priority": "P2",
+   "effort": "M",
+   "track": "static",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "GSAP plugin licensing; check before adopting."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "flutter-core-widgets",
+   "name": "Flutter core widgets: glass card, badges, avatars, settings rows, empty state",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Rolo has no tests; every widget needs tests written, not ported."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "flutter-feedback-sheets-forms",
+   "name": "Flutter feedback, sheets and form screens",
+   "priority": "P2",
+   "effort": "M",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Confirm dialogs and snackbars need explicit accessibility semantics in Flutter."
+   ],
+   "risks": [],
+   "cluster": "ui-components"
+  },
+  {
+   "id": "http-service-kernel",
+   "name": "Node HTTP service kernel (Fastify with Express fallback notes)",
+   "priority": "P2",
+   "effort": "S",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "stack-decision",
+   "reason": "Express/Fastify service kernel: Python FastAPI and Next route handlers are the two service shapes.",
+   "lessons": [
+    "Child or patient data must never reach logs (vep)",
+    "Do not ship tsx to production",
+    "Deep health must go through ports.status() not just return ok"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "embed-widget-kit",
+   "name": "Embeddable booking button and iframe route",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Exempt only /embed/* from X-Frame-Options",
+    "postMessage must verify event.origin"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "signed-ruleset-engine",
+   "name": "Signed, versioned ruleset engine with golden publish gate",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Rules that change money must be signed and versioned; a silent JSON edit is a financial bug",
+    "Golden fixtures are the publish gate, not a nice-to-have",
+    "Engine purity enforced by test"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "india-gst-rulepack",
+   "name": "India GST rule pack (outward, inward, place of supply)",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Statutory GST rule currency needs an accountant's sign-off; gst-tax-engine in core-money carries the slab maths.",
+   "lessons": [
+    "Statutory rates change; keep them in dated rulesets",
+    "Round at the document level exactly as the statute demands and test the boundary"
+   ],
+   "risks": [
+    "Statutory accuracy needs a CA review each year; flag as maintained pack",
+    "Likely overlaps invoice-engine from the payments cluster; keep this to the rules and let invoicing consume it"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "india-tds-rulepack",
+   "name": "India TDS rule pack and bill capture validation",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "needs-human-decision",
+   "reason": "Statutory TDS rule currency needs an accountant's sign-off.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "invoice-receipts-collections",
+   "name": "Invoices, receipts and collections tracking",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Finance corrections via reversal rows, never edits (isw ADR 0010)"
+   ],
+   "risks": [
+    "Heavy overlap with payments cluster; may be fully replaced by their invoicing modules",
+    "Overlaps invoice-engine and payment-fulfilment-idempotent; keep only receipts allocation, ageing and reversal rows if those cover issue and numbering"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "field-job-checklist-portal",
+   "name": "Field job portal with photo-evidenced checklist",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Base64 photos in a JSON column bloat rows; store ids",
+    "Validate magic bytes, not extension or Content-Type"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "seat-layout-document",
+   "name": "Seat layout document: validate, diff, materialise",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "seat-map-canvas",
+   "name": "Seat map canvas: pan/zoom picker with live availability",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "waitlist-offers",
+   "name": "Waitlist offers with claim-once fan-out and nudges",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "claimable-directory-pages",
+   "name": "Claimable public directory pages",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "directory-marketplace-ui",
+   "name": "Directory and marketplace listing UI",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Never display fabricated reviews or fallback bios (clinicos seeded fake reviews)"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "attendance-geofence-sessions",
+   "name": "Attendance sessions with QR and geofence",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Comments claimed a transaction that did not exist; closeSession must be atomic"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "entity-resolution-core",
+   "name": "Entity resolution: normalise, block, score, three-band decision",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Identical names are the main false-merge source; cap the score when only the name agrees",
+    "Never merge on phone alone",
+    "Keep a golden set and gate any scoring change on it"
+   ],
+   "risks": [
+    "score.ts is 1,165 lines: generic core must be cut to about 800 lines or split into score and comparators",
+    "review-queue-entity-resolution (integrations cluster, stridez canon/resolve.ts) covers the same band-and-queue idea; nitksaa is the stronger engine (golden pairs, reversible merge), so merge into one id with nitksaa as primary and stridez ingest as an adapter"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "merge-ledger-reconcile",
+   "name": "Reversible merge log and reconciliation",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Auto-merges must be reversible; losers are tombstoned not deleted"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "merge-review-ui",
+   "name": "Side-by-side compare and evidence review UI",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "referral-program-rules",
+   "name": "Referral program rules and reward ledger",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Reward only after email verification",
+    "Normalise Gmail aliases to block self-referral",
+    "Issue reward and mark referral rewarded in one transaction"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "reviews-reputation",
+   "name": "Review collection and reputation",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Fake seeded reviews in production migrations are a trust and legal risk (clinicos)"
+   ],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "entitlement-quota-tracker",
+   "name": "Entitlements, quotas and credits",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Overlaps usage-metering-wallet (atomic quota consumption) and entitlements-plans; keep period-unique quota rows and the capacity rail UI, take consumption from usage-metering-wallet if it fits"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "kb-articles",
+   "name": "Knowledge base articles with search",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "inbox-two-pane",
+   "name": "Two-pane inbox: conversation list and thread",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Show staff what the system has queued but no gateway has carried",
+    "Opt-out (STOP) and consent must be visible before typing a reply"
+   ],
+   "risks": [
+    "Source coupled to getfit journeys; first pass is decoupling"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "post-preview-frames",
+   "name": "Social post preview frames",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "design-template-spec",
+   "name": "Data-only social design template catalogue and renderer",
+   "priority": "P2",
+   "effort": "L",
+   "track": "cross",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Renderer is new code; budget accordingly"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "workflow-dag-viewer",
+   "name": "Workflow DAG viewer and progression stepper",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "calculator-registry-ui",
+   "name": "Calculator registry and tabbed calculator drawer",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [
+    "Clinical formulas need medical review; ship only as examples"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "shopify-theme-starter",
+   "name": "Shopify OS 2.0 theme starter",
+   "priority": "P2",
+   "effort": "L",
+   "track": "static",
+   "repos_with_it": 1,
+   "class": "stack-decision",
+   "reason": "Shopify/WordPress storefront themes are a different platform; not a Foundry track.",
+   "lessons": [],
+   "risks": [
+    "Needs a dev store to verify; brand-specific assets must be excluded from the Foundry repo"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-legal-matters",
+   "name": "Vertical starter: matter and hearing tracker",
+   "priority": "P2",
+   "effort": "M",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Vertical starter seen in at most three repos; recipes-verticals records what to reuse and which defects not to copy.",
+   "lessons": [],
+   "risks": [
+    "Court-site scraping may breach terms; keep adapter optional"
+   ],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-agency-ops",
+   "name": "Vertical starter: creative agency operations",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 3,
+   "class": "p2-defer",
+   "reason": "Vertical starter seen in at most three repos; recipes-verticals records what to reuse and which defects not to copy.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-rental-host-ops",
+   "name": "Vertical starter: short-stay rental host operations",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Vertical starter seen in at most three repos; recipes-verticals records what to reuse and which defects not to copy.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-event-agency-finance",
+   "name": "Vertical starter: event agency estimating, procurement and finance",
+   "priority": "P2",
+   "effort": "L",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Vertical starter seen in at most three repos; recipes-verticals records what to reuse and which defects not to copy.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "vertical-conference-ops",
+   "name": "Vertical starter: conference, awards and sponsorship operations",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Vertical starter seen in at most three repos; recipes-verticals records what to reuse and which defects not to copy.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "trust-surfaces-ui",
+   "name": "Trust surfaces: explain-why drawer and honest record display",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "event-day-ui-kit",
+   "name": "Event-day UI kit: pass cards, QR sheet, lineup timetable",
+   "priority": "P2",
+   "effort": "M",
+   "track": "ts-next",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [],
+   "risks": [],
+   "cluster": "domain-verticals"
+  },
+  {
+   "id": "http-hardening-express",
+   "name": "Express/Node HTTP hardening baseline",
+   "priority": "P1",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "stack-decision",
+   "reason": "Express is not a Foundry runtime; the same guards ship as framework-neutral functions in sec-http-guards.",
+   "lessons": [
+    "Webhooks must be mounted before the JSON parser.",
+    "trust proxy is a hop count, not true."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "credentials-vault-py",
+   "name": "Optional at-rest encryption for stored credentials (Python)",
+   "priority": "P2",
+   "effort": "S",
+   "track": "python",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Import cryptography lazily so keyless installs work."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "integrity-checks-self-healing",
+   "name": "Named integrity checks with safe auto-repair",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Without a scheduler, claim an atomic slot so only one request heals."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "site-monitoring",
+   "name": "Site monitoring: probes, TLS/DNS/web-vitals collectors, issue reconcile",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Confirm failures with multiple probes before alerting.",
+    "A monitor that cannot reach the internet must not report every site down."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "ci-electron-installer",
+   "name": "Electron installer CI pipeline",
+   "priority": "P2",
+   "effort": "M",
+   "track": "electron",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Never commit signing material."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "flutter-build-baseline",
+   "name": "Flutter Android/iOS build baseline",
+   "priority": "P2",
+   "effort": "S",
+   "track": "flutter",
+   "repos_with_it": 1,
+   "class": "p2-defer",
+   "reason": "Flutter kit is stretch: no Flutter or Dart toolchain exists in the build environment, so only generated tokens and a spec-level kit (flutter-app-kit) are planned.",
+   "lessons": [
+    "Never commit keystores."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "offline-smoke-harness",
+   "name": "Offline smoke harness with simulated providers",
+   "priority": "P2",
+   "effort": "M",
+   "track": "node",
+   "repos_with_it": 2,
+   "class": "p2-defer",
+   "reason": "P2; no template needs it. Revisit when a second app needs it.",
+   "lessons": [
+    "Make unexpected external requests fail the run.",
+    "Guard against the process exiting before all tests ran."
+   ],
+   "risks": [],
+   "cluster": "ops-security-quality"
+  },
+  {
+   "id": "skill-frontmatter-parser",
+   "name": "Skill front-matter parser and directive classifier",
+   "priority": "P2",
+   "effort": "S",
+   "track": "ts-next",
+   "repos_with_it": 1,
+   "class": "low-reuse",
+   "reason": "Seen in one repo (P2). install-skills writes a fixed skill file and needs no SKILL.md frontmatter parsing; build it in the app that needs it and backport on second use.",
+   "lessons": [
+    "A parser that silently skips lines it cannot read hides malformed or hostile input; refuse it.",
+    "Disallow YAML anchors and tags to avoid expansion and object-construction attacks.",
+    "Skill-supplied directives may only tighten constraints; loosening is rejected.",
+    "Instruction-like prose in a skill body is data, not instruction (prompt-injection posture)."
+   ],
+   "risks": [
+    "Needed only by apps that load user-supplied skills (low reuse); keep it small and P2."
+   ],
+   "cluster": "dev-process"
+  }
+ ],
+ "survey_items": [
+  {
+   "id": "clinicos/consent-signature-capture",
+   "class": "low-reuse",
+   "reason": "Canvas signature pad plus base64 SVG consent record; one clinical app. sec-consent-dsr covers the consent ledger without signature capture."
+  },
+  {
+   "id": "clinicos/live-queue-token-board",
+   "class": "low-reuse",
+   "reason": "Clinic token queue with a status machine; clinic management is a reference-only vertical (defects dominate). Build it in the app that needs it."
+  },
+  {
+   "id": "clinicos/offline-first-pwa-sync",
+   "class": "p2-defer",
+   "reason": "Offline write queue needs real service-worker browsers to verify (none cached in the build environment); recipes-app-features keeps the add-offline-mode recipe and the PWA kit is stretch."
+  },
+  {
+   "id": "clinicos/offline-sync-banner",
+   "class": "p2-defer",
+   "reason": "UI half of the offline queue above; ship with it, not before."
+  },
+  {
+   "id": "cohost/embed-booking-widget",
+   "class": "p2-defer",
+   "reason": "Embeddable booking button and iframe route; a separate delivery surface (CSP frame-ancestors, postMessage) that no template needs yet."
+  },
+  {
+   "id": "cohost/guided-product-tour",
+   "class": "p2-defer",
+   "reason": "Spotlight tour with pure placement maths; no template needs onboarding tours. ui-overlays supplies the primitives when one is added."
+  },
+  {
+   "id": "expenseflow/telegram-webhook-admin-scripts",
+   "class": "merged-duplicate",
+   "reason": "Webhook set/delete/info scripts are read by py-telegram as secondary sources and ship as its bin scripts.",
+   "into": "py-telegram"
+  },
+  {
+   "id": "getfit/tenant-scoped-store",
+   "class": "merged-duplicate",
+   "reason": "The Drizzle ScopedDatabase/ScopedTable is the best tenant-scoping source in the portfolio (reuse 5, maturity 4). It is a primary source of tenancy-app-scoped and its pattern defines the db-client TenantRunner contract.",
+   "into": "tenancy-app-scoped"
+  },
+  {
+   "id": "gmblr/provenance-text-and-inline-facts",
+   "class": "low-reuse",
+   "reason": "Small display helper inside one research view; the safe-link rule it encodes is covered by sec-headers-ssrf's safe URL helpers."
+  },
+  {
+   "id": "harness/brand-book-and-health",
+   "class": "p2-defer",
+   "reason": "Brand book with deterministic health checks; design-brand-assets and design-doctrine cover tokens and doctrine. No template needs a brand-health screen."
+  },
+  {
+   "id": "harness/deterministic-explainable-scheduler",
+   "class": "low-reuse",
+   "reason": "2,182-line pure scheduler specific to an agent work queue; not a general module."
+  },
+  {
+   "id": "harness/electron-offscreen-pdf-video-renderer",
+   "class": "p2-defer",
+   "reason": "Hidden-window PDF/video renderer for Electron only; doc-pdf covers server PDF and electron-shell the hardening. Needs an Electron binary to verify."
+  },
+  {
+   "id": "harness/engine-tick-dag-job-runner",
+   "class": "low-reuse",
+   "reason": "A single-operator orchestrator's tick loop; jobs-scheduler covers the generic tick endpoint and jobs-queue the DAG-less queue. Revisit when a second app needs task DAGs."
+  },
+  {
+   "id": "harness/nl-date-and-recurrence-parser",
+   "class": "p2-defer",
+   "reason": "Natural-language recurrence parsing with an injected clock is attractive but used by one repo; core-time provides the clock and calendar maths. Build it as a core-time extension when a second app needs it."
+  },
+  {
+   "id": "harness/results-folder-outbox-and-event-archive",
+   "class": "low-reuse",
+   "reason": "File-based artifact store for a desktop agent app; storage-kit covers objects and jobs-outbox covers the outbox."
+  },
+  {
+   "id": "harness/routines-and-watch-scheduler",
+   "class": "low-reuse",
+   "reason": "Routines for one desktop app; the reusable part is the recurrence parser (harness/nl-date-and-recurrence-parser), which is itself deferred."
+  },
+  {
+   "id": "harness/site-generator-engine",
+   "class": "needs-human-decision",
+   "reason": "About 26,000 lines of an AI website generator: a product, not a module. Its QA and tells code is already quarried by design-lint and design-doctrine; whether to build a generator product is Nikhil's call."
+  },
+  {
+   "id": "isw/staff-guide-generator",
+   "class": "p2-defer",
+   "reason": "Typed guide content with screenshots regenerated by a dedicated Playwright config; needs a real browser run and no template needs in-app guides yet."
+  },
+  {
+   "id": "mrko/portfolio-ingest-pipeline",
+   "class": "needs-human-decision",
+   "reason": "Fetches arbitrary URLs for metadata and screenshots through a third-party thumbnail service: an SSRF-prone fetcher plus an external account. Any build must use sec-headers-ssrf's safe fetch and needs Nikhil's decision on the service."
+  },
+  {
+   "id": "planet-group/city-map-leaflet-explorer",
+   "class": "p2-defer",
+   "reason": "Leaflet map page for the city portal on Astro; no template needs a map. Recipe candidate for a directory template."
+  },
+  {
+   "id": "planet-group/media-library-admin-api",
+   "class": "low-reuse",
+   "reason": "Admin route that lists and streams files from public/images by query parameter: a path-traversal-prone shape. storage-kit with an allowlisted prefix is the safe replacement."
+  },
+  {
+   "id": "planet-group/shortlist-bookmarks",
+   "class": "p2-defer",
+   "reason": "Astro-specific saved-items header and modal inside the city portal; city-portal-kit carries the data pack, this is a UI recipe candidate."
+  },
+  {
+   "id": "planet-group/terminal-log-panel",
+   "class": "low-reuse",
+   "reason": "A styled pre block with a clear button; trivial to rebuild from tokens."
+  },
+  {
+   "id": "rolo/business-card-ocr-gemini-pipeline",
+   "class": "p2-defer",
+   "reason": "Flutter capture screen with a three-tier OCR extraction; the Flutter kit is stretch and no Flutter toolchain exists here."
+  },
+  {
+   "id": "rolo/link-handshake-verifier-scripts",
+   "class": "low-reuse",
+   "reason": "One credential check script per dependency; `foundry doctor --prod` and the placeholder denylist in core-config-env cover the same preflight."
+  },
+  {
+   "id": "tcktng/ui-ux-pro-max-skill",
+   "class": "stack-decision",
+   "reason": "A third-party agent skill with 14 datasets: its content must not be committed (licence); agent-docs-kit's skills lockfile and installer handle skills by hash and licence instead."
+  },
+  {
+   "id": "vep/chat-thread-ui",
+   "class": "p2-defer",
+   "reason": "Chat bubble layout from one pilot page; build when an assistant-surface template exists (ai-controls covers the server side)."
+  },
+  {
+   "id": "vep/consent-ledger-guardian",
+   "class": "merged-duplicate",
+   "reason": "Consent per purpose with revoked_at and guardian links is already the primary source of sec-consent-dsr; the guardian-link rule file is now cited too.",
+   "into": "sec-consent-dsr"
+  },
+  {
+   "id": "web-dashboard/preferences-store",
+   "class": "low-reuse",
+   "reason": "Typed localStorage preferences wrapper; design-theme-runtime owns the one preference the kit needs (theme, density, mode)."
+  },
+  {
+   "id": "web-dashboard/ttl-version-cache",
+   "class": "low-reuse",
+   "reason": "A 48-line bounded cache invalidated by clock or write epoch; copy the idea into the app that needs it."
+  },
+  {
+   "id": "web-design/budget-currency-calculator",
+   "class": "low-reuse",
+   "reason": "Page-specific calculator with analytics events."
+  },
+  {
+   "id": "web-design/luxury-service-portfolio-site-template",
+   "class": "p2-defer",
+   "reason": "Seven-page static site content; themes-marketing and tpl-marketing-static cover the look and structure."
+  },
+  {
+   "id": "web-design/reusable-design-blueprints-catalog",
+   "class": "p2-defer",
+   "reason": "Motion and WebGL blueprints (cursor trail, ScrollSmoother, 3D scroll) conflict with the doctrine's motion budget; revisit as an opt-in motion pack."
+  },
+  {
+   "id": "web-design/wordpress-tailwind-theme-scaffold",
+   "class": "stack-decision",
+   "reason": "WordPress/PHP themes are outside the stack (Next, static HTML, Python services)."
+  }
+ ],
+ "deferred": {
+  "ai-content-analytics": [
+   {
+    "module": "harness/creative-engine-knowledge",
+    "reason": "Brand- and domain-specific data tables for post and image direction, licence unchecked; no generic API to extract."
+   },
+   {
+    "module": "mrko/ai-marketing-copy-generator",
+    "reason": "Unauthenticated domain route that duplicates the llm-json pattern; replaced by llm-structured-output plus copy-lint; nothing to extract."
+   },
+   {
+    "module": "mrko/ai-sales-drafting",
+    "reason": "Domain-specific sales prompts behind unauthenticated routes; the pattern is superseded by llm-structured-output."
+   },
+   {
+    "module": "picasso/scorer-http-service-and-client",
+    "reason": "Domain-specific asset scorer service; the fail-closed remote client pattern is captured in ai-feature-doctrine."
+   },
+   {
+    "module": "clinicos/ai-endpoint-contracts-soap-scribe",
+    "reason": "Heuristic stubs with no model behind them; contract shapes are domain-specific clinical notes."
+   },
+   {
+    "module": "edubuddy/ai-guardrails-copilot-governance",
+    "reason": "Schema-only governance (agent permission ceiling, session log, usage budget) bound to edubuddy's RBAC; belongs to the auth/RBAC cluster; budget part covered by ai-controls."
+   },
+   {
+    "module": "rolo/business-card-ocr-gemini-pipeline",
+    "reason": "Flutter client with ML Kit OCR and a client-side hard-coded model key (unsafe pattern); extraction lessons live in llm-extraction-jobs."
+   },
+   {
+    "module": "mrko/ai-studio-panel",
+    "reason": "Two-panel generator UI that POSTs to the unauthenticated generate route and falls back to a hard-coded caption bank; replaced by ai-review-queue and llm-structured-output."
+   },
+   {
+    "module": "content-machine/brand-discovery-profile",
+    "reason": "Content-engine vertical (brand discovery and versioned profile) tightly coupled to content-machine's pipeline; belongs in a content-engine vertical, not the core library."
+   },
+   {
+    "module": "content-machine/cm-public-share-pages",
+    "reason": "Brand-coloured public bio, report and calendar pages specific to content-machine's product; revisit when a share-page need appears in two apps."
+   },
+   {
+    "module": "harness/brand-book-and-health",
+    "reason": "Large unread brand-book UI and deterministic health scoring (brandLexicon, logoGeometry) coupled to harness's brand model; extract only if the design cluster adopts a brand-book feature."
+   },
+   {
+    "module": "harness/site-generator-engine",
+    "reason": "Code-driven site generator is about 26k lines, coupled to harness's engine and brain; too large to generalise in a day and overlaps the template layer."
+   },
+   {
+    "module": "mrko/portfolio-cms-and-v1-rest-api",
+    "reason": "Portfolio CMS with API-key REST v1 is a domain feature; the API-key part belongs to the platform/API cluster."
+   },
+   {
+    "module": "web-dashboard/prospect-site-preview-families",
+    "reason": "Category-themed mock site generator used for sales previews; niche tool of one product."
+   },
+   {
+    "module": "web-dashboard/public-portfolio-page",
+    "reason": "Public filterable portfolio page specific to web-dashboard's product; covered by blog-engine/marketing patterns if needed."
+   },
+   {
+    "module": "mrko/brand-voice-design-rules-kb",
+    "reason": "Agency-specific brand voice and design principles seeded as knowledge-base articles (typeface, type-size, 8pt grid rules); design principles belong to the design-system cluster and the voice rules are covered by copy-lint packs."
+   },
+   {
+    "module": "cc/analytics-kpi-rollup-and-reports",
+    "reason": "Agency analytics rollup with fabricated numbers (Math.random placeholders); anti-pattern, nothing safe to extract."
+   },
+   {
+    "module": "mrko/page-view-analytics",
+    "reason": "Unauthenticated page-view tracking route and dashboard; a first-party analytics module needs to be designed fresh (listed as a gap) rather than copied."
+   },
+   {
+    "module": "vep/set-based-analytics-dashboards",
+    "reason": "Education-specific mastery and at-risk dashboards; the set-based SQL lesson is captured in metric-registry."
+   },
+   {
+    "module": "gmblr/walk-forward-prospective-evidence-pipeline",
+    "reason": "Racing-specific pipeline coupled to gmblr's data; the scoring core lives in forecast-scoring-py."
+   },
+   {
+    "module": "web-design/wp-mu-plugin-ga4-injector",
+    "reason": "WordPress MU-plugin deployed over SSH with insecure host-key checking disabled; rejected on security grounds, search-analytics-tools covers the need."
+   }
+  ],
+  "data-jobs-storage": [
+   {
+    "module": "cc/next-route-handler-crud-pattern",
+    "reason": "Thin Next route-handler CRUD over Prisma; belongs with the API/route-handler cluster (crud conventions, validation, error mapping). The data-access half is covered by prisma-client-kit and list-filter-state."
+   },
+   {
+    "module": "getfit/tenant-scoped-store",
+    "reason": "Tenant and branch isolation semantics are owned by the tenancy-rls candidate in the auth/tenancy cluster; pg-rls-policy-kit covers only the SQL generator and parity test. The in-memory store with isolation errors is a testing seam, not a production module."
+   },
+   {
+    "module": "gmblr/entity-identity-reconciliation-provenance",
+    "reason": "Identity-by-name registry with fill-only enrichment is niche (one repo, racing data). Revisit as a shared entity-resolution module if a second app needs dedupe with provenance."
+   },
+   {
+    "module": "content-machine/posting-clock-and-pause-gates",
+    "reason": "Posting clock and go-live readiness are social-publishing domain. The generic part (a persisted pause switch checked on every tick) is encoded as the paused hook in scheduler-core."
+   },
+   {
+    "module": "harness/engine-tick-dag-job-runner",
+    "reason": "Tick-driven DAG runner with restart recovery is the harness product's core, not a reusable app module; no other repo needs a DAG. Restart-recovery lesson folded into job-runs-ledger (sweep stale) and scheduler-core."
+   },
+   {
+    "module": "harness/deterministic-explainable-scheduler",
+    "reason": "Signed ranking factors and wait reasons are specific to the harness task scheduler (agent workloads). Deterministic injected-clock design is already the rule in scheduler-core."
+   },
+   {
+    "module": "harness/quota-buckets-and-reservations",
+    "reason": "Quota buckets with confidence levels serve AI provider budgeting; belongs to the AI/LLM cluster (cost and quota). Revisit there."
+   },
+   {
+    "module": "harness/routines-and-watch-scheduler",
+    "reason": "Natural-language routines and a content-hash folder watcher are agent-product features; only the content-hash idea is generic and it is covered by polling-etag-hook."
+   },
+   {
+    "module": "planet-group/script-action-runner-api",
+    "reason": "Whitelisted CLI action dispatcher exposed over authenticated HTTP is ops/fleet tooling with high security risk; belongs to the tooling cluster. Lesson: whitelist actions, never pass raw arguments."
+   },
+   {
+    "module": "planet-group/fleet-cli-orchestrator",
+    "reason": "Multi-tenant fleet CLI (status, validate, scrape, build, seed) is specific to the planet-group site fleet; belongs to the static-site tooling cluster."
+   },
+   {
+    "module": "cc/team-chat-channels",
+    "reason": "Slack-style team chat is a product vertical, not infrastructure. When built, it should sit on sse-event-stream plus pg-event-log-cursor."
+   },
+   {
+    "module": "clinicos/webrtc-signaling-socketio",
+    "reason": "WebRTC signalling over Socket.IO is niche (teleconsult) and needs a long-lived socket server that Foundry's serverless-friendly stack does not provide. Recorded as a gap."
+   },
+   {
+    "module": "clinicos/live-queue-token-board",
+    "reason": "Clinic queue token board is a vertical feature. Its live updates are covered by sse-event-stream and polling-etag-hook."
+   },
+   {
+    "module": "harness/results-folder-outbox-and-event-archive",
+    "reason": "Results folder outbox for a local agent app; desktop/agent specific. Atomic file writes are covered by fs-atomic-json-store."
+   },
+   {
+    "module": "content-machine/image-generation-and-qa",
+    "reason": "Image generation providers with vision QA and cost counting belong to the AI/creative cluster, not storage."
+   },
+   {
+    "module": "picasso/image-finishing-chain",
+    "reason": "Recorded image finishing chain with measured digests is a creative-production pipeline; belongs to the creative vertical with video assembly."
+   },
+   {
+    "module": "planet-group/media-library-admin-api",
+    "reason": "Weak implementation (SSRF via importUrl, SVG accepted by substring check, ftyp assumed AVIF, unlocked manifest writes). Its useful parts (folder allow-list, slugify with suffix, attribution fields) are folded into upload-validate-sniff, media-build-pipeline and assets-metadata-service as lessons."
+   },
+   {
+    "module": "clinicos/public-directory-search",
+    "reason": "Public directory search with facets builds SQL by string interpolation and is vertical-specific. Facets are recorded as a gap; use search-pg-trgm-fts with parameterised queries."
+   }
+  ],
+  "design-tokens-themes": [
+   {
+    "module": "edubuddy/tokens-message-tier-classes",
+    "reason": "Reuse 2, domain-specific message priority tiers (emergency, transactional, action) for a messaging product; the generic idea is covered by the tone vocabulary in tone-variants."
+   },
+   {
+    "module": "expenseflow/brand-assets-red-network-pattern",
+    "reason": "Reuse 2: two client PNG assets (logo, login pattern); not reusable, and the generator in brand-assets-kit replaces the need."
+   },
+   {
+    "module": "isw/brand-motifs-and-textures",
+    "reason": "Reuse 2: ISW-specific motifs (tricolor rule, dot grids, hatch, halftone, rings). Generic textures can be lifted into surface-elevation later if a preset asks for them."
+   },
+   {
+    "module": "mrko/brand-logo-kit",
+    "reason": "Reuse 1: client logo files (mark, full, white); only the naming convention is kept, as a reference in brand-assets-kit."
+   },
+   {
+    "module": "rolo/brand-channel-palette",
+    "reason": "Reuse 3 but maturity 1: colours of third-party social and messaging channels (marks with usage rules) used by the contacts feature. Belongs in the communication/integrations cluster as data, not in the theme contract; flutter-theme only exposes a ThemeExtension slot for it."
+   }
+  ],
+  "dev-process": [
+   {
+    "module": "clinicos/verification-sop-installer-check",
+    "reason": "Reuse 2. Windows-specific installer verification script for one product's dependencies; the verify-before-proceeding pattern is already covered by sop-runbook-templates and release-gate-runner."
+   },
+   {
+    "module": "tcktng/ui-ux-pro-max-skill",
+    "reason": "Third-party skill pack with no licence file found and a committed __pycache__; it must not be vendored. If it is wanted, reference it through claude-config-kit's lock once its licence is verified."
+   },
+   {
+    "module": "web-design/design-systems-registry-cloner",
+    "reason": "Reuse 2. Script that clones third-party open-source design-system repositories (network access and per-repo licensing); the registry belongs to the design cluster as reference data, not to development process."
+   },
+   {
+    "module": "web-design/reusable-design-blueprints-catalog",
+    "reason": "Reuse 5 but it is a catalogue of about 18 UI and motion snippets and tutorials in markdown, not process. It should become tested components in the ui and motion clusters; the process rule 'read the blueprint catalogue before building UI' is covered by agent-rules-file."
+   }
+  ],
+  "domain-verticals": [
+   {
+    "module": "clinicos/staff-attendance-and-device-lending",
+    "reason": "Maturity 2, five thin CRUD files (clock in/out plus asset checkout with overdue computed on read); the generic parts are covered by attendance-geofence-sessions and recurring-checklist, and getfit payroll attendance is better tested. Revisit only if a workforce or equipment-lending vertical is commissioned."
+   },
+   {
+    "module": "web-design/woocommerce-dark-overrides-and-cart-drawer",
+    "reason": "WordPress/WooCommerce-specific !important CSS overrides on a third-party theme and a brand-bound dark skin; Foundry has no WordPress track. The reusable idea (cart drawer with free-shipping bar) is already in shopify-theme-starter."
+   },
+   {
+    "module": "gmblr/odds-and-place-probability-math",
+    "reason": "Wagering-domain probability maths tied to the PROGA legal wall; not reusable outside racing and Foundry will not ship a betting product."
+   },
+   {
+    "module": "gmblr/race-result-and-form-displays",
+    "reason": "Racing-specific displays; the honest-record idea is covered by trust-surfaces-ui."
+   },
+   {
+    "module": "gmblr/race-card-composite-runner-list",
+    "reason": "Racing-specific list composite; no reuse outside racing."
+   },
+   {
+    "module": "gmblr/mysore-race-club-adapters",
+    "reason": "Single-club scraper adapters; reuse 1 and brittle by nature."
+   },
+   {
+    "module": "gmblr/race-day-operator-workflow",
+    "reason": "Racing operator workflow; one-off."
+   },
+   {
+    "module": "stridez/dataviz-racing-exhibits",
+    "reason": "Racing exhibits; generic charting belongs to the UI/data-viz cluster."
+   },
+   {
+    "module": "stridez/silks-engine",
+    "reason": "Racing silks renderer; one-off."
+   },
+   {
+    "module": "stridez/racing-domain-atoms-and-cards",
+    "reason": "Racing UI atoms; one-off."
+   },
+   {
+    "module": "stridez/domain-vertical-racing-isf",
+    "reason": "Racing vertical (no wagering); treated as a one-off product, only the honest-record display pattern is extracted (trust-surfaces-ui)."
+   },
+   {
+    "module": "harness/creative-direction-engine",
+    "reason": "Harness-specific agent product feature; no second consumer."
+   },
+   {
+    "module": "harness/city-world-visualization",
+    "reason": "Decorative isometric visualisation; no business reuse."
+   },
+   {
+    "module": "harness/world-isometric-city",
+    "reason": "Decorative isometric city; no business reuse."
+   },
+   {
+    "module": "harness/night-shift-report-overlay",
+    "reason": "Harness-specific overlay; no second consumer."
+   },
+   {
+    "module": "harness/design-editor",
+    "reason": "Large editor tied to harness data model; revisit only with a design-tool vertical."
+   },
+   {
+    "module": "picasso/local-deterministic-renderer",
+    "reason": "AI-studio specific local renderer; belongs to an AI studio product if commissioned."
+   },
+   {
+    "module": "picasso/consent-likeness-refusal",
+    "reason": "Good pattern but belongs to the AI/safety cluster (consent-ledger); noted as lesson there."
+   },
+   {
+    "module": "picasso/review-workspace-surface",
+    "reason": "AI-studio specific surface."
+   },
+   {
+    "module": "picasso/brand-profile-editor-surface",
+    "reason": "AI-studio specific surface; brand profile belongs to the design-system cluster."
+   },
+   {
+    "module": "picasso/style-library-surface",
+    "reason": "AI-studio specific surface."
+   },
+   {
+    "module": "picasso/knowledge-surfaces",
+    "reason": "AI-studio knowledge UI; kb-articles covers the generic KB."
+   },
+   {
+    "module": "picasso/cost-and-ledger-surfaces",
+    "reason": "AI cost/ledger views; belongs to AI platform cluster."
+   },
+   {
+    "module": "picasso/asset-and-cast-surfaces",
+    "reason": "AI-studio specific surface."
+   },
+   {
+    "module": "isw/fund-connect-matching",
+    "reason": "Reuse 1; investor-matching specific to isw."
+   },
+   {
+    "module": "vep/explainer-svg-diagrams",
+    "reason": "Reuse 1; decorative diagrams."
+   },
+   {
+    "module": "legalflow/fastapi-spa-host-skeleton",
+    "reason": "Superseded by the Python cluster FastAPI app factory (gmblr create_app is the better skeleton). Requirements to carry there: lifespan instead of on_event, API prefix returns JSON 404 rather than the SPA index, explicit CORS origin list (never '*' with credentials), static mount with hashed-asset caching."
+   },
+   {
+    "module": "gmblr/as-of-feature-builder-no-leakage",
+    "reason": "Only worth building if a forecasting vertical is commissioned. Pattern to remember: features may only see data strictly before the as-of day and state updates after the whole day is described."
+   },
+   {
+    "module": "gmblr/quote-eligibility-gate",
+    "reason": "Wagering-adjacent; the generic idea (pure function returning the first blocking reason) is already covered by rule-checks-with-override."
+   },
+   {
+    "module": "clinicos/lab-reference-range-table",
+    "reason": "Clinic management is a reference spec only (stubs, concurrency defects, clinician review required); the schema and lab table need medical review before any reuse, so no vertical-clinic candidate is created."
+   },
+   {
+    "module": "rolo/crm-contact-prisma-schema",
+    "reason": "Contact manager is a defects-first reference (no unique email per user, fake-success client, mock-token auth); useful rules (unique owner+email, PII encryption) are encoded in crm-pipeline-core."
+   },
+   {
+    "module": "picasso/ciede2000-colour-library",
+    "reason": "Folded into color-science (design-tokens cluster; picasso colour lib is already a secondary source there). Contribute ciede2000.ts (34-pair reference table verified to 1e-4) and the seeded k-means dominant-colour extraction as an optional extension; sharp stays out of the core."
+   },
+   {
+    "module": "content-machine/legal-pages",
+    "reason": "Folded into legal-pages-kit (ai-content-analytics cluster, different primary source). Contribute: the Meta/Google app-review URL set (/privacy, /terms, /data-deletion with instructions page), PRIVACY_CONTACT_EMAIL and LEGAL_ENTITY_NAME parameters and a placeholder-unresolved lint."
+   },
+   {
+    "module": "vep/demo-mode-sandbox",
+    "reason": "Folded into demo-mode-seed-guard (ops-security-quality cluster). Contribute: DEMO_MODE=true reported as a production-readiness blocker, demo sessions carry a demo claim that real RBAC denies, seed cap of 500 rows, test proving the route is absent when the flag is off."
+   },
+   {
+    "module": "web-dashboard/ttl-version-cache",
+    "reason": "Folded into cache-kit (data-jobs-storage cluster). Contribute: entries die by clock OR by a data version (every API write bumps dataEpoch so a cached page stating a balance is never served after the write that changed it), bounded by entry count."
+   },
+   {
+    "module": "content-machine/retry-backoff",
+    "reason": "Folded into retry-backoff (data-jobs-storage cluster). Contribute: the rule that non-idempotent sends are never wrapped without an idempotency key, the retryable status set (429/500/502/503/504 plus connection errors) and a Python decorator twin with MaxRetriesExceeded carrying the last error."
+   },
+   {
+    "module": "vep/bilingual-message-tables",
+    "reason": "Folded into i18n-core (ai-content-analytics cluster, which already has locale negotiation and plurals). Contribute: Python-side dict[lang] message tables with fallback to the default so FastAPI/gateway services share one JSON catalogue with the web app."
+   },
+   {
+    "module": "clinicos/rx-language-switcher",
+    "reason": "Folded into i18n-core. Contribute: per-document language (a prescription or invoice language differs from the staff UI language) as a first-class concept."
+   },
+   {
+    "module": "planet-group/sponsorship-inventory-and-roi-estimator",
+    "reason": "Folded into directory-monetisation-kit (ai-content-analytics cluster, which already absorbs planet-group sponsor-roi-estimator and pricing tiers). Contribute: monetization.json schema (currency, newsletter, sponsorshipTiers, activeSponsors with slots home-strip/events-top/guide-inline) and the discount ladders (volume 15/25/35% at 3/10/20 cities, duration 5/10/20% at 3/6/12 months). Exclude the fabricated reach multipliers (cities x 28,000 readers) and the unvalued-lead INR 15,000 default; hand off to crm-pipeline-core and invoice-receipts-collections for the missing contract and invoice flow."
+   },
+   {
+    "module": "web-design/moon-day-ics-export",
+    "reason": "Folded into ical-sync-engine (integrations cluster, which has a full iCalendar import/export engine). Nothing unique beyond all-day event generation; keep line folding at 75 octets and stable UIDs as test cases."
+   },
+   {
+    "module": "isw/staff-guide-generator",
+    "reason": "Folded into admin-in-app-guide (identity-access cluster, which absorbs the isw in-app staff guide). Contribute: playwright.guide.config.ts plus e2e-guide screenshot regeneration and a CI check that fails when a screenshot selector no longer exists; guide copy must not over-promise unbuilt features."
+   },
+   {
+    "module": "web-dashboard/preferences-store",
+    "reason": "Folded into display-preferences (design-tokens-themes cluster, whose primary source is the same dashboard/preferences.js). Nothing further to add."
+   }
+  ],
+  "identity-access": [
+   {
+    "module": "isw/oidc-provider-club-sso",
+    "reason": "Single-repo OIDC provider (own authorize/token/userinfo endpoints for a club app). Foundry apps are OIDC consumers or use a maintained provider library; hand-rolled OIDC provider code is a security liability. Revisit as P2 only if two apps need to be an identity provider."
+   },
+   {
+    "module": "vep/signed-verifiable-credential",
+    "reason": "Domain-specific signed credentials (student passport with PEM signing key and public verify route). Belongs to a documents/credentials cluster, not identity; the signing primitives are already covered by auth-tokens-signed."
+   },
+   {
+    "module": "vep/consent-ledger-guardian",
+    "reason": "Consent ledger with guardian approvals is a privacy/compliance capability shared with getfit and stridez consent ledgers; belongs to the privacy and data-rights cluster, not identity and access."
+   },
+   {
+    "module": "rolo/flutter-google-signin-v7-service",
+    "reason": "Flutter-only client wrapper for google_sign_in 7.x (single Flutter repo, hard-coded client id, a mock-token path). Revisit when the flutter track opens; the server half is covered by auth-sessions (Bearer transport) and authjs-integration."
+   },
+   {
+    "module": "mrko/rbac-access-levels-and-modules",
+    "reason": "The survey records that nothing enforces these access levels or module permissions; there is nothing to extract beyond the idea, which rbac-core (policy) and feature-flags-settings (module visibility) cover with enforcement."
+   },
+   {
+    "module": "mrko/appearance-settings-panel",
+    "reason": "Theme (dark/light/system), brand-colour swatches and sidebar default stored in localStorage and written as raw CSS variables from inside a 2,180-line settings page. Theming and brand colour belong to the design-system cluster (token themes), not to the admin console."
+   },
+   {
+    "module": "planet-group/sponsor-tier-editor-with-email-preview",
+    "reason": "Domain-specific CMS editor for sponsor slots and pricing tiers with newsletter compile preview; belongs to monetisation/newsletter modules, not the admin shell."
+   },
+   {
+    "module": "planet-group/admin-static-preview-proxy",
+    "reason": "Serves a compiled static site under an admin-guarded sub-path by regex-rewriting HTML; fragile (survey notes srcset and CSS url() are missed) and specific to the static-site generator track. Belongs to static-track tooling."
+   },
+   {
+    "module": "web-design/ops-control-api-and-dashboard",
+    "reason": "A JSON-inventory control API and dark dashboard for the web-design repo's own site fleet; unauthenticated tooling for one internal use case, nothing generalisable beyond what admin-shell-layout already provides."
+   },
+   {
+    "module": "web-design/dual-mode-lead-crud-admin",
+    "reason": "Static-host admin that falls back to localStorage with embedded seed data; not a secure admin pattern. The CRUD ideas are in admin-crud-panels; a static-track lead admin should be designed with the forms/leads cluster."
+   }
+  ],
+  "integrations-comms-money": [
+   {
+    "module": "content-machine/template-svg-renderer-layers",
+    "reason": "Creative-asset layer editor (SVG templates, resvg, fonts, AI layers); it is design and media tooling, not document export. Belongs with the design and media cluster."
+   },
+   {
+    "module": "content-machine/comments-inbox-reply-pipeline",
+    "reason": "1949-line social-specific comment sync and approved-reply pipeline that depends on the social providers; revisit after social-provider-contract-py and the provider candidates land."
+   },
+   {
+    "module": "edubuddy/verifiable-credential-qr",
+    "reason": "Schema and route sketch only; signing key is not configured and there is no verifier. Compliance vertical; QR rendering is already in pdf-lib-documents and wallet-passes."
+   },
+   {
+    "module": "edubuddy/whatsapp-voice-surface-schema",
+    "reason": "Schema only; no BSP or ASR chosen. Build on whatsapp-cloud when a voice surface is actually needed."
+   },
+   {
+    "module": "edubuddy/late-fee-engine",
+    "reason": "School-fees vertical; the per_day mode double-charges and hardship rules are institution specific. Re-derive from the spec only if a second fee-collection app appears."
+   },
+   {
+    "module": "harness/electron-offscreen-pdf-video-renderer",
+    "reason": "Electron-track renderer for PDF and video; the server-side Chromium service covers PDF, and desktop rendering belongs with an Electron cluster."
+   },
+   {
+    "module": "harness/hermes-agent-link",
+    "reason": "Hermes agent pairing helpers (mini YAML, config merge, skill snippets) are specific to one external agent; belongs with the agent and tooling cluster."
+   },
+   {
+    "module": "picasso/provenance-xmp-c2pa-disclosure",
+    "reason": "AI-generated media provenance (XMP, EXIF, C2PA-shaped sidecar); belongs with the AI and media cluster, not documents."
+   },
+   {
+    "module": "planet-group/discovery-inbox-queue",
+    "reason": "Wikipedia topic-gap finder feeding an editorial inbox; editorial vertical. The inbox idea is covered by review-queue-entity-resolution."
+   },
+   {
+    "module": "planet-group/newsletter-compiler",
+    "reason": "Editorial weekly newsletter compile with sponsor slots and no ESP; layout is absorbed by email-templates, the compile step is content-specific."
+   },
+   {
+    "module": "rolo/connected-accounts-screen",
+    "reason": "Flutter settings screen; mobile track. The protocol and server behaviour live in oauth-connect-accounts (identity cluster); a Flutter screen belongs to the mobile cluster."
+   },
+   {
+    "module": "rolo/contact-channel-deeplink-launcher",
+    "reason": "Flutter url_launcher deep links for call, WhatsApp, SMS; mobile cluster."
+   },
+   {
+    "module": "rolo/device-address-book-import",
+    "reason": "Flutter flutter_contacts plugin wrapper with platform permissions; mobile cluster."
+   },
+   {
+    "module": "rolo/qr-vcard-mecard-parser",
+    "reason": "Flutter QR scanner with vCard and MeCard classification; mobile cluster (the parser logic is small and portable if needed)."
+   },
+   {
+    "module": "tcktng/promo-pricing-loyalty-engine",
+    "reason": "Ticketing-specific fee, promo, group and loyalty pricing. The reusable arithmetic (allocation, rounding, GST on fees) is in money-core and gst-tax-engine."
+   },
+   {
+    "module": "web-design/woocommerce-ajax-minicart-waitlist",
+    "reason": "WordPress and WooCommerce theme PHP; static or WordPress track, not part of the TypeScript or Python frameworks."
+   },
+   {
+    "module": "web-dashboard/places-budgeted-sweep",
+    "reason": "Agency prospecting sweep over Google Places; vertical. Its budget and cursor discipline is in social-quota-budgets."
+   },
+   {
+    "module": "web-dashboard/seo-monthly-report-html",
+    "reason": "Agency SEO monthly report layout with static SVG charts; vertical. Document mechanics come from pdf-document-templates and pdf-render-chromium."
+   },
+   {
+    "module": "legalflow/external-source-sync-engine",
+    "reason": "eCourts provider-chain polling specific to legal case tracking (Surepass and mocks); the chain and mock fallback pattern is covered by integration-kit and ingestion-pipeline."
+   },
+   {
+    "module": "mrko/portfolio-ingest-pipeline",
+    "reason": "Agency portfolio URL-to-project ingest tied to screenshot and LLM vendors; vertical. Fetch and extraction come from polite-scraper."
+   }
+  ],
+  "layouts-shells-templates": [
+   {
+    "module": "harness/pty-terminal-signin",
+    "reason": "Niche: embedded xterm plus node-pty for CLI sign-in, only harness needs it. Revisit as an optional Electron plug-in (electron-pty-terminal) if a second desktop tool needs an in-app terminal; mac spawn-helper chmod lesson already captured in electron-package-and-smoke."
+   },
+   {
+    "module": "legalflow/spa-api-client-session-shell",
+    "reason": "Unsafe to generalise: server data is interpolated into innerHTML (stored XSS), the JWT sits in localStorage, inline onclick handlers and one global. Superseded by content-machine's cookie client in react-spa-runtime-kit and the escaping html helper in app-shell-vanilla."
+   },
+   {
+    "module": "mrko/client-portal-shell",
+    "reason": "Maturity 2 and the revision submit is fake (shows success, sends nothing), logo hard-coded, 1442-line page. The real portal patterns live in public-portal-shell (evntx, picasso, nitksaa) and token-link-pages."
+   },
+   {
+    "module": "mrko/public-portfolio-site",
+    "reason": "Maturity 2 with measured defects (invalid opacity utilities make the search input white-on-white, filter never sent to the API) and domain-specific gallery. Only the hero and lightbox ideas are reusable and are covered by marketing-sections-kit."
+   },
+   {
+    "module": "planet-group/home-magazine-template",
+    "reason": "14-section composition tied to Planet Group content models with heavy inline styles and legacy mysuru-* class names. Its section ideas are generic ones already in astro-multi-tenant-site-template and marketing-sections-kit; extract later only if a magazine vertical is needed."
+   },
+   {
+    "module": "stridez/broadsheet-front-page-template",
+    "reason": "Newspaper front page bound to racing content (nameplate, ear table, going ladder). The layout grammar (rules not boxes, drop cap) is captured as a note in page-frame-primitives; a magazine vertical template can revisit."
+   },
+   {
+    "module": "tcktng/catalog-home-sections",
+    "reason": "Ticketing catalog domain (rails, organiser band, city tiles); belongs in a ticketing vertical, not the generic template layer."
+   },
+   {
+    "module": "tcktng/checkout-flow-ui",
+    "reason": "Commerce vertical: 845-line page with emoji stepper icons and a hard-coded step, Razorpay specific. Belongs with the payments cluster; hold-timer component is in ui cluster."
+   },
+   {
+    "module": "web-design/luxury-service-portfolio-site-template",
+    "reason": "Bespoke client site: Tailwind CDN, fixed content, hero with about 250px dead space at 1280x800, defects recorded in survey. Generic ideas (announcement bar, WhatsApp-first conversion) are covered by marketing-site-shell and mobile-bottom-nav."
+   },
+   {
+    "module": "web-design/wordpress-tailwind-theme-scaffold",
+    "reason": "WordPress/PHP is outside the Foundry tracks and only web-design uses it. Revisit as a separate wordpress track if recurring client work appears."
+   },
+   {
+    "module": "web-design/wp-theme-auto-seed-and-cpt-patterns",
+    "reason": "WordPress-specific (auto-seed, custom post types); same reason as wordpress-tailwind-theme-scaffold. JSON-LD ideas are covered by the SEO cluster."
+   },
+   {
+    "module": "web-design/astro-dark-scroll-site-starter",
+    "reason": "Maturity 2 single 601-line page, no mobile menu below 768px, cursor none, Three.js and GSAP weight. The editorial Astro starter in astro-multi-tenant-site-template is the maintained base."
+   },
+   {
+    "module": "expenseflow/glass-login-telegram-approval",
+    "reason": "Telegram-specific approval login with measured defects (title contrast 1.09 in light theme, inputs outside a form so Enter does nothing, mostly inline styles). The passwordless flow is covered by MagicLinkForm in auth-screens-kit; a chat-approval method can be added there later."
+   }
+  ],
+  "ops-security-quality": [
+   {
+    "module": "edubuddy/sensitive-case-register",
+    "reason": "Vertical schema for school safeguarding incidents (committee ownership, statutory due dates, sealed parties, anonymous reports). Its reusable ideas (access log with purpose, hashed claim token) are covered by consent-ledger and audit-log; the register itself belongs to an education vertical."
+   },
+   {
+    "module": "harness/exposure-tunnel-guard",
+    "reason": "Specific to a local-first desktop control plane that may be exposed through a tunnel (public-tunnel suffix list, 127.0.0.1 listener). Revisit in an Electron/local-agent cluster; the tightening-limits-when-exposed idea can be added to rate-limit-core later."
+   },
+   {
+    "module": "harness/hosting-publish-vercel-railway",
+    "reason": "Product feature (publish a generated site to Vercel or Railway through their APIs with a stored token). Not an ops module for Foundry apps; revisit if Foundry gains one-click publishing, reusing secret-resolver for tokens."
+   },
+   {
+    "module": "expenseflow/telegram-webhook-admin-scripts",
+    "reason": "Telegram webhook set/info/delete admin scripts belong to a messaging/bots cluster; the only generic part (webhook admin CLI) is a few dozen lines."
+   },
+   {
+    "module": "web-dashboard/hack-integrity-cloaking-detector",
+    "reason": "WordPress/agency vertical (detects injected content and cloaking on client sites). Not a general ops capability; belongs to a web-agency vertical."
+   },
+   {
+    "module": "web-design/wp-audit-remediation-sop",
+    "reason": "WordPress remediation standard operating procedure; vertical process document for the agency product."
+   },
+   {
+    "module": "web-design/wp-theme-bootstrap-kit",
+    "reason": "WordPress theme bootstrap; vertical template for the agency product, not part of the shared ops/security/quality layer."
+   },
+   {
+    "module": "gmblr/low-literacy-usability-study-protocol",
+    "reason": "Research protocol document for a specific audience; belongs to a design-research/process cluster, not to testing infrastructure (the measurable parts are in a11y-gate)."
+   },
+   {
+    "module": "rolo/link-handshake-verifier-scripts",
+    "reason": "Verifier scripts specific to one Flutter app and its Next backend pairing; the generic idea (client calls vs server routes) is covered by the contract-audit rule pack in ci-guard-scanners."
+   }
+  ],
+  "ui-components": [
+   {
+    "module": "harness/nl-date-and-recurrence-parser",
+    "reason": "Pure natural-language date and recurrence parser (server/brain/dates.ts). Not a UI or form component; belongs with a scheduling or text-parsing utility cluster where it can be tested against a corpus. Candidate to feed ui-date-time-pickers as an optional quick-entry later."
+   },
+   {
+    "module": "edubuddy/config-driven-compliance-schema",
+    "reason": "Versioned compliance rule schemas for a school vertical (L effort, maturity 1). Data-model and vertical concern, not a UI primitive; revisit in a schema/compliance cluster."
+   },
+   {
+    "module": "edubuddy/custom-fields-eav",
+    "reason": "Custom field definitions and values with per-role visibility (EAV, maturity 1). A data-model pattern for the database cluster; the UI side would be a dynamic form renderer, which is listed as a gap."
+   },
+   {
+    "module": "clinicos/consent-signature-capture",
+    "reason": "Consent ledger migration plus signature pad for a healthcare vertical. The ledger is data-model and compliance, the pad is a niche input; defer to a vertical or privacy cluster."
+   },
+   {
+    "module": "clinicos/digital-id-pass-card",
+    "reason": "Patient emergency pass card with QR, specific to the healthcare vertical (maturity 2)."
+   },
+   {
+    "module": "clinicos/phone-chat-mockup",
+    "reason": "Phone-frame WhatsApp chat mockup used for a demo page; marketing illustration with no reuse beyond that app."
+   },
+   {
+    "module": "clinicos/resource-occupancy-grid",
+    "reason": "Ward bed occupancy map; domain-bound to inpatient management."
+   },
+   {
+    "module": "clinicos/video-call-room-ui",
+    "reason": "Teleconsult video room with socket.io coupling; belongs in a realtime or healthcare vertical cluster."
+   },
+   {
+    "module": "cc/approval-review-modal",
+    "reason": "Approval modal combining media carousel, comments and decision for a social-content agency; domain workflow. The generic decision part is covered by ui-confirm-consequence-dialogs."
+   },
+   {
+    "module": "cohost/embed-booking-widget",
+    "reason": "Embeddable booking button plus iframe page for a rental product. Pattern (script-injected iframe widget) is worth a platform-level embed candidate but the code is booking-specific."
+   },
+   {
+    "module": "cohost/week-strip-smart-cards",
+    "reason": "Dashboard week strip and dismissible suggestion cards; tied to cohost's booking model."
+   },
+   {
+    "module": "cohost/guided-product-tour",
+    "reason": "Spotlight tour built on framer-motion for one dashboard (maturity 3, one repo). Build later on ui-overlays if a second app needs it."
+   },
+   {
+    "module": "content-machine/cm-calendar-suite",
+    "reason": "Content calendar (month, week, list, queue, plan) with dnd-kit; effort L and coupled to the content-machine data model. Generic grids are in ui-calendar-grids."
+   },
+   {
+    "module": "content-machine/cm-layer-editor",
+    "reason": "Canvas layer editor for generated creatives; effort L and product-specific."
+   },
+   {
+    "module": "evntx/spreadsheet-grid-editor",
+    "reason": "Virtualised spreadsheet-style estimate line editor; effort L and coupled to evntx estimates. A virtualised editable grid is listed as a gap."
+   },
+   {
+    "module": "gmblr/identity-number-tile",
+    "reason": "Saddlecloth number tile for racing; domain-bound."
+   },
+   {
+    "module": "gmblr/provenance-text-and-inline-facts",
+    "reason": "Provenance linkifier and wrap-safe inline facts for research text; narrow to gmblr's content model."
+   },
+   {
+    "module": "planet-group/city-map-leaflet-explorer",
+    "reason": "Leaflet map explorer with filter pills synced to a list. Reusable shape but tied to city-guide data and Leaflet; defer to a maps cluster (listed as a gap)."
+   },
+   {
+    "module": "planet-group/city-map-leaflet-page",
+    "reason": "Second Leaflet page with grouped pins and fly-to cards; same reason as the explorer."
+   },
+   {
+    "module": "planet-group/itinerary-pill-tabs-share",
+    "reason": "Travel itinerary tabs with WhatsApp copy; domain content."
+   },
+   {
+    "module": "planet-group/live-pulse-topbar-clock-weather",
+    "reason": "IST clock and Open-Meteo weather strip; decorative and API-specific."
+   },
+   {
+    "module": "planet-group/shortlist-bookmarks",
+    "reason": "Saved shortlist with modal and brief export for the city guide; domain-bound."
+   },
+   {
+    "module": "planet-group/story-avatars-reel",
+    "reason": "Instagram-style story avatars for the guide; decorative."
+   },
+   {
+    "module": "planet-group/terminal-log-panel",
+    "reason": "Terminal-style admin log panel; trivial CSS tied to the planet-group dashboard."
+   },
+   {
+    "module": "planet-group/zero-emoji-content-gate",
+    "reason": "Banned-character content policy enforced at write paths and in CI. A lint and content-policy gate; belongs in the dev-process or content-governance cluster."
+   },
+   {
+    "module": "rolo/scan-frame-overlay",
+    "reason": "Camera scan frame overlay for Flutter business-card scanning; depends on camera plugins and the scanner feature."
+   },
+   {
+    "module": "tcktng/location-scope-picker",
+    "reason": "City and location scope picker using geolocation; coupled to ticketing catalogue."
+   },
+   {
+    "module": "tcktng/poster-event-card",
+    "reason": "2:3 poster event card; ticketing domain."
+   },
+   {
+    "module": "tcktng/profile-page-parts",
+    "reason": "Public profile page parts; coupled to tcktng's profile model."
+   },
+   {
+    "module": "tcktng/status-verdict-overlay",
+    "reason": "Full-screen admit/warn/deny verdict for ticket check-in; vertical (event entry)."
+   },
+   {
+    "module": "vep/chat-thread-ui",
+    "reason": "AI chat thread with citations, feedback and composer; belongs in an AI chat UI cluster rather than general UI primitives."
+   },
+   {
+    "module": "vep/human-in-loop-review-card",
+    "reason": "AI pre-grade review card with override and draft-publish stages; education-vertical workflow."
+   },
+   {
+    "module": "web-design/budget-currency-calculator",
+    "reason": "Budget and multi-currency calculator for a yoga-retreat site; one-off domain widget."
+   },
+   {
+    "module": "web-design/svg-map-commute-engine",
+    "reason": "SVG map with Haversine commute matrix; domain-specific."
+   },
+   {
+    "module": "web-design/webgl-canvas-fx",
+    "reason": "WebGL and canvas decorative effects (maturity 2); no accessibility story and high cost."
+   },
+   {
+    "module": "web-dashboard/issue-triage-card-list",
+    "reason": "Consequence-ranked issue cards with ack/snooze/mute lifecycle; tied to the dashboard's issue model, revisit with a notifications or inbox cluster."
+   }
+  ]
+ },
+ "gaps": {
+  "ai-content-analytics": [
+   "First-party, consent-aware product analytics (event tracking, funnels, retention) with a privacy-friendly default: the portfolio has only an unauthenticated page-view counter (mrko) and tcktng's attribution cookie.",
+   "End-to-end LLM streaming (token streaming to the browser with cancellation, backpressure and partial display): stridez has the only provider-level SSE reader and it has never run against a live key; vep wraps a finished result in SSE frames.",
+   "Live provider contract tests and a model/price refresh routine: no portfolio repo runs its drivers against real keys in CI, model ids and prices are maintained by hand and isw's nonexistent model id went unnoticed.",
+   "Prompt-injection and output defence beyond regex pattern packs (a classifier tier, tool-use sandboxing, secret and PII scanning of outputs).",
+   "A reusable retrieval module: harness has an optional local-embedding path inside its memory, picasso has pgvector knowledge tables and vep has hashed bag-of-words; none is a general embedder plus vector store with evals.",
+   "LLM-as-judge evaluation with calibration against human labels: every eval harness in the portfolio is deterministic.",
+   "Per-tenant and per-plan AI quotas tied to entitlements: caps today are global or per-brand, not driven by a billing plan.",
+   "A runnable chart palette validator (contrast against surfaces and colour-vision-deficiency simulation) and visual regression tests for charts; evntx documents a validator that is not in its repository.",
+   "Structured-data validation against schema.org in CI and rich-result checks; no repo validates its JSON-LD beyond parsing it.",
+   "Measurement of AEO/GEO outcomes (actual citations in AI answers); the audit tools measure readiness only, and the benefit of llms.txt is unproven.",
+   "A single kit of honest async states (loading, empty, not captured, stale, failed) with shared copy; pieces exist in vep microcopy, edubuddy ChartFrame and isw MetricTile but no one packages them.",
+   "Consent management beyond a cookie notice: region-aware defaults, a consent record store and data-subject export.",
+   "Report delivery beyond CSV: XLSX/PDF templates, scheduled report packs and a print or PDF rendering pipeline with tested page breaks.",
+   "A currency-aware money and number formatting module shared by reports, pricing and cost displays (currently re-implemented as integer minor-unit helpers in getfit, picasso and evntx)."
+  ],
+  "data-jobs-storage": [
+   "Real-Postgres coverage: only nitksaa and evntx run their Postgres path in CI; stridez's postgres-js path first ran in production. Foundry needs a standard CI service-container job and a rule that skipped Postgres tests fail the build.",
+   "RLS has never been executed against a real database (getfit); tenancy needs a role-split integration test harness (owner versus app role, pooled connections).",
+   "No multi-replica realtime fan-out: SSE hubs are in-process. LISTEN/NOTIFY or Redis pub/sub bridging, and any WebSocket transport, are unimplemented.",
+   "No Postgres LISTEN/NOTIFY job wake-up; pg-boss polls and inline fallback is the only low-latency path.",
+   "No streaming or multipart upload for large files, no resumable browser uploads (tus), and no virus-scan hook; every upload path buffers up to a small cap.",
+   "No Postgres backup, restore and point-in-time-recovery drill; only file-store backups (web-dashboard) and tenant export bundles exist.",
+   "No keyset (cursor) pagination helper; every list uses offset paging, which degrades on large tables.",
+   "No typed seed and fixture factory for tests (builders with sane defaults and relations).",
+   "No concurrency test harness: PGlite serialises everything, so races can only be proven on real Postgres; a reusable N-parallel-transaction harness is missing.",
+   "No soft-delete default-filter enforcement actually implemented in any repo (discipline only); db-soft-delete-recycle-bin must invent it.",
+   "No real semantic or hybrid search: vep embeddings are hashed bag-of-words and harness vectors are optional; there is no embedding provider port with a tested adapter.",
+   "No faceted search with counts and no zero-result query analytics.",
+   "No data-retention and PII purge engine (GDPR erase with legal-hold exceptions) beyond the recycle bin.",
+   "No migration rollback or expand-contract strategy; all repos are forward-only and destructive changes rely on the guard script.",
+   "No standard queue and scheduler observability (queue depth, lag, dead-letter counts as metrics); only ad hoc status endpoints.",
+   "No per-tenant storage quota and usage accounting.",
+   "No Python SSE implementation of the replay protocol (ecom is Flask with its own code); Python apps need the same cursor and Last-Event-ID semantics.",
+   "No multi-instance leader election beyond table leases (tcktng); long-running singleton services have no generic solution."
+  ],
+  "design-tokens-themes": [
+   "A single token source that feeds every surface: web CSS (multi-theme), Tailwind v3 and v4, email, PDF, OG images, PWA manifest and Flutter. No repo has it; harness has only the DTCG brand-ramp seed (tokens-build is new work).",
+   "A token usage lint that fails on raw colour literals, palette classes and arbitrary font sizes from day one; no repo ships one (tcktng has a scanner, harness has a site-only tells linter) and clinicos shows the cost (0 semantic uses against 7537 raw classes).",
+   "Dark and light themes generated and validated as selected palettes (not inverted) with a tool that solves each role against the actual surfaces; harness solves sites only.",
+   "A real chart palette validator script (contrast against surfaces plus CVD separation); evntx documents `validate_palette.js` but it is not in the repos, and no repo checks CVD in CI.",
+   "Spacing, z-index, breakpoint and blur token scales; only harness (space steps) and the Dart constants define spacing, everything else is ad hoc.",
+   "Runtime per-tenant theming that touches more than the accent (density, radius, font choice) safely; cohost, isw and evntx only swap one accent colour and each hard-codes a default in several places.",
+   "Meta theme-color, PWA manifest and browser chrome colours generated from tokens and followed per route (getfit chromeColor is the single partial example).",
+   "Reduced-transparency, forced-colors and high-contrast themes as first-class token modes; only evntx has a forced-colors block and none handle `prefers-contrast`.",
+   "i18n-aware type tokens: script-specific line-height and fallback stacks (Devanagari, Kannada, Arabic/RTL); stridez and gmblr handle subsets but not tokens, and no repo has RTL tokens or logical properties.",
+   "A shared preference store contract (theme, density, text size, motion) with cross-tab sync and SSR cookie mirroring; today it is rebuilt per app (web-dashboard and stridez are the best partial pieces).",
+   "A storybook-free specimen export (static HTML or MDX) of tokens and primitives for design review and client sign-off, plus visual regression of both themes.",
+   "A documented decision procedure for choosing a design language per product (visitor mode to preset to dials); web-design has the idea in prose and harness has fit scores for generated sites only.",
+   "Tokenised icon conventions for web (size, stroke, optical alignment); only rolo documents icon rules and only for Flutter."
+  ],
+  "dev-process": [
+   "Docs-versus-code drift detection in CI: partly built in repo-integrity-check, but nothing diffs a constitution's schema against the actual models, or generated tables (rules, env vars, module inventory) against hand-written prose; almost every surveyed repo has a stale gemini.md or README.",
+   "CI health and dead-CI detection: two repos lost hosted CI to billing failures for weeks without notice; no repo checks that CI ran, passed and covers the same steps as the local gate.",
+   "Session resume and compaction-safe memory: isw lost its PRD to context compaction; no repo has a tested resume protocol beyond append-only logs (the resume-here block in project-memory-protocol is a first cut).",
+   "Executable audits: audits are narrative (expenseflow claimed 'fully audited'); only isw measured outcomes. A tool that turns each finding into a failing test or gate step does not exist.",
+   "Mutation testing tooling: gmblr ran a manual mutation pass; no repo has a repeatable mutation-testing setup (for example Stryker for TypeScript, mutmut for Python).",
+   "Python-side equivalents: all enforcement code is TypeScript or Node. Python repos (assetbot, content-machine, rolo, clinicos, legalflow) have no architecture tests (import-linter or pytest-based layer checks), no gate runner config and no traceability scanner.",
+   "Scaffolding and generator: no `foundry new` that stamps the agent rules file, memory protocol, gate config, architecture contract and wiring in one idempotent step with a profile (lite, full); today adoption means copying files by hand and every repo diverged.",
+   "Pre-commit and secret hygiene: no repo runs a pre-commit secret and personal-data scan; leaks happened in protocol files and committed inventories.",
+   "Module maturity registry: stridez and edubuddy docs describe pieces that were never built; there is no per-module status file (real, seam, planned) generated from tests and checked against documentation.",
+   "Parameterised process documents: brand and product prefixes are baked into SOPs and briefs (client names, city names, product names); no repo parameterises them for reuse across clients or locales."
+  ],
+  "domain-verticals": [
+   "Residual i18n: i18n-core covers locale negotiation, plurals and review-gating, but no repo has Indic font stacks (Noto subsets) with html lang handling, RTL support, or per-document language (prescription or invoice language differing from the UI language) wired end to end.",
+   "Country-aware phone and address handling: every normaliser is India-first (india-identifiers is a baseline); nothing stores E.164 plus national format with libphonenumber metadata, validates postal addresses beyond pincode, or handles shared and recycled numbers beyond the 'phones are not identity' rule.",
+   "A database-level availability engine for capacity-bearing resources: booking-core adds EXCLUDE constraints for date ranges, but no repo has a migration generator for tstzrange slots with capacity (provider appointments, classes, rooms) plus leaves and working hours.",
+   "A vertical starter scaffolder and seed-data factory: nobody can instantiate a vertical (schema, workflows, screens, seed) from a config, and seeds today are raw inserts (some insert fake reviews, clinicos) rather than calls through real services with demo rows flagged.",
+   "Subtasks, dependencies and recurring-task templates: task-core has flat tasks with offsets; no repo has a task graph, per-type SLAs or workload balancing beyond a read-only workload view (mrko).",
+   "A tenant-configurable workflow and stage builder: stages, approval thresholds, required documents and gates are code or hand-edited JSON in every repo; rules-engine-core only covers automation rules, and no admin UI edits a workflow with preview, validation against the SQL CHECK and audit.",
+   "Multi-currency with FX provenance: isw never blends currencies and money-core totals per currency, but nothing converts with a stored rate, date and source, which sponsorship, conference and export apps all need.",
+   "Credential and certificate issuance with a public verification endpoint: vep (passport verify page), isw (badge QR) and edubuddy each hand-roll signed or looked-up credentials; no signed, revocable credential module exists that wallet-passes or the verify page can share.",
+   "Domain-neutral scheduling UX: provider availability pickers, drag-to-reschedule calendars and no-show handling exist only inside clinicos and getfit screens; ui-calendar-grids covers the grid, not the booking interaction."
+  ],
+  "identity-access": [
+   "Complete social login (Google, GitHub, Apple) with safe account linking: link only on provider-verified email, unlink rules, takeover prevention. Auth.js usage in cc, rolo, isw and mrko is shallow; rolo's linking is the only attempt and it has a mock-token path.",
+   "A shared, multi-instance rate limiter used by every auth flow. Every repo's limiter is per-process (Map, token bucket) or ad hoc Redis (evntx); there is no Postgres-backed limiter for apps without Redis.",
+   "Breached and common-password checking. No repo implements it (stridez only has length rules); needs a local list plus an optional k-anonymity adapter.",
+   "Lost-device recovery: operator-assisted MFA reset with identity proof, cool-off period and user notification. evntx has recovery codes only.",
+   "Key and secret rotation: signing secrets and encryption keys have no key-id versioning anywhere (web-dashboard's key has no rotation); committed development secrets are only caught in evntx.",
+   "Synchroniser or double-submit CSRF tokens for form posts: every repo relies on SameSite plus Origin plus a custom header, which does not protect same-site subdomain attacks.",
+   "Impersonation done end to end: clinicos mints a 2-hour full-write JWT with no session handle; nobody has read-only default, banner, tenant-visible audit and tenant notification together.",
+   "Session and device management for end users plus security notifications (new-device sign-in, password changed, MFA changed, sign out everywhere). getfit has a device list; nothing sends notifications.",
+   "Organisation lifecycle: ownership transfer, tenant switcher, domain-verified auto-join, invite expiry reminders, and per-tenant MFA-required policy with grace period. Only tcktng has invites and it allows exactly one membership.",
+   "Enterprise SSO: SAML or OIDC consumer per tenant and SCIM provisioning. isw only has an OIDC provider, which is deferred.",
+   "Entitlement enforcement tied to billing: clinicos stores quotas that are never enforced; stridez gates content without a billing provider sync; there is no quota-enforcement-in-transaction implementation.",
+   "Abuse protection for public identity endpoints: CAPTCHA or proof-of-work on sign-up and OTP send (SMS pumping and cost abuse).",
+   "A schema-driven admin CRUD generator and API key management UI with usage analytics: panels are copy-pasted (vep 1,862 lines) and key UIs are one-off (mrko reveal page, picasso credential shelf).",
+   "Permission-matrix documentation and review tooling: generating a human-readable role matrix and a diff for pull requests exists nowhere (evntx has only a golden test).",
+   "A safe end-to-end test login: AUTH_DISABLED (nitksaa) and dummy-login (tcktng) are production-risk shortcuts; no repo has a compiled-out, test-only persona login for Playwright.",
+   "Account lifecycle states (invited, active, suspended, erased) with a shared state machine and data-subject erasure that cascades to sessions, links, keys and consent (stridez and vep have partial versions)."
+  ],
+  "integrations-comms-money": [
+   "No verified live delivery anywhere: no source repo has sent a real email through SES or Resend, a WhatsApp template, an SMS or a Telegram message under test with real credentials in CI; every channel module needs a documented live acceptance checklist and a sandbox-to-live switch test.",
+   "No shared retry, circuit-breaker and dead-letter primitive: webhook-outbound, notification outbox, email retry and payment reconcile each reimplement a ladder; the data cluster now owns outbox-core and retry-backoff, and these modules must be rebased on them rather than keep their own ladders.",
+   "No India SMS with DLT compliance (MSG91, Gupshup) and no sender or template registration flow; only Twilio and a generic gateway exist.",
+   "No mobile app push (FCM and APNs for installed apps); only Web Push and wallet-pass APNs exist.",
+   "No inbound email handling (reply parsing, forward-to-create, bounce mailbox) beyond SES and Resend event webhooks.",
+   "No Slack, Discord or Microsoft Teams adapters for alerts and approvals; Telegram is the only chat channel and it is implemented separately in several repos.",
+   "No provider-agnostic subscription engine covering Razorpay Subscriptions and Stripe together with dunning emails, proration, tax and invoice PDFs; the Stripe engine is strong, Razorpay subscriptions and mandates are separate and partial.",
+   "No refund, dispute and chargeback workflow or settlement reconciliation against provider settlement reports; only schema (edubuddy) and a partial organiser dispute table (tcktng) exist.",
+   "No tax regime beyond India GST (no VAT, US sales tax, reverse charge, MOSS), and no e-invoicing outside IRP.",
+   "No PDF accessibility (PDF/UA beyond tagged output), PDF/A archival, or digital signature on generated PDFs; Unicode font coverage (Devanagari, Kannada) is only identified as a bug, not solved in any repo.",
+   "No Google Calendar or Gmail API integration (events, free-busy, watch channels, push notifications) beyond iCal feeds and Sheets or Drive; every scheduling app rebuilds it.",
+   "No TypeScript fake-server kit for providers: content-machine has Python fakes for every network, evntx has sandbox drivers, but nobody has in-process HTTP fakes plus webhook signers for TS tests of Razorpay, Stripe, Meta and Google.",
+   "No local webhook developer tooling (tunnel helper, signed-event replay UI, 'stripe listen' equivalent) so developers test webhooks by hand.",
+   "No third-party spend and quota dashboard: budgets exist per provider (X, enrichment, Places) but nothing aggregates cost, quota and key health across vendors.",
+   "No shared SSRF-safe fetch module: tcktng, isw, harness, cohost and content-machine each built a partial guard; this cluster depends on the ops cluster's ssrf-safe-fetch and every outbound fetch here must go through it."
+  ],
+  "layouts-shells-templates": [
+   "A shared accessible overlay primitive (focus trap, inert background, scroll lock, focus return) used by every drawer, dialog and sheet: isw and getfit each hand-roll one, edubuddy has none, and the shell, menu and slide-over candidates all depend on the ui cluster delivering it.",
+   "A shell that has sidebar, bottom tab bar and top bar in one coherent responsive system: picasso, nitksaa and web-dashboard have no phone bottom navigation, stridez has no desktop sidebar; app-shell-dashboard plus mobile-bottom-nav must be composed and tested together.",
+   "Breadcrumb and document-title system generated from the nav registry with lint enforcement of one h1 per page (picasso has PageTitle but 21 pages bypass it).",
+   "Skeleton generation from a layout descriptor: nitksaa hand-built 13 skeleton files and picasso asked for a shared PageSkeleton.",
+   "Responsive data-table pattern (cards on phones, density control, sticky header) specific to list pages; list-page-template assumes the ui cluster supplies the table.",
+   "i18n and RTL-ready shell: locale switcher, direction attribute, localised nav labels (stridez has a cookie catalogue, nobody wires it into the shell).",
+   "Theme boot: light/dark/system script before paint plus meta theme-color generated from tokens (stridez inlines a THEME_SCRIPT in global-error; no repo ships a reusable one).",
+   "Notification centre and activity drawer in the top bar; only badge counts exist today.",
+   "Global search results page and entity-aware command palette (palette today only searches navigation).",
+   "Tenant or workspace switcher as a generic slot with persistence and permission-aware list; evntx and picasso each have a bespoke one.",
+   "Billing, plan and usage settings screens: only ecom has a thin Jinja version; no React implementation exists.",
+   "Flutter: tablet and desktop adaptive layout, tests (rolo has zero), accessibility semantics and a real auth flow.",
+   "Electron: auto-update, code signing and notarisation pipeline; harness only builds unsigned packages.",
+   "Error-reporting hook for ErrorBoundary and global-error so apps can plug Sentry or a logger without editing templates.",
+   "Print stylesheets for list, detail and receipt pages (only web-dashboard's status page has them).",
+   "Consistent empty-state and zero-data illustrations or icon set; empty states are text-and-button panels with no shared illustration system."
+  ],
+  "ops-security-quality": [
+   "No shared, production-grade metrics layer: counters/histograms with a Prometheus or OTLP endpoint, SLO definitions and alert rules; every repo has at most ad-hoc counters or Sentry events.",
+   "No uptime/alerting and incident runbook templates for Foundry apps themselves (only agency-style site monitors exist); no paging integration or status page.",
+   "No secret/key rotation tooling: envelope encryption has no rotate/re-encrypt migration, signed tokens have no key id, session secrets rotate only by restarting.",
+   "No supply-chain gates: SBOM, npm audit/pip-audit policy, dependency review, Dependabot/Renovate config, pinned base-image digests, image scanning (Trivy/Grype). Only vep has an SBOM job.",
+   "No CSRF/session-cookie hardening module for Next/Node (only the Python content-machine implementation exists); no generic origin check middleware for route handlers.",
+   "No verified Postgres restore drill: backups exist (pg_dump to S3) but nothing schedules a restore into a scratch database and verifies it; SQLite restore is only drilled in one repo.",
+   "No migration safety tooling: expand/contract checklist, lock-timeout guard, dry-run on a production-sized copy, rollback plan generator.",
+   "No distributed idempotency/queue-safe locking primitive shared across replicas (rate limits and health auto-heal are per-process or ad hoc advisory locks).",
+   "No visual regression testing, Lighthouse CI wiring, DAST/ZAP baseline or security-header scanner in CI.",
+   "No contract tests for inbound/outbound webhooks (signature verification fixtures, replay protection, retry semantics) as a reusable kit.",
+   "No load/soak test harness (k6/autocannon scripts with budgets) beyond one repo's PERF_COUNT seed-size perf job.",
+   "No log retention/shipping story (Railway logs are short-lived): no drain config, no log-based alert, no PII-retention policy on logs.",
+   "No Node-side equivalent of the Python NetworkGuard (fail tests on any real network use) and no shared HTTP mock server contract for provider fakes.",
+   "No production-readiness checklist generator that reads the actual app (env names, routes, DB tables) and emits the filled-in runbook, DSR table map and RLS exemptions.",
+   "No generic feature-flag service (percentage rollouts, per-tenant overrides with audit) beyond the kill-switch resolver.",
+   "No Docker image verification in CI in any repo: Dockerfiles exist for most apps, but the evntx, web-dashboard, nitksaa and vep images were never built in CI; only the edubuddy and content-machine images are known to deploy."
+  ],
+  "ui-components": [
+   "Accessible combobox, multi-select and tag autocomplete to a tested standard: only search comboboxes exist (nitksaa, tcktng) and Radix Select; no repo has an async, multi-value, creatable select with proper listbox semantics, so every new app with a customer or product picker will improvise one.",
+   "Form ErrorSummary (a list at the top of a failed submit that links to each invalid field and receives focus) and a schema-driven dynamic form renderer: edubuddy and clinicos only model custom fields as data, nobody renders a form from a schema with the same Field wiring.",
+   "Virtualised and editable data grids: no table virtualises rows, evntx's spreadsheet grid is domain-bound, and every DataTable here degrades past a few thousand rows.",
+   "Rich text editor and long-form content input with an accessible toolbar; repos either use plain textareas with Markdown preview (planet-group, vep) or nothing.",
+   "Upload UX beyond picking a file: progress, retry, resumable and image crop; picasso's FileDrop validates and picks only, and there is no shared client for signed-upload flows.",
+   "Phone input with country selector and E.164 formatting on the client; clinicos normalises on the server only and nitksaa parses one-box contact input, but nothing renders a country-aware phone field.",
+   "Component gallery plus visual and axe regression harness that imports every export of the UI package: dev-process lists component-gallery as P2, but nitksaa's dead wrappers and mrko's zero-importer components show it is the control that keeps the kit honest; no repo runs axe over every primitive in CI.",
+   "Generated contrast and token tests: control borders failed non-text contrast in isw (1.35:1), nitksaa (1.30 to 1.60:1) and gmblr (1.5:1); no repo derives its contrast assertions from the token file for light, dark, forced-colors and prefers-contrast together.",
+   "Dark mode, forced-colors and prefers-contrast coverage in one place: gmblr has no dark mode, others handle one or two of the three, and no component is verified under all of them.",
+   "Internationalisation and RTL: component copy (Optional, Required, Copied, pagination labels) is hard-coded English in every repo; no message catalogue seam, no logical-property CSS audit, no locale-aware list and plural helpers.",
+   "Persistent notification centre (inbox, unread counts, mark-all-read) as distinct from toasts: tcktng has a bell dropdown and web-dashboard has triage cards, but neither is a reusable, accessible notification list.",
+   "SPA route announcer and landmark template: focus management after navigation exists in gmblr's kit but there is no page-title and focus announcer wired to the Next router, nor a landmark and skip-link layout template.",
+   "Auth and account UI beyond a single form: passkey and two-factor enrolment, session list, and password reset screens with no-JS fallback; stridez has the nearest auth form and cohost the password field.",
+   "Accessible map and location widgets with a list twin (Leaflet pages in planet-group are the only samples and are deferred), plus an address autocomplete.",
+   "Touch-friendly info popovers and tooltips: tooltips are hover-first in every Radix wrapper; only getfit's MetricLabel explains a value on tap and focus, and there is no shared pattern for help text that works on mobile.",
+   "Flutter test and semantics baseline: Rolo has no test directory, so there is no proven Flutter widget with golden or accessibility tests to copy."
+  ]
+ }
+}

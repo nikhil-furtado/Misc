@@ -1,0 +1,62 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-config-env",
+  "title": "Config and env",
+  "summary": "Typed environment specs with production boot refusal.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "verified",
+  "requires": [
+    "core-errors@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "config.env"
+    ],
+    "keywords": [
+      "env",
+      "config",
+      "environment"
+    ],
+    "when_to_use": "Reading configuration.",
+    "not_for": []
+  },
+  "provides": [
+    "config.env"
+  ],
+  "env": [
+    {
+      "name": "APP_ENV",
+      "required": true,
+      "secret": false,
+      "dev_default": "development",
+      "doc": "development, test, staging or production."
+    },
+    {
+      "name": "DATABASE_URL",
+      "required": true,
+      "secret": false,
+      "dev_default": null,
+      "doc": "Postgres connection string."
+    }
+  ]
+}

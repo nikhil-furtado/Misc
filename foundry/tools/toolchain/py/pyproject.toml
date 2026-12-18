@@ -1,0 +1,20 @@
+# Optional: install the network guard as a pytest plugin (pip install ./tools/toolchain/py). Inside Foundry the root
+# conftest.py loads it by path instead, and skips its own load when this entry point is already registered.
+# Dependency versions come from pins.json (the "pip" map), never from here.
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foundry-netguard"
+version = "0.1.0"
+description = "pytest plugin: real network use is a failing test; per-run sandbox; provider fakes"
+requires-python = ">=3.13"
+dependencies = ["pytest"]
+
+[project.entry-points.pytest11]
+foundry_netguard = "foundry_netguard.plugin"
+
+[tool.setuptools]
+packages = ["foundry_netguard"]
+py-modules = ["foundry_dualdb"]

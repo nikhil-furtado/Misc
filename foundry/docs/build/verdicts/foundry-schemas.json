@@ -1,0 +1,99 @@
+{
+  "unit": "foundry-schemas",
+  "round": 3,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "acceptance_checked": 4,
+  "acceptance_total": 4,
+  "invariants_attacked": 33,
+  "invariants_survived_attack": 33,
+  "commands_run": [
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain tools/pg-sandbox (all absent: no foundry verify --strict, no scanners, no tsc, no run-heavy; plain .mjs unit)",
+    "TZ=Asia/Kolkata node --test tools/schema/test (152 pass, 0 fail, 36 s)",
+    "TZ=UTC node --test tools/schema/test (152 pass, 0 fail)",
+    "TZ=UTC node --test 'tools/schema/test/*.test.mjs' (glob form, 152 pass)",
+    "cd / && FOUNDRY_TEST_SHUFFLE=99 TZ=Asia/Kolkata node --test /home/user/Misc/foundry/tools/schema/test (absolute path from another cwd, shuffled, 152 pass)",
+    "TZ=UTC node --experimental-test-coverage --test tools/schema/test (lines 99.86, branches 98.08 overall; per file branches validate.mjs 97.91, index.mjs 97.56, semantic.mjs 90.91, externals.mjs 94.74; lines 100 in every src file)",
+    "node -e readdirSync(tools/schema).filter(.schema.json).forEach(JSON.parse) (exit 0, 7 schema files)",
+    "python3 independent alias-closure check of docs/synthesis/aliases.seed.json against tools/schema/aliases.json and the 129 BUILD-PLAN units (16 of 16 resolve, every target is a plan unit; explainable-score is a disclosed backlog alias with to [])",
+    "python3 pins.json check: 122 npm, 28 pip, 11 pub, keys sorted, no range or tag; npm view of next@15.5.29, react@19.3.1, zod@4.6.7, @anthropic-ai/sdk@1.21.0, @aws-sdk/client-s3@3.1190.0, @electric-sql/pglite@0.6.3 (all exist); independent token scan of all 377 EXTERNALS keys against pins.json and PINS-TODO.md (no named package missing)",
+    "git status --short and git diff --stat: only tools/schema, docs/build; pins.json and CLAUDE.md unchanged this round; CLAUDE.md equals the 12 lines of FRAMEWORK-SPEC 11.3 (INV-18 green)",
+    "hygiene grep over tools/schema, pins.json, CLAUDE.md: repository names, /home/user paths, e-mails, phones, credential shapes (sk/pk/AKIA/ghp/xox/JWT/private key), console.*, TODO/FIXME (only the file name PINS-TODO.md), URLs (only json-schema.org, an example.test host and the gsap licence link): clean",
+    "INV-11 attack: formatFndError over all 38 codes x 952,452 control, format, separator, space, private-use and unassigned code points = 36,193,176 calls; 0 outputs with a raw control, format or separator character or a line count other than 2; ESC[1A ESC[2K forged Fix line stays inside the cause line as visible \\u001b text; 5 MB parameter in 21 ms; {nearest}, $&, $1 and lone surrogate parameters do not re-expand",
+    "INV-30 attack: all 237 Cc, Cf, Zl and Zp code points as an unknown top-level key, a propertyNames key and a nested env key through validateDocument and formatErrors: 0 raw characters",
+    "INV-16 attack: real pins.json copy, each of the 161 pins deleted in turn, pins.test.mjs run each time: 161 of 161 fail (round 2: 32 survived)",
+    "INV-12 attack: additionalProperties:false deleted at each of the 13 closed objects of module.schema.json with text-preserving edits, module-schema tests run: 13 of 13 killed (INV-12, also INV-5 for the two lesson shapes and the probe)",
+    "INV-4, 31 and 5 attack: module and registry min_length floor 16 to 15 and 1, required min_length removed, if const true to false, dev_default const removed, non-secret minimum 1 to 0, integer to number, probe required emptied or reduced, probe find minLength removed, security if const changed, probe file relPath removed: all 12 killed by their cited tests",
+    "INV-1, 2, 3, 6, 7, 13, 14, 15, 17, 18, 19, 20, 21, 22 hand mutations in a scratch copy (unsupported-keyword guard, instance value in two messages, dev_default const, contains PROVENANCE, pin pattern anchor, capability rename, role dropped from color.required, alias removed, errors entry renamed, CLAUDE.md edited, semantic default check, provider not a unit, oneOf to anyOf on modes, resolveAlias hasOwn): all 14 killed",
+    "oneLine and printable mutants (fix line raw, cause raw, Zl and Zp dropped, Cf dropped, escapePointer raw, additionalProperties and propertyNames names raw, cap removed, cap before escape, trim removed, collapse removed, missing-parameter check removed, error-code hasOwn removed): all 13 killed",
+    "Systematic schema mutation with the snapshots regenerated (constraint-ledger.json rebuilt from the mutated schema, the mutated pattern added to GRAMMARS so the exact-source check cannot fire): 348 single-character pattern deletions over all 7 schemas, including every anchor of module and lock patterns (^ and $ drops, 3 random deletions per place): 347 killed, 1 survived (lock detached[] first class [a-z] to [az], a narrowing, see finding 1)",
+    "Same harness, 100 random structural mutants (required entry, enum value, bound, type, additionalProperties, contains, propertyNames, uniqueItems, anyOf/oneOf branch dropped): 44 killed, 56 survived while the ledger is regenerated; the 12 survivors re-run against the unmodified suite (ledger intact) are all killed by test/keywords.test.mjs",
+    "Widening mutants with GRAMMARS and ledger updated, full non-probe suite: module id with ; | ` $ & killed (explicit id list), theme id with quote and braces killed, env name with = killed, db.prefix with a double quote SURVIVED, lock detached[] [az] SURVIVED (finding 1)",
+    "Source-line mutants in a scratch copy, full 15-file non-probe suite (130 tests): SCHEMA_KINDS allowlist removed, deepEqual array/object guard removed, additionalProperties named lookup Object.hasOwn to 'in' all SURVIVED; semantic.mjs Object.hasOwn(options) to 'in' survived template-schema tests (finding 2). Current code verified correct with constructor, toString, __proto__, valueOf keys at the root, an env item and a compose.when option",
+    "Carried-finding recheck: compile({uniqueItems:'yes'}), {minItems:'x'}, {maxLength:'x'}, {minimum:'x'} accept everything; resolveAlias(['auth-session']) resolves; theme scale value 'calc(1px', '))))' and '1px)' valid; root package.json type module in a scratch copy makes node --test tools/schema/test fail (require is not defined)",
+    "scratch directories /tmp/fv-foundry-schemas-* deleted; all mutation workers stopped; no process left running"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "tools/schema/test/grammars.mjs:NAME_ALPHABET and test/identifiers.test.mjs (INV-foundry-schemas-32), README 'Identifiers'",
+      "what": "The oracle sweeps cannot see a class that is widened by a character outside the 17-character alphabet (a z A Z 0 1 9 - _ . / space newline @ : e-acute bidi-override) or narrowed in its interior. With the exact-source key of GRAMMARS and constraint-ledger.json both updated to the edited pattern, db.prefix ^[a-z][a-z0-9\"]*_$ (a double quote in a SQL identifier prefix) passes the full suite, and so does lock detached[] ^[az][a-z0-9-]*$ (a narrowing that would reject most real ids). 347 of 348 single-character deletions are killed, and module id, theme id and env name widenings are killed only because the test lists a;b, a{b}, a\"b, A=1 explicitly. Protection today is the exact-source match plus the ledger, both of which an integrator edits together; the README sentence 'a widened class or a lost character is a visible disagreement' is only true for the 17 alphabet characters. A loosening is the one kind of edit the freeze protocol allows.",
+      "fix": "Add the injection characters ; | & $ ` \" ' < > ( ) { } [ ] \\ * ? ~ ! # % = , + and one mid-range letter and digit (m, M, 5) to NAME_ALPHABET at depth 2 (keep depth 3 for the 17-character core), put a mid-range letter as the first character of one seed of every slug-like grammar, and add a quote, a semicolon and a backtick to EXPLICIT_INVALID for db-prefix and idref. Reword the README sentence."
+    },
+    {
+      "severity": "minor",
+      "where": "src/validate.mjs:48 (deepEqual array/object guard) and the additionalProperties 'named' lookup; src/semantic.mjs:16 (options lookup); src/index.mjs:26 (SCHEMA_KINDS allowlist in loadSchema)",
+      "what": "Four guards have no test: replacing Object.hasOwn(named, name) by 'name in named' (a manifest key such as constructor, toString or __proto__ would then slip past a closed object), Object.hasOwn(options, name) by 'name in options' in templateProblems (a compose.when option constructor=a would throw a TypeError instead of a rule error), removing the SCHEMA_KINDS allowlist (kind flows into a path join), and removing deepEqual's array-versus-object guard (deepEqual({}, []) becomes true) all leave the full 130-test non-probe suite green. The shipped code is correct (checked with constructor, toString, hasOwnProperty, valueOf, __proto__ and isPrototypeOf at the root, in an env item and in a compose.when option). Same class as round 2; only INV-22 covers prototype names, and only for aliases.",
+      "fix": "Add one test that puts each Object.prototype member name as an unknown key at the root and in every closed object of a manifest (expect additionalProperties), as a compose.when option (expect a semantic error, no throw), as a loadSchema/validateDocument kind including '../module' and a non-string (expect SchemaError), and deepEqual({}, []), deepEqual(null, {}) false."
+    },
+    {
+      "severity": "minor",
+      "where": "src/validate.mjs (97.91 percent branches), src/index.mjs (97.56), src/semantic.mjs (90.91), src/externals.mjs (94.74)",
+      "what": "FRAMEWORK-SPEC C08 fails a file named by a security invariant under 100 percent branch coverage. validate.mjs and index.mjs are the probe files of INV-1, 2, 11 and 30. Reported in round 2, not fixed and not declared as a deviation; the builder quotes 98.08 percent overall. The gate does not exist yet, so this is not a failure today, but foundry verify --strict will fail C08 on this unit as it stands.",
+      "fix": "Cover the remaining branches (they are the boolean-schema path, the enum listing cut-off, the semantic.mjs optional chains and externals.mjs fallbacks) or record an explicit exception in the unit notes before the freeze."
+    },
+    {
+      "severity": "minor",
+      "where": "src/validate.mjs:70-114 (checkSchema), INV-foundry-schemas-1",
+      "what": "Carried from rounds 1 and 2. checkSchema validates keyword names, not keyword values: compile({uniqueItems:'yes'}), {minItems:'x'}, {maxLength:'x'}, {minimum:'x'} all compile and then accept data they should reject, so INV-1's purpose ('a typo cannot turn a guard off') holds for names only. The shipped schemas are protected by constraint-ledger.json, which records every value.",
+      "fix": "Type-check keyword values in checkSchema (boolean uniqueItems, finite numbers for the numeric limits, non-negative integers for length and count limits) and add the four cases above to INV-1."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/test/index.js",
+      "what": "Carried from rounds 1 and 2, reproduced again. index.js is CommonJS. In a scratch copy with a root package.json {\"type\":\"module\"}, the acceptance command node --test tools/schema/test fails (require is not defined, 0 pass, 1 fail). The toolchain-root unit has not fixed the module type of the root package.json, so the first acceptance item is only green by luck of that later choice.",
+      "fix": "Add tools/schema/test/package.json with {\"type\":\"commonjs\"}, or rename index.js to index.cjs, and add a test or note that runs the directory form under a type-module parent."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/theme.schema.json $defs.cssValue and colour values (INV-foundry-schemas-8, 26)",
+      "what": "Carried and reproduced. Unbalanced parentheses pass: scale value 'calc(1px', '))))' and '1px)' are valid. An unclosed '(' in a generated custom-property block makes a CSS parser swallow every following declaration, which is the one breakage the character class cannot stop. Tightening is banned after the freeze.",
+      "fix": "Allow only balanced parentheses to a fixed depth in cssValue and in the colour function bracket, or document that design-tokens-build must reject unbalanced values."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/module.schema.json (db.tables items, middleware[].export, ports[].name and adapters[], title, summary, script names, env secret flag) and registry.schema.json (tables, npm, pip, ports items)",
+      "what": "Carried belt-and-braces gaps that cannot be tightened after the freeze. Free strings that reach generated code or SQL have no pattern (db.tables, middleware export, port names, adapters); title and summary may contain a line break that breaks a catalog table; script names allow npm lifecycle hooks (postinstall, prepare, pre*, post*); a secret can be declared secret:false with a default (name SESSION_SECRET, secret false, dev_default 'x' is valid), so INV-3 depends on honest labelling; env names such as NODE_OPTIONS or LD_PRELOAD are legal.",
+      "fix": "Identifier patterns for tables and export names, single-line patterns for title and summary, exclude lifecycle script names, and a name rule that requires secret:true for names ending _SECRET, _TOKEN, _PASSWORD, _PEPPER, _API_KEY, _PRIVATE_KEY or _SIGNING_KEY."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/errors.json (FND-E083, exit codes) and test/errors.test.mjs",
+      "what": "Carried. FND-E083 says 'Alias {alias} collides with a module id or another alias' while aliases.json ships the identity alias tenancy-rls (disclosed in its note); the first implementation of the alias-collision rule that follows the wording will fail on the shipped table. Exit codes are pinned for FND-E001 and FND-E030 only, although the README forbids changing an exit code after the freeze (36 codes can change silently).",
+      "fix": "Reword E083 ('other than an identity alias') and pin every exit code against a table in the test."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/schema/test/fixtures/constraint-ledger.json and pattern-locations.json (INV-foundry-schemas-33)",
+      "what": "Disclosed by the builder, quantified here. Deleting or loosening a constraint is detected by the ledger snapshot, not by behaviour: with the ledger regenerated from the mutated schema, 56 of 100 random structural mutants survive the behavioural tests (for example module api type, ports.items.required, routes.items.required, theme personality minLength). With the unmodified suite the 12 survivors I re-ran were all killed by the ledger check, so the guard is real, but it is a change detector: after the freeze an integrator who regenerates the ledger to make a loosening green defeats it.",
+      "fix": "No code change needed. State in the README that any diff of constraint-ledger.json or pattern-locations.json is a contract change that needs a second reviewer, and keep the hand-written negative tests next to the security patterns."
+    },
+    {
+      "severity": "minor",
+      "where": "builder claim 'gates' text",
+      "what": "The builder says secret and repository-name scans were done by the hygiene test only. test/docs.test.mjs scans for a home path, /tmp, private key blocks, provider keys, cloud key ids and tokens; it has no repository-name check. A manual grep for the 25 repository names, home paths, e-mails, phones and credential shapes over tools/schema, pins.json and CLAUDE.md is clean, so no defect, only an inaccurate claim.",
+      "fix": "Add the generated denylist of repository names to the hygiene test when guard-scanners exists, or correct the claim."
+    }
+  ],
+  "notes": "Round 3. All five round-2 majors are fixed at the root and I could not break the fixes. (1) INV-11: oneLine now runs printable (Cc, Cf, Zl, Zp): 36.2 million formatFndError calls over every control, format, separator, space, private-use and unassigned code point and all 38 codes produced no raw character and always two lines; 13 hand mutants of oneLine and printable die; the INV-30 property-name path is clean for all 237 Cc, Cf, Zl and Zp code points. (2) INV-16: deleting each of the 161 pins from a real pins.json fails the pins tests 161 of 161. (3) INV-32: the anchors and character classes of every identifier pattern are pinned; 347 of 348 single-character pattern deletions are killed even with the exact-source key and the ledger regenerated (the one survivor is a harmless narrowing); the widening blind spot is finding 1. (4) INV-4 and 31: the floor of 16 is pinned for the manifest and the registry env owner by 12 mutants. (5) INV-12 and 5: all 13 closed objects of the manifest schema are pinned and every probe field is pinned. The four acceptance items hold: 152 tests pass under both TZ values, glob form, directory form from another cwd and a shuffled order; the parse one-liner exits 0; 16 of 16 seed ids resolve to plan units; pins.json holds only exact versions and the named packages are all pinned or listed in the Not pinned table. Builder claims checked and true: 152 tests, 99.86 percent lines and 98.08 percent branches, the absent gates (bin/foundry.mjs, tools/gates, tools/scanners, tools/toolchain, tools/pg-sandbox all missing), scope (nothing written outside tools/schema and docs/build this round; pins.json and CLAUDE.md untouched). status_confirmed stays verified-partial: foundry verify --strict, the scanners, tsc, C07, C08, C22 and C25 cannot run, and C08 would fail today (finding 3). No blocker or major remains; the minor findings are test-strength and pre-freeze hardening items. Because the contract freezes after kit-conformance, findings 1, 2, 4, 6 and 7 are cheapest to fix now."
+}

@@ -1,0 +1,18 @@
+{
+  "env": {
+    "SESSION_SECRET": {
+      "owners": [
+        "u-auth"
+      ],
+      "users": []
+    },
+    "DATABASE_URL": {
+      "owners": [
+        "u-db"
+      ],
+      "users": [
+        "u-auth"
+      ]
+    }
+  }
+}

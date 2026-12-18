@@ -1,0 +1,431 @@
+{
+ "$comment": "Shape rules are committed; the names come from the generated denylist, which is git-ignored. {TLDS} is replaced by the closed TLD list of hosts.json. The kind rules carry no pattern here; their patterns are built from the denylist at run time and never appear in a finding.",
+ "rules": [
+  {
+   "id": "brand.hostname",
+   "severity": "error",
+   "message": "A real-looking hostname is present.",
+   "hint": "Use a reserved example domain or read the URL from the environment.",
+   "regex": "\\b(?:https?|wss?|ftps?|sftp|ssh|git|smtps?|imaps?|rediss?|postgres(?:ql)?|mysql|mongodb(?:\\+srv)?|amqps?)://(?:[^\\s/@'\\\"`<>]+@)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+)",
+   "validate": "urlHost",
+   "selfTest": {
+    "flag": [
+     [
+      "const u = 'https://",
+      "app-prod.",
+      "client-site",
+      ".com",
+      "/x';"
+     ]
+    ],
+    "clean": [
+     [
+      "const u = 'https://api.example.com/x';"
+     ],
+     [
+      "const u = 'http://localhost:3000/x';"
+     ],
+     [
+      "const u = 'https://github.com/org/repo';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.hostname",
+   "severity": "error",
+   "message": "A real-looking hostname is present.",
+   "hint": "Use a reserved example domain or read the URL from the environment.",
+   "regex": "[\\\"'`]((?:[A-Za-z0-9-]+\\.)+{TLDS})[\\\"'`]",
+   "flags": "i",
+   "validate": "bareHost",
+   "selfTest": {
+    "flag": [
+     [
+      "const h = '",
+      "client-site",
+      ".com",
+      "';"
+     ]
+    ],
+    "clean": [
+     [
+      "const h = 'api.example.com';"
+     ],
+     [
+      "const h = 'github.com';"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.hostname",
+   "severity": "error",
+   "message": "A real-looking hostname is present.",
+   "hint": "Use a reserved example domain or read the URL from the environment.",
+   "regex": "(?<![\\w@./-])((?:[A-Za-z0-9-]+\\.)+{TLDS})(?![\\w-]|\\.\\w|\\()",
+   "flags": "i",
+   "validate": "bareHost",
+   "files": [
+    "*.md",
+    "*.mdx",
+    "*.txt",
+    "*.json",
+    "*.yml",
+    "*.yaml",
+    "*.html",
+    "*.csv",
+    "*.toml",
+    ".env*"
+   ],
+   "selfTest": {
+    "file": "docs/notes.md",
+    "flag": [
+     [
+      "Visit ",
+      "client-site",
+      ".com",
+      " for details."
+     ]
+    ],
+    "clean": [
+     [
+      "Visit example.com for details."
+     ],
+     [
+      "Read the docs at github.com first."
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.ip-address",
+   "severity": "error",
+   "message": "A public IP address is present.",
+   "hint": "Use a documentation address (192.0.2.x) or read the host from the environment.",
+   "regex": "(?<![\\d.])(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?![\\d]|\\.\\d)",
+   "validate": "ipPublic",
+   "selfTest": {
+    "flag": [
+     [
+      "host = '",
+      "93.184",
+      ".216.34",
+      "'"
+     ]
+    ],
+    "clean": [
+     [
+      "host = '127.0.0.1'"
+     ],
+     [
+      "host = '192.0.2.10'"
+     ],
+     [
+      "host = '10.0.0.5'"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.chat-id",
+   "severity": "error",
+   "message": "A messaging chat id is present.",
+   "hint": "Use an obvious placeholder id in examples.",
+   "regex": "(?<!\\d)-100\\d{9,11}(?!\\d)",
+   "validate": "realChatId",
+   "selfTest": {
+    "flag": [
+     [
+      "chat = '-100",
+      "5512340987",
+      "'"
+     ]
+    ],
+    "clean": [
+     [
+      "chat = '-100",
+      "000000000",
+      "0'"
+     ],
+     [
+      "count = -100"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.chat-id",
+   "severity": "error",
+   "message": "A messaging chat id is present.",
+   "hint": "Use an obvious placeholder id in examples.",
+   "regex": "\\b(?:chat|group|channel|user|telegram|tg)_?id\\b[\\\"'\\s:=\\[\\],]{1,6}(-?\\d{7,14})(?!\\d)",
+   "flags": "i",
+   "validate": "realChatId",
+   "selfTest": {
+    "flag": [
+     [
+      "chat_id = ",
+      "5512340987"
+     ]
+    ],
+    "clean": [
+     [
+      "chat_id = ",
+      "1234567890"
+     ],
+     [
+      "chat_id = ",
+      "undefined"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.provenance-ref",
+   "severity": "error",
+   "message": "A reference to the survey or its reports is present.",
+   "hint": "Provenance lives in PROVENANCE.md only; remove the reference.",
+   "regex": "\\bdocs[\\\\/](?:portfolio|synthesis)\\b|\\bsecrets-report\\b",
+   "selfTest": {
+    "flag": [
+     [
+      "see docs/",
+      "portfolio",
+      "/notes"
+     ]
+    ],
+    "clean": [
+     [
+      "see the docs folder"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "brand.denylist-committed",
+   "severity": "error",
+   "message": "A generated denylist file is tracked or not ignored.",
+   "hint": "Add denylist.json to the ignore rules and remove it from the tree; it names what must not leak.",
+   "selfTest": {
+    "file": "denylist.json",
+    "flag": [
+     [
+      ""
+     ]
+    ],
+    "clean": [
+     [
+      ""
+     ]
+    ],
+    "cleanFile": "src/index.ts"
+   }
+  },
+  {
+   "id": "brand.denylist-missing",
+   "severity": "error",
+   "message": "No brand denylist was available to the scan.",
+   "hint": "Run build-denylist.mjs (or pass a denylist) before scanning; a scan without it cannot find names.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "x"
+     ]
+    ],
+    "clean": [],
+    "requireDenylist": true
+   }
+  },
+  {
+   "id": "brand.repo-name",
+   "severity": "error",
+   "message": "A listed repository name is present.",
+   "hint": "Remove the name; sources and lineage belong in PROVENANCE.md only.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "see zq-sample-repo for details"
+     ]
+    ],
+    "clean": [
+     [
+      "see another project for details"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "zq-sample-repo",
+      "kind": "repo",
+      "mode": "substring"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.product-name",
+   "severity": "error",
+   "message": "A listed product name is present.",
+   "hint": "Use a neutral name; product names never ship.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "the Zq Sample Product dashboard"
+     ]
+    ],
+    "clean": [
+     [
+      "the dashboard"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "Zq Sample Product",
+      "kind": "product",
+      "mode": "substring"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.client-name",
+   "severity": "error",
+   "message": "A listed client name is present.",
+   "hint": "Use a neutral name; client names never ship.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "billed to Zq Sample Client"
+     ]
+    ],
+    "clean": [
+     [
+      "billed to a client"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "Zq Sample Client",
+      "kind": "client",
+      "mode": "substring"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.city-name",
+   "severity": "error",
+   "message": "A listed city name is present.",
+   "hint": "Use a neutral place name or read it from configuration.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "a portal for Zqville residents"
+     ]
+    ],
+    "clean": [
+     [
+      "a portal for residents"
+     ],
+     [
+      "zqvilles"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "zqville",
+      "kind": "city",
+      "mode": "token"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.listed-hostname",
+   "severity": "error",
+   "message": "A listed hostname name is present.",
+   "hint": "Read the host from the environment or use a reserved example domain.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "fetch(\"https://zq-sample-host",
+      ".net/x\")"
+     ]
+    ],
+    "clean": [
+     [
+      "fetch(\"https://api.example.com/x\")"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": [
+       "zq-sample-host",
+       ".net"
+      ],
+      "kind": "hostname",
+      "mode": "substring"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.person-name",
+   "severity": "error",
+   "message": "A listed person name is present.",
+   "hint": "Remove the personal name; use a generic placeholder.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "author: Zq Sample Person"
+     ]
+    ],
+    "clean": [
+     [
+      "author: the maintainers"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "Zq Sample Person",
+      "kind": "person",
+      "mode": "substring"
+     }
+    ]
+   }
+  },
+  {
+   "id": "brand.identifier",
+   "severity": "error",
+   "message": "A listed identifier name is present.",
+   "hint": "Remove the identifier; read it from configuration.",
+   "selfTest": {
+    "file": "src/fixture.ts",
+    "flag": [
+     [
+      "id = zq-sample-id-0001"
+     ]
+    ],
+    "clean": [
+     [
+      "id = from-config"
+     ]
+    ],
+    "denylist": [
+     {
+      "term": "zq-sample-id-0001",
+      "kind": "identifier",
+      "mode": "substring"
+     }
+    ]
+   }
+  }
+ ]
+}

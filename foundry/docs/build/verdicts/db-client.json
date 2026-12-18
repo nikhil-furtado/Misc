@@ -1,0 +1,210 @@
+{
+  "unit": "db-client",
+  "round": 2,
+  "verdict": "fail",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 15,
+  "acceptance_total": 15,
+  "acceptance_held": 15,
+  "acceptance": [
+    {
+      "item": "foundry verify db-client --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "Repo copy /tmp/fv-db-client-2/repo, HOME temp: run-heavy --postgres node bin/foundry.mjs verify db-client --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass (C06 5 owner-unknown warnings; C24 repo-unavailable warnings from the temp HOME), C14 not applicable, runtime checks not installed; exit 1, verified-partial. guard.mjs --copy-set --layer platform --kind lib: 34 files, 0 errors, 0 warnings."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file; candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass; new INV-21..28 rows present; table classes, deterministic seed and no request-time DDL now in AGENT.md Gotchas (round-1 doctrine minor fixed)."
+    },
+    {
+      "item": "npx tsc --noEmit on the package",
+      "holds": true,
+      "evidence": "run-heavy tsc -p tsconfig.fv.json (extends tsconfig.base.json, types node; src, test, examples) with pinned drizzle-orm 0.45.4, @electric-sql/pglite 0.6.3, drizzle-kit 0.31.11, postgres 4.3.0 in a temp prefix: exit 0. eslint modules/db-client: exit 0."
+    },
+    {
+      "item": "Vitest on PGlite: createTestDb applies migrations, queryRows identical shape for both drivers",
+      "holds": true,
+      "evidence": "Driver suite passes on both legs; own probe: bytea and bytea[] come back as plain Uint8Array (round-1 bytea minor fixed)."
+    },
+    {
+      "item": "Same suite on postgres-js through pg-sandbox, with a test that fails when the leg is skipped",
+      "holds": true,
+      "evidence": "with-pg: 9 files, 55/55. Without FOUNDRY_PG_URL: [INV-db-client-3] fails, 1 failed | 42 passed | 5 skipped, exit 1."
+    },
+    {
+      "item": "Unit test: assertProductionSafe throws with APP_ENV=production and no URL",
+      "holds": true,
+      "evidence": "[INV-db-client-2] passes; declared probe killed."
+    },
+    {
+      "item": "Smoke: node scripts/smoke-db.mjs boots both drivers, inserts and selects a row",
+      "holds": true,
+      "evidence": "Under with-pg: 'pglite ok', 'postgres-js ok'."
+    },
+    {
+      "item": "Fixture schema with every helper typechecks; drizzle-kit generate matches the SQL snapshot",
+      "holds": true,
+      "evidence": "[INV-db-client-15] passes in the suite; fixture comment now names the right snapshot (round-1 cosmetic fixed)."
+    },
+    {
+      "item": "Schema lint test fails on seeded bad fixtures",
+      "holds": true,
+      "evidence": "[INV-db-client-11] passes; own probe: camelCase unitPrice (doublePrecision) and grandTotal (real()) both flagged; mutant dropping snakeCase killed."
+    },
+    {
+      "item": "PGlite bigint money round-trips at the safe-integer boundary and rejects overflow",
+      "holds": true,
+      "evidence": "[INV-db-client-6] passes on both drivers."
+    },
+    {
+      "item": "Checker on fixture repos: one violating, one clean",
+      "holds": true,
+      "evidence": "[INV-db-client-10] passes; hand-made tree with the round-1 evasions (drizzle-kit@0.31 push, --config=x push, bunx ... push --force, prisma@5 db push, pg.timestamp, timestamp as t0, pg.real price, money type in SQL, sql.raw(variable), concatenation into sql.raw and $queryRawUnsafe, sql.raw(table) in a tagged template, .query(`truncate ${t}`), .unsafe(q)): all flagged."
+    },
+    {
+      "item": "Checker on stridez, nitksaa, edubuddy flags the known edubuddy production fallback",
+      "holds": true,
+      "evidence": "edubuddy: DL1 package.json:17, DL4 src/db/client.ts:16, DL5 src/db/seed/index.ts:44 (exit 1, guards []). stridez: DL1 + six DL5, no DL4, guards [src/instrumentation.ts]. nitksaa: DL1 + six DL5, guards []."
+    },
+    {
+      "item": "Database tests also pass against real Postgres 16 via pg-sandbox",
+      "holds": true,
+      "evidence": "55/55 under TZ=Asia/Kolkata and TZ=UTC, and shuffled (FOUNDRY_TEST_SHUFFLE=99); no Postgres process of mine left."
+    },
+    {
+      "item": "src line count within the size budget",
+      "holds": true,
+      "evidence": "C19 pass."
+    },
+    {
+      "item": "Tenant-scope contract suite exists and passes on an in-memory fake runner",
+      "holds": true,
+      "evidence": "test/tenant-scope.test.ts passes."
+    }
+  ],
+  "invariants_attacked": 23,
+  "invariants_survived_attack": 20,
+  "prior_findings": [
+    {
+      "finding": "major: DL4 switched off by db-client's own installed files",
+      "status": "partly fixed",
+      "evidence": "Real path reproduced: FOUNDRY_HOME fixture home with the real modules, foundry new app1 --template fixture-app --no-register, foundry add db-client, unguarded src/lib/db.ts: guards [], DL4 src/lib/db.ts, exit 1 (was exit 0); the bare installed app gives 0 findings. But the guard heuristic still accepts plausible unrelated app files, and any one of them clears every DL4 in the repository: see the new major."
+    },
+    {
+      "finding": "minor: DL1-DL5 evasions",
+      "status": "fixed",
+      "evidence": "Every round-1 shape flagged (see acceptance); M20 equivalent covered by INV-24 probe, killed."
+    },
+    {
+      "finding": "minor: lintSchema camelCase money",
+      "status": "fixed",
+      "evidence": "own probe and mutant O1 killed"
+    },
+    {
+      "finding": "minor: platformSignals / BootHook strict",
+      "status": "fixed",
+      "evidence": "isProductionLike({VERCEL_ENV:production}) false by default, true with the signal; createDb with the signal refuses; dbBootProblems({}, {strict:true}) = [DATABASE_URL]; probes INV-25, O7, O13 killed. See minor on the assertBoot message."
+    },
+    {
+      "finding": "minor: createTestDb in a production-like process",
+      "status": "fixed",
+      "evidence": "Refused for APP_ENV production/staging/prod, NODE_ENV=production, RAILWAY_ENVIRONMENT_NAME=production and process.env APP_ENV=production; INV-26 probe and O9 killed."
+    },
+    {
+      "finding": "minor: bytea parity",
+      "status": "fixed",
+      "evidence": "plain Uint8Array for bytea and bytea[]; O3 (drop normalisation) killed on the Postgres leg"
+    },
+    {
+      "finding": "minor: URL scheme / PG* variables",
+      "status": "fixed",
+      "evidence": "mysql://, http://, file://, pg://, postgresx:// refused with 'DATABASE_URL must be a postgres:// or postgresql:// URL', marker password absent from message and stack; AGENT.md names the libpq PG* variables; INV-28 probe and O8 killed."
+    },
+    {
+      "finding": "minor: migrationScript trailing comment",
+      "status": "fixed",
+      "evidence": "'CREATE TABLE a (x int)\\n-- note' becomes '...\\n-- note\\n;'; O15 (append bare ';') killed. O2 (old endsWith test) survives but is equivalent now that ';' goes on its own line."
+    },
+    {
+      "finding": "minor: temp-dir leaks",
+      "status": "fixed",
+      "evidence": "Full suites run with TMPDIR=/tmp/fv-db-client-2/tmp left only node-compile-cache; no /tmp/dbc-* entries exist."
+    },
+    {
+      "finding": "minor: weak tests M15/M26/M27, doctrine, fixture comment",
+      "status": "fixed per report (doctrine and comment confirmed by reading; M15/M26/M27 not re-run)",
+      "evidence": "AGENT.md:57 table classes, seed, no request-time DDL"
+    }
+  ],
+  "commands_run": [
+    "npm install --ignore-scripts --save-exact drizzle-orm@0.45.4 @electric-sql/pglite@0.6.3 drizzle-kit@0.31.11 postgres@4.3.0 (temp prefix /tmp/fv-db-client-2/prefix, HOME temp)",
+    "repo copy /tmp/fv-db-client-2/repo (tar without node_modules/.git; node_modules symlinked to the root plus the prefix)",
+    "HOME=<tmp> run-heavy --postgres -- node bin/foundry.mjs verify db-client --strict (exit 1, verified-partial; runtime checks not installed)",
+    "node tools/scanners/guard.mjs modules/db-client --copy-set --layer platform --kind lib (0/0)",
+    "run-heavy -- tsc -p tsconfig.fv.json (exit 0); run-heavy -- npx eslint modules/db-client (exit 0)",
+    "TZ=Asia/Kolkata and TZ=UTC: run-heavy --postgres -- node tools/pg-sandbox/with-pg.mjs --id fv-dbc2 -- npx vitest run modules/db-client (55/55 each); FOUNDRY_TEST_SHUFFLE=99 (55/55); TMPDIR checked empty afterwards",
+    "run-heavy -- npx vitest run modules/db-client without FOUNDRY_PG_URL (INV-3 fails, exit 1)",
+    "with-pg -- node modules/db-client/scripts/smoke-db.mjs (both drivers ok)",
+    "node bin/check-data-layer.mjs on /home/user/edubuddy, stridez, nitksaa (read-only), and checkRepo over every /home/user/* repo to list what counts as a boot guard",
+    "FOUNDRY_HOME=<fixture home with real core-errors, core-observability, core-config-env, core-ids-utils, db-client>: foundry new app1 --template fixture-app --no-register; foundry add db-client --no-register; npm run db:check; add unguarded src/lib/db.ts; check-data-layer --json",
+    "false-guard hunt: eight plausible app files added one at a time beside the unguarded client in the installed app; four in-file client shapes in bare trees",
+    "own probe test (vitest): camelCase lint, platform signals, createDb scheme refusal with a marker password, createTestDb refusals, bytea shape, migrationScript, assertBoot with dbBootProblems",
+    "mutation runner /tmp/fv-db-client-2/tools/mut.py: 9 declared probes and 15 own mutations, each against its cited test file(s) (Postgres leg through with-pg where cited)"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "modules/db-client/bin/check-data-layer.mjs:139-157 (structuralGuard), :167-181 (inFileGuard, isBootGuard), :362 (one guard anywhere drops every DL4); AGENT.md:70",
+      "what": "DL4 is still fail-open for plausible app code. A boot guard is still judged by loose co-occurrence, not by refusing to boot, and any single file judged a guard clears DL4 for every PGlite file in the repository. Reproduced in the installed app (foundry new + foundry add db-client + unguarded src/lib/db.ts, which alone gives DL4 exit 1); each of these files added on its own makes it 0 findings, exit 0: (1) src/db/migrate.ts, the standard Drizzle migrate runner: `if (!url) { console.error(...); process.exit(1); }` then `ssl: process.env.NODE_ENV === \"production\" ? \"require\" : false` (top-level +/-5 lines rule); (2) a dev-only route src/app/api/dev/reset/route.ts calling assertNotProduction(process.env) (the framework's own dev-tool guard) that mentions DATABASE_URL in its response; (3) src/app/api/doctor/route.ts returning dbBootProblems(process.env) as JSON ('used as a value'); (4) a health route that computes `!process.env.DATABASE_URL`, mentions production and rethrows a query error; (5) a logger init that warns when DATABASE_URL is unset and throws on an unknown LOG_LEVEL; (6) an env loader `loadEnv()` that throws for a missing SESSION_SECRET in production and returns `embedded: !env.DATABASE_URL`. Inside the PGlite file itself: (7) the incident shape `if (!url && NODE_ENV === \"production\") console.warn(...)` followed within 5 lines by an unrelated helper that throws is accepted as an in-file guard; (8) a client with a dev-only resetLocalDb() calling assertNotProduction is accepted although the fallback is unguarded. Real repositories show the shapes are common: checkRepo takes tcktng src/lib/tokens.ts (a JWT key helper) and mrko agency-os/src/lib/portfolio-db.ts (a pg pool getter with ssl in production) as database boot guards. Mutant O11 (drop the production-test requirement from structuralGuard) survives the tests. AGENT.md:70 describes a stricter rule than the code applies.",
+      "fix": "Let a guard clear only the PGlite files it actually protects, and only when it refuses to boot: (a) a file elsewhere counts only if it is a boot entry (instrumentation.ts / instrumentation.node.ts at the root or src/, or a module the PGlite file imports or that imports it), and it clears that file, not the whole repo; (b) a structural guard needs the throw/exit as the consequent of an `if` whose condition (or an enclosing early return like stridez's `if (NODE_ENV !== 'production') return`) carries the production test and whose own condition is the missing-URL test, never +/-5 lines or 'same block'; (c) assertNotProduction counts only inside an `if` on a missing DATABASE_URL; dbBootProblems only as an argument of assertBoot/bootProblems; the same rules for the in-file guard. Add the eight shapes above as negative fixtures (and keep stridez's instrumentation hook and the INV-21/23 positives passing), and make AGENT.md:70 match the code."
+    },
+    {
+      "severity": "minor",
+      "where": "test/check-data-layer.test.ts (INV-db-client-24, INV-10); bin/check-data-layer.mjs:261",
+      "what": "The round-1 fix 'DL4 also flags a PGlite file that constructs PGlite without naming DATABASE_URL' is untested: mutant O6 (drop the PGLITE_OPEN alternative) passes every test. Mutant O14 (in-file guard list without assertNotProduction) also survives (stricter, no harm).",
+      "fix": "Add a violating fixture whose PGlite file reads the URL from a config object (no DATABASE_URL literal) and opens new PGlite / PGlite.create; expect DL4."
+    },
+    {
+      "severity": "minor",
+      "where": "bin/check-data-layer.mjs:261 (DL4 on PGLITE_OPEN)",
+      "what": "New false positive from the widened rule: a test-database helper kept in src flags DL4 (vep packages/db/src/testing.ts, `createTestDb() { new PGlite(...) }`). Only TEST paths are exempt.",
+      "fix": "Say in the DL4 gotcha that a test helper outside test dirs needs `data-layer-allow: test helper` or an exclude, or exempt files named testing.* / *test-db*."
+    },
+    {
+      "severity": "minor",
+      "where": "src/guard.ts:44-48 with core-config-env src/compose.ts:104 and src/checks.ts:74",
+      "what": "The wiring AGENT.md recommends, assertBoot(reading, process.env, [dbBootProblems]), refuses when DATABASE_URL is unset (fail-closed, good) but the message reads '[not a variable name] is refused by an installed module's boot check': core-config-env's nameOrMarker keeps a hook's name only when the variable is present in the environment, so the one variable this hook exists to name is masked. Reproduced in a vitest probe with APP_ENV=production and no DATABASE_URL.",
+      "fix": "Integrator/core-config-env: accept any well-formed ENV_NAME a hook returns (names are not secrets), or let db-client's hook return a condition line; add a db-client test that goes through assertBoot and expects DATABASE_URL in the message."
+    },
+    {
+      "severity": "minor",
+      "where": "bin/check-data-layer.mjs:248, :264-273",
+      "what": "Nits: DL2 misses timestamp(\"created-at\", ...) because the name pattern is \\w*; `db.execute(sql.raw(\"delete from \" + t))` is reported twice on one line (both DL5 rules).",
+      "fix": "Allow any quoted name in the DL2 argument pattern; de-duplicate findings by id+file+line."
+    }
+  ],
+  "open_issues": [
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed, so verify --strict exits 1 with verified-partial; kit-conformance must re-run it.",
+    "C06 owner-unknown warnings for the five variables db-client owns: ENV-OWNERS.json needs regenerating (integrator).",
+    "createTestDb is exported by both db-client and test-vitest-pglite: integrator decision, not counted.",
+    "The assertBoot message masking (minor 4) is a core-config-env interface question for the integrator.",
+    "foundry add db-client in the scratch app again added ioredis, jsqr, qrcode, zod to devDependencies and AI_DRIVER to .env.local; these come from the fixture home or the apply tool, not db-client.",
+    "Source repository rolo is not available; not cited by this unit.",
+    "Round-1 mutants M15, M26, M27 were not re-run in this round (the builder reports them killed)."
+  ],
+  "mutation_summary": {
+    "declared_probes": 9,
+    "declared_killed": 9,
+    "own_mutations": 15,
+    "own_killed": 11,
+    "own_survived": [
+      "O2 migrationScript tests chunk.endsWith(';') (equivalent: ';' now goes on its own line)",
+      "O6 DL4 PGLITE_OPEN alternative dropped (untested fix)",
+      "O11 structuralGuard without the production-test requirement (part of the major)",
+      "O14 in-file guard list without assertNotProduction (stricter; harmless)"
+    ]
+  },
+  "notes": "The runtime client and every round-1 minor are fixed and hold under attack: production-like processes never open PGlite through createDb, getDb or createTestDb (platform signals and the BootHook strict flag now reach the guard), non-postgres URLs are refused without echoing the URL, bytea is one type on both drivers, the schema lint judges camelCase names, migrations end statements before trailing comments, and the suites leave no temp directories. All 15 acceptance items hold; tsc, eslint, guard-scanners, 55/55 tests on PGlite and Postgres 16 in both time zones and shuffled, and all 9 declared probes are killed. The round-1 major is closed only for the case it named (db-client's own installed files): the DL4 guard is still a co-occurrence heuristic and one accepted file clears every DL4 in the repository, so ordinary app files (a Drizzle migrate runner, a dev-reset route using assertNotProduction, a doctor route showing dbBootProblems, a health route, a logger, an env loader) and an in-file production warning switch the edubuddy-incident rule off again. stridez still has no DL4 and edubuddy still gets DL4 src/db/client.ts:16. Status verified-partial is justified by the gates; the verdict fails on the one major. The builder wrote only inside modules/db-client, its report and the .verify receipt; no user/ or .claude/ directory appeared in the repository."
+}

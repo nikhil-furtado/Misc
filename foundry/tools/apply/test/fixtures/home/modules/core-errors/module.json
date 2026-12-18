@@ -1,0 +1,43 @@
+{
+  "id": "core-errors",
+  "title": "Fixture core-errors",
+  "summary": "Fixture module core-errors for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "error.model"
+    ],
+    "keywords": [
+      "errors"
+    ],
+    "when_to_use": "Fixture.",
+    "not_for": [
+      "x"
+    ]
+  },
+  "provides": [
+    "error.model"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "$comment": "Type-checks this zero-dependency JavaScript tool with the root's strict options: tools/toolchain/run-heavy npx tsc -p tools/pg-sandbox",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"]
+  },
+  "include": ["*.mjs", "test/*.mjs"],
+  "exclude": ["node_modules", "test/fixtures"]
+}

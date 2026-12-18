@@ -1,0 +1,305 @@
+/*
+ * Token contract v1: the reference theme (foundry-plain) as CSS custom properties.
+ *
+ * Layers, top to bottom:
+ *   1. :root           mode-independent scales (space, type, radius, density, motion, z, glass). Never redeclared by a
+ *                      mode scope, so a mode island keeps the density of the region around it.
+ *   2. mode scopes     every colour role, light on `:root, .theme-light, [data-mode="light"]`, dark on
+ *                      `.dark, [data-mode="dark"]` (dark comes later and wins on <html class="dark">).
+ *   3. every scope     the library aliases and the elevation shadows. They hold var(), and a custom property is
+ *                      resolved where it is declared and inherited as a value, so they are declared on every element
+ *                      that switches mode; a .theme-light island inside .dark then resolves them to light.
+ *
+ * Dark is its own stepped palette, not an inversion. Values equal themes/foundry-plain.theme.json (tested).
+ * Tailwind v4 utilities come from tailwind-theme.css; plain CSS can use var(--role) directly.
+ */
+
+:root {
+  /* Space (fluid) */
+  --space-3xs: clamp(0.25rem, 0.23rem + 0.1vw, 0.31rem);
+  --space-2xs: clamp(0.5rem, 0.46rem + 0.21vw, 0.63rem);
+  --space-xs: clamp(0.75rem, 0.7rem + 0.26vw, 0.94rem);
+  --space-s: clamp(1rem, 0.93rem + 0.36vw, 1.25rem);
+  --space-m: clamp(1.5rem, 1.39rem + 0.52vw, 1.88rem);
+  --space-l: clamp(2rem, 1.86rem + 0.73vw, 2.5rem);
+  --space-xl: clamp(3rem, 2.79rem + 1.04vw, 3.75rem);
+  --space-2xl: clamp(4rem, 3.72rem + 1.46vw, 5rem);
+  --space-3xl: clamp(6rem, 5.58rem + 2.08vw, 7.5rem);
+
+  /* Type steps (fluid) and font roles */
+  --step--2: clamp(0.69rem, 0.68rem + 0.07vw, 0.72rem);
+  --step--1: clamp(0.83rem, 0.81rem + 0.12vw, 0.9rem);
+  --step-0: clamp(1rem, 0.96rem + 0.21vw, 1.13rem);
+  --step-1: clamp(1.2rem, 1.13rem + 0.33vw, 1.41rem);
+  --step-2: clamp(1.44rem, 1.33rem + 0.53vw, 1.76rem);
+  --step-3: clamp(1.73rem, 1.56rem + 0.81vw, 2.2rem);
+  --step-4: clamp(2.07rem, 1.84rem + 1.18vw, 2.75rem);
+  --step-5: clamp(2.49rem, 2.16rem + 1.67vw, 3.43rem);
+  --step-display-l: clamp(2.99rem, 2.53rem + 2.29vw, 4.29rem);
+  --step-display-xl: clamp(3.58rem, 2.96rem + 3.13vw, 5.36rem);
+  --font-ui: ui-sans-serif, system-ui, sans-serif;
+  --font-display: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+
+  /* Radius; control, card and overlay are what components use */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --radius-overlay: var(--radius-lg);
+  --radius: var(--radius-md);
+
+  /* In-flow content has no shadow (elevated shadows are declared on every mode scope below) */
+  --shadow-none: none;
+
+  /* Density: default; [data-density] on any element switches a region */
+  --row-h: 32px;
+  --ctl-h: 32px;
+  --cell-x: 12px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasis: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  /* Stacking */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* Glass */
+  --glass-opacity: 82%;
+  --glass-blur: 12px;
+}
+
+[data-density="compact"] {
+  --row-h: 28px;
+  --ctl-h: 28px;
+  --cell-x: 10px;
+}
+[data-density="default"] {
+  --row-h: 32px;
+  --ctl-h: 32px;
+  --cell-x: 12px;
+}
+[data-density="comfortable"] {
+  --row-h: 40px;
+  --ctl-h: 36px;
+  --cell-x: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+:root,
+.theme-light,
+[data-mode="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --canvas: #f7f7f6;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --surface-3: #e6e6e3;
+  --surface-sunken: #ececea;
+  --surface-inverse: #1b1b1a;
+  --on-inverse: #f7f7f6;
+  --scrim: #1b1b1a73;
+
+  /* Ink: ink-1 body (7:1), ink-2 and ink-3 text (4.5:1), ink-4 disabled or decorative only */
+  --ink-1: #141413;
+  --ink-2: #43433f;
+  --ink-3: #5a5a55;
+  --ink-4: #9b9b95;
+
+  /* Lines: line-3 is the control edge (3:1); ring is the focus ring (3:1) */
+  --line-1: #e2e2de;
+  --line-2: #cfcfca;
+  --line-3: #83837d;
+  --line-ink: #2c2c29;
+  --ring: #2b4bc9;
+
+  /* Signal: the one action colour */
+  --signal: #2f4fd1;
+  --signal-hover: #2843b5;
+  --signal-press: #213a9c;
+  --signal-edge: #2b4bc9;
+  --on-signal: #ffffff;
+  --signal-ink: #2945c0;
+  --signal-wash: #e9edfc;
+
+  /* States: text step, mark (3:1), wash, line; on-state labels a filled state */
+  --positive: #1d6b38;
+  --positive-mark: #23803f;
+  --positive-wash: #e5f2e8;
+  --positive-line: #9ccfad;
+  --caution: #7d5300;
+  --caution-mark: #966400;
+  --caution-wash: #faefd9;
+  --caution-line: #e2c27f;
+  --critical: #b0261e;
+  --critical-mark: #c4302a;
+  --critical-wash: #fbe9e7;
+  --critical-line: #eda7a1;
+  --info: #0b6573;
+  --info-mark: #0d7585;
+  --info-wash: #e2f1f3;
+  --info-line: #93cbd3;
+  --on-state: #ffffff;
+
+  /* Data viz: fixed slot order; sequential runs away from the surface in each mode */
+  --viz-1: #0e7c83;
+  --viz-2: #9c6c00;
+  --viz-3: #7b4fd0;
+  --viz-4: #687a00;
+  --viz-5: #c13c82;
+  --viz-6: #2a8540;
+  --viz-7: #8a3b97;
+  --viz-8: #a24e2c;
+  --viz-seq-1: #a9dcdf;
+  --viz-seq-2: #5fb3b8;
+  --viz-seq-3: #1d8a90;
+  --viz-seq-4: #0b5257;
+  --viz-div-neg: #b54a2b;
+  --viz-div-mid: #d9d9d5;
+  --viz-div-pos: #1d7a80;
+  --viz-grid: #e2e2de;
+  --viz-axis: #83837d;
+  --viz-context-1: #43433f;
+  --viz-context-2: #9b9b95;
+
+  /* Elevation tints and grain, per mode */
+  --shadow-ambient: color-mix(in srgb, var(--ink-1) 6%, transparent);
+  --shadow-key: color-mix(in srgb, var(--ink-1) 14%, transparent);
+  --grain-opacity: 0.035;
+}
+
+.dark,
+[data-mode="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --canvas: #121211;
+  --surface-1: #191918;
+  --surface-2: #20201e;
+  --surface-3: #2a2a27;
+  --surface-sunken: #0b0b0a;
+  --surface-inverse: #ececea;
+  --on-inverse: #141413;
+  --scrim: #000000a3;
+
+  /* Ink: ink-1 body (7:1), ink-2 and ink-3 text (4.5:1), ink-4 disabled or decorative only */
+  --ink-1: #ededea;
+  --ink-2: #bdbdb7;
+  --ink-3: #a1a19b;
+  --ink-4: #67675f;
+
+  /* Lines: line-3 is the control edge (3:1); ring is the focus ring (3:1) */
+  --line-1: #262624;
+  --line-2: #34342f;
+  --line-3: #76766f;
+  --line-ink: #d6d6d0;
+  --ring: #7f98ff;
+
+  /* Signal: the one action colour */
+  --signal: #7a93ff;
+  --signal-hover: #93a8ff;
+  --signal-press: #6680f2;
+  --signal-edge: #7a93ff;
+  --on-signal: #0d0d0c;
+  --signal-ink: #93a8ff;
+  --signal-wash: #1a2142;
+
+  /* States: text step, mark (3:1), wash, line; on-state labels a filled state */
+  --positive: #5cc985;
+  --positive-mark: #41ad69;
+  --positive-wash: #102619;
+  --positive-line: #2b5e3e;
+  --caution: #f0b549;
+  --caution-mark: #d99c22;
+  --caution-wash: #2b2110;
+  --caution-line: #6b5222;
+  --critical: #ff7a72;
+  --critical-mark: #f0574e;
+  --critical-wash: #2d1514;
+  --critical-line: #6e2f2b;
+  --info: #5fc6d4;
+  --info-mark: #36a9b9;
+  --info-wash: #0e2529;
+  --info-line: #235b63;
+  --on-state: #0d0d0c;
+
+  /* Data viz: fixed slot order; sequential runs away from the surface in each mode */
+  --viz-1: #2fa4ac;
+  --viz-2: #c18a14;
+  --viz-3: #9a7ae8;
+  --viz-4: #94a514;
+  --viz-5: #df63a2;
+  --viz-6: #47a75c;
+  --viz-7: #b76cc4;
+  --viz-8: #cf7650;
+  --viz-seq-1: #0e4a4f;
+  --viz-seq-2: #16747b;
+  --viz-seq-3: #3aa6ad;
+  --viz-seq-4: #93d7db;
+  --viz-div-neg: #d9795a;
+  --viz-div-mid: #3a3a36;
+  --viz-div-pos: #3fa8ae;
+  --viz-grid: #262624;
+  --viz-axis: #76766f;
+  --viz-context-1: #a1a19b;
+  --viz-context-2: #5c5c56;
+
+  /* Elevation tints and grain, per mode */
+  --shadow-ambient: color-mix(in srgb, var(--surface-sunken) 50%, transparent);
+  --shadow-key: color-mix(in srgb, var(--surface-sunken) 70%, transparent);
+  --grain-opacity: 0.05;
+}
+
+:root,
+.theme-light,
+[data-mode="light"],
+.dark,
+[data-mode="dark"] {
+  /* Library aliases (shadcn names) */
+  --background: var(--canvas);
+  --foreground: var(--ink-1);
+  --card: var(--surface-1);
+  --card-foreground: var(--ink-1);
+  --popover: var(--surface-1);
+  --popover-foreground: var(--ink-1);
+  --primary: var(--signal);
+  --primary-foreground: var(--on-signal);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink-1);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--ink-1);
+  --destructive: var(--critical);
+  --destructive-foreground: var(--on-state);
+  --border: var(--line-1);
+  --input: var(--line-3);
+  --chart-1: var(--viz-1);
+  --chart-2: var(--viz-2);
+  --chart-3: var(--viz-3);
+  --chart-4: var(--viz-4);
+  --chart-5: var(--viz-5);
+
+  /* Elevation: two layers, ambient plus key, in the mode's tint */
+  --shadow-1: 0 1px 2px -1px var(--shadow-ambient), 0 1px 3px 0 var(--shadow-key);
+  --shadow-2: 0 2px 4px -2px var(--shadow-ambient), 0 8px 20px -8px var(--shadow-key);
+  --shadow-3: 0 4px 8px -4px var(--shadow-ambient), 0 18px 40px -16px var(--shadow-key);
+  --shadow-overlay: 0 4px 12px -4px var(--shadow-ambient), 0 24px 56px -16px var(--shadow-key);
+}

@@ -1,0 +1,155 @@
+{
+  "unit": "core-errors",
+  "round": 3,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 11,
+  "acceptance_total": 11,
+  "acceptance_held": 11,
+  "acceptance": [
+    {
+      "item": "foundry verify core-errors --strict (Tier A bootstrap: strict tsc, tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "run-heavy node bin/foundry.mjs verify core-errors --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent), so it reports FAIL only on not-installed checks and writes receipt status verified-partial. Bootstrap gates green: tsc 0 core-errors diagnostics, vitest 148/148 under Asia/Kolkata (shuffle 5), UTC (19), America/Los_Angeles (777), eslint exit 0, guard.mjs --copy-set --layer foundation --kind lib 18 files 0 findings."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass (48 scanned); candidate verification items map to tests (unchanged from round 2, which confirmed them)."
+    },
+    {
+      "item": "tsc --noEmit",
+      "holds": true,
+      "evidence": "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit: no diagnostic in core-errors (the run exits non-zero only for modules/core-ids-utils, another unit)."
+    },
+    {
+      "item": "vitest: each code maps to its status; AppError.message never appears in a response body",
+      "holds": true,
+      "evidence": "Probes INV-1 and INV-2 killed; own mutations (details at 5xx, status override unchecked, report with a different reference) killed. Hostile throwables are a minor finding (they escape the handler rather than leak through the body)."
+    },
+    {
+      "item": "smoke: a route that throws returns a body with reference and the same reference appears",
+      "holds": true,
+      "evidence": "smoke.test.ts passes; real Express 5.3.0 (pins.json version, /tmp prefix): a plain thrown Error answered 500 JSON with the generic sentence, reference and requestId, no secret, in both development and production env."
+    },
+    {
+      "item": "tsc --noEmit strict",
+      "holds": true,
+      "evidence": "tsconfig.base strict settings; no core-errors diagnostics."
+    },
+    {
+      "item": "vitest: nested async fns and Promise.all branches see the same context",
+      "holds": true,
+      "evidence": "[INV-core-errors-8] passes (unchanged code)."
+    },
+    {
+      "item": "smoke: Express and Next route example echo x-request-id and a malformed inbound id is replaced",
+      "holds": true,
+      "evidence": "In-repo smoke passes; real Express 5.3.0 echoed good-id-12345 on every answer; an array-valued x-request-id is replaced by a UUID; 'next no header on response' mutation killed."
+    },
+    {
+      "item": "Vitest table tests for every classification; deterministic schedule with injected random; Retry-After parsing",
+      "holds": true,
+      "evidence": "classify.test.ts and retry.test.ts pass; unmatched->retryable, maxAttempts off-by-one, maxRetryAfter check removed and '>'->'>=' all killed."
+    },
+    {
+      "item": "Property test: delay is monotone non-decreasing until cap (no jitter)",
+      "holds": true,
+      "evidence": "Seeded property test passes (backoff code unchanged since round 2, where fast-check 4.11.0 confirmed it)."
+    },
+    {
+      "item": "src line count is within the size budget for effort S",
+      "holds": true,
+      "evidence": "wc -l src/*.ts = 599 of 600 (C19 pass)."
+    }
+  ],
+  "invariants_attacked": 13,
+  "invariants_survived_attack": 0,
+  "prior_findings": {
+    "round": 2,
+    "status": [
+      {
+        "finding": "major: adapters' client-IP plumbing unpinned (INV-4 fail-open default mutations survived)",
+        "fixed": true,
+        "evidence": "Probes INV-14 (src/next.ts ?? 0 -> ?? 1) and INV-15 (src/server.ts) re-applied: each fails the cited [INV-core-errors-4][14][15] test. Own mutations killed: remoteAddress dropped, configured hops ignored in either adapter, server default ?? 2, XFF read as remoteAddress, clientIp off by one, hops past the chain falling back to the left-most entry. One variant survives (src/next.ts default ?? 2), see minor finding 3; not vacuous."
+      },
+      {
+        "finding": "minor: INV-7 regex missed exotic forms and Node globals",
+        "fixed": true,
+        "evidence": "Specifiers come from ts.preProcessFile(text, true, true); import{randomUUID}from\"crypto\", import(`node:fs`), Buffer.from, process.getBuiltinModule, __dirname and import(\"node:\" + \"module\") injected into src are all killed. Only a deliberately obfuscated globalThis[\"process\"][\"getBuiltin\" + \"Module\"] survives (not a realistic regression; noted)."
+      },
+      {
+        "finding": "minor: a throwing classifier escaped withRetry/settleAttempt",
+        "fixed": true,
+        "evidence": "classifyOf wraps the call; removing the wrap, a retryable CLASSIFIER_FAILED, dropping the classifier_failed reason, rethrowing a new error and throwing a non-original error from withRetry are all killed. CLASSIFIER_FAILED kind 'human' survives but is an equivalent mutant (same observable result). Hostile errors (revoked proxy, getPrototypeOf trap, throwing status getter) settle dead classifier_failed and withRetry rethrows the original; errorSummary returns 'unreadable error' or the name, never throws (catch removed is killed)."
+      },
+      {
+        "finding": "minor: invalid UTF-8, 50-issue Zod cap and maxRetryAfterMs boundary unpinned",
+        "fixed": true,
+        "evidence": "Non-fatal TextDecoder, slice(0, 50) removed, slice(0, 51) and '>' -> '>=' each killed."
+      }
+    ]
+  },
+  "commands_run": [
+    "cat /tmp/fgen/ver-ce-3.txt; python3 tools/unit_brief.py core-errors --stdout; read docs/build/verdicts/core-errors.json (round 2) and module.json lessons",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain (gates-runtime absent)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-errors --strict",
+    "TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=5 / TZ=UTC 19 / TZ=America/Los_Angeles 777 run-heavy npx vitest run modules/core-errors",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (filtered for core-errors); run-heavy npx eslint modules/core-errors; node tools/scanners/guard.mjs modules/core-errors --copy-set --layer foundation --kind lib",
+    "/tmp/fv-core-errors-1 (module copy, root node_modules and tsconfig.base symlinked) with a python driver in /tmp/fv-core-errors-2: 11 declared probes (all killed) and 47 own mutations one at a time with restore (43 killed, 4 survived: 2 equivalent or unrealistic, 2 reported); copy diffed clean against the repo afterwards",
+    "/tmp/fv-core-errors-3: adversarial vitest file (hostile throwables through errorSummary, errorResponse, errorMiddleware, withRequestContext, settleAttempt, withRetry; custom classify returning undefined; throwing onRetry; slow handler with Retry-After; odd attemptsMade; Zod with huge paths; array x-request-id)",
+    "/tmp/fv-core-errors-4: npm install --save-exact express@5.3.0 (pins.json version); real Express app with requestContextMiddleware/errorMiddleware under env development and production",
+    "grep copy set for source repo names, /home/, console., TODO, e-mail shapes (none); git status --short; git show --stat e04b032 (fixer touched only modules/core-errors and its report)",
+    "rm -rf /tmp/fv-core-errors-1 /tmp/fv-core-errors-2 /tmp/fv-core-errors-3 /tmp/fv-core-errors-4"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/errors.ts:60 (toAppError), src/http.ts:157 (bodyError), src/http.ts:128 (errorResponse); reached from src/server.ts:130 and src/next.ts:165",
+      "what": "The last-line error handler is not total on hostile throwables, the same class round 2 fixed for errorSummary. toAppError's template `${err.name}: ${err.message}` throws for a Symbol name or a throwing message getter, instanceof throws for a revoked or trapping Proxy, and bodyError reads `status`/`type` getters unguarded. errorResponse then throws, errorMiddleware throws, and withRequestContext's promise rejects. Reproduced with real Express 5.3.0: in env 'development' (Express's default when NODE_ENV is unset) finalhandler answers an HTML stack trace with server file paths, and for a throwing message getter the getter's own error text; in env 'production' it answers a generic 'Internal Server Error' without reference. Next answers its own 500 without reference or x-request-id. Plain errors are unaffected. Graded minor: it takes a pathological thrown value and a non-production Express env to show anything.",
+      "fix": "Make errorResponse total: wrap toAppError and bodyError's property reads in try/catch and fall back to new AppError('internal', 'unreadable thrown value') (use String() rather than template interpolation for name); add rows for a Symbol name, a throwing message getter and a revoked Proxy through errorResponse, errorMiddleware and withRequestContext, each answering 500 JSON with a reference."
+    },
+    {
+      "severity": "minor",
+      "where": "src/retry.ts:119 (settleAttempt: `const now = (rt.now ?? Date.now)();` before the handler runs)",
+      "what": "retryAt is measured from the start of the attempt, not from the failure, so a slow handler shortens or cancels the wait. Reproduced: a handler that takes 60 s and fails with rate_limited retryAfterSeconds 30 settles retry with retryAt 30 s before the failure time (due at once), against INV-10's rule that a retry never waits less than Retry-After. withRetry reads now() after the failure and is correct.",
+      "fix": "Read now inside the catch (after the handler failed) and pass that to classifyOf and nextStep; add a row with an injected clock that advances during the handler."
+    },
+    {
+      "severity": "minor",
+      "where": "test/context.test.ts:66-67 ([INV-core-errors-4][14][15], Next rows)",
+      "what": "The no-option Next row sends a one-entry X-Forwarded-For, so changing src/next.ts's default to `opts.trustedProxyHops ?? 2` (or any value of 2 or more) survives all 148 tests, although with a client-sent entry plus one proxy entry it would pick the client-chosen left-most address. The declared probe (?? 1) and the realistic regressions are killed, so the test is not vacuous.",
+      "fix": "Add viaNext(undefined, '198.51.100.66, 203.0.113.7') -> null to the row (and the same two-entry header with no option for Express -> '10.0.0.1')."
+    },
+    {
+      "severity": "minor",
+      "where": "src/retry.ts:93-97 (withRetry) and :127-128 (settleAttempt)",
+      "what": "Two callback hazards remain. A throwing onRetry hook makes withRetry reject with the hook's error, losing the original failure (errorResponse guards its report sink, withRetry does not guard onRetry). A custom rt.classify that returns a non-object (a JS caller or an `as` cast) makes withRetry throw a TypeError and settleAttempt reject, leaving the row unsettled.",
+      "fix": "Guard onRetry like report (try/catch, ignore); in classifyOf treat a result without a known kind as CLASSIFIER_FAILED."
+    },
+    {
+      "severity": "minor",
+      "where": "src/errors.ts:95 (fromZodError path)",
+      "what": "Field paths are capped at 50 issues but not in length, and they are client-chosen keys echoed in the 4xx body. One huge key repeated across 50 issues (a record schema with many required fields) amplifies a request about 50 times in the response; with 50 x 100 KB paths the body was 5 MB.",
+      "fix": "Cap each path (for example 200 code points and 10 segments, cut by code points) and add a row."
+    }
+  ],
+  "open_issues": [
+    "Carried from round 2, not counted against this unit: the generated middleware chain has no handler contract in FRAMEWORK-SPEC; core-errors slot 10 returns request Headers, later slots will need a different shape. Record the chain contract before the template and sec-* units build on it.",
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 cannot run until module-verify-runtime exists; the unit stays verified-partial until kit-conformance re-runs verify --strict."
+  ],
+  "mutation_summary": {
+    "declared_probes": 11,
+    "declared_probes_killed": 11,
+    "own_mutations": 47,
+    "own_killed": 43,
+    "survivors": [
+      "src/next.ts trustedProxyHops default ?? 2 (finding 3)",
+      "obfuscated globalThis['process']['getBuiltin' + 'Module'] in src/context.ts (unrealistic; noted)",
+      "CLASSIFIER_FAILED kind 'human' (equivalent: same observable result)",
+      "bodyError accepting exposed 5xx parser errors (equivalent in practice: http-errors never sets expose on 5xx, and a 5xx body hides details)"
+    ]
+  },
+  "notes": "Verdict pass. The round-2 major is fixed at the root: both adapters' client-IP plumbing is pinned by the INV-4/14/15 test, both new probes and the remoteAddress/ignored-hops mutations are killed, and the defaults trust no forwarding header. All round-2 minors are fixed and pinned (TypeScript scanner plus Node-global check for INV-7, classifyOf with classifier_failed and the original error rethrown, totality of errorSummary, UTF-8, 50-issue and boundary rows). All 11 acceptance items hold; every gate that exists is green; status_confirmed verified-partial matches the claim (runtime checks not installed). Five minors remain, none a major by the final-round rule: the error handler is not total on pathological throwables (Express shows a stack only in a non-production env), settleAttempt measures retryAt from the attempt's start, the Next default row is one-entry, onRetry and malformed classifier results are unguarded, and Zod paths are uncapped in length. AGENT.md is 66 lines with the fixed headings and names every export. Hygiene clean; the fix round touched only modules/core-errors and its report. The only install was express 5.3.0 (pins.json) in a /tmp prefix, deleted afterwards. Memory: nothing new."
+}

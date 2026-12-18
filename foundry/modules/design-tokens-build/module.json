@@ -1,0 +1,298 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "design-tokens-build",
+  "title": "Token build and contrast gate",
+  "summary": "Builds a theme into CSS, Tailwind, shadcn, hex, DTCG and Dart outputs, and gates contrast over the final cascade incl. overrides.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "design-tokens-contract@1",
+    "design-color-science@1"
+  ],
+  "provides": [
+    "design.tokens-build"
+  ],
+  "npm_dev": {
+    "postcss": "pin",
+    "vitest": "pin",
+    "tailwindcss": "pin"
+  },
+  "exports": {
+    ".": "src/index.ts",
+    "./server": "src/server.ts"
+  },
+  "scripts": {
+    "tokens:build": "node bin/tokens.mjs build"
+  },
+  "size_budget": {
+    "src_lines": 2500
+  },
+  "lessons": [
+    {
+      "id": "INV-design-tokens-build-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The manifest is the source of the gate: a colour token declared in a scope that no pair names and no reasoned exemption explains fails the gate, so a new token cannot ship unmeasured; a colour the reader cannot measure (color-mix(), lab(), light-dark(), a named colour) is reported, never skipped (so is a value that reads a colour token through var(), such as Tailwind's --alpha(), a Tailwind --theme() or theme() colour read), and only Tailwind's own internal --tw-* colour variables are exempt by name. A token problem is reported once per declaration (file:line) with the states it appears in, and past 500 the rest are counted and condition variants are no longer measured (the gate has failed and says so), so the list and the work stay bounded.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-1] a colour token that no pair names fails the gate"
+    },
+    {
+      "id": "INV-design-tokens-build-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The gate catches the known regressions: muted text at 3.97:1 on white (fixed at #666a70), dark muted text near 4.18:1, a white label on a mid amber fill near 3.08:1, a warning badge just under 4:1, and an override that lowers contrast; ratios are floored, never rounded up into a pass.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-2] regressions the gate exists to catch"
+    },
+    {
+      "id": "INV-design-tokens-build-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Only an anchored colour literal (hex, rgb, hsl, oklch) that the colour reader can also read reaches an output, so no value can leave its CSS declaration or inject into Dart or TypeScript.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-3] only plain colour literals reach an output",
+      "probe": {
+        "file": "src/model.ts",
+        "find": "typeof value !== \"string\" || !COLOR_VALUE.test(value) || parseColor(value) === null",
+        "replace": "typeof value !== \"string\" || parseColor(value) === null"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-4",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A scope selector written into a stylesheet is a plain selector: braces, semicolons, comment markers and line breaks are refused, so a scope option cannot close the block.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-4] refuses a selector that could close the block or open a comment",
+      "probe": {
+        "file": "src/emit-css.ts",
+        "find": "if (!SAFE_SELECTOR.test(s) || /\\/\\*|\\*\\//.test(s))",
+        "replace": "if (/\\/\\*|\\*\\//.test(s))"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No extension takes a reserved name: the set is built from the contract's own data (every role, alias key, mode-scope variable and scale variable such as font-ui, radius-md, step-0, z-modal, row-h) plus the variables only its stylesheet declares, color-scheme and Tailwind's tw- prefix, and a test fails when the contract's tokens.css declares a variable that is not reserved; the palette solver's secondary and secondary-ink become spot and spot-ink at the boundary.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-5] an extension may not take a reserved name"
+    },
+    {
+      "id": "INV-design-tokens-build-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "DTCG aliases resolve per mode with typed errors: a cycle is alias-cycle, more than 8 hops alias-depth, a missing target alias-missing, a non-colour target bad-value.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-6] alias failures are typed errors, never a hang or a silent value"
+    },
+    {
+      "id": "INV-design-tokens-build-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "toDtcg then readDtcg returns the original theme: modes, every value as authored (oklch kept as oklch), extensions, pairs and fonts.",
+      "test": "test/dtcg.test.ts::[INV-design-tokens-build-7] round-trips the fixture theme: same modes, values as authored, extension and pairs"
+    },
+    {
+      "id": "INV-design-tokens-build-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The gate measures the final cascade across stylesheets (tokens.css, then overrides.css): important first, then cascade layers compared by their path in the layer tree (sublayers inside their parent, a parent's own styles after its sublayers, unlayered last; reversed for important), then specificity and order; var() chains with fallbacks and a depth guard (8 hops resolve, 9 do not); @property initial values fill a token no rule sets. Where the reader reads a stylesheet it agrees with CSS Syntax: ';' inside () or [] blocks (and inside a custom property's {} value) never ends a declaration, a {} value block opens only inside a declaration list, and only space, tab, newline, CR and form feed are whitespace; where postcss and CSS Syntax differ (blocks open at the end of input, an escape, CDO/CDC) the reader stops and the gate fails (INV-22).",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-8] the final cascade decides the value the gate measures"
+    },
+    {
+      "id": "INV-design-tokens-build-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "What cannot be measured fails closed: an unreadable or undeclared token, a bad minimum, a translucent background with no opaque canvas (ok is ratio >= min, so NaN fails), a manifest whose modes are empty or unknown, no scope, or no pair measured at all; a bare HSL triplet is a colour only for the manifest's hslAliases names when its aliasForm is hsl (where each must hold one) and is reported on any other token; every hslAliases name must be declared in each scope (in the hsl form shadcn reads it as hsl(var(--name)), in the color form as var(--name)), so gating tokens.css without shadcn-hsl.css or without its alias block fails; a number ending in '.' (rgb(161. 161 155)) makes a colour unreadable, as CSS reads it as a number and a '.'; a var() chain is cut at the depth limit without recursing past it, and a problem found with less than the full depth is not memoised. Round 9: var() is a reference only where 'var(' starts a function token (not after '#', '@', a name or number character, not inside a string); a substitution glued to a name, number, hash, '.' or '%' beside it is unresolved (a browser keeps the tokens apart); a value with a comma outside the CSS Color 4 legacy rgb()/hsl() grammar (rgb all numbers or all percentages, hsl a hue then percentages) is unreadable, and lightningcss parses every rgb()/hsl() spelling the reader reads (differential).",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-9] what cannot be measured fails closed",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "const ok = m.ratio >= p.min;",
+        "replace": "const ok = !(m.ratio < p.min);"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The Tailwind v4 bridge maps every role, alias and extension to its raw variable inside @theme inline reference, never to a value and never to itself.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-10] maps every role, alias and extension to its raw variable and never to a value or itself"
+    },
+    {
+      "id": "INV-design-tokens-build-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The hex module and tokens.json hold only opaque lower-case #rrggbb, translucent roles painted over the mode's canvas, so email, PDF and image code read the same tokens as the app.",
+      "test": "test/emit.test.ts::[INV-design-tokens-build-11] every value is opaque lower-case #rrggbb, translucent roles painted over the canvas"
+    },
+    {
+      "id": "INV-design-tokens-build-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The build gates its own output, and check mode reports every output that is missing or differs on disk, so a hand edit or a stale build fails CI.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-12] writes every file, then check mode reports a hand edit and a missing file as drift"
+    },
+    {
+      "id": "INV-design-tokens-build-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With focusRing on, the gate requires an unlayered, unconditional :focus-visible rule that sets the outline style to solid, which Tailwind v4 needs for outline-none plus a focus-visible outline.",
+      "test": "test/gate.test.ts::[INV-design-tokens-build-13] the focus ring rule must be unlayered and unconditional"
+    },
+    {
+      "id": "INV-design-tokens-build-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "colorReader adapts the colour-science reader (an object or null) to the contract's ColorReader tuple [r, g, b, a], so the contract's gate can read oklch, rgb and hsl themes.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-14] colorReader adapts design-color-science to the contract's tuple reader"
+    },
+    {
+      "id": "INV-design-tokens-build-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The gate fails closed on overrides it cannot place: a scope is a list of element states (light: html, html.theme-light, html[data-mode=light]; dark: html.dark, html[data-mode=dark]; plus the islands of each mode, .theme-light / [data-mode=light] and .dark / [data-mode=dark], each measured inside every root state of every scope and inheriting that html's computed values, var() resolved there), each measured on its own; a rule applies to a state when one of its selectors matches it (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules; @scope fails closed, INV-22), and coverage is kept per selector and, from round 10, per :is() / :where() argument and per member of a nested parent list (a rule is placed only when every alternative matches a state, in any order); a custom property that a colour reads through var() is a colour declaration; every combination of the conditions (@media, @supports) that set a colour is measured beside the base, past MAX_VARIANTS (32) the gate fails unless conditions are marked exclusive; every colour declaration whose selector no measured state took into account (body, *, a descendant, :hover, a pseudo-element, a component class, a condition left out), every @import, Tailwind @plugin and @config (code that can set any token) and every colour @property that does not inherit or whose syntax is not <color> or * is a problem naming file:line, unless an ignore entry with a reason names that selector, condition or '@import' / '@plugin' / '@config'; a colour custom property inside a skipped at-rule is a problem too (ignorable by '@<at-rule>'), and always when any skipped at-rule (@keyframes, @utility, @custom-variant ...) sets a gated token or a @theme name in any Tailwind colour namespace (--color-, --text-color-, --background-color-, --border-color-, --divide-color-, --ring-color-, --ring-offset-color-, --outline-color-, --accent-color-, --caret-color-, --placeholder-color-, --fill-, --stroke-, --text-decoration-color-, --box-shadow-color-, --drop-shadow-color-, --text-shadow-color- plus the token) shadows the bridge's mapping of a gated token with anything but var(--<token>). An island is measured inside islands of its own mode as well as the other's, and a shadcn hslAliases triplet passes only when opaque and within 1 per RGB channel of its role. '--x:hover { }' outside a rule is a rule, and a U+00A0, U+FEFF, U+2028 or U+3000 in a declaration name or selector keeps it apart from the token or state it resembles; whatever the reader cannot read with certainty fails the gate (INV-22). Round 9: a class, id or attribute name that no scope state names may be on the element, so a selector testing it is undecided (not placed, reported) rather than true under :not(); names a scope state names are partitioned by the states (:root:not(.dark):not([data-mode=dark]) still reads exactly).",
+      "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-19] every override a browser applies is measured or reported",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "for (const p of unplacedProblems(css, measured, colour, ignores, !withConditions)) problems.push(p);",
+        "replace": "void unplacedProblems;"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The CSS reader, the selector matcher and the var() resolver are bounded in input size: no per-character trim, nested selector lists become :is() instead of multiplying, nesting depth (64), selectors per rule (1,000), flattened selector characters per file (4 times its size), :is() nesting (16), value length, var() substitutions per value and characters expanded per cascade are capped and fail closed (RangeError or an unresolved value), var() results are memoised per cascade, with ascending-size performance tests (long parent selector times many nested children, var() fan-out times many tokens, many names each expanding to a large value). Round 9: condition sets are Sets, a gate run with more than MAX_CONDITIONS (1,000) distinct conditions measures no condition variant and fails saying so, and MAX_CSS_BYTES (4,000,000) bounds all stylesheets together; ascending-size guard up to 64,000 distinct conditions.",
+      "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-20] the reader and resolver are linear and bounded (performance guard)"
+    },
+    {
+      "id": "INV-design-tokens-build-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The theme id is a lower-case slug of at most 64 characters before any emitter writes it into a CSS, Dart or JavaScript comment or a [data-theme] scope; checkResolved, which every emitter calls, and themeScopes refuse anything else.",
+      "test": "test/design-tokens-build.test.ts::[INV-design-tokens-build-21] the theme id is a lower-case slug before it reaches a CSS, Dart or JS comment or a [data-theme] scope",
+      "probe": {
+        "file": "src/model.ts",
+        "find": "if (typeof t.id !== \"string\" || !THEME_ID.test(t.id)) throw",
+        "replace": "if (typeof t.id !== \"string\") throw"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-22",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The CSS reader reads only a plain, well-formed subset with certainty and the gate fails closed on the rest instead of measuring past it (one general rule: unrecognised or unbalanced structure is unreadable): a CSS escape or control character outside a string; an unclosed string, comment or block; a closer that matches no opener; a '{' inside ( ), [ ] or a custom property's { } value, or after other value text; url( (however it is spelt, escaped or after '#', '@', '-') holding a quote, '(', '/*' or inner whitespace; an HTML comment marker; a ';' or text outside a declaration list that is not an at-rule statement (the '};' typo, a stray declaration) and a stray '}'; an at-rule name not followed by CSS whitespace, '(', a quote or its end; an at-rule statement inside a style rule; a @layer block or statement whose names are not plain a / a.b identifiers; a selector list with an empty item or one selector outside the selector reader's subset (no escapes, a type or '*' only first, known pseudo-classes, only :is(), :where(), :not() functional, a known pseudo-element only at the very end); a nested selector other than '&' followed by '.', ':', '[', '#', whitespace or a combinator, or one starting with '.', '#', '[' or ':' (so '&k', '&-dark', '&*', a bare '&', an '&' not at the start, a top-level '&', 'div' or '> .x' nested), and a declaration after a nested rule or nested group rule in the same block (CSS Nesting moves it after that rule); every @scope; an at-rule statement other than @layer, @import, @plugin, @config and a first '@charset \"...\";' (@namespace, unknown statements); a @layer block or statement inside a conditional rule. Each stop is a problem with file:line, the reason and the text near it, and no ignore entry silences it. A differential test runs every hostile stylesheet of earlier rounds through the gate and through an independent parser (lightningcss, when resolvable) and requires the gate to fail wherever the gate and either the re-serialised or the lowered output (targets chrome 100, nesting flattened) disagree on the dark --ink-3 pairs. Round 9: inside :not() (and :is()/:where() under it) a combinator, an attribute selector on class or id and a type selector other than html are unreadable (Selectors 4: in HTML .x is [class~=x]; an island always has :root as an ancestor and its type is unknown); an @import with layer(), supports() or a media list, or after a rule, is unreadable whatever ignore says; @container and @starting-style (evaluated per element) are unreadable. The differential corpus carries the round-9 repros, an @import layer()/supports() pair checked against lightningcss bundleAsync output.",
+      "test": "test/gate-escapes.test.ts::[INV-design-tokens-build-22] the reader fails closed on any structure it does not model, so no later rule is hidden from the gate",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "const problems = css.unreadable.map((u) =>",
+        "replace": "const problems = ([] as typeof css.unreadable).map((u) =>"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-23",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A shadcn hslAliases name is held to its role in every alias form: the shortcut that passes an alias of a gated or exempt token with that token's value applies only to names without a manifest role, so '--primary-foreground: var(--ink-1)', '--destructive-foreground: var(--ink-1)', '--muted-foreground: var(--ink-4)' and '--primary-foreground: var(--signal)' are reported in light and dark, while an alias that still shows its role's colour (the dark '--muted-foreground: var(--ink-3)') passes.",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-23] a shadcn alias re-pointed through var() must still show its role",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "if (role === undefined && !trip && r.via",
+        "replace": "if (!trip && r.via"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-24",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every :is() / :where() argument outside :not() (and every member of a parent list a nested rule is flattened onto as :is()) is its own alternative for placement: a selector matches a state with its own specificity when one alternative matches it anchored, but its colour rule is placed only when each alternative matches some state, in any order; otherwise it is reported with file:line like an unmatched list item. So ':where(.dark, .dark *)', ':is(.dark, [data-mode=dark], .card)', ':is(:root.dark, :root.dark *)', ':is(.dark, *)', ':is(*, .dark)' and '.dark, .card { &:not(.theme-light) {...} }' are reported while ':is(.dark, [data-mode=dark])', ':where(:root.dark)' and nested state lists pass. A selector read as more than MAX_ALTERNATIVES (64) alternatives, or with more than 64 :is() distributed along one, matches nothing (reported).",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-24] every :is() / :where() argument of a colour rule must match a state, in any order",
+      "probe": {
+        "file": "src/coverage.ts",
+        "find": ".some((k) => !measured.get(rule)?.has(`${i}:${k}`))",
+        "replace": ".every((k) => !measured.get(rule)?.has(`${i}:${k}`))"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The default states do not assume the mode markers partition: html with both the class and the data-mode attribute of a mode (next-themes with attribute class and data-mode) is a state of its own (:root.dark[data-mode=\"dark\"], :root.theme-light[data-mode=\"light\"]), so a :not() over the other marker cannot hide a value there; islands are assumed to carry one marker (AGENT.md).",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-25] html may carry both mode markers at once (class and data-mode)"
+    },
+    {
+      "id": "INV-design-tokens-build-26",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "var() substitutes tokens: a substituted value ending in a name or number followed by '(' (an ident before a block is not a function) and a substituted '+' before a number (a delim, not a sign) are glued and unresolved, like a number glued to a number.",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-26] a substituted name before ( or a lone + before a number is glued, as a browser keeps it apart"
+    },
+    {
+      "id": "INV-design-tokens-build-15",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Every colour reaches every layer through the build: components, email, embed scripts and the web manifest read the generated tokens (tokens.css, tokens.hex.ts, emitThemeColors), never a literal brand hex.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-16",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Print, email, PDF and OG layers import the generated hex module, so they cannot drift into another palette or typeface.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-17",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "A PDF target needs embedded font files for the scripts it prints (the rupee sign, Devanagari): the hex module names the families but ships no font files.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-build-18",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The token gate proves pairs, not pages: run axe on rendered pages in both themes (the kitchen-sink app) as well, because a component can still put a token on the wrong surface.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "PINS-REQUEST.json"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "design.tokens-build"
+    ],
+    "keywords": [
+      "design tokens",
+      "dtcg",
+      "css variables",
+      "tailwind v4",
+      "shadcn",
+      "contrast gate",
+      "wcag",
+      "dark mode",
+      "flutter",
+      "email colours"
+    ],
+    "when_to_use": "An app that themes through the token contract and needs the theme built into CSS, Tailwind, hex for email and PDF, DTCG or Dart, with a CI gate that measures every colour pair over the final cascade including its overrides.",
+    "not_for": [
+      "defining roles, scales or the pairs table (design-tokens-contract)",
+      "deriving a new palette from a brand colour (design-color-science)",
+      "checking rendered pages in a browser (axe in the kitchen-sink app)"
+    ],
+    "suggests": [
+      "design-color-science"
+    ]
+  }
+}

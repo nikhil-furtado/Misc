@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git diff)",
+      "Bash(git diff --stat)",
+      "Bash(git diff --cached)",
+      "Bash(git log --oneline)",
+      "Bash(ls:*)",
+      "Bash(node tools/agent-docs/check-rules-file.mjs)",
+      "Bash(node tools/agent-docs/protocol-lint.mjs:*)",
+      "Bash(node tools/agent-docs/check-architecture-doc.mjs)",
+      "Bash(node tools/agent-docs/skills-verify-lock.mjs)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(npm install:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git diff --no-index:*)",
+      "Bash(git diff --output:*)",
+      "Bash(git log --output:*)",
+      "Bash(git show --output:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(rm -Rf:*)",
+      "Bash(rm -r -f:*)",
+      "Bash(rm -f -r:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-docs/stop-hook.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

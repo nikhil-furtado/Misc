@@ -1,0 +1,174 @@
+{
+ "unit": "design-base-css",
+ "round": 1,
+ "verdict": "fail",
+ "status_confirmed": "verified-partial",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 11,
+ "acceptance_total": 11,
+ "acceptance_held": 10,
+ "acceptance": [
+  {
+   "item": "foundry verify design-base-css --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+   "holds": true,
+   "evidence": "Rerun through run-heavy with HOME in a temp dir: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed, so exit 1 for reasons outside the unit. Strict tsc --checkJs over js/*.js: exit 0. node --test with cwd and HOME in a temp dir, files shuffled: 27/27 under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw (tailwindcss 4.3.5) and FOUNDRY_JSDOM_DIR=/tmp/fdbc-jsdom (jsdom 31.3.0); without them 23 pass, 4 skip with reasons. guard --copy-set --layer design --kind static: 29 files, 0 findings. No stray user/ or .claude/ afterwards."
+  },
+  {
+   "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
+   "holds": true,
+   "evidence": "C24 passes; every candidate verification item maps to a test (INV-6, 8, 16, 24-26), the stylelint stand-in INV-23 or a recorded browser-leg deviation. Minor inaccuracy: PROVENANCE says no source ships a test for these seams, but evntx apps/web/test/tokens.test.ts has a focus-ring test for the same rule (see findings)."
+  },
+  {
+   "item": "Playwright reducedMotion 'reduce': getAnimations() has no running infinite animation on a fixture using every motion utility [browser leg, verified-partial]",
+   "holds": true,
+   "evidence": "Logic only (no Chrome): every fd- infinite utility is 'animation: none' by name under the OS setting, data-motion=reduced and static (INV-6, mutations killed); third-party and Tailwind animate-* are cut to 0.01ms x1 (INV-10, INV-26, independently compiled with Tailwind 4.3.5). The OS-setting path this item names reaches <html> too; the stored-preference path does not (major finding 2)."
+  },
+  {
+   "item": "Tailwind v4 fixture with outline-none still shows a solid focus ring on :focus-visible",
+   "holds": true,
+   "evidence": "Own Tailwind 4.3.5 compile of the AGENT.md wire (tokens, tailwindcss, index.css, tailwind.css): outline-none / outline-hidden / focus-visible:outline-0 / outline-transparent are normal declarations in @layer utilities; base.css's !important outline longhands in @layer base beat them (an earlier layer's !important wins), and the repair ':focus-visible{--tw-outline-style:solid}' is emitted unlayered. lightningcss 1.33 bundle+minify keeps the longhands separate (no var()-poisoned shorthand). INV-1/2/24 mutations killed."
+  },
+  {
+   "item": "Coarse-pointer emulation: buttons and inputs measure at least 44px and inputs compute 16px font",
+   "holds": true,
+   "evidence": "min-height/min-width max(44px, --fd-target-min) !important and font-size max(16px, 1em) !important under (pointer: coarse); mutations (not important, 15px, select dropped, min-width dropped) killed. Over-applies to ARIA checkbox/radio/switch buttons (major finding 3)."
+  },
+  {
+   "item": "Playwright reducedMotion 'reduce' on every utility: no running infinite animation, no transform change on reveal [browser leg, verified-partial]",
+   "holds": true,
+   "evidence": "Pending reveal has transform none and an opacity-only 150ms transition under the OS setting and data-motion=reduced; static shows reveals at once; fd-fade-up becomes fd-fade-in. INV-9 mutations killed."
+  },
+  {
+   "item": "Unit: every @keyframes name has a reduced override (parse CSS); TS constants equal parsed CSS values",
+   "holds": true,
+   "evidence": "INV-6 kills a removed reduced/static override, a shortened infinite animation and an added @keyframes without overrides; INV-8 kills DURATION and EASE drift."
+  },
+  {
+   "item": "Screenshots at 320x568, 390x844 and 844x390 with simulated safe-area insets show no clipped controls [browser leg]",
+   "holds": false,
+   "evidence": "Not provable here (no Chrome), and the module's own example fails it by construction: in specimens.html the unlayered '.specimen-grid { padding: 1rem }' beats the layered '.fd-px-safe' on <main>, so at 844x390 with a 47px left inset the form controls start 16px from the edge, under the notch; and '.specimen-bar { position: sticky }' beats '.fd-short-static' (the builder's own cascade model computes 'sticky' at 844x390). The model's proof missed the first because it does not expand the padding shorthand (major finding 1, minor finding on the model)."
+  },
+  {
+   "item": "Lint with stylelint; unit test that the Tailwind plugin emits the variants",
+   "holds": true,
+   "evidence": "Variants: own compile emits short: as @media (max-height: 480px) and (orientation: landscape), reduced: as the media query plus :where([data-motion=reduced] *, [data-motion=static] *), motion-static: as :where([data-motion=static] *). stylelint not run: it is not in pins.json (the builder filed a request; INV-23 is the stand-in and kills hex, unprefixed-class mutations)."
+  },
+  {
+   "item": "Assert the viewport meta includes viewport-fit=cover in the example app",
+   "holds": true,
+   "evidence": "specimens.html has exactly one viewport meta with viewport-fit=cover; INV-16 kills its removal and a maximum-scale in VIEWPORT_CONTENT; ensureViewportFit in jsdom creates/fixes exactly one meta."
+  },
+  {
+   "item": "src line count within the size budget for effort M",
+   "holds": true,
+   "evidence": "css/*.css + js/*.js = 1139 lines of 1500; C19 pass."
+  }
+ ],
+ "invariants_attacked": [
+  "INV-design-base-css-1",
+  "INV-design-base-css-2",
+  "INV-design-base-css-3",
+  "INV-design-base-css-4",
+  "INV-design-base-css-5",
+  "INV-design-base-css-6",
+  "INV-design-base-css-7",
+  "INV-design-base-css-8",
+  "INV-design-base-css-9",
+  "INV-design-base-css-10",
+  "INV-design-base-css-11",
+  "INV-design-base-css-12",
+  "INV-design-base-css-13",
+  "INV-design-base-css-14",
+  "INV-design-base-css-15",
+  "INV-design-base-css-16",
+  "INV-design-base-css-17",
+  "INV-design-base-css-18",
+  "INV-design-base-css-19",
+  "INV-design-base-css-20",
+  "INV-design-base-css-21",
+  "INV-design-base-css-22",
+  "INV-design-base-css-23",
+  "INV-design-base-css-24",
+  "INV-design-base-css-25",
+  "INV-design-base-css-26"
+ ],
+ "invariants_survived_attack": [
+  "INV-design-base-css-11",
+  "INV-design-base-css-15",
+  "INV-design-base-css-19",
+  "INV-design-base-css-25"
+ ],
+ "mutations": [
+  "Harness check: a no-op edit in a /tmp copy passes all 27 tests, so a killed mutant is the guard.",
+  "Killed 56 of 61 non-equivalent mutants (62 run against the cited test files, plus the no-op): INV-1 ring not !important / offset 0 / no 2px floor / forced Highlight not important / ring colour --line-1 / currentColor; INV-2 repair layered / inside @media; INV-24 repair made a no-op; INV-3 min-height not important / min-width dropped / 15px fields / select dropped; INV-4 marquee :hover unguarded; INV-5 [hidden] hides until-found / body colour role changed; INV-6 pulse missing from data-motion=reduced / shimmer shortened under the OS / new infinite @keyframes without overrides / marquee missing from static; INV-7 no OS cap / static loosened; INV-8 DURATION.reveal and EASE.outExpo drift; INV-9 reduced pending keeps transform / duration zeroing layered / print pending at 0.99; INV-10 blanket iteration count dropped / data-motion-keep ignored / 0s durations; INV-11 left inset hard-coded 0; INV-12 dvh dropped / dvh before vh; INV-13 html and pane scroll padding without the inset; INV-14 ring room without the offset; INV-16 viewport-fit not forced / maximum-scale added / specimen without cover; INV-17 no OS change listener / storage exception uncaught; INV-18 cancel without final value / rAF unbound / animates under reduced; INV-19 static marks pending / dispose leaves pending; INV-20 tabindex kept / dark not restored / stagger off by one; INV-21 tabindex always added; INV-23 hex colour / unprefixed class; INV-25 reduced: without the data-motion branch; INV-26 OS blanket removed / iteration count dropped.",
+  "SURVIVED: INV-19 observeReveal marks an element pending but never calls io.observe (it would stay hidden for ever); INV-11 .fd-pr-safe without max(--fd-pad, inset), and the skip link's top without the safe-area inset (the fixture's top inset is 0); INV-25 short: variant without (orientation: landscape); INV-15 .fd-short-* query without the orientation test (equivalent for real portrait phones, only a portrait window at most 480px tall differs).",
+  "Equivalent, not counted: INV-22 '--fd-glow: var(--brand-1)' (an undefined name, not a colour token). Direct gate probes: a var(--ink-2) alias and an oklch literal both fail the gate as INV-22 claims."
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "css/safe-area.css:20-83 (every helper in @layer components, normal declarations); specimens.html:11-15 with :56 (.specimen-grid padding vs fd-px-safe) and :22-26 with :93 (.specimen-bar sticky vs fd-short-static); css/tailwind.css (variants only, no utilities); AGENT.md:33-34, 48-49",
+   "what": "The safe-area and short-landscape helpers lose to any declaration of the same property that an app puts on the same element: any unlayered app rule (every plain-CSS / static-track stylesheet) and any Tailwind utility (later layer). A bottom bar written the ordinary way loses its safe-area padding and the short-landscape rules do nothing. Repros on the builder's own cascade model (test/helpers/cascade.mjs, 844x390 coarse): '.tabbar { position: fixed; display: flex; padding-bottom: 8px }' with fd-short-hide / fd-short-static / fd-pb-safe computes display flex, position fixed, padding-bottom 8px; '@layer utilities { .sticky, .flex, .pb-2 }' with the same helpers computes sticky, flex, 0.5rem ('fixed bottom-0 flex py-2 fd-pb-safe' is how a Tailwind tab bar is written). The shipped example reaches it twice: <main class=\"specimen-grid fd-px-safe\"> gets padding-left 16px from the unlayered '.specimen-grid { padding: 1rem }' instead of the 47px landscape inset (controls under the notch, the 844x390 acceptance leg), and <footer class=\"specimen-bar ... fd-short-static\"> stays sticky (model: 'sticky'). AGENT.md never says that a padding/position/display on the same element overrides the helper; the coarse-pointer floors are !important for exactly this reason, these are not.",
+   "fix": "Make the floors win: declare .fd-p*-safe, .fd-short-hide and .fd-short-static !important (or unlayered), and ship Tailwind utilities (@utility pb-safe / px-safe / pt-safe ...) in tailwind.css; in AGENT.md say that a same-side padding must go through --fd-pad. Fix specimens.html (main's side padding through --fd-pad, no sticky/fd-short-static conflict). Add tests with an unlayered app rule and a Tailwind py-2 / sticky / flex utility on the same element, read through padding/padding-block shorthands (see the model finding)."
+  },
+  {
+   "severity": "major",
+   "where": "css/motion.css:100-112 (':root[data-motion=\"reduced\"] :where(:not([data-motion-keep]))' is a descendant selector); css/tailwind.css:99 ('[data-motion=\"reduced\"] *'); test/motion.test.mjs:151 (asserts scroll-behavior on <body>)",
+   "what": "The stored preference (data-motion=reduced|static) never reaches <html> itself, and <html> is the element whose scroll-behavior drives page scrolling. 'html { scroll-behavior: smooth }' or Tailwind's scroll-smooth on <html> (Tailwind's documented placement) keeps smooth-scrolling every anchor and skip-link jump for a person who chose 'reduced' or 'static' in the app, contradicting 'static: nothing moves'; the reduced: variant cannot fix it either ('reduced:scroll-auto' on <html> never matches under data-motion). The OS setting path is fine (its blanket has no ancestor). Repro: builder's model with app 'html { scroll-behavior: smooth }': html computes 'smooth' under data-motion=reduced and static, 'auto' only under the OS setting; jsdom 31.3.0: <html data-motion=\"static\">.matches(':root[data-motion=\"static\"] :where(:not([data-motion-keep]))') is false, and .matches(':where([data-motion=\"static\"] *)') is false. The test checks <body>, whose scroll-behavior does not propagate to the viewport, so it passes. The same gap leaves any animation or transition on <html> itself running.",
+   "fix": "Add the root to the blanket: ':root[data-motion=\"reduced\"]:not([data-motion-keep]), :root[data-motion=\"static\"]:not([data-motion-keep])' beside the descendant selectors (with ::before/::after). In tailwind.css use '&:where([data-motion=\"reduced\"], [data-motion=\"reduced\"] *, [data-motion=\"static\"], [data-motion=\"static\"] *)' (and the same for motion-static:). Test scroll-behavior on <html> in all three contexts and reduced:scroll-auto on <html>."
+  },
+  {
+   "severity": "major",
+   "where": "css/base.css:151-167 (coarse-pointer floors on 'button' and '[role=\"button\"]')",
+   "what": "The 44px min-height and min-width are forced with !important on every <button>, including the ARIA checkboxes, radios and switches of the Radix/shadcn kit this framework builds on (ui-scaffold uses cva and @radix-ui/react-slot): <button role=\"checkbox\" class=\"size-4\">, <button role=\"radio\" class=\"size-4\"> and <button role=\"switch\" class=\"h-5 w-9\"> all compute min-height and min-width 44px on a phone (builder's model, PHONE env), so a 16px check box becomes a 44px bordered square, a radio a 44px circle and a switch track a 44x44 box with its thumb translated off it. The rule exempts native checkboxes and radios ('sized by their label') but not their ARIA equivalents, and no app class can undo it.",
+   "fix": "Exclude button[role=\"checkbox\"], [role=\"radio\"], [role=\"switch\"] (and role=slider/menuitemcheckbox/menuitemradio) from the min-height/min-width floor, mirroring the native exemption, or give those a 44px hit area without changing the box (a centred ::after or padding with background-clip). Add the three shadcn shapes to the INV-3 test."
+  },
+  {
+   "severity": "minor",
+   "where": "css/forced-colors.css:13-26",
+   "what": "The forced-colours edges for buttons and selected/pressed states are normal declarations in @layer base, so Tailwind's outline-none (part of shadcn's Button and Toggle base classes) in @layer utilities removes them: with forced-colors active, button.outline-none computes outline-style none (builder's model), so a filled button or a pressed toggle has no edge in Windows High Contrast, which is what the file exists to prevent.",
+   "fix": "Write the outline longhands !important inside :where(button, [role=button]) / :where([aria-pressed=true] ...) so the focus ring (0,1,0) still wins by specificity; add a forced-colours test with outline-none."
+  },
+  {
+   "severity": "minor",
+   "where": "test/js.test.mjs:129-143 (INV-19); test/safe-area.test.mjs:16-34 (INV-11), :70-81 (INV-15); test/tailwind.test.mjs:36-48 (INV-25)",
+   "what": "Clause-level survivors (the shipped code is correct; the tests cannot see a regression): INV-19 passes when observeReveal marks elements pending but never observes them (content hidden for ever); INV-11 passes when .fd-pr-safe/.fd-pt-safe/.fd-pl-safe drop the max with --fd-pad (only fd-px-safe and fd-pb-safe are checked) and when the skip link's top ignores the inset (the fixture's top inset is 0); INV-25 passes when short: loses (orientation: landscape); INV-15 cannot tell the query without its orientation test.",
+   "fix": "Assert io.watched has every pending element after observeReveal; check --fd-pad on all four fd-p*-safe classes and use a non-zero top inset for the skip link; compare the short: media text with safe-area.css's query and add a portrait 400x450 window."
+  },
+  {
+   "severity": "minor",
+   "where": "test/helpers/cascade.mjs:112-158, 238-251",
+   "what": "The cascade model guesses instead of throwing on what it does not model: computed(path, 'padding-left') ignores a winning 'padding' shorthand or 'padding-inline' (and likewise margin, inset, border, background, gap ...); repro: unlayered '.x { padding: 1rem }' plus '@layer components { .y { padding-left: 50px } }' computes 50px (a browser gives 16px), the same for '.z { padding-inline: 1rem }'. CSS-wide keywords on longhands are returned as text or dropped ('outline: revert-layer' gives outline-style null, not the earlier layer's value), and a pseudo-element inherits from its originating element's parent. This is why the INV-11 and safe-area acceptance proofs missed the specimen's padding conflict. Otherwise it throws on unmodelled selectors, combinators, media features and @scope/@container/@starting-style, and handles layers both ways, !important, specificity, var() and @property correctly in everything I probed.",
+   "fix": "In computed(), throw when a matching declaration is a shorthand or logical property of the asked longhand that SHORTHANDS does not expand (padding, margin, inset, padding-inline/block, ...); resolve or throw on revert/revert-layer/unset/initial; inherit ::before/::after from the originating element."
+  },
+  {
+   "severity": "minor",
+   "where": "PROVENANCE.md:23-26",
+   "what": "'None of the sources ships a test for these files' is not true: evntx apps/web/test/tokens.test.ts 'focus ring' asserts the same unlayered :focus-visible repair after the last @layer (effectively ported as INV-2/INV-24); getfit e2e/design-system.spec.ts ('on a touch screen', 44px controls) and nitksaa tests/e2e/public/accessibility.spec.ts (44px targets, focus outline style/width) are browser tests of the same seams.",
+   "fix": "List the evntx test as ported (INV-2, INV-24) and the two e2e specs as not portable here (browser; catalog-site tour)."
+  },
+  {
+   "severity": "minor",
+   "where": "AGENT.md:28-29, 43; js/viewport.js:125-137; js/motion.js:209-221",
+   "what": "(1) AGENT.md says Tailwind v4's hover: already sits inside (hover: hover) and (pointer: fine); 4.3.5 compiles it to @media (hover: hover) only. (2) The Wire uses a deferred module script, so a stored reduced/static preference is applied after first paint: fd-fade-up, fd-marquee and the shimmer start at full motion for a person who chose static, until the script runs; say that a pre-paint inline boot (design-theme-runtime) must set data-motion. (3) withViewportFit keeps an existing maximum-scale=1 / user-scalable=no (ensureViewportFit fixes the fit but leaves the zoom lock, WCAG 1.4.4) and does not split ';' separators. (4) countUp with duration Infinity never finishes (t stays 0; a requestAnimationFrame every frame until cancelled).",
+   "fix": "Correct the hover sentence; document the pre-paint requirement or export a tiny inline snippet; drop maximum-scale and user-scalable=no in withViewportFit; reject a non-finite duration (or treat it as 0)."
+  }
+ ],
+ "commands_run": [
+  "python3 tools/unit_brief.py design-base-css --stdout",
+  "HOME=<tmp> FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw FOUNDRY_JSDOM_DIR=/tmp/fdbc-jsdom tools/toolchain/run-heavy node bin/foundry.mjs verify design-base-css --strict (static checks pass; C14 skipped; runtime checks not-installed; exit 1 for that reason)",
+  "tools/toolchain/run-heavy node_modules/.bin/tsc --allowJs --checkJs --noEmit --strict --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noImplicitReturns --target es2022 --module esnext --moduleResolution bundler --lib es2023,dom,dom.iterable --skipLibCheck modules/design-base-css/js/*.js (exit 0)",
+  "tools/toolchain/run-heavy node tools/scanners/guard.mjs modules/design-base-css --copy-set --layer design --kind static (29 files, 0 findings)",
+  "cd <tmp cwd>; for TZ in Asia/Kolkata UTC: HOME=<tmp> FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw FOUNDRY_JSDOM_DIR=/tmp/fdbc-jsdom run-heavy node --test --test-concurrency=1 <shuffled test/*.test.mjs> (27/27 each); again without the env dirs (23 pass, 4 skip)",
+  "python3 mutation runner over a /tmp copy of modules/{design-base-css,design-tokens-contract,design-tokens-build,design-color-science}: 62 mutants plus a no-op harness check, each through run-heavy with timeout 240 on the cited test files",
+  "node tw.mjs: Tailwind 4.3.5 compile (/tmp/fdtb-tw) of tokens.css + tailwindcss + index.css + tailwind.css with outline-none, outline-hidden, focus-visible:outline-0/2, outline-transparent, scroll-smooth, reduced:scroll-auto, short:hidden, motion-static:hidden, animate-spin, hover:underline",
+  "lightningcss 1.33 (root node_modules, read-only) bundle+minify of css/index.css: longhands kept, repair unlayered and last",
+  "probes on the builder's cascade model: html scroll-behavior under OS/reduced/static; app and Tailwind rules against fd-short-hide/fd-short-static/fd-pb-safe; specimens.html inline style against main/footer; ARIA checkbox/radio/switch on PHONE; forced colours with outline-none; padding/padding-inline/revert-layer model gaps",
+  "jsdom 31.3.0: selector matching of the blanket and reduced: on <html>; specimens.html driven through initMotion, staggerIndex, observeReveal, ensureViewportFit, initSkipLinks (real click events, malformed and encoded fragments), printInLight, countUp with real rAF, matchMedia stub",
+  "design-tokens-build gateCss over the built plain theme + bundle (focusRing on): ok, 174 pairs; with a var(--ink-2) alias token and an oklch token: fails as INV-22 claims",
+  "grep of source repos for tests on these seams (evntx, nitksaa, getfit, isw, stridez); grep of the copy set for console.log, TODO, URLs, repo names (none)",
+  "foundry add design-base-css --no-register in a scratch dir -> FND-E020 (no foundry.lock.json / template yet); the Wire lines were exercised through the Tailwind compile and jsdom instead",
+  "git status --short / git diff --stat (read-only): nothing under modules/design-base-css changed; other paths belong to concurrent agents"
+ ],
+ "notes": "Round 1. The gates are green as far as they exist (static checks, strict tsc, 27/27 tests in both time zones in shuffled order, guard clean) and 56 of 61 non-equivalent mutants are killed, so status verified-partial is right for what is tested, but the unit fails on three majors reachable by ordinary app use: (1) the safe-area and short-landscape helpers sit in @layer components as normal declarations, so any unlayered app rule or Tailwind utility on the same element (py-2, sticky, flex) silently overrides them, and the module's own specimens.html does exactly that (main loses its landscape inset, the footer stays sticky), which breaks the 844x390 safe-area acceptance leg; (2) data-motion=reduced|static never reaches <html>, so page smooth scrolling (html scroll-smooth) and anything animated on <html> keep moving for a person who chose reduced or static, and the test checks <body>, which does not drive page scrolling; (3) the !important 44px floors stretch Radix/shadcn ARIA checkboxes, radios and switches (all <button>) into 44px boxes on phones. The focus ring itself is robust: no utility, unlayered !important or forced-colours path removes it (only an element-attached !important style or an app layer declared before base could), the Tailwind repair is unlayered in the compiled output, lightningcss keeps the longhands, the contrast gate passes over the shipped CSS (174 pairs) and fails on added colour tokens, infinite fd- utilities are stopped by name in all three contexts and third-party/animate-* are cut to 0.01ms x1, JS hides nothing without script and works in a real DOM. The cascade model is mostly fail-closed (throws on unmodelled selectors, combinators, media features and at-rules) but silently ignores shorthands and logical properties it does not expand, which is how finding 1 stayed invisible. stylelint was not run (not pinned; INV-23 is the stand-in). foundry add could not be exercised (no foundry.lock.json/template yet). Experiments were in /tmp/fv-design-base-css-1, deleted afterwards; working-tree changes under modules/agent-docs-kit, modules/db-client and tools/gates-runtime belong to concurrent agents and were not touched."
+}

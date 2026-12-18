@@ -1,0 +1,42 @@
+{
+  "id": "ui-cards",
+  "title": "Fixture ui-cards",
+  "summary": "Fixture module ui-cards for the lifecycle tests.",
+  "version": "1.0.0",
+  "api": 1,
+  "layer": "ui",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "owned",
+  "status": "draft",
+  "requires": [
+    "core-guard@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": [
+      "scaffold/src/app/cards/page.tsx"
+    ]
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "ui-cards"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  }
+}

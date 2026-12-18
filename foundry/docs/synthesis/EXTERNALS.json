@@ -1,0 +1,1233 @@
+{
+ "@anthropic-ai/sdk (optional)": [
+  "llm-drivers"
+ ],
+ "@anthropic-ai/sdk (optional, lazy import in llm-drivers)": [
+  "llm-gateway"
+ ],
+ "@aws-sdk/client-bedrock-runtime (optional)": [
+  "llm-drivers"
+ ],
+ "@aws-sdk/client-s3": [
+  "backup-postgres-node"
+ ],
+ "@aws-sdk/client-sesv2": [
+  "email-sender"
+ ],
+ "@axe-core/playwright": [
+  "shell-conformance-tests",
+  "a11y-gate"
+ ],
+ "@axe-core/playwright (dev, optional)": [
+  "component-gallery"
+ ],
+ "@axe-core/playwright and @playwright/test (optional dev)": [
+  "contrast-gate"
+ ],
+ "@dnd-kit/core": [
+  "ui-kanban-dnd"
+ ],
+ "@dnd-kit/sortable": [
+  "ui-kanban-dnd"
+ ],
+ "@electric-sql/pglite": [
+  "db-client-postgres",
+  "vitest-pglite-kit"
+ ],
+ "@electric-sql/pglite/vector (tests)": [
+  "vector-retrieval-pgvector"
+ ],
+ "@electron/fuses": [
+  "electron-package-and-smoke"
+ ],
+ "@hookform/resolvers": [
+  "ui-form-rhf-zod"
+ ],
+ "@notionhq/client": [
+  "notion-sync-adapter"
+ ],
+ "@opentelemetry/api (optional)": [
+  "observability-tracing-sentry"
+ ],
+ "@pdf-lib/fontkit": [
+  "pdf-lib-documents"
+ ],
+ "@playwright/test": [
+  "public-site-template",
+  "shell-conventions-and-lint",
+  "shell-conformance-tests",
+  "e2e-playwright-kit"
+ ],
+ "@prisma/adapter-pg (Prisma 7)": [
+  "prisma-client-kit"
+ ],
+ "@prisma/client": [
+  "prisma-client-kit"
+ ],
+ "@radix-ui/react-label (optional)": [
+  "ui-form-field"
+ ],
+ "@radix-ui/react-slot": [
+  "ui-package-scaffold",
+  "ui-button"
+ ],
+ "@radix-ui/react-tabs": [
+  "ui-navigation-tabs"
+ ],
+ "@resvg/resvg-wasm": [
+  "report-deck-studio"
+ ],
+ "@sentry/nextjs (optional)": [
+  "observability-tracing-sentry"
+ ],
+ "@simplewebauthn/browser (optional)": [
+  "auth-screens-kit"
+ ],
+ "@tanstack/react-query": [
+  "api-client-actions",
+  "react-spa-runtime-kit"
+ ],
+ "@tanstack/react-query (optional)": [
+  "ui-query-state-freshness"
+ ],
+ "@tanstack/react-table": [
+  "ui-data-table"
+ ],
+ "@testing-library/react": [
+  "ui-package-scaffold"
+ ],
+ "GitHub Actions": [
+  "ci-github-actions"
+ ],
+ "alembic": [
+  "py-sqlalchemy-db-kit"
+ ],
+ "anthropic": [
+  "llm-kit-py"
+ ],
+ "apscheduler (optional)": [
+  "py-supervised-loops"
+ ],
+ "astro": [
+  "seo-static-site-kit",
+  "astro-multi-tenant-site-template",
+  "directory-and-registry-pages"
+ ],
+ "bash (optional wrapper)": [
+  "release-gate-runner"
+ ],
+ "beautifulsoup4": [
+  "product-scraper-py"
+ ],
+ "boto3 (optional)": [
+  "py-storage-driver"
+ ],
+ "bullmq": [
+  "jobs-queue-bullmq"
+ ],
+ "cheerio or linkedom (HTML parse)": [
+  "polite-scraper"
+ ],
+ "class-variance-authority": [
+  "tone-variants",
+  "ui-package-scaffold",
+  "ui-button"
+ ],
+ "class-variance-authority (optional)": [
+  "page-frame-primitives"
+ ],
+ "clsx": [
+  "class-merge-cn",
+  "ui-package-scaffold"
+ ],
+ "cmdk": [
+  "ui-command-palette",
+  "ui-command-palette-core"
+ ],
+ "cmdk (via ui-command-palette)": [
+  "shell-keyboard-layer"
+ ],
+ "connectivity_plus": [
+  "flutter-offline-sync-queue",
+  "flutter-feedback-sheets-forms"
+ ],
+ "cors": [
+  "http-hardening-express"
+ ],
+ "cryptography": [
+  "credentials-vault-py"
+ ],
+ "cyclonedx": [
+  "ci-github-actions"
+ ],
+ "date-fns": [
+  "ui-date-time-pickers"
+ ],
+ "dio": [
+  "flutter-api-client"
+ ],
+ "docker": [
+  "docker-kit-node",
+  "docker-kit-python"
+ ],
+ "dompurify": [
+  "markdown-safe-renderer"
+ ],
+ "drift": [
+  "flutter-offline-sync-queue"
+ ],
+ "drizzle-kit (dev)": [
+  "db-migrate-runner"
+ ],
+ "drizzle-orm": [
+  "db-client-postgres",
+  "db-migrate-runner",
+  "drizzle-schema-helpers"
+ ],
+ "drizzle-orm (adapter optional)": [
+  "vitest-pglite-kit"
+ ],
+ "drizzle-orm (optional)": [
+  "schema-validation-kit"
+ ],
+ "drizzle-orm or @prisma/client": [
+  "ai-review-queue"
+ ],
+ "drizzle-orm or @prisma/client (adapter-specific)": [
+  "llm-usage-ledger"
+ ],
+ "electron": [
+  "electron-secure-shell"
+ ],
+ "electron-builder": [
+  "electron-secure-shell",
+  "electron-package-and-smoke"
+ ],
+ "env ALERT_WEBHOOK_URL": [
+  "alert-gating"
+ ],
+ "env ALLOW_TEST_API_BASES (tests only)": [
+  "integration-kit-py"
+ ],
+ "env APIFY_API_TOKEN": [
+  "apify-client"
+ ],
+ "env APPLE_WALLET_CERT": [
+  "wallet-passes"
+ ],
+ "env APPLE_WALLET_KEY": [
+  "wallet-passes"
+ ],
+ "env AUTOMATIONS_DAILY_AT": [
+  "broadcast-sequence-engine",
+  "digest-builder"
+ ],
+ "env CASHFREE_VERIFICATION_CLIENT_ID": [
+  "identity-verification-india"
+ ],
+ "env CASHFREE_VERIFICATION_CLIENT_SECRET": [
+  "identity-verification-india"
+ ],
+ "env DISCOVERY_ENABLED": [
+  "review-queue-entity-resolution"
+ ],
+ "env EMAIL_DRIVER": [
+  "email-sender"
+ ],
+ "env ENFORCE_SUBSCRIPTION": [
+  "billing-entitlements-lifecycle"
+ ],
+ "env FOUNDRY_INTEGRATIONS_MODE": [
+  "integration-kit"
+ ],
+ "env GODADDY_KEY": [
+  "domain-registrar-clients"
+ ],
+ "env GODADDY_SECRET": [
+  "domain-registrar-clients"
+ ],
+ "env GOOGLE_IMPERSONATE_SUBJECT": [
+  "google-workspace-client"
+ ],
+ "env GOOGLE_PSE_KEY (optional)": [
+  "open-media-search"
+ ],
+ "env GOOGLE_SERVICE_ACCOUNT_JSON": [
+  "google-workspace-client"
+ ],
+ "env GST_SUPPLIER_GSTIN": [
+  "gst-tax-engine"
+ ],
+ "env GST_SUPPLIER_STATE": [
+  "gst-tax-engine"
+ ],
+ "env HARNESS_WEBHOOK_SECRET (rename)": [
+  "webhook-outbound"
+ ],
+ "env INGEST_API_KEY": [
+  "review-queue-entity-resolution"
+ ],
+ "env INTERNAL_JOBS_SECRET": [
+  "broadcast-sequence-engine"
+ ],
+ "env INTERNAL_SYNC_SECRET": [
+  "billing-entitlements-lifecycle",
+  "ical-sync-engine"
+ ],
+ "env LINKEDIN_API_VERSION": [
+  "social-providers-linkedin-x"
+ ],
+ "env MAIL_ROOT_DOMAIN": [
+  "email-bulk-guardrails"
+ ],
+ "env MANCH_BRIDGE_SERVER (rename)": [
+  "accounting-export-tally-einvoice"
+ ],
+ "env MANCH_BRIDGE_TOKEN (rename)": [
+  "accounting-export-tally-einvoice"
+ ],
+ "env META_GRAPH_VERSION": [
+  "social-providers-meta-youtube"
+ ],
+ "env NEVERBOUNCE_API_KEY": [
+  "contact-enrichment-waterfall"
+ ],
+ "env NOTION_API_KEY": [
+  "notion-sync-adapter"
+ ],
+ "env PAYMENTS_PROVIDER": [
+  "payment-gateway-core"
+ ],
+ "env PDF_MAX_CONCURRENT": [
+  "pdf-render-chromium"
+ ],
+ "env PEXELS_API_KEY (optional)": [
+  "open-media-search"
+ ],
+ "env POSTIZ_API_KEY": [
+  "postiz-scheduler-client"
+ ],
+ "env POSTIZ_URL": [
+  "postiz-scheduler-client"
+ ],
+ "env PUBLIC_API_HMAC_SECRET": [
+  "signed-public-api"
+ ],
+ "env QUIET_HOURS_TZ": [
+  "alert-gating"
+ ],
+ "env RAZORPAY_KEY_ID": [
+  "razorpay-client",
+  "payment-gateway-core",
+  "payout-orchestration"
+ ],
+ "env RAZORPAY_KEY_SECRET": [
+  "razorpay-client",
+  "payout-orchestration"
+ ],
+ "env RAZORPAY_WEBHOOK_SECRET": [
+  "webhook-inbound"
+ ],
+ "env RAZORPAY_WEBHOOK_SECRET_PREVIOUS": [
+  "webhook-inbound"
+ ],
+ "env SCRAPER_USER_AGENT": [
+  "polite-scraper"
+ ],
+ "env SES_TOPIC_ARN": [
+  "email-deliverability"
+ ],
+ "env SES_WEBHOOK_SECRET": [
+  "email-deliverability"
+ ],
+ "env SITE_REVALIDATE_URL": [
+  "signed-public-api"
+ ],
+ "env SMS_GATEWAY_TOKEN": [
+  "sms-gateway"
+ ],
+ "env SMS_GATEWAY_URL": [
+  "sms-gateway"
+ ],
+ "env STRIPE_SECRET_KEY": [
+  "stripe-billing-engine"
+ ],
+ "env STRIPE_WEBHOOK_SECRET": [
+  "webhook-inbound"
+ ],
+ "env TELEGRAM_BOT_TOKEN": [
+  "telegram-notify-py",
+  "telegram-bot-node"
+ ],
+ "env TELEGRAM_CHAT_ID": [
+  "telegram-bot-node"
+ ],
+ "env WEBHOOK_ALLOW_PRIVATE_URLS (dev only)": [
+  "webhook-outbound"
+ ],
+ "env WEB_PUSH_VAPID_PRIVATE_KEY": [
+  "web-push"
+ ],
+ "env WEB_PUSH_VAPID_PUBLIC_KEY": [
+  "web-push"
+ ],
+ "env WHATSAPP_ACCESS_TOKEN": [
+  "whatsapp-cloud"
+ ],
+ "env WHATSAPP_APP_SECRET": [
+  "webhook-inbound"
+ ],
+ "env WHATSAPP_PROVIDER": [
+  "whatsapp-cloud"
+ ],
+ "env X_DAILY_READ_BUDGET_USD": [
+  "social-quota-budgets"
+ ],
+ "env X_MONTHLY_BUDGET_USD": [
+  "social-providers-linkedin-x",
+  "social-quota-budgets"
+ ],
+ "env YOUTUBE_CLIENT_ID": [
+  "social-providers-meta-youtube"
+ ],
+ "env ZEROBOUNCE_API_KEY": [
+  "contact-enrichment-waterfall"
+ ],
+ "env ZOHO_SIGN_CLIENT_ID": [
+  "esign-providers"
+ ],
+ "env ZOHO_SIGN_CLIENT_SECRET": [
+  "esign-providers"
+ ],
+ "env cookies path": [
+  "browser-session-downloader"
+ ],
+ "env: <PROVIDER>_CLIENT_ID, <PROVIDER>_CLIENT_SECRET (names only)": [
+  "oauth-connect-accounts"
+ ],
+ "env: AI_DRIVER": [
+  "ports-adapters-di"
+ ],
+ "env: AI_MONTHLY_BUDGET_USD_MICROS (optional default)": [
+  "ai-controls"
+ ],
+ "env: ALLOW_DESTRUCTIVE_MIGRATION, ALLOW_PROD_RESET, DATABASE_URL": [
+  "db-ops-guards"
+ ],
+ "env: ANTHROPIC_API_KEY, GEMINI_API_KEY, AWS_REGION, BEDROCK_REGION, BEDROCK_MODEL_ID, SARVAM_API_KEY, SARVAM_BASE_URL, SARVAM_MODEL_ID, OPENAI_API_KEY, OLLAMA_BASE_URL": [
+  "llm-drivers"
+ ],
+ "env: ANTHROPIC_API_KEY, GEMINI_API_KEY, LLM_PROVIDER, ANTHROPIC_MODEL, ANTHROPIC_MODEL_FAST, GEMINI_MODEL, GEMINI_MODEL_FAST, ANTHROPIC_EFFORT, AI_KEY_PROBE": [
+  "llm-kit-py"
+ ],
+ "env: APP_DATABASE_URL, OWNER_DATABASE_URL, DB_POOL_MAX (names only)": [
+  "tenancy-rls-postgres"
+ ],
+ "env: AUTH_DISABLED (guarded)": [
+  "auth-route-wall"
+ ],
+ "env: AUTH_MFA_KEY (name only, local KeyProvider)": [
+  "auth-mfa-totp"
+ ],
+ "env: AUTH_PIN_PEPPER (name only, optional)": [
+  "auth-password-hashing"
+ ],
+ "env: AUTH_SECRET, AUTH_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (names only)": [
+  "authjs-integration"
+ ],
+ "env: AUTH_SHOW_CODE (name only, dev only)": [
+  "auth-otp-signin"
+ ],
+ "env: AUTH_SIGNING_SECRETS (name only; JSON map of kid to secret)": [
+  "auth-tokens-signed"
+ ],
+ "env: AUTH_SIGNING_SECRETS (signed-cookie mode)": [
+  "auth-sessions"
+ ],
+ "env: BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_S3_REGION": [
+  "s3-offsite-py"
+ ],
+ "env: BOSS_TELEGRAM_ID, ALLOWED_CHAT_IDS, TELEGRAM_BOT_TOKEN (names only)": [
+  "auth-telegram-access"
+ ],
+ "env: CHECKPOINT_REMOTE, CHECKPOINT_BRANCH, CHECKPOINT_TRAILER": [
+  "parallel-agent-playbook"
+ ],
+ "env: CLAUDE_PROJECT_DIR (provided by host)": [
+  "claude-config-kit"
+ ],
+ "env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, VERCEL_TOKEN": [
+  "deploy-vercel-static-hosts"
+ ],
+ "env: CORS_ORIGINS, TRUSTED_PROXY_IPS, SESSION_COOKIE_NAME": [
+  "fastapi-security-kit"
+ ],
+ "env: CREDENTIALS_KEY": [
+  "credentials-vault-py"
+ ],
+ "env: CRON_SECRET": [
+  "cron-endpoint-guard"
+ ],
+ "env: CRON_SECRET, APP_URL": [
+  "cron-http-tick"
+ ],
+ "env: CRON_SECRET, SIGNING_SECRET": [
+  "signed-links-cron-auth"
+ ],
+ "env: CSP_MODE, CSP_REPORT_URI, APP_ORIGIN": [
+  "security-headers-csp"
+ ],
+ "env: DATABASE_URL, DATABASE_OWNER_URL, MIGRATION_LOCK_KEY": [
+  "db-migrate-runner"
+ ],
+ "env: DATABASE_URL, DATABASE_POOL_MAX, DATABASE_SSL, PGLITE_DATA_DIR, PGLITE_IN_MEMORY, ALLOW_PGLITE_IN_PROD, TEST_POSTGRES_URL": [
+  "db-client-postgres"
+ ],
+ "env: DATABASE_URL, DATABASE_POOL_SIZE, DATABASE_POOL_TIMEOUT": [
+  "prisma-client-kit"
+ ],
+ "env: DATABASE_URL, MIGRATION_DATABASE_URL": [
+  "py-sqlalchemy-db-kit"
+ ],
+ "env: DATABASE_URL, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET": [
+  "backup-postgres-node"
+ ],
+ "env: DATA_DIR, REQUIRE_VOLUME, PUBLIC_BASE_URL, TRUSTED_PROXY_IPS": [
+  "python-health-and-safe-boot"
+ ],
+ "env: DB_PATH, GENERATED_MEDIA_DIR": [
+  "test-fake-network-py"
+ ],
+ "env: DEID_SALT": [
+  "llm-guardrails"
+ ],
+ "env: DEMO_MODE, DEMO_ACCOUNT_PASSWORD": [
+  "demo-mode-seed-guard"
+ ],
+ "env: EMAIL_DRIVER": [
+  "ports-adapters-di"
+ ],
+ "env: EMAIL_DRIVER (name only)": [
+  "auth-credential-lifecycle",
+  "admin-broadcast-maintenance"
+ ],
+ "env: EMAIL_DRIVER, PUBLIC_ORIGIN (names only)": [
+  "auth-magic-link"
+ ],
+ "env: EMAIL_FROM (name only)": [
+  "auth-credential-lifecycle"
+ ],
+ "env: ENCRYPTION_MASTER_KEY, KMS_LOCAL_ROOT_KEY, AWS_KMS_KEY_ID": [
+  "envelope-encryption"
+ ],
+ "env: FLAG_<KEY> overrides (name pattern only)": [
+  "feature-flags-settings"
+ ],
+ "env: GA4_MEASUREMENT_ID": [
+  "search-analytics-tools"
+ ],
+ "env: GOOGLE_SERVICE_ACCOUNT_JSON, DRIVE_FOLDER_ID": [
+  "py-gdrive-delivery"
+ ],
+ "env: GSC_SERVICE_ACCOUNT_JSON": [
+  "search-analytics-tools"
+ ],
+ "env: HEALTH_AUTO_HEAL": [
+  "integrity-checks-self-healing"
+ ],
+ "env: INITIAL_SUPER_ADMIN_EMAIL, OWNER_SETUP_KEY, AUTH_DISABLED (names only)": [
+  "auth-bootstrap"
+ ],
+ "env: INVITE_FROM_EMAIL (name only)": [
+  "tenancy-membership-invites"
+ ],
+ "env: JOBS_DRIVER": [
+  "ports-adapters-di"
+ ],
+ "env: JOBS_DRIVER, DATABASE_URL, WORKER_CONCURRENCY, JOBS_TZ": [
+  "jobs-queue"
+ ],
+ "env: LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST, DEBUG_STORE_PROMPTS": [
+  "llm-usage-ledger"
+ ],
+ "env: LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ANTHROPIC_MODEL_FAST, GEMINI_API_KEY, GEMINI_MODEL, GEMINI_MODEL_FAST, LLM_TIMEOUT_MS, AI_KEY_PROBE": [
+  "llm-gateway"
+ ],
+ "env: LOG_DIR, LOG_RETENTION_DAYS, LOG_LEVEL": [
+  "secret-redaction-py"
+ ],
+ "env: LOG_LEVEL, LOG_STACKS, SERVICE_NAME": [
+  "structured-logging"
+ ],
+ "env: NET_ALLOW_PRIVATE_TARGETS (test only)": [
+  "ssrf-safe-fetch"
+ ],
+ "env: NEXT_PUBLIC_STYLEGUIDE": [
+  "component-gallery"
+ ],
+ "env: OPENBAO_ADDR, OPENBAO_ROLE_ID, OPENBAO_SECRET_ID, OPENBAO_MOUNT": [
+  "secret-resolver"
+ ],
+ "env: OPERATOR_PASSWORD_HASH, OPERATOR_COOKIE_SECRET (names only)": [
+  "auth-single-operator-gate"
+ ],
+ "env: OPERATOR_TOKEN, ADMIN_OPERATORS (names only)": [
+  "auth-api-keys"
+ ],
+ "env: PAGESPEED_API_KEY": [
+  "site-monitoring"
+ ],
+ "env: PRD_PATH": [
+  "requirements-trace"
+ ],
+ "env: PUBLIC_ORIGIN (name only)": [
+  "auth-tokens-signed",
+  "auth-credential-lifecycle",
+  "auth-passkeys",
+  "auth-access-links"
+ ],
+ "env: RAILWAY_API_TOKEN, RAILWAY_ENVIRONMENT_NAME, RAILWAY_VOLUME_MOUNT_PATH, DATABASE_SSL": [
+  "railway-deploy-kit"
+ ],
+ "env: REDIS_URL": [
+  "cache-kit",
+  "rate-limit-redis-lockout"
+ ],
+ "env: REDIS_URL (name only, optional)": [
+  "auth-login-throttle"
+ ],
+ "env: REDIS_URL, QUEUE_PREFIX": [
+  "jobs-queue-bullmq"
+ ],
+ "env: RULESET_SIGNING_KEY": [
+  "signed-ruleset-engine"
+ ],
+ "env: SCHEDULER_ENABLED, SCHEDULER_TICK_MS, TZ": [
+  "scheduler-core"
+ ],
+ "env: SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS": [
+  "observability-tracing-sentry"
+ ],
+ "env: SESSION_COOKIE_NAME (name only)": [
+  "auth-sessions"
+ ],
+ "env: SESSION_SECRET, OPERATOR_TOKEN, TRUSTED_PROXY_HOPS (names only)": [
+  "auth-python-session-kit"
+ ],
+ "env: SITE_URL, SITE_BRAND, LEGAL_NAME, LEGAL_ADDRESS, TAX_GSTIN, TAX_PAN, TAX_CIN, SUPPORT_EMAIL, PRIVACY_EMAIL, GRIEVANCE_EMAIL, GRIEVANCE_OFFICER_NAME, GRIEVANCE_OFFICER_TITLE, GRIEVANCE_OFFICER_PHONE, GRIEVANCE_OFFICER_HOURS, SUPPORT_PHONE": [
+  "site-identity"
+ ],
+ "env: STORAGE_DRIVER": [
+  "ports-adapters-di"
+ ],
+ "env: STORAGE_DRIVER, LOCAL_STORAGE_DIR, STORAGE_SIGNING_SECRET, S3_BUCKET, S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, STORAGE_KEY_PREFIX": [
+  "storage-driver"
+ ],
+ "env: TEST_APP_DATABASE_URL, TEST_OWNER_DATABASE_URL (names only)": [
+  "tenancy-isolation-guard"
+ ],
+ "env: TRUSTED_PROXY_HOPS (name only)": [
+  "auth-login-throttle"
+ ],
+ "env: TRUSTED_PROXY_HOPS, TRUST_CLOUDFLARE_HEADERS": [
+  "client-ip-trusted-proxy"
+ ],
+ "env: TZ, CI": [
+  "release-gate-runner"
+ ],
+ "env: USD_INR_RATE (optional)": [
+  "llm-pricing"
+ ],
+ "env: WHATSAPP_GATEWAY_URL, WHATSAPP_GATEWAY_TOKEN, SMS_GATEWAY_URL (names only)": [
+  "auth-otp-signin"
+ ],
+ "eslint": [
+  "shell-conventions-and-lint",
+  "monorepo-ts-baseline"
+ ],
+ "eslint (dev)": [
+  "server-action-result-contract"
+ ],
+ "eslint-plugin-boundaries": [
+  "view-model-layer"
+ ],
+ "exceljs": [
+  "report-delivery",
+  "csv-safe"
+ ],
+ "express": [
+  "http-hardening-express"
+ ],
+ "extensions: pg_trgm, unaccent (optional)": [
+  "search-pg-trgm-fts"
+ ],
+ "fast-check (dev)": [
+  "csv-safe"
+ ],
+ "fast-check (optional)": [
+  "test-rls-golden-acceptance"
+ ],
+ "fastapi": [
+  "telegram-bot-py",
+  "fastapi-security-kit"
+ ],
+ "fastapi (optional)": [
+  "python-strict-input-models"
+ ],
+ "fastify": [
+  "http-service-kernel"
+ ],
+ "feedparser (python optional)": [
+  "apify-client"
+ ],
+ "fflate or archiver (zip)": [
+  "tenant-data-bundle"
+ ],
+ "fl_chart": [
+  "flutter-dataviz-kit"
+ ],
+ "flutter": [
+  "flutter-screen-templates",
+  "flutter-build-baseline",
+  "flutter-core-widgets"
+ ],
+ "flutter_animate": [
+  "flutter-theme"
+ ],
+ "flutter_riverpod": [
+  "flutter-dataviz-kit",
+  "flutter-theme",
+  "flutter-app-shell",
+  "flutter-feedback-sheets-forms"
+ ],
+ "flutter_secure_storage": [
+  "flutter-api-client"
+ ],
+ "fonttools and brotli (pip, build time)": [
+  "font-pipeline"
+ ],
+ "gh CLI (optional, for doctor)": [
+  "release-gate-runner"
+ ],
+ "git": [
+  "repo-integrity-check",
+  "parallel-agent-playbook",
+  "claude-config-kit"
+ ],
+ "git (for tracked-tree rules)": [
+  "arch-rules-enforcer"
+ ],
+ "gitleaks (optional)": [
+  "repo-integrity-check"
+ ],
+ "gitleaks-action": [
+  "ci-github-actions"
+ ],
+ "go_router": [
+  "flutter-app-shell"
+ ],
+ "google-api-python-client": [
+  "py-gdrive-delivery"
+ ],
+ "google-auth": [
+  "google-workspace-py"
+ ],
+ "google_fonts": [
+  "flutter-theme"
+ ],
+ "gray-matter": [
+  "seo-html-audit-gate"
+ ],
+ "gsap": [
+  "static-motion-rig"
+ ],
+ "gspread==6.1.2": [
+  "google-workspace-py"
+ ],
+ "hadolint (CI)": [
+  "docker-kit-node"
+ ],
+ "helmet (optional)": [
+  "http-hardening-express"
+ ],
+ "httpx": [
+  "llm-kit-py"
+ ],
+ "ical.js (test)": [
+  "event-pages-template"
+ ],
+ "iconv-lite or TextDecoder": [
+  "csv-decode-resumable-import"
+ ],
+ "input-otp": [
+  "ui-specialised-inputs"
+ ],
+ "ioredis": [
+  "jobs-queue-bullmq"
+ ],
+ "ioredis (optional)": [
+  "cache-kit"
+ ],
+ "ioredis or redis (peer)": [
+  "rate-limit-redis-lockout"
+ ],
+ "lenis": [
+  "static-motion-rig"
+ ],
+ "libphonenumber-js (optional)": [
+  "india-identifiers"
+ ],
+ "lucide-react": [
+  "route-state-pages",
+  "shell-topbar-kit",
+  "app-shell-consumer",
+  "mobile-bottom-nav",
+  "marketing-site-shell",
+  "marketing-sections-kit"
+ ],
+ "lucide-react (optional icon registry)": [
+  "app-shell-dashboard"
+ ],
+ "lucide-react (optional)": [
+  "ui-command-palette"
+ ],
+ "lucide-react or @phosphor-icons/react (one chosen at build)": [
+  "ui-avatar-icons-brand"
+ ],
+ "marked": [
+  "markdown-safe-renderer"
+ ],
+ "motion (optional peer, React part only)": [
+  "motion-tokens"
+ ],
+ "motion or framer-motion": [
+  "ui-motion-primitives"
+ ],
+ "next": [
+  "public-site-template",
+  "component-gallery",
+  "route-state-pages",
+  "app-shell-consumer",
+  "next-api-runtime-proxy"
+ ],
+ "next (optional adapter)": [
+  "app-shell-dashboard"
+ ],
+ "next (peer)": [
+  "design-specimen",
+  "server-action-result-contract"
+ ],
+ "next (peer, optional helpers only)": [
+  "theme-runtime"
+ ],
+ "next/font (built in)": [
+  "font-pipeline"
+ ],
+ "next/og": [
+  "seo-next-kit",
+  "og-share-card"
+ ],
+ "node >= 20": [
+  "release-gate-runner",
+  "claude-config-kit",
+  "node-cli-conventions"
+ ],
+ "node-pty (optional plug-in)": [
+  "electron-secure-shell"
+ ],
+ "node:crypto": [
+  "auth-tokens-signed"
+ ],
+ "node:crypto (no npm dependency)": [
+  "auth-password-hashing"
+ ],
+ "node:test (worker test harness)": [
+  "pwa-service-worker-kit"
+ ],
+ "node:zlib": [
+  "zip-writer"
+ ],
+ "nodemailer (optional)": [
+  "email-sender"
+ ],
+ "none": [
+  "entitlements-plans",
+  "admin-user-management",
+  "admin-review-queue",
+  "admin-audit-viewer",
+  "admin-in-app-guide"
+ ],
+ "none (node:crypto optional)": [
+  "auth-request-guards"
+ ],
+ "none at runtime (pure Node 20+)": [
+  "tokens-build"
+ ],
+ "npm: @simplewebauthn/server, @simplewebauthn/browser": [
+  "auth-passkeys"
+ ],
+ "npm: drizzle-orm or @prisma/client (peer)": [
+  "tenancy-app-scoped"
+ ],
+ "npm: drizzle-orm, postgres": [
+  "tenancy-rls-postgres"
+ ],
+ "npm: drizzle-orm, postgres (adapter)": [
+  "auth-sessions"
+ ],
+ "npm: firebase-admin (optional peer for provider mode)": [
+  "auth-otp-signin"
+ ],
+ "npm: input-otp, @simplewebauthn/browser, qrcode (optional)": [
+  "auth-ui-screens"
+ ],
+ "npm: ioredis (optional peer)": [
+  "auth-login-throttle"
+ ],
+ "npm: next (peer, optional)": [
+  "auth-route-wall"
+ ],
+ "npm: next-auth@5 (pinned beta), @auth/drizzle-adapter or @auth/prisma-adapter": [
+  "authjs-integration"
+ ],
+ "npm: none": [
+  "rbac-custom-roles-grants"
+ ],
+ "npm: none (zod optional for config validation)": [
+  "rbac-core"
+ ],
+ "npm: none required (fetch)": [
+  "oauth-connect-accounts"
+ ],
+ "npm: otplib (via auth-mfa-totp)": [
+  "operator-identity-break-glass"
+ ],
+ "npm: otplib, qrcode": [
+  "auth-mfa-totp"
+ ],
+ "npm: react (peer)": [
+  "rbac-ui-gates"
+ ],
+ "npm: react, next (peers)": [
+  "admin-shell-layout"
+ ],
+ "npm: recharts or a design-system chart module (optional)": [
+  "platform-tenant-console"
+ ],
+ "npm: vitest (dev), @playwright/test or supertest (dev)": [
+  "authz-testkit"
+ ],
+ "npm: vitest (dev), postgres": [
+  "tenancy-isolation-guard"
+ ],
+ "npm: zod": [
+  "feature-flags-settings"
+ ],
+ "npm: zod (optional), @trpc/server (optional peer)": [
+  "rbac-action-guards"
+ ],
+ "npm: zod, @tanstack/react-table (optional)": [
+  "admin-crud-panels"
+ ],
+ "npm: zod, react (peers)": [
+  "admin-flag-settings-panels"
+ ],
+ "optional @aws-sdk/client-s3 (not required; SigV4 is in-house)": [
+  "storage-driver"
+ ],
+ "papaparse": [
+  "csv-decode-resumable-import"
+ ],
+ "papaparse or csv-parse": [
+  "csv-import-engine"
+ ],
+ "parse5 or node-html-parser": [
+  "copy-lint"
+ ],
+ "pdf-lib 1.17.1": [
+  "pdf-lib-documents"
+ ],
+ "pg (optional alternative)": [
+  "db-client-postgres"
+ ],
+ "pg-boss": [
+  "jobs-queue"
+ ],
+ "pg_dump (postgresql-client)": [
+  "backup-postgres-node"
+ ],
+ "pg_trgm": [
+  "intake-review-queue"
+ ],
+ "pgvector extension": [
+  "vector-retrieval-pgvector"
+ ],
+ "phosphor_flutter": [
+  "flutter-theme",
+  "flutter-app-shell"
+ ],
+ "phosphor_flutter (optional)": [
+  "flutter-core-widgets"
+ ],
+ "pip: fastapi (extra), flask (extra), sqlalchemy (extra)": [
+  "auth-python-session-kit"
+ ],
+ "pip: python-telegram-bot": [
+  "auth-telegram-access"
+ ],
+ "playwright (optional)": [
+  "og-brand-assets",
+  "seo-html-audit-gate"
+ ],
+ "playwright-core": [
+  "pdf-render-chromium"
+ ],
+ "playwright==1.50": [
+  "browser-session-downloader"
+ ],
+ "png-to-ico or equivalent": [
+  "brand-assets-kit"
+ ],
+ "pnpm": [
+  "monorepo-ts-baseline"
+ ],
+ "postcss": [
+  "design-lint"
+ ],
+ "postcss (dev)": [
+  "contrast-gate"
+ ],
+ "postcss (dev, parse tests)": [
+  "tokens-core"
+ ],
+ "postgres (postgres-js)": [
+  "db-client-postgres"
+ ],
+ "postgres (reuse db-client-postgres url)": [
+  "jobs-queue"
+ ],
+ "pptxgenjs": [
+  "report-deck-studio"
+ ],
+ "prisma (dev)": [
+  "prisma-client-kit"
+ ],
+ "promptfoo (optional, dev)": [
+  "ai-eval-harness"
+ ],
+ "psycopg": [
+  "pytest-ruff-dualdb-baseline"
+ ],
+ "psycopg or pg": [
+  "db-least-privilege-role"
+ ],
+ "psycopg[binary]": [
+  "py-sqlalchemy-db-kit"
+ ],
+ "publicsuffix-list or psl": [
+  "email-bulk-guardrails"
+ ],
+ "pydantic": [
+  "python-strict-input-models"
+ ],
+ "pydantic (optional)": [
+  "llm-kit-py"
+ ],
+ "pytest": [
+  "python-health-and-safe-boot",
+  "test-fake-network-py",
+  "pytest-ruff-dualdb-baseline"
+ ],
+ "python stdlib sqlite3": [
+  "py-sqlite-data-layer"
+ ],
+ "python-magic not required; sniff table is in-house": [
+  "py-storage-driver"
+ ],
+ "python-telegram-bot==21.x": [
+  "telegram-bot-py"
+ ],
+ "radix-ui (or @radix-ui/react-*)": [
+  "ui-overlays"
+ ],
+ "radix-ui (unified package) or individual @radix-ui/react-* packages": [
+  "ui-form-controls"
+ ],
+ "react": [
+  "public-site-template",
+  "design-specimen",
+  "component-gallery",
+  "app-shell-dashboard",
+  "auth-screens-kit",
+  "react-spa-runtime-kit"
+ ],
+ "react (peer)": [
+  "theme-switcher",
+  "display-preferences"
+ ],
+ "react-day-picker": [
+  "ui-date-time-pickers"
+ ],
+ "react-hook-form": [
+  "ui-form-rhf-zod"
+ ],
+ "react-router-dom or hash router": [
+  "react-spa-runtime-kit"
+ ],
+ "remark (optional)": [
+  "copy-lint"
+ ],
+ "requests": [
+  "telegram-notify-py",
+  "integration-kit-py",
+  "product-scraper-py",
+  "ssrf-guard-py"
+ ],
+ "resend (raw fetch, no SDK)": [
+  "email-sender"
+ ],
+ "ruff": [
+  "pytest-ruff-dualdb-baseline"
+ ],
+ "shared_preferences": [
+  "flutter-theme",
+  "flutter-app-shell",
+  "flutter-api-client"
+ ],
+ "sharp": [
+  "og-brand-assets",
+  "media-build-pipeline",
+  "brand-assets-kit",
+  "og-share-card"
+ ],
+ "sharp (declare explicitly; stridez imported it without declaring)": [
+  "image-variants-sharp"
+ ],
+ "sharp or none (icons via node:zlib)": [
+  "pwa-install-kit"
+ ],
+ "shellcheck (dev)": [
+  "parallel-agent-playbook"
+ ],
+ "sonner (optional adapter)": [
+  "ui-toast"
+ ],
+ "sonner (optional peer)": [
+  "theme-switcher"
+ ],
+ "sqlalchemy>=2": [
+  "py-sqlalchemy-db-kit"
+ ],
+ "starlette": [
+  "fastapi-security-kit"
+ ],
+ "stripe@17 (optional)": [
+  "stripe-billing-engine"
+ ],
+ "tailwind-merge": [
+  "class-merge-cn",
+  "ui-package-scaffold"
+ ],
+ "tailwindcss": [
+  "page-frame-primitives",
+  "page-skeleton-kit"
+ ],
+ "tailwindcss (optional)": [
+  "safe-area-viewport-css"
+ ],
+ "tailwindcss@4 (peer)": [
+  "tokens-core"
+ ],
+ "thumbhash (vendored)": [
+  "media-build-pipeline"
+ ],
+ "tsx": [
+  "ai-eval-harness",
+  "test-kit-node"
+ ],
+ "tsx (dev)": [
+  "adr-kit"
+ ],
+ "tsx (npm, dev)": [
+  "arch-rules-enforcer"
+ ],
+ "typescript": [
+  "monorepo-ts-baseline"
+ ],
+ "typescript (compiler API)": [
+  "copy-lint"
+ ],
+ "typescript (dev)": [
+  "adr-kit",
+  "spec-driven-lint",
+  "evidence-claims-lint",
+  "skill-frontmatter-parser"
+ ],
+ "tzdata": [
+  "py-locale-time-kit"
+ ],
+ "ulid (optional; a 40-line in-house implementation is fine)": [
+  "ids-ulid-prefixed"
+ ],
+ "urllib3": [
+  "ssrf-guard-py"
+ ],
+ "vaul": [
+  "ui-overlays"
+ ],
+ "vite": [
+  "monorepo-ts-baseline"
+ ],
+ "vitest": [
+  "shell-conformance-tests",
+  "vitest-pglite-kit",
+  "ui-package-scaffold"
+ ],
+ "vitest (dev)": [
+  "tokens-core",
+  "tokens-build",
+  "contrast-gate",
+  "design-lint"
+ ],
+ "vitest (npm, dev)": [
+  "arch-rules-enforcer"
+ ],
+ "vitest-axe": [
+  "ui-package-scaffold"
+ ],
+ "wrangler": [
+  "deploy-vercel-static-hosts"
+ ],
+ "xvfb (CI)": [
+  "electron-package-and-smoke"
+ ],
+ "zod": [
+  "llm-gateway",
+  "llm-structured-output",
+  "ai-fact-grounding",
+  "jobs-queue",
+  "http-service-kernel",
+  "intake-review-queue",
+  "api-operation-registry",
+  "react-spa-runtime-kit",
+  "list-page-template",
+  "astro-multi-tenant-site-template",
+  "ui-form-rhf-zod",
+  "ui-form-wizard",
+  "request-input-guards",
+  "schema-validation-kit"
+ ],
+ "zod (optional adapter)": [
+  "error-model"
+ ],
+ "zod (optional)": [
+  "config-env",
+  "ui-specialised-inputs"
+ ],
+ "zod (peer, optional)": [
+  "server-action-result-contract"
+ ],
+ "zustand": [
+  "shell-keyboard-layer"
+ ]
+}

@@ -1,0 +1,1179 @@
+{
+  "repo": "isw",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/isw/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/isw/experience.json",
+  "one_liner": "Three-surface design system for an Indian startup-event platform: one Tailwind brand preset (navy, orange and green on warm paper, IBM Plex Sans) feeding a dense Radix/cva console kit (@isw/ui), a bold editorial member app and an accessible, accent-themable marketing site, backed by axe e2e gates; no dark mode and no i18n.",
+  "stack": [
+    "pnpm monorepo (isw-os 0.1.0, pnpm 10.33.0, node >=20)",
+    "Next.js ^15.5.27 + React ^19",
+    "Tailwind CSS ^3.4.17 + tailwindcss-animate ^1.0.7 (shared preset in packages/ui)",
+    "Radix UI primitives + class-variance-authority ^0.7.1 + clsx + tailwind-merge ^2.6.0",
+    "lucide-react ^0.469.0, cmdk ^1.0.4, sonner ^1.7.1",
+    "@tanstack/react-table ^8.20.6",
+    "react-hook-form ^7.54.2 + @hookform/resolvers + zod ^3.24.1",
+    "recharts ^2.15.0 (one chart)",
+    "framer-motion ^13.4.0 (club app only)",
+    "next/font/google (IBM Plex Sans, Bricolage Grotesque), next/og ImageResponse",
+    "next-auth 5.0.0-beta.32",
+    "Playwright + @axe-core/playwright"
+  ],
+  "modules": [
+    {
+      "id": "isw-tailwind-preset",
+      "name": "Brand token preset (Tailwind) + base CSS",
+      "category": "design-tokens-theme",
+      "paths": [
+        "packages/ui/tailwind-preset.ts",
+        "packages/ui/src/styles.css",
+        "apps/web/tailwind.config.ts",
+        "apps/club/tailwind.config.ts",
+        "apps/site/tailwind.config.ts"
+      ],
+      "summary": "One Tailwind preset (iswTailwindPreset) holding every colour, font stack, radius, shadow, keyframe and animation as literal values, plus base CSS (tabular-nums, paper background, selection colour, thin scrollbar, .tricolor-rule). Three apps consume it with presets:[iswTailwindPreset].",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Consumed by apps/web, apps/club, apps/site; contrast of key pairs computed in this survey (ink on orange 6.66:1); PRD section 3.2 documents the same values.",
+      "external": [
+        "tailwindcss ^3.4.17",
+        "tailwindcss-animate ^1.0.7"
+      ],
+      "interface": "import { iswTailwindPreset } from '@isw/ui/tailwind-preset'; import '@isw/ui/styles.css' (apps/web and apps/club currently duplicate styles.css instead).",
+      "parameterize": "Swap the colour block (navy/orange/green/gold/paper/ink/line/red) and font variable names; add a semantic alias layer (success/warning/danger/info/surface/border) and CSS variables if dark mode or multi-brand is wanted."
+    },
+    {
+      "id": "edition-accent-derivation",
+      "name": "Per-edition accent colour derivation (AA-safe)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "apps/site/src/lib/accent.ts",
+        "apps/site/app/globals.css",
+        "apps/site/tailwind.config.ts"
+      ],
+      "summary": "Turns one hex accent chosen in the CMS into five CSS variables (--accent, --on-accent, --accent-text, --accent-on-dark, --accent-soft) with contrast-checked text and on-dark variants, applied as an inline style on a wrapper so a whole microsite re-skins without a rebuild.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "README documents the AA derivation; a11y.spec.ts axes the microsite; survey run: #F47B20 gives on-accent #101820, #176B3A gives white, invalid input falls back to brand orange.",
+      "external": [],
+      "interface": "parseAccent(hex), accentTokens(hex), accentStyle(hex), contrast(a,b), BRAND_ORANGE; Tailwind colors.accent maps to var(--accent) etc.",
+      "parameterize": "Replace INK/paper/navy constants with the new brand's surfaces; fix the :root default --accent-text (#b44c0c) so it equals the computed value (#a45820 for #F47B20)."
+    },
+    {
+      "id": "brand-motifs-and-textures",
+      "name": "Brand motifs (tricolor rule, dot grids, hatch, halftone, rings, logo fallback)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "packages/ui/src/styles.css",
+        "apps/web/app/globals.css",
+        "apps/club/app/globals.css",
+        "apps/site/app/globals.css",
+        "apps/site/public/img/ht",
+        "apps/club/src/components/home/art.tsx",
+        "packages/ui/src/components/logo.tsx"
+      ],
+      "summary": "The decorative layer that makes the product recognisable: tricolor gradient rule, dot-grid and hatch patterns, halftone section textures chosen by attribute selector on navy/accent/orange sections, Rings/Emblem/TricolorSeam SVGs, and a Logo that falls back to an inline SVG if the CDN image fails.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Used on every surface; halftone selectors section[class*='bg-navy']::before are fragile string matches.",
+      "external": [
+        "ImageKit CDN URL for the logo (hardcoded)"
+      ],
+      "interface": "CSS classes .tricolor-rule, .dot-grid, .dot-grid-light, .pattern-dots, .pattern-hatch; <Logo/>; Rings, Emblem, TricolorSeam.",
+      "parameterize": "Brand-specific. Keep the mechanism (a tri-segment rule, one pattern per surface tone) and regenerate the artwork and logo URL per project."
+    },
+    {
+      "id": "motion-keyframes-and-reduced-motion-css",
+      "name": "Motion library gated by prefers-reduced-motion",
+      "category": "design-tokens-theme",
+      "paths": [
+        "packages/ui/tailwind-preset.ts",
+        "apps/site/app/globals.css",
+        "apps/club/app/globals.css",
+        "apps/web/app/globals.css"
+      ],
+      "summary": "Named keyframes in the preset (fade-in, slide-up, slide-in-right, shimmer, pulse-dot, count-flash, fade-up, ping-soft) plus a large CSS motion set on the site (marquee, drift, kenburns, floaty, shine-text, pulse-ring, tilt-card, draw-line, [data-reveal]) with every decorative animation wrapped in prefers-reduced-motion: no-preference.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "a11y.spec.ts runs with reducedMotion 'reduce'; one house easing cubic-bezier(0.16,1,0.3,1) across repo.",
+      "external": [
+        "tailwindcss-animate"
+      ],
+      "interface": "animate-fade-in, animate-slide-up, animate-shimmer, .stagger with --stagger, [data-reveal], .home-rise/.home-float",
+      "parameterize": "Lift the no-preference gate pattern and the single easing curve; drop the site-specific effects you do not use."
+    },
+    {
+      "id": "ui-button-cva",
+      "name": "Button + buttonVariants (cva)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/button-variants.ts",
+        "packages/ui/src/components/button.tsx"
+      ],
+      "summary": "Variants primary (orange gradient, ink text), secondary, dark, ghost, destructive, outlineDestructive, link; sizes sm h-7, md h-9, lg h-11, icon h-9, icon-sm h-7; loading spinner; asChild via Radix Slot. buttonVariants lives in a non-client file so server components can style links as buttons.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across all console screens; documented rationale for ink-on-orange (white on orange is 2.73:1).",
+      "external": [
+        "class-variance-authority ^0.7.1",
+        "@radix-ui/react-slot",
+        "lucide-react (Loader2)"
+      ],
+      "interface": "<Button variant size loading asChild/>, buttonVariants({variant,size})",
+      "parameterize": "Change the primary gradient and text colour; keep sizes and the server-safe split."
+    },
+    {
+      "id": "ui-overlay-primitives",
+      "name": "Overlay and navigation primitives (Dialog, Sheet, Popover, DropdownMenu, Tooltip, Select, Tabs, ScrollArea)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/dialog.tsx",
+        "packages/ui/src/components/sheet.tsx",
+        "packages/ui/src/components/popover.tsx",
+        "packages/ui/src/components/dropdown-menu.tsx",
+        "packages/ui/src/components/tooltip.tsx",
+        "packages/ui/src/components/select.tsx",
+        "packages/ui/src/components/tabs.tsx",
+        "packages/ui/src/components/scroll-area.tsx",
+        "packages/ui/src/lib/use-return-focus.ts"
+      ],
+      "summary": "Radix-based wrappers styled to the tokens. Dialog has sm/md/lg sizes and Header/Title/Description/Body/Footer parts and returns focus on close; Sheet is the right-side panel (sm/md/lg/xl) that the PRD uses instead of stacking modals; Tabs use a 2px orange underline.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used throughout apps/web; Radix supplies keyboard and ARIA behaviour; web e2e and axe suites run over screens that use them.",
+      "external": [
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-popover",
+        "@radix-ui/react-dropdown-menu",
+        "@radix-ui/react-tooltip",
+        "@radix-ui/react-select",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-scroll-area"
+      ],
+      "interface": "Dialog*, Sheet*, Popover*, DropdownMenu*, Tooltip/SimpleTooltip, Select*, Tabs/TabsList/TabsTrigger/TabsContent, ScrollArea, useReturnFocus",
+      "parameterize": "Token swap only."
+    },
+    {
+      "id": "ui-toast-sonner",
+      "name": "Toast (sonner) with token overrides",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/toast.tsx"
+      ],
+      "summary": "Sonner Toaster bottom-right with important-class overrides so toasts match the card, border and action-button styling (orange action with ink text).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by optimistic UI paths (pipeline stage move rollback toast).",
+      "external": [
+        "sonner ^1.7.1 (not declared in packages/ui/package.json)"
+      ],
+      "interface": "<Toaster/>, toast() from sonner",
+      "parameterize": "Declare sonner in the package; token swap."
+    },
+    {
+      "id": "ui-form-controls",
+      "name": "Form controls (Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/form.tsx"
+      ],
+      "summary": "Console-density controls: Input h-9 with 13px text, Label with required asterisk, FieldError and FieldHint helpers, Radix Checkbox and Switch.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Border uses border-line (#E2DED2) which is 1.35:1 on white, below the 3:1 non-text contrast target; the site's inputCls uses border-ink/30 instead.",
+      "external": [
+        "@radix-ui/react-checkbox",
+        "@radix-ui/react-switch"
+      ],
+      "interface": "Input, Textarea, Label, FieldError, FieldHint, Checkbox, Switch",
+      "parameterize": "Raise the control border to a 3:1 token before reuse; add a 16px text variant for mobile."
+    },
+    {
+      "id": "ui-surface-kit",
+      "name": "Surface kit (Card, Skeleton, EmptyState, Avatar)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/card.tsx",
+        "packages/ui/src/components/skeleton.tsx",
+        "packages/ui/src/components/empty-state.tsx",
+        "packages/ui/src/components/avatar.tsx"
+      ],
+      "summary": "Card with optional interactive hover lift (motion-reduce aware) and Header/Title(as h2-h4)/Description/Content/Footer; shimmer Skeleton; dashed-border EmptyState with icon, title, description, action; Avatar with hash-picked palette and initials fallback, decorative aria-hidden.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on nearly every console page; PRD rule 'never a blank screen' implemented through EmptyState.",
+      "external": [
+        "@radix-ui/react-avatar"
+      ],
+      "interface": "Card*, Skeleton, EmptyState({icon,title,description,action}), Avatar",
+      "parameterize": "Token swap; add a required-action lint for EmptyState (35 of 62 empty states give no action per docs/prd-conformance.md)."
+    },
+    {
+      "id": "ui-status-pill",
+      "name": "StatusPill and GateHealthDot",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/status-pill.tsx"
+      ],
+      "summary": "Tone-mapped pill (neutral, orange, green, red, gold, navy, blue) with optional dot and pulse, plus a RED/AMBER/GREEN GateHealthDot. Apps map domain enums to tones with small lookup tables (for example ATTENDEE_TONE).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by delegates, sponsorship, comms, club; blue tone is not a brand token.",
+      "external": [],
+      "interface": "<StatusPill tone dot pulse/>, <GateHealthDot health='RED|AMBER|GREEN'/>",
+      "parameterize": "Define semantic tones (success/warning/danger/info) instead of colour names."
+    },
+    {
+      "id": "ui-data-table",
+      "name": "DataTable (TanStack) with progressive disclosure and mobile card list",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/data-table.tsx"
+      ],
+      "summary": "Table with defaultVisibleCount (PRD 'six columns by default, thirty on request') and a Columns menu, sticky header, keyboard row activation, skeleton rows, EmptyState integration, and a card-list rendering below the sm breakpoint.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Implements PRD section 3.1 rule 2; used by list pages.",
+      "external": [
+        "@tanstack/react-table ^8.20.6 (not declared in packages/ui/package.json)"
+      ],
+      "interface": "<DataTable columns data onRowClick isLoading emptyTitle emptyDescription emptyAction defaultVisibleCount getRowId stickyHeader/>; re-exports ColumnDef",
+      "parameterize": "Declare the dependency; expose column-visibility persistence."
+    },
+    {
+      "id": "ui-pagination",
+      "name": "Server-friendly Pagination",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/pagination.tsx"
+      ],
+      "summary": "Prev/next links driven by searchParams (no client state), linkAs prop for next/link, aria-live status text.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in apps/web leads list page with searchParams filters.",
+      "external": [],
+      "interface": "<Pagination page pageSize total hrefForPage linkAs itemLabel/>",
+      "parameterize": "None."
+    },
+    {
+      "id": "ui-kanban-board",
+      "name": "Kanban primitives (board, column, card)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/kanban.tsx"
+      ],
+      "summary": "Horizontal board with ResizeObserver edge fades, columns with drop highlight, count-flash and role=group aria-label, draggable cards that also open on Enter/Space. Drag-drop is mouse only; keyboard users can open but not move a card.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Drives the sponsorship pipeline; no keyboard move path.",
+      "external": [
+        "HTML5 drag events (no dnd library)"
+      ],
+      "interface": "KanbanBoard, KanbanColumn, KanbanCard",
+      "parameterize": "Add a keyboard 'move to stage' menu to meet WCAG 2.1.1 for drag operations."
+    },
+    {
+      "id": "ui-command-palette",
+      "name": "Command palette (cmdk)",
+      "category": "ui-component",
+      "paths": [
+        "packages/ui/src/components/command-palette.tsx",
+        "apps/web/components/shell/command-palette-provider.tsx"
+      ],
+      "summary": "Cmd/Ctrl+K palette with 150ms exit animation, focus return, aria-modal, Tab trap, shouldFilter=false (the app filters), empty state 'No results. Try a different search.' The web provider adds Actions (Go to Today, Create deal ...) filtered by role and entity search from two letters.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "PRD keyboard-first rule; guide documents behaviour; the provider is app-specific.",
+      "external": [
+        "cmdk ^1.0.4"
+      ],
+      "interface": "<CommandPaletteShell open onOpenChange placeholder value onValueChange/>, CommandGroup, CommandItem, CommandEmpty",
+      "parameterize": "Provider: replace role-filtered actions and entity search."
+    },
+    {
+      "id": "site-ui-bits",
+      "name": "Marketing UI bits (btn, Eyebrow, SectionHeading, Container, PageHero, Steps)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/components/ui/bits.tsx",
+        "apps/site/src/components/ui/page-hero.tsx"
+      ],
+      "summary": "Pill-shaped btn() variants (accent, dark, light, ghost; md min-h-11, lg min-h-14), Eyebrow, SectionHeading, Container (max-w-7xl px-5 sm:px-8), EmptyBlock, StatusBadge, navy PageHero and numbered Steps.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used on every public page; a11y.spec.ts audits all of them.",
+      "external": [],
+      "interface": "btn({variant,size}), <Container/>, <PageHero/>",
+      "parameterize": "Merge with ui-button-cva (two parallel button systems today)."
+    },
+    {
+      "id": "site-safe-motion-primitives",
+      "name": "Reveal, CountUp, Countdown, Marquee (never hide content)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/components/ui/reveal.tsx",
+        "apps/site/src/components/ui/count-up.tsx",
+        "apps/site/src/components/ui/countdown.tsx",
+        "apps/site/src/components/ui/marquee.tsx"
+      ],
+      "summary": "Scroll and number effects built so content is visible without JS or with reduced motion: Reveal arms its hidden state only below the fold, CountUp ships the final value in markup plus sr-only text, Countdown is role=timer and renders after mount, Marquee runs 45px/s, pauses off-screen and becomes a swipeable region under reduced motion.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Axe-clean under reducedMotion 'reduce'; comments explain each rule.",
+      "external": [
+        "IntersectionObserver"
+      ],
+      "interface": "<Reveal delay/>, <CountUp value/>, <Countdown to label/>, <Marquee reverse label gap decorative/> (MARQUEE_SPEED 45)",
+      "parameterize": "None."
+    },
+    {
+      "id": "framer-motion-reveal-stagger",
+      "name": "Framer Motion Reveal/Stagger with MotionConfig",
+      "category": "ui-component",
+      "paths": [
+        "apps/club/src/components/motion/reveal.tsx",
+        "apps/club/app/providers.tsx"
+      ],
+      "summary": "Reveal (0.55s, 22px rise, viewport margin -80px, once), Stagger and StaggerItem; MotionConfig reducedMotion='user' at the root so every framer animation obeys the OS setting.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used across the club landing page.",
+      "external": [
+        "framer-motion ^13.4.0"
+      ],
+      "interface": "<Reveal/>, <Stagger/>, <StaggerItem/>",
+      "parameterize": "None."
+    },
+    {
+      "id": "site-media-facades",
+      "name": "Photo (self-removing on failure) and VideoEmbed (click-to-load)",
+      "category": "ui-component",
+      "paths": [
+        "apps/site/src/components/ui/photo.tsx",
+        "apps/site/src/components/ui/video-embed.tsx",
+        "apps/club/src/components/home/photo.tsx"
+      ],
+      "summary": "Photo removes itself on load failure and uses next/image only for allow-listed hosts; VideoEmbed shows a poster and loads youtube-nocookie only on click.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used on home, microsite, press; privacy-by-default embed.",
+      "external": [
+        "next/image"
+      ],
+      "interface": "<Photo .../>, <VideoEmbed id title/>",
+      "parameterize": "Allow-list hosts."
+    },
+    {
+      "id": "sticky-mobile-cta-bars",
+      "name": "Sticky mobile CTA bars (join bar, ticket bar)",
+      "category": "ui-component",
+      "paths": [
+        "apps/club/src/components/home/join-bar.tsx",
+        "apps/site/src/components/microsite/blocks.tsx"
+      ],
+      "summary": "Phone-only bottom bars that hide over the hero, final CTA and footer via IntersectionObserver, respect safe-area inset, and set visibility:hidden when hidden so they leave the tab order.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Landing-page e2e in apps/club/e2e/landing-page.spec.ts.",
+      "external": [
+        "IntersectionObserver"
+      ],
+      "interface": "<JoinBar priceLabel/>, <StickyTicketBar city dates from href label/>",
+      "parameterize": "Label, href and hide-targets."
+    },
+    {
+      "id": "tab-strip-url-state",
+      "name": "Server-rendered URL-state tab strips",
+      "category": "ui-component",
+      "paths": [
+        "apps/web/components/editions/edition-tab-strip.tsx",
+        "apps/web/components/finance/finance-tab-strip.tsx",
+        "apps/web/components/vendors/vendors-tab-strip.tsx",
+        "apps/web/components/club/club-card-tab-strip.tsx"
+      ],
+      "summary": "Tab links that set ?tab= so the state is shareable and server-rendered, with an orange underline for the active tab. The same markup is copied four times.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Duplicated per feature; Tabs in @isw/ui covers client tabs only.",
+      "external": [],
+      "interface": "<XTabStrip current/> (per feature)",
+      "parameterize": "Collapse into one <TabLinks items current/> in the UI package."
+    },
+    {
+      "id": "ui-page-header",
+      "name": "PageHeader",
+      "category": "layout-page-template",
+      "paths": [
+        "packages/ui/src/components/page-header.tsx"
+      ],
+      "summary": "Page title block: eyebrow, breadcrumb, h1 at 24px/32 semibold, description, primary action (one per screen), secondary actions and optional tabs row.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "First child of every dashboard page template.",
+      "external": [],
+      "interface": "<PageHeader eyebrow title description breadcrumb primaryAction secondary tabs/>",
+      "parameterize": "None."
+    },
+    {
+      "id": "console-app-shell",
+      "name": "Console app shell (sidebar, topbar, drawer, role-filtered nav)",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "apps/web/components/shell/shell-chrome.tsx",
+        "apps/web/components/shell/sidebar.tsx",
+        "apps/web/components/shell/topbar.tsx",
+        "apps/web/lib/nav-config.ts",
+        "apps/web/lib/role-labels.ts",
+        "apps/web/app/(dashboard)/layout.tsx"
+      ],
+      "summary": "240px navy sidebar at lg and above, off-canvas drawer below 1024px with inert on the page behind it and Escape/focus management, 56px translucent topbar with search button and account menu, nav driven by a typed NavItem list (section, roles, lucide icon) filtered by role.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used by every staff screen; documented in the in-app guide; sidebar/topbar rendered as a specimen in shots/console-shell.png.",
+      "external": [
+        "lucide-react",
+        "next-auth (session roles)"
+      ],
+      "interface": "<ShellChrome .../>; NAV_ITEMS: NavItem[]; visibleNavItems(roles)",
+      "parameterize": "Replace nav-config entries and role enum; the sidebar tricolor rule and 'Press K' hint are brand/UX choices to keep or drop."
+    },
+    {
+      "id": "auth-split-layout",
+      "name": "Auth split layout and login forms",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/web/app/(auth)/layout.tsx",
+        "apps/web/components/auth/login-form.tsx",
+        "apps/club/src/components/layout/auth-split-shell.tsx",
+        "apps/club/src/components/auth/login-form.tsx",
+        "apps/club/src/components/auth/sign-in-errors.ts"
+      ],
+      "summary": "Two-panel sign-in: navy brand panel with dot pattern and blurred orbs beside a paper form panel (lg grid-cols-[1.05fr_1fr]); the club version collapses the photo panel to a banner. Login forms offer magic link, optional Google, and a demo passcode; errors map to plain-language messages and the confirmation is enumeration-safe.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "signInErrorMessage mapping; e2e login and signin-link specs in apps/club/e2e.",
+      "external": [
+        "next-auth 5.0.0-beta.32"
+      ],
+      "interface": "AuthSplitShell, LoginForm, signInErrorMessage(error, code)",
+      "parameterize": "Headline copy, panel art, providers list."
+    },
+    {
+      "id": "console-page-templates",
+      "name": "Console page templates (page, list, detail, loading, forbidden, not-found)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/web/components/shell/page-skeleton.tsx",
+        "apps/web/components/shell/edition-not-found.tsx",
+        "apps/web/app/(dashboard)/forbidden.tsx",
+        "apps/web/app/(dashboard)/leads/(list)/page.tsx",
+        "apps/web/app/(dashboard)/leadership/page.tsx"
+      ],
+      "summary": "The repeated page recipe: requireRole() at the top, <div className='pb-16'><PageHeader/><div className='px-6 py-6'>...; list pages read filters and page from searchParams and render DataTable plus Pagination; loading.tsx re-exports PageSkeleton (role=status, aria-busy) with a documented rule about where loading.tsx may live so 404s stay real.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Pattern repeated across 20+ route groups under apps/web/app/(dashboard).",
+      "external": [],
+      "interface": "PageSkeleton, EditionNotFound({module, href}), forbidden.tsx convention",
+      "parameterize": "requireRole and role enum."
+    },
+    {
+      "id": "today-view-cards",
+      "name": "Today view (role-specific to-do cards, setup checklist)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/web/components/today/today-section.tsx",
+        "apps/web/app/(dashboard)/today/page.tsx",
+        "apps/web/lib/getting-started.ts",
+        "apps/web/app/(dashboard)/admin/getting-started.tsx"
+      ],
+      "summary": "Landing page per role: greeting by IST day-part, TodaySection cards with a tone bar (red, gold, neutral), urgent tint, count pill, staggered fade-up and a green check empty state; a getting-started checklist whose done flags come from data.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "PRD rule 'a Today view per role'; today/page.tsx is 630 lines of domain queries.",
+      "external": [
+        "lucide-react"
+      ],
+      "interface": "<TodaySection .../>",
+      "parameterize": "Extract TodaySection and the checklist helper; the queries stay per app."
+    },
+    {
+      "id": "site-marketing-shell",
+      "name": "Marketing site shell (header, mobile nav, footer, skip link)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/app/layout.tsx",
+        "apps/site/src/components/layout/site-header.tsx",
+        "apps/site/src/components/layout/mobile-nav.tsx",
+        "apps/site/src/components/layout/site-footer.tsx"
+      ],
+      "summary": "Skip-to-content link, 92px header with eight nav links, an external member-app link and a 3px tricolor rule, mobile nav (Escape closes, aria-expanded), four-column footer whose links are min-h-11, themeColor #101820 and main#main landmark.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Axe audit of every page; skip-link and landmark checks in a11y.spec.ts.",
+      "external": [
+        "next/font (IBM Plex Sans, Bricolage Grotesque)"
+      ],
+      "interface": "RootLayout, SiteHeader, MobileNav, SiteFooter",
+      "parameterize": "Nav list, footer columns, brand rule, fonts."
+    },
+    {
+      "id": "club-site-shell",
+      "name": "Member-app shell (transparent-over-hero header, navy footer)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/club/src/components/layout/site-header.tsx",
+        "apps/club/src/components/layout/site-footer.tsx",
+        "apps/club/app/layout.tsx"
+      ],
+      "summary": "Sticky h-20 header that is transparent over the hero on / until scrolled 48px, avatar dropdown, 44px mobile tap targets; navy footer with min-h-11 links, tricolor 2px rule, legal nav and white/55 text chosen for AA; title template '%s · ISW Club'.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Landing and legal e2e specs.",
+      "external": [
+        "next-auth"
+      ],
+      "interface": "SiteHeader, SiteFooter",
+      "parameterize": "Nav, legal links, brand."
+    },
+    {
+      "id": "event-microsite-sections",
+      "name": "Event microsite section set (hero, mini-nav, agenda, speakers, tickets, venue, FAQ)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/site/src/components/microsite/landing.tsx",
+        "apps/site/src/components/microsite/sections.tsx",
+        "apps/site/src/components/microsite/agenda.tsx",
+        "apps/site/src/components/microsite/speakers.tsx",
+        "apps/site/src/components/microsite/tickets.tsx",
+        "apps/site/src/components/microsite/mini-nav.tsx",
+        "apps/site/src/components/microsite/blocks.tsx",
+        "apps/site/src/components/microsite/edition-actions.tsx",
+        "apps/site/src/components/city/skyline.tsx",
+        "apps/site/app/editions/[slug]/page.tsx"
+      ],
+      "summary": "A per-event landing page driven by CMS data and an accent colour: hero with city skyline, countdown and ticket card; sticky section mini-nav (IntersectionObserver); agenda with day, track and room filters and a timezone caption; speaker grid with Dialog bios; tickets with idempotency key, sold-out and 'Only N left' states; sponsors, venue, gallery, recap, FAQ.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "microsite-landing.spec.ts, backend-content.spec.ts, a11y.spec.ts; shots/microsite-accent.jpg shows the accent override.",
+      "external": [
+        "IntersectionObserver",
+        "Radix Dialog via @isw/ui"
+      ],
+      "interface": "<MicrositeHero edition past hasTickets from/>, <MiniNav items cta/>, <Agenda sessions timezone/>, <SpeakerGrid speakers timezone/>, <Tickets editionSlug tickets/>, <Section id title eyebrow tone/>",
+      "parameterize": "Data contract from the CMS API (isw-api.ts); skyline art per city."
+    },
+    {
+      "id": "public-token-portal-pages",
+      "name": "Public token-link portal pages (badge, agenda, recap, survey, investor)",
+      "category": "layout-page-template",
+      "paths": [
+        "apps/web/app/badge/[qrToken]/page.tsx",
+        "apps/web/app/agenda/me/[qrToken]/page.tsx",
+        "apps/web/app/recap/[qrToken]/page.tsx",
+        "apps/web/components/shared/portal-link-expired.tsx",
+        "apps/web/lib/qr.ts"
+      ],
+      "summary": "Mobile-first pages opened from an emailed or QR link with no login: navy header, content card, tricolor rule footer, QR rendered as inline SVG, signed expiring link and a shared PortalLinkExpired state; the browser tab never says 'ISW OS'.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Only the badge page was read in depth; others share the layout by convention.",
+      "external": [
+        "qrcode"
+      ],
+      "interface": "PortalLinkExpired; qr.ts: signedBadgeUrl, signPortalUrl, verifyPortalLink (valid|invalid|expired), renderQrSvg(text,size)",
+      "parameterize": "Token verification and page copy."
+    },
+    {
+      "id": "site-home-marketing-sections",
+      "name": "Marketing home sections (stats band, city rail, recap, press strip, speaker and logo walls)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/components/home/sections.tsx",
+        "apps/site/src/components/home/extras.tsx",
+        "apps/site/src/components/home/words.ts"
+      ],
+      "summary": "Composable landing sections: StatsBand with CountUp, CityRail, Recap, ResourcesTeaser, PressStrip, SpeakerWall, LogoWall, hero with rotating words.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "593-line sections.tsx; audited by a11y.spec.ts.",
+      "external": [],
+      "interface": "Section components fed from apps/site/src/content/site.ts",
+      "parameterize": "Copy and imagery come from content/site.ts."
+    },
+    {
+      "id": "site-form-kit",
+      "name": "Public form kit (Field, inputCls, Honeypot, idempotency, SubmitButton, Sent/Offline panels)",
+      "category": "forms-validation",
+      "paths": [
+        "apps/site/src/components/ui/form-bits.tsx",
+        "apps/site/src/components/forms/form-parts.tsx",
+        "apps/site/src/lib/form-state.ts",
+        "apps/site/src/components/contact/contact-form.tsx"
+      ],
+      "summary": "Server-action forms built for hostile and flaky conditions: Field wires aria-invalid and aria-describedby, inputs are min-h-12 with 16px text (no iOS zoom), a honeypot field isw_leave_empty, idempotency key from crypto.randomUUID, useFormStatus SubmitButton, FormAlert, SentPanel, OfflinePanel when the backend is down, AgreeBox for consent.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "a11y.spec.ts audits each form with errors visible; contact-form.spec.ts, writes.spec.ts, applications.spec.ts.",
+      "external": [
+        "react useFormStatus",
+        "Next server actions"
+      ],
+      "interface": "<Field/>, inputCls, <Honeypot/> (HONEYPOT_FIELD), useIdempotencyKey(state), <SubmitButton ready idle busy/>, <FormAlert/>, <SentPanel/>, <OfflinePanel/>, <AgreeBox/>, IDLE form state",
+      "parameterize": "Copy strings and the action signature."
+    },
+    {
+      "id": "club-join-form",
+      "name": "Join form (react-hook-form + zod, server errors, consents, payment modes)",
+      "category": "forms-validation",
+      "paths": [
+        "apps/club/src/components/join/join-form.tsx",
+        "apps/club/src/components/join/join-success.tsx",
+        "apps/club/src/components/join/payment-pending.tsx",
+        "apps/club/src/lib/phone.ts"
+      ],
+      "summary": "noValidate form with zodResolver, aria-invalid and aria-describedby per field, server field errors mapped with setError and shouldFocus, consents never pre-ticked with legal links opening in a new tab plus sr-only text, a price card, payment modes gateway/demo/unavailable, and a success toast.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "join.spec.ts, join-hardening.spec.ts, intake-consent-and-email.spec.ts.",
+      "external": [
+        "react-hook-form ^7.54.2",
+        "@hookform/resolvers",
+        "zod ^3.24.1",
+        "sonner"
+      ],
+      "interface": "<JoinForm .../> (JoinPaymentsMode gateway|demo|unavailable); toE164(raw), E164_PATTERN, PHONE_MESSAGE",
+      "parameterize": "Field set, price card and payment adapters."
+    },
+    {
+      "id": "error-humaniser",
+      "name": "User-facing error humaniser (lib/errors)",
+      "category": "forms-validation",
+      "paths": [
+        "packages/ui/src/lib/errors.ts"
+      ],
+      "summary": "describeError/getErrorMessage turn zod issues, Prisma errors and unknown throws into one plain sentence with humanised field names; withUserFacingErrors places the display-safe message in the error digest so it survives Next.js production redaction.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "204 lines; exported as @isw/ui/errors; strips JSON and Prisma dumps.",
+      "external": [
+        "zod"
+      ],
+      "interface": "describeError(err), getErrorMessage(err, fallback), withUserFacingErrors(action); exported at @isw/ui/errors",
+      "parameterize": "Field-name dictionary."
+    },
+    {
+      "id": "metric-tile-provenance",
+      "name": "MetricTile with provenance tooltip and 'Not captured' state",
+      "category": "analytics-reporting",
+      "paths": [
+        "packages/ui/src/components/metric-tile.tsx"
+      ],
+      "summary": "KPI tile (plain or card variant, accents orange/green/navy/gold/red/blue) whose tooltip shows definition, formula, source and as-of; renders 'Not captured' rather than zero or blank; optional progress bar (role=progressbar) and auto-toned delta.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Implements PRD rule 'numbers carry provenance'; used by the Today view and impact grids.",
+      "external": [],
+      "interface": "<MetricTile label value delta deltaTone provenance notCaptured size variant icon accent progress/>",
+      "parameterize": "None."
+    },
+    {
+      "id": "impact-metric-grid-print",
+      "name": "Impact metric grid, publish banner and print layout",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/web/components/impact/metric-grid.tsx",
+        "apps/web/components/impact/publish-banner.tsx",
+        "apps/web/app/impact/editions/[id]/print/page.tsx",
+        "apps/web/app/impact/season/[id]/print/page.tsx",
+        "apps/web/app/impact/sponsors/[organisationId]/print/page.tsx"
+      ],
+      "summary": "Grouped MetricTile sections with provenance for impact reports, a publish banner, and print pages using break-inside-avoid and a 3-column grid for PDF export.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "2353 lines of impact components (sampled).",
+      "external": [],
+      "interface": "<ImpactMetricGrid .../>",
+      "parameterize": "Metric definitions come from packages/metrics."
+    },
+    {
+      "id": "cohort-bar-chart",
+      "name": "Cohort bar chart (recharts)",
+      "category": "analytics-reporting",
+      "paths": [
+        "apps/web/components/club/cohort-chart.tsx",
+        "apps/web/components/club/cohort-chart-loader.tsx"
+      ],
+      "summary": "The only chart in the repo: a recharts bar chart with hardcoded hex (grid #E2DED2, tick #7C8794, bar #F47B20) and token-matching tooltip; lazy-loaded through a loader.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "No shared chart theme, palette or axis components exist.",
+      "external": [
+        "recharts ^2.15.0"
+      ],
+      "interface": "<CohortRetentionChart rows/> (CohortChartRow)",
+      "parameterize": "Needs a chart theme (series palette, axis, tooltip) before it is reusable."
+    },
+    {
+      "id": "site-copy-externalisation",
+      "name": "Centralised editorial copy and data (content/*)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/content/site.ts",
+        "apps/site/src/content/cities.ts",
+        "apps/site/src/content/tools.ts",
+        "apps/site/src/content/glossary.ts",
+        "apps/site/src/content/press.ts",
+        "apps/site/src/content/legal.ts"
+      ],
+      "summary": "All marketing copy lives in typed constants (SEASON_ONE, PLAN, CONTACT, HOME, EDITION incl. empty-state copy and FAQ, FOOTER, SPONSOR_PAGE, AWARDS_PAGE, PITCH_PAGE, CONTACT_PAGE, FORM_OFFLINE) so pages hold layout only; copy rules are enforced by tests (no em dash, no 'ISW OS', no mailto).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "founder-resources.spec.ts and site-pages.spec.ts assert the copy rules.",
+      "external": [],
+      "interface": "import { HOME, EDITION, FOOTER, ... } from '@/content/site'",
+      "parameterize": "This is the pattern to copy; the content is ISW-specific."
+    },
+    {
+      "id": "seo-jsonld-sitemap-llms-ics",
+      "name": "SEO plumbing (JSON-LD, sitemap, robots, llms.txt, .ics, OG routes)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/components/ui/json-ld.tsx",
+        "apps/site/src/lib/llms.ts",
+        "apps/site/src/lib/calendar.ts",
+        "apps/site/app/sitemap.ts",
+        "apps/site/app/robots.ts",
+        "apps/site/app/llms.txt/route.ts",
+        "apps/site/app/llms-full.txt/route.ts",
+        "apps/site/app/editions/[slug]/calendar.ics/route.ts"
+      ],
+      "summary": "JsonLd component with breadcrumbLd and faqLd (escapes '<'), sitemap and robots route handlers, an llms.txt and llms-full.txt for AI crawlers generated from content, and a per-edition calendar.ics download.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Public-pages e2e; README SEO notes.",
+      "external": [
+        "next metadata routes"
+      ],
+      "interface": "<JsonLd data/>, breadcrumbLd(base, trail), faqLd(items), llmsIndex(base), llmsFull(base), editionCalendarEvent(e), toIcs(ev), googleCalendarUrl(ev)",
+      "parameterize": "Site name, URL base and content sources."
+    },
+    {
+      "id": "og-share-card-renderers",
+      "name": "OG and share-card image renderers (ImageResponse)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/site/src/lib/share-card.tsx",
+        "apps/site/app/opengraph-image.tsx",
+        "apps/site/app/editions/[slug]/opengraph-image.tsx",
+        "apps/web/app/api/social-card/[qrToken]/route.ts",
+        "apps/club/app/opengraph-image.png"
+      ],
+      "summary": "1200x630 OG card with title size by length (190/150/112/84) and an 18px tricolor bar; a 1080x1080 attendee share card whose headline is chosen by priority pitcher, speaker, award winner, attendee.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Both use the default typeface, not Plex; the share card still says 'ISW OS' (noted in docs/prd-conformance.md).",
+      "external": [
+        "next/og ImageResponse"
+      ],
+      "interface": "shareCard({...}) returning an ImageResponse tree with SHARE_CARD_SIZE 1200x630; GET /api/social-card/[qrToken]",
+      "parameterize": "Load brand fonts into Satori; token-driven colours."
+    },
+    {
+      "id": "club-editorial-landing",
+      "name": "Editorial landing sections (hero, benefits, how it works, tiers, season band, final CTA)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/club/src/components/home/hero.tsx",
+        "apps/club/src/components/home/benefits.tsx",
+        "apps/club/src/components/home/how-it-works.tsx",
+        "apps/club/src/components/home/tiers.tsx",
+        "apps/club/src/components/home/season-band.tsx",
+        "apps/club/src/components/home/final-cta.tsx",
+        "apps/club/src/components/home/art.tsx",
+        "apps/club/app/page.tsx"
+      ],
+      "summary": "'Bold editorial' membership landing: photo under navy wash with rings and a CSS member card, numbered benefit tiles with drawn UI illustrations (aria-hidden), tier cards (one open, others 'Opening soon' dashed), saturated orange season band with ink text at 6.6:1, final CTA, per-section focus ring colour.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "landing-page.spec.ts; shots/club-hero.png is a specimen of the hero.",
+      "external": [
+        "framer-motion",
+        "next/image"
+      ],
+      "interface": "Section components composed in app/page.tsx",
+      "parameterize": "Copy, photography, tier list."
+    },
+    {
+      "id": "legal-document-templates",
+      "name": "Legal page templates (markdown renderer, legal document layout)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "apps/club/src/components/legal/legal-document.tsx",
+        "apps/club/src/components/legal/markdown.tsx",
+        "apps/club/content/legal/refunds.md",
+        "apps/club/app/(legal)/privacy/page.tsx",
+        "apps/site/src/components/legal/legal-page.tsx",
+        "apps/site/src/content/legal.ts"
+      ],
+      "summary": "Prose layout for Terms/Privacy/Refunds/Contact with a small in-house markdown renderer; the site rule is that legal pages never invent an operator name.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "legal-pages.spec.ts in apps/club/e2e.",
+      "external": [],
+      "interface": "<LegalDocument/> with Prose, Notice, MissingNotices, ContactCard, SeeAlso helpers",
+      "parameterize": "Legal text per project (needs counsel review)."
+    },
+    {
+      "id": "in-app-staff-guide",
+      "name": "In-app staff guide (typed content, searchable)",
+      "category": "admin-console",
+      "paths": [
+        "apps/web/lib/guide/types.ts",
+        "apps/web/lib/guide/content-basics.ts",
+        "apps/web/lib/guide/content-season.ts",
+        "apps/web/lib/guide/content-money.ts",
+        "apps/web/lib/guide/content-club-admin.ts",
+        "apps/web/components/guide/guide-search.tsx",
+        "apps/web/app/(dashboard)/guide/page.tsx",
+        "apps/web/public/guide"
+      ],
+      "summary": "A /guide route whose content is plain typed data (GuideGroup, GuideSection with summary, tour, tasks, tips, careful), screenshots per screen, access rules read from nav-config so they cannot drift, and client-side search.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Types file documents authoring rules ('name buttons exactly as on screen').",
+      "external": [],
+      "interface": "GuideSection {id,title,href,screenshot,summary,tour,tasks,tips,careful,roles,keywords}",
+      "parameterize": "Content only."
+    },
+    {
+      "id": "branded-email-shell",
+      "name": "Branded HTML email shell with plain-text fallback",
+      "category": "messaging-notifications",
+      "paths": [
+        "apps/web/lib/comms/email-template.ts",
+        "apps/web/lib/comms/email-template-legal.ts",
+        "apps/club/src/lib/comms/email-footer.ts"
+      ],
+      "summary": "Table-based 560px white card on a paper background with navy header (28px logo), a 5px tricolor gradient row, ink text, hidden preheader, unsubscribe footer and htmlToPlainText fallback.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for all outbound comms from the console; inline hexes duplicate the tokens.",
+      "external": [],
+      "interface": "renderEmailTemplate(bodyHtml, options: EmailTemplateOptions), htmlToPlainText(html)",
+      "parameterize": "Colours, logo URL, footer legal text."
+    },
+    {
+      "id": "offline-first-scanner-ui",
+      "name": "Offline-first QR scanner UI",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/components/delegates/scanner-client.tsx",
+        "apps/web/components/delegates/scan-db.ts",
+        "apps/web/components/delegates/qr-detector.ts",
+        "apps/web/public/sw.js",
+        "apps/web/public/scanner-decoder"
+      ],
+      "summary": "Camera scanner for door staff: IndexedDB queue and roster download, service-worker offline shell, haptic patterns via navigator.vibrate, aria-live result banner with states SUCCESS (green), DUPLICATE (gold), NOT_FOUND (red), LOCKED, TICKET_VOID, optimistic 'Scanned, syncing' and 'Saved on this device' messages, role=alert for not-saved.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "1616-line client; shots/scanner-states.png renders the banner states from the real classes.",
+      "external": [
+        "IndexedDB",
+        "service worker",
+        "navigator.vibrate",
+        "BarcodeDetector (native) with barcode-detector / zxing-wasm ponyfill served from public/scanner-decoder"
+      ],
+      "interface": "<ScannerClient .../>; scan-db.ts IndexedDB queue",
+      "parameterize": "Ticket and roster model; banner state set is reusable on its own."
+    },
+    {
+      "id": "live-counter-display",
+      "name": "Full-screen live counter (polling with stale marker)",
+      "category": "realtime-sync",
+      "paths": [
+        "apps/web/components/delegates/live-counter-client.tsx",
+        "apps/web/app/api/delegates/live-counter/route.ts"
+      ],
+      "summary": "Navy projector screen with big numerals and per-type progress bars, polling every 8s with a 7s abort and a visible 'Connection lost, showing last known values' state.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Pattern for any wall display.",
+      "external": [
+        "fetch + AbortController"
+      ],
+      "interface": "<LiveCounterClient .../>",
+      "parameterize": "Metric list and endpoint."
+    },
+    {
+      "id": "member-card-face",
+      "name": "Member card face (QR, standing pills)",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/club/src/components/card/card-face.tsx",
+        "apps/club/src/components/home/member-card.tsx",
+        "apps/club/app/card/page.tsx"
+      ],
+      "summary": "Membership card with QR and standing pills (ACTIVE green, PAST_DUE gold, ENDED); the marketing version is rebuilt in CSS with container-query units (.mcard in apps/club/app/globals.css) and a 'Sample card.' caption.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "member-card.spec.ts.",
+      "external": [
+        "qrcode"
+      ],
+      "interface": "<CardFace card verifyUrl/> (async server component)",
+      "parameterize": "Fields and brand."
+    },
+    {
+      "id": "founder-toolkit-calculators",
+      "name": "Founder toolkit calculators and finders",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/site/src/components/toolkit",
+        "apps/site/src/content/tools.ts",
+        "apps/site/src/content/schemes.ts",
+        "apps/site/src/content/dpiit.ts",
+        "apps/site/app/toolkit"
+      ],
+      "summary": "Seven public tools (runway, dilution, unit economics, DPIIT checker, scheme finder, readiness scorecard, deck checklist) with a shared Result dl block and NumField, plus a glossary and government-schemes directory with a verified-on date rule.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "founder-resources.spec.ts (7 tools, 390px no horizontal scroll).",
+      "external": [],
+      "interface": "tools.tsx exports; Result, NumField",
+      "parameterize": "India-specific content; the calculator chrome is reusable."
+    },
+    {
+      "id": "pipeline-board-optimistic-move",
+      "name": "Pipeline board with optimistic stage move and rollback",
+      "category": "domain-vertical",
+      "paths": [
+        "apps/web/components/sponsorship/pipeline-board.tsx",
+        "apps/web/components/sponsorship/deal-quick-view-sheet.tsx"
+      ],
+      "summary": "Kanban of deals: optimistic move, rollback with toast on server failure, confirm dialogs for SIGN and LOST, per-currency column totals that never blend currencies, owner filter kept in the URL via history.replaceState, card opens a right Sheet quick view.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Implements PRD 'optimistic UI with honest failure' and 'no modal stacking'.",
+      "external": [
+        "@isw/ui kanban"
+      ],
+      "interface": "<PipelineBoard .../>; OwnerFilter",
+      "parameterize": "Stages and card fields."
+    },
+    {
+      "id": "locale-india-formatters",
+      "name": "Locale formatters (INR, Lakh/Crore, IST, hydration-safe)",
+      "category": "other",
+      "paths": [
+        "packages/ui/src/lib/format.ts",
+        "apps/site/src/lib/format.ts",
+        "apps/site/src/lib/phone.ts",
+        "apps/club/src/lib/phone.ts"
+      ],
+      "summary": "formatMoney (minor units + ISO currency, optional compact Indian Cr/L/K or standard K/M/B/T notation) built on toFixed to avoid SSR/client mismatch, sumByCurrency and formatMoneyByCurrency that never blend currencies, formatNumber en-IN, formatPercent, formatDate/DateTime/RelativeTime in Asia/Kolkata, HIDDEN_CURRENCIES (AED shows an em dash), plus per-app phone normalisers.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by console, club and site; deterministic output documented in comments.",
+      "external": [],
+      "interface": "formatMoney(minor,currency,{compact}), sumByCurrency, formatMoneyByCurrency, formatNumber, formatPercent, formatDate/DateTime/RelativeTime, DISPLAY_TIME_ZONE, HIDDEN_CURRENCIES, isCurrencyHidden, initials; site: toInternationalPhone, looksLikePhone; club: toE164",
+      "parameterize": "Locale, default currency, display timezone, hidden currencies."
+    },
+    {
+      "id": "a11y-axe-e2e-harness",
+      "name": "Axe accessibility e2e harness",
+      "category": "testing-qa",
+      "paths": [
+        "apps/site/e2e/a11y.spec.ts",
+        "apps/site/e2e/helpers.ts",
+        "apps/web/playwright.a11y.config.ts",
+        "apps/web/tests/e2e/a11y-public-forms.spec.ts"
+      ],
+      "summary": "Playwright plus @axe-core/playwright run of WCAG 2.1 A/AA over every public page and over each form with its errors showing, with reducedMotion 'reduce', skip-link and landmark assertions.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Covers every route listed in apps/site/app; README states the rule.",
+      "external": [
+        "@playwright/test",
+        "@axe-core/playwright"
+      ],
+      "interface": "Playwright specs; apps/web/playwright.a11y.config.ts",
+      "parameterize": "Route list and base URL."
+    },
+    {
+      "id": "copy-and-layout-guard-specs",
+      "name": "Copy and layout guard specs (no em dash, no mailto, no horizontal scroll)",
+      "category": "testing-qa",
+      "paths": [
+        "apps/site/e2e/founder-resources.spec.ts",
+        "apps/site/e2e/site-pages.spec.ts",
+        "apps/site/e2e/mock-api",
+        "apps/site/scripts/dev-mock.mjs",
+        "apps/site/scripts/screenshots.mjs"
+      ],
+      "summary": "Tests that encode content policy as assertions (tool copy has no em dash and never names 'ISW OS', no mailto or email address on public pages, 390px has no horizontal scroll) plus a mock API server so the site can run and be screenshotted without the backend.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "pnpm dev:site:mock; screenshots.mjs.",
+      "external": [
+        "@playwright/test"
+      ],
+      "interface": "specs + mock-api/server.mjs",
+      "parameterize": "Banned-string list and routes."
+    }
+  ],
+  "lessons": [
+    "Keep buttonVariants in a file without 'use client' so server components can style links as buttons; the interactive Button wraps it.",
+    "Encode content policy as e2e assertions (no em dash in tool copy, never name the internal product on public pages, no mailto or email address, no horizontal scroll at 390px) so voice survives future edits.",
+    "White text on brand orange is 2.73:1 and fails; the system uses ink (#191510) on orange (6.66:1). Document and test such pairs; ink-3 (#7C8794) at 3.40:1 on paper shows what happens when it is not enforced.",
+    "Derive tenant accents from one hex: compute on-accent, accent-text (>=4.5:1 on paper) and accent-on-dark (>=4.5:1 on navy) and apply as inline CSS variables on a wrapper; fall back to brand colour on invalid input.",
+    "Make numbers carry provenance (definition, formula, source, as-of) and render 'Not captured' instead of zero or blank; never blend currencies in totals.",
+    "Scroll and count-up effects must never hide content: arm the hidden state only below the fold and outside reduced motion, ship the final value in markup, gate all decorative motion with prefers-reduced-motion: no-preference.",
+    "Carry the user-facing error message in the error digest (withUserFacingErrors) so it survives Next.js production redaction; strip zod and Prisma dumps to one plain sentence.",
+    "Format money and numbers with deterministic toFixed-based code (compact Cr/L/K) to avoid SSR/client hydration mismatches.",
+    "Run axe on every public page and on every form with its errors showing, under reducedMotion 'reduce'; add a mock API (pnpm dev:site:mock) so the public site can be audited and screenshotted without the backend.",
+    "Field tools need offline-first UX: IndexedDB queue, service-worker shell, honest intermediate states ('Saved on this device'), haptics and an aria-live result banner.",
+    "Put marketing copy in typed content modules (apps/site/src/content/site.ts) and generate llms.txt, sitemap, JSON-LD and .ics from the same data.",
+    "Write the staff guide as typed data and derive who-can-open-what from nav-config so documentation cannot drift from permissions.",
+    "Debt to avoid in Foundry: two button systems and two input systems, base CSS copied into three apps, off-token hex scattered in components, no semantic token layer or dark mode, undeclared deps in the UI package (@tanstack/react-table, sonner), four copies of the tab strip, mouse-only kanban drag, control borders at 1.35:1 contrast, no shared chart theme."
+  ],
+  "secrets_found": [],
+  "coverage": "Read in depth: packages/ui (all 30 files), apps/site (layout, globals.css, content/site.ts, lib/accent.ts, format.ts, share-card.tsx, llms.ts, calendar.ts, components/ui, forms, microsite, layout, README, a11y/founder-resources/site-pages specs), apps/club (layouts, globals.css, header/footer, auth shell, home sections, motion, join form, legal renderer, card face), apps/web (shell, auth layout and login, Today section, scanner, live counter, pipeline board, tab strips, impact grid, cohort chart, email template, social card, badge page, guide types/content sample), PRD section 3 and docs inventory. Computed here: WCAG contrast of token pairs, accentTokens outputs, em-dash counts (site ~0, web ~783, club ~38), dark: usage (0), UI package dependency declarations. Sampled only: apps/web dashboard pages and large feature component dirs (sponsorship, delegates, admin, finance, programme, comms, impact, fund-connect, awards, exhibitors, vendors, editions, people, sequences, automations, club, war-room), apps/site content data (schemes-data.ts 8680 lines unread), club route files, other public portal pages. Skipped as non-experience: apps/web/lib (243), apps/web e2e dirs (199), apps/club e2e dirs (32) and src/lib (50), apps/worker (6), packages/db (59), packages/ai (26), packages/metrics (13), public assets (94), scripts, docs ops files, lockfile and configs. Node_modules absent so the apps were not run; the five images in shots/ are specimens rendered from the real preset and class strings with illustrative sample data. No secrets found; .env.example not opened.",
+  "design": {
+    "palette": [
+      "navy #101820",
+      "navy-2 #1C2733",
+      "orange #F47B20 (50 #FFF4EA, 100 #FFE4CB, 200 #FFC894, 300 #FFA85C, 400 #FB8F38, 600 #DB6210, 700 #B44C0C, 800 #8C3B0C, 900 #6E300E)",
+      "green #176B3A (50 #EAF6EE, 100 #CDEBD8)",
+      "forest #0D5130",
+      "gold #F5B544 (50 #FEF7E9)",
+      "paper #F8F7F2",
+      "ink #191510",
+      "ink-2 #46505C",
+      "ink-3 #7C8794",
+      "line #E2DED2",
+      "red #B23A2E (50 #FBEBE9)"
+    ],
+    "fonts": [
+      "IBM Plex Sans 400/500/600/700 via next/font/google, var --font-plex-sans (all apps)",
+      "Bricolage Grotesque variable, var --font-display (club and site display type)",
+      "tabular numerals on html (web, club), lining numerals (site)"
+    ],
+    "ui_libs": [
+      "Tailwind CSS 3.4 + tailwindcss-animate",
+      "Radix UI",
+      "class-variance-authority",
+      "lucide-react",
+      "cmdk",
+      "sonner",
+      "@tanstack/react-table",
+      "react-hook-form + zod",
+      "recharts",
+      "framer-motion (club)"
+    ],
+    "dark_mode": "None. The preset sets darkMode ['class'] but there are zero dark: utilities, no next-themes and no prefers-color-scheme; dark areas (sidebar, heroes) are fixed navy sections.",
+    "theming": "Build-time Tailwind preset (packages/ui/tailwind-preset.ts, hex literals) consumed by every app; the only runtime theming is five CSS variables (--accent, --on-accent, --accent-text, --accent-on-dark, --accent-soft) computed from one hex by apps/site/src/lib/accent.ts and applied inline per edition microsite, plus per-section --focus on the club landing.",
+    "language": "English only (locale en_IN, html lang en); IST display default, Indian numbering (K/L/Cr), INR primary with Razorpay (Stripe for others), AED hidden; copy hardcoded in web and club components, centralised in apps/site/src/content/site.ts; no i18n library or catalogs."
+  }
+}

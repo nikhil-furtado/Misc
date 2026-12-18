@@ -1,0 +1,310 @@
+{
+  "unit": "ui-scaffold",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 16,
+  "acceptance_total": 16,
+  "acceptance_held": 16,
+  "acceptance": [
+    {
+      "item": "foundry verify ui-scaffold --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "run-heavy node bin/foundry.mjs verify ui-scaffold --strict: C01-C06, C11, C12, C13 (35 scanned), C17, C19, C23, C24 pass, C14 not applicable, C07-C10, C15, C16, C18, C20-C22, C25 not-installed -> exit 1, receipt verified-partial. Bootstrap legs re-run in my own tree /tmp/fv-ui-scaffold-2 with my own install of the exact pins: strict tsc 0 diagnostics; vitest 14 files 55/55 under TZ=Asia/Kolkata and TZ=UTC (FOUNDRY_TEST_SHUFFLE=5); node --test contract-doc 4/4 both zones with cwd /tmp; guard --copy-set --layer foundation 35 files 0 findings; ESLint 10.17.0 with the root config 0 problems."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps to a test, lesson, gotcha or reason (C24)",
+      "holds": true,
+      "evidence": "C24 pass (28 scanned); Ported tests table covers picasso architecture.test.ts (ported, merged, not portable with reasons); every candidate verification line maps to a cited test title (see test list) or deviation."
+    },
+    {
+      "item": "tsc --noEmit strict",
+      "holds": true,
+      "evidence": "tsc 5.9.3 -p over modules/ui-scaffold and design-tokens-contract/src with the root tsconfig.base.json: exit 0. A scratch file built from the AGENT.md Wire lines (barrel, ./next, rule pack, RovingOptions dir rtl, ANNOUNCE_DELAY_MS) also typechecks."
+    },
+    {
+      "item": "vitest: cn() keeps a custom text-dense class when merged with text-sm and still dedupes p-2 p-4",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-2] passes; cn('p-2 p-4') = 'p-4' confirmed by hand."
+    },
+    {
+      "item": "vitest: AppLink renders a plain anchor with no provider and the supplied component with one",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-5] passes; the round-1 prefetch mutation (PlainLink passes prefetch to <a>) is now killed by the console.error spy."
+    },
+    {
+      "item": "Unit: for every custom size S and colour C, cn('text-S text-C') keeps both; cn('text-sm text-S') keeps the last",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-1] passes over all 10 steps x 83 colours; declared probe text: [] killed (3 tests)."
+    },
+    {
+      "item": "Regression: text-[11px]-equivalent badge plus colour class renders 11px in a jsdom computed-style fixture",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-4] passes."
+    },
+    {
+      "item": "tsc --noEmit and an import test for server and client components",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-19] passes (barrel renders on a server, use client placement); my own renderToString of a component using useReturnFocus(open=true) does not throw."
+    },
+    {
+      "item": "vitest: announce clears then sets so repeated messages are re-read",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-7] passes; declared probe killed; the round-1 survivor (delay -> 0) is now killed by the ANNOUNCE_DELAY_MS-1 / ANNOUNCE_DELAY_MS test."
+    },
+    {
+      "item": "vitest: useReturnFocus uses the fallback list and survives re-renders",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-8] both tests pass; round-1 major fixed: my own jsdom tests return focus to the trigger with autoFocus under StrictMode, with a child that focuses in useEffect, when opened in a transition, when mounted open under StrictMode, and to the second trigger on a second opening. Declared probe and the round-1 bug reinstated (save in the layout effect) are both killed."
+    },
+    {
+      "item": "vitest: SkipLink moves focus to main",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-10] passes."
+    },
+    {
+      "item": "vitest fixtures for each rule: passing and failing tree via arch-rules-enforcer's runRules",
+      "holds": true,
+      "evidence": "rules.test.ts and rules-edges.test.ts give a passing and a failing tree per rule through the pack's own pure runRules (tools/gates exports none; recorded deviation)."
+    },
+    {
+      "item": "Smoke: rule pack against the template app (exit 0) and a fixture with a raw hex and an emoji (exit 1)",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-18] passes on a synthetic clean app tree (no template exists yet; recorded deviation)."
+    },
+    {
+      "item": "node:test parses the UI conventions document and fails for a rule line lacking an existing Enforced by path or manual",
+      "holds": true,
+      "evidence": "contract-doc 4/4; mutation dropping the 'path or manual' check is killed; the ESLint snippet regex checked by me with the ESLint 10.17 Linter: alias, relative and src-rooted deep imports flagged, barrel and ../components/ui/index clean."
+    },
+    {
+      "item": "Every specimen renders in every theme and mode with zero serious/critical axe violations in jsdom",
+      "holds": true,
+      "evidence": "[INV-ui-scaffold-11] passes (foundry-plain light and dark, axe minus color-contrast). No real-browser pass: Chrome is not installed and is out of scope here."
+    },
+    {
+      "item": "src line count within the size budget for effort M",
+      "holds": true,
+      "evidence": "C19 pass; src 559 lines, src+css 612, with rule-packs 1072, all under 1500."
+    }
+  ],
+  "invariants_attacked": 11,
+  "invariants_survived_attack": 8,
+  "mutations": [
+    {
+      "invariant": "INV-ui-scaffold-1",
+      "mutation": "declared probe text: textSizes -> text: []",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-7",
+      "mutation": "declared probe: remove region.textContent = ''",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-7",
+      "mutation": "setTimeout delay ANNOUNCE_DELAY_MS -> 0",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-8",
+      "mutation": "declared probe: remove the render-phase read",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-8",
+      "mutation": "save focusedElement() in the layout effect (the round-1 bug)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "declared probe: l.matchAll(HEX) -> []",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "fragment-link exemption dropped",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "CSS id selector read as a colour",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "named-colour check dead",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "white/black palette alternative removed",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-12",
+      "mutation": "bare dingbat pictograph alternative removed",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-13",
+      "mutation": "declared probe: relative specifiers not resolved",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-13",
+      "mutation": "require( dropped from SPECIFIER",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-13",
+      "mutation": "only the first import per line read",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-13",
+      "mutation": "src-rooted/root-relative specifiers not resolved",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-14",
+      "mutation": "unclosed quote consumes its newline uncounted (round-1 bug)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-14",
+      "mutation": "test/spec files not skipped by default",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-14",
+      "mutation": "strings on import/require lines read as user text",
+      "killed": false
+    },
+    {
+      "invariant": "INV-ui-scaffold-15",
+      "mutation": "empty body passes",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-15",
+      "mutation": "braces not skipped in the opening tag",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-15",
+      "mutation": "spread no longer accepted",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-17",
+      "mutation": "hatch for an off rule reported unused",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-17",
+      "mutation": "hatches read from string literals too",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-20",
+      "mutation": "declared probe: colours unregistered",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-20",
+      "mutation": "refusal not thrown",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-5",
+      "mutation": "PlainLink passes prefetch to <a>",
+      "killed": true
+    },
+    {
+      "invariant": "INV-ui-scaffold-21",
+      "mutation": "'neither path nor manual' check removed",
+      "killed": true
+    },
+    {
+      "invariant": "roving (no id)",
+      "mutation": "dir rtl ignored",
+      "killed": true
+    },
+    {
+      "invariant": "rule-pack performance guard",
+      "mutation": "CODE_SHAPED tail reverted to overlapping whitespace quantifiers (round-1 shape)",
+      "killed": true
+    }
+  ],
+  "prior_findings": "Round 1: 2 major, 9 minor. Both majors fixed and verified by mutation and by my own scenarios (useReturnFocus with autoFocus/layout/useEffect focus, StrictMode, transitions, mounted-open; barrel-imports relative, src-rooted, root-relative, require, dynamic import, several imports per line). Minors fixed: lexer newline after an unclosed quote, CODE_SHAPED linear (perf guard kills the old shape), status-needs-label tag reading, text rules skip tests, fragment links and id selectors, named colours in declarations, white/black, bare dingbats, hatches only in comments, off-rule hatches, prefetch test, createCn refusal of utility-owned names (lg, base, 2, none, cover, center, solid, inset, x, y ... refused; ok for contract names), ANNOUNCE_DELAY_MS pinned and exported, roving dir rtl, AGENT.md names lex and RULES. Partly open: the regex-literal half of the lexer minor (finding 3).",
+  "commands_run": [
+    "python3 tools/unit_brief.py ui-scaffold --stdout",
+    "git status --short; git log/show --stat (read-only): ui-scaffold fix commits touch only modules/ui-scaffold (plus integrator reports)",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify ui-scaffold --strict  (exit 1, only runtime checks not-installed; receipt .verify/ui-scaffold.json, gitignored)",
+    "npm install --no-save --ignore-scripts into /tmp/fv-ui-scaffold-2/tc of exact pins.json versions: react/react-dom 19.3.1, @types/react 19.3.4, @types/react-dom 19.3.0, tailwind-merge 3.7.3, clsx 2.1.1, class-variance-authority 0.7.1, @radix-ui/react-slot 1.5.3, @testing-library/react 16.3.3, @testing-library/dom 10.4.2, vitest 5.1.2, vitest-axe 0.1.0, jsdom 31.3.0, next 15.5.29, typescript 5.9.3, @types/node 22.20.8, vite 8.4.3, eslint 10.17.0, @eslint/js 10.0.1, typescript-eslint 8.76.0",
+    "run-heavy tsc --noEmit -p tsconfig.json in /tmp/fv-ui-scaffold-2/run (copy of modules/ui-scaffold + design-tokens-contract, root tsconfig.base.json) -> exit 0",
+    "TZ=Asia/Kolkata and TZ=UTC FOUNDRY_TEST_SHUFFLE=5 run-heavy vitest run (ui-scaffold tests) -> 14 files 55/55 both",
+    "cd /tmp && TZ=Asia/Kolkata|UTC node --test .../test/contract-doc.test.mjs -> 4/4 both",
+    "node tools/scanners/guard.mjs modules/ui-scaffold --copy-set --layer foundation -> 35 files, 0 findings",
+    "run-heavy eslint modules/ui-scaffold with the root eslint.config.mjs (tools/toolchain/eslint-rules.mjs and tsconfig.root.json copied into the temp tree) -> 0 problems",
+    "vitest zz-adv-focus.test.tsx (temp only): useReturnFocus under StrictMode+autoFocus, useEffect focus child, second trigger, startTransition open, StrictMode mounted-open, renderToString -> 6/6",
+    "vitest zz-adv-cn.test.ts (temp only): createCn refusal over 47 candidate colour names, CONTRACT_SCALE dump, merges, 2000-colour createCn 74 ms",
+    "vitest zz-adv-rules.test.ts (temp only): 34 adversarial rule-pack fixtures",
+    "node scripts/perf.mjs, perf2.mjs: rule-pack timing on 13 hostile shapes at 100k/200k/400k chars (all linear) and hatch lookup with many hits",
+    "python3 scripts/mut.py (30 mutations applied to the temp copy, cited test file run through run-heavy, file restored; diff -r against the repo afterwards: only my zz-adv files differed)",
+    "node scripts/eslint-snippet.mjs: the UI-CONTRACT ESLint snippet under the ESLint 10.17 Linter",
+    "run-heavy tsc -p tsconfig.scratch.json over a scratch file built from the AGENT.md Wire lines -> exit 0",
+    "node bin/foundry.mjs show ui-scaffold; node bin/foundry.mjs add ui-scaffold --no-register in a scratch dir -> FND-E020 (no template / foundry.lock.json exists yet)",
+    "grep of the copy set for console.*, TODO, URLs, e-mails and source repo names -> none outside PROVENANCE.md",
+    "rm -rf /tmp/fv-ui-scaffold-2; no stray user/ directory in the repo"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/rule-packs/ui.rules.mjs:58, 174-184, 278-281 (barrel-imports) and AGENT.md Gotchas ('caught in every specifier shape')",
+      "what": "Remaining shapes that pass clean: a require( or import( whose specifier is on the next line (const B = require(\\n \"../components/ui/button\") -> []); a second alias the app also maps (~/components/ui/button when barrel is @/components/ui); and a barrel option written with a trailing slash ('@/components/ui/') silently disables the alias check (the default-layout deep import @/components/ui/button -> []), while primitivesDir without its trailing slash floods the primitives directory with false barrel-imports and single-primitive errors. Also a specifier-shaped string literal ('see from \"@/components/ui/button\" docs') is reported, and the ESLint snippet flags ../components/ui/index.ts which the pack accepts.",
+      "fix": "Normalise the options (strip a trailing slash from barrel, add one to primitivesDir, or throw a TypeError naming the option); add an aliases option (prefix -> directory, default {'@/': 'src/'}) and resolve every alias; let SPECIFIER allow whitespace including one newline after require( / import(; widen the snippet's (?!index$) to (?!index(?:\\.[cm]?[jt]sx?)?$); soften the AGENT.md claim to the shapes actually resolved. Add fixtures for each."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/rule-packs/ui.rules.mjs:39-40, 261-268 (no-raw-colour named colours) and docs/UI-CONTRACT.md U2",
+      "what": "U2 and INV-12 promise 'no named colour (red, tomato)', but named colours are read only in 'prop: value' declarations. JSX and SVG attributes pass: <svg fill=\"red\"><path stroke=\"tomato\"/></svg> -> [], and Tailwind arbitrary values pass: className=\"bg-[red] text-[tomato]\" -> []. Conversely CSS 'background: url(red.png)' is reported as a raw colour.",
+      "fix": "Also read colour-bearing JSX attributes (fill, stroke, color, stopColor, floodColor, lightingColor, backgroundColor) with a quoted value, and arbitrary-value classes ([a-z-]+-\\[<named>\\]); skip words inside url(...). Add fixtures."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/rule-packs/ui.rules.mjs:79-134 (lex)",
+      "what": "The lexer still does not know regex literals (the other half of round-1's lexer minor). const re = /\\/\\//; const c = \"#ff0000\"; is reported clean: the escaped slashes form '//', so the rest of the line is blanked as a comment and the hex is never seen (fail-open). A regex holding a backtick (/`/) opens a template literal that runs over the following lines, so a ui-allow hatch there is lost and comments are read as user text (no-emoji reported despite a valid hatch).",
+      "fix": "Recognise a regex literal where an expression may start (after ( , = : [ ! & | ? { } ; return typeof, or at line start), skipping classes and escapes to the closing slash, as tools/scanners/lexer.mjs does; add the two fixtures above."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/rule-packs/ui.rules.mjs:368 (runRules hatch lookup)",
+      "what": "Each hit searches the whole hatch list, so cost is hits x hatches. Measured: 5,000 lines each holding a hex and a non-matching hatch take 0.2 s, 10,000 take 1.1 s, 20,000 (1.2 MB) take 2.7 s. The module header promises linear behaviour on any text a route handler or test hands it, and the performance guard does not cover hatches.",
+      "fix": "Index hatches by line in a Map (line -> hatches) and look up hit.line and hit.line - 1; add a hatch shape to the ascending-size performance test."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/test/rules.test.ts (INV-ui-scaffold-14)",
+      "what": "No test pins that strings on import/require lines are not user text: replacing strings.filter((s) => !specLines.has(s.line)) with all strings keeps every test green, although a banned word in a module path (bannedText 'legacy', import { x } from \"./legacy\") would then be reported.",
+      "fix": "Add a fixture under [INV-ui-scaffold-14] with a banned word and an id-shaped segment inside import, export-from, require and import() specifiers, expected clean."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/ui-scaffold/AGENT.md:25, src/index.ts, PROVENANCE.md Deviations",
+      "what": "AGENT.md says 'the 60 roles and aliases as colours'; CONTRACT_SCALE.colors holds 83 (60 roles plus 23 aliases). The RovingDirection type that RovingOptions.dir uses is not exported from the barrel. PROVENANCE.md says src+css+rule-packs is 999 lines; it is now 1072 (still under 1500).",
+      "fix": "Write '60 roles and 23 aliases (83 names)', export type RovingDirection from src/index.ts, and update the line count."
+    }
+  ],
+  "notes": [
+    "Verdict pass: every acceptance item holds, every gate I could run is green, both round-1 majors are fixed at the root and pinned by tests that kill the reinstated bugs, and every declared probe (INV-1, 7, 8, 12, 13, 20) is killed. The six remaining findings are minor heuristic gaps of the rule pack and doc nits. status_confirmed equals the claim, verified-partial: runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed.",
+    "invariants_survived_attack counts invariants whose tests killed every mutation I applied and whose behaviour held under my adversarial inputs: 11 attacked (1, 5, 7, 8, 12, 13, 14, 15, 17, 20, 21); INV-12 (named colours in attributes), INV-13 (multi-line require, other aliases) and INV-14 (unpinned specifier exclusion) did not fully survive, all minor.",
+    "Not run: any real-browser test (no Chrome in this container; it must not be installed). Focus behaviour, forced-colors and contrast rest on jsdom, the token pair gate and a later catalog-site browser pass. I did not repeat round 1's scratch next build; the server/client boundary is unchanged and [INV-ui-scaffold-19] plus my own renderToString cover it.",
+    "foundry add ui-scaffold still cannot be exercised: no template or app with a foundry.lock.json exists (FND-E020). The Wire lines were checked by typechecking a scratch file built from them.",
+    "Observation, not counted: useReturnFocus reads and writes refs during render (focus-hooks.tsx:37). That is what makes the fix work and React tolerates it, but an app that lints copied modules with eslint-plugin-react-hooks 7 recommended (react-hooks/refs) or compiles them with the React Compiler would see an error or a bail-out there; neither is pinned today. A hatch comment or an AGENT.md line would help when that lint arrives.",
+    "The root package.json still lacks tailwind-merge, clsx, class-variance-authority, @radix-ui/react-slot, @testing-library/*, jsdom and vitest-axe, so the unit's tests cannot run from the repository root; that is a known integrator item and not counted against the unit. All gates were reproduced in my own temp prefix with exact pins.",
+    "Hygiene: the builder wrote nothing outside modules/ui-scaffold; the uncommitted changes in the tree belong to other units' agents. Experiments ran only in /tmp/fv-ui-scaffold-2, which is deleted; no stray user/ directory; I stopped no processes (none were left running)."
+  ]
+}

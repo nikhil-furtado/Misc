@@ -1,0 +1,154 @@
+/*
+ * Tailwind v4 bridge for token contract v1. Import after tailwindcss and tokens.css:
+ *   @import "tailwindcss";
+ *   @import "./tokens.css";
+ *   @import "./tailwind-theme.css";
+ * Every entry is `inline reference`: utilities read the raw variable (bg-canvas is background-color: var(--canvas)),
+ * so one class or attribute flips every utility and components never need dark: variants. `reference` also stops
+ * Tailwind from emitting :root { --radius-sm: var(--radius-sm) }, a self-reference that would void the token.
+ */
+
+/*
+ * dark: follows the nearest mode scope. It matches inside .dark or [data-mode="dark"], except inside a light scope
+ * (.theme-light or [data-mode="light"]) that sits inside a dark one, unless a dark scope sits inside that light island
+ * again. A light scope with no dark scope above it (a light <html>) never blocks a dark section. Supported depth: dark,
+ * light in dark, dark in light in dark; a light island one level deeper still (inside dark in light in dark) is not.
+ */
+@custom-variant dark (&:where(:is(.dark, [data-mode="dark"]), :is(.dark, [data-mode="dark"]) *):not(:where(:is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]), :is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) *):not(:where(:is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) :is(.dark, [data-mode="dark"]), :is(.dark, [data-mode="dark"]) :is(.theme-light, [data-mode="light"]) :is(.dark, [data-mode="dark"]) *))));
+
+@theme inline reference {
+  /* Colour roles */
+  --color-canvas: var(--canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-scrim: var(--scrim);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-line-1: var(--line-1);
+  --color-line-2: var(--line-2);
+  --color-line-3: var(--line-3);
+  --color-line-ink: var(--line-ink);
+  --color-ring: var(--ring);
+  --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-signal-press: var(--signal-press);
+  --color-signal-edge: var(--signal-edge);
+  --color-on-signal: var(--on-signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-signal-wash: var(--signal-wash);
+  --color-positive: var(--positive);
+  --color-positive-mark: var(--positive-mark);
+  --color-positive-wash: var(--positive-wash);
+  --color-positive-line: var(--positive-line);
+  --color-caution: var(--caution);
+  --color-caution-mark: var(--caution-mark);
+  --color-caution-wash: var(--caution-wash);
+  --color-caution-line: var(--caution-line);
+  --color-critical: var(--critical);
+  --color-critical-mark: var(--critical-mark);
+  --color-critical-wash: var(--critical-wash);
+  --color-critical-line: var(--critical-line);
+  --color-info: var(--info);
+  --color-info-mark: var(--info-mark);
+  --color-info-wash: var(--info-wash);
+  --color-info-line: var(--info-line);
+  --color-on-state: var(--on-state);
+  --color-viz-1: var(--viz-1);
+  --color-viz-2: var(--viz-2);
+  --color-viz-3: var(--viz-3);
+  --color-viz-4: var(--viz-4);
+  --color-viz-5: var(--viz-5);
+  --color-viz-6: var(--viz-6);
+  --color-viz-7: var(--viz-7);
+  --color-viz-8: var(--viz-8);
+  --color-viz-seq-1: var(--viz-seq-1);
+  --color-viz-seq-2: var(--viz-seq-2);
+  --color-viz-seq-3: var(--viz-seq-3);
+  --color-viz-seq-4: var(--viz-seq-4);
+  --color-viz-div-neg: var(--viz-div-neg);
+  --color-viz-div-mid: var(--viz-div-mid);
+  --color-viz-div-pos: var(--viz-div-pos);
+  --color-viz-grid: var(--viz-grid);
+  --color-viz-axis: var(--viz-axis);
+  --color-viz-context-1: var(--viz-context-1);
+  --color-viz-context-2: var(--viz-context-2);
+
+  /* Library aliases */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Space, type, fonts */
+  --spacing-3xs: var(--space-3xs);
+  --spacing-2xs: var(--space-2xs);
+  --spacing-xs: var(--space-xs);
+  --spacing-s: var(--space-s);
+  --spacing-m: var(--space-m);
+  --spacing-l: var(--space-l);
+  --spacing-xl: var(--space-xl);
+  --spacing-2xl: var(--space-2xl);
+  --spacing-3xl: var(--space-3xl);
+  --text-step-n2: var(--step--2);
+  --text-step-n1: var(--step--1);
+  --text-step-0: var(--step-0);
+  --text-step-1: var(--step-1);
+  --text-step-2: var(--step-2);
+  --text-step-3: var(--step-3);
+  --text-step-4: var(--step-4);
+  --text-step-5: var(--step-5);
+  --text-step-display-l: var(--step-display-l);
+  --text-step-display-xl: var(--step-display-xl);
+  --font-ui: var(--font-ui);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  /* Radius, elevation, easing */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: var(--radius-pill);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --radius-overlay: var(--radius-overlay);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+  --shadow-overlay: var(--shadow-overlay);
+  --ease-standard: var(--ease-standard);
+  --ease-emphasis: var(--ease-emphasis);
+}
+
+/* Breakpoints are literal: a media query cannot read a custom property. */
+@theme {
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+}

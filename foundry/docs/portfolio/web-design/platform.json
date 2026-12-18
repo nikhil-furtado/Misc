@@ -1,0 +1,681 @@
+{
+  "repo": "web-design",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/web-design/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/web-design/platform.json",
+  "one_liner": "An agency workspace of static client sites and WP/Shopify themes whose real platform assets are a small Express+Python uptime/domain/Telegram ops server (insecure as built), a strong SEO/GEO/AEO static-site generator and audit toolchain, Vercel/Railway/Hostinger deploy patterns, and the B.L.A.S.T. agent protocol; the event-scraping engine and CMS are documented but absent.",
+  "stack": [
+    "Node 20 alpine + Express ^4.19.2",
+    "Python 3 venv: requests 2.31.0, urllib3 2.0.7, Playwright, BeautifulSoup, Pillow",
+    "Vanilla HTML/CSS/JS with GSAP 3.12.5 and Lenis 1.0.42 (CDN)",
+    "Tailwind ^3.4.1 for WordPress themes",
+    "WordPress + WooCommerce (Astra child), PHP, wp-cli",
+    "Shopify OS 2.0 Liquid",
+    "Astro ^6.4.6 starter (unused), three ^0.184.0, gsap ^3.15.0",
+    "Docker, docker-compose (mysql:8.0, wordpress:latest)",
+    "Hosting: Railway, Vercel (cleanUrls), Hostinger LiteSpeed",
+    "APIs: Telegram Bot, GoDaddy, Namecheap, GA4 gtag, Razorpay payment links",
+    "Planned or documented only: GA4 Data API v1beta, GSC API v3, FastAPI + SQLite, IndexNow",
+    "No auth library, ORM, queue, test framework, CI or AI SDK in code"
+  ],
+  "modules": [
+    {
+      "id": "uptime-ssl-monitor",
+      "name": "Uptime and SSL expiry monitor",
+      "category": "observability-security",
+      "paths": [
+        "tools/check_uptime.py",
+        "architecture/monitoring_sop.md"
+      ],
+      "summary": "Threaded HTTP uptime check (8s timeout, 200-399 is up) plus SSL expiry via TLS handshake and GA4 ID auto-detect, with Telegram alert only on status change.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by server.js scheduler and /api/trigger-uptime on 3 real sites; no tests; SOP says 5-minute cron but code runs every 24h.",
+      "external": [
+        "requests",
+        "ssl/socket stdlib",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID"
+      ],
+      "interface": "python tools/check_uptime.py reads and writes inventory.json sites; POST /api/trigger-uptime.",
+      "parameterize": "Inventory path, timeout, worker count, SSL thresholds (30/14 days), pluggable alert sink, DB instead of JSON; remove verify=False and CERT_NONE."
+    },
+    {
+      "id": "domain-expiry-registrar-sync",
+      "name": "Domain expiry registrar sync",
+      "category": "third-party-integrations",
+      "paths": [
+        "tools/check_domains.py",
+        "architecture/schema/inventory_schema.json"
+      ],
+      "summary": "Syncs domain lists and expiry dates from GoDaddy (sso-key header) and Namecheap (XML getList) and alerts under 14 days.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used via /api/trigger-domains; known bugs: Namecheap auto_renew derived from IsExpired, hard-coded client IP, data key 'expires' vs schema 'expiration_date'.",
+      "external": [
+        "requests",
+        "xml.etree",
+        "GODADDY_KEY",
+        "GODADDY_SECRET",
+        "NAMECHEAP_USER",
+        "NAMECHEAP_KEY"
+      ],
+      "interface": "python tools/check_domains.py; POST /api/trigger-domains.",
+      "parameterize": "Registrar adapter interface, client IP, alert threshold, storage backend."
+    },
+    {
+      "id": "telegram-alert-dispatcher",
+      "name": "Telegram alert dispatcher",
+      "category": "messaging-notifications",
+      "paths": [
+        "tools/telegram_alerts.py",
+        "tools/check_uptime.py",
+        "tools/check_domains.py"
+      ],
+      "summary": "Telegram Bot API sendMessage helper (Markdown) with state-change de-dup and a test endpoint; duplicated in three scripts.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by uptime and domain jobs and /api/test-telegram; shell-injection risk in the server's exec call; alert text has emojis.",
+      "external": [
+        "Telegram Bot API",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID"
+      ],
+      "interface": "python tools/telegram_alerts.py <token> <chat_id> <message>; send_telegram_alert helper; POST /api/test-telegram.",
+      "parameterize": "Read token and chat id from env, one shared function, Markdown escaping, rate limiting, channel abstraction (email, Slack)."
+    },
+    {
+      "id": "ops-control-api-and-dashboard",
+      "name": "Ops control API and Linear-style dashboard",
+      "category": "admin-console",
+      "paths": [
+        "server.js",
+        "dashboard.html"
+      ],
+      "summary": "Express 4 REST API over a JSON inventory plus a dark Linear-style single-page dashboard to view sites and domains, trigger jobs and deploy analytics.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Runs on Railway with /health; no auth, whole repo served statically, exec shell injection, innerHTML XSS; no tests.",
+      "external": [
+        "express ^4.19.2",
+        "PORT",
+        "FontAwesome CDN",
+        "Inter/Outfit/JetBrains Mono fonts"
+      ],
+      "interface": "GET /api/inventory; POST /api/credentials, /api/sites, /api/domains, /api/trigger-uptime, /api/trigger-domains, /api/trigger-metrics, /api/test-telegram, /api/deploy-analytics, /api/deploy-analytics-bulk; DELETE /api/sites/:id, /api/domains/:domainName; GET /health, /dashboard.",
+      "parameterize": "Add auth middleware, serve only a public/ dir, strip credentials from responses, replace exec with execFile, escape DOM output."
+    },
+    {
+      "id": "json-file-inventory-store",
+      "name": "JSON-file inventory store with schema",
+      "category": "database-data",
+      "paths": [
+        "server.js",
+        "inventory.json",
+        "architecture/schema/inventory_schema.json"
+      ],
+      "summary": "Single JSON file persistence (getInventory/saveInventory) with a draft-07 schema and a /app/data volume fallback.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Schema only; no locking between Node and Python writers; committed with live data.",
+      "interface": "getInventory(), saveInventory(); DATA_DIR = /app/data if present else repo dir.",
+      "parameterize": "Path, schema, atomic write with lock; swap for SQLite; separate credentials from data."
+    },
+    {
+      "id": "interval-exec-scheduler",
+      "name": "Interval and exec job scheduler",
+      "category": "jobs-queues-cron",
+      "paths": [
+        "server.js"
+      ],
+      "summary": "In-process setInterval scheduler (24h uptime, 7d metrics, 5s boot run) launching Python tools through child_process.exec.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Running in production on Railway; no overlap lock, no retries, restart re-runs jobs.",
+      "interface": "setInterval blocks plus manual POST /api/trigger-* endpoints.",
+      "parameterize": "Job registry, cron expressions, overlap guard, failure alerts; use execFile/spawn with arg arrays."
+    },
+    {
+      "id": "wp-mu-plugin-ga4-injector",
+      "name": "WordPress MU-plugin GA4 injector over SSH",
+      "category": "analytics-reporting",
+      "paths": [
+        "tools/deploy_analytics.py",
+        "architecture/analytics_seo_sop.md",
+        "architecture/wordpress_integration_sop.md"
+      ],
+      "summary": "Pushes a GA4 MU-plugin (option investtoday_ga4_id, anonymize_ip) to a WordPress host via ssh/scp and sets the option with wp-cli.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used for 3 Hostinger sites via /api/deploy-analytics(-bulk); StrictHostKeyChecking=no, password on command line, final wp-cli status ignored.",
+      "external": [
+        "ssh",
+        "scp",
+        "sshpass (optional)",
+        "wp-cli.phar",
+        "SSH_KEY_PATH",
+        "SSH_PASSWORD"
+      ],
+      "interface": "python tools/deploy_analytics.py <site_id> <ga_id>; POST /api/deploy-analytics, /api/deploy-analytics-bulk.",
+      "parameterize": "Plugin slug and option name (investtoday-branded), key-based SSH with pinned host keys, quote web_root, check exit status."
+    },
+    {
+      "id": "analytics-metrics-adapter-stub",
+      "name": "Analytics metrics adapter (mock only)",
+      "category": "analytics-reporting",
+      "paths": [
+        "tools/fetch_analytics_metrics.py"
+      ],
+      "summary": "Interface for fetching GA4 and Search Console metrics per site; currently generates seeded-random mock data with placeholder Google client code.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "Mock only, though docs describe it as live; the dashboard presents the numbers as data.",
+      "external": [
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "GA4 Data API v1beta (planned)",
+        "Search Console API v3 (planned)"
+      ],
+      "interface": "python tools/fetch_analytics_metrics.py; POST /api/trigger-metrics.",
+      "parameterize": "Implement runReport and searchanalytics.query behind the same interface."
+    },
+    {
+      "id": "seo-static-article-generator",
+      "name": "Data-driven SEO/GEO article generator",
+      "category": "content-seo-marketing",
+      "paths": [
+        "tools/build_gap_articles.py",
+        "tools/gap_articles_data_1.py",
+        "tools/gap_articles_data_2.py",
+        "tools/verify_gap_articles.py"
+      ],
+      "summary": "Generates static HTML articles from Python data with title (30-65) and description (70-165) validation and a JSON-LD @graph (WebSite, Organization/LocalBusiness, WebPage, BreadcrumbList, Article, FAQPage); updates search-index.json, sitemap.xml, llms.txt and guide counts.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Produced about 100 live pages on yogainmysore.com; built-in length validator plus verify_gap_articles.py; brand, domain and placeholder phone/email hard-coded.",
+      "external": [
+        "Python stdlib"
+      ],
+      "interface": "python tools/build_gap_articles.py consuming gap_articles_data_*.py; outputs HTML, search-index.json, sitemap.xml, llms.txt.",
+      "parameterize": "Domain, brand/org/person, GA4 ID, HTML template, output dir, extensionless URL policy, data format (YAML/JSON), JSON-LD contact fields."
+    },
+    {
+      "id": "seo-geo-sxo-audit-gate",
+      "name": "SEO/GEO/SXO audit and optimiser gate",
+      "category": "testing-qa",
+      "paths": [
+        "tools/verify_seo_geo_sxo.py",
+        "tools/optimize_seo_geo_sxo.py"
+      ],
+      "summary": "Static audit plus Playwright checks at 390x844 and 1280x800 for overflow and console errors; optimiser fixes titles/meta, main and skip-link, image dimensions, heading hierarchy, Person/E-E-A-T JSON-LD and sitemap lastmod.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used in the 101-page migration; the verify script is the test; site path and page count hard-coded.",
+      "external": [
+        "playwright",
+        "beautifulsoup4",
+        "Pillow"
+      ],
+      "interface": "python tools/verify_seo_geo_sxo.py; python tools/optimize_seo_geo_sxo.py.",
+      "parameterize": "Site dir, expected page count, domain, GA4 ID, author data; pin deps in requirements."
+    },
+    {
+      "id": "clean-urls-migrator-verifier",
+      "name": "Clean-URL migrator and local verifier",
+      "category": "devops-deploy",
+      "paths": [
+        "tools/fix_clean_urls.py",
+        "tools/verify_clean_urls.py"
+      ],
+      "summary": "Rewrites canonicals, og:url, JSON-LD, sitemap, search-index, llms and internal links to extensionless URLs and verifies with a local http.server subclass emulating Vercel cleanUrls.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Run on 101 pages 2026-12-03 after the 308 redirect finding; CleanUrlHandler tested locally.",
+      "external": [
+        "Python stdlib http.server"
+      ],
+      "interface": "python tools/fix_clean_urls.py; python tools/verify_clean_urls.py.",
+      "parameterize": "Site dir, domain, trailing-slash policy."
+    },
+    {
+      "id": "ga4-single-tag-and-live-verifier",
+      "name": "GA4 single-tag enforcer and live propagation verifier",
+      "category": "analytics-reporting",
+      "paths": [
+        "tools/update_ga4_tag.py",
+        "tools/verify_live_ga4.py"
+      ],
+      "summary": "Ensures exactly one gtag/js and one gtag config per page (raises on unexpected IDs) and polls live URLs with a cache-buster until the new tag is served.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used after the placeholder-ID incident; URL list still lists .html paths after clean-URL migration.",
+      "external": [
+        "requests",
+        "GA4_MEASUREMENT_ID (public)"
+      ],
+      "interface": "python tools/update_ga4_tag.py; python tools/verify_live_ga4.py.",
+      "parameterize": "Measurement ID, URL list from sitemap, poll timeout (about 60s)."
+    },
+    {
+      "id": "playwright-mobile-overflow-audit",
+      "name": "Playwright mobile overflow and HTTP sweep",
+      "category": "testing-qa",
+      "paths": [
+        "tools/verify_full_site_mobile.py",
+        "tools/test_mobile_pages.py",
+        "tools/verify_full_site_http.py"
+      ],
+      "summary": "Sweeps all pages at 390x844 and 1280x800 for horizontal overflow and console errors, plus an HTTP status sweep.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Found the 452px select overflow at 390px; hard-coded site paths; not wired to CI.",
+      "external": [
+        "playwright"
+      ],
+      "interface": "python tools/verify_full_site_mobile.py; test_mobile_pages.py; verify_full_site_http.py.",
+      "parameterize": "Viewports, URL source (sitemap), base URL local or live."
+    },
+    {
+      "id": "client-search-palette",
+      "name": "Ctrl+K command palette over compiled search index",
+      "category": "search-filtering",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/search-index.json",
+        "websites/mysore-yoga/search.html"
+      ],
+      "summary": "Client-side palette (YoganagariSearch) that fetches a pre-compiled search-index.json and ranks by substring match; docs claim fuzzy but code uses includes().",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Live on yogainmysore.com; no tests; relative fetch path.",
+      "interface": "YoganagariSearch in app.js; Ctrl/Cmd+K; search.html.",
+      "parameterize": "Index URL, field weights, brand prefix, add a real fuzzy scorer, generated counts."
+    },
+    {
+      "id": "dual-mode-lead-capture-crm",
+      "name": "Dual-mode lead capture and static admin CRM",
+      "category": "forms-validation",
+      "paths": [
+        "websites/mysore-yoga/shala-matchmaker.html",
+        "websites/mysore-yoga/admin/admin.js",
+        "websites/mysore-yoga/admin/index.html",
+        "websites/mysore-yoga/contact.html"
+      ],
+      "summary": "Forms POST to /api/leads and fall back to localStorage (yoganagari_leads); a static admin renders a CRM over seed data and localStorage.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Pattern is flawed: on Vercel no /api/leads exists so leads never reach the owner while the UI claims success; contact form submits nowhere; admin has no auth; no tests.",
+      "interface": "fetch('/api/leads'), fetch('/api/dashboard/stats'), fetch('/api/shalas') with localStorage fallback.",
+      "parameterize": "Storage key prefix, endpoint, real backend (serverless or Foundry CRM), auth, error surfacing."
+    },
+    {
+      "id": "ai-crawler-feeds",
+      "name": "AI crawler allowlist and llms.txt feeds",
+      "category": "content-seo-marketing",
+      "paths": [
+        "websites/mysore-yoga/robots.txt",
+        "websites/mysore-yoga/llms.txt",
+        "websites/mysore-yoga/llms-full.txt",
+        "websites/brev-theme/functions.php",
+        "websites/brev-theme/llms.txt"
+      ],
+      "summary": "robots.txt allowing GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot, Google-Extended, Google-CloudVertexBot, Applebot-Extended and CCBot, plus generated llms.txt/llms-full.txt and PHP /sitemap.xml and /llms.txt routes.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Live in production; covered by the SEO audit gate; static robots.txt bypasses WP filter.",
+      "interface": "Static files and WordPress rewrite routes.",
+      "parameterize": "Brand, sitemap source, bot list."
+    },
+    {
+      "id": "wp-theme-bootstrap-kit",
+      "name": "WordPress theme build, package and local-dev kit",
+      "category": "devops-deploy",
+      "paths": [
+        "tools/build_theme.py",
+        "tools/build_brev_theme.py",
+        "tools/zip_theme.py",
+        "tools/setup_wordpress.py",
+        "tools/start_docker.py",
+        "docker-compose.yml",
+        "entrypoint.sh"
+      ],
+      "summary": "Tailwind theme build, zip packaging, docker-compose WordPress + MySQL stack, wp-cli bootstrap through docker exec and Apache rewrite setup.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Used to ship brev and restaurant themes; hard-coded dev passwords and unpinned wordpress:latest; container name restaurant_wp_site hard-coded.",
+      "external": [
+        "Docker",
+        "tailwindcss ^3.4.1",
+        "wp-cli.phar",
+        "WORDPRESS_DB_PASSWORD",
+        "MYSQL_ROOT_PASSWORD"
+      ],
+      "interface": "python tools/build_theme.py, zip_theme.py, setup_wordpress.py, start_docker.py.",
+      "parameterize": "Theme slug, container name, credentials from env, pinned image tags."
+    },
+    {
+      "id": "wp-theme-auto-seed-and-cpt-patterns",
+      "name": "WordPress auto-seed, CPT and JSON-LD patterns",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/brev-theme/functions.php",
+        "websites/restaurant-theme/functions.php",
+        "websites/prettyumakeovers/wordpress-theme/functions.php"
+      ],
+      "summary": "Theme functions that auto-seed pages/posts on init, force /%postname%/ permalinks, register CPTs and taxonomies and emit hand-rolled schema JSON-LD.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "brev functions.php read in full (986 lines); runs lookups on every request; hard-coded aggregateRating and price; no tests.",
+      "interface": "init hooks, register_post_type menu_item/portfolio_item/client_testimonial, Customizer, JSON-LD output.",
+      "parameterize": "Page list, slugs, CPT names; seed once behind a version option; remove fake ratings."
+    },
+    {
+      "id": "woocommerce-ajax-minicart-waitlist",
+      "name": "WooCommerce AJAX mini-cart and waitlist",
+      "category": "payments-billing",
+      "paths": [
+        "websites/brev-theme/functions.php",
+        "websites/brev-theme/woocommerce/",
+        "websites/brev-theme/js/"
+      ],
+      "summary": "AJAX mini-cart drawer and fragments, India-only and INR-only restrictions, guest checkout and a nonce-protected waitlist signup stored in a WP option.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Theme in use; waitlist stored in one autoloaded option that grows unbounded; admin notice if Astra/WooCommerce missing.",
+      "external": [
+        "WooCommerce",
+        "Astra",
+        "WP nonces"
+      ],
+      "interface": "wp_ajax actions, woocommerce fragments filter, option brev_waitlist_leads.",
+      "parameterize": "Currency, country list, storage (custom table or CPT)."
+    },
+    {
+      "id": "shopify-os2-theme-kit",
+      "name": "Shopify OS 2.0 saree theme kit",
+      "category": "layout-page-template",
+      "paths": [
+        "websites/HOR"
+      ],
+      "summary": "Shopify OS 2.0 theme with sections/snippets/templates, blouse customizer, currency selector with hard-coded rates and a theme zipper.",
+      "coupling": "medium",
+      "maturity": 2,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "README plus theme.js sampled; static rates will go stale; no tests.",
+      "interface": "Liquid sections/snippets, assets/theme.js currency selector, package_theme.py.",
+      "parameterize": "Live exchange rates, brand strings."
+    },
+    {
+      "id": "razorpay-payment-link-redirect",
+      "name": "Razorpay payment-link redirect",
+      "category": "payments-billing",
+      "paths": [
+        "app.js",
+        "websites/aiui-forex-landing/app.js"
+      ],
+      "summary": "Client redirect to a Razorpay payment link on form submit; no server-side order creation and no webhook.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Live on a landing page; no verification of payment; sits beside a fake 24h countdown.",
+      "external": [
+        "Razorpay payment links (rzp.io)"
+      ],
+      "interface": "window.location redirect on submit.",
+      "parameterize": "Link, success URL; replace with orders API plus webhook."
+    },
+    {
+      "id": "event-scraping-engine-blueprint",
+      "name": "Event scraping engine blueprint (documented only)",
+      "category": "scraping-ingestion",
+      "paths": [
+        "gemini.md",
+        "task_plan.md",
+        "findings.md",
+        "progress.md"
+      ],
+      "summary": "Spec for a multi-city event pipeline: tiered adapters, raw harvest, claims, normaliser, Jaccard dedup, confidence gate (0.85 / 0.50) and AI-distribution outputs; code is absent from this repo.",
+      "coupling": "low",
+      "maturity": 1,
+      "reuse": 5,
+      "effort": "L",
+      "evidence": "Spec in gemini.md lines 3744-4103; documented result 121 events across 3 cities is unverifiable here; no code or tests.",
+      "interface": "config/cities/{city}.json profiles; events.json v2.0.0 {events:[...]}.",
+      "parameterize": "City profile, adapters, venue alias dictionary, thresholds."
+    },
+    {
+      "id": "procedural-web-audio",
+      "name": "Procedural Web Audio drone, bell and tanpura",
+      "category": "ui-component",
+      "paths": [
+        "websites/mysore-yoga/app.js"
+      ],
+      "summary": "Oscillator-based OM (136.1/272.2 Hz), bell (432/864 Hz) and tanpura synthesis (YoganagariAudio, YoganagariTanpura, initChantingStudio).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Live in production; needs a user gesture; no tests."
+    },
+    {
+      "id": "svg-map-commute-engine",
+      "name": "SVG vector map with Haversine commute matrix",
+      "category": "ui-component",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/gokulam-mysore-yoga-interactive-map.html"
+      ],
+      "summary": "Interactive SVG map with node coordinates and a Haversine commute-time matrix.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "Live; data embedded in script; no tests.",
+      "parameterize": "Coordinates, nodes, travel speeds."
+    },
+    {
+      "id": "moon-day-ics-export",
+      "name": "Moon-day engine and ICS export",
+      "category": "other",
+      "paths": [
+        "websites/mysore-yoga/app.js",
+        "websites/mysore-yoga/mysore-moon-days.html"
+      ],
+      "summary": "Moon-day calculation (initMoonDayEngine) with an ICS calendar download (exportMoonDaysICS); the ICS generator is separable.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Live; no tests."
+    },
+    {
+      "id": "blast-protocol-and-agent-docs",
+      "name": "B.L.A.S.T. agent protocol and SOP-first documentation system",
+      "category": "dev-process-agents",
+      "paths": [
+        "gemini.md",
+        "task_plan.md",
+        "findings.md",
+        "progress.md",
+        "KNOWLEDGE_BASE.md",
+        "architecture/"
+      ],
+      "summary": "Agent constitution with 5 phases (Blueprint, Link, Architect, Stylize, Trigger), 3-layer build, Protocol 0 discovery questions, protocol files and mandates (Global Scope Mutation, Git On-Demand, Dual Directory Sync, Sacred Copy, Zero Emojis).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across all projects for months (progress.md about 1646 lines); gemini.md is bloated with client replication logs; Dual Directory Sync causes drift.",
+      "interface": "Markdown files read by an AI coding agent; rename to CLAUDE.md or AGENTS.md.",
+      "parameterize": "Strip client schemas (keep rules, roughly gemini.md lines 1-178)."
+    },
+    {
+      "id": "design-systems-registry-cloner",
+      "name": "OSS design-systems registry cloner",
+      "category": "dev-process-agents",
+      "paths": [
+        "tools/setup_design_systems.py",
+        "design-systems/registry.json",
+        "architecture/setup_design_systems_sop.md"
+      ],
+      "summary": "Shallow-clones about 20 OSS UI repos listed in a JSON registry into gitignored folders for reference.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "registry last_updated 2026-06-15; requires network and git.",
+      "interface": "python tools/setup_design_systems.py.",
+      "parameterize": "Registry entries, target dir."
+    },
+    {
+      "id": "wp-audit-remediation-sop",
+      "name": "WordPress audit and cleanup SOP with report schema",
+      "category": "observability-security",
+      "paths": [
+        "architecture/wordpress_audit_and_cleanup_sop.md",
+        "architecture/wp_audit_remediation_schema.json"
+      ],
+      "summary": "Five-phase protocol: wp db export backup, core verify-checksums, autoload under 800KB, safe Elementor JSON edits, wp-config hardening, LiteSpeed purge, with a JSON report schema.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Documents real remediation rounds 3-8; not backed by code here (audit_legacy_wordpress.py is absent).",
+      "interface": "SOP plus JSON schema.",
+      "parameterize": "Site list, thresholds."
+    },
+    {
+      "id": "vercel-static-deploy-config",
+      "name": "Vercel static deploy config pattern",
+      "category": "devops-deploy",
+      "paths": [
+        "websites/mysore-yoga/vercel.json",
+        "vercel.json",
+        "websites/HOR/vercel.json"
+      ],
+      "summary": "vercel.json with cleanUrls, trailingSlash false, nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy, /admin rewrite and long asset cache.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Live; immutable cache on non-fingerprinted app.js/styles.css is a stale-asset risk; Root Directory incident 2026-11-20.",
+      "interface": "vercel.json keys cleanUrls, trailingSlash, headers, rewrites.",
+      "parameterize": "Cache lifetime, add CSP, fingerprint assets."
+    },
+    {
+      "id": "hostinger-htaccess-static-hosting",
+      "name": "Hostinger/LiteSpeed .htaccess pattern",
+      "category": "devops-deploy",
+      "paths": [
+        ".htaccess"
+      ],
+      "summary": "Force HTTPS, no-cache for index.html, gzip and expires headers for Apache/LiteSpeed static hosting.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "In use on Hostinger; no tests."
+    },
+    {
+      "id": "railway-docker-node-python-deploy",
+      "name": "Railway Docker image for Node plus Python tools",
+      "category": "devops-deploy",
+      "paths": [
+        "Dockerfile",
+        "railway.json",
+        "requirements.txt",
+        "package.json"
+      ],
+      "summary": "node:20-alpine image with python3 venv, /health healthcheck and ON_FAILURE restart (max 5) on Railway.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Deployed on Railway; no env wiring, no lockfile, runs as root.",
+      "external": [
+        "PORT",
+        "Railway volume /app/data (optional)"
+      ],
+      "interface": "Dockerfile builder; healthcheckPath /health.",
+      "parameterize": "Package name (aiui-forex-wealth-landing), entrypoint, non-root user, lockfile."
+    }
+  ],
+  "lessons": [
+    "Vercel cleanUrls:true makes every .html URL a 308; canonicals, og:url, JSON-LD, sitemap, search-index, llms.txt and internal links must be extensionless (fix_clean_urls.py, 101 pages, 2026-12-03); emulate cleanUrls locally with an http.server subclass.",
+    "A Vercel project with Root Directory '.' and the Git repo connected to the wrong project deployed the wrong site; set Root Directory to the site folder and reconnect the right repo (2026-11-20).",
+    "One GA4 tag per page: a placeholder ID (G-YOGAMYSORE) shipped and a GTM tag must not co-exist; exactly one gtag/js and one gtag config, pre-scan raises on unexpected IDs.",
+    "Version registry schemas and normalise on read: legacy v1 auto_event_engine.py overwrote the registry with a flat array while the reader expected v2.0.0 {events:[...]}, leaving the events page with 0 cards (2026-11-19).",
+    "Field-name mismatches (poster_url vs poster_img) render empty src; hotlinked allevents.in .avif posters were low-res or blocked, so self-host images and render text in HTML, not baked into images with PIL.",
+    "CSS grid 1fr is minmax(auto,1fr): a select with long options or nowrap text blew past 390px (452px scrollWidth); fix with min-width:0, max-width:100%, single column below 640px, display:none for off-canvas drawers; add a 1201-1360px breakpoint for nav at 1280px.",
+    "WordPress redirect_canonical 301s /<hub>/<slug>/ to /<hub>/ unless filtered off when a custom query var is present; return a real 404 for invalid slugs.",
+    "FAQ extraction: no lazy-optional regex that can match empty; strip svg/tags and html_entity_decode(ENT_QUOTES|ENT_HTML5) before wp_json_encode to avoid &#8377; artifacts.",
+    "A static robots.txt in /public_html/ bypasses the WP robots_txt filter; sync static robots.txt and llms files on every deploy.",
+    "Elementor: never string-replace _elementor_data; decode, mutate, wp_slash(json_encode(...)), flush CSS; keep autoload under 800KB (target 400KB); update plugins one at a time after wp db export; rename the plugin folder to fix a white screen.",
+    "Push HTML into WordPress via SFTP plus wp post update <id> file.html, not inline shell quoting; back up post_title and post_content to .tmp first.",
+    "Hard-coded counts in templates and strings ('97 verified guides') go stale; generate them. A change to a global fact needs a repo-wide regex pass (Global Scope Mutation Mandate).",
+    "Static-host lead capture silently loses leads: POST to a non-existent /api/leads is swallowed and only the visitor's localStorage is written while the UI claims success; the contact form submits nowhere.",
+    "Docs drift from code: monitoring SOP says 5-minute cron (code 24h), search 'fuzzy' (code includes()), analytics 'live' (code mock), event engine 'operational' (code absent); verify every module against code before reuse.",
+    "express.static(__dirname) on the repo root publishes the inventory file and server source; never serve the repo root, and never keep credentials in the same file as data.",
+    "immutable 1-year Cache-Control on non-fingerprinted app.js/styles.css leaves returning visitors on stale assets after a deploy; fingerprint or shorten.",
+    "After a Vercel deploy poll live URLs with a cache-buster for up to 60 seconds before declaring a change live.",
+    "Technical SEO cleanliness does not produce organic growth without off-page authority; GSC data (160,879 impressions, 2,332 clicks over 90 days, 2026-11-19) showed single-entity guides with timings, prices, route and parking win."
+  ],
+  "secrets_found": [
+    {
+      "path": "inventory.json",
+      "kind": "SSH password plus SSH host, port and user for Hostinger hosting committed in plaintext (3 sites); also served over HTTP by server.js express.static and returned by GET /api/inventory"
+    },
+    {
+      "path": "docker-compose.yml",
+      "kind": "Hard-coded MySQL root and WordPress database passwords (dev defaults)"
+    },
+    {
+      "path": "tools/setup_wordpress.py",
+      "kind": "Hard-coded default WordPress admin username and password for local dev"
+    },
+    {
+      "path": ".tmp/scraped_lp.html",
+      "kind": "Embedded third-party page token in scraped HTML (low risk); .tmp/ is gitignored but committed"
+    }
+  ],
+  "coverage": "Read in full or substantially: server.js (321 lines), inventory.json structure (one field value printed once in a tool output, not reproduced), inventory_schema.json, dashboard.html, Dockerfile, railway.json, docker-compose.yml, entrypoint.sh, .htaccess, .gitignore, root vercel.json, requirements.txt, package.json, root app.js and websites/aiui-forex-landing, websites/mysore-yoga app.js key functions, admin/admin.js, admin/index.html, shala-matchmaker.html lead form, contact.html form handler, mysore-yoga vercel.json and robots.txt; tools: check_uptime, check_domains, telegram_alerts, fetch_analytics_metrics, deploy_analytics, build_gap_articles (689 lines), verify_seo_geo_sxo, verify_clean_urls, verify_live_ga4, update_ga4_tag, fix_clean_urls, verify_full_site_mobile, setup_wordpress, start_docker; websites/brev-theme/functions.php (986 lines), restaurant-theme and prettyumakeovers functions.php (skimmed), HOR README and theme.js currency section, package_theme.py, demo-site package.json, design-systems/registry.json (first 60 lines). Docs: KNOWLEDGE_BASE.md, gemini.md (rules 0-6, event engine lines 3744-4103, Yoganagari, Goa, HypeMyFriend, maintenance logs), task_plan.md and findings.md in full, progress.md about 60%, and 11 architecture SOPs (wordpress_integration, wordpress_audit_and_cleanup, wp_audit_remediation_schema, yoganagari_master_platform, mysore_yoga, analytics_seo, setup_design_systems, tech_stack_and_design_standards, monitoring, prettyu_luxury_beauty_portfolio, agent_optimized_interface_architecture first 120 lines). Skipped: images and binaries (assets, mysore-yoga/assets, projects/mysore-yoga/assets, prettyumakeovers/assets, brev-theme/images, restaurant-theme/images, aiui-forex-landing/assets, HOR/assets, demo-site/public); four theme .zip archives (duplicates of source); package-lock.json files; projects/mysore-yoga (identical mirror except 2 PNGs); about 100 article HTML pages and global-alumni-convention-2026.html (3.2MB) and other root client pages (content); websites/prettyumakeovers/wordpress-theme templates, HOR Liquid sections/snippets/templates, brev-theme and restaurant-theme page templates and js (design/template files); websites/demo-site (stock Astro starter); 23 one-off patch scripts in tools (fix_comma, fix_logo, remove_singer_row, restore_president_message, replace_location, add_gst_extra, refine_gst_asterisk, apply_*, rebuild_*, crop_exact_photos, build_full_logo, fix_engagement, fix_faq_email, fix_gallery_*, fix_group_booking, remove_duplicate_signature, package_standalone_html, optimize_html; skimmed by name); design-focused architecture docs (award_winning_site_analysis, motion_and_webgl_choreography, reusable_design_blueprints, tutorial_3d_scroll_effects, tutorial_framer_motion_scroll, webgl_performance_optimization_sop, core_web_vitals_mobile_spec, mobile_first_interactive_seo_aeo) owned by the design lens; unread parts of progress.md (lines 130-340, 465-705, 905-1186, 1206-1400) and the replication schemas in gemini.md (Brandigo, Design Democracy, TBD Studio, Quadro, MIT xPRO, RxPro, Mysuru homepage, Ayur Drink, Bankiva, Heal Fit Zone, Prettyumakeovers); .tmp committed files (size and token grep only); design-systems/README.md. Documented-only and absent from the repo: event scraping engine, FastAPI + SQLite CMS (backend/, data/), WordPress programmatic-SSR registry pattern, GSC analysis scripts, sync_events_to_remote.py, WP legacy audit tool, HypeMyFriend app schemas, tools/generate_image_codex.py; no CLAUDE.md, AGENTS.md or root README exists. Every significant directory is either in the module inventory or named here."
+}

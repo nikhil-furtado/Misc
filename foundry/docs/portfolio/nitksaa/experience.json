@@ -1,0 +1,1131 @@
+{
+  "repo": "nitksaa",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/nitksaa/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/nitksaa/experience.json",
+  "one_liner": "Restrained one-accent ops-tool design system on Tailwind v4 oklch tokens with a Radix/cva primitive kit and a first-class second density mode (18px, 44px-target public surfaces, no-JS forms, measured WCAG 2.2 AA); light only, English only, no real charts or toasts, and many per-feature copy-paste duplicates to hoist.",
+  "stack": [
+    "Next.js 15.5.23 (App Router, React Server Components, server actions)",
+    "React 19.0.0",
+    "TypeScript (strict)",
+    "Tailwind CSS v4 (CSS-first @theme, @tailwindcss/postcss)",
+    "Radix UI primitives",
+    "class-variance-authority + clsx + tailwind-merge",
+    "lucide-react 0.469",
+    "Inter via next/font/google",
+    "sonner (mounted, unused) and recharts (declared, unused)",
+    "Vitest + Playwright + @axe-core/playwright",
+    "Prettier + prettier-plugin-tailwindcss (semi false, singleQuote, printWidth 100)",
+    "Postgres 16 + drizzle + pg-boss (platform lens, not surveyed here)"
+  ],
+  "modules": [
+    {
+      "id": "tokens-semantic-palette-oklch",
+      "name": "Semantic oklch colour tokens (Tailwind v4 @theme)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "27 semantic colour tokens in one CSS-first @theme block: cool neutral ramp (hue 250-255), one sober brand blue (hue 258) with hover/soft/border/ink, an unused accent, and success/warning/danger/info each with -soft and -border. Every text/background pair that ships was measured and the two failing ones (ink-subtle, warning) were fixed by lowering lightness.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "docs/ACCESSIBILITY.md measured pairs; tests/a11y/measure.ts paints a pixel to resolve oklch; my own recompute matches the documented 5.07 / 4.68 / 5.73 / 4.60 ratios; D21 contrast defect fixed in docs/AUDIT-2.md",
+      "external": [
+        "tailwindcss ^4",
+        "@tailwindcss/postcss"
+      ],
+      "interface": "Utilities bg-canvas|surface|surface-muted|surface-sunken, border-line|line-strong, text-ink|ink-muted|ink-subtle|ink-inverse, brand|brand-hover|brand-soft|brand-border|brand-ink, accent|accent-soft, success|warning|danger|info with -soft and -border",
+      "parameterize": "Change the three hue numbers (neutral 250-255, brand 258, accent 42) and re-run the contrast table; add chart-series tokens and a dark set (neither exists); keep the paired soft/border/ink convention."
+    },
+    {
+      "id": "tokens-shape-elevation-motion",
+      "name": "Radius, tinted shadow and motion tokens",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "Five radius steps (xs .25rem to xl 1rem), four shadows tinted with the ink hue (255) instead of pure black, two named animations (fade-in 140ms, slide-up 180ms) and a global prefers-reduced-motion block. Small, complete, and actually used (rounded-lg 111 times, shadow-xs 21).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "usage counts by grep: rounded-lg 111, rounded-md 43, rounded-full 35; shadow-xs 21, shadow-lg 6, shadow-md 2",
+      "interface": "--radius-xs..xl, --shadow-xs..lg, --animate-fade-in, --animate-slide-up (utilities rounded-*, shadow-*, animate-*)",
+      "parameterize": "Values only; add a duration/easing scale and an explicit spacing and z-index scale (currently ad-hoc z-10/20/30/50)."
+    },
+    {
+      "id": "base-layer-a11y-css",
+      "name": "Accessible base layer (focus ring, skip link, tnum, reduced motion)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css"
+      ],
+      "summary": "The base CSS every app should start with: body 0.875rem/1.5 antialiased on canvas, a 2px brand :focus-visible ring with 2px offset, ::selection in brand-soft/brand-ink, .tnum tabular numbers, .skip-link, .scroll-slim, an sr-only-focusable utility, text-size-adjust 100% and a reduced-motion block that neutralises every animation and transition.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "focus ring measured on 22/22 controls and keyboard-only journey of 198 keystrokes in docs/ACCESSIBILITY.md",
+      "interface": "classes .tnum, .skip-link, .scroll-slim; @utility sr-only-focusable; global :focus-visible",
+      "parameterize": "Copy as-is; swap the ring colour token."
+    },
+    {
+      "id": "density-modes-internal-vs-public",
+      "name": "Two density modes: dense internal (14px) and large public (18px, 44px targets)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/app/globals.css",
+        "src/components/ui/button.tsx",
+        "src/components/public/styles.ts",
+        "src/components/public/field.tsx",
+        "src/app/(public)/layout.tsx"
+      ],
+      "summary": "A first-class density switch: the .public-surface wrapper lifts type to 1.125rem/1.6 and forces inputs, selects, textareas and buttons to min-height 2.75rem; the Button has a public size (min-h-12, 18px) and PUBLIC_BUTTON adds whitespace-normal. One codebase serves ops staff (dense, keyboard-first) and alumni aged 45 to 80 (WCAG 2.2 AA as a hard bar).",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "public pages: 12/12 surfaces 0 axe violations, smallest target 249x51 px, min body 18px (docs/ACCESSIBILITY.md); live probe: /submit on Pixel 5 min target height 44px",
+      "interface": "class .public-surface on a wrapper; <Button size=\"public\">; PUBLIC_BUTTON constant; PublicField/PublicInput set",
+      "parameterize": "Rename to a generic data-density attribute with compact | comfortable | large presets so one component set serves staff and customer surfaces."
+    },
+    {
+      "id": "formatters-locale-utils",
+      "name": "Locale-aware formatting helpers (en-IN numbers, Asia/Kolkata dates)",
+      "category": "other",
+      "paths": [
+        "src/lib/utils.ts",
+        "src/components/queue/format.ts",
+        "src/components/campaigns/format.ts",
+        "src/components/coverage/format.ts",
+        "src/components/roster/format.ts"
+      ],
+      "summary": "cn() (clsx + tailwind-merge), formatNumber (en-IN grouping), pct, initials, truncate, workingDaysBetween and a human-quotable reference generator (alphabet without 0/O/1/I/L, NITK-XXXX). Nine per-feature format.ts files re-implement date and number formatting and have drifted (43 en-IN vs 14 en-GB uses).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "no unit test located for utils.ts or the per-feature format.ts files; drift found by grep of toLocaleString and Intl usage (43 en-IN vs 14 en-GB)",
+      "interface": "cn, formatNumber, pct, initials, truncate, workingDaysBetween, reference generator",
+      "parameterize": "Collapse the nine format.ts into one Intl-based module with locale and time zone injected from config."
+    },
+    {
+      "id": "ui-button-cva",
+      "name": "Button (cva variants, sizes, asChild)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/button.tsx"
+      ],
+      "summary": "class-variance-authority button: variants primary, secondary, ghost, danger, danger-outline, success, link; sizes sm h-8, md h-9, lg h-10, public min-h-12, icon size-9, icon-sm size-8; asChild via Radix Slot; defaults secondary/md and type=button so it never submits a form by accident. No loading prop (call sites compose Loader2 by hand 33 times).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "used on nearly every screen; rendered in all six screenshots",
+      "external": [
+        "class-variance-authority",
+        "@radix-ui/react-slot",
+        "tailwind-merge"
+      ],
+      "interface": "<Button variant size asChild /> and exported buttonVariants()",
+      "parameterize": "Add a loading prop that swaps in the (currently unused) Spinner and disables the button."
+    },
+    {
+      "id": "ui-badge-and-status-tone-registries",
+      "name": "Badge plus status-to-tone registries",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/badge.tsx",
+        "src/lib/submissions/state-machine.ts",
+        "src/lib/outreach/shared.ts",
+        "src/components/campaigns/status-badge.tsx",
+        "src/components/queue/badges.tsx"
+      ],
+      "summary": "Pill badge with tones neutral, brand, success, warning, danger, info, solid, plus the pattern of one registry mapping each domain state to a tone and a plain-words label (STATE_LABELS_INTERNAL, STATE_TONES, CAMPAIGN_STATUS_TONES). AgeBadge shows a short value ('4d') with a screen-reader phrase and goes amber at warn, red at SLA.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "95 Badge uses; colour is never the sole carrier (text always present)",
+      "interface": "<Badge tone>; const XXX_TONES: Record<State, Tone>; const XXX_LABELS: Record<State, string>",
+      "parameterize": "Keep Badge and the registry pattern; replace the domain state lists."
+    },
+    {
+      "id": "ui-card-family",
+      "name": "Card family",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/card.tsx"
+      ],
+      "summary": "Card, CardHeader, CardTitle (0.9375rem), CardDescription, CardContent, CardFooter on surface with line border and shadow-xs. Used 42 times.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "interface": "<Card><CardHeader><CardTitle/>...",
+      "parameterize": "None."
+    },
+    {
+      "id": "ui-page-primitives",
+      "name": "PageHeader, Stat, Section, DescriptionList",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/page.tsx"
+      ],
+      "summary": "The page-composition kit: PageHeader (full-width bar on surface with border-b px-6 py-4; truncating h1 text-lg font-semibold, description, actions, and a children slot that settings uses for its tab bar), Stat (label/value/hint/tone, tabular-nums text-2xl), Section (30 uses) and DescriptionList. Gives every internal screen the same skeleton.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "PageHeader 41 uses, Stat 69 uses, Section 30 uses",
+      "interface": "<PageHeader title description actions/>, <Stat label value hint tone/>, <Section/>, <DescriptionList items/>",
+      "parameterize": "Add a responsive breadcrumb slot; title size is currently fixed text-lg."
+    },
+    {
+      "id": "ui-field-and-inputs",
+      "name": "Field, Input, Textarea, Label, Checkbox, NativeSelect",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/ui/field.tsx",
+        "src/components/ui/input.tsx",
+        "src/components/ui/label.tsx",
+        "src/components/ui/checkbox.tsx",
+        "src/components/ui/select.tsx"
+      ],
+      "summary": "Accessible form kit: Field wires label, hint, error (role=alert with a warning glyph) and required to aria-describedby through useFieldProps; Input h-9 and Textarea min-h-24 take an invalid prop mapped to aria-invalid; NativeSelect h-11 text-base is the select actually used (83 uses). Radix Checkbox exists but native checkboxes are used 15 times versus 1.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Field 50 uses, NativeSelect 83 uses, Textarea 21 uses; axe-clean on internal screens after D21",
+      "external": [
+        "@radix-ui/react-checkbox",
+        "@radix-ui/react-label"
+      ],
+      "interface": "<Field id label hint error required>{(props)=>...}</Field>, useFieldProps(), <Input invalid/>, <NativeSelect/>",
+      "parameterize": "Decide one checkbox and one select implementation; raw <input> (45) and <button> (15) still bypass the kit."
+    },
+    {
+      "id": "ui-radix-wrappers-switch-progress-tabs-tooltip-popover",
+      "name": "Radix wrappers: Switch, Progress, Tooltip, Popover, Separator (Tabs and Select unused)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/misc.tsx",
+        "src/components/ui/select.tsx"
+      ],
+      "summary": "Thin styled wrappers over Radix: Switch h-5 w-9, Progress with tones brand/success/warning/danger (duration-300), Tooltip that also opens on focus (delay 200), Popover w-72, Separator, plus Tabs and a Radix Select that have zero call sites because the app hand-builds link tab bars and uses native selects.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Progress 11 uses, Switch 7, Popover 4, Tooltip 4; Tabs and Radix Select 0 uses",
+      "external": [
+        "@radix-ui/react-switch",
+        "@radix-ui/react-progress",
+        "@radix-ui/react-tooltip",
+        "@radix-ui/react-popover",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-select",
+        "@radix-ui/react-separator"
+      ],
+      "interface": "Switch, Progress(tone), Tooltip/TooltipProvider, Popover, Separator, Tabs*, Select*",
+      "parameterize": "Ship Switch/Progress/Tooltip/Popover; treat Tabs/Select as untested and exercise them in the Foundry gallery before trusting."
+    },
+    {
+      "id": "ui-dialog-family",
+      "name": "Dialog, Header, Body, Footer (Radix)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/dialog.tsx"
+      ],
+      "summary": "Radix dialog with a blurred 45% ink overlay (hard-coded oklch, not a token), content max-w-lg rounded-xl with the slide-up animation, DialogHeader/Body/Footer and hideClose. Reused as the mobile navigation drawer (w-[17rem]) and for every confirmation. No bottom-sheet variant.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "35 uses; keyboard-only journeys cover dialogs",
+      "external": [
+        "@radix-ui/react-dialog"
+      ],
+      "interface": "<Dialog><DialogContent hideClose>...</DialogContent></Dialog>",
+      "parameterize": "Promote the overlay colour to a --color-scrim token; add side=\"left|bottom\" variants."
+    },
+    {
+      "id": "ui-dropdown-menu",
+      "name": "Dropdown menu (Radix)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/dropdown-menu.tsx"
+      ],
+      "summary": "Radix dropdown with Item (tone danger), CheckboxItem, Label, Separator and Sub* parts; used by the user menu and the roster export menu.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "external": [
+        "@radix-ui/react-dropdown-menu"
+      ],
+      "interface": "DropdownMenu, DropdownMenuItem tone, CheckboxItem, Sub*"
+    },
+    {
+      "id": "ui-feedback-alert-empty-skeleton",
+      "name": "Alert, EmptyState, Skeleton (Spinner unused)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/feedback.tsx"
+      ],
+      "summary": "The feedback trio the conventions mandate instead of bare spinners or toasts: Alert tones neutral/info/success/warning/danger (role=alert for danger and warning, role=status otherwise), EmptyState (icon, title, description, action) and Skeleton (animate-pulse on surface-sunken). The result is inline feedback everywhere; sonner is mounted but never called.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Alert 155 uses, Skeleton 97, EmptyState 35; BUILD-CONVENTIONS forbids bare spinners",
+      "interface": "<Alert tone title>, <EmptyState icon title description action/>, <Skeleton className/>",
+      "parameterize": "Add a toast adapter on top of sonner for transient success messages and delete or wire the unused Spinner."
+    },
+    {
+      "id": "ui-disclosure-details",
+      "name": "Disclosure (native details/summary)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/disclosure.tsx"
+      ],
+      "summary": "A native <details> accordion with a rotating chevron, closed by default, working with JS disabled. Chosen over the declared-but-unused Radix accordion; 31 uses for 'What this changes' style progressive disclosure.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "31 uses; works on the no-JS public form (Add more detail)",
+      "interface": "<Disclosure summary defaultOpen>"
+    },
+    {
+      "id": "ui-table-primitives",
+      "name": "Table primitives and sortable header links",
+      "category": "ui-component",
+      "paths": [
+        "src/components/ui/table.tsx",
+        "src/components/roster/roster-table.tsx"
+      ],
+      "summary": "Table, THead, TBody, TRow (interactive variant) and TableWrap at text-[0.8125rem] with px-3 py-2 cells, plus a server-rendered sort header made of links. No sticky header, virtualization, column resize, selection or density toggle; some dashboard table cells truncate at 1440px.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "34 Table uses",
+      "interface": "<TableWrap><Table><THead/><TBody><TRow interactive/>",
+      "parameterize": "Add sticky header, row selection and a density prop before it can stand in for a data-grid."
+    },
+    {
+      "id": "command-palette-aria-combobox",
+      "name": "Command palette (ARIA combobox/listbox)",
+      "category": "ui-component",
+      "paths": [
+        "src/components/app-shell/command-palette.tsx",
+        "src/components/app-shell/nav.ts",
+        "src/components/app-shell/icons.tsx"
+      ],
+      "summary": "Ctrl/Cmd+K or / opens a modal palette built on the ARIA combobox/listbox pattern: ranked score 0-6 over label, keywords and description, arrow/Home/End/Enter, grouped headings, extra commands (toggle sidebar, shortcuts, sign out). Items come from the same role-filtered nav registry as the sidebar, so it never offers a forbidden page.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "screenshot 06; no dedicated test located (tests/unit/auth/navigation.test.ts covers the registry that feeds it)",
+      "interface": "<CommandPalette items commands open onOpenChange/>; item = {href,label,description,keywords,icon key}",
+      "parameterize": "Inject items and commands via props; icon-by-string-key map is needed because server components cannot pass component references."
+    },
+    {
+      "id": "keyboard-shortcuts-registry-and-dialog",
+      "name": "Shortcut registry with visible alternatives and help dialog",
+      "category": "ui-component",
+      "paths": [
+        "src/components/app-shell/shortcuts-dialog.tsx",
+        "src/components/queue/shortcuts.ts",
+        "src/components/app-shell/app-shell.tsx"
+      ],
+      "summary": "Shortcuts are declared as {keys, what, alsoAt} so the help dialog can print where each is also reachable by mouse; handlers ignore keystrokes while typing; ? opens the dialog; a/r/i/p in the queue use aria-keyshortcuts plus a visible kbd hint strip. Rule: no shortcut-only functionality.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "tests/unit/queue/review-actions.test.tsx; docs/ACCESSIBILITY.md reports a 198-keystroke keyboard-only journey with 0 pointer events (tests/a11y/keyboard.spec.ts)",
+      "interface": "SHORTCUTS: {keys, what, alsoAt}[]; aria-keyshortcuts on buttons",
+      "parameterize": "Lift the global handler into a useShortcuts(registry) hook."
+    },
+    {
+      "id": "link-tab-bars-and-segmented-controls",
+      "name": "Link-based tab bars and segmented controls",
+      "category": "ui-component",
+      "paths": [
+        "src/components/queue/queue-tabs.tsx",
+        "src/components/merge-review/queue-tabs.tsx",
+        "src/components/settings/settings-tabs.tsx",
+        "src/app/(app)/users/users-tabs.tsx",
+        "src/components/coverage/controls.tsx"
+      ],
+      "summary": "Five hand-built tab bars that are plain <Link>s with aria-current and URL-as-state (queue tabs add a mask-image fade for horizontal scroll; coverage has ViewTabs and MeasureTabs as segmented controls). Works without JS and every tab is an address.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "5 copies; Radix Tabs wrapper unused",
+      "interface": "<LinkTabs items activeHref/> (to be extracted)",
+      "parameterize": "Extract one LinkTabs component with scrollable and segmented variants."
+    },
+    {
+      "id": "pager-link-based",
+      "name": "Link-based pager",
+      "category": "ui-component",
+      "paths": [
+        "src/components/queue/pager.tsx",
+        "src/components/roster/pager.tsx",
+        "src/components/assets/pager.tsx",
+        "src/components/imports/pager.tsx",
+        "src/components/merge-review/pager.tsx"
+      ],
+      "summary": "Server-friendly previous/next pager with page counts, copied five times (assets, imports, merge-review, queue, roster). Pure links so pagination state lives in the URL.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "5 copies",
+      "interface": "<Pager page pageSize total hrefFor/>",
+      "parameterize": "Extract once; take a hrefFor callback."
+    },
+    {
+      "id": "copy-to-clipboard-controls",
+      "name": "Copy-to-clipboard with textarea and manual-select fallbacks",
+      "category": "ui-component",
+      "paths": [
+        "src/components/batches/copy-link.tsx",
+        "src/components/assets/copy-url.tsx"
+      ],
+      "summary": "Copy button that tries navigator.clipboard, then a hidden textarea execCommand fallback, then selects the text for manual copy, announcing the result in an aria-live region.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "<CopyLink value label/>"
+    },
+    {
+      "id": "export-menu-with-consent-dialog",
+      "name": "Export menu with consent dialog",
+      "category": "ui-component",
+      "paths": [
+        "src/components/roster/export-menu.tsx"
+      ],
+      "summary": "Dropdown listing export formats; choosing one opens a Dialog that states what personal data leaves the system before the download starts.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "<ExportMenu formats consentText/>"
+    },
+    {
+      "id": "status-timeline-and-audit-trail",
+      "name": "Status stepper and audit-trail timeline",
+      "category": "ui-component",
+      "paths": [
+        "src/components/public/status-timeline.tsx",
+        "src/components/queue/audit-trail.tsx"
+      ],
+      "summary": "Two timelines: a public four-step stepper that says 'Done', 'Where it is now', 'Still to come' or 'Not reached' in words with aria-current=step and Asia/Kolkata en-GB dates, and an internal vertical audit trail, newest first.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/unit/public/pages.test.tsx",
+      "interface": "<StatusTimeline steps/>, <AuditTrail events/>"
+    },
+    {
+      "id": "review-action-bar-and-decision-dialogs",
+      "name": "Review action bar with decision dialogs",
+      "category": "ui-component",
+      "paths": [
+        "src/components/queue/action-bar.tsx",
+        "src/components/merge-review/decision-bar.tsx",
+        "src/components/queue/use-action.ts"
+      ],
+      "summary": "Sticky bottom action bar (Approve, Reject, Request info, Publish, Archive, Reopen) where each action opens a dialog that names the recipient and the reference, states 'This cannot be unsent', and runs refusal logic before any round trip with a field-level error. Shortcuts a/r/i/p with a visible hint strip. Roughly 700 and 473 lines; the pattern is gold, the code is domain-bound.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "tests/unit/queue/review-actions.test.tsx, tests/unit/merge-review/screen.test.tsx",
+      "parameterize": "Extract the confirm-dialog shell (names target, irreversible warning, field error from ActionResult) and leave domain actions behind."
+    },
+    {
+      "id": "wordmark-and-brand-lockup",
+      "name": "Wordmark and masthead lockup",
+      "category": "ui-component",
+      "paths": [
+        "src/components/app-shell/wordmark.tsx",
+        "src/components/public/masthead.tsx"
+      ],
+      "summary": "No image assets exist; the mark is a bg-brand 'NA' tile (size-7 internal, size-10 public) beside a two-line name. The public masthead is deliberately not a link.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "interface": "<Wordmark compact/>, <PublicMasthead/>",
+      "parameterize": "Replace the monogram with a configured logo slot and an org-name constant."
+    },
+    {
+      "id": "app-shell-sidebar-rail-mobile-drawer",
+      "name": "App shell: collapsible sidebar rail with mobile drawer",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/app-shell/app-shell.tsx",
+        "src/components/app-shell/sidebar.tsx",
+        "src/components/app-shell/user-menu.tsx",
+        "src/components/app-shell/types.ts",
+        "src/app/(app)/layout.tsx"
+      ],
+      "summary": "Sticky h-svh sidebar (w-60 expanded, w-[3.75rem] icon rail with tooltips and sr-only labels) from lg, mobile topbar h-12 with the same nav in a Dialog drawer (w-[17rem], max-w-[85vw]); collapse state persisted in a cookie (nitkaa_sidebar, 1 year) and read server-side so there is no flash; Ctrl/Cmd+B toggles; skip link; a red non-dismissible banner when auth is disabled; footer with kill-switch badge and user menu (initials avatar, role and chapter Badges, sign out).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "screenshots 03-06; tests/a11y/internal-screens.spec.ts scans 18 screens",
+      "interface": "<AppShell nav user paused collapsedInitial>{children}</AppShell>",
+      "parameterize": "Feed NAV_GROUPS and brand from config; no bottom-nav variant for mobile."
+    },
+    {
+      "id": "nav-registry-role-filtered",
+      "name": "Role-filtered navigation registry",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/components/app-shell/nav.ts"
+      ],
+      "summary": "One NAV_GROUPS array (Content, Roster, Insight, Outreach, Admin) of items with permission, icon key, description and keywords; navigationFor(role) filters through can(); activeHref picks the longest matching prefix; homeFor(role). Feeds both the sidebar and the command palette.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/unit/auth/navigation.test.ts (permission-derived nav, per-role sets, active-item matching)",
+      "interface": "NAV_GROUPS, navigationFor(role), activeHref(pathname), homeFor(role)",
+      "parameterize": "Permission strings come from the host RBAC module."
+    },
+    {
+      "id": "three-pane-review-desk-template",
+      "name": "Three-pane review desk (filters | list | detail)",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/queue/queue-screen.tsx",
+        "src/components/queue/queue-list.tsx",
+        "src/components/queue/review-pane.tsx",
+        "src/components/queue/filter-rail.tsx"
+      ],
+      "summary": "Master-detail desk: filter rail lg:w-64, list lg:w-[24rem], detail flex-1; below lg the panes stack and the detail replaces the list when a row is selected; selection, filters and page live in the URL so every row is an address. Cramped at 1440px (screenshot 04).",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "screenshot 04; tests/unit/queue/queue-list.test.tsx, queue-screen.test.ts, review-pane.test.tsx",
+      "interface": "<ReviewDesk filters list detail selectedId/>",
+      "parameterize": "Make pane widths props, and collapse the filter rail to a popover under xl."
+    },
+    {
+      "id": "public-surface-layout-shell",
+      "name": "Public (no-account) layout shell",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(public)/layout.tsx",
+        "src/app/b/[token]/layout.tsx",
+        "src/components/public/masthead.tsx",
+        "src/components/public/styles.ts"
+      ],
+      "summary": "Layout for login-free pages: .public-surface wrapper, skip link, PublicMasthead, single column max-w-[42rem] px-5 sm:px-6, footer reassurance paragraph ('You never need an account or a password here...'). Documented rule: no loading.tsx under public routes because a Suspense fallback can stick on no-JS or old Android browsers.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "12/12 public surfaces axe-clean, works with JS off",
+      "interface": "export default function PublicLayout({children})"
+    },
+    {
+      "id": "auth-screen-templates",
+      "name": "Passwordless sign-in screen set",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(auth)/layout.tsx",
+        "src/app/(auth)/login/page.tsx",
+        "src/app/(auth)/login/sent/page.tsx",
+        "src/app/(auth)/login/link-expired/page.tsx",
+        "src/app/(auth)/login/sign-in-form.tsx"
+      ],
+      "summary": "Centred max-w-[26rem] column: Wordmark, h1, Alerts for signed-out and returnTo, one email input (h-11), no-password copy ('15-minute single-use link'), a check-your-inbox page (MailCheck icon, wording that never reveals whether the address exists) and an expired-link page; dev-mode panel shows the link locally.",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "/login is in the internal a11y scan (tests/a11y/internal-screens.spec.ts); the D21 contrast defect was found on /login and /settings",
+      "interface": "login, login/sent, login/link-expired routes",
+      "parameterize": "Pair with the auth-identity module of the platform lens."
+    },
+    {
+      "id": "error-empty-forbidden-screen-set",
+      "name": "Error, not-found, forbidden and intake-unavailable screens",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/error.tsx",
+        "src/app/not-found.tsx",
+        "src/app/(app)/forbidden/page.tsx",
+        "src/app/(public)/submit/error.tsx",
+        "src/app/(public)/submit/unavailable/page.tsx",
+        "src/components/public/intake-unavailable.tsx"
+      ],
+      "summary": "Calm, specific failure screens: 'Something went wrong on our side' with Try again, Back to dashboard and a digest reference in mono; 'There is nothing at this address' (Compass icon); a forbidden page that names the user's role, says in plain words what permission was needed and lists what they CAN open as link cards; a static 'We are back shortly' page with no refresh.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/unit/public/degraded.test.tsx",
+      "interface": "app/error.tsx, app/not-found.tsx, (app)/forbidden/page.tsx"
+    },
+    {
+      "id": "loading-skeleton-per-route",
+      "name": "Per-route loading.tsx skeletons shaped like the final layout",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(app)/dashboard/loading.tsx",
+        "src/app/(app)/queue/loading.tsx",
+        "src/app/(app)/roster/loading.tsx",
+        "src/app/(app)/coverage/loading.tsx",
+        "src/app/(app)/merge-review/loading.tsx"
+      ],
+      "summary": "Thirteen hand-built loading.tsx files (assets, batches x2, campaigns x2, coverage, dashboard, enrichment, merge-review x2, queue, roster x2) that mimic the final layout with Skeleton blocks. Never bare spinners; deliberately absent under public routes. Screenshot capture in dev mode actually caught the queue skeleton.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "13 loading.tsx; Skeleton 97 uses",
+      "parameterize": "Generate skeletons from a page-layout descriptor instead of copying."
+    },
+    {
+      "id": "confirmation-receipt-pages",
+      "name": "Confirmation and status-lookup pages",
+      "category": "layout-page-template",
+      "paths": [
+        "src/app/(public)/submit/sent/page.tsx",
+        "src/app/(public)/status/page.tsx",
+        "src/app/(public)/unsubscribe/page.tsx",
+        "src/app/(public)/unsubscribe/done/page.tsx"
+      ],
+      "summary": "Receipt pattern: huge tabular reference (text-[2.25rem] sm:text-[2.75rem] tracking-[0.08em]), three outcomes by contact route (email, sending, none); the 'none' variant is a warning-soft box with border-2 saying 'Please write this reference down now'. Status page uses outcome-coloured panels and shows a rejection reason in full. Unsubscribe pages are force-static.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/unit/public/phone-only.test.tsx; screenshot 02",
+      "interface": "submit/sent?ref=...&via=email|sending|none"
+    },
+    {
+      "id": "use-action-and-actionresult",
+      "name": "ActionResult contract and useAction hook",
+      "category": "forms-validation",
+      "paths": [
+        "src/server/actions/types.ts",
+        "src/components/queue/use-action.ts",
+        "src/components/campaigns/use-action.ts",
+        "src/components/batches/use-action.ts",
+        "src/components/enrichment/use-action.ts",
+        "src/components/merge-review/use-action.ts",
+        "src/components/settings/use-action.ts"
+      ],
+      "summary": "ActionResult<T> = {ok:true,data} | {ok:false,error,field?}; useAction() returns pending, failure, notice, run, refuse, reset plus fieldError and formError helpers so server actions, optimistic refusals and field flagging share one shape. Copied into six feature folders. Pessimistic useTransition then router.refresh(); no useOptimistic.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "6 identical copies in production use",
+      "interface": "type ActionResult<T>; useAction() -> {pending, failure, notice, run, refuse, reset, fieldError, formError}",
+      "parameterize": "Extract one hook and add an optional optimistic mode."
+    },
+    {
+      "id": "public-form-no-js-server-action",
+      "name": "Server-action form that works without JavaScript",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/public/submission-form.tsx",
+        "src/components/public/info-request-form.tsx",
+        "src/app/(public)/submit/page.tsx"
+      ],
+      "summary": "useActionState form with noValidate, client validation that mirrors server wording, uncontrolled fields that adopt pre-hydration DOM values, echo of typed values after a refusal, scroll and focus to the first error with auto-open of the Add more detail details block, a native 44px consent checkbox, six visible fields and a token-prefill block ('You are sending this as'). 541 lines.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "tests/unit/public/form.test.tsx, tests/e2e/public/submit.spec.ts, tests/a11y/keyboard.spec.ts; screenshot 01",
+      "interface": "<SubmissionForm action initial prefill/>",
+      "parameterize": "Field definitions and wording come from a schema; keep the hydration-adoption and echo logic."
+    },
+    {
+      "id": "public-field-set-large-type",
+      "name": "Large-type public field set",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/public/field.tsx",
+        "src/components/public/styles.ts"
+      ],
+      "summary": "PublicField (18px semibold label, '(optional)' in words instead of a red asterisk, hint, error with TriangleAlert), PublicInput h-12 rounded-lg, PublicTextarea, PublicSelect native, with a context hook usePublicFieldProps. 69 uses.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "smallest measured target 249x51 px",
+      "interface": "<PublicField label hint error optional><PublicInput/></PublicField>"
+    },
+    {
+      "id": "smart-contact-input-parser",
+      "name": "One-box email-or-phone parser",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/public/contact.ts",
+        "tests/unit/public/contact.test.ts"
+      ],
+      "summary": "A single input accepts an email or an Indian phone number; parseContact, contactError and contactAssurance tell the user in plain words which route they will be reached on. Indian landline format handled.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "tests/unit/public/contact.test.ts",
+      "interface": "parseContact(text), contactError(text), contactAssurance(text)",
+      "parameterize": "Swap the Indian number rules for a libphonenumber-based region config."
+    },
+    {
+      "id": "typed-count-confirmation-and-recost",
+      "name": "Typed-count confirmation and re-cost on open",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/campaigns/send-controls.tsx",
+        "src/components/enrichment/confirm-start.tsx"
+      ],
+      "summary": "Two guard-rail dialogs for expensive or irreversible actions: typing the recipient count to confirm for sends over 500, and re-counting or re-costing when the dialog opens then posting back confirmedRecords so the server can reject a stale confirmation.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "no component-level test located for send-controls or confirm-start (server-side re-check is a platform concern)",
+      "interface": "<SendControls/>, <ConfirmStart/>"
+    },
+    {
+      "id": "csv-import-mapping-wizard-ui",
+      "name": "CSV column-mapping wizard UI",
+      "category": "scraping-ingestion",
+      "paths": [
+        "src/components/imports/mapping-screen.tsx",
+        "src/components/imports/upload-form.tsx",
+        "src/components/imports/conflict-fields.tsx",
+        "src/components/imports/report.tsx"
+      ],
+      "summary": "Upload then map columns with sample rows shown under each header, a batch-year basis panel, conflict-field picker and a run report. Domain field list is hard-wired.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "L",
+      "evidence": "tests/unit/imports covers the mapping engine and parser, not the screen",
+      "interface": "<MappingScreen headers samples targets onSubmit/>",
+      "parameterize": "Target fields and validators become props."
+    },
+    {
+      "id": "filter-rail-get-form",
+      "name": "Filter rail as a plain GET form with chips",
+      "category": "search-filtering",
+      "paths": [
+        "src/components/queue/filter-rail.tsx",
+        "src/components/roster/filter-rail.tsx",
+        "src/components/merge-review/filter-rail.tsx",
+        "src/components/assets/filter-rail.tsx",
+        "src/lib/submissions/filters.ts"
+      ],
+      "summary": "Filters are an HTML GET form so state lives in the URL and works without JS; applied filters render as removable chips. Four near-identical copies.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "4 copies; 16rem width wraps checkbox labels at 1440px",
+      "interface": "<FilterRail groups values/> producing ?key=value",
+      "parameterize": "Extract with a filter schema."
+    },
+    {
+      "id": "batch-capture-keyboard-first-form",
+      "name": "Keyboard-first data capture form with live duplicate lookup",
+      "category": "forms-validation",
+      "paths": [
+        "src/components/batches/capture-form.tsx",
+        "src/components/batches/duplicate-panel.tsx",
+        "src/components/batches/bulk-paste.tsx",
+        "src/components/batches/rep-panel.tsx"
+      ],
+      "summary": "Enter saves and returns the cursor to the name field, a debounced AbortController lookup flags duplicates and Enter diverts to a decision on an unresolved match; bulk paste and a rep (field volunteer) surface at b/[token].",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/unit/batches/capture.test.ts, rep-surface.test.tsx",
+      "interface": "<CaptureForm/>"
+    },
+    {
+      "id": "kpi-tiles-guardrail-dashboard",
+      "name": "KPI tiles and guardrail table",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/dashboard/headline.tsx",
+        "src/components/dashboard/guardrails.tsx",
+        "src/components/dashboard/queue-health.tsx",
+        "src/components/dashboard/deliverability.tsx",
+        "src/components/dashboard/spend.tsx",
+        "src/components/dashboard/coverage-summary.tsx",
+        "src/components/dashboard/switches.tsx",
+        "src/components/dashboard/metrics.ts"
+      ],
+      "summary": "Two brand-soft headline tiles ('The two numbers that matter') with an explicit Goodhart note, a guardrails table with three states (within, breached, unmeasured), and queue-health, deliverability, spend, coverage and switch cards. Uses Stat; no chart library at all.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "screenshot 03; tests/unit/dashboard/page.test.tsx, metrics.test.ts",
+      "interface": "<Headline/>, <Guardrails/>",
+      "parameterize": "Keep the three-state guardrail pattern and the unmeasured state; metrics registry becomes config."
+    },
+    {
+      "id": "coverage-heatmap-grid-roving-tabindex",
+      "name": "Heat grid with roving tabindex",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/coverage/coverage-grid.tsx",
+        "src/components/coverage/grid-keyboard.tsx",
+        "src/components/coverage/controls.tsx",
+        "src/components/coverage/definitions.tsx"
+      ],
+      "summary": "Year by branch grid with a five-step single-hue ramp (bg-surface, bg-brand/10, /22, /36, /52), the figure printed in every cell, marks for no records, nobody identified and no registrar figure, every cell a link with a full aria-label, and arrow/Home/End/PageUp/PageDown navigation.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/unit/coverage-ui/grid.test.tsx",
+      "interface": "<CoverageGrid rows cols cells/> + useGridKeyboard()",
+      "parameterize": "Row, column and measure definitions become props."
+    },
+    {
+      "id": "progress-meters-and-threshold-scale",
+      "name": "Progress meters and threshold scale",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/components/merge-review/score-panel.tsx",
+        "src/components/merge-review/bands.ts",
+        "src/components/dashboard/spend.tsx",
+        "src/components/batches/completeness.tsx",
+        "src/components/campaigns/warming-panel.tsx"
+      ],
+      "summary": "Since recharts is unused, quantitative display is Progress bars, a ThresholdScale bar (role=img with a text alternative), completeness meters and warm-up ramps.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "tests/unit/merge-review/screen.test.tsx; Progress used in 11 places"
+    },
+    {
+      "id": "kill-switch-indicator-and-flag-cards",
+      "name": "Kill-switch indicator and feature-flag cards",
+      "category": "admin-console",
+      "paths": [
+        "src/components/app-shell/kill-switch-badge.tsx",
+        "src/components/app-shell/types.ts",
+        "src/components/settings/flags-panel.tsx"
+      ],
+      "summary": "Sidebar footer popover 'N features paused' (PowerOff, text-warning) that lists what is off and what each switch's whenOff does; settings flag cards get a 3px warning left border when off and ask for confirmation only when turning ON.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "screenshot 05",
+      "interface": "KILL_SWITCHES = {key,label,whenOff}[]; <KillSwitchBadge paused/>; <FlagsPanel/>"
+    },
+    {
+      "id": "settings-crud-panels",
+      "name": "Settings tabs and Dialog-CRUD panels",
+      "category": "admin-console",
+      "paths": [
+        "src/components/settings/branches-panel.tsx",
+        "src/components/settings/chapters-panel.tsx",
+        "src/components/settings/rejection-reasons-panel.tsx",
+        "src/components/settings/populations-panel.tsx",
+        "src/components/settings/caps-form.tsx",
+        "src/components/settings/settings-tabs.tsx",
+        "src/app/(app)/settings/layout.tsx"
+      ],
+      "summary": "Settings layout with PageHeader and link tabs (-mb-4 rule), each panel a table plus Dialog create/edit with EmptyState and ActionResult field errors. Settings content is a centred narrower column than the dashboard.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/unit/settings covers actions, meta and parsing (no panel component tests); screenshot 05"
+    },
+    {
+      "id": "rbac-matrix-and-users-panel",
+      "name": "Role matrix derived from can()",
+      "category": "rbac-tenancy",
+      "paths": [
+        "src/app/(app)/users/roles/page.tsx",
+        "src/app/(app)/users/users-panel.tsx",
+        "src/app/(app)/users/users-tabs.tsx",
+        "src/app/(app)/users/layout.tsx"
+      ],
+      "summary": "Roles and permissions matrix rendered by calling can(role, permission) for every cell, so documentation cannot drift from enforcement; the users panel wires invite, resend sign-in link, activate/deactivate and edit through server actions in a Dialog.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S"
+    },
+    {
+      "id": "ai-assist-with-manual-fallback-ui",
+      "name": "AI assist panel with manual fallback",
+      "category": "ai-llm",
+      "paths": [
+        "src/components/queue/ai-panel.tsx",
+        "src/components/merge-review/ai-explain.tsx"
+      ],
+      "summary": "One code path: with AI paused or off the panel renders only the manual textarea, and the kill-switch badge explains why; with AI on, drafted suggestions are always editable before use.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/unit/queue/review-pane.test.tsx; the AI service and evals/ are out of lens"
+    },
+    {
+      "id": "auto-refresh-server-poller",
+      "name": "Auto-refresh poller",
+      "category": "realtime-sync",
+      "paths": [
+        "src/components/campaigns/auto-refresh.tsx",
+        "src/components/enrichment/auto-refresh.tsx",
+        "src/components/imports/auto-refresh.tsx"
+      ],
+      "summary": "router.refresh() every 5 seconds while a job is active, stops when inactive, announces via an sr-only status. Three copies.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "parameterize": "Extract with an interval and an isActive prop."
+    },
+    {
+      "id": "multi-photo-upload-public",
+      "name": "Public multi-photo upload",
+      "category": "storage-media",
+      "paths": [
+        "src/components/public/photo-upload.tsx",
+        "src/components/queue/submission-images.tsx"
+      ],
+      "summary": "Single large choose-photos button (no drop zone), object-URL previews, per-file status (uploading, done, failed), 90s timeout, max 10, and a failure does not fail the submission.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M"
+    },
+    {
+      "id": "asset-library-grid-upload",
+      "name": "Asset library grid, upload dialog and detail panel",
+      "category": "storage-media",
+      "paths": [
+        "src/components/assets/asset-grid.tsx",
+        "src/components/assets/upload-dialog.tsx",
+        "src/components/assets/detail-panel.tsx",
+        "src/lib/assets/shared.ts"
+      ],
+      "summary": "Lazy-thumbnail grid with selection, upload dialog and detail panel; follows the sibling shared.ts rule so client components never import lib barrels.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "L"
+    },
+    {
+      "id": "side-by-side-compare-and-evidence",
+      "name": "Pair compare with evidence lists",
+      "category": "domain-vertical",
+      "paths": [
+        "src/components/merge-review/pair-compare.tsx",
+        "src/components/merge-review/compare.ts",
+        "src/components/merge-review/contact-compare.tsx",
+        "src/components/merge-review/score-panel.tsx",
+        "src/components/merge-review/candidate-table.tsx",
+        "src/components/merge-review/origin-panel.tsx"
+      ],
+      "summary": "Compare two records field by field with evidence lists towards, against and neutral beside a score and a threshold scale. Domain-heavy but the layout generalises to any review of two candidates.",
+      "coupling": "high",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "tests/unit/merge-review/screen.test.tsx, compare.test.ts"
+    },
+    {
+      "id": "email-layout-block-dsl",
+      "name": "Email layout with block DSL",
+      "category": "messaging-notifications",
+      "paths": [
+        "src/lib/email/templates/layout.ts",
+        "tests/unit/adapters/email-templates.test.ts",
+        "src/lib/notifications/render.ts"
+      ],
+      "summary": "Table-based 600px layout driven by a block DSL (heading, text, reference, callout, button, link, list, details, divider, raw); 18px/1.6 body, never below 16px, big button, no images or tracking pixel, HTML and text from one source, visible unsubscribe line. Its own hex palette drifts from the oklch tokens.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "email-templates tests",
+      "interface": "renderEmail(input: LayoutInput): RenderedEmail; exports EmailBlock, ORG_NAME, escapeHtml, safeUrl, wrapText",
+      "parameterize": "Generate the hex constants from the token file; make ORG_NAME configurable."
+    },
+    {
+      "id": "a11y-measurement-harness",
+      "name": "Accessibility measurement harness (axe + measured metrics)",
+      "category": "testing-qa",
+      "paths": [
+        "tests/a11y/measure.ts",
+        "tests/a11y/public-surfaces.spec.ts",
+        "tests/a11y/internal-screens.spec.ts",
+        "tests/a11y/keyboard.spec.ts",
+        "tests/e2e/fixtures/a11y.ts",
+        "tests/unit/public/axe.ts",
+        "tests/unit/public/a11y.test.tsx",
+        "docs/ACCESSIBILITY.md",
+        "playwright.config.ts"
+      ],
+      "summary": "Playwright + @axe-core/playwright projects (desktop, mobile Pixel 5, a11y) that measure min font size, line-height, target sizes, contrast (by painting a pixel because oklch breaks regex-on-rgb), 200% zoom overflow, focus-ring thickness and a keyboard-only journey, and assert axe rules passed rather than skipped; docs state exactly what is not covered.",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "docs/ACCESSIBILITY.md figures; CI runs axe in the e2e job",
+      "external": [
+        "@playwright/test",
+        "@axe-core/playwright",
+        "vitest"
+      ],
+      "parameterize": "Route list and thresholds from a config file."
+    },
+    {
+      "id": "ui-conventions-contract",
+      "name": "UI conventions contract (docs)",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/BUILD-CONVENTIONS.md",
+        "docs/DECISIONS.md",
+        ".prettierrc.json"
+      ],
+      "summary": "A short written contract that every contributor and agent follows: use src/components/ui/*, tokens only (no raw hex or Tailwind palette), 13-14px internal and 18px/44px public, .tnum for numbers, Skeleton and EmptyState not bare spinners, copy is plain, calm, specific; client components do not import lib barrels at runtime; prettier with prettier-plugin-tailwindcss.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "the repo follows it; only two hard-coded colour exceptions found"
+    },
+    {
+      "id": "public-copy-voice-guide",
+      "name": "Plain-language voice and failure-copy centralisation",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/components/public/token-problem.tsx",
+        "src/lib/submissions/info-token.ts",
+        "src/lib/submissions/prefill-token.ts",
+        "docs/BUILD-CONVENTIONS.md"
+      ],
+      "summary": "Voice rules (say what happened and what to do, never 'invalid', 'forbidden' or 'error', no stack traces, sentence-case instructions) plus the two constants that centralise service failure copy (TOKEN_FAILURE_COPY, PREFILL_FAILURE_COPY).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S"
+    },
+    {
+      "id": "metadata-title-template-noindex",
+      "name": "Metadata title template and noindex robots",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/app/layout.tsx",
+        "src/app/robots.ts"
+      ],
+      "summary": "Root metadata with title template '%s · NITKAA Operations', a viewport that does not disable zoom, TooltipProvider, Inter via next/font and the Sonner Toaster; robots disallows everything. No sitemap, OpenGraph or favicon exist.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S"
+    }
+  ],
+  "lessons": [
+    "Treat density as a first-class mode: the same primitives serve a dense 14px staff UI and an 18px/44px-target public UI, switched by one wrapper class rather than a second component set.",
+    "Colour is never the only carrier: every tone ships with words, an icon or an aria phrase (AgeBadge 4d plus sr-only text, the 'optional' word instead of a red asterisk, heat-grid figures printed in every cell).",
+    "Measure contrast instead of trusting tokens: paint a pixel in the browser because oklch breaks regex-on-rgb, keep a measured table, and keep thin margins (info 4.60:1, success 4.68:1) documented so nobody lightens them.",
+    "Decide the unused-dependency policy: recharts, sonner calls, date-fns, Radix Select/Tabs/accordion/radio-group were declared or wrapped and never used; a Foundry gallery should exercise every shipped primitive so dead wrappers are visible.",
+    "Extract before copying: use-action x6, pager x5, filter-rail x4, tab bars x5, format.ts x9, auto-refresh x3 were each pasted per feature and are the first things to hoist into shared modules.",
+    "Define spacing, type-scale and breakpoint tokens: 14 arbitrary text sizes (text-[0.8125rem] 361 times) show the missing scale; colours are tokenised, type and spacing are not.",
+    "Non-text contrast needs its own check: line (1.30:1) and line-strong (1.60:1) borders fail WCAG 1.4.11 even though every text pair passes.",
+    "Public pages must work with JavaScript off: server-action forms with noValidate, echoed values after refusal, native details for disclosure, no loading.tsx under public routes, no CAPTCHA, password or time limit.",
+    "Confirmation UX for irreversible work: dialogs name the recipient and reference, say 'This cannot be unsent', re-count or re-cost on open, and require typing the count for large sends; refuse before the round trip with a field-level error.",
+    "Derive menus and permission matrices from the same can() function the server enforces, so documentation and navigation cannot drift from authorisation.",
+    "Prefer an honest third state to a fake zero: guardrails show within, breached or unmeasured; heat-grid cells show no records, nobody identified or no registrar figure.",
+    "Write copy rules down: plain, calm, specific; never 'invalid', 'forbidden' or 'error' on public surfaces; every shortcut has a visible alternative; failure screens say what happened and what to do next.",
+    "Keep email on the same palette programmatically: the email layout hard-codes its own hex values that already drifted from the oklch tokens; generate them.",
+    "Assert axe rules passed, not merely absent, and state what is not covered (screen readers, WebKit/Firefox, real device, text-spacing override) so the green badge is honest.",
+    "A client/server boundary rule keeps the bundle clean: client components never import lib barrels at runtime; share constants through sibling no-import shared.ts files and use top-level import type."
+  ],
+  "secrets_found": [
+    {
+      "path": ".env.example",
+      "kind": "local-dev placeholder database role and password inside an example connection string (value not recorded; same placeholder is referenced in README.md and playwright.config.ts defaults); not a live secret, all provider key variables are empty"
+    }
+  ],
+  "coverage": "Read: README.md, docs/BUILD-CONVENTIONS.md, docs/ACCESSIBILITY.md, docs/DECISIONS.md and parts of docs/AUDIT.md and docs/AUDIT-2.md; src/app/globals.css and src/app/layout.tsx; all 15 files of src/components/ui; all 10 of src/components/app-shell; src/components/public (11 files) and the (public), (auth) and b/[token] routes; src/components/{queue,dashboard,coverage,merge-review,settings,imports,campaigns,enrichment,batches,assets,roster}; every loading.tsx, error.tsx, not-found.tsx and forbidden page; src/lib/email/templates/layout.ts and its tests; src/lib/utils.ts and the state/tone registries; tests/a11y and the public unit/e2e a11y tests. Rendered the real app (local Postgres, seeded, AUTH_DISABLED, four demo submissions) from a copy outside the repo and captured six screenshots (shots/01..06) plus live Playwright measurements; the nitksaa repo was not modified. Skipped as outside the experience lens (covered by the platform lens): src/lib/{enrichment,identity,jobs,storage,verification,csv,cron,net} and non-UI parts of src/lib/ai, src/db (schema, migrations), src/server/actions and src/app/api route handlers, evals/, scripts/, Dockerfile, railway.*, docker-compose and .github CI, and non-UI unit and e2e tests. Not present in the repo, so nothing to inventory: dark mode, i18n, logo/favicon/image assets, marketing/landing/pricing/FAQ/testimonial/billing sections, onboarding wizard, kanban, calendar, charts, toast usage. Not verified: screen-reader behaviour, WebKit/Firefox rendering, real-device behaviour; contrast ratios and sRGB hex values were recomputed by me from the oklch tokens.",
+  "design": {
+    "dark_mode": "None. Light only: no next-themes, no dark: classes, no color-scheme declaration (the email layout declares color-scheme light). A dark token set would have to be added.",
+    "fonts": [
+      "Inter via next/font/google (latin subset, display swap, variable --font-inter)",
+      "--font-sans fallback stack: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+      "--font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace"
+    ],
+    "language": "English only (html lang=\"en\" hardcoded, no i18n library, copy inline in JSX). Formats: en-IN number grouping, en-GB and en-IN dates, Asia/Kolkata time zone on public pages. Kannada and Hindi deliberately deferred (docs/DECISIONS.md).",
+    "palette": [
+      "canvas #F9FAFB oklch(0.985 0.002 250)",
+      "surface #FFFFFF oklch(1 0 0)",
+      "surface-muted #F4F6F8 oklch(0.972 0.003 250)",
+      "surface-sunken #EEF0F3 oklch(0.955 0.004 250)",
+      "line #DFE2E5 oklch(0.912 0.005 250)",
+      "line-strong #C8CDD1 oklch(0.845 0.008 250)",
+      "ink #151A20 oklch(0.215 0.014 255)",
+      "ink-muted #585D63 oklch(0.475 0.012 255)",
+      "ink-subtle #6A6F75 oklch(0.54 0.011 255)",
+      "ink-inverse #FCFCFC oklch(0.99 0 0)",
+      "brand #29528D oklch(0.44 0.108 258)",
+      "brand-hover #18427E oklch(0.385 0.112 258)",
+      "brand-soft #E8F1FD oklch(0.955 0.019 258)",
+      "brand-border #C8D8F0 oklch(0.878 0.038 258)",
+      "brand-ink #10366C oklch(0.34 0.104 258)",
+      "accent #CE6336 oklch(0.62 0.148 42) (unused)",
+      "accent-soft #FFEEE1 oklch(0.962 0.028 55) (unused)",
+      "success #1B7C4A oklch(0.52 0.118 155)",
+      "success-soft #E0F9E7",
+      "success-border #B2DEC0",
+      "warning #8F5805 oklch(0.51 0.11 68)",
+      "warning-soft #FFF0D2",
+      "warning-border #F1D09E",
+      "danger #B92F2E oklch(0.522 0.176 26)",
+      "danger-soft #FFECE9",
+      "danger-border #F9CCC6",
+      "info #1473A7 oklch(0.53 0.115 240)",
+      "info-soft #E1F4FF",
+      "info-border #B4D9F5"
+    ],
+    "theming": "Tailwind v4 CSS-first: all tokens are CSS variables in one @theme block in src/app/globals.css (--color-*, --font-*, --radius-*, --shadow-*, --animate-*) that generate utilities such as bg-surface, text-ink-muted, border-line, text-danger. No theme switching and no dark mode. Density is switched by the .public-surface wrapper class; sidebar collapse is persisted in the nitkaa_sidebar cookie read server-side. BUILD-CONVENTIONS forbids raw hex and Tailwind palette colours.",
+    "ui_libs": [
+      "Tailwind CSS v4 (@tailwindcss/postcss)",
+      "Radix UI primitives (checkbox, dialog, dropdown-menu, label, popover, progress, select, separator, slot, switch, tabs, tooltip)",
+      "class-variance-authority ^0.7.1",
+      "clsx",
+      "tailwind-merge ^2.6",
+      "lucide-react ^0.469 (106 distinct icons used)",
+      "sonner ^1.7.1 (Toaster mounted, toast() never called)",
+      "recharts ^2.15 (declared, zero imports)"
+    ]
+  }
+}

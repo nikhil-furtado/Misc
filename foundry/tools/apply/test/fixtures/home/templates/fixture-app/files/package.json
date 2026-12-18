@@ -1,0 +1,14 @@
+{
+    "name": "{{app_slug}}",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "files": ["src",   "public"],
+    "scripts": {
+        "dev": "next dev",
+        "db": "node scripts/own-db.mjs"
+    },
+    "browserslist": [
+        "defaults"
+    ]
+}

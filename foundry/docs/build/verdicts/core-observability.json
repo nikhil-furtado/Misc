@@ -1,0 +1,153 @@
+{
+  "unit": "core-observability",
+  "round": 5,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 8,
+  "acceptance_total": 8,
+  "acceptance_held": 8,
+  "acceptance": [
+    {
+      "item": "foundry verify core-observability --strict (Tier A bootstrap: strict tsc, tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "run-heavy node bin/foundry.mjs verify core-observability --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent); exit 1, receipt verified-partial (gitignored .verify). In /tmp/fv-core-observability-5 (module + core-errors, root vitest.config.ts, tsconfig.base.json, package.json, root node_modules symlinked): vitest 102/102 under TZ=Asia/Kolkata and TZ=UTC, each with FOUNDRY_TEST_SHUFFLE=7 and 11; strict tsc (extends tsconfig.base.json, module src+test and core-errors/src) exit 0; npx eslint modules/core-observability exit 0; guard.mjs --copy-set --layer foundation --kind lib 29 files, 0 findings; the AGENT.md root typecheck (tools/toolchain/tsconfig.root.json) prints no core-observability path. No stray user/ directory in the repository."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass (63 scanned); PROVENANCE.md carries the round-4 fix rows (armor, raw backslash token, moved shape-table describe); ledger L0998-L1001 map to INV-1/12, INV-10, INV-2/16, INV-3."
+    },
+    {
+      "item": "tsc --noEmit",
+      "holds": true,
+      "evidence": "Strict tsc over module src, tests and core-errors/src exit 0."
+    },
+    {
+      "item": "vitest: secrets in message, fields, nested objects and Error causes never reach the sink",
+      "holds": true,
+      "evidence": "Cited test passes; probe INV-1 kills it. The round-4 major is fixed for every claimed name: all 36 claimed or listed-prefix run-together names (pwdhash, PWDHASH, dbpwd2, DBPWD2, dbpass2, dbpass, DBPASS, dbpwd, mysqlpwd, MYSQLPWD, smtppass, rootpwd, adminpass, sessionsid, DB_PW, ADMIN_PW, db_pswd, user_pword, github_tokens, device_tokens, dbpassold, ldappass, bindpw, ...) are credential fields; a shapeless password under each leaks in 0 of 6 text forms (name=, name:, JSON, escaped JSON, =>, export name=\"...\") and 0 times through log.info as message and nested field; a case-style fuzz of 25 prefixes x 6 abbreviations x 6 suffixes x 7 spellings (lower, UPPER, camel, Pascal, snake, SCREAMING, kebab: 6300 names) misses 0; rememberSecretsFromEnv learns 5 of 5 of DBPASS, MYSQLPWD, SMTPPASS, PWDHASH, DBPWD2. Residual (minor, finding 1): run-together names after an unlisted prefix (storepass, keypass, mongopass, sslpass, vncpass, ...) still depend on case."
+    },
+    {
+      "item": "smoke: node script sends SIGTERM to an http server with an in-flight request and asserts drain",
+      "holds": true,
+      "evidence": "test/server.test.ts [INV-14] passes in both time zones and both seeds; declared probe INV-14 kills it."
+    },
+    {
+      "item": "vitest: table-driven leak tests for each shape, nested Error.cause, Map/Set, circular refs",
+      "holds": true,
+      "evidence": "Shape table (now test/shape-table.test.ts), INV-15/INV-19 tables and walk.test INV-5 pass; probes INV-5, INV-15, INV-19 kill them. Round-4 shape minors verified: a GnuPG rsa4096 key with four rsa4096 subkeys (about 17 KB armor, temp GNUPGHOME) and a 56 KB four-key keyring export leak 0 of 1397 / 4597 twelve-character body chunks raw, CRLF, JSON-escaped, double-escaped, with maxStringLength 2M and through log.info; a backslash Comment without r or n after a backslash leaks 0. Residuals are findings 2 and 3 (a Comment whose backslash precedes r or n, a 20-character token starting with n r t b f u after a raw backslash)."
+    },
+    {
+      "item": "bench: ReDoS guard test passes on adversarial input",
+      "holds": true,
+      "evidence": "redos.test.ts passes; probe INV-7 kills it. Own bench through createRedactor({ maxStringLength 5M, extraKeys }).text with a learned secret, 21 hostile seeds aimed at this round's code (dbpwd2= floods, pw_ name floods, 12-letter+pwd names, 128-char names ending pwd, empty cookie values 'sid=; ', placeholder then '; ', placeholder then ' ;', placeholder-named labels, Set-Cookie empty floods, armor with backslash-header floods, armor body without END over 64 KB, escaped \\r header floods, many header lines, backslash-t / backslash-n / backslash-run floods before entropy runs, escaped JSON keys, long suffix chains): every seed scales 3x-5x per 4x input at 250k/1M/4M characters, worst 1.46 s at 4M (pw_ name flood) and 1.44 s (dbpwd2= flood). 100,000 isSensitiveKey calls on 256-character hostile keys: 0.8 s."
+    },
+    {
+      "item": "src line count is within the size budget for effort M",
+      "holds": true,
+      "evidence": "C19 pass; src total 1482 of 1500 lines; largest src file logger.ts 241, largest test file redact.test.ts 371."
+    }
+  ],
+  "invariants_attacked": 14,
+  "invariants_survived_attack": 10,
+  "prior_findings": [
+    {
+      "finding": "major: abbreviation rule depends on letter case (pwdhash, DBPASS, dbpwd2, mysqlpwd, sessionsid ...) as fields, labels and env names",
+      "status": "fixed",
+      "evidence": "src/keys.ts:28-30 (ABBR_PREFIX, LAST_WORD_SECRET over the lower-cased word) and src/learned.ts:94 (isSensitiveKey in the env loader). Every claimed spelling redacts as field, text label and through log.info; 6300-name case-style fuzz over the listed prefixes misses 0; env loader learns 5 of 5. Readable data kept: compass, bypass, passenger, passport, pass_count, pass_rate, boarding_pass_id, pwd_policy, pwdpolicy, ssid, max_tokens, passes, trespass, surpass, overpass, passive, passthrough, passage, DB_PASSES, GIT_ASKPASS, SSH_ASKPASS, in every case. My mutations O1-O5 and O14 are killed. Residual outside the claimed rule: finding 1."
+    },
+    {
+      "finding": "minor: OpenPGP armor beyond 8192 characters or with a backslash in a header",
+      "status": "partly fixed",
+      "evidence": "Body bound 65536 and backslash headers fixed (17 KB and 56 KB GnuPG exports leak 0); mutations O8, O9 killed. A Comment whose backslash precedes r or n still ends the header: finding 2."
+    },
+    {
+      "finding": "minor: Set-Cookie lines not idempotent, Secure/HttpOnly lost, logout line changed",
+      "status": "fixed",
+      "evidence": "'Set-Cookie: sid=<v>; Secure; HttpOnly; SameSite=Lax' keeps every attribute, second pass changes nothing and counts 0; 'Set-Cookie: sid=; Max-Age=0; Path=/' unchanged with 0 redactions; my fuzz of 60,000 Set-Cookie/Cookie/bare cookie lines (raw, JSON, JSON in JSON, 10% empty values) changes 0 lines on a second pass and leaks 0 values of 6+ characters. Mutations O10, O11 killed; O15 survives (test gap, see mutation_summary)."
+    },
+    {
+      "finding": "minor: high-entropy look-behind regression for a 20-character token after a raw backslash",
+      "status": "partly fixed",
+      "evidence": "3528 of 3528 random 20-character tokens not starting with an escape letter are caught after a raw backslash (DOMAIN\\\\token, C:\\\\keys\\\\token, as text, JSON and redactDeep); mutation O12 killed. Tokens starting with n r t b f u still leak: finding 3."
+    },
+    {
+      "finding": "minor: env loader learns PWD (blanks every path under the app)",
+      "status": "fixed",
+      "evidence": "rememberSecretsFromEnv({ PWD, OLDPWD, GIT_ASKPASS, NO_PROXY_BYPASS, COMPASS }) learns 0; with names: ['PWD'] learns 1; mutations O7, O16 killed."
+    },
+    {
+      "finding": "minor: AGENT.md Detector signature lacks the extra argument",
+      "status": "fixed",
+      "evidence": "AGENT.md Wire documents accept?(secret, label, extra?) and acceptLabel?(label, extra?) and says what extra is."
+    }
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py core-observability --stdout (to /tmp, read the acceptance, notes and ledger lessons)",
+    "ls bin/foundry.mjs tools/gates tools/gates-runtime tools/scanners tools/toolchain",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-observability --strict  (exit 1: runtime checks not installed; every installed check passes)",
+    "cd /tmp/fv-core-observability-5 && for TZ in Asia/Kolkata UTC, FOUNDRY_TEST_SHUFFLE in 7 11: run-heavy npx vitest run modules/core-observability  (102/102 each)",
+    "cd /tmp/fv-core-observability-5 && run-heavy npx tsc -p tsconfig.check.json  (extends tsconfig.base.json; module src+test, core-errors/src; exit 0)",
+    "npx eslint modules/core-observability  (exit 0)",
+    "node tools/scanners/guard.mjs modules/core-observability --copy-set --layer foundation --kind lib  (29 files, 0 findings)",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit | grep -c core-observability  (0)",
+    "vitest probe files in the temp copy (deleted afterwards): isSensitiveKey tables (claimed, readable, unlisted-prefix), six text label forms, log.info message and fields, env loader, 6300-name case-style fuzz, boolean and metadata over-redaction, payment and second-factor names",
+    "vitest probe: Set-Cookie and logout exact behaviour, 60,000-line cookie idempotence and leak fuzz, 3884 random 20-character tokens after a raw backslash, JSON escape idempotence",
+    "gpg 2.4.4 in a temp GNUPGHOME: rsa4096 key with four rsa4096 subkeys plus three more four-subkey keys; armored exports with no comment, a backslash comment, comments 'C:\\\\Users\\\\robert\\\\...' and 'D:\\\\new\\\\...', and the whole keyring (56 KB); gpgconf --kill gpg-agent; files deleted",
+    "vitest probe: armor body chunks leaked raw, CRLF, JSON, JSON in JSON, maxStringLength 2M and through log.info",
+    "vitest bench: 21 hostile seeds at 250k/1M/4M characters; 100,000 isSensitiveKey calls on 256-character keys",
+    "python3 mutation runner in the temp copy: 14 declared probes against their cited tests, 17 own mutations of the round-4 changes (+3 re-runs on wider tests), source restored and diffed identical to the repository after the run",
+    "git status --short (only other agents' units changed; nothing under modules/core-observability); git check-ignore .verify/core-observability.json",
+    "rm -rf /tmp/fv-core-observability-5 and the runner scripts; ps for leftover gpg-agent or vitest of mine (none)"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/keys.ts:29-30 (ABBR_PREFIX, LAST_WORD_SECRET); src/learned.ts:79-80 (ENV_SECRET_NAME needs ^ or _ before PASS); CHANGELOG.md:22",
+      "what": "Case dependence remains for run-together pass/pw after a prefix outside the fixed list, which this round documents in AGENT.md but the CHANGELOG [security] line overstates ('written as one word count whatever the case'). storePass, keyPass, mongoPass and vaultPass (camel-split) are credentials, but storepass, STOREPASS, keypass, KEYPASS, mongopass, MONGOPASS, vaultpass, keystorepass, truststorepass, sslpass, imappass, emailpass, wifipass, vncpass, gitpass, rabbitpass, amqppass, mssqlpass, oraclepass, mariadbpass, mongodbpass, jkspass, certpass, dockerpass, npmpass, awspass, smbpass, rdppass, vncpw, wifipw and mongopw are data: a shapeless password under each leaks in all 6 text label forms and as a field, and rememberSecretsFromEnv learns 0 of MONGOPASS, STOREPASS, KEYPASS, VNCPASS, so no layer catches the value. storepass and keypass are the Java keytool, Ant signjar and maven-jarsigner names, so they occur in real config dumps.",
+      "fix": "Extend ABBR_PREFIX with credential-container words that make no English word with pass/pw: key, store, keystore, truststore, jks, cert, ssl, tls, mongo, mongodb, mariadb, mssql, oracle, rabbit, rabbitmq, amqp, kafka, imap, pop, email, wifi, vnc, rdp, smb, samba, git, npm, docker, registry, vault, aws, jenkins; or invert the rule (any 1-12 letter prefix + pass/pw counts except a deny list: com, by, tres, sur, over, under, en+com, im, ...) so the run-together and camel spellings agree. Add storepass/KEYPASS/MONGOPASS rows to walk.test INV-4, redact.test INV-19 and the env loader test, and reword CHANGELOG line 22 to 'after a known prefix'."
+    },
+    {
+      "severity": "minor",
+      "where": "src/detectors.ts:159 (private-key-block header value (?:[^\\r\\n\\\\]|\\\\(?![rn])){0,256})",
+      "what": "OpenPGP armor whose Comment holds a backslash directly before r or n (a Windows path such as a Users folder of a user whose name starts with r, or a folder named new, notes, repo, root) still ends the header there: the next characters are read as an escaped line break, the header name check fails, the body stops at the next backslash, and the base64 body is left to the high-entropy rule, which stops at + and /. GnuPG rsa4096 exports with four subkeys and such a --comment leak 179 of 1397 twelve-character body chunks raw, CRLF, JSON-escaped (173 double-escaped) and through log.info. Armor without a comment, with a backslash comment otherwise, and a 56 KB keyring leak 0. The CHANGELOG says a header value with a backslash is covered without this limit.",
+      "fix": "Choose the header value class by the separator before the header name: after a real line break ((?:\\r?\\n)) allow [^\\r\\n]{0,256} (a raw backslash cannot be an escape there); only after an escaped line break (\\\\{1,3}[rn]) keep (?:[^\\r\\n\\\\]|\\\\(?![rn])){0,256}. My mutation allowing any backslash in every header is killed by the JSON-escaped rows, so the split is needed. Add a shape-table row with a Comment holding a backslash before r and one before n, built at run time, in raw, CRLF and JSON forms."
+    },
+    {
+      "severity": "minor",
+      "where": "src/detectors.ts:221 (high-entropy start (?:(?<!(?:^|[^\\\\])\\\\)|(?![nrtbfu])))",
+      "what": "After a single raw backslash a run may not start on n r t b f u, so a 20-character token that starts with one of those letters is skipped at its first letter and the remaining 19 are below the 20-character floor: 356 of 356 such random tokens leak whole as DOMAIN\\\\token text, in a redactDeep field and through log.info (about 1 in 10 tokens after a backslash); longer tokens show only their first letter. The other 3528 tokens are caught. The trade-off keeps JSON escapes idempotent but the floor is not adjusted for the skipped letter.",
+      "fix": "Add an alternative that starts after the escape letter with one character less: (?<=(?:^|[^\\\\])\\\\[nrtbfu])[A-Za-z0-9_]{19,} (same accept rule), so the escape stays intact and idempotent and the token loses at most its first letter; add rows with a 20-character token starting with t and with n after a raw backslash, and an idempotence row for '\\\\n' + 19 characters in JSON text."
+    },
+    {
+      "severity": "minor",
+      "where": "src/keys.ts:7-10, 30 (whole-word password and abbreviations) and src/walk.ts (value under a credential name replaced whatever its type)",
+      "what": "Over-redaction of common data, never a leak: booleans under credential names become strings ({ has_password: true, passwordSet: false, pass: true } is written as [redacted:4chars]/[redacted:5chars], changing the type); password metadata is blanked (password_policy, password_expires_at, passwordStrength) while pwd_policy stays readable; new this round, pw as the last word blanks power and pulse-width fields (tx_pw, max_pw); sid as the last word blanks every Twilio webhook id (MessageSid, CallSid, AccountSid), Oracle ORACLE_SID/db_sid and usersid, and the env loader learns ORACLE_SID and TWILIO_ACCOUNT_SID values (8+ characters) so they are blanked everywhere; camel ByPass/byPass is a credential while bypass is not.",
+      "fix": "Keep booleans and null under credential names as they are (they cannot hold a secret; numbers can stay redacted for PINs); treat password/pass followed by a metadata word (policy, expires, expiry, changed, updated, strength, length, min, max, required, set) as data, as pwd_policy already is; consider sid after message, call, sms, account, conference, recording, oracle, user as data; list these choices in AGENT.md Gotchas."
+    },
+    {
+      "severity": "minor",
+      "where": "src/keys.ts:7-18 (default word lists); src/detectors.ts (no card-number shape)",
+      "what": "Default coverage gap for payment and second-factor secrets, inconsistent with otp being a default word: cvv, cvc, cvv2, card_cvv, security_code, upi_pin, mpin, atm_pin, card_pin, totp, mfa_code, verification_code, recovery_code, backup_codes, mnemonic and seed_phrase are data, and a 16-digit card number passes raw in text and fields. AGENT.md shows extraKeys with mfa_code as an app's own word, so apps can add names, but not a card-number shape, and the framework targets Indian apps where a UPI PIN or card data in a log is a reportable incident.",
+      "fix": "Add cvv, cvc, cvv2, csc, mpin, totp, mnemonic to SECRET_WORDS; pin after a qualifier (upi, atm, card, txn, m, login) and code after mfa, verification, recovery, backup, auth, 2fa as ambiguous-word pairs; seed_phrase via phrase after seed; and a Luhn-checked 13-19 digit card-number detector (separators space or dash) in the shape table with ReDoS seeds; keep pincode readable."
+    }
+  ],
+  "open_issues": [
+    "foundry add core-observability could not be exercised: there is still no templates/ or apps/ directory with a foundry.lock.json; the Wire lines typechecked in round 3 and the public surface is unchanged.",
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 by design until kit-conformance; status stays verified-partial.",
+    "One of the 25 source repositories is not available in this container (access not granted); this round did not need it."
+  ],
+  "mutation_summary": {
+    "declared_probes": 14,
+    "declared_probes_killed": 14,
+    "own_mutations": 17,
+    "own_killed": 15,
+    "survivors": [
+      "O6 drop PW|PSWD|PWORD from ENV_SECRET_NAME: equivalent, isSensitiveKey already takes *_PW, *_PSWD, *_PWORD and their suffixed forms (full suite still passes)",
+      "O15 the attrs stop at ';' without requiring a following blank or line end (full suite still passes): test gap, no row pins that 'name=<placeholder>;rest' (no space) keeps reading the value; low impact because a value starts with a placeholder only after the cookie detector or the learned registry"
+    ],
+    "note": "Own mutations targeted every round-4 change: the prefix list, the any-prefix pwd branch, the run-on suffix, pw/pswd/pword, the MAY_NAME_CREDENTIAL fast refusal, the env PW names, the PWD/OLDPWD skip (and skip only when unnamed), the env loader's isSensitiveKey, github/device tokens qualifiers, the armor 64 KB bound and backslash header, a header class allowing any backslash, the attrs stop (removed, placeholder only, any semicolon) and the high-entropy look-behind. invariants_survived_attack counts attacked invariants that held under both mutation and adversarial input: INV-2, 3, 5, 7, 8, 9, 10, 12, 13, 14 held; INV-1, 4 and 19 hold for every claimed name but break for unlisted-prefix run-together names (finding 1) and INV-15 has the shape residuals of findings 2 and 3."
+  },
+  "notes": "Round 4's fixes are real. The case-dependent abbreviation major is fixed at the root for every claimed spelling (a 6300-name case-style fuzz over the listed prefixes misses 0; fields, six text label forms, log.info and the env loader all agree), the readable data names stay readable in every case, Set-Cookie lines keep their attributes and are idempotent (60,000-line fuzz: 0 changes, 0 leaks), PWD/OLDPWD are not learned, AGENT.md names the Detector extra argument, and OpenPGP armor past 8 KB (17 KB keys, 56 KB keyring) is fully redacted. Every declared probe is killed and 15 of 17 own mutations (one survivor equivalent, one small test gap). The gates are green on every installed check: verify --strict, 102/102 in both time zones and both shuffle seeds, strict tsc, eslint, guard 0 findings. The redactor stays linear on 21 hostile seeds up to 4M characters. No blocker or major remains, so the unit passes at verified-partial. Five minors remain: run-together pass/pw after a prefix outside the list (storepass, KEYPASS, MONGOPASS) still depends on case and the CHANGELOG overstates the rule; armor with a Comment whose backslash precedes r or n leaks about 13% of body chunks; a 20-character token starting with an escape letter after a raw backslash leaks whole; over-redaction of booleans, password metadata, pw power fields and Twilio/Oracle SIDs; no default coverage for CVV, UPI PIN, TOTP/MFA codes, mnemonics or card numbers. A note, not a finding: an empty labelled value now ends at '; ' outside Cookie lines too, so 'password=; <word>' leaves the word (round 4 redacted it); contrived. Experiments ran in /tmp/fv-core-observability-5 (deleted; temp gpg-agent stopped). I wrote nothing in the repository except this verdict and the gitignored .verify receipt that verify wrote."
+}

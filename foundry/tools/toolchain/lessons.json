@@ -1,0 +1,224 @@
+{
+  "$comment": "Defect lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2): each names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file. test/probes.test.mjs runs every probe on a scratch copy of the tree. Design lessons (L1074, L1082, L1105 as rules of use) are in AGENT.md. INV-16 (two probes) and INV-17 are about root files outside this folder, which a probe file path cannot name: test/probes.test.mjs holds their probes.",
+  "lessons": [
+    {
+      "id": "INV-toolchain-root-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Test configuration (DB_PATH, APP_ENV, TMPDIR, FORCE_TEST_ENV) is forced by assignment in the root conftest and the plugin, so a value already in the outer environment can never point a test at a development database (L1083).",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-1] test configuration is forced through the environment and wins over a value already set outside",
+      "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "environ.update(self.forced())", "replace": "[environ.setdefault(k, v) for k, v in self.forced().items()]"}
+    },
+    {
+      "id": "INV-toolchain-root-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Real network use fails the test at the end of its phase even when the code under test swallowed the refusal, and it is recorded and listed in the run summary (L1082).",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-2] real network use fails the test at the end of its phase even when the code under test swallowed the refusal",
+      "probe": {"file": "py/foundry_netguard/plugin.py", "find": "pytest.fail(GUARD.report(mark), pytrace=False)", "replace": "pass"}
+    },
+    {
+      "id": "INV-toolchain-root-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The HTTP-library layer judges the host the request is for, not the proxy it is sent through, so an explicit proxy on this machine cannot smuggle a real host past the guard.",
+      "test": "py/tests/test_guard_http_libraries.py::[INV-toolchain-root-3] requests with an explicit proxy on this machine is refused for the real host before the proxy is contacted",
+      "probe": {"file": "py/foundry_netguard/guard.py", "find": "by_url(\"requests\", lambda _self, request, *a, **k: request.url)", "replace": "by_url(\"requests\", lambda _self, request, *a, **k: \"http://127.0.0.1/\")"}
+    },
+    {
+      "id": "INV-toolchain-root-4",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Proxy environment variables are removed while the guard is armed and put back exactly when it is disarmed, so ambient proxy settings can neither route around the guard nor leak out of the test run.",
+      "test": "py/tests/test_guard_layers.py::[INV-toolchain-root-4] proxy variables are removed while the guard is armed and put back when it is disarmed",
+      "probe": {"file": "py/foundry_netguard/guard.py", "find": "{k: os.environ.pop(k) for k in PROXY_VARS if k in os.environ}", "replace": "{k: os.environ[k] for k in PROXY_VARS if k in os.environ}"}
+    },
+    {
+      "id": "INV-toolchain-root-5",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A recorded refusal holds the host and the layer only, never a path, a query string or a credential from the URL.",
+      "test": "py/tests/test_guard_http_libraries.py::[INV-toolchain-root-5] a refusal records the host and the layer, never a path, query string or credential",
+      "probe": {"file": "py/foundry_netguard/guard.py", "find": "host = urlsplit(str(url_of(*args, **kwargs))).hostname", "replace": "host = str(url_of(*args, **kwargs))"}
+    },
+    {
+      "id": "INV-toolchain-root-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An allow_network marker or a netguard_exempt entry without a reason is a usage error, so every exemption from the guard explains itself in the run summary.",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-6] an allow_network marker or an exempt file without a reason is a usage error",
+      "probe": {"file": "py/foundry_netguard/plugin.py", "find": "if marker is not None and not str(marker.kwargs.get(\"reason\", \"\")).strip():", "replace": "if False:"}
+    },
+    {
+      "id": "INV-toolchain-root-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The Postgres leg of the dual-database fixture is skipped with a visible reason when no server is configured, and FOUNDRY_REQUIRE_PG=1 turns the skip into a failure, so a suite that must run on every supported database cannot silently run on one (L1105).",
+      "test": "py/tests/test_dualdb.py::[INV-toolchain-root-7] the postgres leg is skipped with a visible reason, and FOUNDRY_REQUIRE_PG=1 turns the skip into a failure",
+      "probe": {"file": "py/foundry_dualdb.py", "find": "if os.environ.get(REQUIRE_PG_ENV) == \"1\":", "replace": "if False:"}
+    },
+    {
+      "id": "INV-toolchain-root-8",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A fake provider server binds a loopback address and a free port only, never an address the network can reach.",
+      "test": "py/tests/test_fakes.py::[INV-toolchain-root-8] a fake server binds a loopback address only, never an address the network can reach",
+      "probe": {"file": "py/foundry_netguard/fakes.py", "find": "if not _is_loopback(host):", "replace": "if False:"}
+    },
+    {
+      "id": "INV-toolchain-root-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A refused Postgres connection fails loudly and prints only the exception type: the driver's message can quote the host, user or password, and exception chaining would carry it into the report.",
+      "test": "py/tests/test_dualdb.py::[INV-toolchain-root-9] a refused postgres connection fails loudly and never prints the URL, the user or the driver's message",
+      "probe": {"file": "py/foundry_dualdb.py", "find": "refusal = type(error).__name__", "replace": "refusal = str(error)"}
+    },
+    {
+      "id": "INV-toolchain-root-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "run-heavy never lets more than three heavy jobs run at once, however many are launched together (L1074 contract: one governor, three slots).",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-10] six concurrent jobs never run more than three at once, and three do run together",
+      "probe": {"file": "run-heavy", "find": "SLOT_COUNT=3", "replace": "SLOT_COUNT=4"}
+    },
+    {
+      "id": "INV-toolchain-root-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Jobs that need two slots (Chrome, Postgres) collect them under a queue lock, so two of them can never each hold one slot and wait for the other.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-11] two-slot jobs never oversubscribe the slots and a queue of them does not deadlock",
+      "probe": {"file": "run-heavy", "find": "flock -w \"$wait_s\" \"$gate\" || die \"gave up waiting for the queue after ${wait_s}s\" 75", "replace": "true"}
+    },
+    {
+      "id": "INV-toolchain-root-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A job started inside a governed job does not queue for new slots behind its own parent: it runs inside the slots the parent holds, so nesting cannot deadlock.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-12] a job started inside a governed job runs at once instead of queueing behind its own parent",
+      "probe": {"file": "run-heavy", "find": "POOL=\"$p_pool.${p_slots%%,*}\"", "replace": "POOL=\"$POOL\""}
+    },
+    {
+      "id": "INV-toolchain-root-13",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A lock file that is a symlink is refused: locking through it would create or truncate whatever it points at.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-13] a lock file that is a symlink is refused and the file it points at is left alone",
+      "probe": {"file": "run-heavy", "find": "[[ -L $f ]] && die \"$f is a symlink: refusing to lock through it\"", "replace": "true"}
+    },
+    {
+      "id": "INV-toolchain-root-14",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Math.random is a lint error in the spellings the rule set covers (direct, computed, aliased or assigned, through globalThis, destructured, Math destructured out of an object, Reflect.get or a property descriptor with Math and 'random', '.random' read off an expression holding Math): tokens and ids come from node:crypto or a seeded generator. A lint rule cannot see every spelling; the guard scanners and review are the backstop.",
+      "test": "test/lint.test.mjs::[INV-toolchain-root-14] Math.random is a lint error in every spelling the rule set covers",
+      "probe": {"file": "eslint-rules.mjs", "find": "\"no-restricted-properties\": [\"error\", { object: \"Math\", property: \"random\", message: RANDOM_MESSAGE }],", "replace": "\"no-restricted-properties\": \"off\","}
+    },
+    {
+      "id": "INV-toolchain-root-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A floating promise, and a promise used as a condition or as a void callback, are lint errors: a dropped promise hides a failed write.",
+      "test": "test/lint.test.mjs::[INV-toolchain-root-15] a floating promise and a promise used as a condition or a void callback are lint errors",
+      "probe": {"file": "eslint-rules.mjs", "find": "\"@typescript-eslint/no-floating-promises\": \"error\",", "replace": "\"@typescript-eslint/no-floating-promises\": \"off\","}
+    },
+    {
+      "id": "INV-toolchain-root-16",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "tsconfig.base.json is strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes (check C07 compiles every module with both), so an index read that may be undefined, or an explicit undefined in an optional property, fails the type check in every module and app that extends it. (The probes for this one are in test/probes.test.mjs: its file is outside this folder.)",
+      "test": "test/config.test.mjs::[INV-toolchain-root-16] tsconfig.base.json is strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes, and an unchecked index read or an explicit undefined in an optional property fails tsc"
+    },
+    {
+      "id": "INV-toolchain-root-17",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The root .gitignore hides build output and generated files but never a source directory of the tree: the catalog output is ignored at the root only, so tools/catalog stays tracked. (The probe is in test/probes.test.mjs: its file is outside this folder.)",
+      "test": "test/config.test.mjs::[INV-toolchain-root-17] .gitignore hides build output and generated files but never a source directory of the tree"
+    },
+    {
+      "id": "INV-toolchain-root-18",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "pins.json is the only place a version is decided: a range, an unpinned package, another version, an override mismatch or a nested lockfile copy at another version is reported as drift.",
+      "test": "test/config.test.mjs::[INV-toolchain-root-18] a range, an unpinned package, another version or a nested copy at another version is drift",
+      "probe": {"file": "check-pins.mjs", "find": "else if (version !== pins[name]) findings.push(", "replace": "else if (false) findings.push("}
+    },
+    {
+      "id": "INV-toolchain-root-19",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "next build leaves the spike tsconfig.json byte for byte as committed, so a build never dirties the tree: the committed file already carries every setting Next would add.",
+      "test": "test/spike.test.mjs::[INV-toolchain-root-19] next build compiles the spike and leaves its tsconfig.json byte for byte as committed",
+      "probe": {"file": "spike/tsconfig.json", "find": "\"incremental\": true", "replace": "\"skipLibCheck\": true"}
+    },
+    {
+      "id": "INV-toolchain-root-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "run-heavy puts the root node_modules/.bin first on PATH, so the pinned tsc, eslint and vitest run instead of a different major version installed on the host.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-20] the root's node_modules/.bin comes first on PATH, ahead of a tool installed on the host",
+      "probe": {"file": "run-heavy", "find": "export PATH=\"$ROOT/node_modules/.bin:$PATH\"", "replace": "export PATH=\"$PATH:$ROOT/node_modules/.bin\""}
+    },
+    {
+      "id": "INV-toolchain-root-21",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Standard script names are the contract with CI (L1074): typecheck, lint, lint:py, test, test:py and build keep their names in the root and in every generated app; a module or app adds scripts and never renames these.",
+      "mapped_to": "AGENT.md#wire"
+    },
+    {
+      "id": "INV-toolchain-root-22",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Real network use is a failing test, recorded, listed in the run summary and reported at the end of the phase (L1082); the mechanical part is INV-toolchain-root-2, the rule of use (fakes instead of real hosts, a reason for every exemption) lives in AGENT.md.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-toolchain-root-23",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The suite runs on every supported database (L1105): db_backend is parametrised over sqlite and postgres, the Postgres leg is skipped with a visible reason and FOUNDRY_REQUIRE_PG=1 makes the skip a failure; where it must really run both, the environment sets that variable.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-toolchain-root-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Jobs nested inside a governed job share the parent's slots: however many are started at once, they never run more than the parent's weight together, and a nested job that asks for more slots than the parent holds is refused (64) instead of oversubscribing the host.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-24] six concurrent jobs nested in a governed job never run more than the parent's weight at once",
+      "probe": {"file": "run-heavy", "find": "capacity=$p_weight", "replace": "capacity=$SLOT_COUNT"}
+    },
+    {
+      "id": "INV-toolchain-root-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "FOUNDRY_HEAVY_HELD counts only when the pid it names is an ancestor of the job and it lists exactly its weight in distinct slots, each held open by that pid and locked: a value set in a shell, inherited by a process outside the job, left over after the job ended, naming a slot file that is open but not locked, or rewritten to claim more slots than the job holds does not switch the governor off or widen the budget.",
+      "test": "test/run-heavy.test.mjs::[INV-toolchain-root-25] a nesting marker that does not name a live ancestor holding a slot is ignored and the job queues",
+      "probe": {"file": "run-heavy", "find": "is_ancestor \"$1\" || return 1", "replace": "true"}
+    },
+    {
+      "id": "INV-toolchain-root-26",
+      "class": "defect",
+      "severity": "security",
+      "rule": "DATABASE_URL, every *_DATABASE_URL and the libpq connection variables (PGHOST, PGHOSTADDR, PGPORT, PGDATABASE, PGUSER, PGPASSWORD, PGPASSFILE, PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGOPTIONS) in the outer environment are removed before any test module is imported, so a shell that points at a development database cannot reach it through the variable the Python modules read (L1083) or through libpq's own defaults; foundry_force_env may set one again inside the run folder.",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-26] DATABASE_URL, every *_DATABASE_URL and the libpq PG* variables from the outer environment are gone before any test module is imported",
+      "probe": {"file": "py/foundry_netguard/sandbox.py", "find": "for key in [k for k in environ if is_removed_name(k)]:", "replace": "for key in []:"}
+    },
+    {
+      "id": "INV-toolchain-root-27",
+      "class": "defect",
+      "severity": "security",
+      "rule": "db_backend refuses a FOUNDRY_PG_URL (or an outer PGHOST, PGHOSTADDR, a hostaddr, a service) that does not name this machine, before psycopg connects: libpq opens its own sockets, which the network guard never sees, and the fixture creates and drops schemas with full rights. The hosts are read by libpq's own parser (psycopg.conninfo.conninfo_to_dict) or, without psycopg, by a port of it that a test holds equal to libpq, so a host hidden behind '#' or '?' in the user name is still seen; a conninfo libpq would reject is refused. Only a reasoned FOUNDRY_PG_ALLOW_REMOTE lifts it.",
+      "test": "py/tests/test_dualdb.py::[INV-toolchain-root-27] a FOUNDRY_PG_URL that is not on this machine is refused before any connection is opened",
+      "probe": {"file": "py/foundry_dualdb.py", "find": "if not_local is not None:", "replace": "if False:"}
+    },
+    {
+      "id": "INV-toolchain-root-28",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The network guard is armed during collection too: a test module or conftest that reaches the network when it is imported fails its collect report, naming the collection phase, and the run summary lists it (L1082).",
+      "test": "py/tests/test_plugin_behaviour.py::[INV-toolchain-root-28] a network call made while a test module is imported fails the run and names the collection phase",
+      "probe": {"file": "py/foundry_netguard/plugin.py", "find": "report.outcome = \"failed\"", "replace": "pass"}
+    }
+  ]
+}

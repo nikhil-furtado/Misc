@@ -1,0 +1,1028 @@
+{
+ "repo": "cohost",
+ "lens": "platform",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/cohost/platform.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/cohost/platform.json",
+ "one_liner": "Hostivate (repo name cohost): a single Next.js 14 + Prisma/Postgres SaaS for Indian Airbnb hosts, with a heavily audited auth/session core, a Stripe subscription engine that derives plan state from current subscriptions, token-link portals, an iCal sync engine, cron-driven batch jobs and 2,229 pure-function unit tests; no AI/LLM, no CI, no observability.",
+ "stack": [
+  "Next.js 14.2.35 App Router (every API route sets runtime = 'nodejs')",
+  "React 18.3.1, TypeScript 5 (strict, @/* alias)",
+  "Prisma 5.22.0 (@prisma/client) on PostgreSQL, schema applied by prisma db push at start (no migrations)",
+  "next-auth 5.0.0-beta.31 (Credentials provider, JWT sessions), bcryptjs 3.0.3 (cost 12)",
+  "Stripe SDK 17.7.0 (apiVersion 2025-02-24.acacia): Checkout, Customer Portal, webhooks",
+  "Resend through raw fetch to https://api.resend.com/emails (15 s abort)",
+  "Tailwind 3.3, framer-motion 12.40, lucide-react 1.17, sharp 0.34.5",
+  "playwright-core 1.61.1 (opt-in headless fallback for the listing importer)",
+  "Node built-in test runner (node --test --experimental-strip-types, needs Node >= 22.6) plus one Python unittest (tests/test_deploy_config.py)",
+  "ESLint 8 with next/core-web-vitals; no CI, no Docker",
+  "Railway (railpack; nixpacks.toml present but unused), single Node instance + Postgres service"
+ ],
+ "modules": [
+  {
+   "id": "auth-session-revocation-core",
+   "name": "Session core: NextAuth v5 credentials, Edge-safe callbacks, Node-side revocation",
+   "category": "auth-identity",
+   "paths": [
+    "auth.ts",
+    "middleware.ts",
+    "types/next-auth.d.ts",
+    "lib/auth/session.ts",
+    "lib/auth/session-claims.ts",
+    "lib/auth/session-validity.ts",
+    "lib/auth/session-cache.ts",
+    "lib/auth/ttl-cache.ts",
+    "lib/auth/requireAdmin.ts",
+    "app/api/auth/[...nextauth]/route.ts",
+    "app/(dashboard)/layout.tsx"
+   ],
+   "summary": "Credentials login with a dummy-hash timing equaliser and case-insensitive lookup; JWT sessions whose jwt/session callbacks never touch the database because they also run in Edge middleware. Middleware is only an early redirect; real enforcement is resolveSession() in Node, which checks the profile still exists and that the session was not revoked by a later password change (custom authTimeMs claim), using a 30 s per-user snapshot cache that is evicted on password, role, is_admin change and account deletion.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "resolveSession({fresh?}); requireUser() for pages (redirects); getApiUser() + unauthorized() (401 JSON) / forbidden() (403) for route handlers; requireAdmin() / getApiAdmin() (read is_admin from the live row); evictSessionCache(userId); isSessionRevoked(); applyAuthTime()/sessionClaims() in session-claims.ts; createTtlCache() in ttl-cache.ts; PROTECTED_PREFIXES plus a literal matcher list in middleware.ts.",
+   "external": [
+    "next-auth@5.0.0-beta.31",
+    "bcryptjs@3.0.3",
+    "env NEXTAUTH_SECRET (or AUTH_SECRET)",
+    "env NEXTAUTH_URL",
+    "env DATABASE_URL"
+   ],
+   "parameterize": "Profile table and column names (profiles.password_hash, password_changed_at, is_admin), PROTECTED_PREFIXES and the middleware matcher (must stay a literal array), login path and the /login?expired=1 exception, snapshot TTL, claim name authTimeMs. Move the dashboard layout guard to the new app's shell.",
+   "evidence": "Tests: auth-session-claims, auth-session-validity, auth-ttl-cache, db-edge-safety; scripts/smoke-middleware.mjs builds for production and exercises Edge middleware. Documented across the audit rounds in CLAUDE.md; runs on Railway."
+  },
+  {
+   "id": "auth-credentials-lifecycle",
+   "name": "Credential lifecycle: register, password reset, email verification, account delete",
+   "category": "auth-identity",
+   "paths": [
+    "lib/auth/reset-token.ts",
+    "lib/auth/email-verification.ts",
+    "lib/auth/verification-email.ts",
+    "lib/auth/verification-budget.ts",
+    "lib/auth/verification-address.ts",
+    "lib/auth/verification-banner.ts",
+    "lib/auth/verification-message.ts",
+    "lib/auth/verification-text.ts",
+    "lib/auth/password-policy.ts",
+    "lib/auth/redirect.ts",
+    "lib/auth/settings-validation.ts",
+    "app/api/auth/register/route.ts",
+    "app/api/auth/forgot-password/route.ts",
+    "app/api/auth/reset-password/route.ts",
+    "app/api/auth/verify-email/route.ts",
+    "app/api/auth/resend-verification/route.ts",
+    "app/api/auth/profile/route.ts",
+    "app/api/account/delete/route.ts",
+    "app/(auth)",
+    "app/verify-email"
+   ],
+   "summary": "Stateless single-use password-reset token (HMAC-SHA256 over id, expiry and a fingerprint of the current password hash, 1 h TTL), email confirmation with a 43-char base64url token of which only the SHA-256 is stored (48 h, 60 s resend cooldown, previous link restored when a resend cannot be delivered), per-mailbox and global mail budgets, an address check that rejects control/format characters, password policy (8 chars, 72 bytes) and an open-redirect guard.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "signResetToken / verifyResetToken / parseResetToken / passwordFingerprint / RESET_TOKEN_TTL_SECONDS; generateVerificationToken / hashVerificationToken / isVerificationTokenExpired / restorePreviousLink / resendCooldownSecondsLeft / isEmailVerified; deliverVerificationEmail() returns sent | logged | failed; spendMailBudget / verificationMailBudgets; isPlainEmailAddress; validateNewPassword; safeRedirectPath.",
+   "external": [
+    "env NEXTAUTH_SECRET or AUTH_SECRET (reset-token secret)",
+    "env RESEND_API_KEY",
+    "env RESEND_FROM_EMAIL",
+    "env DEV_MAIL_LOG (local only, prints credential links)",
+    "env NEXT_PUBLIC_APP_URL"
+   ],
+   "parameterize": "EMAIL_VERIFICATION_CUTOFF (the 2026-11-06 grandfather date is duplicated in referral-rules.ts, guarded by a test), email copy and brand in verification-text/message, budgets (3 per mailbox per hour, 10 per day, 300 global per hour), the profiles columns email_verify_token / email_verify_sent_at / email_verified_at.",
+   "evidence": "Tests: auth-reset-token, auth-redirect, auth-settings-validation, signup-email-verification, signup-verification-{address,banner,budget,links,message,text}, signup-address-characters, validation."
+  },
+  {
+   "id": "login-throttle-and-rate-limiter",
+   "name": "In-memory rate limiter and failure-only login throttle",
+   "category": "observability-security",
+   "paths": [
+    "lib/rate-limit.ts",
+    "lib/auth/login-throttle.ts",
+    "tests/unit/auth-rate-limit.test.ts"
+   ],
+   "summary": "Fixed-window in-memory limiter (Map capped at 50k entries with an unref'd cleanup timer) with peek/record/reset variants and a proxy-aware client-IP resolver (TRUSTED_PROXY_HOPS counted from the right; cf-connecting-ip ignored unless TRUST_CLOUDFLARE_HEADERS). The login throttle counts failures only, in three buckets (account+IP pair 10 per 15 min, IP 30 per 10 min, email 50 per 60 min), after an earlier version that counted every attempt locked users out.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "rateLimit(key, limit, windowMs) -> {success, retryAfter}; rateLimitPeek / rateLimitRecord / rateLimitReset; getClientIp(request); LOGIN_LIMITS, loginThrottleKeys, isLoginBlocked, recordLoginFailure, clearLoginPair, clearLoginLocksAfterReset.",
+   "external": [
+    "env TRUSTED_PROXY_HOPS",
+    "env TRUST_CLOUDFLARE_HEADERS"
+   ],
+   "parameterize": "Bucket limits and windows, key prefixes, MAX_ENTRIES; swap the Map for Redis/Postgres when scaling beyond one instance.",
+   "evidence": "Test auth-rate-limit.test.ts; used by dozens of public routes. Open audit items below keep maturity at 3."
+  },
+  {
+   "id": "tenant-ownership-guards",
+   "name": "Single-level tenancy by host_id and ownership guards",
+   "category": "rbac-tenancy",
+   "paths": [
+    "lib/auth/ownership.ts",
+    "lib/auth/team-access.ts",
+    "lib/auth/requireAdmin.ts",
+    "prisma/schema.prisma"
+   ],
+   "summary": "Tenancy is one column: every table carries host_id with onDelete Cascade from profiles, and ownership helpers resolve a body-supplied property id to one the session user owns. There is no RBAC beyond profiles.is_admin; the team-invite feature is switched off (TEAM_INVITES_ENABLED = false) because no real permission model exists.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "ownsProperty(userId, propertyId), resolveOwnedPropertyId(...), TEAM_INVITES_ENABLED, requireAdmin()/getApiAdmin().",
+   "external": [
+    "Prisma client"
+   ],
+   "parameterize": "Tenant root table and FK column name (profiles / host_id), the resource being guarded (properties).",
+   "evidence": "Test auth-team-access; the pattern is applied by convention in every route (CLAUDE.md rule on isUuid plus ownership)."
+  },
+  {
+   "id": "prisma-client-hardening",
+   "name": "Prisma singleton with text-safety middleware, LIKE escaping and UUID validation",
+   "category": "database-data",
+   "paths": [
+    "lib/db.ts",
+    "lib/db-text-safety.ts",
+    "lib/db-like.ts",
+    "lib/validate.ts"
+   ],
+   "summary": "PrismaClient singleton whose $use middleware runs cleanDeep over every query's arguments (drops NUL bytes, replaces lone UTF-16 surrogates with U+FFFD) so hostile text cannot cause unhandled 500s; escapeLike() neutralises %, _ and \\ for contains / mode:'insensitive' filters; isUuid() guards ids that come from request bodies.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "default export db; cleanText(), cleanDeep(); escapeLike(s); isUuid(v).",
+   "external": [
+    "@prisma/client@5.22.0",
+    "env DATABASE_URL"
+   ],
+   "parameterize": "None for the helpers; the $use hook is skipped when EdgeRuntime is defined (keep that guard).",
+   "evidence": "Tests: db-text-safety, db-like, db-edge-safety, validation. Born from a NUL/surrogate 500 found on about 20 routes."
+  },
+  {
+   "id": "cron-endpoint-guard",
+   "name": "Shared-secret guard for cron-triggered HTTP jobs",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "lib/auth/cron.ts",
+    "app/api/cron/calendar-sync/route.ts",
+    "app/api/automations/trigger/route.ts",
+    "app/api/cleaning/create-jobs/route.ts",
+    "app/api/billing/trial-reminder/route.ts"
+   ],
+   "summary": "hasValidCronSecret() compares the x-trigger-secret header with INTERNAL_SYNC_SECRET using timingSafeEqual and fails closed when the env var is unset. All background work in the app is a POST endpoint guarded this way and hit by an external scheduler; there are no in-process workers.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "hasValidCronSecret(request): boolean.",
+   "external": [
+    "env INTERNAL_SYNC_SECRET",
+    "an external cron caller (Railway cron or similar; config is not in the repo)"
+   ],
+   "parameterize": "Header name and env var name.",
+   "evidence": "Exercised through cleaning-reconcile test and the route wiring; used by four cron routes."
+  },
+  {
+   "id": "fair-batch-and-run-budget-toolkit",
+   "name": "Fair batching, per-run time budgets and bounded concurrency for cron jobs",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "lib/automations/fair-batch.ts",
+    "lib/cleaning/run-limits.ts",
+    "lib/ical/pool.ts",
+    "lib/ical/schedule.ts"
+   ],
+   "summary": "Pure helpers that keep one tenant from starving the rest of a batch run: planFairBatch/interleave share a due batch (50 rows) equally between hosts, createRunLimits enforces a wall-clock budget (45 s) and a per-host action cap (25), runPool bounds concurrency, and fairOrder/isFeedDue serve calendar feeds round-robin.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "planFairBatch, interleave, DUE_BATCH_SIZE; createRunLimits, CREATE_JOBS_BUDGET_MS, MAX_ACTIONS_PER_HOST_PER_RUN, CRON_PAGE_SIZE; runPool(items, worker, {concurrency}); isFeedDue, fairOrder.",
+   "external": [],
+   "parameterize": "Row shape (host id key), budgets and batch sizes, stale thresholds.",
+   "evidence": "Tests: automations-delivery, cleaning-reconcile, cleaning-ui-truth, ical-pool."
+  },
+  {
+   "id": "postgres-advisory-lock-and-claim-patterns",
+   "name": "Advisory-lock, atomic-claim and serialisation-retry patterns for Postgres",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "lib/bookings/stay-lock.ts",
+    "lib/billing/quantity.ts",
+    "lib/billing/reminder.ts",
+    "lib/payments/serialization-retry.ts",
+    "lib/guest/addon-orders.ts",
+    "lib/ical/feed-register.ts",
+    "lib/automations/scheduler.ts"
+   ],
+   "summary": "The recurring concurrency toolkit: pg_advisory_xact_lock(hashtext(namespace), hashtext(id)) inside an interactive $transaction to serialise check-then-act; claim-by-updateMany (scheduled -> processing, stale claims released after 10 min); per-row leases (calendar_feeds.last_status = 'syncing', 60 s TTL with hold() renewal); remindOnce (marker check, send, record); and an 8-attempt, jittered retry on Prisma P2034 for SERIALIZABLE transactions.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "lockPropertyStays(tx, propertyId); retryOnSerializationFailure(fn, opts); isSerializationFailure; remindOnce(steps); syncHostSubscriptionQuantity().",
+   "external": [
+    "Postgres direct connection (or pgbouncer session mode)"
+   ],
+   "parameterize": "Lock namespaces (documented list in CLAUDE.md third and fourth rounds), the resource id, retry counts.",
+   "evidence": "Tests: payments-serialization-retry, billing-reminder, billing-quantity-converge, booking-lifecycle-guards, bookings-reclaim-dates, guest-addon-orders, guest-order-commit."
+  },
+  {
+   "id": "bounded-request-body-readers",
+   "name": "Bounded request-body readers (size cap, bracket-flood guard)",
+   "category": "observability-security",
+   "paths": [
+    "lib/http/body.ts",
+    "lib/cleaning/body.ts",
+    "lib/payments/raw-body.ts",
+    "lib/guest/request-limits.ts",
+    "scripts/codemod-request-bodies.mjs",
+    "tests/unit/http-body.test.ts"
+   ],
+   "summary": "Readers that refuse oversized bodies up front (declared length), abandon chunked bodies past the limit, and reject bracket floods before JSON.parse (a 25 MB nested-array body blocks the single thread for about 5 s). A codemod converts routes from request.json() (dry run by default, --apply to write).",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "readBodyBytes, readBoundedText, readBoundedJson, readJsonOrNull, exceedsBrackets, DEFAULT_JSON_LIMIT (256 KB), WEBHOOK_LIMIT (1 MB), MAX_JSON_BRACKETS (10,000); readJsonBody(request, maxBytes) and isPlainObject in cleaning/body.ts; readRawBody in payments/raw-body.ts; GUEST_JSON_MAX_BYTES (32 KB).",
+   "external": [],
+   "parameterize": "Limits per route class.",
+   "evidence": "Unit tests exist, but lib/http/body.ts is used by NO route yet (TODO.md item 2, HIGH); only the cleaning checklist route, the guest webhook and guest endpoints use their own bounded readers. Maturity 3 for that reason."
+  },
+  {
+   "id": "ssrf-safe-fetch",
+   "name": "SSRF-safe outbound fetch for user-supplied URLs",
+   "category": "observability-security",
+   "paths": [
+    "lib/net/safe-fetch.ts",
+    "tests/unit/safe-fetch.test.ts",
+    "tests/unit/safe-fetch-predicate.test.ts",
+    "tests/unit/misc-import-safe-fetch.test.ts"
+   ],
+   "summary": "safeGetText() resolves DNS and requires ALL addresses to be public, pins the connection to the validated IP, follows redirects manually and re-validates every hop, caps bytes and total time, and calls an isUrlAllowed hook for allow-lists. Built on net.BlockList after a lexical-blocklist version was bypassed with [::ffff:127.0.0.1], DNS rebinding and CGNAT.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "safeGetText(url, SafeFetchOptions); isPublicIp(ip); lexicalUrlError(url); SafeFetchError.",
+   "external": [
+    "node:dns, node:net, node:http(s)"
+   ],
+   "parameterize": "Byte cap, deadline, allowed content types, isUrlAllowed predicate, max redirects.",
+   "evidence": "Tests safe-fetch, safe-fetch-predicate, misc-import-safe-fetch; used by the calendar-feed fetcher and the listing importer."
+  },
+  {
+   "id": "safe-error-and-public-bounds",
+   "name": "Fixed-sentence errors, bounded public listings and prototype-safe lookups",
+   "category": "observability-security",
+   "paths": [
+    "lib/guest/safe-error.ts",
+    "lib/airbnb/safe-error.ts",
+    "lib/host-input/response-error.ts",
+    "lib/public-site/listing-limits.ts",
+    "lib/public-site/safe-keys.ts",
+    "lib/guest/ttl-cache.ts",
+    "lib/public-site/sitemap-limits.ts"
+   ],
+   "summary": "Conventions turned into helpers: never store or show exception text (provider and DB messages leaked into host-visible log rows), cap every public listing query, look up host-typed keys with ownValue/Map so '__proto__' cannot crash a page, and use a single-flight stale-on-error TTL cache for public reads.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "ownValue, groupInOrder; createTtlCache (guest copy); responseErrorMessage; per-page limit constants in listing-limits.ts.",
+   "external": [],
+   "parameterize": "Limit constants (reviews 24, add-ons 100, properties 60, /stay 300, sitemap under 50k, availability 730 days / 2,000 rows).",
+   "evidence": "Tests: public-safe-keys, public-listing-limits, public-sitemap-limits, misc-response-error."
+  },
+  {
+   "id": "stripe-subscription-billing-engine",
+   "name": "Stripe subscription engine: events are triggers, plan derived from current subscriptions",
+   "category": "payments-billing",
+   "paths": [
+    "lib/billing/subscription.ts",
+    "lib/billing/customer.ts",
+    "lib/billing/deadline.ts",
+    "lib/billing/quantity.ts",
+    "lib/billing/throttle.ts",
+    "lib/billing/api-error.ts",
+    "lib/stripe/client.ts",
+    "lib/stripe/webhooks.ts",
+    "app/api/webhooks/stripe/route.ts",
+    "app/api/stripe/checkout/route.ts",
+    "app/api/stripe/portal/route.ts"
+   ],
+   "summary": "A pure, port-injected core (applyBillingEvent(event, ports)) where every webhook event only triggers a re-listing of the customer's CURRENT subscriptions, from which the plan is derived, confirmed by a bounded re-read loop (3 rounds) and written by atomic compare-and-set; leftover unpaid or paused subscriptions are cancelled once an active/trialing one exists; billed quantity is converged to the active property count; one Stripe customer per host via an idempotency key bucketed per minute; Stripe calls are bounded (8 s, no retries).",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "L",
+   "interface": "applyBillingEvent, derivePlanFromSubscriptions, reconcileProfile, cancelSupersededSubscriptions, healQuantity, convergeQuantity, isPermanentDataError, isWebhookEvent, desiredQuantity; resolveCustomerId, customerCreateKey; withDeadline; THROTTLE_POLICIES, throttle; getStripe, getQuickStripe, getOrCreateStripeCustomer, listCustomerSubscriptions, syncSubscriptionQuantity, readSubscriptionSummary, createPortalSessionUrl, cancelStripeBilling; handleStripeWebhook.",
+   "external": [
+    "stripe@17.7.0",
+    "env STRIPE_SECRET_KEY",
+    "env STRIPE_PRICE_ID_PER_PROPERTY",
+    "env STRIPE_WEBHOOK_SECRET",
+    "Stripe events: checkout.session.completed, customer.subscription.created/updated/deleted, invoice.payment_failed, invoice.paid, invoice.upcoming"
+   ],
+   "parameterize": "Pricing model (per-property quantity: desiredQuantity min 1), plan vocabulary (PLAN_VALUES), tenant table names behind the ports, throttle policies, metadata key (still named supabase_user_id on Stripe customers; rename for a new app), apiVersion pin.",
+   "evidence": "Tests: billing-subscription, billing-customer, billing-deadline, billing-quantity-converge, billing-throttle, billing-webhook-shape, billing-api-error. Open items in TODO.md are copy and owner decisions, not engine bugs."
+  },
+  {
+   "id": "trial-plan-entitlement-lifecycle",
+   "name": "Trial, plan vocabulary and entitlement gating",
+   "category": "payments-billing",
+   "paths": [
+    "lib/billing/plans.ts",
+    "lib/billing/entitlement.ts",
+    "lib/billing/lifecycle.ts",
+    "lib/billing/reminder.ts",
+    "app/api/billing/trial-reminder/route.ts",
+    "components/billing",
+    "app/(dashboard)/billing"
+   ],
+   "summary": "Plan states (trial | active | past_due | paused | cancelled), PAYING_PLANS for segmentation, hasEntitlement()/enforcementEnabled() behind an ENFORCE_SUBSCRIPTION flag so enforcement can be switched on after launch, a pure copy module (lifecycle.ts) that only claims 'automations pause' when enforcement is on, and an at-most-once trial-reminder cron.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "PLAN_VALUES, PAYING_PLANS, isPlanValue; hasEntitlement(profile), entitlementReason, enforcementEnabled(); remindOnce; lifecycle copy helpers.",
+   "external": [
+    "env ENFORCE_SUBSCRIPTION",
+    "env INTERNAL_SYNC_SECRET (trial-reminder cron)"
+   ],
+   "parameterize": "Trial length (14 days, 21 when referred), plan names, copy in lifecycle.ts (INR 999 per property per month, one-property minimum).",
+   "evidence": "Tests: billing-plans, billing-entitlement, billing-lifecycle, billing-paying-plans, billing-reminder, billing-trial-ring, billing-page-wiring."
+  },
+  {
+   "id": "guest-checkout-webhook-hardening-kit",
+   "name": "Guest checkout and webhook hardening kit (Stripe Checkout for end customers)",
+   "category": "payments-billing",
+   "paths": [
+    "lib/payments/stripe-event.ts",
+    "lib/payments/raw-body.ts",
+    "lib/payments/serialization-retry.ts",
+    "lib/payments/quote-limit.ts",
+    "lib/payments/code-budget.ts",
+    "lib/payments/guest-key.ts",
+    "lib/payments/checkout-input.ts",
+    "lib/payments/discount-logic.ts",
+    "lib/payments/discount-input.ts",
+    "lib/payments/discount-window.ts",
+    "lib/payments/post-booking.ts",
+    "lib/payments/clash.ts",
+    "lib/payments/success-state.ts",
+    "lib/pricing/discount.ts",
+    "app/api/stripe/guest-webhook/route.ts"
+   ],
+   "summary": "Pure event triage (triageGuestEvent classifies paid / expired / ignored before anything is read), SERIALIZABLE transactions with P2034 retry, discount-code seat holds (discount_reservations under SELECT ... FOR UPDATE, 35 min checkout expiry, 5 min grace), failed-lookup-only throttle budget, quote rate limit (120 per 10 min per IP), a pure post-booking plan, and clash handling that records a paid-but-clashing stay without announcing it as confirmed.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "triageGuestEvent, readGuestMetadata, paidAmountPaise; readRawBody; retryOnSerializationFailure; takeSeat (discount-logic); planPostBooking; guestKey.",
+   "external": [
+    "stripe@17.7.0",
+    "env STRIPE_GUEST_WEBHOOK_SECRET",
+    "Stripe events: checkout.session.completed, async_payment_succeeded, expired"
+   ],
+   "parameterize": "Replace booking-specific metadata and post-booking plan with the new app's order model; keep triage, retry, seat-hold and budget parts.",
+   "evidence": "Tests: payments-stripe-event, payments-raw-body, payments-serialization-retry, payments-quote-limit, payments-code-budget, payments-discount-*, payments-seat-hold, payments-clash, payments-wiring (source tripwire). Open MEDIUM: guest webhook should take lockPropertyStays."
+  },
+  {
+   "id": "rental-pricing-quote-engine",
+   "name": "Rule-based nightly pricing and quote engine",
+   "category": "domain-vertical",
+   "paths": [
+    "lib/pricing/compute-quote.ts",
+    "lib/pricing/quote.ts",
+    "lib/pricing/date-only.ts",
+    "lib/pricing/rule-validation.ts",
+    "app/api/pricing"
+   ],
+   "summary": "Pure quote computation (compute-quote.ts has no imports) over per-host pricing rules, with date-only parsing and rule validation (max 100 rules per host).",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "computeQuote(...), tryParseDateOnly / parseDateOnly / MAX_STAY_NIGHTS, rule validators.",
+   "external": [],
+   "parameterize": "Rule vocabulary (weekend, season, min stay), currency and rounding (rounds to paise).",
+   "evidence": "Tests: pricing-quote, pricing-rule-cap, pricing-rule-validation."
+  },
+  {
+   "id": "resend-email-sender-and-abuse-budgets",
+   "name": "Resend email sender with templates and abuse budgets",
+   "category": "messaging-notifications",
+   "paths": [
+    "lib/resend/emails.ts",
+    "lib/auth/verification-email.ts",
+    "lib/auth/verification-budget.ts",
+    "lib/cleaning/mail-limits.ts",
+    "lib/automations/email.ts"
+   ],
+   "summary": "sendEmail() over raw fetch (15 s abort, opt-in replyTo per call), escapeHtml and a branded wrap(), plus the budgets that keep a platform sender from becoming an open relay: 300 automatic mails per host per rolling 24 h, cleaner mail 3 per job+cleaner per day, 20 per address per day, 30 per host per hour, verification mail per mailbox and global.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "sendEmail({to, subject, html, replyTo?}), escapeHtml, sendNewBookingEmail / sendAddonOrderEmail / sendMaintenanceAlertEmail / sendDirectEnquiryEmail / sendGuestBookingReceipt; budget helpers.",
+   "external": [
+    "env RESEND_API_KEY",
+    "env RESEND_FROM_EMAIL (default hello@hostivate.app)",
+    "env DEV_MAIL_LOG"
+   ],
+   "parameterize": "Brand name and colour (hard-coded 'Hostivate' and #E8441A in wrap()), from-address default, per-event templates, limits.",
+   "evidence": "Tests: automations-guards, cleaning-mail-limits, signup-verification-budget, bookings-enquiry, cleaning-link-rotation, payments-clash. The sender has no dedicated unit test."
+  },
+  {
+   "id": "automation-message-scheduler-and-outbox",
+   "name": "Message automation scheduler, sender and Outbox for undeliverable messages",
+   "category": "messaging-notifications",
+   "paths": [
+    "lib/automations/scheduler.ts",
+    "lib/automations/sender.ts",
+    "lib/automations/templates.ts",
+    "lib/automations/timing.ts",
+    "lib/automations/status.ts",
+    "lib/automations/duplicates.ts",
+    "lib/automations/outbox.ts",
+    "lib/automations/toggle.ts",
+    "lib/automations/whatsapp.ts",
+    "lib/outbox/where.ts",
+    "app/api/automations",
+    "app/api/message-templates",
+    "app/api/outbox",
+    "components/automations",
+    "components/outbox"
+   ],
+   "summary": "Recipe-based message automation: a pure timing core (RECIPE_TRIGGERS, zonedWallClockToUtc), a scheduler that writes automation_logs rows under advisory locks, a sender that claims rows atomically (scheduled -> processing -> sent | needs_manual | failed | skipped | cancelled), merge-field templates with limits (20,000 chars, 40 placeholders), and an Outbox for anything the app cannot send (no guest email, WhatsApp). One status-label table; no exception text is ever stored.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "RECIPES, expandMergeFields, recipeChannels, parseTemplateInput; RECIPE_TRIGGERS, zonedWallClockToUtc; describeSendFailure, friendlyLogReason; outboxWhere; scheduleMessagesForBooking.",
+   "external": [
+    "env INTERNAL_SYNC_SECRET",
+    "Resend"
+   ],
+   "parameterize": "Recipe list and merge fields (hospitality-specific), trigger table, channels, caps.",
+   "evidence": "Tests: automations-channels, -delivery, -duplicates, -guards, -outbox, -status, -templates, -timing, -toggle, -ui-copy, -whatsapp, -wiring, outbox-where, log-status-consistency, whatsapp-consistency."
+  },
+  {
+   "id": "in-app-notifications",
+   "name": "In-app notifications with per-type preference flags",
+   "category": "messaging-notifications",
+   "paths": [
+    "app/api/notifications",
+    "lib/host-input/notification-filters.ts",
+    "components/notifications",
+    "app/(dashboard)/notifications",
+    "prisma/schema.prisma"
+   ],
+   "summary": "A notifications table (type, is_read), per-type notif_* opt-out flags on profiles, unread-count and mark-read routes with rate limits, and shared filter helpers.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "GET unread-count, POST mark-read, POST [id]/read; filters in notification-filters.ts.",
+   "external": [],
+   "parameterize": "Notification type list and the preference flags on profiles.",
+   "evidence": "Tests: misc-notification-filters, misc-notifications-ui."
+  },
+  {
+   "id": "ical-sync-engine",
+   "name": "iCal two-way sync engine with a fake-DB test harness",
+   "category": "third-party-integrations",
+   "paths": [
+    "lib/ical",
+    "app/api/cron/calendar-sync/route.ts",
+    "app/api/ical",
+    "app/api/calendar-feeds",
+    "tests/unit/ical-sync-engine",
+    "tests/unit/ical-sync-engine.test.ts"
+   ],
+   "summary": "Linear, bounded RFC 5545 parser (parse.ts), pure change planner (plan.ts planFeedChanges), DB-facing sync (sync.ts) with a per-feed lease, cron round-robin, caps (1,500 events per feed, 10 feeds per property, 50 per host), export feed with a secret ical_token, cancelled_by = 'sync' revive rules and a 90-minute empty-feed confirmation.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "parse, planFeedChanges, sync entry points, generate (export feed), registerFeed/activateFeed, isFeedDue/fairOrder, runPool.",
+   "external": [
+    "env INTERNAL_SYNC_SECRET",
+    "lib/net/safe-fetch.ts",
+    "OTA iCal feeds (Airbnb, Booking.com, VRBO, Google, MakeMyTrip)"
+   ],
+   "parameterize": "Entity mapping (bookings, properties, calendar_feeds), caps, stale thresholds.",
+   "evidence": "About 20 ical-* test files including the sync-engine harness (fake-db.ts, loader.mjs ESM resolve hooks, stubs.ts)."
+  },
+  {
+   "id": "listing-url-importer",
+   "name": "Listing URL importer with allow-list and opt-in headless fallback",
+   "category": "scraping-ingestion",
+   "paths": [
+    "app/api/properties/import-url/route.ts",
+    "lib/host-input/import-guard.ts",
+    "lib/host-input/import-fields.ts",
+    "lib/host-input/slots.ts"
+   ],
+   "summary": "Fetches a public listing page through safeGetText with an OTA host allow-list (a security list) checked on the first URL and every redirect, optionally falls back to playwright-core for client-rendered pages (opt-in, every request held to the allow-list, per-request abort), bounded by createSlots (MAX_CONCURRENT_IMPORTS) and 20 requests per 10 min.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "route POST; isUrlAllowed predicate; createSlots(); import-fields parsers.",
+   "external": [
+    "playwright-core@1.61.1",
+    "env PLAYWRIGHT_BROWSERS_PATH",
+    "env PLAYWRIGHT_CHROMIUM_PATH"
+   ],
+   "parameterize": "Allow-list hosts and per-site field extractors.",
+   "evidence": "Tests: misc-import-guard, misc-import-fields, misc-import-safe-fetch, misc-slots."
+  },
+  {
+   "id": "airbnb-oauth-sync-stub",
+   "name": "Airbnb OAuth connection, sample-data mock and message sync",
+   "category": "third-party-integrations",
+   "paths": [
+    "lib/airbnb",
+    "app/api/airbnb",
+    "app/(dashboard)/channels"
+   ],
+   "summary": "OAuth flow that fails closed unless all three AIRBNB_* variables are set, a mock mode that loads sample listings, guest/booking planning and a sync that revives a cancelled stay only when cancelled_by = 'sync'. The partner API is not approved, so this is largely unproven against the real service.",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 2,
+   "effort": "M",
+   "interface": "oauth.ts, sync.ts, messaging.ts, guest-plan.ts, booking-status.ts, request-origin.ts.",
+   "external": [
+    "env AIRBNB_CLIENT_ID",
+    "env AIRBNB_CLIENT_SECRET",
+    "env AIRBNB_REDIRECT_URI",
+    "env NEXT_PUBLIC_MOCK_AIRBNB"
+   ],
+   "parameterize": "Use only as a template for an OAuth-connected channel.",
+   "evidence": "Tests: misc-airbnb-oauth, -callback, -guests, -mock, -status."
+  },
+  {
+   "id": "capability-token-link-portals",
+   "name": "Capability-token link portals (cleaner, guest, invite, calendar export)",
+   "category": "auth-identity",
+   "paths": [
+    "lib/guest-access.ts",
+    "lib/cleaning/schedule.ts",
+    "lib/cleaning/assign.ts",
+    "lib/guest/stay-phase.ts",
+    "app/cleaner/[token]",
+    "app/api/cleaner",
+    "app/api/guest-portal",
+    "app/stay",
+    "app/invite",
+    "app/api/ical"
+   ],
+   "summary": "Public, login-free pages protected only by an unguessable uuid token in the URL: cleaning_jobs.portal_token, bookings.guest_portal_token, properties.ical_token, property_staff.invite_token. Companion rules: expire links (cleaner links 30 days after scheduled_for), rotate the token when a cleaner is unassigned (shouldRotatePortalToken), gate secrets (door code, wifi) by stay state through staySecretsState, noindex token pages, rate limit lookups.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "staySecretsState, canRevealStaySecrets, redactGuide, isCleanerLinkExpired, shouldRotatePortalToken, stayPhase.",
+   "external": [],
+   "parameterize": "Token columns, TTL, the secrets list, phase definitions.",
+   "evidence": "Tests: guest-access, guest-stay-phase, cleaning-schedule, cleaning-link-rotation, cleaning-closed-job."
+  },
+  {
+   "id": "cleaning-job-portal-and-checklist",
+   "name": "Cleaning job lifecycle, checklist validation and cleaner portal",
+   "category": "domain-vertical",
+   "paths": [
+    "lib/cleaning",
+    "app/api/cleaning",
+    "app/api/cleaning-jobs",
+    "app/api/cleaners",
+    "app/cleaner/[token]",
+    "components/cleaning"
+   ],
+   "summary": "Status machine (status.ts), checklist validation with image data-URL signature checks and size caps (1.5 MiB per photo, 10 MiB total, 50 items), offline save queue, hourly create-jobs run with reconcile, closed-job locking and cleaner mail caps. Photos are stored as base64 inside the JSON checklist column.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "interface": "validateChecklist, splitChecklist, GENERAL_PHOTOS_ITEM_ID, MAX_CHECKLIST_BODY_BYTES (12 MiB), job status helpers, save-queue tracker.",
+   "external": [
+    "env INTERNAL_SYNC_SECRET",
+    "Resend"
+   ],
+   "parameterize": "The task-completion-with-photos pattern is reusable for any field-service app; the checklist content and host linkage are not.",
+   "evidence": "About 17 cleaning-* test files."
+  },
+  {
+   "id": "booking-overlap-and-stay-rules",
+   "name": "Booking overlap, status transitions and stay lock",
+   "category": "domain-vertical",
+   "paths": [
+    "lib/bookings",
+    "lib/properties/archive-rule.ts",
+    "app/api/bookings"
+   ],
+   "summary": "One half-open overlap definition shared by DB filters, 409 checks and conflict detection, a status transition table shared by API and UI, date-holding status sets, and lockPropertyStays to serialise booking writes.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "rangesOverlap, overlapWhere, findOverlapPairs, DATE_HOLDING_STATUSES, status transition table, lockPropertyStays.",
+   "external": [],
+   "parameterize": "Entity names and status vocabulary; the half-open interval and single-lock ideas transfer to any scheduling app.",
+   "evidence": "Tests: bookings-overlap, -status, -input, -list-query, -conflict-cap, -gaps, -reclaim-dates, booking-lifecycle-guards."
+  },
+  {
+   "id": "admin-console-user-management",
+   "name": "Admin console: users, revenue, forecasting, activity",
+   "category": "admin-console",
+   "paths": [
+    "app/admin/layout.tsx",
+    "app/admin/page.tsx",
+    "app/admin/users",
+    "app/admin/revenue",
+    "app/admin/forecasting",
+    "app/admin/activity",
+    "components/admin",
+    "app/api/admin/users",
+    "scripts/make-admin.ts"
+   ],
+   "summary": "Layout-guarded admin area keyed on is_admin, with user list and detail, manual plan override and admin toggle routes, revenue and forecasting pages segmented by PAYING_PLANS, and a CLI to promote the first admin.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "app/admin routes; POST /api/admin/users/[id]/plan; POST /api/admin/users/[id]/toggle-admin; scripts/make-admin.ts.",
+   "external": [],
+   "parameterize": "User model fields, KPI queries, segment definitions.",
+   "evidence": "Little direct test coverage (public-content.test.ts touches it); production use by the owner."
+  },
+  {
+   "id": "admin-broadcast-and-csv-export",
+   "name": "Admin broadcast and CSV export",
+   "category": "admin-console",
+   "paths": [
+    "app/api/admin/broadcast/route.ts",
+    "app/api/admin/export/users/route.ts",
+    "app/admin/broadcast/page.tsx",
+    "lib/csv.ts"
+   ],
+   "summary": "Broadcast notification to all users in batches of 500 and a users CSV export capped at 50,000 rows, with csvCell guarding against spreadsheet formula injection.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "csvCell(value); POST /api/admin/broadcast; GET /api/admin/export/users.",
+   "external": [],
+   "parameterize": "Columns and audience filters.",
+   "evidence": "Tests: validation.test.ts and dashboard-guest-list.test.ts cover csvCell."
+  },
+  {
+   "id": "blog-cms-markdown-lite",
+   "name": "Blog CMS with linear-time markdown-lite",
+   "category": "content-seo-marketing",
+   "paths": [
+    "app/admin/blog",
+    "app/api/admin/blog/route.ts",
+    "app/blog",
+    "lib/public-site/inline-markup.ts",
+    "lib/public-site/links.ts",
+    "lib/public-site/blog-slug.ts",
+    "lib/public-site/blog-image.ts",
+    "prisma/schema.prisma"
+   ],
+   "summary": "blog_posts table with an admin editor, public /blog and /blog/[slug] (force-dynamic so a 404 is never cached), and a linear-time inline markup tokenizer plus classifyHref that blocks javascript: links.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "tokenizeInline, stripInlineMarkup, headingId, matchHeadingLine/BulletLine/OrderedLine, classifyHref, slug validators.",
+   "external": [],
+   "parameterize": "Brand, categories, image hosts.",
+   "evidence": "Tests: public-inline-markup, public-blog-slug, public-blog-image, public-blog-route, public-block-markup."
+  },
+  {
+   "id": "seo-metadata-kit",
+   "name": "SEO and discovery kit: sitemap, robots, JSON-LD, share metadata, llms.txt",
+   "category": "content-seo-marketing",
+   "paths": [
+    "app/sitemap.ts",
+    "app/robots.ts",
+    "lib/json-ld.ts",
+    "lib/share-metadata.ts",
+    "lib/public-site/site-url.ts",
+    "lib/public-site/sitemap-limits.ts",
+    "lib/public-site/skip-link.ts",
+    "app/.well-known/security.txt/route.ts",
+    "public/llms.txt",
+    "public/manifest.json"
+   ],
+   "summary": "Bounded sitemap (49,000 URL cap, DB blog posts plus static articles, demo excluded), robots with private-path disallows and named AI crawlers, JSON-LD serialiser that escapes <, >, & and U+2028/9, share-metadata builder, security.txt route, llms.txt, PWA manifest.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "jsonLdScript(obj), buildShareMetadata(...), getPublicSiteUrl(), normalizeSiteUrl, sitemap and robots default exports.",
+   "external": [
+    "env NEXT_PUBLIC_APP_URL"
+   ],
+   "parameterize": "Site URL default (https://www.hostivate.in), private-path list, AI crawler list, brand strings.",
+   "evidence": "Tests: public-seo-wiring, public-site-url, public-sitemap-limits, public-content."
+  },
+  {
+   "id": "legal-pages-and-site-identity",
+   "name": "Legal page registry and single-source site identity",
+   "category": "content-seo-marketing",
+   "paths": [
+    "lib/legal.ts",
+    "lib/legal-meta.ts",
+    "lib/site.ts",
+    "app/privacy",
+    "app/terms",
+    "app/refund-policy",
+    "app/shipping-policy",
+    "app/dpa",
+    "app/sub-processors",
+    "app/security",
+    "app/grievance",
+    "app/guest-privacy",
+    "app/foreign-guest-registration",
+    "app/legal",
+    "components/legal"
+   ],
+   "summary": "LEGAL_DOCS registry that drives hub, footer and sitemap; lib/site.ts as the one place for brand, operator and contact facts (getAppUrl, OPERATOR, CONTACT) read from literal NEXT_PUBLIC_* env access, with pages omitting facts that are unset.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "LEGAL_DOCS, LEGAL_UPDATED, SITE_NAME, getAppUrl(), OPERATOR, CONTACT.",
+   "external": [
+    "env NEXT_PUBLIC_LEGAL_ENTITY",
+    "env NEXT_PUBLIC_REGISTERED_ADDRESS",
+    "env NEXT_PUBLIC_GSTIN",
+    "env NEXT_PUBLIC_CIN",
+    "env NEXT_PUBLIC_GST_BASIS",
+    "env NEXT_PUBLIC_JURISDICTION",
+    "env NEXT_PUBLIC_SUPPORT_EMAIL",
+    "env NEXT_PUBLIC_PRIVACY_EMAIL",
+    "env NEXT_PUBLIC_SECURITY_EMAIL",
+    "env NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME",
+    "env NEXT_PUBLIC_GRIEVANCE_OFFICER_EMAIL",
+    "env NEXT_PUBLIC_GRIEVANCE_OFFICER_PHONE",
+    "env NEXT_PUBLIC_SUPPORT_WHATSAPP"
+   ],
+   "parameterize": "Entity, jurisdiction and policy text. The page bodies are India-specific drafts (IT Act grievance officer, GSTIN, foreign-guest registration) and the owner still lists them as drafts.",
+   "evidence": "Covered through public-seo-wiring and public-site-honesty tests; legal drafts are an open owner decision."
+  },
+  {
+   "id": "referral-program",
+   "name": "Refer-and-earn rules and reward processing",
+   "category": "other",
+   "paths": [
+    "lib/auth/referral-rules.ts",
+    "lib/auth/referrals.ts",
+    "components/referrals",
+    "app/(dashboard)/referrals"
+   ],
+   "summary": "Pure rules (464 lines): referred trial 21 days, referrer +14 days, at most 5 rewarded friends, Gmail dot/plus/googlemail alias normalisation against self-referral, reward only after email verification, once per mailbox, trial horizon clamp of 120 days, ledger built from referral_joined notifications.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "decideReferralReward, processReferralReward, normalizeEmailKey, isSelfReferral, nextTrialEnd, summarizeReferrals; awardReferralIfDue, scheduleReferralHeal.",
+   "external": [],
+   "parameterize": "Trial lengths, reward days, cap, reward currency (days of trial).",
+   "evidence": "Tests: signup-referral-rules, -cap, -durable, -payout."
+  },
+  {
+   "id": "host-input-validation-and-caps",
+   "name": "Host-input validators, JSON helpers and per-tenant creation caps",
+   "category": "forms-validation",
+   "paths": [
+    "lib/host-input/records.ts",
+    "lib/host-input/http.ts",
+    "lib/host-input/create-limits.ts",
+    "lib/host-input/text-limits.ts",
+    "lib/host-input/property.ts",
+    "lib/host-input/html-entities.ts",
+    "lib/host-input/response-error.ts",
+    "lib/host-input/slots.ts"
+   ],
+   "summary": "Pure Parsed<T> validators validated whole before any write, HTTP helpers (badRequest, readJsonObject, optionalUuid, tooManyRequests), per-host record caps with creation rate limits, text length limits, HTML entity decoding, and a concurrency slot limiter. The modules deliberately import nothing from each other.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "Parsed<T> validators in records.ts; badRequest, notFound, tooManyRequests, readJson, readJsonObject, optionalUuid, requiredUuid; capFor, isAtCap, createRateKey; createSlots.",
+   "external": [],
+   "parameterize": "Record shapes and cap constants.",
+   "evidence": "Tests: misc-create-limits, misc-text-limits, misc-html-entities, misc-slots, misc-response-error, host-input-property, properties-new-body."
+  },
+  {
+   "id": "date-only-and-timezone-kit",
+   "name": "Date-only values, IST helpers and wall-clock conversion",
+   "category": "other",
+   "paths": [
+    "lib/dates.ts",
+    "lib/pricing/date-only.ts",
+    "lib/guest/date-range-rules.ts",
+    "lib/automations/timing.ts",
+    "lib/format.ts"
+   ],
+   "summary": "Date-only values are UTC-midnight Dates (@db.Date); helpers for IST today, month boundaries, day start instants and zoned wall-clock to UTC conversion, plus formatInr with deterministic Indian digit grouping.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "istTodayUtc, todayIsoInZone, monthStartUtc, addDaysUtc, diffDaysUtc, istDayStartInstant, formatIst, tryParseDateOnly, zonedWallClockToUtc, formatInr.",
+   "external": [],
+   "parameterize": "DEFAULT_TIMEZONE (Asia/Kolkata) and the currency formatter.",
+   "evidence": "Tests: dashboard-dates, dashboard-format, guest-date-range, guest-wall-clock, automations-timing, cleaning-schedule."
+  },
+  {
+   "id": "india-gst-fy-and-occupancy-metrics",
+   "name": "GST slabs, Indian financial year and occupancy metrics",
+   "category": "analytics-reporting",
+   "paths": [
+    "lib/gst/calc.ts",
+    "lib/analytics/metrics.ts",
+    "lib/analytics/fy.ts",
+    "lib/analytics/commission.ts",
+    "lib/analytics/sources.ts",
+    "app/api/analytics",
+    "app/api/gst"
+   ],
+   "summary": "Date-dependent Indian GST slab calculation, April-March financial-year helpers, OTA commission maths and a single definition of occupancy, ADR and RevPAR computed without walking nights.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "gst calc functions, fy helpers, metrics (occupancy, ADR, RevPAR), commission.",
+   "external": [],
+   "parameterize": "Tax regime tables and the revenue definition.",
+   "evidence": "Tests: gst, dashboard-metrics, dashboard-metrics-ranges, dashboard-fy-notes, dashboard-commission."
+  },
+  {
+   "id": "demo-account-seeding",
+   "name": "Demo account seeding with env-or-random password",
+   "category": "devops-deploy",
+   "paths": [
+    "lib/demo/seed.ts",
+    "lib/demo/password.ts",
+    "scripts/seed-demo.ts",
+    "app/api/admin/reseed-demo/route.ts"
+   ],
+   "summary": "seedDemoAccount creates or resets a fully populated demo host; the password comes from DEMO_ACCOUNT_PASSWORD or is generated (20 random chars); reseed is an admin or cron-secret route.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "interface": "seedDemoAccount(), resolveDemoPassword(), generateDemoPassword().",
+   "external": [
+    "env DEMO_ACCOUNT_PASSWORD"
+   ],
+   "parameterize": "Seed content and the demo identity (demo@hostivate.com is hard-coded in seed.ts and public-site/demo-listing.ts).",
+   "evidence": "Tests: auth-demo-password, public-demo-listing."
+  },
+  {
+   "id": "railway-db-push-deploy-contract",
+   "name": "Railway deploy contract: build without schema push, start with prisma db push",
+   "category": "devops-deploy",
+   "paths": [
+    "package.json",
+    "nixpacks.toml",
+    "next.config.js",
+    "tests/test_deploy_config.py",
+    "scripts/smoke-middleware.mjs",
+    ".env.example"
+   ],
+   "summary": "Build is prisma generate && next build and never touches the database; start is prisma db push && next start -p $PORT, never with --accept-data-loss. A Python unittest pins that contract, a smoke script builds and probes Edge middleware, next.config.js sets security headers (HSTS, nosniff, SAMEORIGIN with /embed/* framable) and WebP-only remote images.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "npm scripts build, start, test, smoke; next.config.js headers(); .env.example as the env contract.",
+   "external": [
+    "Railway",
+    "env PORT",
+    "env DATABASE_URL"
+   ],
+   "parameterize": "Host platform commands, header policy, image remotePatterns.",
+   "evidence": "tests/test_deploy_config.py and scripts/smoke-middleware.mjs; production on Railway."
+  },
+  {
+   "id": "node-test-runner-methodology",
+   "name": "Zero-dependency test methodology: pure cores, tripwires, drift guards, fake DB",
+   "category": "testing-qa",
+   "paths": [
+    "tests/unit",
+    "tests/unit/ical-sync-engine",
+    "tests/test_deploy_config.py",
+    "scripts/smoke-middleware.mjs"
+   ],
+   "summary": "200 unit test files (30.7k lines) on node --test with TypeScript type stripping: logic lives in pure modules with no @/ imports, tests import with explicit .ts paths, injected clocks/random/limiters/ports, source tripwire tests that read route files and assert patterns, drift-guard tests for deliberately duplicated code, performance-guard tests with ascending sizes, and a fake-DB plus ESM loader harness for the sync engine.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "npm test; the conventions themselves.",
+   "external": [
+    "Node >= 22.6 (>= 20.6 for the loader harness)"
+   ],
+   "parameterize": "None; copy the conventions and the loader harness.",
+   "evidence": "TODO.md records 2,229 passing tests, tsc --noEmit clean, next build succeeding (125 pages) when the audit stopped. Runtime/Postgres verification and browser sweeps were not re-run on the final tree."
+  },
+  {
+   "id": "claude-md-conventions-and-audit-protocol",
+   "name": "CLAUDE.md conventions, FOLDER-STRUCTURE and the audit protocol",
+   "category": "dev-process-agents",
+   "paths": [
+    "CLAUDE.md",
+    "FOLDER-STRUCTURE.md",
+    "TODO.md",
+    "docs/audit/open",
+    "docs/audit/fixer-risks.md",
+    "docs/audit/cross-domain-requests.md"
+   ],
+   "summary": "A 213-line CLAUDE.md that records each audit round's rules with their reasons, a where-new-code-goes map, a TODO with owner decisions, and an audit protocol with typed finding ids (RV runtime verification, REV adversarial review, UI browser sweep, DOS measured DoS sweep, NEW/XD noticed by a fixer), fixer-risks and 132 cross-domain requests, plus TODO(audit...) code markers.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "Conventions and checklists, not code.",
+   "external": [],
+   "parameterize": "Replace domain terms; keep the structure (rules with reasons, open items, risks recorded by fixers).",
+   "evidence": "The files are the evidence; the same rules are enforced by tests."
+  },
+  {
+   "id": "embeddable-booking-widget",
+   "name": "Embeddable booking button and iframe page",
+   "category": "other",
+   "paths": [
+    "public/embed/booking-button.js",
+    "app/embed/booking",
+    "next.config.js",
+    "lib/guest/embed-form-rules.ts"
+   ],
+   "summary": "A 217-line script that resolves its own origin from the script tag and opens the booking page in an iframe, plus an /embed/* route group whose headers allow framing from anywhere while the rest of the site is SAMEORIGIN.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "interface": "<script src=.../embed/booking-button.js> with data attributes; the /embed/booking route group.",
+   "external": [],
+   "parameterize": "Target route and styling.",
+   "evidence": "Tests: guest-embed-form, guest-portal-view."
+  }
+ ],
+ "lessons": [
+  "Never put a request-body value into a Prisma where unvalidated: a JSON object becomes a filter ({\"not\": ...} matched any tenant's row, enabling cross-tenant writes and token binary search). Use isUuid() on every id and token.",
+  "Prisma ignores undefined in where: deleteMany({where:{session_id: undefined}}) deletes everything. Triage and validate webhook event ids before any query.",
+  "Prisma contains and mode:'insensitive' compile to LIKE/ILIKE, so %, _ and backslash are wildcards; pass user text through escapeLike().",
+  "NUL bytes and lone UTF-16 surrogates caused unhandled 500s on about 20 routes; fixed centrally by a $use middleware that cleans every query argument. Still cut strings by code points.",
+  "The Edge middleware bundle imports auth.ts then db.ts, and PrismaClient is a throwing stub in Edge: auth callbacks must not touch the DB. Keep a production-build smoke test (scripts/smoke-middleware.mjs).",
+  "NextAuth re-stamps iat on refresh, so session revocation after a password change needs a custom authTimeMs claim checked Node-side against a cached snapshot, with explicit cache eviction on password, role, is_admin change and account deletion.",
+  "Login throttles must count failures only and use several buckets (pair, IP, email); counting every attempt locks out real users and lets attackers lock out victims. The remaining check-then-act race (parallel bursts, bcrypt thread blocking) is an open HIGH item.",
+  "Request bodies need a size cap and a bracket-flood guard before JSON.parse; a 25 MB nested-array body blocks the single thread for about 5 s. The bounded reader exists but is used by no route yet (open HIGH).",
+  "X-Forwarded-For's leftmost entry is client-controlled: count TRUSTED_PROXY_HOPS from the right and ignore cf-connecting-ip unless explicitly trusted.",
+  "Stripe: derive plan state from the customer's current subscriptions, not from event payloads; re-read after a change because handlers overlap and arrive out of order; notify on a transition once via atomic compare-and-set; past_due stays entitled.",
+  "Stripe: do not filter subscription quantity sync on status 'active' (trialing was invisible); bucket idempotency keys per minute because Stripe caches a keyed response including 5xx for 24 h; bound Stripe calls (8 s, no retries) because the SDK timeout does not cover connect.",
+  "Stripe: Checkout expires_at needs a clock margin over the 30-minute floor (35 min used); signed non-event bodies (null, []) must answer 400, and permanent data errors (P2025, P2002, P2003) must be acknowledged with 200 so Stripe stops redelivering.",
+  "Guest paid-stay handling: use SERIALIZABLE with an 8-attempt jittered P2034 retry; a paid stay that clashes with an earlier booking is recorded but never announced as confirmed; the webhook should also take the stay lock (open MEDIUM).",
+  "Check-then-act on shared rows is a race: serialise with pg_advisory_xact_lock(hashtext(ns), hashtext(id)) inside an interactive $transaction, taken first. It needs a direct Postgres connection or pgbouncer in session mode.",
+  "prisma db push without --accept-data-loss means only additive, nullable changes; a new UNIQUE constraint on an existing table stops the app booting (use an index plus an atomic claim). Never run db push at build time; pin it with tests/test_deploy_config.py and simulate the upgrade first.",
+  "NEXT_PUBLIC_* values must be literal process.env.NEXT_PUBLIC_X accesses and are inlined at build time, so rebuild after changing them; NEXT_PUBLIC_MOCK_AIRBNB must be false in production.",
+  "Token-in-URL credentials need lifecycle: rotate the token when a holder is removed, expire links (30 days after the job), gate secrets by stay state, noindex the pages, and rate limit lookups. An anonymous enquiry used to expose the door code.",
+  "SSRF: a lexical blocklist plus validate-after-fetch was bypassed ([::ffff:127.0.0.1], DNS rebinding, CGNAT). Resolve and validate all addresses, pin the IP, re-validate every redirect hop, cap bytes and time.",
+  "Regexes and parsers on user input must be linear: ^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$ is quadratic. Judge type and length first, then match, and add performance-guard tests with ascending sizes.",
+  "Dates: the server runs UTC and the market is IST. Use date-only UTC-midnight values and IST helpers, never new Date('YYYY-MM-DD') or split('-'), and never compare a @db.Date value with the browser clock; GST slabs depend on the date.",
+  "Public pages must be bounded (reviews 24, add-ons 100, properties 60, /stay 300, sitemap under 50k URLs, availability 730 days / 2,000 rows); per-tenant creation caps are the root cause fix for several open DoS findings.",
+  "Host-typed keys break object lookups ('__proto__', AMENITY_MAP[x]): use ownValue() or a Map for anything user-controlled.",
+  "Never store or show exception text to users; provider and DB messages leaked into host-visible log rows. Use fixed sentences (describeSendFailure, friendlyLogReason).",
+  "A platform email sender is an open-relay risk: cap per host per day, per address, per mailbox; normalise Gmail aliases against referral abuse; make Reply-To opt-in per call and never set it on reset, verification, billing or cleaner mail.",
+  "A cap derived from notifications (referral_joined) is silently broken by a retention job; document such couplings next to the data.",
+  "Cancelled-by provenance (cancelled_by = 'sync' | 'host') lets sync revive only its own cancellations; an empty feed is a suspicious state confirmed after 90 minutes, not an instant mass-cancel.",
+  "Output encoding rules: JSON-LD must escape <, >, & and U+2028/9; blog links must be classified (javascript: blocked); CSV cells must be formula-escaped; a loading.tsx above blog/[slug] turns a 404 into a soft 200; ISR can cache a 404.",
+  "Honesty rule: UI copy may only claim what the code does. tests/unit/public-site-honesty.test.ts pins sentences, and unverifiable marketing claims were left for the owner.",
+  "In-memory limiters, caches and cleanup timers are per process and reset on restart: fine for one Railway instance, wrong for scale-out. Switch them to a shared store before adding instances.",
+  "Switch off features that lack a real model instead of faking them (team invites disabled because there is no permission system)."
+ ],
+ "secrets_found": [
+  {
+   "path": "CLAUDE.md",
+   "kind": "infrastructure identifier (Railway project id and production hostname on lines 36-37); not a credential, but the id should not be copied into Foundry templates"
+  },
+  {
+   "path": ".env.example",
+   "kind": "placeholder connection string only (user:pass@host); no real secret"
+  },
+  {
+   "path": "scripts/smoke-middleware.mjs",
+   "kind": "throwaway smoke-test connection string and auth secret literal; not a real credential"
+  }
+ ],
+ "coverage": "Read in full or substantially: CLAUDE.md, FOLDER-STRUCTURE.md, TODO.md, .env.example, package.json, nixpacks.toml, tsconfig.json, .eslintrc.json, next.config.js, middleware.ts, auth.ts, prisma/schema.prisma, all of docs/audit/fixer-risks.md, heads of docs/audit/cross-domain-requests.md and docs/audit/open/auth-sessions.md (the other 11 open audit files were grepped only); lib/auth (all), lib/rate-limit.ts, lib/db*.ts, lib/validate.ts, lib/http/body.ts, lib/net/safe-fetch.ts, lib/stripe, lib/billing (all but the body of lifecycle.ts), lib/payments (most), lib/csv.ts, lib/json-ld.ts, lib/site.ts, lib/legal.ts, lib/public-site (safe-keys, links, listing-limits, site-url), lib/resend/emails.ts, lib/automations (fair-batch, email, outbox, duplicates fully; heads and export lists of sender, timing, status, templates), lib/ical (generate, pool, schedule fully; heads of sync, parse, plan, limits), lib/bookings (stay-lock, overlap), lib/cleaning (status, body, mail-limits, run-limits, checklist, schedule heads), lib/host-input (http, slots; heads of the rest), key routes (webhooks/stripe, cron/calendar-sync, automations/trigger, billing/trial-reminder, auth/*, account/delete, admin/{broadcast,export,blog,reseed-demo}, cleaning/{update-status,checklist,create-jobs}, stripe/guest-webhook (first 200 lines), properties/import-url head, notifications, bookings/enquiry head), app/{layout,sitemap,robots}, app/(dashboard)/layout.tsx and app/admin/layout.tsx heads, public/{manifest.json,llms.txt,embed/booking-button.js}, scripts/*, tests/test_deploy_config.py and heads of three unit tests; exports of about 70 lib files via grep. Directory coverage from git ls-files (743 tracked files): app/ (203: api 83 files all inventoried or listed under Not reusable, (dashboard) 43 and (auth) 8 pages are UI and only listed, admin 12, tools/blog/legal/marketing pages skimmed by name), lib/ (190, every subdirectory covered by a module or Not reusable), components/ (104, UI lens, listed by directory only: bookings, properties, marketing, calendar, settings, layout, automations, addons, admin, onboarding, dashboard, notifications, cleaning, billing and others), tests/ (203, 200 unit files mapped to modules by name, 3 heads read), docs/ (14, read as above), prisma/ (1, read), public/ (6, text assets read, PNG icons skipped), scripts/ (5, read or head-read), types/ (2, read by name), root config files (read). Skipped on purpose: package-lock.json (version lookup only), binary images, lib/blog-articles*.ts content (1,302 lines of marketing copy), landing and legal page prose, bodies of most CRUD route handlers (properties, guests, addons, expenses, maintenance, reviews, house-guides) and the bodies of lib/ical/{sync,parse,plan}, lib/automations/{scheduler,sender,templates,timing}, lib/airbnb/*, lib/guest/{portal-data,portal-view}, lib/analytics bodies. Facts about those come from CLAUDE.md, TODO.md, exports and test names. No git history was available (shallow clone); no runtime was exercised; nothing in the cohost repo was modified."
+}

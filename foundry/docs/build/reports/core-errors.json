@@ -1,0 +1,55 @@
+{
+  "unit": "core-errors",
+  "status": "verified-partial",
+  "round": 3,
+  "fix_round": 2,
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R node bin/foundry.mjs verify core-errors --strict && $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=5 $R npx vitest run modules/core-errors && TZ=UTC FOUNDRY_TEST_SHUFFLE=19 $R npx vitest run modules/core-errors && $R npx eslint modules/core-errors && node tools/scanners/guard.mjs modules/core-errors --copy-set --layer foundation --kind lib",
+  "verify_exit": 1,
+  "summary": "Fix round 2 (final) of core-errors. The major is fixed: the client-IP plumbing of both adapters is pinned in the INV-4 test, now titled '[INV-core-errors-4] [INV-core-errors-14] [INV-core-errors-15] ... in both adapters too'. requestContextMiddleware with socket.remoteAddress 10.0.0.1 and X-Forwarded-For 198.51.100.66 gives ip 10.0.0.1 with no options and with trustedProxyHops 0, 198.51.100.66 with hops 1, 203.0.113.7 for a two-entry chain with hops 1, and null with no socket; withRequestContext with the same header gives null with no options and with hops 0, 198.51.100.66 with hops 1 and 203.0.113.7 for the two-entry chain. INV-4 already had a probe, so two new security lessons cite the same test: INV-14 (probe: src/next.ts 'opts.trustedProxyHops ?? 0' -> '?? 1') and INV-15 (the same in src/server.ts); both probes are killed, as are dropping req.socket.remoteAddress and ignoring the configured hops in either adapter. Minors: (1) the INV-7 scan takes specifiers from ts.preProcessFile(text, true, true) and fails on Buffer, getBuiltinModule, __dirname and __filename in the closure; its self-test covers import{x}from\"crypto\", a template-literal import(`node:fs`), Buffer.from, process.getBuiltinModule and __dirname/__filename, and each of those injected into src/context.ts or src/http.ts is killed. (2) A throwing classifier is fatal: classifyOf wraps the call, settleAttempt returns dead with reason 'classifier_failed' and errorSummary(err), withRetry rethrows the original error; errorSummary itself no longer throws on a hostile error (returns 'unreadable error'), so a hostile error with throwing code/status getters through the default rules also settles dead. (3) Rows added: an invalid UTF-8 byte inside a JSON string answers 400; a Zod-shaped error with 60 issues gives 50 fields; retryAfterMs equal to maxRetryAfterMs retries. Source is 599 of 600 lines (room made by compacting the report try/catch, two let lines and one object line).",
+  "files_written": [
+    "modules/core-errors/module.json",
+    "modules/core-errors/AGENT.md",
+    "modules/core-errors/PROVENANCE.md",
+    "modules/core-errors/CHANGELOG.md",
+    "modules/core-errors/src/classify.ts",
+    "modules/core-errors/src/context.ts",
+    "modules/core-errors/src/http.ts",
+    "modules/core-errors/src/retry.ts",
+    "modules/core-errors/test/context.test.ts",
+    "modules/core-errors/test/errors.test.ts",
+    "modules/core-errors/test/retry.test.ts",
+    "modules/core-errors/test/settle.test.ts",
+    "modules/core-errors/test/smoke.test.ts",
+    "docs/build/reports/core-errors.json",
+    ".verify/core-errors.json (receipt written by foundry verify; gitignored)"
+  ],
+  "src_lines": "599 of 600 (8 files, largest retry.ts 133; main entry re-exports unchanged, under the 40-export cap). New code: classifyOf + CLASSIFIER_FAILED in retry.ts, the 'classifier_failed' settlement reason, a try/catch in errorSummary. Compaction: the report try/catch in http.ts on two lines, two let declarations on one, actorId/tenantId on one line in context.ts; no behaviour removed.",
+  "tests": "Vitest 5.1.2 from the root through run-heavy: 148 of 148 in 6 files under TZ=Asia/Kolkata (FOUNDRY_TEST_SHUFFLE=5), TZ=UTC (19) and TZ=America/Los_Angeles (777). New or extended: the INV-4/14/15 test with Express-adapter and Next-adapter rows; the INV-7 scanner self-test (TypeScript scanner, Node globals); 'a classifier that throws makes the failure fatal: the original error reaches the caller, not the classifier's' (retry.test.ts); 'a classifier that throws settles the row dead with reason classifier_failed, never an unsettled rejection' (settle.test.ts, with a hostile-getter row); the invalid-UTF-8-in-a-string row in [INV-core-errors-9]; the 60-issue Zod row; the maxRetryAfterMs boundary row in [INV-core-errors-10]. The test files import typescript (a root devDependency pinned 5.9.3); C05 and C23 pass.",
+  "invariants": 15,
+  "probes": 11,
+  "gates_available": "Ran: (1) tools/toolchain/run-heavy node bin/foundry.mjs verify core-errors --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass (C04 21 scanned); C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so it exits 1 with receipt status verified-partial. (2) run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit: 0 diagnostics in core-errors (the run still exits 2 for modules/core-ids-utils test files: zod missing, unused ts-expect-error; another unit). (3) Vitest 148/148 under three time zones, shuffled. (4) run-heavy npx eslint modules/core-errors: exit 0. (5) node tools/scanners/guard.mjs modules/core-errors --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. (6) Mutation run (script in /tmp, each mutation applied in place, module tests run through run-heavy, file restored; the tree was diffed against a backup afterwards): all 11 declared probes killed (INV-1, 2, 3, 4, 5, 6, 7, 9, 10, 14, 15) and 13 own mutations killed: remoteAddress dropped, hops ignored in server.ts, hops ignored in next.ts, classifier wrap removed, classifier_failed reason dropped, errorSummary catch removed, non-fatal TextDecoder, Zod slice(0, 50) removed, '>' -> '>=' on maxRetryAfterMs, import{randomUUID}from\"crypto\" in context.ts, import(`node:fs`) in http.ts, Buffer.from in http.ts, process.getBuiltinModule in context.ts. No installs this round; express, fast-check and @vitest/coverage-v8 were not needed (round-2 verifier's real Express 5.3.0 and Next 15.5.29 runs stand for the unchanged adapter code paths).",
+  "deviations": [
+    "pins.json pins express 5.3.0, fast-check 4.11.0 and @vitest/coverage-v8 5.1.2 (the round-1 report wrongly said they were not pinned). They are not in the root devDependencies, and root config is not this unit's to change, so the in-repo tests cannot import them: the in-repo Express smoke runs the middleware over node:http with the Express calling convention, and the property test uses a seeded xorshift generator instead of fast-check. Real Express 5.3.0 and coverage with the pinned provider were run in a temporary prefix (results in gates_available).",
+    "Middleware slot 10 is requestIdMiddleware(request: Request): Headers from the pure main entry, not the AsyncLocalStorage middleware: Next runs the generated chain in edge middleware, where ALS does not exist and a context opened there would never reach the route handler (L0994). The spec does not fix a handler signature for chain entries; this one takes the Web Request and returns headers for NextResponse.next({ request: { headers } }), as AGENT.md shows. Express apps wire requestContextMiddleware by hand.",
+    "IPv6 addresses are validated with the WHATWG URL parser (URL.canParse) to stay edge-safe without node:net; the original text is returned (not the compressed form), so IPv4-mapped addresses from Node sockets stay readable in audit rows.",
+    "The inbound request id pattern is stricter than some sources: /^[A-Za-z0-9._-]{8,64}$/. Anything else is replaced by a fresh UUID, never echoed (INV-3).",
+    "The zod adapter is structural (it duck-types issues and returns paths and codes only), so the module has no runtime dependency on zod.",
+    "Internal helpers (clientIp, normalizeIp, acceptRequestId, sleepMs, nextStep, rule builders, etc.) are not re-exported from the pure entry, to stay under the export cap. They are reachable from their own source files in tests.",
+    "The ledger lesson L0997 ships as a tested invariant rather than only an AGENT.md gotcha."
+  ],
+  "open_issues": [
+    "The runtime verify checks (C07-C10, C15, C16, C18, C20-C22, C25) must be re-run once module-verify-runtime lands (wave 6) before the unit can be promoted beyond verified-partial.",
+    "The Next template's src/middleware.ts (not built yet) must call slot-10 handlers as (request) => Headers and forward them with NextResponse.next({ request: { headers } }); the handler signature for middleware chain entries is not fixed in the spec, so the template author and the slot 20-40 modules should agree on it.",
+    "fast-check, express and @vitest/coverage-v8 are pinned but not root devDependencies, so the in-repo suite cannot use them; adding them is a root-config decision for the integrator.",
+    "Source is at 599 of 600 lines; any further behaviour needs either compaction or a split at the ./server and ./next glue seam.",
+    "Source repository rolo was unavailable in this container. The brief did not rely on it for this unit, so nothing was guessed from it.",
+    "The settleAttempt reason 'classifier_failed' is new in the Settlement union; jobs-queue and jobs-outbox (not built yet) should store it like any other dead reason."
+  ],
+  "pins_requests": [],
+  "findings_fixed": [
+    "major (round 2): adapters' client-IP plumbing unpinned -> Express and Next adapter rows in the INV-4 test; new security lessons INV-14 (probe src/next.ts '?? 0' -> '?? 1') and INV-15 (same in src/server.ts) cite that test; both probes, the dropped remoteAddress and ignored-hops mutations are killed.",
+    "minor: INV-7 regex missed exotic forms and Node globals -> specifiers from ts.preProcessFile; Buffer/getBuiltinModule/__dirname/__filename fail the closure; self-test covers all four reported survivors.",
+    "minor: a throwing classifier escaped settleAttempt/withRetry -> fatal with reason classifier_failed; settleAttempt returns dead with errorSummary(err); withRetry rethrows the original error; errorSummary never throws.",
+    "minor: three unpinned behaviours -> rows for invalid UTF-8 body 400, 60 Zod issues -> 50 fields, retryAfterMs == maxRetryAfterMs retries; each mutation killed."
+  ]
+}

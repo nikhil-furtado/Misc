@@ -1,0 +1,18 @@
+{
+ "auth-session": "auth-sessions",
+ "authz-permission-matrix": "rbac-core",
+ "db-postgres": "db-client-postgres",
+ "email-send": "email-sender",
+ "errors-core": "error-model",
+ "explainable-score": "trust-surfaces-ui",
+ "feature-flags": "feature-flags-settings",
+ "file-storage-signed-urls": "storage-driver",
+ "legal-pages": "legal-pages-kit",
+ "logger": "structured-logging",
+ "logging-core": "structured-logging",
+ "rate-limit": "rate-limit-core",
+ "seo-metadata-kit": "seo-next-kit",
+ "tenancy-rls": "tenancy-rls-postgres",
+ "ui-overlay": "ui-overlays",
+ "ui-primitives": "ui-package-scaffold"
+}

@@ -1,0 +1,217 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "design-color-science",
+  "title": "Colour science and contrast-by-construction palette solver",
+  "summary": "OKLCH/sRGB conversion, WCAG contrast with floored labels, CIEDE2000, CVD simulation, ramps, and a solver for accessible NEW themes.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "lib",
+  "track": "ts-next",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "provides": [
+    "design.color"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "lessons": [
+    {
+      "id": "INV-design-color-science-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A contrast ratio is reported floored to one decimal, never rounded: 4.499 reads 4.4, so a failing pair never reads as a pass.",
+      "test": "test/contrast.test.ts::[INV-design-color-science-1] ratioLabel floors to one decimal: 4.499 reads 4.4 and no label ever reads above its ratio",
+      "probe": {
+        "file": "src/contrast.ts",
+        "find": "let t = Math.floor(ratio * 10);",
+        "replace": "let t = Math.round(ratio * 10);"
+      }
+    },
+    {
+      "id": "INV-design-color-science-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "safeHex accepts only an anchored #RGB or #RRGGBB and returns a normalised #RRGGBB; anything else (CSS functions, trailing declarations, markup) is null, because the result is spliced into inline styles. The solver only ever emits #RRGGBB.",
+      "test": "test/convert.test.ts::[INV-design-color-science-2] [INV-design-color-science-16] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style",
+      "probe": {
+        "file": "src/parse.ts",
+        "find": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;",
+        "replace": "const SAFE_HEX = /#(?:[0-9a-f]{3}|[0-9a-f]{6})/i;"
+      }
+    },
+    {
+      "id": "INV-design-color-science-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "PAIR_RULES checks every text and control role (ink-1, ink-2, signal-ink, secondary-ink, line-3, ring) on every surface (canvas, surface-1, surface-2), never only on the page colour.",
+      "test": "test/solver.test.ts::[INV-design-color-science-3] every text and control role is checked on every surface, not only the page colour",
+      "probe": {
+        "file": "src/solver.ts",
+        "find": "const SURFACES = [\"canvas\", \"surface-1\", \"surface-2\"] as const;",
+        "replace": "const SURFACES = [\"canvas\"] as const;"
+      }
+    },
+    {
+      "id": "INV-design-color-science-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "toward() and the solver solve against the lowest contrast over all the given backgrounds (each with its own minimum), so the same ink passes on the page, cards and stripes.",
+      "test": "test/solver.test.ts::[INV-design-color-science-4] satisfies the WORST of several backgrounds and keeps the hue",
+      "probe": {
+        "file": "src/toward.ts",
+        "find": "return Math.min(...targets.map((x) => (Math.max(y, x.lum) + 0.05) / (Math.min(y, x.lum) + 0.05) / x.min));",
+        "replace": "return Math.max(...targets.map((x) => (Math.max(y, x.lum) + 0.05) / (Math.min(y, x.lum) + 0.05) / x.min));"
+      }
+    },
+    {
+      "id": "INV-design-color-science-5",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The focus slot of every tone is that tone's text colour (ring = ink-1, on-inverse, on-signal), so the focus ring inherits the contrast of the section it sits in.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-color-science-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "When body text cannot reach its minimum on a mid-tone page, the page is tinted (light) or shaded (dark) as far as needed and a note says so; a page that still fails is a warning, never a silent pass.",
+      "test": "test/solver.test.ts::[INV-design-color-science-6] a mid-tone paper becomes a tint of itself so 7:1 text is possible, and says so"
+    },
+    {
+      "id": "INV-design-color-science-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "For seeds across near-white, near-black, yellow, mid-tone and any colour, every PAIR_RULES pair meets its minimum in both modes, recomputed independently with contrast().",
+      "test": "test/solver.test.ts::[INV-design-color-science-7] 200 random seeds in both modes: every rule, recomputed, meets its minimum"
+    },
+    {
+      "id": "INV-design-color-science-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "parseColor returns null for anything it cannot read (wrong type, overlong, malformed syntax, out-of-range units) and never throws.",
+      "test": "test/convert.test.ts::[INV-design-color-science-8] 1000 malformed strings: parseColor returns null and never throws"
+    },
+    {
+      "id": "INV-design-color-science-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "oklchToHex gamut-maps by reducing chroma at fixed lightness and hue; it always returns a valid #RRGGBB, also for non-finite input.",
+      "test": "test/convert.test.ts::[INV-design-color-science-9] oklchToHex never returns an out-of-range hex and keeps the hue while reducing chroma"
+    },
+    {
+      "id": "INV-design-color-science-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The signal (brand) colour is never moved: its label (on-signal) and its text twin (signal-ink) are solved instead.",
+      "test": "test/solver.test.ts::[INV-design-color-science-10] a yellow signal stays yellow and its label is the ink; the text twin is darker"
+    },
+    {
+      "id": "INV-design-color-science-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every pair rule that is not met, and every input that could not be used, is a warning and makes ok false.",
+      "test": "test/solver.test.ts::[INV-design-color-science-11] a rule that cannot be met is a warning and ok is false, never a silent pass"
+    },
+    {
+      "id": "INV-design-color-science-12",
+      "class": "design",
+      "severity": "ux",
+      "rule": "WCAG 2.x ratios are the gate. They disagree with perceived contrast for dark mode and thin type; APCA is out of scope for the gate and no APCA helper is shipped.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-color-science-13",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Moving along OKLCH lightness keeps hue and chroma: the text twin keeps at least 90% of the chroma sRGB can show at its lightness and the signal's hue (capped by the signal's own, less one 8-bit rounding step), and a saturated signal's twin stays within 12 degrees of its hue.",
+      "test": "test/solver.test.ts::[INV-design-color-science-13] the signal's text twin keeps the signal's hue within the documented tolerance"
+    },
+    {
+      "id": "INV-design-color-science-14",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The solver derives roles for NEW themes only; an authored or surveyed theme is checked with contrastMatrix and repaired with toward, never replaced by a solved one.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-color-science-15",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "luminance, contrast and deltaE2000 return NaN for an unreadable colour; NaN fails every minimum and grades fail, so bad input fails closed.",
+      "test": "test/contrast.test.ts::[INV-design-color-science-15] an unreadable colour gives NaN contrast, which fails every minimum and grades fail"
+    },
+    {
+      "id": "INV-design-color-science-16",
+      "class": "defect",
+      "severity": "security",
+      "rule": "safeHex is a single-line match: a value with an interior line break or line separator (\\n, \\r, U+2028, U+2029) before or after the hex is null, so a line-oriented (multi-line) pattern can never let a declaration after the break into an inline style; every non-null answer is exactly #RRGGBB.",
+      "test": "test/convert.test.ts::[INV-design-color-science-2] [INV-design-color-science-16] safeHex accepts only #RGB and #RRGGBB, so nothing else reaches an inline style",
+      "probe": {
+        "file": "src/parse.ts",
+        "find": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;",
+        "replace": "const SAFE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/im;"
+      }
+    }
+  ],
+  "discover": {
+    "capabilities": [
+      "design.color"
+    ],
+    "keywords": [
+      "colour",
+      "color",
+      "oklch",
+      "oklab",
+      "srgb",
+      "hex",
+      "contrast",
+      "wcag",
+      "contrast ratio",
+      "gamut mapping",
+      "luminance",
+      "ciede2000",
+      "delta e",
+      "colour blindness",
+      "cvd",
+      "deuteranopia",
+      "ramp",
+      "harmony",
+      "palette",
+      "palette solver",
+      "accessible theme",
+      "focus ring",
+      "dtcg"
+    ],
+    "when_to_use": "Any app that parses or converts colours, checks WCAG contrast, simulates colour-vision deficiency, builds ramps, or derives a NEW accessible light and dark role set from one or two brand colours.",
+    "not_for": [
+      "extracting colours from images (k-means, sharp)",
+      "APCA or perceptual-contrast gating",
+      "rendering CSS or a token stylesheet (design-tokens-build)",
+      "a fixed-slot chart palette (design-dataviz-palette)",
+      "re-deriving a theme that was authored by hand"
+    ],
+    "suggests": [
+      "design-tokens-build",
+      "design-dataviz-palette",
+      "design-lint"
+    ]
+  }
+}

@@ -1,0 +1,210 @@
+{
+ "$comment": "Built-in rule packs for the content guard. Each rule carries fixtures; selfTestRules runs them. raw-colour skips token homes (themes and token files), which are where colour literals belong.",
+ "packs": {
+  "money-no-float": {
+   "rules": [
+    {
+     "id": "money.parsefloat",
+     "type": "pattern",
+     "message": "A money value is parsed as a floating point number.",
+     "hint": "Keep money as integer minor units and use the money helpers.",
+     "regex": "\\bparseFloat\\s*\\([^)]{0,80}(?:price|amount|total|fee|balance|cost|tax|subtotal|paid|due|payout)",
+     "files": [
+      "*.{ts,tsx,js,jsx,mjs,cjs,mts}"
+     ],
+     "skipTests": true,
+     "flags": "i",
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const v = parseFloat(price);"
+      ],
+      "clean": [
+       "const v = parseInt(String(count), 10);"
+      ]
+     }
+    },
+    {
+     "id": "money.float-arithmetic",
+     "type": "pattern",
+     "message": "A money value is multiplied or divided by a decimal literal.",
+     "hint": "Compute in integer minor units with the money helpers.",
+     "regex": "\\b(?:price|amount|total|fee|balance|cost|tax|subtotal|paid|due|payout)\\w*\\s*[*/]\\s*(?:\\d*\\.\\d+|\\d+\\.\\d*)\\b",
+     "files": [
+      "*.{ts,tsx,js,jsx,mjs,cjs,mts}"
+     ],
+     "skipTests": true,
+     "flags": "i",
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const t = amount * 0.18;"
+      ],
+      "clean": [
+       "const t = amount * 18n;"
+      ]
+     }
+    },
+    {
+     "id": "money.tofixed",
+     "type": "pattern",
+     "message": "A money value is formatted with toFixed.",
+     "hint": "Format minor units with the money formatter.",
+     "regex": "\\b(?:price|amount|total|fee|balance|cost|tax|subtotal|paid|due|payout)\\w*\\s*\\.toFixed\\s*\\(",
+     "files": [
+      "*.{ts,tsx,js,jsx,mjs,cjs,mts}"
+     ],
+     "skipTests": true,
+     "flags": "i",
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const s = total.toFixed(2);"
+      ],
+      "clean": [
+       "const s = ratio.toFixed(2);"
+      ]
+     }
+    },
+    {
+     "id": "money.major-to-minor",
+     "type": "pattern",
+     "message": "A major-unit amount is converted to minor units with a float multiply.",
+     "hint": "Parse the decimal string into minor units instead of multiplying a float.",
+     "regex": "Math\\.(?:round|floor|ceil|trunc)\\s*\\([^)]{0,60}\\*\\s*100\\s*\\)",
+     "files": [
+      "*.{ts,tsx,js,jsx,mjs,cjs,mts}"
+     ],
+     "skipTests": true,
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const c = Math.round(x * 100);"
+      ],
+      "clean": [
+       "const c = toMinor(x);"
+      ]
+     }
+    }
+   ]
+  },
+  "raw-colour": {
+   "rules": [
+    {
+     "id": "colour.hex-literal",
+     "type": "pattern",
+     "message": "A raw hex colour literal is present.",
+     "hint": "Use a design token (CSS variable or token class); colours are data in the theme.",
+     "regex": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\\b",
+     "files": [
+      "*.{ts,tsx,jsx,css,scss,html,svg,vue,astro,mdx}"
+     ],
+     "skipTests": true,
+     "validate": "hexColour",
+     "except": [
+      "**/themes/**",
+      "**/*.theme.json",
+      "**/tokens/**",
+      "**/*tokens*.css",
+      "**/*.tokens.*"
+     ],
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const c = '#1a2b3c';",
+       "a { color: #fff; }"
+      ],
+      "clean": [
+       "const issue = 'see #123';",
+       "<a href=\"#section\">x</a>",
+       "#header { margin: 0 }"
+      ]
+     }
+    },
+    {
+     "id": "colour.functional",
+     "type": "pattern",
+     "message": "A raw functional colour literal is present.",
+     "hint": "Use a design token; colours are data in the theme.",
+     "regex": "\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\(\\s*[\\d.%-]|\\bcolor\\(\\s*(?:srgb|display-p3|a98-rgb|xyz)",
+     "files": [
+      "*.{ts,tsx,jsx,css,scss,html,svg,vue,astro,mdx}"
+     ],
+     "skipTests": true,
+     "flags": "i",
+     "except": [
+      "**/themes/**",
+      "**/*.theme.json",
+      "**/tokens/**",
+      "**/*tokens*.css",
+      "**/*.tokens.*"
+     ],
+     "fixtures": {
+      "file": "src/x.ts",
+      "flag": [
+       "const c = 'rgb(10, 20, 30)';",
+       "a { color: oklch(0.5 0.1 200); }"
+      ],
+      "clean": [
+       "a { color: rgb(var(--accent) / 0.5); }"
+      ]
+     }
+    },
+    {
+     "id": "colour.palette-class",
+     "type": "pattern",
+     "message": "A raw palette or black and white utility class is present.",
+     "hint": "Use a token class such as bg-surface or text-muted; palette classes bypass the theme.",
+     "regex": "\\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|accent|caret|shadow)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)|white|black)\\b",
+     "files": [
+      "*.{ts,tsx,jsx,css,scss,html,svg,vue,astro,mdx}"
+     ],
+     "skipTests": true,
+     "except": [
+      "**/themes/**",
+      "**/*.theme.json",
+      "**/tokens/**",
+      "**/*tokens*.css",
+      "**/*.tokens.*"
+     ],
+     "fixtures": {
+      "file": "src/x.tsx",
+      "flag": [
+       "<div className=\"bg-blue-500 text-white\" />"
+      ],
+      "clean": [
+       "<div className=\"bg-surface text-muted\" />"
+      ]
+     }
+    },
+    {
+     "id": "colour.dark-variant",
+     "type": "pattern",
+     "message": "A dark: variant is used.",
+     "hint": "Modes are data in the theme; use token classes without dark: variants.",
+     "regex": "(?<![\\w-])dark:[a-z\\[!-]",
+     "files": [
+      "*.{ts,tsx,jsx,css,scss,html,svg,vue,astro,mdx}"
+     ],
+     "skipTests": true,
+     "except": [
+      "**/themes/**",
+      "**/*.theme.json",
+      "**/tokens/**",
+      "**/*tokens*.css",
+      "**/*.tokens.*"
+     ],
+     "fixtures": {
+      "file": "src/x.tsx",
+      "flag": [
+       "<div className=\"bg-surface dark:bg-raised\" />"
+      ],
+      "clean": [
+       "const theme = { dark: 'x' };"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

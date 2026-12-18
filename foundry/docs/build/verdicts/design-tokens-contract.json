@@ -1,0 +1,329 @@
+{
+  "unit": "design-tokens-contract",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 8,
+  "acceptance_total": 8,
+  "acceptance_held": 8,
+  "acceptance": [
+    {
+      "item": "foundry verify design-tokens-contract --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "verify --strict (run-heavy, FOUNDRY_TAILWIND_DIR = my own fresh install of the pinned tailwindcss 4.3.5 + postcss 8.5.35): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint-absent); C07-C10, C15, C16, C18, C20-C22, C25 not installed; exit 1, status verified-partial, for reasons outside the unit. vitest 62/62 under TZ=Asia/Kolkata and TZ=UTC (FOUNDRY_TEST_SHUFFLE=11 and 13) with Tailwind; 57 passed + 5 skipped without it. Strict tsc (scratch tsconfig extending tsconfig.base.json over src, test, examples): 0 errors. Root tsc: 4 errors, all in modules/core-ids-utils tests, 0 in this module. eslint 0 problems. guard --copy-set --layer design --kind lib --strict: 32 files, 0 errors, 0 warnings."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
+      "holds": true,
+      "evidence": "C24 passes; PROVENANCE unchanged in substance from round 1 (evntx tokens.test.ts mapped), now says 87 rows."
+    },
+    {
+      "item": "tsc --noEmit on the entry; every manifest role declared in every scope; no var(--x) without a declaration",
+      "holds": true,
+      "evidence": "Entry is src/index.ts (documented deviation); strict tsc 0 errors; INV-3 still kills an alias key added to ALIASES without a CSS declaration (mutation F2)."
+    },
+    {
+      "item": "contrast-gate passes for the reference theme in both modes",
+      "holds": true,
+      "evidence": "gateTheme(FOUNDRY_PLAIN) ok in the tests; my independent Python WCAG 2 pass over contract/tokens.manifest.json: 87 rows, 87 unique fg|bg, 0 failures in light and dark."
+    },
+    {
+      "item": "Tailwind v4 build of a fixture (bg-canvas, text-ink-1, border-line-1, .theme-light island inside .dark): computed colours match the light scope",
+      "holds": true,
+      "evidence": "test/tailwind.test.ts ran against Tailwind 4.3.5 (5 tests) and now asserts computed background-color and color for 8 dark: paths; the compiled rule is .dark\\:bg-surface-2:where(D, D *):not(:where(D L, D L *):not(:where(D L D, D L D *)))."
+    },
+    {
+      "item": "Gate check: text on .glass over worst-case backgrounds meets 4.5:1 in both themes",
+      "holds": true,
+      "evidence": "INV-7 asserts worstBackdrop #000000 in light and #ffffff in dark plus a light negative case; the round 1 'white backdrop only' mutation is now killed, and so is 'black only'."
+    },
+    {
+      "item": "@supports not (backdrop-filter) fixture falls back to an opaque surface",
+      "holds": true,
+      "evidence": "INV-8 cascade test unchanged and green."
+    },
+    {
+      "item": "src line count within the size budget for effort L",
+      "holds": true,
+      "evidence": "src/*.ts 789 lines against 2500; C19 pass."
+    }
+  ],
+  "invariants_attacked": 6,
+  "invariants_survived_attack": 5,
+  "mutations": [
+    {
+      "invariant": "INV-12",
+      "mutation": "revert the dark: variant to the round 1 selector (any light ancestor excludes)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "drop [data-mode=\"dark\"] from every D",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "drop the inner :not(...) re-inclusion (dark in light in dark)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "outer :where( -> :is( (adds specificity)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "inner :not(:where( -> :not(:is( (adds specificity)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "drop [data-mode=\"light\"] from every L",
+      "killed": true
+    },
+    {
+      "invariant": "INV-12",
+      "mutation": "middle exclusion without the dark prefix (any light ancestor)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "TS-only widen argument class with ;{}:",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "TS and schema both widened with ;{}: (round 1 survivor)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add newline and backslash (round 1 survivor)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add A-Z and * (round 1 survivor)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add !",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add quotes",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add < >",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add \\s (U+2028)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add ( )",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add : only",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add ; only",
+      "killed": false
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both add } only",
+      "killed": false
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "both length {3,80} -> {1,10000}",
+      "killed": false
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "themeProblems stops calling isColorValue",
+      "killed": true
+    },
+    {
+      "invariant": "INV-16",
+      "mutation": "schema-only: drop the $ anchor (TS/schema drift)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "gateTheme passes no reader to checkGlass",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "gateTheme passes no reader to vizSignalClashes",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "gateTheme pairs measure = contrastHex instead of contrastWith(read)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "readWith drops the 0-255 / alpha range check",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "readWith drops the Number.isFinite check",
+      "killed": false
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "unreadable READ_ROLES check removed",
+      "killed": true
+    },
+    {
+      "invariant": "INV-10",
+      "mutation": "pairs ok: !(ratio < min)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-11",
+      "mutation": "vizSignalClashes: an unreadable slot is not a clash",
+      "killed": false
+    },
+    {
+      "invariant": "INV-7",
+      "mutation": "checkGlass backdrops white only (round 1 survivor)",
+      "killed": true
+    },
+    {
+      "invariant": "INV-7",
+      "mutation": "checkGlass backdrops black only",
+      "killed": true
+    },
+    {
+      "invariant": "INV-7",
+      "mutation": "checkGlass ok: !(ratio < min) (NaN passes)",
+      "killed": false
+    },
+    {
+      "invariant": "contract (deep freeze)",
+      "mutation": "deepFreeze no longer recurses",
+      "killed": true
+    },
+    {
+      "invariant": "contract (alias namespace)",
+      "mutation": "ALIASES gains ring: ring",
+      "killed": true
+    },
+    {
+      "invariant": "contract (docs count)",
+      "mutation": "AGENT.md says 88 rows",
+      "killed": true
+    }
+  ],
+  "prior_findings": [
+    {
+      "finding": "major: dark: variant wrong for a dark island under a light-marked ancestor (css/tailwind-theme.css)",
+      "status": "fixed",
+      "evidence": "Selector now &:where(D, D *):not(:where(D L, D L *):not(:where(D L D, D L D *))), D = :is(.dark,[data-mode=dark]), L = :is(.theme-light,[data-mode=light]). Behavioural Tailwind 4.3.5 test asserts computed background-color and color on 8 paths; cascade test checks 14 selector paths. I compared the selector against jsdom 31.3.0 (pinned, installed in /tmp) over all 19,530 trees of up to 6 levels of none/.dark/[data-mode=dark]/.theme-light/[data-mode=light]: the test helper agreed with jsdom on every tree, and the selector matches nearest-scope truth everywhere except the documented dark > light > dark > light depth (and deeper alternations). Plain .dark root and [data-mode=dark] root stay dark. Specificity added is zero (asserted; both :where->:is mutations killed). All 7 mutations killed."
+    },
+    {
+      "finding": "major: INV-16 test did not kill in-call breakouts; no TS/schema equality",
+      "status": "fixed",
+      "evidence": "10 hostile in-call values go through isColorValue and themeProblems; a test asserts COLOR_VALUE.source === new RegExp(theme.schema.json $defs.colorValue.pattern).source and no flags (schema unchanged). All three round 1 survivors now killed, with TS and schema mutated together so the equality test alone cannot be what kills them."
+    },
+    {
+      "finding": "major: gateTheme's injected measure did not reach checkGlass and vizSignalClashes",
+      "status": "fixed",
+      "evidence": "One ColorReader (gateTheme(theme, { read, contrast? })) drives checkPairs, checkGlass and vizSignalClashes; an all-oklch copy of foundry-plain passes with the test OKLCH reader and measures the same ratios as hex; contrast alone fails with one sentence per mode naming signal, viz-1..8, surface-1, ink-1, ink-2. Mutations cutting the reader from each of the three checks are killed. Hostile readers (NaN, Infinity, strings, wrong length, non-array, negative, alpha 2, null, undefined, throwing, shared mutable buffer, NaN for one viz slot) all end ok:false or throw; one gap remains (sparse arrays, new minor below)."
+    },
+    {
+      "finding": "minor: glass worst-backdrop test strength",
+      "status": "fixed",
+      "evidence": "worstBackdrop asserted per mode plus a light negative case; white-only and black-only mutations killed."
+    },
+    {
+      "finding": "minor: [data-mode=dark] drop undetected",
+      "status": "fixed",
+      "evidence": "Killed by both the cascade and the Tailwind test."
+    },
+    {
+      "finding": "minor: cascade helper fails open inside :not, ignores !important and nested @layer",
+      "status": "fixed (residual gap noted below)",
+      "evidence": "Probed: :not(.q + .b), :not([a=b i]), :not(:nth-child(2)), !important on a matching declaration, nested and dotted @layer, @scope, @container all throw. CSS nesting is still silently dropped (new minor)."
+    },
+    {
+      "finding": "minor: secondary/secondary-ink collides with the --secondary alias (cross-unit)",
+      "status": "contract side fixed; integrator item remains",
+      "evidence": "roles.test.ts asserts no TOKEN_ROLES entry is an ALIASES key (mutation killed); AGENT.md reserves alias names and requires design-color-science's rename before design-tokens-build reads solver output. The rename itself belongs to design-color-science and is not counted against this unit."
+    },
+    {
+      "finding": "minor: docs said 88 pairs rows",
+      "status": "fixed",
+      "evidence": "AGENT.md, CHANGELOG.md and PROVENANCE.md say 87; a test derives the AGENT.md/CHANGELOG.md number from PAIRS.length (mutation killed)."
+    },
+    {
+      "finding": "minor: FOUNDRY_PLAIN shallow freeze",
+      "status": "fixed",
+      "evidence": "deepFreeze over the imported JSON; test asserts nested freeze (shallow-freeze mutation killed)."
+    }
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py design-tokens-contract --stdout",
+    "npm install --ignore-scripts tailwindcss@4.3.5 postcss@8.5.35 in /tmp/fv-design-tokens-contract-tw (versions from pins.json; the fixer's /tmp/fx-dtc-tw also holds 4.3.5/8.5.35 but was not used)",
+    "FOUNDRY_TAILWIND_DIR=/tmp/fv-design-tokens-contract-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-contract --strict (exit 1, verified-partial: not-installed runtime checks and C14 skip only)",
+    "FOUNDRY_TAILWIND_DIR=... TZ=Asia/Kolkata|UTC FOUNDRY_TEST_SHUFFLE=11|13 tools/toolchain/run-heavy npx vitest run modules/design-tokens-contract (62/62 each); without FOUNDRY_TAILWIND_DIR 57 passed + 5 skipped",
+    "tools/toolchain/run-heavy npx eslint modules/design-tokens-contract (0)",
+    "node tools/scanners/guard.mjs modules/design-tokens-contract --copy-set --layer design --kind lib --module-id design-tokens-contract --strict (32 files, 0/0)",
+    "tools/toolchain/run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit (4 errors, all modules/core-ids-utils tests)",
+    "tools/toolchain/run-heavy npx tsc -p <scratch tsconfig extending tsconfig.base.json over src, test, examples> (0 errors)",
+    "npm install --ignore-scripts jsdom@31.3.0 in /tmp/fv-design-tokens-contract-3 (version from pins.json) as an independent selector oracle; node --experimental-transform-types oracle over 19,530 mode trees comparing the dark: selector, jsdom Element.matches, the test helper's matches() and nearest-scope truth",
+    "36 mutations in /tmp/fv-design-tokens-contract-1 (module + tools/schema copy, symlinked node_modules, private vite cache), each running the cited test files",
+    "probe tests in the copy: hostile ColorReaders through gateTheme; sparse-array reader with contrast injected; cascade helper limits; Tailwind 4.3.5 compiled output inspected for nested rules and the dark: rule",
+    "python3 independent WCAG 2 check of the 87 manifest pairs rows in light and dark",
+    "grep -rln contrastHex over the repository excluding node_modules and .git",
+    "git status --short; git log for tools/schema/theme.schema.json and modules/design-color-science since round 1",
+    "rm -rf /tmp/fv-design-tokens-contract-*"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "modules/design-tokens-contract/src/gate.ts:28-34 (readWith) and 130-158 (hueOf, vizSignalClashes); test/gate.test.ts INV-10",
+      "what": "A ColorReader that returns a sparse array passes readWith's validation, because Array.prototype.every skips holes: const a = new Array(4); a[3] = 1 is accepted, its missing channels become NaN, hueOf returns a NaN hue and saturation, and NaN comparisons make no slot a clash. Reproduced: gateTheme(FOUNDRY_PLAIN with viz-3.light set to the signal colour, { read: v => signal/viz value ? sparse : parseHex(v), contrast: () => 21 }) returns ok:true with no problems, while the hex gate reports 'light: viz-3 sits in the signal hue band'. Every other malformed output I tried (NaN, Infinity, strings, wrong length, non-array, out of range, null, undefined, throwing, a shared mutable buffer) fails closed. Also unpinned: removing the Number.isFinite check, treating an unreadable viz slot as no clash, and checkGlass's ok becoming !(ratio < min) (NaN passes; checkGlass is a public export) all leave the suite green.",
+      "fix": "In readWith copy the output index by index and validate the copy: const out = [0, 1, 2, 3].map((i) => c[i]); require every out[i] to be a finite number in range, and return Object.freeze(out) (also removes any getter/Proxy re-read). Make hueOf return null when any channel is not finite. Add a test with a sparse-array reader and a NaN reader for viz slots (with contrast injected) expecting ok:false, and a direct checkGlass call with an unreadable surface expecting ok:false."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/design-tokens-contract/test/helpers/cascade.ts:58-66 (flatten)",
+      "what": "The helper now throws on sibling combinators, unknown pseudo-classes and attribute flags (also inside :not), !important on a matching declaration, nested or dotted @layer, @scope and @container, but it still silently ignores CSS-nested style rules inside a rule and an at-rule nested two deep inside a rule: new Cascade('.a { color: red; & .b { color: blue } }').computed([html.a, div.b], 'color') returns 'red' (a browser computes blue). Today's sheets and the Tailwind 4.3.5 output contain no nested rules (checked), so no current test passes wrongly; a future sheet or Tailwind upgrade could.",
+      "fix": "In flatten, throw when a rule contains a child rule, or an @supports/@media child that itself contains anything but declarations."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/design-tokens-contract/AGENT.md:66-67 (Gotchas, ColorReader)",
+      "what": "AGENT.md says to pass a ColorReader 'e.g. from design-color-science', but design-color-science's parseColor returns { r, g, b, a } | null, not the [r, g, b, a] tuple ColorReader expects, so passing it directly fails closed on every role ('the injected reader refused them'). A stranger following the line gets a red gate with no hint why.",
+      "fix": "Show the one-line adapter in the gotcha: read: (v) => { const c = parseColor(v); return c ? [c.r, c.g, c.b, c.a] : null; }."
+    }
+  ],
+  "notes": [
+    "All three round 1 majors are fixed at the root and pinned by tests that fail under the round 1 mutations; every round 1 minor is fixed. The new findings are minor, so the unit passes round 2.",
+    "Status verified-partial is justified: verify --strict fails only on not-installed runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) and the C14 skip (design-lint does not exist yet); none is the unit's fault. tools/gates is being edited concurrently; the single verify run was clean apart from those, so no re-run was needed.",
+    "contrastHex removal from the entry: no file in the repository outside modules/design-tokens-contract imports contrastHex (only the module's own tests, from src/gate.ts, plus the build report and verdict). The module is still 0.1.0 and unreleased, so no [breaking] entry is needed yet; if 0.1.0 was ever copied into an app, add one.",
+    "INV-16 survivors (; alone, } alone, a longer length limit) are not breakouts: the argument class still excludes ( and ), so an accepted value is exactly one balanced function and CSS Syntax keeps ; and } inside it. Optional hardening: add 'rgb(1;2 3)' and 'rgb(1 2 3})' to the hostile list.",
+    "dark: depth: jsdom confirms the variant is wrong only for a light island at the fourth alternation (dark > light > dark > light) and deeper even alternations, exactly the documented limit; tokens still resolve there.",
+    "Cross-unit (integrator, not counted here): design-color-science's secondary / secondary-ink extension roles must be renamed before design-tokens-build reads solver output, or they shadow the --secondary alias; this unit now pins the contract side (alias/role disjointness test, AGENT.md reservation line).",
+    "No writes outside modules/design-tokens-contract by the fixer; tools/schema/theme.schema.json untouched. My experiments were in /tmp/fv-design-tokens-contract-{1,2,3,tw} and a private vite cache, all deleted. The only repository write is this verdict (plus the gitignored .verify receipt from the verify run)."
+  ]
+}

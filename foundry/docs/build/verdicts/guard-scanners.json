@@ -1,0 +1,129 @@
+{
+  "unit": "guard-scanners",
+  "round": 6,
+  "verdict": "pass",
+  "status_claimed": "verified-partial",
+  "status_confirmed": "verified-partial",
+  "acceptance_checked": 6,
+  "acceptance_total": 6,
+  "acceptance_held": 6,
+  "acceptance": [
+    {
+      "item": "node --test tools/scanners/test passes",
+      "holds": true,
+      "evidence": "141 pass, 0 fail under TZ=Asia/Kolkata and TZ=UTC (directory form) and under FOUNDRY_TEST_SHUFFLE=73 (glob form). probes.test.mjs, which applies all 30 declared probes, is part of those runs and passes. Coverage over tools/scanners/** is 100 percent lines, branches and functions. eslint exits 0."
+    },
+    {
+      "item": "Scanner output contains rule id, file and line only; a planted fake key never appears in stdout, stderr or the JSON report",
+      "holds": true,
+      "evidence": "Five values were built at run time: an AWS key id, a GitHub token, a database-URL password, a JWT and a secret default. They fired secret.aws-access-key, secret.github-token, secret.db-url-credentials, secret.jwt, secret.high-entropy-string and failopen.secret-default. In plain, --json, --copy-set, --copy-set --json and --strict modes (exit 1 each), no 12-character slice of any value, at offsets 0, 4 or 8, appeared in the output (0 leaks)."
+    },
+    {
+      "item": "A planted process.env.X ?? literal on SECRET/PASSWORD/TOKEN/KEY/HASH names, Math.random in platform code and a dev-bypass flag (AUTH_DISABLED, fixed OTP, dummy login) outside auth-bootstrap are each reported",
+      "holds": true,
+      "evidence": "A file under src/ with JWT_SECRET, DB_PASSWORD, API_TOKEN, SIGNING_KEY and ADMIN_PASSWORD_HASH defaults, Math.random, AUTH_DISABLED, code === '123456' and '/dev-login' was reported on all nine lines. The same file under modules/auth-bootstrap/ gave only the five secret defaults and math-random, with no bypass-flag, fixed-otp or dummy-login findings."
+    },
+    {
+      "item": "A fixture copy set with PROVENANCE.md naming repositories passes, and fails when the same names appear in src/",
+      "holds": true,
+      "evidence": "A PROVENANCE.md naming two surveyed repositories gave exit 0 in --copy-set mode. The same text in src/NOTES.md gave brand.repo-name, exit 1."
+    },
+    {
+      "item": "The brand denylist is generated from the repository list and secrets-report.md into a gitignored file; a committed denylist.json or a real hostname, chat id or person name in the scanner sources fails the self-scan",
+      "holds": true,
+      "evidence": "git check-ignore shows that tools/scanners/.gitignore covers patterns/denylist.json and denylist.extra.txt. In a scratch copy with the survey linked, buildDenylist produced 46 terms. Appending one hostname term (not printed) to selftest.mjs made the --require-denylist self-scan fail with brand.listed-hostname (1 error). The committed-denylist path is pinned by the INV-19/INV-20 probes, which kill in probes.test.mjs."
+    },
+    {
+      "item": "The PII scan fails a copy set with a committed *.sqlite, *.db or *.dump file, or a CSV with email/phone/name columns and more than three data rows",
+      "holds": true,
+      "evidence": "a.sqlite, x.db and prod.dump each gave pii.data-file. users.csv (email, phone, full_name, 4 rows) gave pii.csv-columns and few.csv (3 rows) did not. Exit 1."
+    }
+  ],
+  "round5_findings_status": [
+    {
+      "finding": "major 1: the INV-31 divide-or-regex trigger set was not pinned (N2 '!', N3 '}', N4 '++'/'--', N22 closed template as operator)",
+      "status": "fixed and pinned",
+      "evidence": "The INV-31 test now loops over seven triggers: ')', ']', '}', '!', '++', '--' and a closed template. I re-applied N2, N3, N4 and N22, plus removing ')' and removing ']', each in its own scratch copy (/tmp/fv-guard-scanners-<id>, with survey, CLI and node_modules linked). I ran the whole suite except probes.test.mjs (108 tests) for each. All six mutants are killed by INV-31 (107 pass, 1 fail)."
+    },
+    {
+      "finding": "major 2: lone CR, U+2028 and U+2029 did not end a line comment",
+      "status": "fixed at the root and pinned",
+      "evidence": "lexCode maps a lone CR to LF before lexing. The mapping keeps the length the same, so indices stay valid. In JS, the line-comment end look-ahead is /[\\n\\u2028\\u2029]/. Markup regions outside a script get the same CR mapping in lexFile. Each mutant is killed by INV-31: removing the CR mapping, removing U+2028/U+2029 from the look-ahead, and removing the CR mapping from markup text. Inputs of my own confirm the fix. CR-only .ts/.svelte/.astro/.sh files, a #! line ended by CR, and a comment after a ')' fork ended by U+2028 report on the right lines. A bypass flag after a U+2029 comment is reported. Python with U+2028 and JS with U+0085 are correctly not treated as line ends: I checked that python3 exec and node eval keep both inside the comment."
+    },
+    {
+      "finding": "minor: INV-23 corrupt-denylist pin covered only the survey path",
+      "status": "fixed and pinned",
+      "evidence": "The narrower swallow `try { deny = found && loadDenylist(found); } catch { deny = null; }` in brand.mjs prepare now fails INV-23."
+    },
+    {
+      "finding": "minor: .vue template '/*' paired with a later script '*/'",
+      "status": "fixed and pinned (residual edge below)",
+      "evidence": "lexFile lexes only <script> bodies and the Astro --- fence as code. Each mutant is killed by INV-31: lexing markup as plain JS, toggling on --- in every markup kind, and forcing every tag match to change state."
+    },
+    {
+      "finding": "minor: `default` and `extends` missing from REGEX_KEYWORD",
+      "status": "fixed and pinned",
+      "evidence": "Removing either keyword kills INV-31."
+    },
+    {
+      "finding": "minor: unreported default variants",
+      "status": "partly fixed and pinned, rest documented",
+      "evidence": "Fixed and pinned: `(process.env.X as string) ?? 'v'`, `process.env.X?.trim() ?? 'v'`, the upper-case pydantic field, random.uniform/shuffle and `from random import`. Removing the `)`/`?.call()` allowance, lower-casing PY_FIELD, dropping uniform|shuffle and dropping the from-import each kill INV-5 or INV-6. Still open and declared by the fixer: an || chain whose last env name and target are not secret-like, a const variable defaulted later as an expression, getattr, and multi-pair Dockerfile ENV."
+    },
+    {
+      "finding": "minor: lexer constant factor on deep template stacks",
+      "status": "open (declared)",
+      "evidence": "30 nested '`${' with three ') /{/.a' forks still costs about 2.6 to 2.9 s/MB (4.9 to 5.4 s for 1.9 MB). The cost is linear and the 2,000,000-byte cap bounds it."
+    }
+  ],
+  "invariants_attacked": 31,
+  "invariants_survived_attack": 31,
+  "probes": "All 30 declared probes kill (probes.test.mjs passes in all three suite runs). I ran 22 mutants of my own, each in its own scratch copy against the whole suite except probes.test.mjs (108 tests). 20 are killed. These include the round 5 mutants N2, N3, N4 and N22, ')' and ']' removed, the CR mapping in lexCode and in lexFile, the U+2028/U+2029 terminators, `default` and `extends`, the narrower denylist swallow, the env-default shape allowance, the upper-case PY_FIELD, pyRandom uniform/shuffle and from-import, markup lexing disabled, the astro-only fence toggle, the tag state-change test, regexFollows forced false, quoteEnd allowed to cross a newline, and a reading-agreement mutant that blanks whenever any reading says comment. Two survive, and both are equivalent. O4 adds `top.t !== FSTR` to the Python '#' branch, which is unreachable for FSTR because that frame returns earlier. O3 drops the class comparison from sameReading. Two readings in a span with equal `until`, `prev`, `last` and frames must end on the same character, which cannot close both a string and a regex or comment, so their classes cannot differ.",
+  "commands_run": [
+    "python3 tools/unit_brief.py guard-scanners --stdout (acceptance section)",
+    "tools/toolchain/run-heavy -- node bin/foundry.mjs verify guard-scanners --strict  (exit 1, FND-E050 only for the not-installed runtime checks C07-C10, C15, C16, C18, C20-C22, C25; C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; receipt .verify/guard-scanners.json status verified-partial)",
+    "TZ=Asia/Kolkata node --test tools/scanners/test  (141 pass)",
+    "TZ=UTC node --test tools/scanners/test  (141 pass)",
+    "FOUNDRY_TEST_SHUFFLE=73 TZ=Asia/Kolkata node --test 'tools/scanners/test/*.test.mjs'  (141 pass)",
+    "TZ=UTC node --test --experimental-test-coverage --test-coverage-include='tools/scanners/**' --test-coverage-exclude='tools/scanners/test/**' tools/scanners/test  (100/100/100)",
+    "node tools/scanners/guard.mjs tools/scanners --config tools/scanners/guard.config.json --require-denylist  (0 findings)",
+    "node tools/scanners/guard.mjs tools/scanners --copy-set --kind tool --layer tooling  (0 findings)",
+    "node tools/scanners/guard.mjs --self-test  (pass)",
+    "node_modules/.bin/eslint tools/scanners  (exit 0)",
+    "mutation harness: 22 mutants, each in /tmp/fv-guard-scanners-<id>, whole suite except probes.test.mjs",
+    "acceptance script: planted values in five CLI modes, fail-open file in src/ and modules/auth-bootstrap/, copy-set provenance, PII files and CSV threshold",
+    "self-scan of a scratch copy with a generated hostname term appended",
+    "fail-open attack inputs through scanFailOpen and failopenScanner.scan: 22 line-terminator, markup, JSX and declared-gap forms, 7 markup edge forms, 15 secret-default variants",
+    "python3 exec / node eval checks of U+2028, lone CR, form feed and U+0085 comment semantics",
+    "hostile timing at 1.9 MB: CR and U+2028 comments, script-tag floods, fence lines, '!' and '++' slash floods, deep template stacks with forks",
+    "fail-open scan of modules/, tools/ and bin/ with this round's scanner and the 8b8cf33 scanner (git archive to /tmp, read only): identical (no findings)",
+    "git status --short; git diff --stat 8b8cf33 91ecc4c -- tools/scanners (read only)"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "tools/scanners/failopen.mjs:40-51 (MARKUP_CODE / lexFile)",
+      "what": "The markup state machine treats every `<script` tag text as a boundary, and in .astro every `---` line, so two rare shapes still lex template text as JS. (1) In a .vue template, `<!-- <script> example -->` followed by a text line starting with `/*` and a later `/* helper */` in the real <script> hides a script secret default between them. (2) In an .astro file, a second `---` line after the frontmatter has closed (a text separator), followed by a `/*...` text line and a script block comment, does the same. Both need three conditions to line up, and neither is reported today. This is the same class as round 5's minor 2, which is otherwise fixed.",
+      "fix": "Skip MARKUP_CODE matches inside `<!-- ... -->`. In .astro, honour only the first fence pair at the top of the file. Add both inputs to the INV-31 markup case."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/scanners/lexer.mjs (JSX text in .tsx/.jsx), declared open item",
+      "what": "JSX text is lexed as JS. A text line that starts with `/*` (for example `/*.ts files are scanned` inside <p>) pairs with a later block comment and can blank several lines. `export const s = process.env.SESSION_SECRET ?? \"dev-value-1\";` between them is not reported. This is the documented 'JSX text' gap, but the damage can span lines, not just one. It needs a text line that begins with '/*', which is rare.",
+      "fix": "Treat a multi-line `/*` as a comment only where the previous significant token is not `>` (JSX text context), or pin the current behaviour in PROVENANCE.md as spanning lines."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/scanners/failopen.mjs:25-27 (Python env reads)",
+      "what": "django-environ reads are not recognised: `SECRET_KEY = env(\"DJANGO_SECRET_KEY\", default=\"insecure-x\")` and `env.str(\"DJANGO_SECRET_KEY\", \"insecure-x\")` give no finding. The same is true of `os.environ[\"X\"] if \"X\" in os.environ else \"lit\"` and of the JS form `process.env.JWT_SECRET?.length ? process.env.JWT_SECRET : \"dev\"`. Foundry's apps are TypeScript first, so this is outside the acceptance shape, and getattr is already a declared gap.",
+      "fix": "Add `env(`, `env.str(` (with default= or a second positional literal) to PY_GET when the first argument is a secret name, and add the forms to the INV-5 fixtures."
+    },
+    {
+      "severity": "minor",
+      "where": "tools/scanners/lexer.mjs:137-153",
+      "what": "Declared open issue, unchanged: 30 nested '`${' frames with three live forks lex at about 2.6 to 2.9 s/MB, which is about 5 s at the 2,000,000-byte cap. Cost is linear, and depth 64 or more stops blanking (fail closed).",
+      "fix": "As before: compare readings by a running stack hash, and add this shape to the INV-25 stress set."
+    }
+  ],
+  "notes": "This round 6 verdict is a pass. Both round 5 majors are fixed at the root and pinned. I re-applied N2, N3, N4 and N22, plus ')' and ']' removed, the lone-CR mapping removed (in lexCode and in markup text) and the U+2028/U+2029 terminators removed. Each is killed by the INV-31 test. The four minor fixes the fixer reports are each pinned by a mutant that now fails. All six acceptance items hold, and no planted value leaks in any output mode. foundry verify --strict passes every installed static check, and only the runtime checks are reported not installed. That is the expected verified-partial result, so the claimed status is confirmed. No invariant test is vacuous: the two surviving mutants of my own are equivalent. What remains is minor. Two markup edge shapes (an HTML-commented <script> in a .vue template, and a second --- line in an .astro body) and multi-line JSX text can still let a template '/*' pair with a script comment. Each needs three conditions to line up. Also minor are the django-environ reads, the declared || chain, getattr and Dockerfile multi-pair gaps, and the declared lexer constant (linear, bounded by the size cap). None of these is a realistic miss on Foundry's TypeScript-first app code at the acceptance shape. Line-terminator semantics now match both languages: Python and JS keep U+2028 and U+0085 respectively inside a comment, and the scanner agrees. The fixer wrote only under tools/scanners. Nothing of this unit is uncommitted, and the working tree's other changes belong to concurrent units. All my /tmp/fv-guard-scanners-* copies are deleted."
+}

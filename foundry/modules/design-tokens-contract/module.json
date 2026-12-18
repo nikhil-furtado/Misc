@@ -1,0 +1,228 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "design-tokens-contract",
+  "title": "Design token contract v1: roles, scales, pairs table and reference theme",
+  "summary": "60 colour roles, design scales, the contrast pairs table, mode-scoped CSS, a Tailwind v4 bridge, a reference theme and its gate.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "lib",
+  "track": "ts-next",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "provides": [
+    "design.tokens"
+  ],
+  "npm_dev": {
+    "postcss": "pin",
+    "vitest": "pin",
+    "tailwindcss": "pin"
+  },
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 2500
+  },
+  "lessons": [
+    {
+      "id": "INV-design-tokens-contract-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Tokens are declared twice: raw CSS variables per mode scope, and a Tailwind v4 @theme block that maps every role and alias to var(--role), never to a value, so one class or attribute flips every utility and components need no dark: variants.",
+      "test": "test/css.test.ts::[INV-design-tokens-contract-1] maps every role and alias through @theme inline to the raw variable, never to a value"
+    },
+    {
+      "id": "INV-design-tokens-contract-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The alias block (shadcn names) and the elevation shadows are redeclared on every mode scope, so a forced .theme-light (or data-mode=light) island inside .dark resolves them to light instead of inheriting dark values.",
+      "test": "test/cascade.test.ts::[INV-design-tokens-contract-2] a .theme-light island inside .dark resolves roles, aliases and shadows to light"
+    },
+    {
+      "id": "INV-design-tokens-contract-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every contract role is declared in every mode scope, and every var(--x) the stylesheets read has a declaration.",
+      "test": "test/css.test.ts::[INV-design-tokens-contract-3] every contract role is declared in every mode scope, and every alias and elevation shadow on every scope"
+    },
+    {
+      "id": "INV-design-tokens-contract-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A @theme entry named like the variable it reads lives in an inline reference block, so Tailwind never emits --x: var(--x), a cycle that voids the token.",
+      "test": "test/css.test.ts::[INV-design-tokens-contract-4] an entry named like the variable it reads is in a reference block, so Tailwind never emits a self-reference"
+    },
+    {
+      "id": "INV-design-tokens-contract-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Density and reduced motion live only on :root and [data-density], never in a mode scope, so a mode island keeps the density and motion of the region around it.",
+      "test": "test/cascade.test.ts::[INV-design-tokens-contract-5] a mode island keeps the density and reduced motion of the region around it"
+    },
+    {
+      "id": "INV-design-tokens-contract-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The reference theme meets every row of the pairs table (text, controls, focus ring, state tones, chart marks) in light and in dark.",
+      "test": "test/gate.test.ts::[INV-design-tokens-contract-6] the reference theme meets every pairs row in light and in dark"
+    },
+    {
+      "id": "INV-design-tokens-contract-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Text on .glass meets 4.5:1 over the worst backdrop (black, white and every opaque role colour) at the glass opacity, in both modes.",
+      "test": "test/gate.test.ts::[INV-design-tokens-contract-7] text on .glass meets 4.5:1 over the worst backdrop in both modes"
+    },
+    {
+      "id": "INV-design-tokens-contract-8",
+      "class": "defect",
+      "severity": "ux",
+      "rule": ".glass is an opaque surface unless the browser can both blur and mix colours, and opaque again under prefers-reduced-transparency and in the solid preset.",
+      "test": "test/cascade.test.ts::[INV-design-tokens-contract-8] .glass is an opaque surface without backdrop-filter, under reduced transparency and in the solid preset"
+    },
+    {
+      "id": "INV-design-tokens-contract-9",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A theme must define every role in every mode it declares, and nothing for a mode it does not declare; an incomplete theme is rejected before it is measured.",
+      "test": "test/theme.test.ts::[INV-design-tokens-contract-9] a theme missing a role in a declared mode, or carrying a mode it does not declare, is rejected"
+    },
+    {
+      "id": "INV-design-tokens-contract-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The built-in reader is hex only: an unreadable or translucent colour measures NaN and fails its row (ok is ratio >= min); another syntax needs an injected ColorReader, which drives pairs, glass and the chart hue gap alike.",
+      "test": "test/gate.test.ts::[INV-design-tokens-contract-10] an unreadable colour is NaN and fails its row; another syntax needs an injected measure",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "ok: ratio >= r.min",
+        "replace": "ok: !(ratio < r.min)"
+      }
+    },
+    {
+      "id": "INV-design-tokens-contract-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "No chart slot sits within the signal's hue band (20 degrees), so a series never reads as the call to action.",
+      "test": "test/gate.test.ts::[INV-design-tokens-contract-11] a chart slot inside the signal's hue band fails the gate as viz-signal-hue",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "return Math.min(gap, 360 - gap) < VIZ_RULES.signalHueGapDegrees;",
+        "replace": "return Math.min(gap, 360 - gap) < 0;"
+      }
+    },
+    {
+      "id": "INV-design-tokens-contract-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The dark: variant follows the nearest mode scope: it matches inside .dark or data-mode=dark (also under a light root), never inside a light island that sits inside dark, and again inside a dark island within that island.",
+      "test": "test/cascade.test.ts::[INV-design-tokens-contract-12] the dark variant follows the nearest mode scope: a light root never blocks a dark section"
+    },
+    {
+      "id": "INV-design-tokens-contract-13",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Dark is a selected palette, not an inverted copy: the sequential ramp runs away from each mode's canvas and the washes sit near it.",
+      "test": "test/viz.test.ts::[INV-design-tokens-contract-13] dark is selected, not inverted: the sequential ramp runs away from the canvas and washes sit near it, in each mode"
+    },
+    {
+      "id": "INV-design-tokens-contract-14",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Border and shadow are mutually exclusive on one element: with a border the shadow alpha stays under 0.04 (an unreadable shadow counts as visible).",
+      "test": "test/surfaces.test.ts::[INV-design-tokens-contract-14] no surface utility or overlay recipe carries a border together with a visible shadow, in either mode",
+      "probe": {
+        "file": "src/surfaces.ts",
+        "find": "  if (!(borderWidthPx > 0)) return false;",
+        "replace": "  return false;"
+      }
+    },
+    {
+      "id": "INV-design-tokens-contract-15",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every elevated shadow is two layers, a tight ambient one then a wider key one, tinted per mode through the elevation tint variables.",
+      "test": "test/surfaces.test.ts::[INV-design-tokens-contract-15] every elevated shadow is two layers, a tight ambient one and then a wider key one, tinted per mode"
+    },
+    {
+      "id": "INV-design-tokens-contract-16",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A theme role value is a plain colour literal matched by an anchored pattern (hex, rgb, hsl, oklch) whose argument class admits no declaration breakout, equal to the theme schema's colorValue, so nothing written into a theme file can leave its CSS declaration.",
+      "test": "test/theme.test.ts::[INV-design-tokens-contract-16] a role value must be a plain colour literal: nothing that could leave the CSS declaration passes",
+      "probe": {
+        "file": "src/theme.ts",
+        "find": "const COLOR_VALUE = /^(?:#",
+        "replace": "const COLOR_VALUE = /(?:#"
+      }
+    },
+    {
+      "id": "INV-design-tokens-contract-17",
+      "class": "design",
+      "severity": "ux",
+      "rule": "backdrop-filter is expensive on low-end phones: at most one blurred layer on screen, and a solid preset (data-glass=solid or .glass-solid) that turns every glass opaque.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-contract-18",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Tailwind v3 apps cannot read @theme; they take the role map as a v3 preset emitted by the tokens build, never a copy of tailwind-theme.css.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-design-tokens-contract-19",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "contract/tokens.manifest.json is generated from the code and byte-equal to contractManifest(), so tools that read the JSON see the same contract.",
+      "test": "test/roles.test.ts::[INV-design-tokens-contract-19] contract/tokens.manifest.json is byte-equal to contractManifest()"
+    },
+    {
+      "id": "INV-design-tokens-contract-20",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "TOKEN_ROLES is exactly the theme schema's role list, so the code and the schema can never disagree on what a complete theme is.",
+      "test": "test/roles.test.ts::[INV-design-tokens-contract-20] TOKEN_ROLES is exactly the theme schema's role list and required colour set"
+    }
+  ],
+  "verify": {
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "design.tokens"
+    ],
+    "keywords": [
+      "design tokens",
+      "theme",
+      "dark mode",
+      "contrast",
+      "wcag",
+      "tailwind v4",
+      "css variables",
+      "elevation",
+      "glass",
+      "color roles"
+    ],
+    "when_to_use": "Any app that themes through semantic colour roles and scales, needs light and dark (and forced-light islands), and wants every theme gated for contrast before it ships.",
+    "not_for": [
+      "generating a brand-new palette (use design-color-science)",
+      "emitting Tailwind v3 presets or other build outputs (design-tokens-build)",
+      "base element styles and focus rings (design-base-css)"
+    ],
+    "suggests": [
+      "design-color-science"
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../registry.schema.json",
+  "registry": 1,
+  "kit": "0.1.0",
+  "counts": { "modules": 1, "templates": 1, "themes": 1, "recipes": 1, "capabilities": 1 },
+  "modules": {
+    "core-errors": {
+      "id": "core-errors",
+      "title": "Error model",
+      "summary": "AppError taxonomy with safe HTTP mapping.",
+      "version": "0.1.0",
+      "api": 1,
+      "layer": "foundation",
+      "kind": "lib",
+      "track": "node",
+      "tier": "A",
+      "cut": "core",
+      "install": "managed",
+      "status": "verified",
+      "area": "core",
+      "path": "modules/core-errors",
+      "requires": [],
+      "provides": ["error.model"],
+      "capabilities": ["error.model"],
+      "keywords": ["error"],
+      "env": [],
+      "uses_env": [],
+      "db_prefix": null,
+      "needs": [],
+      "src_lines": 410,
+      "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "x-note": "free"
+    }
+  },
+  "templates": {
+    "saas-dashboard": {
+      "id": "saas-dashboard",
+      "title": "Multi-user app",
+      "version": "0.1.0",
+      "track": "ts-next",
+      "status": "draft",
+      "path": "templates/saas-dashboard",
+      "options": {
+        "tenancy": { "values": ["none", "app"], "default": "app" }
+      },
+      "compose": ["core-errors"],
+      "themes": ["fixture-plain"],
+      "default_theme": "fixture-plain"
+    }
+  },
+  "themes": {
+    "fixture-plain": {
+      "id": "fixture-plain",
+      "pack": "design-tokens-contract",
+      "kind": "app",
+      "status": "gated",
+      "modes": ["light", "dark"],
+      "default_mode": "light",
+      "path": "themes/fixture-plain.theme.json"
+    }
+  },
+  "recipes": {
+    "add-inbound-webhook": {
+      "id": "add-inbound-webhook",
+      "title": "Accept a signed inbound webhook",
+      "summary": "Verify a raw-body HMAC webhook.",
+      "pack": "integrations",
+      "status": "reviewed",
+      "path": "recipes/integrations/add-inbound-webhook",
+      "modules": ["int-webhooks"]
+    }
+  },
+  "capabilities": {
+    "error.model": { "default": "core-errors", "providers": ["core-errors"], "exclusive": false }
+  },
+  "env": {
+    "APP_ENV": {
+      "owner": "core-config-env",
+      "required": true,
+      "secret": false,
+      "used_by": ["core-errors"]
+    }
+  },
+  "table_prefixes": { "auth_": "auth-sessions" }
+}

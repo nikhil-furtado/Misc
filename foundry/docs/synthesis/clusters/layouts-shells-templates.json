@@ -1,0 +1,3465 @@
+{
+  "cluster": "layouts-shells-templates",
+  "narrative": "The cluster has 186 surveyed modules (reuse 3 or more) across 24 repos but they collapse into about 40 canonical candidates because the same ten ideas were rebuilt repeatedly: a role-aware shell with sidebar and drawer (19 variants), login screens (11), dashboard, list and settings templates, error and not-found screens, PWA wiring, and marketing chrome. The strongest sources are nitksaa for the shell, forbidden screen and auth (cookie-persisted collapse, axe-scanned, works without JS), getfit for the navigation tree, access-rule table and the tests that tie nav to pages, evntx for page primitives, keyboard layer and onboarding, stridez for the PWA, lost-page recovery and tab bar, isw for the accessible drawer and marketing shell, and harness for the only Electron implementation, which is genuinely hardened (sandbox, origin-validated IPC, safeStorage, offline smoke test). The most valuable fusions are small: nav-registry feeds sidebar, bottom bar, palette and breadcrumbs from one tree, safe-redirect combines cohost's URL-resolving validator with nitksaa's flow blocklist and tcktng's control-character check, and pwa-service-worker-kit merges stridez's strategy table with gmblr's atomic-install and captive-portal rules and tcktng's RSC guard. Weak or unsafe sources were rejected on evidence: legalflow's vanilla client (stored XSS, JWT in localStorage), mrko's next-pwa setup (caches authenticated API responses), legalflow's fixed-name service worker cache (goes stale after deploys), clinicos's offline queue (PATCH not queued, cache survives logout), mrko's fake client approval, the rolo Dio client's mock-success fallback, and vep's proxy forwarding x-admin-key from the browser. Flutter and Electron each have a single source repo, so those candidates are P2 and P1 respectively with explicit test-writing risks; rolo has zero tests and harness's main.cjs is 1067 lines of mostly app logic. Only six candidates are P0: nav-registry, app-shell-dashboard, page-frame-primitives, route-state-pages, auth-screens-kit and safe-redirect. The largest missing pieces are cross-cutting: a shared overlay primitive, a shell that combines sidebar and bottom bar, skeleton generation, theme boot, i18n and billing screens, all listed as gaps.",
+  "candidates": [
+    {
+      "id": "nav-registry",
+      "name": "Navigation registry and access rules",
+      "layer": "foundation",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "One typed, framework-free navigation tree that feeds the sidebar, drawer, bottom bar, command palette, breadcrumbs and page titles, with pure helpers for permission filtering, longest-match active state, badge text and an access-rule table that pages read too, plus test helpers proving every nav destination has a real page.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/nav.ts",
+            "src/components/shell/navAccess.ts",
+            "src/components/shell/nav-pages.test.ts"
+          ],
+          "role": "primary",
+          "take": "NAV tree with children, owns prefixes, badge keys, keywords and descriptions; DESTINATION_RULES table read by BOTH the shell and every page through destinationRefusal(); mayOpen/openableHrefs/visibleNav; activeHref where the most specific entry wins; tests that every destination has a page.tsx and every hidden door is covered."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/lib/nav.ts",
+            "apps/web/src/lib/permissions.ts"
+          ],
+          "role": "secondary",
+          "take": "capability per item, shortcut key, filterNav(groups, can), flattenNav, QUICK_ACTIONS and SETTINGS_NAV split, unit test at apps/web/test/nav.test.ts."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/components/app-shell/nav.ts"
+          ],
+          "role": "secondary",
+          "take": "activeHref longest-match with segment-boundary isItemActive, homeFor(role), PERMISSION_LABELS-style plain-word labels; unit test tests/unit/auth/navigation.test.ts."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/nav/active.ts",
+            "tests/unit/dashboard-ui-helpers.test.ts"
+          ],
+          "role": "secondary",
+          "take": "matchesPath, activeHref over plain href lists and badgeText (null at 0, 99+ cap) with unit tests."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/shell/nav.tsx",
+            "tests/shell/nav.test.ts"
+          ],
+          "role": "secondary",
+          "take": "NAV_ITEMS with tabBar and masthead surface flags, isNavActive with exact '/' match, resolveNav(items, t) label resolution on the server."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/components/shell/command-palette.tsx"
+          ],
+          "role": "reference",
+          "take": "one nav config read by sidebar, palette and breadcrumb (matchNavItem); the palette side goes to shell-keyboard-layer."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/components/layout/nav.ts"
+          ],
+          "role": "reference",
+          "take": "declarative config shape only; its startsWith matching double-highlights sibling routes (defect to avoid)."
+        }
+      ],
+      "best_of_breed_reason": "getfit has the only design where nav is data that the pages themselves consult. Its rule table means hiding a link and refusing the page cannot drift apart, and its two tests (every destination has a page, every hidden door is swept) turn nav rot into a failing build. Evntx adds capability and shortcut keys, nitksaa the segment-boundary matcher, cohost the badge helper, stridez the surface flags and the exactly-five bottom-bar rule. Edubuddy's startsWith matcher highlights /members and /membership together and mrko hard-codes items inside the component, so both are inferior.",
+      "absorbs": [
+        "getfit/nav-tree-and-role-access",
+        "evntx/nav-model-capability-gating",
+        "nitksaa/nav-registry-role-filtered",
+        "edubuddy/nav-config-permission-filtered",
+        "edubuddy/permission-filtered-app-shell"
+      ],
+      "interface": "defineNav<Perm extends string>(groups: NavGroup<Perm>[]): NavModel<Perm>. NavItem = {id, label, href, icon?: string, owns?: string[], permission?: Perm, badge?: string, keywords?: string[], shortcut?: string, description?: string, surfaces?: ('sidebar'|'tabbar'|'masthead'|'footer'|'palette')[], children?: NavItem[]}. Pure helpers: filterNav(model, can), activeItem(model, pathname), isItemActive(item, pathname), flattenNav(model), breadcrumbsFor(model, pathname), homeFor(model, can), resolveNav(model, t), badgeText(n), defineAccessRules(rules) with mayOpen(ctx, href) and destinationRefusal(ctx, href). Test helper: assertEveryDestinationHasPage(model, appDir).",
+      "generalization": [
+        "Remove gym, club and event vocabulary from labels; keep the example tree in a fixture.",
+        "Make permission a generic string type and take can(perm) as a parameter so the module does not import rbac-core.",
+        "Icons are string keys resolved by a registry in the shell so the tree stays server-safe and type-only (isw lesson: no Prisma or icon imports on the client).",
+        "Accept an optional i18n resolver instead of hard-coded English.",
+        "Expose surfaces flags so tabbar and masthead are subsets of one tree, not parallel arrays."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pnpm vitest: longest match wins, segment boundary (/members vs /membership), '/' exact, owns prefixes, hidden items stay unreachable via mayOpen, badgeText 0/1/99/100.",
+        "Table-driven test that every item with surfaces.tabbar is exactly five.",
+        "assertEveryDestinationHasPage run against a fixture app dir (passes) and a copy with a deleted page (fails).",
+        "tsc --noEmit with strict and no DOM lib (proves it is framework-free)."
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "repos_with_it": 9,
+      "lessons": [
+        "Hiding a link is not authorisation: the same rule table must gate the page, otherwise deep links bypass the nav.",
+        "Match on path segment boundaries, never startsWith, or sibling routes both highlight.",
+        "Every destination needs a page and every hidden door needs a test sweep, or nav rots silently (getfit door-coverage).",
+        "A tab bar of more than five items fails on 320px phones; enforce the count in a test (stridez).",
+        "Keep the nav in one file imported by sidebar, bottom bar, palette and breadcrumbs (picasso, getfit) so labels never diverge."
+      ],
+      "external": [],
+      "risks": [
+        "Cross-cluster: assumes the rbac cluster supplies the can() predicate; module only takes a callback."
+      ]
+    },
+    {
+      "id": "app-shell-dashboard",
+      "name": "Authenticated dashboard app shell",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "The responsive authenticated frame: collapsible sidebar rail with cookie-persisted state (no flash), accessible off-canvas drawer below lg, sticky top bar, skip link, banner slot for kill-switch or auth-disabled warnings, route-change focus and scroll reset, and slots for brand, switcher and user menu. Router and Link are adapters so the same shell runs in Next and Vite.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/components/app-shell/app-shell.tsx",
+            "src/components/app-shell/sidebar.tsx",
+            "src/components/app-shell/user-menu.tsx"
+          ],
+          "role": "primary",
+          "take": "collapse state in a cookie read on the server so first paint is right; Ctrl/Cmd+B toggle; icon rail with Tooltip plus sr-only label; active item cued three ways (rail bar, tint, weight); skip link to #main-content; drawer closes on pathname change; non-dismissible role=alert banner when auth is disabled; shell a11y-scanned across 18 screens."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/components/shell/shell-chrome.tsx",
+            "apps/web/components/shell/sidebar.tsx"
+          ],
+          "role": "secondary",
+          "take": "off-canvas drawer with real inert on the closed drawer and on the page behind it, role=dialog aria-modal, Escape, focus moved in and returned to the opener via ref."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/components/shell/workspace-shell.tsx",
+            "src/components/shell/sidebar.tsx"
+          ],
+          "role": "secondary",
+          "take": "persisted sidebar store with a hydrated flag so width never jumps (240 / rail 56), 2px tenant-accent rule across the top, workspace switcher slot."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/Sidebar.tsx",
+            "src/components/shell/TopBar.tsx"
+          ],
+          "role": "secondary",
+          "take": "boot script that writes data-sidebar on <html> before paint so React state, attribute and localStorage agree; branch card slot."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/components/shell/app-shell.tsx",
+            "apps/web/src/components/shell/app-sidebar.tsx"
+          ],
+          "role": "secondary",
+          "take": "sticky top bar that receives breadcrumbs from PageHeader through a sink context; sidebar primitive; cookie-held tenant context."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "components/layout/Sidebar.tsx",
+            "lib/nav/active.ts"
+          ],
+          "role": "secondary",
+          "take": "breakpoint ladder: 64px rail at md, 192px labelled sidebar at lg, hamburger drawer below, 5-item bottom nav; badge text. Audit notes list badge clipping to avoid."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "dashboard/src/app/AppShell.jsx",
+            "dashboard/src/app/nav.js"
+          ],
+          "role": "secondary",
+          "take": "route-change focus and scroll reset, ToolbarStrip one-primary-action rule, collapsible rail."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/app/Shell.tsx",
+            "src/app/NavRail.tsx"
+          ],
+          "role": "secondary",
+          "take": "grid-template-areas frame (top bar, nav rail, content, dock), rail turns to overlay below 1200px, useViewport hook."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/app/erp/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "grouped rail that collapses to a horizontal chip strip on small screens as a drawer-free variant."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/(app)/layout.tsx"
+          ],
+          "role": "reference",
+          "take": "guard layout that resolves the actor and redirects before render, thin server actions."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/Dashboard.jsx"
+          ],
+          "role": "reference",
+          "take": "role-gated shell with mobile header and bottom nav; confirms the pattern."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa's shell is the most complete and the only one with an accessibility scan across 18 screens. It reads the collapsed state from a cookie on the server so there is no flash, handles the auth-disabled warning as a non-dismissible alert, and keeps keyboard handling guarded by isTypingTarget. The fusions fix what it lacks: isw's inert and focus-return drawer, picasso's hydrated flag, getfit's pre-paint boot script, evntx's breadcrumb sink, content-machine's route-change focus reset. Edubuddy, mrko and cc shells were weaker: missing aria-current, skip link, Escape and focus trap, mismatched widths, and a 692-line Header in mrko.",
+      "absorbs": [
+        "nitksaa/app-shell-sidebar-rail-mobile-drawer",
+        "isw/console-app-shell",
+        "isw/app-shell-nav-layout",
+        "picasso/workspace-shell",
+        "picasso/app-shell-workspace-guard",
+        "cohost/responsive-sidebar-shell",
+        "getfit/console-shell",
+        "evntx/app-shell-datum",
+        "evntx/app-shell-capability-nav",
+        "edubuddy/app-shell-sidebar-drawer",
+        "mrko/app-shell-responsive",
+        "mrko/sidebar-nav-collapsible",
+        "mrko/app-shell-sidebar-header-cmdk",
+        "cc/dashboard-app-shell",
+        "clinicos/clinic-app-shell",
+        "tcktng/console-shell-sidebar-nav",
+        "content-machine/cm-app-shell",
+        "vep/grouped-rail-console-shell",
+        "harness/app-shell-grid"
+      ],
+      "interface": "<AppShell nav={NavModel} can={fn} pathname Link brand banner? sidebarFooter? topbar? userMenu? initialCollapsed={boolean} skipTarget='main'>{children}</AppShell>. useShell(): {collapsed, toggle, drawerOpen, openDrawer, closeDrawer, isDesktop}. readSidebarCookie(cookieString) and writeSidebarCookie(collapsed). <SidebarBootScript storageKey /> for pre-paint state. <NavDrawer/> and <SidebarRail/> exported for custom frames. requireActor(redirectTo) server guard helper for layouts.",
+      "generalization": [
+        "Replace nitkaa_sidebar cookie and AUTH_DISABLED env with configurable names; banner is a generic slot, with the auth-disabled alert shipped as an example.",
+        "Inject Link and usePathname through an adapter so Vite/React Router apps use it unchanged.",
+        "Drive items from nav-registry; remove per-app nav arrays.",
+        "Drawer uses the shared ui-overlay focus/inert primitive; contribute isw's inert-behind-page behaviour upstream if missing.",
+        "Tokens only (tokens-core): no hard-coded widths except the documented 240/56 rail sizes as CSS variables.",
+        "Remove tenant accent and workspace specifics behind optional slots."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "tokens-core",
+        "ui-overlay",
+        "safe-area-viewport-css"
+      ],
+      "verification": [
+        "vitest + Testing Library: collapse toggles and writes cookie; drawer closes on pathname change; Escape closes and returns focus to opener; inert set on page while drawer open; hotkeys ignored in inputs.",
+        "Playwright desktop + 390px: no horizontal scroll, skip link is first tab stop, active item has aria-current=page, reload with collapsed cookie renders collapsed with no layout shift.",
+        "axe scan of the example app's shell screens (adopt nitksaa a11y scan harness).",
+        "tsc --noEmit; build the example in both Next and Vite."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "repos_with_it": 14,
+      "lessons": [
+        "Persist collapse state somewhere the server can read (cookie) or paint it before hydration (boot script); client-only state flashes the wrong width.",
+        "A closed drawer must be inert (not just hidden) and the page behind it inert while open, or keyboard users tab into invisible links.",
+        "Return focus to the opener, falling back to main when the opener has unmounted (getfit useOverlay).",
+        "Close the drawer on route change and on resize past the breakpoint (isw matchMedia).",
+        "Hotkeys must ignore inputs, textareas, contenteditable and any open dialog (isTypingTarget, overlayOpen).",
+        "Sidebar width and content margin must share one CSS variable (mrko 196/200 mismatch)."
+      ],
+      "external": [
+        "react",
+        "lucide-react (optional icon registry)",
+        "next (optional adapter)"
+      ],
+      "risks": [
+        "19 absorbed variants: keep variants as props (rail-chips, grid-areas) and cap the module near 900 lines; split into app-shell-dashboard-extras if it grows.",
+        "Depends on an assumed ui-overlay candidate from the ui cluster; if that lands without inert support, ship a local NavDrawer."
+      ]
+    },
+    {
+      "id": "page-frame-primitives",
+      "name": "Page frame primitives (PageHeader, Section, grids)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "The page-level building blocks that give every screen one h1: PageHeader (eyebrow, title, meta, description, actions, tabs, back link), PageBody and Section with width and gutter tokens, DescriptionList, DetailGrid with context rail, Stack, StatStrip, HeroCard, PageGreeting and a container-query frame.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/ui/src/components/section.tsx",
+            "packages/ui/src/components/page-header.tsx",
+            "packages/ui/src/components/description-list.tsx"
+          ],
+          "role": "primary",
+          "take": "PageHeader with breadcrumbs sink, mono overline, meta, details, actions and children for tabs; Section with 2px datum rule, mono index that doubles as a 1-9 jump key, data-section-index and h2 tabIndex -1; DescriptionList stacked or inline; DetailGrid lg:grid-cols-[minmax(0,1fr)_20rem]; Stack; StatStrip."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/PageHeader.tsx",
+            "src/ui/PageGreeting.tsx"
+          ],
+          "role": "secondary",
+          "take": "back link above h1, PageBody max --page-max with gutters, SectionHeader with real h2/h3 and aria-labelledby, PageGreeting with date in <time>."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "packages/ui/src/components/page-header.tsx"
+          ],
+          "role": "secondary",
+          "take": "eyebrow, breadcrumb, primaryAction one-per-screen rule, secondary actions, tabs."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/shell/page-header.tsx",
+            "src/components/shell/section.tsx"
+          ],
+          "role": "secondary",
+          "take": "Section width tokens (content 720, feature 1200, wide 1120, full), space, gutter; meta[] with <time dateTime>; Prose."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/components/shell/page-title.tsx",
+            "src/components/shell/display-type.tsx"
+          ],
+          "role": "secondary",
+          "take": "PageTitle and DisplayType; lesson: only 7 uses vs 21 inline h1, so enforce with lint."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "src/styles.css:393-409",
+            "src/styles.css:489-493"
+          ],
+          "role": "secondary",
+          "take": "page-title block, two-column detail grid and context rail; header, eyebrow title, notice and controls row; Panel with heading, status strip and footer."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/styles/app.css"
+          ],
+          "role": "secondary",
+          "take": "container-query page frame (.op, .op-head, .op-grid) so layout follows container not viewport."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/styles/brisk.css",
+            "apps/site/src/components/RegistryHub.astro"
+          ],
+          "role": "secondary",
+          "take": "hero card page header with KPI grid."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/components/ui/index.tsx"
+          ],
+          "role": "reference",
+          "take": "eyebrow, h1, subtitle, actions; grid children missing min-w-0 caused overflow (fix included)."
+        }
+      ],
+      "best_of_breed_reason": "Evntx has the richest and most accessible set: Section is keyboard-addressable, crumbs feed the shell, DescriptionList and DetailGrid cover detail pages. Getfit's back link and real heading structure, isw's one-primary-action rule and stridez's width tokens fill gaps. Edubuddy's header is the minimal version with the overflow bug, and picasso's PageTitle shows the adoption failure (21 inline h1) that a lint rule must prevent.",
+      "absorbs": [
+        "evntx/page-structure-primitives",
+        "getfit/page-header-body-greeting",
+        "isw/ui-page-header",
+        "edubuddy/page-header",
+        "stridez/page-scaffold-header-section",
+        "picasso/page-title-display-type",
+        "gmblr/two-column-detail-and-context-rail-layout",
+        "gmblr/desk-page-template-header-title-controls",
+        "gmblr/card-with-status-strip-and-footer",
+        "harness/page-frame-op-pattern",
+        "planet-group/hero-card-page-header"
+      ],
+      "interface": "<PageHeader eyebrow title description meta[] actions primaryAction back tabs breadcrumbs as size rule/>, <PageBody width='content'|'feature'|'wide'|'full' space gutter/>, <Section index title description/>, <DescriptionList items layout/>, <DetailGrid rail/>, <Stack gap/>, <StatStrip stats/>, <HeroCard kpis/>, <PageGreeting name tz/>, <Panel status footer/>, usePageCrumbs. ESLint rule no-bare-h1.",
+      "generalization": [
+        "Replace project tokens with tokens-core variables; no per-app fonts.",
+        "min-w-0 on every grid child by default.",
+        "Enforce single h1 per route via lint (picasso lesson) and a test helper.",
+        "Locale-aware date helpers via props; remove IST-specific code from PageGreeting.",
+        "Shared across Next and Vite via Link adapter."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "ui-primitives"
+      ],
+      "verification": [
+        "vitest + axe: one h1, section headings labelled, tabs keyboard operable.",
+        "ESLint rule test: a page with raw <h1> fails.",
+        "Visual regression at 320, 768, 1280 widths; no horizontal overflow with long titles.",
+        "tsc --noEmit."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "repos_with_it": 12,
+      "lessons": [
+        "One h1 per page, enforced by lint, or primitives are bypassed.",
+        "Grid children need min-w-0 or long text overflows.",
+        "One primary action per screen.",
+        "Use <time dateTime> for dates in meta.",
+        "Section headings must be real h2/h3 with aria-labelledby."
+      ],
+      "external": [
+        "tailwindcss",
+        "class-variance-authority (optional)"
+      ],
+      "risks": [
+        "11 absorbed variants; ship the core and treat HeroCard and container-query frame as optional exports."
+      ]
+    },
+    {
+      "id": "route-state-pages",
+      "name": "Route state pages (error, not-found, forbidden)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "The designed non-happy-path screens for Next apps: error.tsx with digest reference, global-error that owns its html, not-found with search-first recovery that works without JS, forbidden that names the role and lists what the user can open, empty and no-results states, plus a route-gate helper that returns real 404 status.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/error.tsx",
+            "src/app/not-found.tsx",
+            "src/app/(app)/forbidden/page.tsx"
+          ],
+          "role": "primary",
+          "take": "forbidden page naming the role with PERMISSION_LABELS plain words and link cards for what they CAN open (and no-chapter variant); error.tsx; not-found; intake-unavailable."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/not-found/lost-page.tsx",
+            "src/app/not-found.tsx"
+          ],
+          "role": "secondary",
+          "take": "search-first GET form that works without JS, destinations index, global-error.tsx owning <html> with inline THEME_SCRIPT and plain <a href='/'> because the router may not exist."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/app/(console)/error.tsx",
+            "src/app/(console)/loading.tsx"
+          ],
+          "role": "secondary",
+          "take": "error page shows digest reference; loading skeleton with no h1 and aria-busy."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/not-found.tsx",
+            "src/app/error.tsx"
+          ],
+          "role": "secondary",
+          "take": "identical not-found for missing and forbidden (anti-oracle)."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/app/error.tsx",
+            "src/app/not-found.tsx"
+          ],
+          "role": "secondary",
+          "take": "plain centred error, not-found and global-error set; inferior baseline."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "app/error.tsx",
+            "app/global-error.tsx"
+          ],
+          "role": "secondary",
+          "take": "amber icon-tile error page with Try again, Back and digest reference; inline-styled global-error that works without Tailwind; minimal embed and cleaner not-found variants; raw exception text never shown."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/pages/404.astro",
+            "apps/site/src/styles/brisk.css"
+          ],
+          "role": "secondary",
+          "take": "404 with search and quick links; shared no-results panel with title, hint and reset button; audit requires 404.html in every build."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa's forbidden screen is the most helpful (it explains, names the role and offers destinations) and stridez's lost page and global-error handle the hard cases (no JS, no router, owns its html). Cohost adds a global-error styled inline so it works without Tailwind and a rule that raw exception text is never shown; picasso adds the anti-oracle rule. Tcktng's pages are the plain Next error boundary template and planet-group's loading states are text only, so both are inferior.",
+      "absorbs": [
+        "nitksaa/error-empty-forbidden-screen-set",
+        "stridez/error-and-lost-pages",
+        "getfit/error-loading-notfound-templates",
+        "picasso/route-state-templates",
+        "tcktng/error-not-found-pages",
+        "cohost/error-and-404-pages",
+        "planet-group/empty-and-404-states"
+      ],
+      "interface": "<ErrorScreen error reset digest/>, <GlobalErrorScreen/>, <NotFoundScreen search destinations/>, <ForbiddenScreen role permission alternatives/>, <EmptyState title action/>, <NoResults query clear/>; routeGate(async (params) => exists) helper that calls notFound() in a segment layout above Suspense.",
+      "generalization": [
+        "Plain-language copy from a registry; permission labels as data.",
+        "Theme script inlined from tokens-core.",
+        "No raw exception message ever rendered; show digest.",
+        "Works with JS off (form GET)."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "nav-registry",
+        "ui-feedback-states"
+      ],
+      "verification": [
+        "Playwright: unknown id returns HTTP 404 (not 200) and chrome persists; forbidden and missing render identical to a non-owner.",
+        "JS-disabled run of lost-page search.",
+        "axe on each screen."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "repos_with_it": 9,
+      "lessons": [
+        "A loading.tsx above a route that can 404 turns it into a soft 200; put existence checks in a segment layout above Suspense (route-gates).",
+        "Missing and forbidden must look identical to avoid an existence oracle.",
+        "global-error must own its html, inline theme script, and use plain anchors.",
+        "Show a digest reference, never the exception text.",
+        "A refusal page should tell the user what they can do next."
+      ],
+      "external": [
+        "next",
+        "lucide-react"
+      ],
+      "risks": []
+    },
+    {
+      "id": "safe-redirect",
+      "name": "Safe post-login redirect",
+      "layer": "foundation",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "One validator for returnTo/next parameters that rejects open redirects: character allow-list, length cap, control and tab/CR/LF bypass checks, URL resolution to catch dot-segments and encoded traversal, configurable blocklist and default.",
+      "sources": [
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/auth/redirect.ts",
+            "tests/unit/auth-redirect.test.ts"
+          ],
+          "role": "primary",
+          "take": "safeRedirectPath: safe RFC 3986 character regex, max 200, resolves via new URL to catch .. and %2e%2e, blocks /api and /login, default /dashboard; the best-tested version."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/lib/auth/errors.ts"
+          ],
+          "role": "secondary",
+          "take": "sanitiseReturnTo: max 512, control characters, must start /, rejects // and /\\, blocks /login /verify /forbidden /api/."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/lib/safe-redirect.ts"
+          ],
+          "role": "secondary",
+          "take": "printable-ASCII check against tab/CR/LF bypass."
+        }
+      ],
+      "best_of_breed_reason": "Cohost resolves the candidate against a base URL and compares origin and path, which catches encoded traversal that string checks miss, and has a thorough test suite. Nitksaa adds the flow-specific blocklist; tcktng adds control-character defence.",
+      "absorbs": [],
+      "interface": "safeRedirect(input: unknown, opts?: {fallback='/', blocked: (string|RegExp)[], maxLength=512, base='https://x.invalid'}): string.",
+      "generalization": [
+        "Blocklist and fallback injected by the app.",
+        "Pure function with no framework import.",
+        "Export the test corpus as a shared fixture."
+      ],
+      "depends_on": [],
+      "verification": [
+        "vitest table: //evil.com, /\\evil.com, /%2e%2e/admin, /%0d%0a, tab-in-path, javascript: URL, very long input, valid nested path, query preserved.",
+        "Fuzz test with fast-check (optional dev dependency): output always starts with a single slash and stays same-origin.",
+        "Test that a blocked flow path (/login, /api) falls back."
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "repos_with_it": 3,
+      "lessons": [
+        "Block // and /\\ and encoded dot-segments, not only absolute URLs.",
+        "Reject tab, CR and LF which browsers strip.",
+        "Never redirect back to login, verify or api routes.",
+        "Resolve with new URL against a fixed base and compare origin."
+      ],
+      "external": [],
+      "risks": [
+        "Auth cluster may propose the same id; merge at synthesis."
+      ]
+    },
+    {
+      "id": "auth-screens-kit",
+      "name": "Auth screens kit (layouts and sign-in forms)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Sign-in UI set: centred and split-screen auth layouts, key-gate card, branded login, passwordless magic-link form with sent and link-expired pages, password form with show/hide, phone/OTP plus passkey steps, and an error-copy mapper. Works without JS and never reveals whether an account exists.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/(auth)/layout.tsx",
+            "src/app/(auth)/login/page.tsx",
+            "src/app/(auth)/login/sent/page.tsx"
+          ],
+          "role": "primary",
+          "take": "centred 26rem layout, magic link with useActionState, plain form works without JS, noValidate, focus returns to field on error, enumeration-safe copy, dev-link panel gated three ways, link-expired page that includes the form, signed-in users redirected."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/app/(auth)/layout.tsx",
+            "apps/web/components/auth/login-form.tsx"
+          ],
+          "role": "secondary",
+          "take": "split shell where the photo panel collapses to a banner below lg; signInErrorMessage(error, code) mapping."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/app/signin/page.tsx",
+            "src/app/signin/SignInForm.tsx"
+          ],
+          "role": "secondary",
+          "take": "steps number/code/setup, +91 phone, passkey via @simplewebauthn/browser, submit disabled until hydration, window.location.assign full navigation after sign-in, never reveals registration."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "app/(auth)/login/page.tsx",
+            "app/(auth)/signup/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "password field with show/hide, too_many_attempts copy, network-failure catch."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/app/(auth)/layout.tsx",
+            "src/app/(auth)/login/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "phone-OTP card, friendly errors, resend countdown."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/Login.jsx"
+          ],
+          "role": "reference",
+          "take": "split login layout."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/app/login/page.tsx"
+          ],
+          "role": "reference",
+          "take": "split login template."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa has the best security and accessibility behaviour: enumeration-safe copy, working without JS, focus returned on error, gated dev link, and an expired-link page that recovers in place. Isw adds the responsive split shell and error mapping, getfit OTP plus passkey, cohost password polish, tcktng the resend countdown. Five repos have near-identical split login pages; keep one layout with slots.",
+      "absorbs": [
+        "nitksaa/auth-screen-templates",
+        "isw/auth-split-layout",
+        "getfit/auth-card-signin-page",
+        "cohost/auth-split-screen-pages",
+        "tcktng/auth-login-card-template",
+        "clinicos/auth-split-screen-login",
+        "mrko/auth-split-login",
+        "picasso/auth-split-login-template",
+        "planet-group/admin-login-screen",
+        "web-dashboard/login-screen",
+        "vep/key-login-card"
+      ],
+      "interface": "<AuthShell variant='centered'|'split'|'gate' brand aside/>, <MagicLinkForm action/>, <PasswordForm action/>, <OtpForm steps passkey/>, <KeyGateCard action/>, <LinkSentPage/>, <LinkExpiredPage/>, authErrorMessage(code) mapper, copy registry; props for action functions so backend is pluggable.",
+      "generalization": [
+        "Actions are injected; no backend coupling.",
+        "Copy from a registry; brand slot.",
+        "Dev-link panel only when NODE_ENV!=='production' and an explicit env flag and loopback host.",
+        "Country code configurable (+91 default removed).",
+        "Use safe-redirect for next param."
+      ],
+      "depends_on": [
+        "safe-redirect",
+        "ui-primitives",
+        "auth-session",
+        "page-frame-primitives"
+      ],
+      "verification": [
+        "Playwright: sign-in with JS disabled; expired link page offers form; error focus returns to field.",
+        "Unit: authErrorMessage covers all codes; enumeration test shows identical response for known and unknown email.",
+        "axe on each screen.",
+        "Submit disabled until hydration test."
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "repos_with_it": 11,
+      "lessons": [
+        "Never reveal whether an address has an account: same copy for both (nitksaa check-your-inbox wording).",
+        "Disable submit until hydration or an early click does a native GET with credentials in the URL.",
+        "Use full navigation after sign-in so server state is refreshed.",
+        "Return focus to the failing field and announce errors.",
+        "Dev login links must be gated three ways.",
+        "Check contrast on the login screen too: nitksaa's D21 contrast defect was found on /login."
+      ],
+      "external": [
+        "@simplewebauthn/browser (optional)",
+        "react"
+      ],
+      "risks": [
+        "Backend session logic belongs to the auth cluster."
+      ]
+    },
+    {
+      "id": "shell-topbar-kit",
+      "name": "Shell top bar, user menu and quick-add",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "The slots that sit in the dashboard top bar: breadcrumb sink fed by PageHeader, user/actor menu with sign-out, session chip that hard-reloads on sign-out, actor or tenant switcher, quick-add floating menu and notification slot.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/components/shell/",
+            "packages/ui/src/components/page-header.tsx"
+          ],
+          "role": "primary",
+          "take": "PageCrumbsProvider sink so PageHeader breadcrumbs render in the top bar, switcher and menus built on the sidebar primitive."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/components/app-shell/user-menu.tsx"
+          ],
+          "role": "secondary",
+          "take": "user-menu.tsx: role and sign-out menu with focus handling."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/components/session-bar.tsx"
+          ],
+          "role": "secondary",
+          "take": "SessionBar who-is-signed-in chip; sign-out forces a hard reload so no stale client state survives."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/components/layout/shell.tsx",
+            "src/app/api/actor/route.ts"
+          ],
+          "role": "secondary",
+          "take": "actor switcher dropdown pattern (demo and impersonation use)."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/components/layout/QuickActions.tsx"
+          ],
+          "role": "secondary",
+          "take": "Quick Add floating action menu opened from any page; deep link ?new=1 handling."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/components/layout/Header.tsx"
+          ],
+          "role": "reference",
+          "take": "inferior: 692-line Header mixing search, notifications and menus; split rather than copy."
+        }
+      ],
+      "best_of_breed_reason": "Evntx owns the cleanest contract: pages publish their breadcrumbs and the shell renders them, so titles and crumbs cannot drift from the page. Vep's hard-reload sign-out is the one detail the other user menus miss. Mrko's top bar is the same set of ideas in a single 692-line component.",
+      "absorbs": [
+        "edubuddy/user-switcher-menu",
+        "vep/session-bar-user-chip",
+        "mrko/quick-add-fab",
+        "mrko/top-header-bar"
+      ],
+      "interface": "<TopBar> composed of <Breadcrumbs/> (reads PageCrumbsProvider), <UserMenu user onSignOut items/>, <ActorSwitcher actors onSwitch/>, <QuickAdd actions/>, <NotificationSlot/>. usePageCrumbs(crumbs) hook for pages. signOutHard(url) helper.",
+      "generalization": [
+        "Strip Indian GSTIN and demo-role concerns from the switcher; make it a generic scope switcher.",
+        "Menu items arrive as data (label, href or onSelect, permission).",
+        "Use ui-overlay menu primitive; no custom popover.",
+        "QuickAdd actions come from nav-registry QUICK_ACTIONS."
+      ],
+      "depends_on": [
+        "app-shell-dashboard",
+        "nav-registry",
+        "ui-overlay"
+      ],
+      "verification": [
+        "Component tests: menu opens with Enter/Space, Escape closes and restores focus, items filtered by permission.",
+        "usePageCrumbs test: crumbs set on mount and cleared on unmount.",
+        "Playwright: sign-out clears the page (no cached data after back button)."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "Sign-out must hard-navigate so client caches and query stores are discarded (vep).",
+        "Pages should own their crumbs; the shell only displays them.",
+        "Keep the top bar under one screen of code: search, notifications and menus as separate components."
+      ],
+      "external": [
+        "lucide-react"
+      ],
+      "risks": []
+    },
+    {
+      "id": "shell-keyboard-layer",
+      "name": "Shell keyboard layer and palette wiring",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Global shortcut registry for app shells: Cmd/Ctrl+K and / open the palette, ? opens the shortcut sheet, G-then-key chords with an on-screen hint, digit keys jump to numbered sections, plus the command-palette store (open with query, recents) that is fed by nav-registry. All handlers are guarded against typing targets and open dialogs.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/components/shell/shell-provider.tsx",
+            "apps/web/src/components/shell/"
+          ],
+          "role": "primary",
+          "take": "shell-provider hotkeys: Cmd/Ctrl+K, /, ?, G then <key> within 1500ms with GoHint, C new menu, Alt+N, digits 1-9 to [data-section-index] section h2, guarded by isTypingTarget and overlayOpen(); shortcut help dialog."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/components/shell/command-palette.tsx",
+            "src/components/shell/nav-config.ts"
+          ],
+          "role": "secondary",
+          "take": "zustand palette store with openWith(query), recents in localStorage (limit 6), palette data built from the one nav config."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/lib/shortcuts.ts",
+            "src/lib/routes.ts"
+          ],
+          "role": "secondary",
+          "take": "lib/shortcuts.ts registry with conflict detection and tests (routes-shortcuts.test.ts), J/K list navigation."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/components/app-shell/app-shell.tsx"
+          ],
+          "role": "reference",
+          "take": "Ctrl/Cmd+B sidebar toggle and ShortcutsDialog; isTypingTarget guard."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "dashboard/app.js"
+          ],
+          "role": "reference",
+          "take": "vanilla chord handling; stays in app-shell-vanilla."
+        }
+      ],
+      "best_of_breed_reason": "Evntx's provider is the only one that handles chords, section jumps and the open-dialog guard together, and it renders a hint so chords are discoverable. Picasso contributes the palette store and recents, harness a registry that detects duplicate bindings under test. Nitksaa's version has the guards but no chords.",
+      "absorbs": [
+        "evntx/keyboard-shortcut-system",
+        "picasso/command-palette-nav-config",
+        "harness/renderer-lib-routes-shortcuts-store"
+      ],
+      "interface": "defineShortcuts([{id, keys, label, group, when?, run}]) with conflict check; <ShortcutProvider shortcuts nav/>; useShortcut(id, handler); usePalette(): {open, openWith(query), recents}; paletteItemsFrom(nav, can, recents); <ShortcutsDialog/>; isTypingTarget(el), overlayOpen().",
+      "generalization": [
+        "Platform-aware key labels (Cmd vs Ctrl).",
+        "Palette UI is the ui-command-palette component; this module only supplies data and wiring.",
+        "Entity-aware providers (search results) are a pluggable async source, empty by default.",
+        "Make chord timeout and storage keys configurable."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "ui-command-palette",
+        "app-shell-dashboard"
+      ],
+      "verification": [
+        "vitest: chord completes inside 1500ms and not after; ignored in input/textarea/contenteditable/open dialog; duplicate binding throws in dev.",
+        "Palette data test: items filtered by permission, recents deduped and capped at 6.",
+        "Playwright: Cmd+K opens palette from every example route; ? lists all registered shortcuts."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 6,
+      "lessons": [
+        "Guard every global key handler with isTypingTarget and an open-dialog check, or typing a slash in a field opens the palette.",
+        "A registry with conflict detection beats ad-hoc addEventListener calls.",
+        "Show chord hints; undiscoverable shortcuts are not used.",
+        "Palette must read the same nav model as the sidebar, never a copy."
+      ],
+      "external": [
+        "cmdk (via ui-command-palette)",
+        "zustand"
+      ],
+      "risks": [
+        "Overlaps the ui cluster's command-palette candidate; keep this module data and wiring only."
+      ]
+    },
+    {
+      "id": "app-shell-consumer",
+      "name": "Consumer app shell (masthead, tab bar, footer)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Server-rendered public/consumer shell: masthead with nav, optional floating glass top nav, five-item mobile tab bar, footer, skip link and session slot. It is a server component with client islands and can be rendered inside root not-found so 404s keep their chrome.",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/shell/consumer-shell.tsx",
+            "src/components/shell/masthead.tsx",
+            "src/components/shell/nav.tsx"
+          ],
+          "role": "primary",
+          "take": "ConsumerShell server component, NAV_ITEMS with tabBar/masthead flags, TabBar exactly 5 enforced by test at 60px plus safe-area, BRAND config object, shell rendered inside root not-found, footer with no-external-links test, service-worker registrar island."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/app/layout.tsx"
+          ],
+          "role": "secondary",
+          "take": "floating glass top nav with skip link and session slot."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/club/src/components/layout/site-header.tsx",
+            "apps/club/src/components/layout/site-footer.tsx"
+          ],
+          "role": "secondary",
+          "take": "member-app shell: header transparent over a hero then solid, navy footer."
+        }
+      ],
+      "best_of_breed_reason": "Stridez keeps the shell a server component with client islands, which keeps JS small and lets it render inside not-found; its tests lock the tab bar count, footer links and route list. Vep's floating nav and isw's transparent-over-hero header are visual variants worth exposing as props only.",
+      "absorbs": [
+        "stridez/app-shell-consumer",
+        "vep/floating-glass-app-shell",
+        "isw/club-site-shell"
+      ],
+      "interface": "<ConsumerShell brand nav={NavModel} session? variant='masthead'|'floating'|'transparent-hero' footer={FooterModel}>{children}</ConsumerShell>; <TabBar items/> (5 max); <SiteFooter/>; BrandConfig type {name, tagline, themeColor, social, legal}.",
+      "generalization": [
+        "BRAND object becomes config with a typed schema; no horse-racing vocabulary.",
+        "Nav from nav-registry surfaces flags.",
+        "Locale aware via resolveNav; footer columns as data."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "mobile-bottom-nav",
+        "tokens-core",
+        "safe-area-viewport-css"
+      ],
+      "verification": [
+        "vitest: tab bar exactly five, footer renders required legal links, no external links without rel.",
+        "Playwright: shell renders on a 404 route with chrome and lang attribute, with JS disabled.",
+        "axe scan of masthead and tab bar."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 4,
+      "lessons": [
+        "Next notFound() from a page serves an unstyled error document with no lang or theme; render the shell in root not-found so 404 keeps chrome (stridez).",
+        "Resolve nav labels server-side so client bundle carries no copy.",
+        "Tab bar: 5 items, 60px plus safe-area inset, active shown three ways."
+      ],
+      "external": [
+        "next",
+        "lucide-react"
+      ],
+      "risks": []
+    },
+    {
+      "id": "mobile-bottom-nav",
+      "name": "Mobile bottom navigation and action surfaces",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Bottom tab bar for phones (four or five destinations, optional More sheet), floating dock variant, sticky CTA bar and floating contact button. In flow rather than overlaying content, safe-area padded, hidden on routes that need the full screen.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "src/styles.css:166-327",
+            "src/styles.css:1548-1552",
+            "src/styles.css:1597-1755"
+          ],
+          "role": "primary",
+          "take": "left rail that becomes a sticky bottom nav; the bottom nav stays IN flow so it never covers content; safe-area kit usage; short-landscape handling."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/shell/tab-bar.tsx",
+            "tests/shell/nav.test.ts"
+          ],
+          "role": "secondary",
+          "take": "TabBar exactly 5 at 60px plus safe-area with three-way active cue."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/Sidebar.tsx",
+            "src/ui/Overlay.tsx"
+          ],
+          "role": "secondary",
+          "take": "BAR_ITEMS (4 plus More) with nameWithCount accessible names and a More sheet using the overlay drawer."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/components/BottomNav.tsx"
+          ],
+          "role": "secondary",
+          "take": "hidden-route list so checkout and scanner screens get the full viewport."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/styles/brisk.css",
+            "apps/site/src/layouts/Base.astro"
+          ],
+          "role": "secondary",
+          "take": "floating 5-item dock styling."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "websites/mysore-yoga/app.js",
+            "websites/mysore-yoga/styles.css"
+          ],
+          "role": "secondary",
+          "take": "quick dock, sticky CTA bar and floating contact button (WhatsApp-style) for marketing sites."
+        }
+      ],
+      "best_of_breed_reason": "Gmblr keeps the bottom nav in document flow instead of fixed over content, which removes the class of 'fixed bar hides the last row' bugs that its seven-reviewer phone audit hunts for. Stridez and getfit add the count enforcement, accessible names with counts and the More sheet; tcktng adds route-based hiding.",
+      "absorbs": [
+        "gmblr/app-shell-rail-and-bottom-nav",
+        "tcktng/bottom-nav-mobile",
+        "planet-group/mobile-bottom-dock-nav",
+        "web-design/mobile-action-surfaces"
+      ],
+      "interface": "<BottomNav items={NavItem[]} moreItems? hideOn={string[]} variant='flat'|'floating' active={href}/>; <MoreSheet/>; <StickyCta label href/>; <FloatingContact href label/>; CSS vars --bottom-nav-h, --safe-bottom.",
+      "generalization": [
+        "Items come from nav-registry surfaces.tabbar; assert max five.",
+        "Badge counts and accessible names (nameWithCount).",
+        "Reduced motion and prefers-contrast support.",
+        "Position strategy prop: in-flow (default) or fixed with matching body padding."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "safe-area-viewport-css",
+        "ui-overlay"
+      ],
+      "verification": [
+        "vitest: >5 items throws; badge text 99+; hidden on configured routes.",
+        "Playwright at 320x568 and 568x320: last content row not covered, bar not covering inputs when keyboard open.",
+        "axe: names include counts."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 7,
+      "lessons": [
+        "Fixed bottom bars hide the last row of content and the focused input on phones; keep the bar in flow or pad the body.",
+        "Hide the bar on checkout, scanner and wizard routes.",
+        "Include the count in the accessible name, not only as a visual badge.",
+        "Test short landscape (568x320): bars must not consume the viewport."
+      ],
+      "external": [
+        "lucide-react"
+      ],
+      "risks": []
+    },
+    {
+      "id": "safe-area-viewport-css",
+      "name": "Safe-area, dvh and short-landscape CSS kit",
+      "layer": "foundation",
+      "track": "cross",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Small CSS layer that every shell, sheet and sticky bar uses: safe-area inset variables on all four sides, dvh/svh heights with fallbacks, short-landscape rules, scroll-padding for sticky headers and focus-ring clipping fixes.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "index.html:6-8",
+            "src/styles.css:170-184",
+            "src/styles.css:299-308"
+          ],
+          "role": "primary",
+          "take": "safe-area on four sides, dvh units, landscape-phone rules and the phone audit named checks."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/shell/tab-bar.tsx"
+          ],
+          "role": "reference",
+          "take": "tab bar padding uses env(safe-area-inset-bottom)."
+        }
+      ],
+      "best_of_breed_reason": "Gmblr's kit is the only one written from a phone audit with named checks (fixed overlays hiding text, sticky bars versus anchors, safe-area on four sides, short landscape, focus ring clipped by scrollers); others sprinkle env() calls ad hoc.",
+      "absorbs": [
+        "gmblr/safe-area-short-viewport-css"
+      ],
+      "interface": "safe-area.css exporting --safe-top/right/bottom/left, .min-h-screen-safe, .pb-safe, .scroll-pad-header, @media (max-height: 480px) and (orientation: landscape) rules; Tailwind plugin variant `short:`; viewport meta helper viewport-fit=cover.",
+      "generalization": [
+        "Convert to Tailwind v4 theme/utilities plus plain CSS for non-Tailwind tracks.",
+        "Document each rule with the failure it prevents.",
+        "Provide a phone-audit checklist file for shell-conventions-and-lint."
+      ],
+      "depends_on": [
+        "tokens-core"
+      ],
+      "verification": [
+        "Playwright screenshots at 320x568, 390x844 and 844x390 with simulated safe-area insets show no clipped controls.",
+        "Lint with stylelint; unit test that the Tailwind plugin emits the variants.",
+        "Assert the viewport meta includes viewport-fit=cover in the example app."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 6,
+      "lessons": [
+        "Use dvh, not vh, or the browser toolbar clips bottom bars.",
+        "Set viewport-fit=cover or env(safe-area-*) is always zero.",
+        "Scrollers clip focus rings; add padding equal to the ring width.",
+        "Sticky headers hide anchor targets; set scroll-padding-top."
+      ],
+      "external": [
+        "tailwindcss (optional)"
+      ],
+      "risks": []
+    },
+    {
+      "id": "react-spa-runtime-kit",
+      "name": "React SPA runtime kit (API client, routing, error boundaries)",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Runtime scaffolding for Vite/React SPAs: one HTTP door (cookie session, CSRF header, ApiError with server sentence, 401 listeners), query-hook-per-resource convention, three-level ErrorBoundary and connection banner, route guard and page loader, hash router, and shareable URL view-state with safe fallback.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "dashboard/src/api/client.js",
+            "dashboard/src/api/queries.js",
+            "dashboard/src/api/errors.js"
+          ],
+          "role": "primary",
+          "take": "request() with HttpOnly session cookie and X-Requested-With on writes, ApiError status 0 for network failure, onUnauthorized listeners, queryString helper, apiBaseFor(dev), legacy token removal, Auth gate, 3-level ErrorBoundary/RouteError/PageError, ConnectionBanner, failed()/retryOf()/readFailure() helpers, refreshKeys tests."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/hooks/",
+            "frontend/src/lib/api.js"
+          ],
+          "role": "secondary",
+          "take": "hook-per-resource TanStack Query convention with query-key factory; SPA shell layout and routing frame; ProtectedRoute, ErrorBoundary, PageLoader, ScrollToTop."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/lib/routes.ts",
+            "src/app/App.tsx"
+          ],
+          "role": "secondary",
+          "take": "hash router with titles, href/navigate, memory tests (routes-memory.test.ts)."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "src/ResearchView.tsx:128-157",
+            "src/ResearchView.tsx:299-311"
+          ],
+          "role": "secondary",
+          "take": "replaceState sync, stale link falls back to current view instead of an error; verified in scripts/verify-research.mjs."
+        }
+      ],
+      "best_of_breed_reason": "Content-machine's client is the only one built around a cookie session (no token in localStorage) with a CSRF-style header, status-0 for network failures and tests for base URL and query keys; its read-state helpers fix the 'empty state shown while loading' bug. Clinicos adds hook conventions and guards; harness adds the hash router with tests; gmblr the safe URL fallback. Legalflow's vanilla client is rejected: stored XSS and JWT in localStorage.",
+      "absorbs": [
+        "content-machine/dashboard-api-client-and-shell",
+        "clinicos/react-query-hook-conventions",
+        "clinicos/react-spa-shell",
+        "clinicos/route-guard-and-loading-states",
+        "harness/hash-router",
+        "gmblr/shareable-url-view-state"
+      ],
+      "interface": "createApiClient({baseUrl, csrfHeader, onUnauthorized}) -> {request, get, post, put, del, queryString}; ApiError{status, detail}; keys factory; useResource hooks template; <AuthGate/>, <ErrorBoundary level='app'|'route'|'page'/>, <ConnectionBanner/>, <ProtectedRoute/>, <PageLoader/>; createHashRouter(routes), useHashRoute(); useUrlState(schema, fallback).",
+      "generalization": [
+        "Remove content-machine endpoint list; keep request layer only.",
+        "Convert JS to TS with zod parse of responses.",
+        "Error-reporting hook (onError) so apps can plug a reporter.",
+        "Router adapter shared with app-shell-dashboard."
+      ],
+      "depends_on": [
+        "app-shell-dashboard",
+        "config-env"
+      ],
+      "verification": [
+        "vitest: 401 triggers listeners once, network failure gives status 0 message, queryString repeats array keys, apiBaseFor dev vs prod.",
+        "Component tests: ErrorBoundary levels isolate crashes; read-state helper never renders empty while loading.",
+        "URL state test: stale link falls back to default view."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "Branching on 'loading' alone shows empty states during loading and errors; use a tri-state read helper.",
+        "Network failure and server refusal need different copy (status 0).",
+        "Do not keep tokens in localStorage; remove legacy keys on boot.",
+        "Stale shared links must fall back to a valid view, not an error."
+      ],
+      "external": [
+        "react",
+        "react-router-dom or hash router",
+        "@tanstack/react-query",
+        "zod"
+      ],
+      "risks": [
+        "Legalflow client deferred for XSS; content-machine source is JS and must be ported to TS."
+      ]
+    },
+    {
+      "id": "next-api-runtime-proxy",
+      "name": "Next.js runtime API proxy",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Catch-all Next route handler that forwards /api/* to a separate backend using an upstream URL read at request time, with header allow-lists, cookie passthrough, timeout, streaming bodies and a clear 502.",
+      "sources": [
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/app/api/[...path]/route.ts",
+            "apps/web/src/app/verify/[id]/route.ts",
+            "apps/web/src/components/session-bar.tsx"
+          ],
+          "role": "primary",
+          "take": "route.ts catch-all with API_URL read per request, FORWARD_HEADERS allow-list, Set-Cookie passthrough via getSetCookie, 502 api_unreachable JSON, force-dynamic."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/app/api/[...path]/route.ts",
+            "apps/web/src/app/verify/[id]/route.ts"
+          ],
+          "role": "secondary",
+          "take": "same proxy with a comment explaining why build-time rewrites were abandoned (destination only known at runtime)."
+        }
+      ],
+      "best_of_breed_reason": "The two vep modules are the same file; the first adds session-bar context and the second documents why rewrites failed. The code already has the right shape (allow-list, cookie passthrough) but forwards x-sso-subject and x-admin-key from the browser, which must be removed in production.",
+      "absorbs": [
+        "vep/next-api-runtime-proxy",
+        "vep/next-runtime-api-proxy"
+      ],
+      "interface": "createProxyHandlers({upstreamEnv: 'API_URL', basePath: '/api', forwardRequestHeaders, forwardResponseHeaders, timeoutMs, devOnlyHeaders}) -> {GET, POST, PUT, PATCH, DELETE}. Exports dynamic = 'force-dynamic'.",
+      "generalization": [
+        "Drop x-admin-key and x-sso-subject from the default allow-list; devOnlyHeaders only when NODE_ENV !== 'production'.",
+        "Add AbortSignal timeout and a body size limit.",
+        "Stream request bodies instead of arrayBuffer when large.",
+        "Strip hop-by-hop headers and add x-forwarded-for."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "vitest with a mock upstream: headers filtered, Set-Cookie preserved (multiple), 502 on connection refused, timeout returns 504.",
+        "Test that x-admin-key from a client request is not forwarded in production mode.",
+        "tsc --noEmit."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 2,
+      "lessons": [
+        "next.config rewrites resolve at build time; use a runtime handler when the upstream URL appears only at runtime (Railway private domain).",
+        "Pass Set-Cookie back or every request stays anonymous.",
+        "Never forward privileged headers (x-admin-key, SSO subject) from the browser."
+      ],
+      "external": [
+        "next"
+      ],
+      "risks": []
+    },
+    {
+      "id": "pwa-service-worker-kit",
+      "name": "PWA service worker kit",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Service worker template with a per-surface strategy table, versioned caches, atomic precache from the build manifest, never-cache list, offline fallback by redirect, RSC guard, bounded image cache, push handlers and user-approved skipWaiting, plus a Node test harness for the worker.",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "public/sw.js",
+            "src/app/manifest.ts",
+            "src/app/offline/page.tsx"
+          ],
+          "role": "primary",
+          "take": "per-surface strategy table (cache-first hashed assets, network-first cards, stale-while-revalidate profiles, NEVER_CACHE api/ops/account/checkout/auth), version-suffixed caches, precacheOfflineAssets() parsing /offline HTML for /_next/static URLs plus one level of CSS url() for fonts, offline fallback as 302 to /offline, push and notificationclick."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "public/sw.js",
+            "public/manifest.webmanifest"
+          ],
+          "role": "secondary",
+          "take": "install fails atomically; never store HTML as script/style/font (captive portal); commit page last only if it contains the root and its assets are cached; prune after success; serial sync queue."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "public/sw.js",
+            "public/offline.html"
+          ],
+          "role": "secondary",
+          "take": "RSC guard (RSC header or _rsc param never intercepted), image cache capped via trimCache, TICKETS_TIMEOUT_MS, robust readPushPayload that never throws, notificationclick focus-or-open."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/public/sw.js"
+          ],
+          "role": "reference",
+          "take": "inferior: minimal network-first, no manifest."
+        },
+        {
+          "repo": "legalflow",
+          "paths": [
+            "static/manifest.json"
+          ],
+          "role": "reference",
+          "take": "inferior: fixed cache name legalflow-v1 goes stale after deploys, icons missing."
+        }
+      ],
+      "best_of_breed_reason": "Stridez wins on correctness for Next apps: it knows that an offline page needs its hashed chunks precached (otherwise ChunkLoadError offline), uses a redirect for the fallback to avoid hydration mismatch, and has a written strategy table and e2e tests. Gmblr adds the strongest safety rules (captive portal, atomic commit) and tcktng the RSC guard and bounded caches, with a Node test harness for the worker. Mrko, legalflow and clinicos versions cache authenticated responses or never invalidate and are inferior.",
+      "absorbs": [
+        "stridez/pwa-service-worker-offline",
+        "gmblr/pwa-service-worker-app-shell",
+        "tcktng/pwa-service-worker-shell",
+        "clinicos/pwa-service-worker",
+        "legalflow/pwa-shell-manifest-sw",
+        "mrko/next-pwa-setup",
+        "mrko/pwa-manifest-offline"
+      ],
+      "interface": "sw.template.js + build script `pwa-build` that stamps BUILD id and injects precache list from .next/static or .vite/manifest.json; config pwa.config.ts {strategies:[{match, strategy, maxEntries, maxAgeSeconds}], neverCache:[...], offlinePath, slowMs}; message protocol {type:'SKIP_WAITING'}, {type:'update-available'}; test harness runWorkerTest(sw, scenario).",
+      "generalization": [
+        "Cache name prefix and build id from config; never a fixed string.",
+        "Strategy table is data; default NEVER_CACHE covers /api, auth, account, checkout.",
+        "Two build adapters: Next (/_next/static) and Vite (.vite/manifest.json).",
+        "Optional no-SW mode (getfit lesson) documented in pwa-install-kit.",
+        "Image cap and quota error handling configurable."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "Node test harness (adopt tcktng scripts/test-service-worker.ts): install, activate prune, fetch strategies, offline fallback, RSC passthrough, push payload edge cases.",
+        "Playwright e2e (adopt stridez pwa.spec): airplane mode loads /offline with all chunks, no ChunkLoadError.",
+        "Test that authenticated /api responses are never in any cache."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 7,
+      "lessons": [
+        "Install must fail atomically; a partial precache leaves a broken shell.",
+        "Never cache an HTML response as a script/style/font (captive portals).",
+        "Never intercept RSC requests (RSC header, _rsc param).",
+        "Offline fallback via redirect, not a cached body, to avoid hydration mismatch.",
+        "Cache names must carry the build version; fixed names go stale.",
+        "Do not cache authenticated API responses or keep caches after logout."
+      ],
+      "external": [
+        "node:test (worker test harness)"
+      ],
+      "risks": [
+        "Two build adapters double the test matrix; ship Next first and Vite second."
+      ]
+    },
+    {
+      "id": "pwa-install-kit",
+      "name": "PWA install, manifest and update UI",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Client side of PWA: typed manifest builder (including per-surface or per-token scope), icon generator with maskable variants, registrar (production only, idle), install prompt with iOS tip and dismissal memory, offline bar and update toast, and e2e checks of manifest and icons. Includes a deliberate no-service-worker mode.",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "public/sw.js",
+            "src/app/manifest.ts",
+            "src/app/offline/page.tsx"
+          ],
+          "role": "primary",
+          "take": "manifest.ts, service-worker-registrar (production only, idle registration after load, update toast only when registration.waiting && controller), generate-icons.mjs with node:zlib and maskable variants, e2e: manifest content-type, 192/512 incl. maskable, declared icons not 404."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/components/OfflineBar.tsx",
+            "src/components/PWAInstallPrompt.tsx"
+          ],
+          "role": "secondary",
+          "take": "offline bar, install prompt (delay, iOS tip, dismissal), SW update flow with user-approved reload, hadController check."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/appIdentity.ts",
+            "src/app/manifest.ts"
+          ],
+          "role": "secondary",
+          "take": "per-surface manifests: per-member token manifest route with Cache-Control private no-store, 404 on bad token, scope = start_url."
+        }
+      ],
+      "best_of_breed_reason": "Stridez ships the full set (registrar, icons without an image toolchain, e2e that icons are not 404) and tcktng the best user-facing prompts. Getfit uniquely models multiple installable surfaces and argues for not shipping a service worker when pages are authenticated.",
+      "absorbs": [
+        "stridez/pwa-offline-install",
+        "tcktng/pwa-offline-kit",
+        "getfit/pwa-manifest-and-install",
+        "getfit/pwa-manifest-no-service-worker"
+      ],
+      "interface": "buildManifest({name, shortName, startUrl, scope, display, themeColor, icons}); <PwaRegistrar mode='sw'|'none'/>; <InstallPrompt delayMs ios/>; <OfflineBar/>; <UpdateToast/>; scripts/generate-icons.mjs; tokenManifestRoute(resolveToken); testManifest(url).",
+      "generalization": [
+        "Brand and colours from config; icons generated from one SVG.",
+        "Per-surface manifests share a typed builder; withinScope guard.",
+        "No-SW mode is a first-class option documented with its trade-off."
+      ],
+      "depends_on": [
+        "pwa-service-worker-kit",
+        "tokens-core",
+        "ui-toast"
+      ],
+      "verification": [
+        "Playwright: manifest served with application/manifest+json, 192/512 and maskable icons return 200, install prompt appears after delay and respects dismissal.",
+        "Unit test: withinScope, token manifest 404 on bad token and no-store header.",
+        "Icon generator output validated by png header test."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "Register only in production and after idle; dev service workers hide bugs.",
+        "Show the update toast only when a worker is waiting and a controller exists.",
+        "Per-token manifests must be no-store and 404 on bad tokens, with scope = start_url.",
+        "Authenticated pages: consider no service worker at all."
+      ],
+      "external": [
+        "sharp or none (icons via node:zlib)"
+      ],
+      "risks": []
+    },
+    {
+      "id": "electron-secure-shell",
+      "name": "Hardened Electron shell",
+      "layer": "platform",
+      "track": "electron",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Electron main/preload/platform scaffold that wraps a local web app safely: sandboxed renderer, contextBridge-only API, IPC validated by sender frame origin, navigation and window.open policy, permission handler allow-list, safeStorage secrets, single-instance lock, tray, offline-by-default, and a typed renderer bridge.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "electron/main.cjs",
+            "electron/preload.cjs",
+            "electron/platform.cjs",
+            "src/lib/desktop.ts"
+          ],
+          "role": "primary",
+          "take": "BrowserWindow nodeIntegration:false, contextIsolation:true, sandbox:true, webSecurity:true; preload exposes only a fixed bridge; fromHarness(event) validates IPC by senderFrame.origin and top frame; mayNavigateTo blocks /api/ and other origins; setWindowOpenHandler denies and opens external https in the OS browser; permission handler allows only clipboard-sanitized-write and notifications; HttpOnly SameSite=strict cookie token for the window; safeStorage SecretStore refusing basic_text backend with memory-only fallback and atomic 0600 write; single-instance lock re-checked in whenReady; tray hide-on-close, powerSaveBlocker; session-created disables spellchecker; macOS Finder PATH fix; openPath refuses executables."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "electron/main.cjs",
+            "electron/platform.cjs"
+          ],
+          "role": "secondary",
+          "take": "renderer-side desktop bridge (src/lib/desktop.ts) and onOpen/onNewJob events; unit tests that lift functions out of main.cjs source via regex so main stays plain CJS."
+        }
+      ],
+      "best_of_breed_reason": "Harness is the only Electron app and it is hardened beyond defaults: IPC authenticated by frame origin, navigation and permission allow-lists, safeStorage that refuses the weak backend, and a smoke test that proves nothing leaves localhost. No other repo competes.",
+      "absorbs": [
+        "harness/electron-secure-shell",
+        "harness/desktop-shell-electron"
+      ],
+      "interface": "createDesktopApp({appId, name, bridge: {pickFolder, openPath, saveFile, ...}, urlProvider, allowedOrigins, secretStorePath}) in main; preload exposes window.desktop = {platform, ...bridge} with a frozen surface; renderer helper desktop.ts with feature detection; SecretStore {get,set,delete}; env APP_EMBEDDED, APP_USER_DATA, APP_STATIC_DIR, APP_SMOKE, APP_API_PORT.",
+      "generalization": [
+        "Rename HARNESS_* env vars to APP_*; app id and window title from config.",
+        "Remove PDF export, job queue and node-pty specifics; keep them as optional plug-ins.",
+        "Bridge methods registered declaratively; each gets origin validation automatically.",
+        "Split 1067-line main.cjs into modules (window, ipc, secrets, tray, security) with tests per module.",
+        "Add auto-update hook as an optional module (gap)."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "vitest main-process unit tests: fromApp rejects other origins and subframes, mayNavigateTo rules, SecretStore refuses basic_text, openPath refuses executables.",
+        "electron-package-and-smoke desktop smoke on built app.",
+        "Renderer test: bridge surface equals the declared list (frozen)."
+      ],
+      "effort": "L",
+      "priority": "P1",
+      "repos_with_it": 1,
+      "lessons": [
+        "Validate IPC by senderFrame origin and top-frame, not by URL string.",
+        "Disable spellcheck downloads; Chromium fetches a dictionary from Google (found only by the offline smoke).",
+        "safeStorage can silently use basic_text on Linux; refuse it and fall back to memory.",
+        "GUI-launched apps on macOS miss the shell PATH; compute it.",
+        "Check single-instance lock again inside whenReady.",
+        "Nested CLI children must not inherit secrets (strip CLAUDECODE and *_API_KEY)."
+      ],
+      "external": [
+        "electron",
+        "electron-builder",
+        "node-pty (optional plug-in)"
+      ],
+      "risks": [
+        "Single source repo; keep the surface small and the tests strong.",
+        "main.cjs is 1067 lines of mostly app logic; extraction needs care."
+      ]
+    },
+    {
+      "id": "electron-package-and-smoke",
+      "name": "Electron packaging, fuses and offline smoke test",
+      "layer": "tooling",
+      "track": "electron",
+      "category": "app-shell-desktop-mobile",
+      "summary": "electron-builder configuration with security fuses, mac afterPack fix, asar unpack for native addons, English-only locales, plus the desktop smoke test that launches the built app under xvfb, records a net-log and fails if any request leaves 127.0.0.1.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "package.json",
+            "scripts/desktop-smoke.cjs",
+            "scripts/mac-after-pack.cjs"
+          ],
+          "role": "primary",
+          "take": "electron-builder ^26 build config; fuses {runAsNode:false, enableNodeOptionsEnvironmentVariable:false, enableNodeCliInspectArguments:false, enableEmbeddedAsarIntegrityValidation:true, onlyLoadAppFromAsar:true}; electronLanguages en-US; asarUnpack for native addon; mac afterPack chmod 755 on node-pty spawn-helper."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "tests/shell/electron-main.test.ts"
+          ],
+          "role": "reference",
+          "take": "tests that extract functions from main.cjs by regex."
+        }
+      ],
+      "best_of_breed_reason": "Only harness packages an Electron app, and its smoke test caught real regressions (spellcheck dictionary download) that unit tests could not. The module is separated from the runtime so a non-Electron-runtime change can still run the smoke.",
+      "absorbs": [],
+      "interface": "electron-builder.config.cjs factory (appId, productName, files, asarUnpack, extraResources), scripts/after-pack.cjs, scripts/desktop-smoke.cjs {--app path, --offline}; npm scripts desktop:build, desktop:smoke; CI snippet for xvfb.",
+      "generalization": [
+        "Parameterise app id, product name, native addons list.",
+        "Smoke test takes a list of expected bridge keys.",
+        "Document signing and notarisation as a TODO hook (gap)."
+      ],
+      "depends_on": [
+        "electron-secure-shell"
+      ],
+      "verification": [
+        "Run desktop-smoke against the example app on Linux CI with xvfb: exit 0 and net-log has only 127.0.0.1.",
+        "Negative test: add a fetch to a public host and the smoke fails.",
+        "Check fuses via @electron/fuses read-only call in CI."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 1,
+      "lessons": [
+        "Offline smoke with a net-log is the only reliable way to catch unexpected network egress.",
+        "Run xvfb with --no-sandbox only when root.",
+        "macOS afterPack must restore exec bits of native helpers.",
+        "Restrict electronLanguages to shrink bundles."
+      ],
+      "external": [
+        "electron-builder",
+        "@electron/fuses",
+        "xvfb (CI)"
+      ],
+      "risks": [
+        "Absorbs nothing by id: it is carved out of harness/electron-secure-shell, which is absorbed by electron-secure-shell."
+      ]
+    },
+    {
+      "id": "page-skeleton-kit",
+      "name": "Page skeleton and loading kit",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Skeleton primitives and per-route loading templates shaped like the final layout, with role=status aria-busy, no h1 inside, and the documented rule of keeping loading.tsx out of routes that can 404.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/(app)/dashboard/loading.tsx",
+            "src/app/(app)/queue/loading.tsx",
+            "src/app/(app)/roster/loading.tsx"
+          ],
+          "role": "primary",
+          "take": "13 hand-built per-route skeletons shaped like final layout."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/components/shell/page-skeleton.tsx",
+            "apps/web/components/shell/edition-not-found.tsx"
+          ],
+          "role": "secondary",
+          "take": "PageSkeleton role=status aria-busy and rule: no loading.tsx above a route that can 404, use a (list) route group."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa proves the idea at scale but with 13 near-duplicate files; picasso asked for a shared PageSkeleton and isw ships one with the soft-404 rule documented. Fuse: a small set of layout-shaped skeleton blocks composed per route.",
+      "absorbs": [
+        "nitksaa/loading-skeleton-per-route"
+      ],
+      "interface": "<PageSkeleton variant='list'|'detail'|'form'|'dashboard'/>, <SkeletonBlock w h/>, <SkeletonRows n/>, <SkeletonCards n/>; loading.tsx examples; skeletonFor(layoutDescriptor).",
+      "generalization": [
+        "Variants derived from page-frame-primitives layouts.",
+        "Respect prefers-reduced-motion.",
+        "Skeleton has no heading; announces 'Loading' via sr-only."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "ui-feedback-states"
+      ],
+      "verification": [
+        "vitest: role=status and aria-busy present, no h1.",
+        "e2e: a route with loading.tsx above a 404-able route returns 404 when using the (list) group and 200 when not (documents the rule).",
+        "Reduced-motion test: no animation under prefers-reduced-motion."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 4,
+      "lessons": [
+        "No loading.tsx above a route that can 404 (soft-404).",
+        "Skeletons must match final layout to avoid shift.",
+        "Never put an h1 in a skeleton."
+      ],
+      "external": [
+        "tailwindcss"
+      ],
+      "risks": []
+    },
+    {
+      "id": "list-page-template",
+      "name": "List page template (URL as state)",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Server-rendered list page where filters, sort, search and page live in the URL: stat cards row, filter chips with counts, filter bar, table or cards, 5-page-window pagination, no-data versus no-match empty states, CSV export with BOM, and a ?new=1 deep link.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/app/(console)/members",
+            "src/components/members/RosterTable.tsx",
+            "src/components/members/MemberProfileHeader.tsx"
+          ],
+          "role": "primary",
+          "take": "members page: URL searchParams as state, rosterHref builder, StatCard row, chip filters with counts, FilterBar, ExportRosterButton, Pagination."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/components/shell/page-skeleton.tsx",
+            "apps/web/components/shell/edition-not-found.tsx"
+          ],
+          "role": "secondary",
+          "take": "leads/(list) route group with loading.tsx kept inside, hrefForPage, list, detail and forbidden templates."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/Patients.jsx",
+            "frontend/src/pages/Appointments.jsx"
+          ],
+          "role": "secondary",
+          "take": "header, search card, table, 5-page pagination window."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/app/(dashboard)/dashboard/clients/page.tsx",
+            "agency-os/src/app/(dashboard)/dashboard/invoices/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "cards/kanban/table archetype and ?new=1 deep link."
+        }
+      ],
+      "best_of_breed_reason": "Getfit's members page keeps everything in the URL (rosterHref builder, chip filters with counts, five selects, CSV with UTF-8 BOM) and renders on the server; isw documents the repeated page recipe (requireRole at the top, PageHeader, searchParams for filters and page, DataTable plus Pagination, loading.tsx re-exporting PageSkeleton inside a (list) group) across 20+ route groups; clinicos adds the 5-page pagination window and a debounced min-2-char search, though its H1 has about 10 class variants across pages; mrko adds the cards/kanban/table switcher, funnel chips, two empty states and ?new=1 deep link.",
+      "absorbs": [
+        "getfit/list-page-template",
+        "isw/console-page-templates",
+        "clinicos/list-page-template",
+        "mrko/crud-list-page-archetype"
+      ],
+      "interface": "parseListParams(searchParams, schema), buildHref(base, params, patch), <ListPage header stats filters table pagination empty/>, <FilterChips/>, <FilterBar/>, <Pagination page total/>, <ExportButton/>, toCsv(rows, {bom:true}).",
+      "generalization": [
+        "zod schema for params; default values omitted from URLs.",
+        "Table from ui-data-table; domain columns as props.",
+        "Empty-state variants: no data vs no match.",
+        "CSV escaping and UTF-8 BOM."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "page-skeleton-kit",
+        "ui-data-table",
+        "ui-feedback-states"
+      ],
+      "verification": [
+        "vitest: parse/build round-trip, default omission, page clamping.",
+        "Playwright: filter changes URL, back works, export opens in Excel with BOM.",
+        "axe."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 6,
+      "lessons": [
+        "URL is the state: filters, sort and page survive reload and sharing.",
+        "Distinguish empty-because-no-data from empty-because-filtered (mrko two empty states).",
+        "CSV needs a UTF-8 BOM and escaping or Excel garbles it.",
+        "Keep loading.tsx inside a (list) route group so 404s stay 404.",
+        "Page headers drift into ten class variants unless they come from one PageHeader (clinicos).",
+        "Call requireRole() at the top of every page, not only in the nav."
+      ],
+      "external": [
+        "zod"
+      ],
+      "risks": []
+    },
+    {
+      "id": "settings-page-template",
+      "name": "Settings page template",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Settings layout with sticky rail grouped by configuration and operations, live attention dots, designed permission notice, schema-driven grouped cards with toggles and inline save status, and URL-synced tabs on small screens.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/settings/layout.tsx",
+            "src/components/settings/settings-rail.tsx",
+            "src/components/settings/settings-header.tsx"
+          ],
+          "role": "primary",
+          "take": "settings/layout.tsx with SettingsRail (two groups, live attention dot from real state), SettingsHeader, PermissionNotice that names the role and permission and lists alternatives; used by seven routes."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "dashboard/src/pages/settings/SettingsPage.jsx",
+            "dashboard/src/styles/pages.css"
+          ],
+          "role": "secondary",
+          "take": "two-column layout (220px section nav plus sections), Appearance segmented control (System/Light/Dark), Shortcuts table with Kbd chords, actor-name card."
+        },
+        {
+          "repo": "expenseflow",
+          "paths": [
+            "dashboard/index.html:320-344",
+            "dashboard/index.html:852-896"
+          ],
+          "role": "secondary",
+          "take": "grouped cards, toggles and inline save status."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/Settings.jsx"
+          ],
+          "role": "secondary",
+          "take": "vertical tab pattern only; inferior (2648-line file, copy-pasted tab buttons)."
+        }
+      ],
+      "best_of_breed_reason": "Picasso's rail carries live state (two groups, attention dot driven by real credential and skill state) and its PermissionNotice is a designed refusal naming the role and permission, used by seven routes. Content-machine adds a 220px section nav with an Appearance segmented control and a Shortcuts table; expenseflow adds the best inline save status (Saved successfully clears after 3s) but its settings are not consumed by the app (categories hard-coded, Currency ignored by every formatter). Clinicos's vertical tabs live in a 2648-line file with copy-pasted tab buttons and are inferior.",
+      "absorbs": [
+        "picasso/settings-layout-rail",
+        "content-machine/cm-settings-layout",
+        "expenseflow/settings-form-page",
+        "clinicos/settings-vertical-tabs-template"
+      ],
+      "interface": "defineSettings(sections[{id,label,group,permission,badge,render}]), <SettingsLayout sections actor/>, <SettingsRail/>, <SettingsCard/>, <SaveStatus state/>, <PermissionNotice role permission alternatives/>.",
+      "generalization": [
+        "Sections as data; attention counts from a provider.",
+        "Rail collapses to select or tabs under lg.",
+        "Server enforces permissions; notice is explanation only."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "nav-registry",
+        "ui-toast"
+      ],
+      "verification": [
+        "Test: section without permission renders PermissionNotice and server refuses.",
+        "Playwright 390px: rail becomes tabs.",
+        "axe."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "A setting that nothing reads is a lie; every field needs a consumer and a test (expenseflow Currency).",
+        "A hidden button is not enforcement; the permission notice is only an explanation.",
+        "Show inline save state (saving, saved, error) that clears itself.",
+        "Rail attention dots must reflect real state.",
+        "Tab buttons copy-pasted per tab become 2000-line files; drive tabs from data."
+      ],
+      "external": [],
+      "risks": []
+    },
+    {
+      "id": "dashboard-page-templates",
+      "name": "Dashboard and overview page templates",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Home and overview templates: greeting, stat-card grid, attention / in-flight / trend / changes sections, role-variant home selection with RoleGate, hero KPI card plus chart grid, today-view to-do cards, health-check exception queue and a reports page (actions, filter bar, stat row, chart grid).",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/app/(console)/page.tsx",
+            "src/components/dashboard/TodayList.tsx",
+            "src/components/dashboard/OpeningChecklistCard.tsx"
+          ],
+          "role": "primary",
+          "take": "greeting header, stat-card grid, bucket columns, today list; server view-model feeds it."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/b/[brandSlug]/page.tsx",
+            "src/components/shell/overview/attention-queue.tsx"
+          ],
+          "role": "secondary",
+          "take": "attention, in-flight, trend, changes layout with calm hierarchy."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/app/(app)/dashboard/page.tsx",
+            "src/app/(app)/fees/reconciliation/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "different page per role with a gate; pattern only; hero card plus stat grid plus chart/list columns; SLA hero, invariant checklist, exception queue."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/components/today/today-section.tsx",
+            "apps/web/app/(dashboard)/today/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "role-specific to-do cards and setup checklist."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/Home.jsx",
+            "frontend/src/pages/IPD.jsx"
+          ],
+          "role": "secondary",
+          "take": "stat cards, live list, action cards."
+        },
+        {
+          "repo": "mrko",
+          "paths": [
+            "agency-os/src/app/(dashboard)/dashboard/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "dashboard home composition."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/src/app/student/page.tsx",
+            "apps/web/src/app/parent/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "PageHeader plus staggered card grid."
+        },
+        {
+          "repo": "expenseflow",
+          "paths": [
+            "dashboard/index.html:274-318",
+            "dashboard/index.html:391-394"
+          ],
+          "role": "secondary",
+          "take": "reports: actions, filter bar, stat row, chart grid."
+        }
+      ],
+      "best_of_breed_reason": "Getfit's page is built from shared stat cards, bucket rows and a Today list with optimistic hide; picasso's overview orders content by urgency (what needs me, what is running, trend, what changed) and has a pure collapse function with 10 tests; edubuddy gates by field-level permission before issuing queries and shows a note about what the role cannot see instead of hidden panels, verified live. Nine near-duplicates differ only by domain content.",
+      "absorbs": [
+        "getfit/dashboard-page-template",
+        "picasso/dashboard-overview-template",
+        "edubuddy/role-variant-dashboard-pattern",
+        "edubuddy/page-template-kpi-dashboard",
+        "edubuddy/page-template-health-checks-exception-queue",
+        "isw/today-view-cards",
+        "clinicos/kpi-dashboard-page",
+        "mrko/dashboard-home-template",
+        "vep/card-grid-dashboard-template",
+        "expenseflow/reports-page-template"
+      ],
+      "interface": "<DashboardPage greeting stats sections/>, <AttentionList/>, <StatCardGrid/>, <TodayCards role/>, <RoleGate variants={{admin: A, staff: B}} role/>, <HealthChecklist/>, <ReportPage actions filters stats charts/>; sections declared as data with priority order.",
+      "generalization": [
+        "Domain vocabulary removed; sections from config.",
+        "Stat cards link to the filtered list (URL state).",
+        "Empty and loading state per section.",
+        "Chart slot is a prop (charting cluster)."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "list-page-template",
+        "ui-feedback-states"
+      ],
+      "verification": [
+        "Role matrix test: each role sees its variant and none sees another's data.",
+        "Visual regression of empty, loading, loaded.",
+        "axe."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 10,
+      "lessons": [
+        "Order sections by urgency: what needs me first.",
+        "Gate role variants by permission before the query runs; show a 'what you cannot see here, by design' note rather than empty hidden panels (edubuddy).",
+        "Merge repeated change-feed entries with a pure, unit-tested function (picasso).",
+        "Stat cards should deep-link into the filtered list.",
+        "Every section needs its own empty and loading state."
+      ],
+      "external": [],
+      "risks": []
+    },
+    {
+      "id": "onboarding-wizard-kit",
+      "name": "Onboarding wizard and derived checklist",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "First-run flow: step config with ?step= deep links, wizard with heading focus per step, aria-current on the stepper, per-step skip and save-as-you-go, and a setup checklist derived from real state rather than stored progress.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/app/onboarding/_components/steps.ts",
+            "apps/web/src/app/onboarding/_components/onboarding-wizard.tsx",
+            "apps/web/src/app/onboarding/_components/setup-checklist-card.tsx"
+          ],
+          "role": "primary",
+          "take": "STEP_IDS deep-link ?step=, Stepper, server action per step, completeOnboarding, sample data create/delete, setup-checklist-card."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "components/onboarding/OnboardingWizard.tsx",
+            "app/onboarding/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "headingRef.focus() per step, aria-current=step, per-step skip; every step skippable and saves as it goes; history of dead links and a PATCH with no handler (avoid)."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/features/onboarding/Onboarding.tsx",
+            "src/features/onboarding/steps.ts"
+          ],
+          "role": "secondary",
+          "take": "onboardingModel(state) derived checklist, unit-tested; no stored wizard state."
+        }
+      ],
+      "best_of_breed_reason": "Evntx has the server-action structure, the deep-linked step ids, axe-covered onboarding routes in e2e and deletable sample data; cohost the labelled progress nav (aria-current=step), heading focus per step and per-step skip, though it is an 822-line component with an audit item on the heading focus ring; harness the checklist derived from live state with a unit test (tests/pages/onboarding.test.ts) so progress cannot drift.",
+      "absorbs": [
+        "evntx/onboarding-wizard",
+        "cohost/onboarding-wizard",
+        "harness/onboarding-checklist"
+      ],
+      "interface": "defineOnboarding(steps[{id,title,done(state),skippable,render}]), onboardingModel(state), <OnboardingWizard steps current/>, <Stepper/>, <SetupChecklist model/>, step param helpers.",
+      "generalization": [
+        "Steps as data; completion derived from state where possible.",
+        "Server actions injected.",
+        "Remove fixture dead links; link-check test."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "ui-primitives"
+      ],
+      "verification": [
+        "Unit: derived model completes from state; deep link opens step; invalid step falls back.",
+        "Playwright: focus lands on heading, Skip works, reload keeps progress.",
+        "Link test: every step CTA href resolves."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 4,
+      "lessons": [
+        "Derive checklist state from live data; stored wizard progress goes stale.",
+        "Move focus to the step heading and keep its focus ring visible (cohost audit UI-desktop-31a).",
+        "Every step must be skippable and save as it goes.",
+        "Offer sample data that can be deleted (evntx).",
+        "Test that every step CTA points to a real route."
+      ],
+      "external": [],
+      "risks": []
+    },
+    {
+      "id": "public-portal-shell",
+      "name": "Public portal shell (no-account surfaces)",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Layout for surfaces visited without an account: minimal masthead, tenant-brand variables, noindex and no-referrer, no loading.tsx, works with JS off, mobile-first frame, embeddable widget variant and sticky decision bar.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/(public)/layout.tsx",
+            "src/app/b/[token]/layout.tsx",
+            "src/components/public/masthead.tsx"
+          ],
+          "role": "primary",
+          "take": "(public)/layout.tsx and b/[token]/layout.tsx with masthead and styles; 12/12 public surfaces axe-clean and working with JS off."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/app/portal/layout.tsx",
+            "apps/web/src/app/portal/[token]"
+          ],
+          "role": "secondary",
+          "take": "tenant-branded portal with brand CSS variable and sticky decision bar."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/share/layout.tsx",
+            "src/app/share/[token]/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "external reviewer share page without shell, mobile-first; identical not-found."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/portal/PortalFrame.tsx",
+            "src/components/portal/MemberCard.tsx"
+          ],
+          "role": "secondary",
+          "take": "token-link member portal frame, mobile-first."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/pages/patient/PatientApp.jsx"
+          ],
+          "role": "secondary",
+          "take": "400px mobile frame and circle switcher; reference only (m2)."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/app/embed/[slug]/page.tsx",
+            "next.config.ts"
+          ],
+          "role": "secondary",
+          "take": "embeddable widget shell for iframes."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "components/properties/DirectBookingPage.tsx",
+            "components/properties/HostPortfolioPage.tsx"
+          ],
+          "role": "secondary",
+          "take": "per-tenant branded public listing page."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa's public shell is the only one that was measured: 12 of 12 public surfaces axe-clean and working with JS off. Evntx adds the white-label --portal-brand variable, a sticky decision bar with safe-area padding and an e2e plus axe spec; picasso adds the strict external-reviewer rules (no navigation, noindex, own skip link, 44px targets, identical not-found) though it has no unit tests; tcktng's embed variant shows the header split needed for iframes. Cohost's 1589-line listing page has tests but hand-rolled lightbox focus and unlabelled star ratings.",
+      "absorbs": [
+        "nitksaa/public-surface-layout-shell",
+        "evntx/client-portal-template",
+        "picasso/external-share-surface",
+        "getfit/member-portal-frame",
+        "clinicos/patient-mobile-frame-shell",
+        "tcktng/embed-widget-shell",
+        "cohost/branded-public-listing-page"
+      ],
+      "interface": "<PublicShell brand tenantVars variant='page'|'embed'|'mobile-frame' footer/>, <DecisionBar actions/>, metadata helper publicMetadata({noindex:true, referrer:'no-referrer'}), brandVars(tenant) -> CSS vars.",
+      "generalization": [
+        "Brand colours validated and contrast-checked before injection.",
+        "No loading.tsx under this tree.",
+        "Embed variant sets frame-ancestors policy hook."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "tokens-core"
+      ],
+      "verification": [
+        "axe and JS-disabled Playwright run on example pages.",
+        "Header test: noindex and Referrer-Policy present.",
+        "Brand contrast test."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 7,
+      "lessons": [
+        "Public surfaces: noindex, no-referrer, no loading.tsx, no JavaScript dependency, its own skip link.",
+        "Not-found copy identical for no-such and not-permitted (picasso).",
+        "Embeds need frame-ancestors on those routes only while the rest of the app keeps X-Frame-Options SAMEORIGIN (tcktng next.config.ts header split).",
+        "Validate tenant brand colours and check contrast before injecting them as CSS variables.",
+        "Decision bars need safe-area padding (evntx)."
+      ],
+      "external": [],
+      "risks": [
+        "Seven absorbed variants; clinicos patient frame is maturity 2 and used only as a 400px frame reference.",
+        "Cohost branded listing page needs a real accessible lightbox and star labels before reuse."
+      ]
+    },
+    {
+      "id": "token-link-pages",
+      "name": "Token-link pages (portal, receipt, status)",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Pages reached through a signed link with no login: shared link-state screens (expired, used, revoked, unknown as not-found), phone-first task portal with client-side photo resize and retrying save queue, guest booking portal, confirmation/receipt pages with a reference to write down, and a client-facing status page with noindex, no-referrer and print styles.",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/app/badge/[qrToken]/page.tsx",
+            "apps/web/app/agenda/me/[qrToken]/page.tsx",
+            "apps/web/app/recap/[qrToken]/page.tsx"
+          ],
+          "role": "primary",
+          "take": "badge, agenda, recap, survey pages behind a token with link states."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "components/cleaning/CleanerPortal.tsx",
+            "app/cleaner/[token]/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "token-gated mobile task portal (cleaner); mobile-first guest portal."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/(public)/submit/sent/page.tsx",
+            "src/app/(public)/status/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "confirmation and status lookup pages."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "src/clientPortal.js"
+          ],
+          "role": "secondary",
+          "take": "client-facing status page."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/app/portal/layout.tsx",
+            "apps/web/src/app/portal/[token]"
+          ],
+          "role": "secondary",
+          "take": "friendly link-state screens with a mono state code; portal.spec.ts e2e and axe check (module absorbed by public-portal-shell)."
+        }
+      ],
+      "best_of_breed_reason": "Isw has the right model for the layout (signed expiring link, one shared PortalLinkExpired state, QR as inline SVG, tab title never shows the internal product name) and evntx's portal adds mono state codes and an e2e plus axe spec for link states, so those two are fused for the gate. Cohost's task portal is the cleanest phone-first work surface but its UI is untested and has an open last-write-wins audit item; nitksaa's receipt pattern is the best confirmation page (huge tabular reference, three outcomes by contact route) and has a phone-only test; web-dashboard's status page contributes noindex, no-referrer and print rules but is a 1566-line page with its own token set.",
+      "absorbs": [
+        "isw/public-token-portal-pages",
+        "cohost/token-task-portal",
+        "cohost/guest-portal-template",
+        "nitksaa/confirmation-receipt-pages",
+        "web-dashboard/client-status-portal-page"
+      ],
+      "interface": "resolveToken(token) -> {state:'ok'|'expired'|'used'|'revoked'|'unknown'}, <TokenGate state>, <LinkStateScreen state/>, <ReceiptPage/>, <StatusLookup/>, <GuestTaskList/>.",
+      "generalization": [
+        "Token verification injected (auth cluster).",
+        "Link state copy registry; unknown renders as not-found.",
+        "Rate-limit hook."
+      ],
+      "depends_on": [
+        "public-portal-shell",
+        "route-state-pages"
+      ],
+      "verification": [
+        "Tests per token state (ok, expired, used, revoked, unknown): unknown equals not-found.",
+        "JS-disabled render of receipt and link-state pages.",
+        "axe on each page; print stylesheet snapshot for the status page.",
+        "Offline save-queue retry test for the task portal."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "One shared link-state component for every token page; unknown tokens render the same not-found as forbidden.",
+        "Checklist writes from a phone portal are last-write-wins unless versioned (open cohost audit REV-cleaning-claims-4).",
+        "A receipt must show a huge reference and tell the person to write it down when no email or SMS route exists (nitksaa).",
+        "Every figure on a client status page says when it was measured (web-dashboard rule).",
+        "Add noindex and no-referrer meta and print styles to private pages; never show the internal product name in the browser tab.",
+        "Pasted long URLs need min-width:0 or the page scrolls sideways."
+      ],
+      "external": [],
+      "risks": [
+        "Cohost portal UI and isw non-badge pages are unverified by the survey; port tests with the code.",
+        "Token verification and rate limiting belong to the auth cluster."
+      ]
+    },
+    {
+      "id": "marketing-site-shell",
+      "name": "Marketing site shell (header, mobile menu, footer)",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Public site chrome: sticky header with desktop nav and accessible mobile menu, scroll-reveal variant, fullscreen drawer, announcement bar, multi-column footer with newsletter and legal links, skip link and landmarks.",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/site/app/layout.tsx",
+            "apps/site/src/components/layout/site-header.tsx",
+            "apps/site/src/components/layout/mobile-nav.tsx"
+          ],
+          "role": "primary",
+          "take": "skip link, landmarks, 44px (min-h-11) link targets, aria-expanded/aria-controls mobile nav closing on route change and Escape, tricolor rule."
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "components/marketing/MarketingNav.tsx",
+            "components/marketing/MarketingFooter.tsx"
+          ],
+          "role": "secondary",
+          "take": "marketing nav and footer."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "websites/prettyumakeovers/assets/css/style.css",
+            "websites/prettyumakeovers/assets/js/main.js"
+          ],
+          "role": "secondary",
+          "take": "responsive sticky header and drawer."
+        },
+        {
+          "repo": "dd",
+          "paths": [
+            "index.html:81",
+            "app.js:18-32"
+          ],
+          "role": "secondary",
+          "take": "frosted nav appearing after 120px; full-width slide-down drawer with Esc/backdrop (m2); fixed ticker with duplicated aria-hidden content; dark sticky header with brand tile."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/components/Header.tsx",
+            "src/components/Footer.tsx"
+          ],
+          "role": "secondary",
+          "take": "sticky header with desktop nav and mobile menu; footer with legal links and payment badges."
+        }
+      ],
+      "best_of_breed_reason": "Isw's shell is the most accessible: real targets, correct aria and closes on route change. Dd supplies visual variants (scroll reveal, newsletter footer, marquee). Isw's mobile panel lacks inert/focus trap; use ui-overlay for a modal variant.",
+      "absorbs": [
+        "isw/site-marketing-shell",
+        "cohost/marketing-nav-footer",
+        "web-design/responsive-nav-header-and-drawer",
+        "dd/scroll-reveal-sticky-nav",
+        "dd/fullscreen-menu-drawer",
+        "dd/announcement-marquee-bar",
+        "dd/sticky-app-header-dark",
+        "dd/site-footer-columns-newsletter",
+        "tcktng/site-header-nav",
+        "tcktng/site-footer-legal-payments"
+      ],
+      "interface": "<SiteHeader brand nav={NavModel} cta variant='sticky'|'reveal'|'transparent'/>, <MobileMenu mode='dropdown'|'drawer'/>, <AnnouncementBar items/>, <SiteFooter columns newsletter legal/>, <SkipLink/>.",
+      "generalization": [
+        "Nav from nav-registry; footer columns as data.",
+        "Marquee respects reduced motion and pauses on hover.",
+        "Newsletter form action injected."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "tokens-core",
+        "ui-overlay",
+        "safe-area-viewport-css"
+      ],
+      "verification": [
+        "Playwright: keyboard open/close menu, focus return, 44px targets, no horizontal scroll at 320.",
+        "axe landmark checks.",
+        "Reduced motion disables marquee."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 6,
+      "lessons": [
+        "Skip link first, one main landmark, 44px (min-h-11) link targets (isw, axe-audited on every page).",
+        "Close menus on route change and Escape; expose aria-expanded and aria-controls.",
+        "Duplicated marquee content must be aria-hidden.",
+        "Sticky headers need scroll-padding for anchors.",
+        "Dropdown mobile panels are not modal; if the menu covers the page use the ui-overlay drawer so the page behind is inert."
+      ],
+      "external": [
+        "lucide-react"
+      ],
+      "risks": []
+    },
+    {
+      "id": "marketing-sections-kit",
+      "name": "Marketing sections and legal/thank-you pages",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Landing page section set (hero, display title row, section header, feature rows, proof, pricing hook, FAQ, CTA band) with a composition helper, plus legal and thank-you page templates.",
+      "sources": [
+        {
+          "repo": "cohost",
+          "paths": [
+            "app/page.tsx"
+          ],
+          "role": "primary",
+          "take": "landing page composition."
+        },
+        {
+          "repo": "dd",
+          "paths": [
+            "index.html:84",
+            "styles.css:148"
+          ],
+          "role": "secondary",
+          "take": "giant uppercase display title with stat/tagline/CTA row; title, intro and action pair with mobile layout."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "index.html",
+            "websites/aiui-forex-landing/index.html"
+          ],
+          "role": "secondary",
+          "take": "workshop and webinar landing section kit; legal and thank-you pages."
+        }
+      ],
+      "best_of_breed_reason": "All five sources are monolithic, so this is closer to a rebuild than an extraction. Cohost's landing is the most complete section order (hero, proof, bento features, testimonials, before/after, how-it-works, comparison table, FAQ, calculator) but is a 1191-line file duplicating its own nav and footer; web-design's workshop kit adds the conversion order (price card, agenda, speakers, sticky mobile bar, JSON-LD) but repeats inline payment forms five times and has copy defects; dd's display hero and section header are duplicated per breakpoint with hidden/lg:hidden spans. Take the section grammar and composition order, not the markup.",
+      "absorbs": [
+        "cohost/landing-page-template",
+        "dd/display-hero-intro-block",
+        "dd/editorial-section-header",
+        "web-design/landing-page-section-kit-workshop",
+        "web-design/legal-and-thank-you-page-set"
+      ],
+      "interface": "<Hero/>, <DisplayTitle/>, <SectionHeader/>, <FeatureRows/>, <ProofStrip/>, <FaqSection/>, <CtaBand/>, <LegalPage doc/>, <ThankYouPage next/>, composeLanding(sections).",
+      "generalization": [
+        "Content as typed data.",
+        "Display font through tokens-core.",
+        "Motion respects reduced motion.",
+        "Legal pages consume legal-pages registry."
+      ],
+      "depends_on": [
+        "marketing-site-shell",
+        "tokens-core",
+        "legal-pages"
+      ],
+      "verification": [
+        "Render test for each section with fixture data; heading outline has one h1.",
+        "axe scan on the example landing page; Lighthouse accessibility score at least 95.",
+        "Grep test that no section duplicates markup behind hidden/lg:hidden pairs.",
+        "Link check: every CTA href resolves in the example app."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 5,
+      "lessons": [
+        "One h1 on the hero and real section headings.",
+        "Do not duplicate markup per breakpoint with hidden/lg:hidden; use one responsive element.",
+        "Thank-you and legal pages are required pages and must be noindex where appropriate.",
+        "Keep copy as data, never inline.",
+        "Do not ship statistics that cannot be verified."
+      ],
+      "external": [
+        "lucide-react"
+      ],
+      "risks": [
+        "All sources are monolithic and partly defective (duplicated breakpoint markup, 5x inline payment forms, Investoday-specific legal wording); expect a rebuild guided by their section order.",
+        "Unverifiable stats listed in cohost TODO.md must not be carried over."
+      ]
+    },
+    {
+      "id": "astro-multi-tenant-site-template",
+      "name": "Astro multi-tenant editorial site template",
+      "layer": "template",
+      "track": "static",
+      "category": "layout-page-template",
+      "summary": "Astro 5 static site template that builds N tenant sites from data folders: tenant config, registries, editorial shell (topbar, masthead, sticky nav, footer), article template with answer block and breadcrumbs, and knowledge-hub layout, with an audit script.",
+      "sources": [
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/astro.config.mjs",
+            "apps/site/src/lib/city.ts",
+            "apps/site/src/lib/registries.ts"
+          ],
+          "role": "primary",
+          "take": "CITY/CITY_OS_ROOT/PUBLISH_ONLY/PUBLIC_LEAD_API_URL env; city.ts exports registry(key), guides(), events(), url(path); six tenants build and audit 100/100; audit.mjs and validate.mjs."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/layouts/Base.astro",
+            "apps/site/src/styles/brisk.css"
+          ],
+          "role": "secondary",
+          "take": "topbar, masthead, sticky nav and footer; article template: crumbs, meta row, cover, answer block."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "websites/mysore-yoga/index.html",
+            "websites/mysore-yoga/articles.html"
+          ],
+          "role": "secondary",
+          "take": "knowledge hub layout."
+        }
+      ],
+      "best_of_breed_reason": "Planet-group is the only data-driven multi-tenant build with a passing audit: one editorial shell wraps all six portals (SEO head, JSON-LD graph, speculation rules, mega-dropdown nav, mobile dock, modal mounts) and the build gate audits 100/100. Its guide-article template has a merge accident that renders four lead forms per page (sponsor and newsletter duplicated inside the related-cards map), to be fixed on extraction. Web-design's knowledge hub has a good bento portal but its fonts do not load (late @import) and it has 332 !important, so it is a layout reference only.",
+      "absorbs": [
+        "planet-group/multi-tenant-astro-site-template",
+        "planet-group/editorial-site-shell",
+        "planet-group/guide-article-template",
+        "web-design/editorial-knowledge-hub-template"
+      ],
+      "interface": "env TENANT, TENANT_DATA_ROOT, PUBLISH_ONLY, PUBLIC_LEAD_API_URL; src/lib/tenant.ts; layouts EditorialLayout, ArticleLayout; scripts audit.mjs and validate.mjs.",
+      "generalization": [
+        "Rename CITY to TENANT; remove city vocabulary and mysuru-* class names.",
+        "Tenant schema validated with zod.",
+        "Move inline styles to classes.",
+        "SEO head from seo cluster."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "seo-metadata-kit"
+      ],
+      "verification": [
+        "Build two sample tenants from the fixture data folders (astro build exits 0 for both).",
+        "Run audit.mjs and validate.mjs (adopt planet-group): one h1, canonical, JSON-LD, 404.html, exactly one lead form per page.",
+        "Broken internal link check across both builds.",
+        "Type check tenant schema with zod against both tenants."
+      ],
+      "effort": "L",
+      "priority": "P1",
+      "repos_with_it": 2,
+      "lessons": [
+        "Content as data, layouts as code, one build per tenant; publishing gated by PUBLISH_ONLY.",
+        "Run the audit script (one h1, canonical, JSON-LD, 404.html) in CI as a build gate.",
+        "Do not leave merge-accident duplicates of lead forms in templates; assert one form per page in the audit."
+      ],
+      "external": [
+        "astro",
+        "zod"
+      ],
+      "risks": [
+        "L effort; registry pages split into directory-and-registry-pages.",
+        "Fix the duplicated lead-form block in the article template when porting.",
+        "Web-design hub template: fonts do not load and 332 !important; take layout ideas only."
+      ]
+    },
+    {
+      "id": "shell-conventions-and-lint",
+      "name": "Shell and page conventions (doctrine and lint rules)",
+      "layer": "process",
+      "track": "cross",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Short written doctrine plus enforceable rules for every shell and page a Foundry app generates: accessibility floor, the phone-audit named checks, no loading.tsx above a route that can 404, one nav source, one h1 per page, 44px targets, safe-area on four sides, route-state completeness. Rules ship as ESLint rules, a Playwright phone-audit spec and a checklist doc.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "docs/product/launch-readiness.md"
+          ],
+          "role": "primary",
+          "take": "seven-reviewer phone audit: no sideways scroll from 280 to 430px portrait and landscape, 200% zoom, sticky bars on short landscape, focus rings clipped by scrollers; the named checks."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "docs/decisions.md",
+            "docs/pwa.md"
+          ],
+          "role": "secondary",
+          "take": "D12 (404 status outranks loading skeleton) and D14 (offline shell precaches its own build output) as written decisions."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "tests/a11y/internal-screens.spec.ts",
+            "tests/a11y/public-surfaces.spec.ts"
+          ],
+          "role": "secondary",
+          "take": "a11y scan harness across 18 internal and 12 public screens with keyboard spec."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/components/shell/nav-config.ts"
+          ],
+          "role": "reference",
+          "take": "lesson: PageTitle exists but 21 pages use inline h1; adoption needs lint."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/nav-pages.test.ts"
+          ],
+          "role": "reference",
+          "take": "tests as the enforcement mechanism for nav rot."
+        }
+      ],
+      "best_of_breed_reason": "These are rules, not code: gmblr's phone audit names the failure classes precisely, stridez records its decisions as numbered entries with causes, and nitksaa and getfit show how to enforce them with tests. Picasso proves that a primitive without a lint rule is bypassed.",
+      "absorbs": [],
+      "interface": "docs/shell-conventions.md (rules with the failure each prevents); eslint-plugin-foundry-shell rules no-bare-h1, no-loading-above-404, no-startswith-active, no-fixed-bottom-without-safe-area; tests/phone-audit.spec.ts (Playwright at 280, 320, 390, 430 portrait and 568x320 landscape); checklist template for new screens.",
+      "generalization": [
+        "Phrase every rule as failure and fix, with a link to the module that implements the fix.",
+        "Rules are opt-in per app via config.",
+        "No project names or datasets in examples."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "page-frame-primitives",
+        "route-state-pages",
+        "safe-area-viewport-css"
+      ],
+      "verification": [
+        "Each ESLint rule has a RuleTester case that fails on the bad pattern and passes on the good one.",
+        "Phone-audit spec passes against the example app and fails when a fixed bar covers content or a page scrolls sideways.",
+        "Doc lint: every rule links to an existing module id."
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "repos_with_it": 6,
+      "lessons": [
+        "No sideways scrolling from 280 to 430px in portrait and landscape.",
+        "Sticky bars leave little room on short landscape phones at large text.",
+        "Focus rings clip inside scrollers.",
+        "A loading skeleton above a 404-able route makes the 404 a 200.",
+        "A shared primitive is bypassed unless lint enforces it."
+      ],
+      "external": [
+        "eslint",
+        "@playwright/test"
+      ],
+      "risks": [
+        "Doc-heavy: keep it under 300 lines or nobody reads it."
+      ]
+    },
+    {
+      "id": "shell-conformance-tests",
+      "name": "Shell conformance and e2e test kit",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Reusable test helpers and Playwright fixtures that prove a generated app's shell is sound: every nav destination has a page, hidden doors are swept, shell behaves at desktop and 390px, axe scan runs over every registered screen with keyboard checks, and PWA manifest and icon checks.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/components/shell/nav-pages.test.ts",
+            "src/components/shell/door-coverage.test.ts"
+          ],
+          "role": "primary",
+          "take": "tests asserting each nav destination has a page.tsx and each hidden door is covered by an e2e HIDDEN sweep."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/e2e/shell.spec.ts",
+            "apps/web/test/nav.test.ts"
+          ],
+          "role": "secondary",
+          "take": "shell e2e at desktop and mobile; nav unit test."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "tests/e2e/fixtures/a11y.ts",
+            "tests/unit/public/axe.ts"
+          ],
+          "role": "secondary",
+          "take": "axe fixture and keyboard spec over internal and public screens."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "e2e/pwa.spec.ts",
+            "tests/shell/nav.test.ts"
+          ],
+          "role": "secondary",
+          "take": "manifest content-type, icon 200 checks, tab bar count, SHELL_ROUTES in step."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "scripts/test-service-worker.ts"
+          ],
+          "role": "reference",
+          "take": "Node harness for service workers (shipped in pwa-service-worker-kit)."
+        }
+      ],
+      "best_of_breed_reason": "Getfit's two nav tests catch the most common shell rot; nitksaa's axe fixture scales to dozens of screens; stridez's PWA spec checks things that silently break (icon 404s). None of them is packaged for reuse; this candidate packages them.",
+      "absorbs": [],
+      "interface": "assertEveryDestinationHasPage(nav, appDir); assertHiddenDoorsCovered(nav, hiddenList); test.extend({shell, a11y}) Playwright fixtures; scanScreens(routes, {axe, keyboard}); checkManifest(baseUrl).",
+      "generalization": [
+        "Take the nav-registry model as input.",
+        "Screen list generated from nav plus an explicit extra list.",
+        "Axe rule set configurable; known-exceptions file with reasons."
+      ],
+      "depends_on": [
+        "nav-registry",
+        "app-shell-dashboard",
+        "pwa-install-kit"
+      ],
+      "verification": [
+        "Run the kit against the generated example app: passes.",
+        "Delete one page file: assertEveryDestinationHasPage fails with a message naming the destination.",
+        "Add a colour-contrast violation: the axe step fails.",
+        "Break an icon path in the manifest: checkManifest fails."
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "repos_with_it": 4,
+      "lessons": [
+        "Nav and pages drift apart unless a test ties them.",
+        "Scan every screen, not a sample.",
+        "Check that declared icons actually return 200."
+      ],
+      "external": [
+        "@playwright/test",
+        "@axe-core/playwright",
+        "vitest"
+      ],
+      "risks": []
+    },
+    {
+      "id": "app-shell-vanilla",
+      "name": "Vanilla JS dashboard shell (no framework)",
+      "layer": "ui",
+      "track": "static",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Dependency-free dashboard shell for static sites and small internal tools: CSS-grid sidebar and sticky top bar, off-canvas mobile nav, role-gated nav via data attributes, hash routing with shortcuts and chords, strict-CSP-friendly (no inline handlers).",
+      "sources": [
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "dashboard/styles.css",
+            "dashboard/index.html",
+            "dashboard/app.js"
+          ],
+          "role": "primary",
+          "take": "CSS grid shell, off-canvas mobile nav, role-gated nav data attributes, paintBrand."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "dashboard/app.js",
+            "dashboard/index.html"
+          ],
+          "role": "secondary",
+          "take": "global shortcuts with chords and URL-hash view routing; strict CSP: all handlers attached from JS, nonce-free scripts served as files."
+        },
+        {
+          "repo": "expenseflow",
+          "paths": [
+            "dashboard/index.html:51-177",
+            "dashboard/index.html:396-560"
+          ],
+          "role": "secondary",
+          "take": "collapsible sidebar with persisted state, sticky topbar, mobile off-canvas."
+        }
+      ],
+      "best_of_breed_reason": "Web-dashboard has the strict-CSP discipline and the role-gated nav attributes plus a Playwright UI test; expenseflow adds the collapse behaviour. Legalflow's vanilla core was rejected because it interpolates server data into innerHTML.",
+      "absorbs": [
+        "web-dashboard/app-shell-sidebar-topbar",
+        "web-dashboard/keyboard-shortcuts-and-hash-routing",
+        "web-dashboard/vanilla-spa-shell-strict-csp",
+        "expenseflow/collapsible-sidebar-shell"
+      ],
+      "interface": "shell.js: initShell({navEl, mainEl, routes, roles}), registerRoute(hash, render), setRole(role), onShortcut(keys, fn); shell.css grid; index.html skeleton. No globals beyond window.Shell.",
+      "generalization": [
+        "Replace brand painting with CSS variables; no product names.",
+        "Escape helper required for every template insertion.",
+        "ES module build with a 5 KB budget."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "safe-area-viewport-css"
+      ],
+      "verification": [
+        "Playwright smoke: nav toggles at 390px, hash route renders, role gate hides items, Escape closes drawer.",
+        "CSP test: page loads under default-src 'self' with zero violations.",
+        "Unit test escape helper against script and attribute injection strings."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 3,
+      "lessons": [
+        "Never interpolate server data into innerHTML; provide an html`` tagged template that escapes.",
+        "Strict CSP means no inline onclick; attach handlers with data attributes.",
+        "Role gating in CSS is cosmetic; enforce on the API."
+      ],
+      "risks": [
+        "Legalflow's variant has stored XSS and JWT in localStorage; do not copy."
+      ],
+      "external": []
+    },
+    {
+      "id": "offline-write-queue",
+      "name": "Offline write queue and sync banner",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Client-side outbox for offline mutations: IndexedDB queue keyed per user, idempotency keys, ordered replay with temp-id remapping, conflict and failure surfaces, and a sync banner. Written against the defects of the first attempt.",
+      "sources": [
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/lib/api.js",
+            "frontend/src/contexts/OfflineContext.jsx",
+            "frontend/src/components/OfflineBanner.jsx"
+          ],
+          "role": "primary",
+          "take": "write queue and offline API layer; its defects (PATCH not queued, cache persists after logout, failed replays discarded, temp ids not remapped) define the requirements."
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "frontend/src/components/OfflineBanner.jsx",
+            "frontend/src/contexts/OfflineContext.jsx"
+          ],
+          "role": "secondary",
+          "take": "banner showing queued writes and sync status."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/app/(dashboard)/delegates/scanner",
+            "apps/web/app/api/delegates/checkin"
+          ],
+          "role": "secondary",
+          "take": "idempotent replay: server returns SUCCESS/DUPLICATE/..., duplicate is success; tests in check-in.spec.ts."
+        }
+      ],
+      "best_of_breed_reason": "Only clinicos has a general queue and banner, so it is the base, but it is a negative reference as much as a source; isw's scanner shows the right idempotent contract (DUPLICATE treated as success). The new module must fix the four listed defects.",
+      "absorbs": [
+        "clinicos/offline-first-pwa-sync",
+        "clinicos/offline-sync-banner",
+        "isw/offline-door-scanner"
+      ],
+      "interface": "createOutbox({dbName, userId, send, remap}) -> {enqueue(op), flush(), pending(), clear()}; op = {id, method, url, body, idempotencyKey}; <SyncBanner outbox/>; onConflict/onPermanentFailure callbacks.",
+      "generalization": [
+        "Queue all mutating verbs (POST/PUT/PATCH/DELETE).",
+        "Per-user database name; clear on logout.",
+        "Permanent failures (4xx) move to a visible failed list, never silently dropped.",
+        "Temp-id remapping table applied to dependent queued ops."
+      ],
+      "depends_on": [
+        "react-spa-runtime-kit",
+        "pwa-service-worker-kit"
+      ],
+      "verification": [
+        "fake-indexeddb unit tests: ordering, idempotent replay, PATCH queued, logout clears, 4xx moves to failed, temp id remap.",
+        "Playwright offline scenario: create then edit offline, reconnect, both apply once.",
+        "Banner test: pending count, syncing, failed list with retry."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 2,
+      "lessons": [
+        "Queue every mutating verb, not just POST.",
+        "Clear the queue and caches on logout.",
+        "Never discard failed replays; surface them.",
+        "Remap temporary ids for dependent operations.",
+        "Server must treat duplicate keys as success."
+      ],
+      "external": [
+        "idb",
+        "fake-indexeddb (dev)"
+      ],
+      "risks": [
+        "Source is maturity 3; effectively a new build."
+      ]
+    },
+    {
+      "id": "flutter-app-shell",
+      "name": "Flutter app shell (go_router, bottom nav, splash)",
+      "layer": "ui",
+      "track": "flutter",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Flutter shell with Riverpod providers, go_router ShellRoute, config-driven bottom navigation with accessible semantics, a splash gate that waits for real initialisation, onboarding gate and auth redirect guard, persisted theme.",
+      "sources": [
+        {
+          "repo": "rolo",
+          "paths": [
+            "lib/main.dart",
+            "lib/app/router.dart",
+            "lib/app/app_shell.dart"
+          ],
+          "role": "primary",
+          "take": "app_shell.dart, router.dart ShellRoute with 5 tabs and NoTransitionPage, providers.dart."
+        },
+        {
+          "repo": "rolo",
+          "paths": [
+            "lib/core/widgets/app_bottom_nav.dart",
+            "lib/app/app_shell.dart"
+          ],
+          "role": "secondary",
+          "take": "app_bottom_nav.dart: BackdropFilter blur pill with raised centre action; splash and welcome screens as visual starting point; behaviour needs rewrite."
+        }
+      ],
+      "best_of_breed_reason": "Rolo is the only Flutter app, so it is the sole source; it is maturity 2-3 with zero tests, hard-coded five items, no semantics, dark-locked colours, a fixed 2500 ms splash that always goes to /home, an orphaned onboarding and no route guards. Take the structure, not the behaviour.",
+      "absorbs": [
+        "rolo/flutter-shell-router-riverpod-wiring",
+        "rolo/floating-glass-bottom-nav-shell",
+        "rolo/splash-onboarding-intro"
+      ],
+      "interface": "AppShell(child, destinations); NavDestination{label, icon, route, semanticsLabel}; AppBottomNav(destinations, centreAction?); buildRouter(ref, {redirect, destinations}); splashGateProvider; themeModeProvider (persisted).",
+      "generalization": [
+        "Destinations from config; tablet width switches to NavigationRail.",
+        "Light and dark ColorScheme from tokens; remove dark lock.",
+        "Splash waits for initialisation futures instead of a timer; route guard redirect for auth and onboarding.",
+        "Wrap items in Semantics with selected state.",
+        "Define providers once (rolo defines them twice)."
+      ],
+      "depends_on": [
+        "flutter-api-client",
+        "tokens-core"
+      ],
+      "verification": [
+        "flutter test: router redirect (unauthed to /login, new user to /onboarding), nav item selection by route prefix, semantics labels present.",
+        "Golden test for bottom nav light and dark.",
+        "flutter analyze clean; flutter build apk --debug."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 1,
+      "lessons": [
+        "Select the active tab by route prefix with segment boundary, not startsWith on a bare tab path.",
+        "Splash must wait for real init; a fixed delay is both slow and wrong.",
+        "AGP 8.9.1 / Kotlin 2.1.0 / compileSdk 36 / minSdk 24 / Java 17 toolchain needs R8 keep rules.",
+        "PowerShell logs are UTF-16; convert before grepping."
+      ],
+      "external": [
+        "flutter_riverpod",
+        "go_router",
+        "phosphor_flutter",
+        "shared_preferences"
+      ],
+      "risks": [
+        "No tests exist; all must be written.",
+        "Single repo evidence."
+      ]
+    },
+    {
+      "id": "flutter-api-client",
+      "name": "Flutter Dio API client",
+      "layer": "platform",
+      "track": "flutter",
+      "category": "app-shell-desktop-mobile",
+      "summary": "Dio-based client with timeouts, bearer interceptor, token in secure storage, base URL persisted with an HTTPS-only guard (localhost and 10.0.2.2 allowed), typed ApiResponse, and refresh/401 handling. The mock-backend fallback in the source must be deleted.",
+      "sources": [
+        {
+          "repo": "rolo",
+          "paths": [
+            "lib/core/api/api_client.dart",
+            "lib/core/api/api.dart"
+          ],
+          "role": "primary",
+          "take": "api_client.dart: 15s/30s timeouts, Bearer interceptor, SharedPreferences base URL with HTTPS-only guard, flutter_secure_storage token, ApiResponse{success,data,error,statusCode}."
+        }
+      ],
+      "best_of_breed_reason": "Sole source; its HTTPS-only persisted base URL guard and secure token storage are right, but the large mock-backend fallback in onError (fake 200s for auth, enrich, sync, notion) is dangerous and must be deleted, and the default base URL lacks the /api prefix.",
+      "absorbs": [
+        "rolo/flutter-dio-api-client"
+      ],
+      "interface": "ApiClient(baseUrlProvider, tokenStore) with get/post/put/delete returning ApiResponse<T>; TokenStore (secure); BaseUrlStore with validate(); interceptors: auth, refresh-once, error-map.",
+      "generalization": [
+        "Delete mock fallback entirely.",
+        "Default base URL from build-time dart-define, with /api prefix handled in one place.",
+        "Map errors to typed failures; add 401 refresh-once interceptor."
+      ],
+      "depends_on": [],
+      "verification": [
+        "flutter test with mock adapter: HTTPS guard rejects http except localhost and 10.0.2.2; 401 triggers one refresh; timeouts map to failure.",
+        "Grep test that no mock fallback strings remain.",
+        "Token round-trip test through a fake secure storage."
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "repos_with_it": 1,
+      "lessons": [
+        "Never ship a client that fabricates successful responses on error.",
+        "Persisted base URL must be validated before use.",
+        "Tokens go in secure storage, never SharedPreferences."
+      ],
+      "external": [
+        "dio",
+        "flutter_secure_storage",
+        "shared_preferences"
+      ],
+      "risks": []
+    },
+    {
+      "id": "flutter-screen-templates",
+      "name": "Flutter screen templates",
+      "layer": "template",
+      "track": "flutter",
+      "category": "layout-page-template",
+      "summary": "Reusable Flutter screens: settings with grouped sections and toggles, dashboard home, profile with collapsing SliverAppBar header and tabs, and icon-card grid list.",
+      "sources": [
+        {
+          "repo": "rolo",
+          "paths": [
+            "lib/features/settings/presentation/settings_screen.dart",
+            "lib/features/settings/presentation/connected_accounts_screen.dart"
+          ],
+          "role": "primary",
+          "take": "grouped settings sections."
+        },
+        {
+          "repo": "rolo",
+          "paths": [
+            "lib/features/contacts/presentation/contact_detail_screen.dart",
+            "lib/features/dashboard/presentation/dashboard_screen.dart"
+          ],
+          "role": "secondary",
+          "take": "collapsing hero with quick actions and pinned tabs; home layout; icon-card grid with list detail."
+        }
+      ],
+      "best_of_breed_reason": "Sole source (rolo, maturity 2); these are layout templates with no logic worth keeping, so the value is the structure (grouped settings, collapsing profile header with pinned tabs, icon-card grid) rebuilt on theme tokens with semantics.",
+      "absorbs": [
+        "rolo/settings-page-template",
+        "rolo/collapsing-profile-header-tabs",
+        "rolo/dashboard-home-template",
+        "rolo/icon-grid-list-page"
+      ],
+      "interface": "SettingsScreen(sections), ProfileScaffold(header, tabs), HomeScreen(slots), IconGridPage(items, onTap); all take ThemeData tokens.",
+      "generalization": [
+        "Replace hard-coded colours with theme tokens; light and dark.",
+        "Sections declared as data.",
+        "Add Semantics and text scale tests."
+      ],
+      "depends_on": [
+        "flutter-app-shell"
+      ],
+      "verification": [
+        "Widget and golden tests at text scale 1.0 and 2.0 in light and dark.",
+        "flutter analyze with zero issues.",
+        "Semantics test: every tappable has a label."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 1,
+      "lessons": [
+        "Test at large text scale; fixed heights overflow.",
+        "Profile header collapse needs pinned tabs and a minimum height.",
+        "Declare settings sections as data so screens stay short.",
+        "Use theme tokens, not hard-coded colours (rolo is dark-locked)."
+      ],
+      "external": [
+        "flutter"
+      ],
+      "risks": []
+    },
+    {
+      "id": "detail-page-template",
+      "name": "Detail page templates (profile, bento, slide-over)",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Detail page patterns: six-column bento profile grid with ruled blocks and titled movements (plus skeleton, error and not-found variants), analytics detail (hero, KPI row, chart grid), and a slide-over drawer with tabbed sections for in-list detail. Header, tabs and rail primitives come from page-frame-primitives.",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/racing/profile/bento.tsx",
+            "src/components/racing/profile/profile-masthead.tsx",
+            "src/components/racing/profile/profile-hero.tsx"
+          ],
+          "role": "primary",
+          "take": "bento profile grid with ruled blocks and titled movements."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "dashboard/styles.css",
+            "dashboard/app.js"
+          ],
+          "role": "secondary",
+          "take": "slide-over detail drawer with tabbed sections."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/app/(app)/fees/page.tsx"
+          ],
+          "role": "secondary",
+          "take": "hero, KPI row and chart grid."
+        }
+      ],
+      "best_of_breed_reason": "Stridez's bento grid (spans 2/3/4/6, tones plain, boxed, sunken, feature and ruled, items-start) is the cleanest detail layout and ships with skeleton, error and 404 variants. Web-dashboard's drawer has the best overlay behaviour (role=dialog, aria-modal, closed drawer leaves the tab order, focus trap with return) but its twelve-plus tabs wrap and the title clips at 375px, so keep tab counts low. Edubuddy contributes the analytics arrangement at maturity 2.",
+      "absorbs": [
+        "stridez/bento-profile-grid",
+        "web-dashboard/slide-over-drawer-tabs",
+        "edubuddy/page-template-analytics-detail"
+      ],
+      "interface": "<DetailPage header tabs rail>, <BentoGrid blocks/>, <SlideOver open onClose tabs/>, <AnalyticsDetail hero kpis charts/>.",
+      "generalization": [
+        "Blocks as data; no racing vocabulary.",
+        "Slide-over uses ui-overlay drawer; tabs keyboard accessible.",
+        "Tab state in URL."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "ui-overlay"
+      ],
+      "verification": [
+        "Component tests for tab keyboard behaviour and focus return from the slide-over.",
+        "Visual test at 375 and 1280 widths (drawer title not clipped).",
+        "Closed slide-over is not in the tab order."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 4,
+      "lessons": [
+        "Tab state belongs in the URL.",
+        "Keep drawer tabs to a handful; twelve-plus tabs wrap and the real fix is fewer sections (web-dashboard).",
+        "A closed slide-over must leave the tab order (visibility transition) and return focus on close.",
+        "Use hairline rules rather than boxes for dense detail pages.",
+        "Check the drawer title at 375px; it clipped in the source."
+      ],
+      "external": [],
+      "risks": []
+    },
+    {
+      "id": "review-desk-template",
+      "name": "Review desk (three-pane triage)",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Triage template: filter rail, list and detail panes, same screen at /queue and /queue/<id>, keyboard J/K and option keys, 10-second undo toast through server reopen, and an all-clear empty state.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/app/(app)/queue/queue-screen.tsx",
+            "src/components/queue/queue-list.tsx",
+            "src/components/queue/review-pane.tsx"
+          ],
+          "role": "primary",
+          "take": "queue-screen.tsx three panes (filter rail lg:w-64, list lg:w-[24rem], detail flex-1); below lg detail replaces list; out-of-scope equals not-found. Cramped at 1440."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "dashboard/src/pages/review/",
+            "dashboard/src/lib/review.js"
+          ],
+          "role": "secondary",
+          "take": "UNDO_MS=10000 undo via server reopen, before() snapshot, movedText, keyboard triage."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "src/pages/NeedsYou.tsx",
+            "src/app/panels/Approvals.tsx"
+          ],
+          "role": "secondary",
+          "take": "J/K plus 1-4 option keys, AllClear celebrate state."
+        }
+      ],
+      "best_of_breed_reason": "Nitksaa has the route-driven structure (selection, filters and page in the URL so every row is an address) with unit tests for the list, screen and review pane, and a mobile fallback where the detail replaces the list. Content-machine's inbox has the safest triage: roving focus, j/k/a/r/e keys, 10 second undo through a server reopen, bulk approve, send-back with reason and a sticky action bar that raises toast clearance. Harness adds J/K with 1-4 option keys and a celebratory all-clear state.",
+      "absorbs": [
+        "nitksaa/three-pane-review-desk-template",
+        "content-machine/cm-approval-inbox",
+        "harness/needs-you-inbox"
+      ],
+      "interface": "<ReviewDesk filters list detail selectedId onAction undo/>, useTriageKeys(options), <UndoToast ms=10000/>, <AllClear/>.",
+      "generalization": [
+        "Panes widths as tokens; collapse filters at 1440.",
+        "Actions injected; undo via reopen action.",
+        "Selection from route."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "shell-keyboard-layer",
+        "ui-toast"
+      ],
+      "verification": [
+        "Playwright: j/k moves selection, undo within 10s reverts, last item shows all-clear.",
+        "Responsive: below lg the detail replaces the list and Back returns.",
+        "Unit test: undo uses the reopen action and restores the before() snapshot."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 3,
+      "lessons": [
+        "Selection, filters and page in the URL so every row is an address.",
+        "Undo calls the server reopen action, with a before() snapshot, not client state.",
+        "Raise toast clearance when a sticky action bar is present (body:has selector).",
+        "Three panes are cramped at 1440; collapse the filter rail.",
+        "Out-of-scope items look exactly like not-found."
+      ],
+      "external": [],
+      "risks": []
+    },
+    {
+      "id": "billing-pricing-pages",
+      "name": "Billing and pricing pages",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Pricing table with interval toggle, plan cards with entitlement badges, billing page with current plan, usage and credits, portal and checkout actions behind a small provider-neutral contract.",
+      "sources": [
+        {
+          "repo": "ecom",
+          "paths": [
+            "templates/billing.html",
+            "templates/pricing.html",
+            "templates/index.html:450-490"
+          ],
+          "role": "primary",
+          "take": "pricing.html and billing.html: POST /billing/subscribe, /billing/checkout, /billing/portal, API keys and credits state. Standalone inline CSS/JS with no tests."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/components/premium/plan-card.tsx"
+          ],
+          "role": "reference",
+          "take": "premium pricing surface (content cluster) for plan-card styling."
+        }
+      ],
+      "best_of_breed_reason": "Ecom is the only repo with a full billing and entitlement contract in the layout category; it is thin, Jinja-based and untested, so rebuild in React with the contract kept.",
+      "absorbs": [
+        "ecom/billing-and-pricing-pages"
+      ],
+      "interface": "<PricingTable plans interval onSelect/>, <PlanCard plan current/>, <BillingPage state onPortal onCheckout/>, <UsageMeter/>, <EntitlementBadge/>; contract types BillingState {plan, interval, credits, status}.",
+      "generalization": [
+        "Provider-neutral actions; Stripe/Razorpay behind adapters.",
+        "No inline CSS; tokens.",
+        "Currency and locale formatting from props."
+      ],
+      "depends_on": [
+        "page-frame-primitives",
+        "ui-primitives"
+      ],
+      "verification": [
+        "Component tests for interval toggle, current plan, disabled and loading states.",
+        "Contract test with mocked /billing/subscribe, /billing/checkout, /billing/portal.",
+        "axe on pricing and billing pages."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 1,
+      "lessons": [
+        "Entitlement state must come from the server on each render.",
+        "Never trust the client for plan status.",
+        "Checkout, portal and subscribe are separate actions with distinct failure copy.",
+        "Ecom has no tests; the contract test is part of the work."
+      ],
+      "external": [],
+      "risks": [
+        "Payments cluster owns the backend; this is UI only."
+      ]
+    },
+    {
+      "id": "event-pages-template",
+      "name": "Event microsite and calendar pages",
+      "layer": "template",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Event page sections (hero with countdown, mini-nav, agenda, speakers, sponsors, venue, registration), a filterable events calendar with a correct RFC 5545 .ics export.",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/site/src/components/microsite/landing.tsx",
+            "apps/site/src/components/microsite/sections.tsx",
+            "apps/site/src/components/microsite/agenda.tsx"
+          ],
+          "role": "primary",
+          "take": "hero, mini-nav, agenda, speaker set."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/pages/events/index.astro",
+            "apps/site/src/lib/city.ts"
+          ],
+          "role": "secondary",
+          "take": "events index with filters and .ics export; ICS builder uses Date.now() UID and does not escape commas/newlines (fix)."
+        },
+        {
+          "repo": "dd",
+          "paths": [
+            "index.html"
+          ],
+          "role": "reference",
+          "take": "ticker, hero, speakers, content blocks (m2)."
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "global-alumni-convention-2026.html"
+          ],
+          "role": "reference",
+          "take": "2956-line single file with base64 images; section list only."
+        }
+      ],
+      "best_of_breed_reason": "Isw's microsite is the most complete and best tested: hero with countdown and ticket card, sticky section mini-nav built with IntersectionObserver, agenda with day, track and room filters and a timezone caption, speaker grid with Dialog bios, with e2e and a11y specs and an accent override. Planet-group has an events data model and calendar page but its ICS builder uses Date.now() for UID and does not escape commas or newlines. Dd and web-design pages are visually rich but monolithic (a 2956-line single file with base64 images).",
+      "absorbs": [
+        "isw/event-microsite-sections",
+        "planet-group/events-calendar-page",
+        "dd/festival-home-page-template",
+        "web-design/event-convention-page-template"
+      ],
+      "interface": "<EventHero event/>, <AgendaTabs/>, <SpeakerGrid/>, <SponsorStrip/>, <VenueBlock/>, <EventCalendar events filters/>, buildIcs(events) with stable UID and escaping.",
+      "generalization": [
+        "Event schema as zod type.",
+        "ICS: UID stable (slug@domain), escape commas, semicolons and newlines, fold lines at 75 octets.",
+        "Timezone aware dates."
+      ],
+      "depends_on": [
+        "marketing-site-shell",
+        "page-frame-primitives"
+      ],
+      "verification": [
+        "ICS round-trip through ical.js: stable UID, commas and newlines escaped, lines folded at 75 octets.",
+        "Agenda filters and tabs keyboard test; mini-nav IntersectionObserver test.",
+        "axe on the example event page."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 4,
+      "lessons": [
+        "ICS UIDs must be stable across builds.",
+        "Escape commas, semicolons and newlines in ICS text.",
+        "Split single-file pages into components."
+      ],
+      "external": [
+        "ical.js (test)"
+      ],
+      "risks": []
+    },
+    {
+      "id": "directory-and-registry-pages",
+      "name": "Directory, registry hub and detail pages",
+      "layer": "template",
+      "track": "static",
+      "category": "layout-page-template",
+      "summary": "Reference pages for data-driven directories: registry hub listing, entity profile with sticky sidebar, sectioned reference page with sticky anchor dock and scrollspy, and directory strip and header.",
+      "sources": [
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/components/RegistryHub.astro",
+            "apps/site/src/lib/registries.ts",
+            "apps/site/src/pages/jobs/index.astro"
+          ],
+          "role": "primary",
+          "take": "directory listing template."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/site/src/components/RegistryDetail.astro",
+            "apps/site/src/lib/registries.ts"
+          ],
+          "role": "secondary",
+          "take": "entity profile with sticky sidebar; sticky anchor dock and scrollspy."
+        },
+        {
+          "repo": "dd",
+          "paths": [
+            "exhibitors.html"
+          ],
+          "role": "secondary",
+          "take": "strip, header, hero and stats, sticky filter (m2)."
+        }
+      ],
+      "best_of_breed_reason": "Planet-group's registry hub is one generic page driven by a REGISTRIES config (label, path, noun, schema type) so each route is a 4-line file, built across 5 registries and 6 cities at audit 100/100; the detail template emits JSON-LD and the audit checks one h1 and canonical; the dock uses IntersectionObserver scrollspy with history.replaceState. Dd's directory page is maturity 2 (Tailwind CDN, 63KB dataset inlined in the page) and is reference only.",
+      "absorbs": [
+        "planet-group/registry-hub-template",
+        "planet-group/registry-detail-template",
+        "planet-group/directory-dock-scrollspy",
+        "dd/directory-page-template"
+      ],
+      "interface": "<RegistryHub registry/>, <RegistryDetail entity/>, <AnchorDock sections/>, scrollspy script (IntersectionObserver).",
+      "generalization": [
+        "Registry config drives fields.",
+        "IntersectionObserver instead of scroll handlers.",
+        "Works without JS (anchors)."
+      ],
+      "depends_on": [
+        "astro-multi-tenant-site-template"
+      ],
+      "verification": [
+        "astro build with two registries; every registry route is a 4-line file using the shared hub.",
+        "Scrollspy test with IntersectionObserver mock; anchors still work with JS disabled.",
+        "Audit: one h1 and canonical on hub and detail; JSON-LD validates (CollectionPage/ItemList)."
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "repos_with_it": 2,
+      "lessons": [
+        "One generic hub driven by a registry config beats five hand-built listing pages.",
+        "Anchor docks must work as plain links with JS off.",
+        "Offset anchors under sticky headers (scroll-padding / rootMargin).",
+        "Audit every entity page for one h1, canonical and JSON-LD."
+      ],
+      "external": [
+        "astro"
+      ],
+      "risks": []
+    },
+    {
+      "id": "view-model-layer",
+      "name": "Server view-model layer with enforced layering",
+      "layer": "process",
+      "track": "ts-next",
+      "category": "layout-page-template",
+      "summary": "Convention and ESLint rule that pages import only view-model functions (not DB or services) so server data shapes are typed once and pages stay thin.",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/server/views",
+            "docs/ARCHITECTURE.md"
+          ],
+          "role": "primary",
+          "take": "view-model layer and the import-boundary eslint rule."
+        }
+      ],
+      "best_of_breed_reason": "Sole source; getfit is the only repo that enforces its server view-model layering with an import-boundary lint rule instead of documentation.",
+      "absorbs": [
+        "getfit/view-model-layer"
+      ],
+      "interface": "eslint-plugin boundaries config; example view-model module; docs.",
+      "generalization": [
+        "Make boundary paths configurable."
+      ],
+      "depends_on": [],
+      "verification": [
+        "RuleTester cases: a page importing the db module fails; a page importing a view-model passes.",
+        "Type test: view-model return types are plain serialisable objects.",
+        "Example app lints clean with the boundary rule on."
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "repos_with_it": 1,
+      "lessons": [
+        "Enforce layering with lint, not documentation.",
+        "Pages import view-models only; view-models own queries and shaping.",
+        "View-model outputs are plain serialisable data so they can be passed to client components."
+      ],
+      "external": [
+        "eslint-plugin-boundaries"
+      ],
+      "risks": []
+    }
+  ],
+  "deferred": [
+    {
+      "module": "harness/pty-terminal-signin",
+      "reason": "Niche: embedded xterm plus node-pty for CLI sign-in, only harness needs it. Revisit as an optional Electron plug-in (electron-pty-terminal) if a second desktop tool needs an in-app terminal; mac spawn-helper chmod lesson already captured in electron-package-and-smoke."
+    },
+    {
+      "module": "legalflow/spa-api-client-session-shell",
+      "reason": "Unsafe to generalise: server data is interpolated into innerHTML (stored XSS), the JWT sits in localStorage, inline onclick handlers and one global. Superseded by content-machine's cookie client in react-spa-runtime-kit and the escaping html helper in app-shell-vanilla."
+    },
+    {
+      "module": "mrko/client-portal-shell",
+      "reason": "Maturity 2 and the revision submit is fake (shows success, sends nothing), logo hard-coded, 1442-line page. The real portal patterns live in public-portal-shell (evntx, picasso, nitksaa) and token-link-pages."
+    },
+    {
+      "module": "mrko/public-portfolio-site",
+      "reason": "Maturity 2 with measured defects (invalid opacity utilities make the search input white-on-white, filter never sent to the API) and domain-specific gallery. Only the hero and lightbox ideas are reusable and are covered by marketing-sections-kit."
+    },
+    {
+      "module": "planet-group/home-magazine-template",
+      "reason": "14-section composition tied to Planet Group content models with heavy inline styles and legacy mysuru-* class names. Its section ideas are generic ones already in astro-multi-tenant-site-template and marketing-sections-kit; extract later only if a magazine vertical is needed."
+    },
+    {
+      "module": "stridez/broadsheet-front-page-template",
+      "reason": "Newspaper front page bound to racing content (nameplate, ear table, going ladder). The layout grammar (rules not boxes, drop cap) is captured as a note in page-frame-primitives; a magazine vertical template can revisit."
+    },
+    {
+      "module": "tcktng/catalog-home-sections",
+      "reason": "Ticketing catalog domain (rails, organiser band, city tiles); belongs in a ticketing vertical, not the generic template layer."
+    },
+    {
+      "module": "tcktng/checkout-flow-ui",
+      "reason": "Commerce vertical: 845-line page with emoji stepper icons and a hard-coded step, Razorpay specific. Belongs with the payments cluster; hold-timer component is in ui cluster."
+    },
+    {
+      "module": "web-design/luxury-service-portfolio-site-template",
+      "reason": "Bespoke client site: Tailwind CDN, fixed content, hero with about 250px dead space at 1280x800, defects recorded in survey. Generic ideas (announcement bar, WhatsApp-first conversion) are covered by marketing-site-shell and mobile-bottom-nav."
+    },
+    {
+      "module": "web-design/wordpress-tailwind-theme-scaffold",
+      "reason": "WordPress/PHP is outside the Foundry tracks and only web-design uses it. Revisit as a separate wordpress track if recurring client work appears."
+    },
+    {
+      "module": "web-design/wp-theme-auto-seed-and-cpt-patterns",
+      "reason": "WordPress-specific (auto-seed, custom post types); same reason as wordpress-tailwind-theme-scaffold. JSON-LD ideas are covered by the SEO cluster."
+    },
+    {
+      "module": "web-design/astro-dark-scroll-site-starter",
+      "reason": "Maturity 2 single 601-line page, no mobile menu below 768px, cursor none, Three.js and GSAP weight. The editorial Astro starter in astro-multi-tenant-site-template is the maintained base."
+    },
+    {
+      "module": "expenseflow/glass-login-telegram-approval",
+      "reason": "Telegram-specific approval login with measured defects (title contrast 1.09 in light theme, inputs outside a form so Enter does nothing, mostly inline styles). The passwordless flow is covered by MagicLinkForm in auth-screens-kit; a chat-approval method can be added there later."
+    }
+  ],
+  "gaps": [
+    "A shared accessible overlay primitive (focus trap, inert background, scroll lock, focus return) used by every drawer, dialog and sheet: isw and getfit each hand-roll one, edubuddy has none, and the shell, menu and slide-over candidates all depend on the ui cluster delivering it.",
+    "A shell that has sidebar, bottom tab bar and top bar in one coherent responsive system: picasso, nitksaa and web-dashboard have no phone bottom navigation, stridez has no desktop sidebar; app-shell-dashboard plus mobile-bottom-nav must be composed and tested together.",
+    "Breadcrumb and document-title system generated from the nav registry with lint enforcement of one h1 per page (picasso has PageTitle but 21 pages bypass it).",
+    "Skeleton generation from a layout descriptor: nitksaa hand-built 13 skeleton files and picasso asked for a shared PageSkeleton.",
+    "Responsive data-table pattern (cards on phones, density control, sticky header) specific to list pages; list-page-template assumes the ui cluster supplies the table.",
+    "i18n and RTL-ready shell: locale switcher, direction attribute, localised nav labels (stridez has a cookie catalogue, nobody wires it into the shell).",
+    "Theme boot: light/dark/system script before paint plus meta theme-color generated from tokens (stridez inlines a THEME_SCRIPT in global-error; no repo ships a reusable one).",
+    "Notification centre and activity drawer in the top bar; only badge counts exist today.",
+    "Global search results page and entity-aware command palette (palette today only searches navigation).",
+    "Tenant or workspace switcher as a generic slot with persistence and permission-aware list; evntx and picasso each have a bespoke one.",
+    "Billing, plan and usage settings screens: only ecom has a thin Jinja version; no React implementation exists.",
+    "Flutter: tablet and desktop adaptive layout, tests (rolo has zero), accessibility semantics and a real auth flow.",
+    "Electron: auto-update, code signing and notarisation pipeline; harness only builds unsigned packages.",
+    "Error-reporting hook for ErrorBoundary and global-error so apps can plug Sentry or a logger without editing templates.",
+    "Print stylesheets for list, detail and receipt pages (only web-dashboard's status page has them).",
+    "Consistent empty-state and zero-data illustrations or icon set; empty states are text-and-button panels with no shared illustration system."
+  ],
+  "json_path": "/home/user/Misc/foundry/docs/synthesis/clusters/layouts-shells-templates.json",
+  "md_path": "/home/user/Misc/foundry/docs/synthesis/clusters/layouts-shells-templates.md"
+}

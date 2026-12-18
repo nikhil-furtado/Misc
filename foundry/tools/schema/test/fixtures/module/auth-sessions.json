@@ -1,0 +1,163 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "auth-sessions",
+  "title": "Hashed server-side sessions",
+  "summary": "Hashed server-side sessions with rotation, revocation and a credential reset lifecycle.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "B",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@1",
+    "core-config-env@1",
+    "sec-http-guards@1",
+    "auth-credentials@1",
+    "db-client@1"
+  ],
+  "optional": [
+    "sec-audit-log@1"
+  ],
+  "provides": [
+    "auth.session",
+    "auth.reset-lifecycle"
+  ],
+  "exclusive": [
+    "auth.session"
+  ],
+  "npm": {
+    "drizzle-orm": "pin",
+    "postgres": "pin"
+  },
+  "npm_dev": {},
+  "env": [
+    {
+      "name": "SESSION_SECRET",
+      "required": true,
+      "secret": true,
+      "min_length": 32,
+      "dev_default": null,
+      "doc": "Signs the session cookie envelope. No default anywhere; `foundry new` writes a random value to the git-ignored .env.local."
+    }
+  ],
+  "db": {
+    "prefix": "auth_",
+    "tables": [
+      "auth_sessions",
+      "auth_reset_tokens"
+    ],
+    "schema": "src/schema.ts",
+    "migrations": "migrations"
+  },
+  "exports": {
+    ".": "src/index.ts",
+    "./server": "src/server.ts",
+    "./next": "src/next.ts"
+  },
+  "ports": [
+    {
+      "name": "SessionStore",
+      "file": "src/ports.ts",
+      "contract_test": "test/port-contract.ts",
+      "adapters": [
+        "memory",
+        "drizzle"
+      ]
+    }
+  ],
+  "contributes": {
+    "jobs": [
+      {
+        "name": "auth.purge-expired-sessions",
+        "schedule": "17 3 * * *",
+        "export": "purgeExpired"
+      }
+    ]
+  },
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-auth-sessions-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The raw session token is never persisted or logged; only its SHA-256 hash is stored.",
+      "test": "test/session.test.ts::[INV-auth-sessions-1] stores only the token hash",
+      "probe": {
+        "file": "src/manager.ts",
+        "find": "tokenHash: sha256(token)",
+        "replace": "tokenHash: token"
+      }
+    },
+    {
+      "id": "INV-auth-sessions-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A cookie signed with a retired or missing secret is rejected and never silently re-signed.",
+      "test": "test/cookie.test.ts::[INV-auth-sessions-2] rejects a cookie signed with a retired secret",
+      "probe": {
+        "file": "src/cookie.ts",
+        "find": "if (!verifySignature(value, secret)) return null",
+        "replace": "if (false) return null"
+      }
+    },
+    {
+      "id": "INV-auth-sessions-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Password change and role change rotate the session; revokeAll invalidates every other session of the user in one statement.",
+      "test": "test/rotation.test.ts::[INV-auth-sessions-3] revokeAll keeps only the excepted session",
+      "probe": {
+        "file": "src/manager.ts",
+        "find": "WHERE user_id = ${userId} AND id <> ${exceptId}",
+        "replace": "WHERE id = ${exceptId}"
+      }
+    },
+    {
+      "id": "INV-auth-sessions-4",
+      "class": "design",
+      "severity": "ux",
+      "rule": "Touch writes are throttled to one per touch interval so a busy page does not turn every read into a write.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "needs": [
+      "postgres16"
+    ],
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "auth.session"
+    ],
+    "keywords": [
+      "login",
+      "session",
+      "cookie",
+      "logout",
+      "password reset"
+    ],
+    "when_to_use": "The app has signed-in users and needs server-side sessions that can be revoked.",
+    "not_for": [
+      "stateless JWT-only designs",
+      "API keys for machine clients"
+    ],
+    "suggests": [
+      "rbac",
+      "auth-ui"
+    ]
+  }
+}

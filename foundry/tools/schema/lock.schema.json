@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foundry/lock.schema.json",
+  "$comment": "Contract v1. foundry.lock.json in a generated app (FRAMEWORK-SPEC 5.4): the truth about what is installed. Paths are relative and canonical: no . or .. segment, no empty segment, no backslash, no control character or line terminator (see $defs.relPath); hashes are sha256:<64 hex>. The lock never stores an absolute path.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "foundry", "template", "dest", "themes", "pins_hash", "modules", "template_files", "generated",
+    "detached", "workspaces"
+  ],
+  "$defs": {
+    "relPath": {
+      "$comment": "A path relative to the app root, in canonical form: not absolute, no drive prefix, no empty segment, no trailing slash, no segment made only of dots and spaces (so no . or ..), no backslash, control character or Unicode line terminator. A segment such as [...key] is fine. [\\s\\S] is used instead of . in the lookaheads because . does not match a line terminator.",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*//)(?![\\s\\S]*/$)(?![\\s\\S]*(?:^|/)[. ]+(?:/|$))[^\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
+    },
+    "destPath": {
+      "$comment": "A directory relative to the app root: . or a canonical path over [A-Za-z0-9_./-] with the same rules as relPath.",
+      "type": "string",
+      "pattern": "^(?:\\.|(?!/)(?![\\s\\S]*//)(?![\\s\\S]*/$)(?![\\s\\S]*(?:^|/)[. ]+(?:/|$))[A-Za-z0-9_./-]+)$"
+    },
+    "fileHashes": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/relPath" },
+      "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "api", "install", "added_by", "files"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+        "api": { "type": "integer", "minimum": 1 },
+        "install": { "enum": ["managed", "owned"] },
+        "added_by": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "files": { "$ref": "#/$defs/fileHashes" }
+      }
+    },
+    "zone": { "enum": ["vendor", "scaffold", "generated", "detached"] },
+    "sha": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "foundry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "kit"],
+      "properties": {
+        "schema": { "const": 1 },
+        "kit": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "options"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
+        "options": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+        }
+      }
+    },
+    "dest": { "$ref": "#/$defs/destPath" },
+    "themes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pack", "sha256"],
+        "properties": {
+          "pack": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "sha256": { "$ref": "#/$defs/sha" }
+        }
+      }
+    },
+    "pins_hash": { "$ref": "#/$defs/sha" },
+    "modules": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/module" }
+    },
+    "template_files": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/relPath" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sha256", "zone"],
+        "properties": {
+          "sha256": { "$ref": "#/$defs/sha" },
+          "zone": { "$ref": "#/$defs/zone" }
+        }
+      }
+    },
+    "generated": { "$ref": "#/$defs/fileHashes" },
+    "detached": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+    },
+    "workspaces": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/destPath" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dest", "modules"],
+        "properties": {
+          "dest": { "$ref": "#/$defs/destPath" },
+          "modules": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+            "additionalProperties": { "$ref": "#/$defs/module" }
+          }
+        }
+      }
+    }
+  }
+}

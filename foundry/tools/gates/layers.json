@@ -1,0 +1,120 @@
+{
+  "$comment": "FRAMEWORK-SPEC 4.4, read by C05. direction: the layers a module of each layer may import ('*' is any). roles: which files are glue entries and which are tests (anything goes). pure: what a file in the pure entry graph (src/index.* and everything it imports) may not import, per column of rule L2. appProvided: framework packages the app template supplies, so a module need not declare them.",
+  "direction": {
+    "foundation": [
+      "foundation",
+      "design",
+      "tooling"
+    ],
+    "design": [
+      "foundation",
+      "design"
+    ],
+    "platform": [
+      "foundation",
+      "platform",
+      "design"
+    ],
+    "ui": [
+      "foundation",
+      "design",
+      "ui",
+      "platform"
+    ],
+    "vertical": [
+      "foundation",
+      "platform",
+      "ui",
+      "design",
+      "vertical"
+    ],
+    "template": [
+      "*"
+    ],
+    "tooling": [
+      "*"
+    ],
+    "process": [
+      "*"
+    ]
+  },
+  "neverImported": [
+    "template"
+  ],
+  "runtimeNeverImports": [
+    "tooling",
+    "process"
+  ],
+  "roles": {
+    "glue": [
+      "src/server.ts",
+      "src/server.tsx",
+      "src/client.ts",
+      "src/client.tsx",
+      "src/next.ts",
+      "src/next.tsx",
+      "src/actions.ts",
+      "routes/"
+    ]
+  },
+  "columns": {
+    "non-ui": {
+      "layers": [
+        "foundation",
+        "platform",
+        "design"
+      ],
+      "pureBannedPackages": [
+        "react",
+        "react-dom",
+        "next",
+        "server-only"
+      ],
+      "platformValueImportsInPure": true
+    },
+    "ui": {
+      "layers": [
+        "ui",
+        "vertical"
+      ],
+      "kinds": [
+        "ui"
+      ],
+      "pureBannedPackages": [
+        "next",
+        "server-only"
+      ],
+      "platformValueImportsInPure": false
+    }
+  },
+  "foundationBannedBuiltins": [
+    "fs",
+    "fs/promises",
+    "net",
+    "http",
+    "https",
+    "http2",
+    "child_process",
+    "dgram",
+    "dns",
+    "dns/promises",
+    "tls",
+    "cluster",
+    "worker_threads",
+    "readline",
+    "inspector",
+    "repl",
+    "vm",
+    "v8"
+  ],
+  "appCodePrefixes": [
+    "@/",
+    "~/"
+  ],
+  "appProvided": [
+    "react",
+    "react-dom",
+    "next",
+    "server-only"
+  ]
+}

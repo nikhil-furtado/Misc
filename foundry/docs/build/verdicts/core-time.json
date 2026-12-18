@@ -1,0 +1,157 @@
+{
+  "unit": "core-time",
+  "round": 2,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 9,
+  "acceptance_total": 9,
+  "acceptance_held": 9,
+  "acceptance": [
+    {
+      "item": "foundry verify core-time --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "run-heavy node bin/foundry.mjs verify core-time --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so exit 1 / verified-partial for that reason only. Strict tsc, vitest in both zones and guard --copy-set are green (below)."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test as ported or not portable (C24); candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass (53 scanned). Ported tests table covers getfit, vep, tcktng, evntx and stridez test files with titles or reasons; L0479-L0482 map to INV-1/14, INV-2, INV-3 + tz-matrix, INV-4; the four date-tz-kit and three core-utils verification items each map to a test."
+    },
+    {
+      "item": "tsc strict",
+      "holds": true,
+      "evidence": "Temp tsconfig extending tsconfig.base.json (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes) with node types over src, test and examples: exit 0 (run-heavy). Root tsc -p tools/toolchain/tsconfig.root.json: 22 errors, none in core-time. npx eslint modules/core-time: 0 problems."
+    },
+    {
+      "item": "vitest run under three TZ values via test-tz.sh, all green",
+      "holds": true,
+      "evidence": "Runner is test/tz-matrix.mjs (recorded deviation): run-heavy node modules/core-time/test/tz-matrix.mjs exit 0, 52/52 under UTC, Asia/Kolkata, Asia/Dubai, America/New_York. Also 52/52 under Pacific/Chatham, and with FOUNDRY_TEST_SHUFFLE=13 under Asia/Kolkata and America/New_York (cwd /tmp, --root repo)."
+    },
+    {
+      "item": "DST fixtures for 4 zones",
+      "holds": true,
+      "evidence": "test/dst.test.ts covers New York, London, Lord Howe and India. Independent sweep over all 418 Intl zones, every 3rd day of 1880-85, 1940-46, 1968-75, 1990-94, 2010-13, 2024-27 (1.73M zone-days): start/end of day contiguous, a second before the start is the previous date, 5.2M wall-time round trips (skipped times only move forward) and datetime-local round trips: 0 anomalies (10 flagged days were midnight-gap days such as Monrovia 1972-01-07 and Vancouver 1884-01-01, correctly moved forward)."
+    },
+    {
+      "item": "Mutation check: swapping in Date.getHours() fails at least five tests",
+      "holds": true,
+      "evidence": "test/mutation.test.ts applies the swap to a temp copy and asserts >= 5 failing battery cases under five server zones; the declared INV-1 probe applied to my copy fails that test under UTC and Asia/Kolkata."
+    },
+    {
+      "item": "vitest unit tests for each helper incl. empty/zero inputs",
+      "holds": true,
+      "evidence": "text.test.ts covers every text/stat export with empty and zero cases; v8 coverage (pinned @vitest/coverage-v8 5.1.2 in a temp prefix): statements 99.68%, branches 96.11%, functions 100%, lines 100%."
+    },
+    {
+      "item": "localStorage corruption test (invalid JSON, quota error) returns defaults",
+      "holds": true,
+      "evidence": "[INV-core-time-11] passes and now also covers the no-guard path. My probes: null/5/[]/missing key/nested wrong kind/__proto__ key for object defaults, object for array default, string for number, number for null: all give the defaults; a 200k-deep stored array, throwing getItem/setItem/removeItem handled. Declared probe (guard ?? value !== undefined) fails the test."
+    },
+    {
+      "item": "src line count is within the size budget for effort S",
+      "holds": true,
+      "evidence": "src = 600 lines (date-only 171, zone 171, text 179, storage 63, index 16) <= 600, exactly at budget; C19 pass; every file < 400 lines."
+    }
+  ],
+  "invariants_attacked": 13,
+  "invariants_survived_attack": 1,
+  "prior_findings": [
+    {
+      "finding": "major: value import of systemClock pulled node:crypto into client builds",
+      "status": "fixed",
+      "evidence": "zone.ts:4 is `import type { Clock }`; todayIn(zone, clock) requires the clock. Pinned next 15.5.29 build of a scratch app whose 'use client' component imports the whole entry (import * plus jsonStore, parseZonedInput, toZonedInputValue, relativeLabel, todayIn, fixedClock, stableStringify) succeeds and prerenders the expected values; control with the value import restored fails with UnhandledSchemeError node:crypto. INV-16 test kills the declared probe and six own mutants (value import with default, bare 'crypto', multi-line import, export-from, side-effect import, import after an inline comment)."
+    },
+    {
+      "finding": "major: jsonStore without a guard returned wrong-kind JSON as T",
+      "status": "fixed",
+      "evidence": "storage.ts sameKind checks typeof, arrays, null and every default key recursively; probes above; INV-11 test kills the declared probe and four own mutants (see minor finding on two surviving branches)."
+    },
+    {
+      "finding": "minor: relativeLabel used Date.parse (server-zone dependent)",
+      "status": "fixed",
+      "evidence": "instantFromText accepts only Z/offset text; bare text, 'March 7', RFC 1123 dates give '—' under every server zone; mutant back to Date.parse fails its test."
+    },
+    {
+      "finding": "minor: offsets rounded to whole minutes",
+      "status": "fixed",
+      "evidence": "startOfDayUtc('1900-01-01','Asia/Kolkata') = 1899-12-31T18:38:50Z, Monrovia 1971 = 00:44:30Z; whole-zone sweep clean; rounding mutant fails its test."
+    },
+    {
+      "finding": "minor: instants outside 0001-9999 read as wrong dates",
+      "status": "fixed",
+      "evidence": "zonedParts throws RangeError at -62135596800001 ms in UTC and for 0001-01-01T00:00Z in Los Angeles; parseZonedInput('0001-01-01T05:00+14:00','UTC') is null; era-ignored mutant fails."
+    },
+    {
+      "finding": "minor: stableStringify diverged from JSON (holes, boxed, toJSON key)",
+      "status": "fixed",
+      "evidence": "[1,,3] -> [1,null,3]; boxed Number/String/Boolean unwrap; toJSON receives its key; BigInt.prototype.toJSON honoured; three mutants fail."
+    },
+    {
+      "finding": "minor: median/percentile overflow",
+      "status": "fixed",
+      "evidence": "median([1e308,1e308]) = 1e308, percentile([-MAX,MAX],50) = 0; percentile monotone and within [min,max]; two overflow mutants fail."
+    },
+    {
+      "finding": "minor nits: fiscalYear message, Wire `tz`, initials('ßeta')",
+      "status": "fixed",
+      "evidence": "fiscalYear('0001-02-01') -> RangeError 'that year span leaves years 0001-9999'; Wire uses tenant.timeZone and runs; initials('ßeta') = 'ßE'."
+    }
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py core-time --stdout; read FRAMEWORK-SPEC.md 4.x (module contract) excerpts; read src/*.ts, AGENT.md, module.json lessons, test titles",
+    "tools/toolchain/run-heavy node bin/foundry.mjs verify core-time --strict (exit 1: not-installed runtime checks only)",
+    "TZ={Asia/Kolkata,UTC,America/New_York,Pacific/Chatham} run-heavy vitest run --root <repo> modules/core-time (cwd /tmp): 52/52 each; FOUNDRY_TEST_SHUFFLE=13 under Asia/Kolkata and America/New_York: 52/52",
+    "run-heavy node modules/core-time/test/tz-matrix.mjs (repo root): exit 0, 4 zones",
+    "run-heavy tsc -p /tmp/fv-core-time-2/tsc/tsconfig.json --noEmit (strict over src, test, examples): exit 0; run-heavy tsc -p tools/toolchain/tsconfig.root.json --noEmit: 22 errors, none in core-time",
+    "npx eslint modules/core-time: 0 problems; node tools/scanners/guard.mjs modules/core-time --copy-set --layer foundation --kind lib: 20 files, 0 errors, 0 warnings",
+    "mutation harness over a /tmp copy: 7 declared probes + 44 own mutations, each against its cited test with -t under UTC and Asia/Kolkata",
+    "hostile-input probe test (jsonStore kinds, relativeLabel text forms, fixedClock, era/year edges, historic offsets, DST gaps incl. Apia/Kwajalein, fiscal edges, initials, stableStringify vs JSON, statistics near MAX_VALUE) under UTC and Asia/Kolkata: identical results",
+    "whole-zone sweep: 418 zones x 1.73M zone-days, start/end-of-day, wall-time and datetime-local round trips (381 s)",
+    "npm install @vitest/coverage-v8@5.1.2 vitest@5.1.2 in /tmp/fv-core-time-2/cov (pinned); vitest --coverage over a copy",
+    "next build (root-pinned next 15.5.29) of a scratch app with a 'use client' component importing core-time: success; control with value import of systemClock: UnhandledSchemeError node:crypto",
+    "foundry add core-time --no-register into a scratch app (lock from tools/apply/src/lock.mjs emptyLock + kitFacts): installs core-ids-utils + core-time, PROVENANCE.md excluded; installed tests + AGENT.md Wire snippet run there: 53/53",
+    "node -e Intl.DateTimeFormat timeZone acceptance probe (offset and case-variant names)",
+    "stableStringify vs JSON.stringify maximum nesting depth probe",
+    "hygiene grep of the copy set; git status --short (read-only); deleted /tmp/fv-core-time-2"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "modules/core-time/src/zone.ts:23-45 (formatter / assertTimeZone)",
+      "what": "assertTimeZone, documented as 'unless timeZone is an IANA zone' and recommended in AGENT.md Install for validating a tenant's zone when it is saved, accepts ECMA-402 offset zones ('+05:30', '-0800', '+05', '+23:59') and returns case variants unchanged ('asia/kolkata'), because Node 22's Intl accepts both. Inside this module they behave, but a saved '+05:30' means 5:30 WEST in Postgres `AT TIME ZONE` (POSIX sign), is refused by older browsers' Intl (client parseZonedInput then throws), and is exactly the fixed-offset tenant zone AGENT.md tells agents not to use; 'asia/kolkata' fails Python zoneinfo on case-sensitive filesystems.",
+      "fix": "In assertTimeZone (or formatter) refuse names starting with '+' or '-', and return a canonical spelling (e.g. accept only a case-sensitive match against Intl.supportedValuesOf('timeZone') plus 'UTC' and link names whose resolvedOptions().timeZone differs only by canonicalisation, or return the resolved name); add '+05:30' and 'asia/kolkata' to the INV-6 test."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-time/AGENT.md Wire ('pass globalThis.localStorage in the browser') and src/storage.ts:23-38",
+      "what": "In browsers that block storage (Chrome with cookies blocked, sandboxed iframes) reading window.localStorage itself throws a SecurityError DOMException. Following AGENT.md literally evaluates `globalThis.localStorage` in the caller, outside jsonStore's try, so the page breaks although the module promises storage 'can never break a page' and covers only a throwing getItem.",
+      "fix": "Accept a getter (`storage: StorageLike | (() => StorageLike | null | undefined) | null`) and call it inside each try, or document a guarded lookup in AGENT.md (`let s = null; try { s = globalThis.localStorage ?? null } catch {}`) and test a storage whose property access throws."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-time/test/storage.test.ts:25-77 ([INV-core-time-11])",
+      "what": "Two sameKind branches are not pinned by the cited test: mutating the scalar branch to `typeof value === typeof like` (a null default then accepts {} and []) and dropping `|| Array.isArray(value)` (an array accepted for an object default such as {} or one with a 'length' key) both keep INV-11 green under UTC and Asia/Kolkata. The production code is correct; the test only checks '1' for the null default. Also the 'fresh copy of the defaults' clause of INV-11 is only caught by the neighbouring test, not the cited one.",
+      "fix": "Add '{}' and '[]' for the null default and '[]' for a `{}` default (and `{ length: 0 }`) to the INV-11 test, plus a read()-twice identity check."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-time/src/text.ts:153-171 (relativeLabel)",
+      "what": "Non-string, non-Date values are used as numbers: relativeLabel(null, now) is '56 years ago' and true is 1 ms, where undefined gives '—' (a nullable column reaching it through `any` or JS shows a confident wrong label). 360-364 days print '12 months ago'. Postgres text timestamps ('2026-12-17 09:00:00+00', short '+00' offset) and lowercase 'z' give '—'.",
+      "fix": "`typeof at === 'number' ? at : Number.NaN` for anything that is not a Date or string; switch to years when Math.floor(days / 30) >= 12; optionally accept ' ' as the separator and '+HH' offsets in instantFromText."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-time/src/zone.ts:143-148 (inQuietHours)",
+      "what": "The window accepts 'HH:MM:SS' (TIME_RE) but compares whole minutes, so seconds are silently dropped: at 21:00:30 a window from '21:00:45' is already quiet.",
+      "fix": "Compare seconds (hour*3600+minute*60+second against c.h*3600+c.m*60+c.s) or refuse seconds in quiet-hour windows; add the case to the INV-4 test."
+    },
+    {
+      "severity": "minor",
+      "where": "modules/core-time/src/text.ts:129-145, src/zone.ts:101-106, src/zone.ts:137-139, src/index.ts, src/storage.ts:29",
+      "what": "Nits: stableStringify recurses (max nesting about 1,757 vs JSON.stringify's 4,092 here) and encodes arrays through their iterator (an array with an own Symbol.iterator gives '[9]' where JSON gives '[1,2,3]'), against its 'same values as JSON.stringify' doc; fixedClock(9e15) accepts a finite number outside the Date range and its now() is an Invalid Date; endOfDayUtc('9999-12-31', zone) throws the internal 'epoch day out of range' message; the YearSpan and ZonedParts return types are not exported from the entry; jsonStore silently turns NaN/Infinity/Date defaults into null/string (only undefined is refused).",
+      "fix": "Index loop over arrays (for i < v.length); check |ms| <= 8.64e15 in fixedClock; a clear RangeError in endOfDayUtc for the last day; `export type { YearSpan }` / `ZonedParts`; refuse defaults whose JSON round trip differs (JSON.parse(fallback) deep-equal check) or document it."
+    }
+  ],
+  "notes": "Verdict pass: every acceptance item holds, the gates I ran are green (verify --strict fails only on not-installed runtime checks, so verified-partial is the correct status and is confirmed), both round-1 majors and all round-1 minors are fixed and independently re-proved, and only minor findings remain. Attack results: all 7 declared probes (INV-1, 2, 4, 6, 7, 11, 16) fail their cited tests under UTC and Asia/Kolkata; 44 own mutations across INV-2/4/5/6/7/8/9/10/11/12/13/16 and the fix tests: 39 killed by their cited test (the shared-defaults mutant by the neighbouring 'fresh copies' test), 1 killed only under UTC, 2 surviving, 2 equivalent. Details: two INV-11 branch mutants (finding 3, counted as the one invariant with surviving mutants), an INV-4 local-getters mutant that survives only when the server zone equals the tested zone (killed under UTC and by the INV-1 mutation test and tz-matrix), and two equivalent mutants (dropping zonedParts' year check and yearSpan's 9999 bound still throw RangeError via dateOnly/addMonths). The client-safe walker is conservative (it also flags `import { type X }`, which SWC would erase), which is safe. Whole-zone sweep of 418 zones and 1.73M zone-days found no conversion defect; probe results are identical under UTC and Asia/Kolkata. foundry add core-time installs into a scratch app and the copied tests plus the Wire snippet pass there. The builder's fix commit (0d4f937) touched only modules/core-time plus the integrator's report; other modified files in the tree belong to other agents. The pinned coverage packages were installed only into a /tmp prefix. Experiment directories /tmp/fv-core-time-2 were deleted; no processes left running."
+}

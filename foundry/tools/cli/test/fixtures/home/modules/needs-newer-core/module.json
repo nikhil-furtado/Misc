@@ -1,0 +1,39 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "needs-newer-core",
+  "title": "Needs a newer core",
+  "summary": "Requires an api major of core-errors that does not exist.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "B",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [
+    "core-errors@2"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "needs-newer-core"
+    ],
+    "when_to_use": "Fixture module.",
+    "not_for": []
+  }
+}

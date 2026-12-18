@@ -1,0 +1,146 @@
+/*
+ * Base layer: a small reset, body typography from the token contract, the focus ring, and touch rules.
+ *
+ * Colours come only from contract roles (var(--canvas), var(--ink-1), var(--ring)); this file declares no colour
+ * custom property, so the contrast gate has nothing new to measure here.
+ */
+@layer base {
+  :root {
+    /* The ring: width may grow, never shrink (base enforces max(2px, ...)); offset may go negative for an inset ring. */
+    --fd-focus-width: 2px;
+    --fd-focus-offset: 2px;
+    /* Touch target on coarse pointers; may grow (48px), never below 44px (WCAG 2.5.8 asks 24px, phones need 44px). */
+    --fd-target-min: 44px;
+  }
+
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    /* A sticky header or bottom bar must never hide the anchor or the focused control (safe-area.css sets the heights). */
+    scroll-padding-top: calc(var(--fd-header-h, 0px) + var(--fd-safe-top, 0px));
+    scroll-padding-bottom: calc(var(--fd-footer-h, 0px) + var(--fd-safe-bottom, 0px));
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: var(--canvas);
+    color: var(--ink-1);
+    font-family: var(--font-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  input,
+  button,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* No double-tap zoom delay on controls. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  [hidden]:not([hidden="until-found"]) {
+    display: none !important;
+  }
+
+  /*
+   * The focus ring: opaque contract role, solid, at least 2px, 2px outside the element. !important inside @layer base
+   * is the strongest author declaration there is (an earlier layer's !important beats later layers' and unlayered
+   * !important), so no component, utility or `!outline-none` can remove or thin it. Longhands, so an invalid
+   * --fd-focus-width loses only the width (the initial width is still visible).
+   */
+  :focus-visible {
+    outline-style: solid !important;
+    outline-color: var(--ring) !important;
+    outline-width: max(2px, var(--fd-focus-width)) !important;
+    outline-offset: var(--fd-focus-offset) !important;
+  }
+
+  /*
+   * Coarse pointers (phones, tablets): 44px targets, and 16px or larger text in fields so iOS does not zoom the page
+   * on focus. Both floors are !important for the same reason as the ring: a `min-h-8` or `text-sm` utility on a
+   * control is the usual way a small target or the zoom comes back. To make targets larger, raise --fd-target-min.
+   * A textarea keeps a normal floor so its own min-h-* still sets its height. Checkboxes, radios and ranges are
+   * sized by their label, not here.
+   */
+  @media (pointer: coarse) {
+    button,
+    summary,
+    select,
+    [role="button"],
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
+      min-height: max(44px, var(--fd-target-min)) !important;
+    }
+
+    textarea {
+      min-height: max(44px, var(--fd-target-min));
+    }
+
+    button,
+    [role="button"] {
+      min-width: max(44px, var(--fd-target-min)) !important;
+    }
+
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+}

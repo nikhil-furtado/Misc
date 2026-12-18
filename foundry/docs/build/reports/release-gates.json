@@ -1,0 +1,90 @@
+{
+  "unit": "release-gates",
+  "round": "fix-4",
+  "status": "verified-partial",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && $R node bin/foundry.mjs verify release-gates --strict ; cd /tmp/<scratch> && TZ=Asia/Kolkata $R node --test $(ls /home/user/Misc/foundry/modules/release-gates/test/*.test.mjs | shuf) && TZ=UTC $R node --test $(ls .../test/*.test.mjs | shuf) ; $R node_modules/.bin/eslint modules/release-gates ; node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool ; git clone /home/user/Misc /tmp/<clone> && copy modules/release-gates in && git add it && node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json --json",
+  "verify_exit": 1,
+  "summary": "Fix round 4 (extra round). Major: the two stale smoke pins on docs/build/verdicts/core-observability.json (allow[40], allow[41]) are deleted, and the BUILD-PLAN.json line pin (allow[39]) is gone too: that line quotes an interface sketch (a dotted name, a call, then a return-type arrow), and the scan now treats a call followed by '->' as not a value in any file, so no pin is needed. The smoke config no longer pins any file under docs/build or the build plan, and its comment says so. Full smoke on a fresh clone of HEAD 2dccd7d with this round's module copied in and staged: tree, scan and drift ran; the only finding is a pii:phone on docs/build/verdicts/core-money.json line 136 (a phone-format sample in another unit's verdict; not pinned, listed for redaction at the source); no unused-allow, no secret finding. Minors: (1) the closed-literal class is now any non-space character but its own quote (bounded 16..512), and an unquoted value runs to whitespace in env-style files (.env*, properties, ini, cfg, conf, YAML, TOML, shell) with a trailing comma or semicolon dropped; in docs, JSON and code an unquoted run still ends at a quote, because there a quote opens a string inside a call or quoted code (measured: widening it everywhere produced about 40 false positives across this repository's docs and tests), documented in AGENT.md Gotchas and PROVENANCE Deviations. 300 generated values from 91 printable characters (quotes, backticks, commas, semicolons) are all found in .env unquoted, YAML double-quoted and JS literals. (2) In code a value a quote opened is a literal when that quote closes later on the line (a space inside) or the run is longer than 512 characters, so both are reported; a short literal's tail ('x'.concat(...)) is still an expression; the line's last quote is cached so the rule stays linear. (3) INV-25 gained code-comment cases (an unquoted random run, a run with '(' not after an identifier, a bare identifier-like run); the three round-4 survivors are now killed. (4) pass, passphrase and words starting with secret, token or password (not a plural: SECRETKEY yes, SECRETS_MANAGER no) are credential names; PWD stays out; INV-26 table extended. (5) readIndex returns an iterator of [path, versions] that reads one ~64 MB batch of blobs at a time as scanFiles consumes it (batch size is a parameter, tested at one byte). (6) A secret allow entry without a fingerprint is named in a note on the scan check. (7) AGENT.md Verify lists INV-2, 4, 5, 12, 13, 16 to 23 and 25 to 30. New INV-release-gates-30 (security, probe) covers values holding any character and unclosable literals in code.",
+  "findings_addressed": [
+    {
+      "finding": "major: smoke allow[40], allow[41] pinned to an older core-observability verdict; full smoke exits 1 at HEAD",
+      "fix": "Both entries deleted; allow[39] (BUILD-PLAN.json line pin) deleted as well because the scan no longer reports that line (src/scan.mjs SIGNATURE: a call followed by '->' is an interface sketch). Smoke $comment updated: files rewritten every round are never pinned. Full smoke run on a fresh clone of HEAD plus this round's module: only finding is docs/build/verdicts/core-money.json:136 pii:phone (outside this unit's write scope; see open_issues)."
+    },
+    {
+      "finding": "minor: credential values with another quote kind, comma, semicolon or quote missed about half the time",
+      "fix": "Literal branch (?:(?!\\2)\\S){16,512} up to its own quote; unquoted run \\S{16,512} with a possessive optional opening quote; ruleValues trims a trailing , or ; and, outside ENV_FILE paths, ends the run at the first quote. Test INV-30: 300 generated full-charset values found in .env, YAML double-quoted and JS literal forms; .env.production.example and .properties files read as env-style; the doc limit documented in AGENT.md Gotchas."
+    },
+    {
+      "finding": "minor: in code a literal the regex cannot close (over 512 characters, another quote, a space) is skipped",
+      "fix": "A quote-opened run is a literal when its quote closes later on the line or the run reaches 512 characters; a quote inside the run means a short literal plus tail (skipped as before). INV-30 asserts a 616-character literal (closed and unclosed), a literal with a space after 17 characters and one with the other quote kind are reported in .js/.ts/.py lines; mutants on both conditions are killed."
+    },
+    {
+      "finding": "minor: three surviving mutants (afterQuote forced true, CODE_CALL as includes('('), CODE_PATH accepting a bare identifier)",
+      "fix": "INV-25 adds src/comment.ts with // API_KEY=<random>, // API_KEY=<random with '(' after a '!'>, // SECRET_TOKEN=<identifier-like random>, each expected as a finding; all three mutants now killed."
+    },
+    {
+      "finding": "minor: pass, passphrase and one-word compounds (SECRETKEY) not credential names",
+      "fix": "credentialName accepts a word ending in passphrase, a word equal to pass, and a word starting with secret, token or password unless the next letter is s (plural); INV-26 rows: DB_PASS, smtp.pass, GPG_PASSPHRASE, SECRETKEY, tokensecret, mailPass, tokenValue, PASSWORDHASH true; passwords, SECRETS_MANAGER, bypass, passport, compass, DB_PWD, PWD false. A src variable named nodePass was renamed nodePassed."
+    },
+    {
+      "finding": "minor: readIndex holds every staged blob in one Map",
+      "fix": "readIndex(root, cap, batch) lists entries and sizes, then returns a generator: stagedVersions reads one batch with cat-file --batch at a time and byPath groups adjacent stages; scanFiles scans each staged file with its working copy as it arrives, then the files the index did not list. INV-27 asserts an iterator and correct content with one-byte batches; probe updated to the new call."
+    },
+    {
+      "finding": "minor: a secret allow entry without a fingerprint covers any value",
+      "fix": "runIntegrity adds a note on checks.scan naming each such entry (allow[i]) and how to get the fingerprint; asserted in INV-28; mutant removing it is killed."
+    },
+    {
+      "finding": "minor: AGENT.md Verify list stops at INV-23",
+      "fix": "Lists INV-2, 4, 5, 12, 13, 16 to 23 and 25 to 30."
+    }
+  ],
+  "files_written": [
+    "modules/release-gates/src/scan.mjs",
+    "modules/release-gates/src/files.mjs",
+    "modules/release-gates/src/integrity.mjs",
+    "modules/release-gates/src/counts.mjs",
+    "modules/release-gates/test/credentials.test.mjs",
+    "modules/release-gates/module.json",
+    "modules/release-gates/smoke/foundry.integrity.json",
+    "modules/release-gates/AGENT.md",
+    "modules/release-gates/PROVENANCE.md",
+    "modules/release-gates/CHANGELOG.md",
+    "docs/build/reports/release-gates.json"
+  ],
+  "src_lines": "1499 of 1500 counted by C19 (src plus bin; src 1487); every file under 400 lines; index exports unchanged.",
+  "invariants": 30,
+  "probes": 19,
+  "tests": "66 of 66 with node:test through run-heavy, shuffled file order, under TZ=Asia/Kolkata and TZ=UTC, cwd in /tmp (no stray user/ directory): counts 9, credentials 8 (new INV-30), gate 11, hardening 10, integrity 12, scope 8, surface 8. Mutation run on scratch copies: all 19 declared probes fail their tests; own mutants killed: afterQuote forced true, CODE_CALL as includes('('), CODE_PATH bare identifier, 512-length literal rule, closes-later-on-line rule, env-style whole run, SIGNATURE removed, pass word removed, starts-with narrowed, plural guard removed, loose-entry note removed, readIndex collapsed to a Map, trailing-comma trim removed. One equivalent mutant survives (lineWindows emitting an extra trailing window). Linear-time check: five hostile line shapes at 4x size cost 3.1x to 4.0x.",
+  "gates_available": "Ran: (1) run-heavy node bin/foundry.mjs verify release-gates --strict: C01-C06, C11-C13, C17, C19 (1499/1500), C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050 exit 1, receipt .verify/release-gates.json verified-partial. (2) node:test 66/66 both time zones shuffled. (3) run-heavy eslint modules/release-gates: exit 0. (4) tools/scanners/guard.mjs --copy-set --layer tooling --kind tool: 27 files, 0 errors, 0 warnings. (5) Full integrity smoke (no --only) on a fresh clone of /home/user/Misc at HEAD 2dccd7d with this round's modules/release-gates copied in and staged: exit 1, checks tree 1156 / scan 1038 / drift 233 all ran, one finding: docs/build/verdicts/core-money.json:136 pii:phone. No tsc (plain .mjs).",
+  "smoke_result": {
+    "command": "node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json --json (in a fresh clone of HEAD 2dccd7d plus this round's module, staged)",
+    "exit": 1,
+    "ok": false,
+    "findings": [
+      {
+        "path": "docs/build/verdicts/core-money.json",
+        "line": 136,
+        "kind": "pii:phone"
+      }
+    ],
+    "unused_allow": 0,
+    "secret_findings": 0
+  },
+  "deviations": [
+    "An unquoted assignment value runs to whitespace only in env-style files; in docs, JSON and code it still ends at a quote (there a quote opens a string inside a call or quoted code). Widening it everywhere was tried and produced about 40 new false positives in this repository; the limit is documented in AGENT.md Gotchas and PROVENANCE Deviations.",
+    "A call followed by '->' is treated as an interface sketch in any file (this replaces the BUILD-PLAN.json line pin); a credential written as 'name: Ab(cd...) -> x' would be missed (documented).",
+    "A secret allow entry without a fingerprint is reported as a note on the scan check, not a finding, so existing configs keep working; the note names the entry.",
+    "Unquoted credentials in a code comment that look like a call directly after an identifier are still missed (unchanged, documented)."
+  ],
+  "open_issues": [
+    "docs/build/verdicts/core-money.json line 136 holds a phone-number-shaped sample (pii:phone); not pinned (verdict files are rewritten every round). The full smoke exits 1 on it until the integrator redacts it at the source. No secret-shaped text was found in any file under docs/build/verdicts or docs/build/reports at HEAD.",
+    "Runtime verify checks (C07-C10, C15, C16, C18, C20-C22, C25) must run once module-verify-runtime lands before the unit can move past verified-partial.",
+    "The pii pins for docs/portfolio/cc/platform.md lines 301 and 699 remain held for the user's review (values not read or printed).",
+    "pins.json has no section for system executables (git, bash, gitleaks); integrator decision outside this unit's write scope.",
+    "gitleaks is not installed; --gitleaks is verified only through the fake-gitleaks test (INV-13 probe killed).",
+    "The periodic checkpoint commit 2dccd7d captured part of this round's work in progress; the working tree holds the finished round."
+  ],
+  "pins_requests": [],
+  "verify_note": "foundry verify release-gates --strict exits 1 only because the runtime checks are not installed; every installed static check passes and the receipt records verified-partial."
+}

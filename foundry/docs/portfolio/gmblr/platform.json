@@ -1,0 +1,1110 @@
+{
+  "repo": "gmblr",
+  "lens": "platform",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/gmblr/platform.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/gmblr/platform.json",
+  "one_liner": "Pre-launch Mysuru horse-racing information PWA plus research API: React 19/Vite front end, a zero-dependency hardened Node web server and read-only proxy, FastAPI/SQLAlchemy/Alembic on PostgreSQL with append-only archives, a stdlib-only forecasting engine and operator CLIs. Staging-only on Railway with no end-user auth, but unusually strong data-integrity, migration, offline-PWA, test and evidence-gating patterns.",
+  "stack": [
+    "Front end: React 19.3 + react-dom, TypeScript ^6.0.2 (strict, noEmit), Vite ^8.3.0 + @vitejs/plugin-react ^6.1.1 with build.manifest=true; lucide-react ^1.45.0; self-hosted @fontsource/manrope ^5.3.0 and @fontsource/noto-sans-kannada ^5.3.0; no router, no state library, no CSS framework (hand-written CSS)",
+    "Web server: server.mjs, Node >=22.12 <23 (Docker node:22.22-alpine), zero runtime dependencies (node:http, crypto, fs, zlib), listens on PORT (default 8080)",
+    "API: Python 3.13 (python:3.13-slim), FastAPI 0.141.1, Starlette 1.6.0, Pydantic 2.13.5, uvicorn 0.53.0, httpx 0.28.1 (TestClient); all requirements pinned with == including transitive packages",
+    "ORM and migrations: SQLAlchemy 2.0.52 (declarative Mapped[]), Alembic 1.20.0 (6 revisions, driven programmatically), psycopg 3.3.5 (+binary)",
+    "Database: PostgreSQL on Railway (16 locally, postgres:17-alpine in CI) in production design; SQLite for local default and most tests",
+    "Engine: engine/ is pure standard-library Python (no numpy/scipy): softmax, Shin/power margin removal, Plackett-Luce, conditional logit by Newton, temperature scaling, bootstrap",
+    "Tests: pytest 9.1.1 (448 test functions in api/engine/integrations), Vitest ^5.0.0 (81 cases), Playwright ^1.63.0 + @axe-core/playwright ^4.13.0 (Chromium), custom Node check harnesses (verify-server.mjs, verify-research.mjs, verify-browser.mjs, verify-hosted.mjs)",
+    "Lint/format: ruff 0.16.7 (py313, line-length 100, E4 E7 E9 F I UP), ESLint ^10.10.0 flat config + typescript-eslint ^8.70.0 + react-hooks, Prettier ^3.9.6",
+    "Deploy: Railway (Dockerfile builder, healthcheck /health, private networking, railway CLI; three services web/api/postgres, staging only), GitHub Actions workflow (billing-blocked)",
+    "Optional and unwired: laya 0.3.20 (torch + transformers) and TypeSafe Jev hosted HTTP API via stdlib urllib",
+    "Absent from the code: queue or worker framework, cron, Redis, object storage, end-user auth library, payment library, LLM SDK, error tracker, metrics, analytics"
+  ],
+  "modules": [
+    {
+      "id": "fastapi-app-factory-dualstack-server",
+      "name": "FastAPI app factory with dual-stack server and DB URL normalisation",
+      "category": "database-data",
+      "paths": [
+        "api/app.py",
+        "api/serve.py",
+        "api/bootstrap.py",
+        "api/__init__.py"
+      ],
+      "summary": "create_app() builds the FastAPI app around one SQLAlchemy engine: postgres:// and postgresql:// are rewritten to postgresql+psycopg://, SQLite gets PRAGMA foreign_keys=ON, a per-request Session dependency, a DB-reading /health and an engine-disposing lifespan; serve.py binds one dual-stack IPv6/IPv4 socket for Railway private networking.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Used by every API test through conftest; staging API deployed and health-checked 15 Sep 2026; IPv4/IPv6 listener test; 448 pytest functions in the repo.",
+      "external": [
+        "fastapi==0.141.1",
+        "uvicorn==0.53.0",
+        "SQLAlchemy==2.0.52",
+        "psycopg[binary]==3.3.5",
+        "env: DATABASE_URL, OPERATOR_TOKEN, PORT"
+      ],
+      "interface": "create_app(database_url=None, operator_token=None, initialize=False) -> FastAPI (app.state.engine); python -m api.serve (PORT, default 8080); python -m api.bootstrap; GET /health",
+      "parameterize": "Split the 1,726-line create_app closure into APIRouters and move helpers out; make title and health 'mode' configurable; keep URL normalisation, FK pragma, session dependency, commit() IntegrityError->409 helper and the dual-stack listener as the reusable core."
+    },
+    {
+      "id": "alembic-guarded-migration-runner",
+      "name": "Guarded programmatic Alembic runner with separate migration credentials",
+      "category": "database-data",
+      "paths": [
+        "api/migrate.py",
+        "migrations/env.py",
+        "migrations/versions/*.py",
+        "api/tests/test_migrations.py",
+        "docs/runbooks/database-migrations.md"
+      ],
+      "summary": "migrate_engine(engine) runs 'alembic upgrade head' over a supplied connection in one transaction (SQLite BEGIN IMMEDIATE, PostgreSQL pg_advisory_xact_lock), refuses an unversioned schema that already holds owned tables, never seeds data, and python -m api.migrate reads MIGRATION_DATABASE_URL so the serving role never holds schema rights. Revisions are frozen snapshots independent of the ORM and only add nullable columns.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "7 migration tests (fresh, repeatable, cursor preserved, legacy refused, separate credentials); PostgreSQL migration and restricted-role checks passed on Railway 15 Sep 2026 and on local PG16 3 Oct 2026.",
+      "external": [
+        "alembic==1.20.0",
+        "SQLAlchemy==2.0.52",
+        "env: MIGRATION_DATABASE_URL (falls back to DATABASE_URL for local use)"
+      ],
+      "interface": "migrate_engine(engine); python -m api.migrate; migrations/env.py takes config.attributes['connection'] and raises when run any other way",
+      "parameterize": "Pass the owned-table set and advisory-lock key as parameters; keep env.py's connection-injection pattern; template a new-revision checklist (add nullable columns, never edit an applied revision)."
+    },
+    {
+      "id": "append-only-archive-versioned-corrections",
+      "name": "Append-only archive tables with DB-level immutability and versioned corrections",
+      "category": "database-data",
+      "paths": [
+        "migrations/versions/0001_research.py",
+        "migrations/versions/0002_books_results.py",
+        "api/models.py",
+        "api/app.py",
+        "api/tests/test_books_results.py",
+        "api/tests/test_postgres.py"
+      ],
+      "summary": "Forecasts, race events, market books and results are insert-only: SQLite RAISE(ABORT) triggers and a PostgreSQL plpgsql reject_archive_change() trigger refuse UPDATE and DELETE, the serving role is granted no UPDATE on them, every row carries source_reference and a server-set published_at/recorded_at, and corrections are new rows (official result supersedes provisional; a provisional differing from a stored official is refused RESULT_OFFICIAL_DIFFERS).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Trigger behaviour proven on PostgreSQL (test_postgres_archives_reject_update_and_delete) and SQLite; 8 books/results tests; README documents that results are append-only with official supersession.",
+      "external": [
+        "SQLAlchemy==2.0.52",
+        "alembic==1.20.0",
+        "PostgreSQL plpgsql triggers (no extra package)"
+      ],
+      "interface": "Insert-only tables + 'latest version' query (_latest_results orders by recorded_at desc, id desc); POST /operator/{forecasts,books,results} return 409 FORECAST_IMMUTABLE, BOOK_IMMUTABLE, RESULT_IMMUTABLE on replay",
+      "parameterize": "Parameterise the table list and trigger names; extract the 'latest version per key' helper; generate the grants for the serving role from the same list; make the reason codes configurable."
+    },
+    {
+      "id": "versioned-event-log-state-machine",
+      "name": "Optimistic-version status events with commit-ordered durable catch-up",
+      "category": "realtime-sync",
+      "paths": [
+        "api/app.py",
+        "api/models.py",
+        "migrations/versions/0001_research.py",
+        "api/tests/test_api.py",
+        "api/tests/test_postgres.py"
+      ],
+      "summary": "Operators post status events (open, delayed, started, finished, cancelled) with expected_version (optimistic concurrency), a strict transition table, strictly increasing non-future occurred_at and idempotent event ids; each event takes a sequence from a stream_cursor row incremented with UPDATE ... RETURNING so sequence order equals commit order; GET /events?after=N&limit<=500 returns next_cursor for durable catch-up (SSE still pending).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "PostgreSQL test pauses the first insert via before_cursor_execute and proves a second writer blocks and /events never shows out-of-order commits; test_api covers transitions and idempotence; README and docs describe reconnect catch-up.",
+      "external": [
+        "SQLAlchemy==2.0.52",
+        "PostgreSQL row locks"
+      ],
+      "interface": "POST /operator/events {id, race_id, expected_version, status, occurred_at, source_reference, reason>=5 chars}; GET /events?after=0&limit=100; reasons STATE_VERSION_CHANGED, INVALID_STATUS_TRANSITION, FUTURE_EVENT, EVENT_TIME_NOT_INCREASING, EVENT_ID_REUSED:<fields>",
+      "parameterize": "Make entity, statuses and transition table configuration; keep the cursor-lock allocation and idempotent-replay compare; add an SSE or long-poll transport on top."
+    },
+    {
+      "id": "strict-input-models-and-reason-codes",
+      "name": "Strict Pydantic input base, UTC normalisation and reason-code error contract",
+      "category": "forms-validation",
+      "paths": [
+        "api/app.py",
+        "api/tests/test_api.py",
+        "api/tests/test_horse_identity.py"
+      ],
+      "summary": "A StrictInput base (extra=forbid, str_strip_whitespace, every datetime converted to UTC, AwareDatetime only, allow_inf_nan=False, explicit Annotated bounds, YYYY-MM-DD-only date validator, cross-field model validators) feeds routes that answer conflicts with stable SCREAMING_SNAKE reason codes; the 422 handler strips the input echo.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used by every operator write; validators exercised by 17 horse-identity tests, 14 API tests and importer tests; NaN-echo and chunked-body bugs fixed with tests.",
+      "external": [
+        "pydantic==2.13.5",
+        "fastapi==0.141.1"
+      ],
+      "interface": "class StrictInput(BaseModel); Field(min_length, max_length, ge, le, pattern); @field_validator; @model_validator(mode='after'); HTTPException(409, 'REASON_CODE')",
+      "parameterize": "Extract StrictInput, the UTC validator, the 422 handler and the reason-code convention to a shared package; keep per-entity models in the app."
+    },
+    {
+      "id": "operator-bearer-token-guard",
+      "name": "Shared-secret operator bearer guard with pre-body refusal",
+      "category": "auth-identity",
+      "paths": [
+        "api/app.py",
+        "scripts/import_meeting.py",
+        ".env.example"
+      ],
+      "summary": "Write routes under /operator/ require 'Authorization: Bearer <OPERATOR_TOKEN>', compared with hmac.compare_digest in middleware before any body is read and again in a dependency; the app refuses to start with a token under 16 characters, an unset token disables writes (503 OPERATOR_ACCESS_NOT_CONFIGURED), chunked or length-less writes get 411 and bodies over 1 MiB get 413. CLI clients read the token only from OPERATOR_TOKEN.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Tests for 401/503/411/413 and short-token refusal; documented operator-only exposure (API has no public domain, proxy never forwards writes); explicitly 'an initial operator boundary, not the final role-based user system'.",
+      "external": [
+        "env: OPERATOR_TOKEN"
+      ],
+      "interface": "Header Authorization: Bearer <token>; create_app(operator_token=...); routes prefixed /operator/",
+      "parameterize": "Make the path prefix, minimum length and body limit configuration; replace with real user auth and roles (FR12 requires role-based operator access) before any multi-operator or public use."
+    },
+    {
+      "id": "etag-conditional-polling",
+      "name": "Content-hash ETag board with client conditional polling and settled cadence",
+      "category": "realtime-sync",
+      "paths": [
+        "api/app.py",
+        "server.mjs",
+        "src/research.ts",
+        "src/ResearchView.tsx"
+      ],
+      "summary": "The server hashes the whole board except observed_at into an ETag and answers If-None-Match with a bodiless 304 (weak comparison, '*'); the client keeps the last body per path (max 8), sends If-None-Match, reuses the already-parsed board on 304, takes observed time from the 304's Date, applies per-request timeouts (8 s, first load 20 s), polls every 5 s while a race is still to run and every 60 s once settled, pauses on hidden tabs and reacts to online/offline.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Documented 7 KB to 0.5 KB per poll; 600 simulated desks produced no failures; research.test.ts (61) and verify-research.mjs cover offline/reconnect, auto-follow and polling; verify-server checks 304 handling.",
+      "external": [
+        "fetch/AbortController (browser)",
+        "FastAPI Response/JSONResponse"
+      ],
+      "interface": "GET /meetings/{id}/board with ETag/If-None-Match; client loadBoard(venue, meeting, signal, ms, together); constants POLL_MS=5000, SETTLED_POLL_MS=60000, REQUEST_MS=8000, FIRST_LOAD_MS=20000",
+      "parameterize": "Generalise to a pollBoard(resource, parser) hook; make cadences and timeouts props; add an SSE transport later (the /events cursor is already there)."
+    },
+    {
+      "id": "strict-response-parsers",
+      "name": "Hand-written runtime parsers for API payloads (fail loudly on drift)",
+      "category": "forms-validation",
+      "paths": [
+        "src/research.ts",
+        "src/research.test.ts"
+      ],
+      "summary": "Zero-dependency runtime validators narrow unknown JSON into typed structures and throw on any contract drift (advice_enabled !== false, duplicate ids, more races run than declared, unknown timezone, wrong meeting or venue), so the UI never renders an unvalidated payload.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "61 Vitest cases in research.test.ts; verify-research.mjs drives the real API through the parsers.",
+      "external": [
+        "TypeScript ^6.0.2 only"
+      ],
+      "interface": "parseBoard(value): Board; parseMeetings; parseHistory; parseScorecard; parseEvidence; helpers object/string/integer/date/array/unique",
+      "parameterize": "Keep the helper set and replace entity parsers; consider zod or valibot but keep the 'throw on unsupported advice policy' guard idea; generate parsers from the OpenAPI schema."
+    },
+    {
+      "id": "row-count-keyed-lru-cache",
+      "name": "Per-process LRU cache invalidated by append-only table row counts",
+      "category": "database-data",
+      "paths": [
+        "api/app.py"
+      ],
+      "summary": "Expensive derived reports (meeting form, jockey/trainer records, venue evidence with a bootstrap) are cached per app instance in a bounded OrderedDict keyed by the query plus the row counts of the append-only input tables, so any write by any process changes the key and nothing needs explicit invalidation.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Docs report a local rehearsal: board about 40 ms warm and evidence about 10 ms cached; relies on append-only invariants that triggers enforce.",
+      "external": [
+        "stdlib collections.OrderedDict, threading.Lock, functools.lru_cache"
+      ],
+      "interface": "cache.get(db, key_parts, build) -> value",
+      "parameterize": "Turn into a reusable class taking a list of count-queries; only valid for insert-only tables."
+    },
+    {
+      "id": "entity-identity-reconciliation-provenance",
+      "name": "Identity-by-name registry with fill-only enrichment, conflict surfacing and private identifiers",
+      "category": "database-data",
+      "paths": [
+        "api/app.py",
+        "migrations/versions/0006_horse_identity.py",
+        "api/models.py",
+        "api/tests/test_horse_identity.py",
+        "docs/runbooks/import-meeting.md"
+      ],
+      "summary": "A registry entity keyed by a name-derived id gains published identity (microchips, foaling date, colour, sire, dam, former names) only by fill-if-empty writes, each cited in identity_references; a different value is a 409 IDENTITY_CONFLICT that writes nothing, a shared identifier on another id is stored and flagged for review but never merged, and microchips never appear in any public response or public text field.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "M",
+      "evidence": "17 identity tests including concurrent writes on PostgreSQL; runbook with a review procedure; real import of 328 horses; no correction endpoint yet.",
+      "external": [
+        "pydantic==2.13.5",
+        "SQLAlchemy==2.0.52"
+      ],
+      "interface": "POST /operator/horses -> 201 created | 200 {identity_added[]} | 409 IDENTITY_ALREADY_EXISTS | 409 IDENTITY_CONFLICT: <fields>; response may list microchips_shared_with; GET /horses, /horses/{id} omit microchips",
+      "parameterize": "Replace the horse-specific field set with a configurable 'identity fields' list, keep the cite-every-write, fill-only, conflict-never-overwrites and private-identifier rules, add a correction/merge workflow."
+    },
+    {
+      "id": "idempotent-bulk-importer-cli",
+      "name": "Idempotent dependency-ordered bulk importer with 0/1/2 exit codes",
+      "category": "scraping-ingestion",
+      "paths": [
+        "scripts/import_meeting.py",
+        "api/tests/test_import_meeting.py",
+        "docs/runbooks/import-meeting.md"
+      ],
+      "summary": "import_meeting(payload, post) posts horses, races, books, events and results in dependency order through the operator API, treats known 409 codes as 'present' so reruns are safe, reports created/present counts, lists review items without stopping, supports --dry-run, reads the token only from OPERATOR_TOKEN, and exits 0 (done), 1 (done but needs review) or 2 (stopped).",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "17 importer tests; used to import 328 horses, 34 races and 34 results from five real meetings into a local database; runbook documents every refusal.",
+      "external": [
+        "stdlib urllib/http.client",
+        "env: OPERATOR_TOKEN"
+      ],
+      "interface": "python scripts/import_meeting.py FILE --api URL [--dry-run]; import_meeting(payload, post) -> report dict; Post = Callable[[path, row], (status, body)]",
+      "parameterize": "Make SECTIONS (endpoint, 'present' codes) configuration, keep the injected post() seam for tests, reuse the exit-code convention for every operator CLI."
+    },
+    {
+      "id": "paced-fetcher-evidence-cache",
+      "name": "Polite serial fetcher with content-hashed evidence cache",
+      "category": "scraping-ingestion",
+      "paths": [
+        "scripts/fetch_mysore.py",
+        "api/tests/test_fetch_mysore.py"
+      ],
+      "summary": "Fetcher issues serial GETs with a pause (default 2 s), identifying User-Agent, 30 s timeout and 3 attempts with 2.0*2^n backoff retrying only 5xx, connection errors, timeouts and truncated bodies (never 4xx); Cache stores each page under its sha256 with url, first-seen and last-checked times, keeps superseded versions beside the new one and supports --offline rebuilds, so every imported record traces to retained evidence.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "47 adapter tests with fictional fixtures; 76 real race days fetched and rebuilt offline; documented cache semantics.",
+      "external": [
+        "stdlib urllib, hashlib, json"
+      ],
+      "interface": "Fetcher(delay, attempts, sleep, opener)(url) -> str; Cache(root).read/store(route, url, text, now, kept, keep_versions); load_page(route, cache, fetch|None, now)",
+      "parameterize": "Extract Fetcher and Cache with a configurable User-Agent and base URL; keep sha256/first-seen semantics and --offline."
+    },
+    {
+      "id": "source-rights-register-authorisation-gate",
+      "name": "Source-rights register and refuse-without-authorisation ingestion gate",
+      "category": "scraping-ingestion",
+      "paths": [
+        "docs/product/source-register.md",
+        "docs/product/source-permission-request.md",
+        "docs/runbooks/mysore-race-club.md",
+        "scripts/fetch_mysore.py"
+      ],
+      "summary": "A register of every data source (access method, fields, retention and redistribution rights, owner, status) plus a draft permission-request letter, enforced in code: the adapter refuses to write any file unless --authorisation names the permission, records that reference in the output note, and the register distinguishes an operator attestation from written permission.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for five fetches and 76 backfilled days; only an operator attestation is on file, so launch is documented as blocked on written permission.",
+      "external": [
+        "none (documents plus an argparse flag)"
+      ],
+      "interface": "--authorisation '<reference>' required by fetch_mysore.py, race_day.py; register table columns: Source, Access method, Fields, Update frequency, Retention rights, Redistribution rights, Contact owner, Status",
+      "parameterize": "Lift the register and letter into a Foundry template; make the gate a shared CLI helper."
+    },
+    {
+      "id": "mysore-race-club-adapters",
+      "name": "Mysore Race Club card, result, programme and results-text adapters",
+      "category": "domain-vertical",
+      "paths": [
+        "scripts/fetch_mysore.py",
+        "scripts/mrc_release.py",
+        "scripts/resolve_starts.py",
+        "scripts/history_carry.py",
+        "api/tests/test_mrc_release.py",
+        "api/tests/test_resolve_starts.py"
+      ],
+      "summary": "Parsers that turn the club's HTML pages and three layouts of official text files into meeting JSON (card, placings, times, identity, closing odds), refusing to guess: anything irregular is recorded under 'problems' or fails the build, unrecorded starts are resolved only from exactly aligned official files, and resolved versions carry forward across rebuilds.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 1,
+      "effort": "L",
+      "evidence": "58 + 47 + 10 tests with fictional fixtures; run on 76 real race days (538 races); every runner identity re-read from kept lines.",
+      "external": [
+        "stdlib re, html, urllib"
+      ],
+      "interface": "python scripts/fetch_mysore.py DATE --authorisation REF [--programme] [--times ...]; scripts/mrc_release.py FILE; scripts/resolve_starts.py --results DIR --history DIR",
+      "parameterize": "Only the 'refuse, record problems, never repair; strict alignment before trusting a second source' pattern generalises; the parsers are bound to one site's markup."
+    },
+    {
+      "id": "race-day-operator-workflow",
+      "name": "Race-day operator workflow (before/after commands, book keying, forecast publishing)",
+      "category": "domain-vertical",
+      "paths": [
+        "scripts/race_day.py",
+        "scripts/key_book.py",
+        "scripts/publish_forecasts.py",
+        "api/tests/test_race_day.py",
+        "api/tests/test_key_book.py",
+        "api/tests/test_publish_forecasts.py",
+        "docs/runbooks/prospective-forecasts.md"
+      ],
+      "summary": "Two commands run a race day (before: fetch card, import, publish immutable forecasts for races still to run, list books to key; after: results, history, scorecard, evidence), plus an interactive odds-keying CLI that parses fractional/decimal prices, shows overround and Shin chances, and posts only on confirmation and only before the off.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 1,
+      "effort": "L",
+      "evidence": "14 + 9 + 17 tests; runbook with failure semantics; rehearsed by replaying 73 cached days; no live meeting yet.",
+      "external": [
+        "stdlib argparse, urllib",
+        "env: OPERATOR_TOKEN"
+      ],
+      "interface": "race_day.py before|after DATE --history DIR --authorisation REF --api URL [--programme|--times] [--dry-run]; key_book.py --race ID --bookmaker NAME [--prices ...]; publish_forecasts.py --history DIR --meeting FILE",
+      "parameterize": "Domain-bound; reusable ideas are the dry-run flag, confirm-before-post, exit-code convention and 'refuse anything not prospective'."
+    },
+    {
+      "id": "hardened-node-static-server",
+      "name": "Zero-dependency hardened Node static server with health, ready and graceful shutdown",
+      "category": "devops-deploy",
+      "paths": [
+        "server.mjs",
+        "Dockerfile",
+        "railway.toml",
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "A single-file Node server that serves a Vite dist/ with per-content ETags and Last-Modified (304s), immutable caching only for hashed /assets, brotli/gzip compression done once per content off the event loop, a CSP that allows inline <style> only by sha256, HSTS, nosniff, Permissions-Policy and cross-origin policies, path-traversal and dotfile guards, a custom 404/405, /health (free) and /ready (asks the API), and SIGTERM drain with a 10 s force exit.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "35 checks in verify-server.mjs including a real-Chromium part; audited by seven reviewers and re-checked; deployed to Railway staging; never in production.",
+      "external": [
+        "node >=22.12 <23 (built-ins only)",
+        "env: PORT, API_ORIGIN, CONTACT_EMAIL, PUBLIC_ORIGIN"
+      ],
+      "interface": "node server.mjs; GET /health, /ready; static routes with aliases / and /about; env API_ORIGIN, CONTACT_EMAIL, PUBLIC_ORIGIN, PORT",
+      "parameterize": "Split into modules (static, headers, compression, proxy, pages); read allowed routes, CSP sources and aliases from config; keep Brotli level 9 and compress-once design."
+    },
+    {
+      "id": "read-only-api-proxy-coalescing",
+      "name": "Read-only same-origin API proxy with allowlist, query-stripping and shared upstream reads",
+      "category": "observability-security",
+      "paths": [
+        "server.mjs",
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "A backend-for-frontend proxy forwarding only GETs on an allowlisted path prefix with an allowlisted query per route, refusing encoded slashes/dots/NUL, never forwarding cookies or client headers, sharing one upstream read between identical concurrent requests for 1.5 s, capping uncached reads at 8 (503 + Retry-After), keeping only small complete JSON 200s, answering matching If-None-Match itself, and turning upstream 5xx/redirects/non-JSON into safe 502/404.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Ten or more dedicated checks in verify-server.mjs (coalescing, busy 503, redirect, abort-on-leave, no-leak); 600 simulated desks.",
+      "external": [
+        "node built-ins",
+        "env: API_ORIGIN"
+      ],
+      "interface": "inline path test /^\\/api\\/(meetings|races|horses|venues)(\\/|$)/ (server.mjs near line 416); QUERY_NAMES table (route regex -> permitted query names); SHARE_MS=1500, SHARE_ENTRIES=100, SHARE_BYTES=200 KiB, UPSTREAM_MS=7000, UPSTREAM_CONCURRENCY=8",
+      "parameterize": "Make the allowlist, query names and limits configuration; export as a createProxy(options) module."
+    },
+    {
+      "id": "operator-settings-templated-public-pages",
+      "name": "Operator-settings templated public pages that vanish when unset",
+      "category": "content-seo-marketing",
+      "paths": [
+        "server.mjs",
+        "index.html",
+        "public/about.html",
+        "public/robots.txt",
+        "public/sitemap.xml",
+        "public/.well-known/security.txt",
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "Public SEO and trust files (canonical/og tags, about page, robots Sitemap line, sitemap.xml, RFC 9116 security.txt with a rolling Expires) are templated from validated env settings CONTACT_EMAIL and PUBLIC_ORIGIN using <!--name-->...<!--/name--> blocks; a missing or invalid setting removes the block or answers 404 rather than guessing, values are HTML-escaped and never logged.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Five dedicated checks (set, unset, invalid, replacement-pattern-safe, no embedded e-mail); documented in launch runbook.",
+      "external": [
+        "env: CONTACT_EMAIL, PUBLIC_ORIGIN"
+      ],
+      "interface": "fill(text, name, value); optional(name, validator); rendered{} map of path -> renderer returning text or null (404)",
+      "parameterize": "Move the template map into config, add more settings (brand name, social handles) and a build-time prerender option."
+    },
+    {
+      "id": "redacted-json-logging-graceful-shutdown",
+      "name": "Redacted JSON-line logging with crash and drain semantics",
+      "category": "observability-security",
+      "paths": [
+        "server.mjs",
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "One JSON line per page or error (t, level, event, method, path without query, status, ms), never addresses, headers, query strings or tokens; exceptions log only error.name; health checks and successful non-HTML responses are silent; uncaught errors log and exit 1; SIGTERM stops accepting and exits 0 after drain with a 10 s force exit.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Two dedicated checks (log hygiene, crash and SIGTERM); documented lesson on message leakage.",
+      "external": [
+        "node built-ins"
+      ],
+      "interface": "log(level, event, fields); process.on('SIGTERM'|'uncaughtException'|'unhandledRejection')",
+      "parameterize": "Add request ids, a log level env var, and optional shipping to a log provider; add the same pattern for the Python API (which has no structured logging)."
+    },
+    {
+      "id": "pwa-service-worker-app-shell",
+      "name": "Offline-first PWA shell with safe versioned service worker",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "public/sw.js",
+        "public/manifest.webmanifest",
+        "src/main.tsx",
+        "server.mjs",
+        "vite.config.js",
+        "scripts/render-icons.mjs",
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "A build-versioned service worker precaches the shell named by Vite's manifest (page, entry, first view) and fetches the rest later, never stores HTML as a script, commits the page last and prunes after success, serves the cached shell when the network is slow (3 s), fails or 5xxs, never caches /api, posts a 'gmblr-update' message on new builds, plus an installable manifest, rendered icons and a load-error boundary.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Real-Chromium checks for warm cache, stalled origin, 502, offline, new deploy, failed deploy, failed font and 404 navigation; installable per Chrome audit; real iOS/Android not tested.",
+      "external": [
+        "vite ^8.3.0 manifest",
+        "playwright (checks)",
+        "browser Cache API/ServiceWorker"
+      ],
+      "interface": "Registers /sw.js in production on load; constants FIRST_VIEW, PAGES, SLOW_MS=3000, LATER_MS=5000, PREFIX; message {type:'gmblr-update', build}",
+      "parameterize": "Parameterise FIRST_VIEW, PAGES map, cache prefix and slow threshold; add an in-app 'new version, reload' bar; add a data-saver option."
+    },
+    {
+      "id": "speech-and-preferences-kit",
+      "name": "Browser speech planner and storage-safe preferences",
+      "category": "ui-component",
+      "paths": [
+        "src/speech.ts",
+        "src/speech.test.ts",
+        "src/preferences.ts"
+      ],
+      "summary": "planSpeech() picks text, language and a fallback flag (Kannada only spoken by a Kannada voice with Kannada script), speakText() loads voices with a timeout, cancels stale utterances by token and reports no-voice/unavailable outcomes; savedPreferences() reads language and large-text flags from storage defensively.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "9 Vitest cases; verify-browser.mjs checks speech and focus behaviour; Kannada wording unreviewed.",
+      "external": [
+        "Web Speech API (speechSynthesis)"
+      ],
+      "interface": "planSpeech(language, english, kannada?) -> {text, lang, englishFallback}; speakText(text, lang, onSpeaking, onError) -> Promise<'spoken'|'unavailable'|'no-voice'>; stopSpeech(); savedPreferences(read?)",
+      "parameterize": "Replace language codes and rate with options; keep the token-cancel pattern and the 'never hand English words to a Kannada voice' guard."
+    },
+    {
+      "id": "deterministic-narration-guardrail",
+      "name": "Template-only narration and advice-disabled flags (LLM never writes user-facing facts)",
+      "category": "ai-llm",
+      "paths": [
+        "src/research.ts",
+        "api/app.py",
+        "docs/runbooks/decision-models.md"
+      ],
+      "summary": "A fixed-template spoken summary is built only from the validated payload (identity, result, caveats, 'no stake recommendation exists'), every API response carries advice_enabled=false and forecast payloads carry model_status, and the clients reject a payload that does not, encoding the PRD rule that a language model may not author probabilities, amounts, official status or freshness.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used on the default desk; parser tests reject unsupported advice policy; no LLM is present in production code.",
+      "external": [
+        "none"
+      ],
+      "interface": "describeRace(race, ctx) -> string; payload flags advice_enabled:false, model_status:'unvalidated_research'",
+      "parameterize": "Generalise to a 'claims policy' flag set per payload and a template library; reuse for any LLM-adjacent app where facts must stay deterministic."
+    },
+    {
+      "id": "typed-decision-model-client",
+      "name": "Typed-decision model client with schema-validated answers (Jev hosted, Laya local)",
+      "category": "ai-llm",
+      "paths": [
+        "integrations/decision_models.py",
+        "integrations/tests/test_decision_models.py",
+        "docs/runbooks/decision-models.md",
+        "requirements-decision-models.txt"
+      ],
+      "summary": "NoulQuestion/ChoiceQuestion/ScoreQuestion dataclasses, a DecisionModel Protocol, JevClient (stdlib urllib POST with bearer key from JEV_API_KEY, 429/529 exponential backoff, injectable opener and sleep) and LayaClient (lazy import of the optional laya package, injectable runner), and parse_answers() that validates every response against the question set; shipped as unevaluated feature extraction with an explicit evaluation gate.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "13 hermetic tests (no network, no model load); no live Jev call or Laya inference was ever run; decision-models runbook states it is infrastructure only.",
+      "external": [
+        "laya==0.3.20 (optional, requirements-decision-models.txt)",
+        "TypeSafe Jev HTTP API",
+        "env: JEV_API_KEY"
+      ],
+      "interface": "JevClient(api_key=None, model='jev-latest', base_url=..., timeout=30, max_attempts=4).predict(state, questions); LayaClient(model, runner=None).predict(...); parse_answers(raw, questions); race_note_questions()",
+      "parameterize": "Swap the question set; keep the validate-or-raise parser and injected seams; add provider adapters (Anthropic/OpenAI) behind the same Protocol with cost metering."
+    },
+    {
+      "id": "grouped-forecast-evaluation-calibration",
+      "name": "Grouped probabilistic-forecast scoring, meeting-block bootstrap and temperature calibration",
+      "category": "analytics-reporting",
+      "paths": [
+        "engine/evaluation.py",
+        "engine/calibration.py",
+        "engine/tests/test_evaluation.py",
+        "engine/tests/test_calibration.py"
+      ],
+      "summary": "Race-weighted log loss and Brier with skill against a uniform baseline, a seeded paired meeting-block percentile bootstrap, per-segment reports, coverage accounting that forces scored + excluded = eligible, cutoff validation, golden-section temperature scaling, equal-mass reliability bins, ECE and the exact Murphy decomposition.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "30 + 17 unit tests; used in the API scorecard and evidence endpoints and in a 392-race walk-forward; independent reviewers re-ran numbers and reproduced them.",
+      "external": [
+        "stdlib only"
+      ],
+      "interface": "evaluate(rows), compare_by_meeting(a, b, repetitions=2000, seed=42), meeting_block_bootstrap(blocks), by_segment(rows, key), coverage(eligible, scored, excluded), validate_cutoff(...), fit_temperature(scored_races), reliability(rows, bins)",
+      "parameterize": "Rename ForecastResult/meeting to generic (group, block) fields; keep seeds and the 'do not report zero loss' guards; useful for any grouped prediction or A/B comparison with clustered errors."
+    },
+    {
+      "id": "conditional-logit-fitter",
+      "name": "Ridge-regularised conditional logit by Newton-Raphson (stdlib)",
+      "category": "analytics-reporting",
+      "paths": [
+        "engine/model.py",
+        "engine/tests/test_model.py"
+      ],
+      "summary": "fit_conditional_logit() maximises the ridge-penalised multinomial/conditional logit likelihood over groups by damped Newton with Cholesky solves and step-halving, reports convergence, gradient norm and asymptotic standard errors, and never raises on non-convergence (callers must refuse to publish).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "20 unit tests; fitted in the walk-forward over 76 race days.",
+      "external": [
+        "stdlib only"
+      ],
+      "interface": "RaceObservation(features, winner); fit_conditional_logit(races, ridge=0, max_iterations=200, tolerance=1e-9) -> Fit; predict(weights, features); log_likelihood(...)",
+      "parameterize": "Rename to generic choice-set observations; worth keeping as a no-numpy fallback; otherwise use statsmodels/scikit-learn."
+    },
+    {
+      "id": "as-of-feature-builder-no-leakage",
+      "name": "As-of (strictly earlier day) feature builder",
+      "category": "domain-vertical",
+      "paths": [
+        "engine/features.py",
+        "engine/tests/test_features.py"
+      ],
+      "summary": "Builds per-runner features for a day only from races on strictly earlier days (state updated after the whole day is described), with declared-field vs starters handling so a prospective forecast and a walk-forward score are identical, shrunk jockey/trainer win rates and relative weight/draw/rating/age.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "6 tests, a pinned equality test between publisher and walk-forward probabilities; backtest reviewers recomputed forecasts from data truncated before the day.",
+      "external": [
+        "stdlib only"
+      ],
+      "interface": "as_of_features(races, ...); FEATURE_NAMES; Starter, RaceRecord(declared(), scorable, winner)",
+      "parameterize": "Keep the day-grouped as-of pattern and 'declared()' view; replace feature definitions per domain."
+    },
+    {
+      "id": "walk-forward-prospective-evidence-pipeline",
+      "name": "Walk-forward evaluation, immutable prospective forecasts and evidence-gate report",
+      "category": "analytics-reporting",
+      "paths": [
+        "scripts/evaluate_model.py",
+        "scripts/publish_forecasts.py",
+        "api/app.py",
+        "api/tests/test_evaluate_model.py",
+        "api/tests/test_publish_forecasts.py",
+        "api/tests/test_evidence.py",
+        "docs/runbooks/prospective-forecasts.md",
+        "docs/research/*.md"
+      ],
+      "summary": "A pipeline that fits only on earlier days, calibrates on earlier out-of-sample predictions, scores against uniform and a closing market with paired block bootstrap, publishes immutable forecasts before each race, and exposes /meetings/{id}/scorecard and /venues/{venue}/evidence whose gate status (insufficient_evidence, criteria_met_pending_review, criteria_not_met) restates pre-registered floors without enabling advice.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "L",
+      "evidence": "14 + 17 + 7 tests; results reproducible from a documented command; 76-day corpus; independent backtest of eight methods with a pre-registered adoption rule; rehearsed on 73 days, not yet live.",
+      "external": [
+        "stdlib engine",
+        "env: OPERATOR_TOKEN"
+      ],
+      "interface": "python scripts/evaluate_model.py HISTORY_DIR [--closing-odds DIR] --out report.json; python scripts/publish_forecasts.py --history DIR --meeting FILE --api URL; GET /meetings/{id}/scorecard; GET /venues/{venue}/evidence?model=&baseline=&max_gap_minutes=",
+      "parameterize": "Extract the 'pre-registered gate + prospective archive + paired block bootstrap' pattern for any model-claims product (fraud, ranking, forecasting); keep model, baseline, window and floors as config."
+    },
+    {
+      "id": "odds-and-place-probability-math",
+      "name": "Odds margin removal and Plackett-Luce place marginals (stdlib)",
+      "category": "domain-vertical",
+      "paths": [
+        "engine/probability.py",
+        "engine/tests/test_probability.py"
+      ],
+      "summary": "Stable softmax/log-softmax, proportional, power and Shin (Jullien-Salanie closed form) overround removal, Harville/Lo-Bacon-Shone top-K marginals, log-linear pooling and ensemble sensitivity, all with strict input validation and explicit 'not a validated model' docstrings.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "36 tests with enumerated examples; used by the API board, book archiving and walk-forward; Harville place chances kept after fitted discounts underperformed.",
+      "external": [
+        "stdlib only"
+      ],
+      "interface": "softmax, log_softmax, market_baseline, power_baseline, shin_baseline, shin_insider_fraction, overround, top_k_marginals(win, k<=3), discounted_top_k_marginals, log_linear_pool, sensitivity",
+      "parameterize": "Only useful to odds/betting or choice-model apps; keep as a stdlib math module."
+    },
+    {
+      "id": "exact-money-settlement-kelly",
+      "name": "Exact-paise settlement, fractional odds parsing and capped Kelly staking (Python and TS parity)",
+      "category": "payments-billing",
+      "paths": [
+        "engine/betting.py",
+        "engine/tests/test_betting.py",
+        "src/domain.ts",
+        "src/domain.test.ts"
+      ],
+      "summary": "Money as integer paise and odds as Fraction/BigInt, returns floored to paise identically in Python and TypeScript, dead-heat and deduction settlement, unknown terms blocking settlement, isolated fractional Kelly with caps, paper-trial reporting with drawdown, price stress and a meeting-block interval, and evidence floors.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "35 + 11 tests including a PRD worked example; never connected to real money, advice disabled.",
+      "external": [
+        "stdlib fractions",
+        "TypeScript BigInt"
+      ],
+      "interface": "parse_fractional, decimal_price, breakeven_probability, Bet, Outcome, settle(bet, outcome), kelly_fraction, fractional_stake, paper_trial(bets, stress, repetitions, seed); TS totalReturn(paise, text)",
+      "parameterize": "Extract the integer-minor-units + floor-rounding + parity-test pattern for any billing or ledger module; drop betting specifics."
+    },
+    {
+      "id": "quote-eligibility-gate",
+      "name": "Reason-coded eligibility gate with TTL (stale/wrong-race/offline quote rejection)",
+      "category": "domain-vertical",
+      "paths": [
+        "src/domain.ts",
+        "src/domain.test.ts"
+      ],
+      "summary": "A pure function returns the first blocking reason (OFFLINE, WRONG_RACE, RACE_STARTED, STATUS_UNCONFIRMED, FIELD_CHANGED, RUNNER_WITHDRAWN, QUOTE_UNCONFIRMED, CAPTURE_TIME_INVALID, QUOTE_STALE, PLACE_TERMS_UNKNOWN) or null, with a TTL of 60 s within 5 minutes of the start and 180 s otherwise, mirroring the API's version checks.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "S",
+      "evidence": "Covered by 11 Vitest cases with boundary tests; used only by the demo's practice flow.",
+      "external": [
+        "none"
+      ],
+      "interface": "eligibility(quote, context): string | null; activeRace(races)",
+      "parameterize": "Generalise to a configurable ordered rule list producing reason codes; reusable for any time-sensitive quote, offer or reservation."
+    },
+    {
+      "id": "dual-database-pytest-matrix",
+      "name": "SQLite-by-default, PostgreSQL-per-schema pytest matrix",
+      "category": "testing-qa",
+      "paths": [
+        "api/tests/conftest.py",
+        "api/tests/test_postgres.py",
+        ".github/workflows/verify.yml",
+        "scripts/verify_railway_postgres.py"
+      ],
+      "summary": "One client fixture runs each API test on its own SQLite file by default or, with GMBLR_TEST_ALL_ON_POSTGRES=1 and GMBLR_TEST_DATABASE_URL (database name must end _test), in a random schema dropped afterwards; the fixture fails rather than silently falling back; dedicated PG tests prove commit ordering, immutability triggers and concurrent identity writes.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "All 329 API tests passed on PostgreSQL 16 on 3 Oct 2026 (one SQLite-only test skips); two PG tests passed on Railway 15 Sep 2026.",
+      "external": [
+        "pytest==9.1.1",
+        "psycopg",
+        "env: GMBLR_TEST_DATABASE_URL, GMBLR_TEST_ALL_ON_POSTGRES"
+      ],
+      "interface": "pytest api/tests -q; GMBLR_TEST_ALL_ON_POSTGRES=1 GMBLR_TEST_DATABASE_URL=postgresql+psycopg://.../x_test pytest api/tests",
+      "parameterize": "Rename env vars and the schema prefix; reuse the fixture unchanged for any SQLAlchemy app."
+    },
+    {
+      "id": "playwright-disposable-stack-e2e",
+      "name": "Disposable loopback stack Playwright e2e with axe and phone matrix",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/verify-research.mjs",
+        "scripts/verify-browser.mjs",
+        "scripts/verify-hosted.mjs",
+        "api/tests/serve_browser_fixture.py"
+      ],
+      "summary": "Spawns a seeded SQLite API fixture and the production web server on free ports, drives real Chromium at desktop and phone sizes with axe accessibility, offline/reconnect, auto-follow and empty-meeting states, captures screenshots/reports and cleans up its own processes; a hosted variant checks a live HTTPS origin.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Documented 44 demo screens with 0 axe violations; desk browser suite passes locally; CI cannot run it (billing).",
+      "external": [
+        "@playwright/test ^1.63.0",
+        "@axe-core/playwright ^4.13.0",
+        "env: GMBLR_PYTHON, GMBLR_URL, GMBLR_CAPTURE, GMBLR_VERIFY_API_PORT, GMBLR_VERIFY_WEB_PORT"
+      ],
+      "interface": "npm run test:research | test:browser; node scripts/verify-hosted.mjs https://origin",
+      "parameterize": "Parameterise fixtures and the app's selectors; keep dynamic dates and process cleanup."
+    },
+    {
+      "id": "node-server-sw-verification-suite",
+      "name": "Custom check harness for the Node server and service worker",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/verify-server.mjs"
+      ],
+      "summary": "A 2,013-line harness boots server.mjs against a stub race service and a throwaway dist and asserts headers, CSP hashes, caching, 304s, compression, proxy behaviours, settings pages, logging, shutdown, then real-Chromium service-worker scenarios; supports GMBLR_FROM, GMBLR_KEEP_GOING, GMBLR_SKIP_BROWSER and testing older server versions.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "35 checks; used to audit regressions (it can run against older server/public folders to prove it catches them).",
+      "external": [
+        "node built-ins",
+        "@playwright/test ^1.63.0",
+        "env: GMBLR_SERVER, GMBLR_PUBLIC, GMBLR_KEEP_GOING, GMBLR_FROM, GMBLR_SKIP_BROWSER, GMBLR_DEBUG"
+      ],
+      "interface": "npm run test:server",
+      "parameterize": "Lift the check() runner and stub-service helpers; replace assertions with the target server's contract."
+    },
+    {
+      "id": "source-truth-claims-test",
+      "name": "Test that public privacy and data claims match what the source does",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/verify-server.mjs",
+        "src/copy.ts",
+        "public/about.html"
+      ],
+      "summary": "Static analysis over the front-end source asserts there are no cookies, session storage, IndexedDB, sockets, beacons, geolocation or foreign URLs, that only named files write localStorage and only these keys, and that only research.ts calls fetch, only GET to /api; copy constants are asserted to appear identically in the about page.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "One check in verify-server; ties every public statement about storage and network use to the code.",
+      "external": [
+        "node built-ins"
+      ],
+      "interface": "Regex/AST assertions over src/**; allowlist of localStorage keys (gmblr-demo-plans, gmblr-follow, gmblr-language, gmblr-large, gmblr-onboarded)",
+      "parameterize": "Parameterise forbidden-API regexes, allowed storage keys and the privacy page text source; ship as a Foundry compliance test."
+    },
+    {
+      "id": "github-actions-verify-pipeline",
+      "name": "GitHub Actions verify workflow with PostgreSQL service job",
+      "category": "devops-deploy",
+      "paths": [
+        ".github/workflows/verify.yml"
+      ],
+      "summary": "Two jobs on push and pull_request: verify (npm ci, lint, vitest, build, ruff, pytest, Playwright install, test:research) and postgres (postgres:17-alpine service, PG integration tests, then the whole API suite with GMBLR_TEST_ALL_ON_POSTGRES=1).",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Blocked since 24 Sep 2026 by account billing; never observed green in the docs; does not run test:server or build either Docker image.",
+      "external": [
+        "actions/checkout@v4",
+        "actions/setup-node@v4",
+        "actions/setup-python@v5",
+        "postgres:17-alpine"
+      ],
+      "interface": "on: [push, pull_request]; jobs verify, postgres",
+      "parameterize": "Add docker build for both images, test:server, cache keys, matrix over Node/Python versions, and a status check that fails loudly on billing blocks."
+    },
+    {
+      "id": "railway-docker-release-kit",
+      "name": "Railway/Docker release kit (two-stage images, allowlist ignore files, API bundle script)",
+      "category": "devops-deploy",
+      "paths": [
+        "Dockerfile",
+        "infrastructure/api/Dockerfile",
+        "railway.toml",
+        "infrastructure/api/railway.toml",
+        ".dockerignore",
+        ".railwayignore",
+        "scripts/package_api.py",
+        "docs/runbooks/railway-backend.md",
+        "docs/product/deployment.md"
+      ],
+      "summary": "A web image (node:22.22-alpine two-stage, non-root, dist only) and an API image (python:3.13-slim, non-root uid 10001, allowlisted source only) with Railway TOMLs (Dockerfile builder, /health check 120 s, restart on failure), deny-all .dockerignore with an allowlist, and package_api.py that copies only non-test API/engine/migrations source into a unique .deploy folder for 'railway up --path-as-root'.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Web image built and served every route with a real Docker daemon on 12 Oct 2026; API image never built; staging deployed from local source.",
+      "external": [
+        "Railway CLI",
+        "Docker",
+        "env: PORT, API_ORIGIN, RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
+      ],
+      "interface": "railway up <dir> --path-as-root --no-gitignore --project <p> --environment <e> --service <s> --detach -m <msg>; python scripts/package_api.py",
+      "parameterize": "Parameterise service names/ids, image tags and ignore allowlists; add digest-pinned bases and a docker-build CI step."
+    },
+    {
+      "id": "scoped-db-role-provisioning",
+      "name": "Scoped serving-role provisioning and Railway PostgreSQL verification scripts",
+      "category": "observability-security",
+      "paths": [
+        "scripts/provision_railway_api.py",
+        "scripts/verify_railway_postgres.py",
+        "docs/runbooks/railway-backend.md"
+      ],
+      "summary": "A one-time bootstrap reads Railway variables through the CLI, migrates over a temporary TCP proxy, creates a serving role with SELECT/INSERT on archives, SELECT/INSERT/UPDATE on mutable tables and no schema CREATE, proves those limits with has_*_privilege asserts, and writes DATABASE_URL, OPERATOR_TOKEN and PORT through stdin with --skip-deploys; a verifier runs PG integration tests in a random schema with secrets redacted.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Run once against empty staging 15 Sep 2026; docs state it is not a general release updater or rotation tool and it missed grants for later revisions.",
+      "external": [
+        "psycopg",
+        "Railway CLI",
+        "env: Railway variables DATABASE_URL, RAILWAY_TCP_PROXY_DOMAIN, RAILWAY_TCP_PROXY_PORT"
+      ],
+      "interface": "python -m scripts.provision_railway_api --project --environment --database-service --api-service; python scripts/verify_railway_postgres.py --project --environment --service [--create-test-database]",
+      "parameterize": "Derive grants from table metadata instead of a hard-coded list; support rotation and repeat runs; abstract the Railway CLI behind a provider interface."
+    },
+    {
+      "id": "vite-react-ts-toolchain-baseline",
+      "name": "Vite + React + TypeScript + Vitest + ESLint + Prettier baseline",
+      "category": "devops-deploy",
+      "paths": [
+        "package.json",
+        "tsconfig.json",
+        "vite.config.js",
+        "eslint.config.js",
+        ".prettierignore",
+        "index.html",
+        "scripts/render-icons.mjs"
+      ],
+      "summary": "Strict TypeScript noEmit with 'tsc && vite build', Vite manifest on, ESLint flat config with react-hooks rules, Prettier, Vitest, an icon/share-image renderer using the installed Chromium, engines pin for Node, private package.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used by every build and check in the repo; Node minor pinned in Dockerfile and asserted by verify-server.",
+      "external": [
+        "react ^19.3.0",
+        "vite ^8.3.0",
+        "typescript ^6.0.2",
+        "vitest ^5.0.0",
+        "eslint ^10.10.0"
+      ],
+      "interface": "npm run dev | build | test | lint | format | icons | start",
+      "parameterize": "Adopt as the Foundry web baseline; drop lucide-react or fonts as needed."
+    },
+    {
+      "id": "python-ruff-pytest-baseline",
+      "name": "Python 3.13 + ruff + pytest + pinned requirements baseline",
+      "category": "testing-qa",
+      "paths": [
+        "pyproject.toml",
+        "requirements.txt",
+        "requirements-decision-models.txt",
+        "api/tests/conftest.py"
+      ],
+      "summary": "Python >=3.13 project with ruff (E4, E7, E9, F, I, UP, line length 100), pytest testpaths pinned to avoid stray copies, fully pinned requirements.txt including transitive packages, and an optional requirements file for heavy extras.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used for 448 pytest functions; testpaths pinned after a miscount incident.",
+      "external": [
+        "ruff==0.16.7",
+        "pytest==9.1.1"
+      ],
+      "interface": "python -m ruff check api engine migrations scripts integrations; python -m pytest -q",
+      "parameterize": "Split requirements into runtime and dev; add a lock tool."
+    },
+    {
+      "id": "compliance-copy-registry",
+      "name": "Single-source compliance copy registry and shared site notice component",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/copy.ts",
+        "src/SiteNotice.tsx",
+        "src/notice.css",
+        "public/about.html"
+      ],
+      "summary": "All legally or ethically sensitive wording (not a betting service, helpline, source attribution, evidence summary) lives in one constants file rendered by one component on every public screen and mirrored in the about page, with a test that the copies agree.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used on demo and desk; parity test in verify-server; wording awaits legal and Kannada review.",
+      "external": [
+        "React"
+      ],
+      "interface": "NOT_A_BETTING_SERVICE, HELP_NOTICE, SOURCE_NOTICE, WHAT_WE_KNOW, ABOUT_PATH; <SiteNotice source? />",
+      "parameterize": "Replace constants per product; keep one-registry/one-component/parity-test."
+    },
+    {
+      "id": "evidence-gated-claims-process",
+      "name": "Evidence-gated claims process (acceptance checklist, pricing gates, launch readiness)",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/product/acceptance-evidence.md",
+        "docs/product/pricing-evidence.md",
+        "docs/product/launch-readiness.md",
+        "docs/product/implementation-status.md"
+      ],
+      "summary": "A discipline of writing, before building, what evidence would justify each claim (requirement IDs mapped to proof, quantified gates, decision rules such as 'do not set a price while data-rights, prospective-sample and comprehension gates are open') and recording status with dates, so no demo, unit test or deployment is mistaken for a claim.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Applied throughout: advice disabled, honest in-product evidence, launch blocked by named operator inputs.",
+      "external": [
+        "none (documents)"
+      ],
+      "interface": "Docs: requirement table with 'Evidence needed', gate table with 'Status on <date>', decision rule, 'What only the owner can supply'",
+      "parameterize": "Turn into a Foundry doc template and CLAUDE.md rule: no claim without its listed evidence."
+    },
+    {
+      "id": "parallel-audit-and-mutation-review-protocol",
+      "name": "Parallel independent audit, file-disjoint fixes, re-check and mutation review protocol",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/product/launch-readiness.md",
+        "docs/research/model-candidates-backtest.md"
+      ],
+      "summary": "A repeatable QA protocol: independent reviewers per concern against the real build and data, fixes in file-disjoint streams each reproduced first, fresh reviewers re-testing every finding, a mutation pass that breaks the code on purpose to see if tests notice, tests proved by removing their fix, and for experiments a pre-registered split, adoption rule and spent-holdout rule.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Documented outcome: 129 findings, 97 fixed, 35 new found, 24 of 28 mutations caught.",
+      "external": [
+        "none (process)"
+      ],
+      "interface": "Checklist with roles, streams, re-check, mutation pass, 'proved by removing the fix'",
+      "parameterize": "Encode as an agent workflow template in Foundry's process docs."
+    },
+    {
+      "id": "launch-and-ops-runbook-templates",
+      "name": "Launch, release, migration and race-day runbook templates",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/runbooks/launch.md",
+        "docs/runbooks/railway-backend.md",
+        "docs/runbooks/database-migrations.md",
+        "docs/runbooks/import-meeting.md",
+        "docs/runbooks/prospective-forecasts.md",
+        "docs/product/deployment.md"
+      ],
+      "summary": "Ordered, copy-pasteable runbooks that separate 'inputs only the operator can supply' from steps, say what must be verified after each step, include rollback rules that match the schema policy, and name credentials that must never be in files.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used to deploy staging; launch runbook written from an audit; several steps never executed.",
+      "external": [
+        "none (documents)"
+      ],
+      "interface": "Sections 0-9: inputs, freeze and verify, environment, DB/API/web, data load, domain/TLS, smoke test, monitoring, rollback, after launch",
+      "parameterize": "Foundry runbook skeleton with variable placeholders."
+    },
+    {
+      "id": "task-plan-and-status-doc-set",
+      "name": "Task plan and dated status doc set (plan, implementation status, deployment record)",
+      "category": "dev-process-agents",
+      "paths": [
+        "docs/plans/2026-09-14-gmblr.md",
+        "docs/product/implementation-status.md",
+        "docs/product/deployment.md",
+        "docs/product/proposed-design.md",
+        "PRODUCT.md",
+        "DESIGN.md"
+      ],
+      "summary": "A plan format with Goal, Architecture, Tech Stack and numbered Tasks each listing Files and test-first steps ('write failing tests... implement... run'), a header naming the execution skill, plus long-form dated status docs with a 'Still required' list and an approval record.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Followed for tasks 1-3 and 6; later tasks diverge from the plan's file layout.",
+      "external": [
+        "none (documents)"
+      ],
+      "interface": "Plan header '> Execution: use executing-plans'; Task N - Files / numbered steps",
+      "parameterize": "Adopt as Foundry plan template; add a drift check between plan paths and the tree."
+    }
+  ],
+  "lessons": [
+    "CI can be silently dead: every GitHub Actions run since 24 Sep 2026 failed within seconds with no job logs (account billing or spending limit). The full local run (npm run lint, test, build, test:server, test:research, test:browser; ruff; pytest) was the only signal, and the docs forbid claiming CI success without inspecting a later run. CI also never builds either Docker image.",
+    "The web image failed to build until 12 Oct 2026 because .dockerignore (deny everything, then allowlist) hid vite.config.js, which the Dockerfile COPYs. The API image (infrastructure/api/Dockerfile) had still never been built by 20 Oct. Every file a Dockerfile needs must be on the allowlist and an image build belongs in CI.",
+    "A successful 'railway up' upload is not a healthy deployment: watch that exact deployment to a terminal state, then verify through the public origin (/health, /api/meetings/active, 404 on /api/operator/events). The Railway CLI worked while the Railway MCP connection returned Unauthorized.",
+    "Railway private networking needs the API to listen on IPv6 and IPv4: api/serve.py binds one dual-stack socket. The web service reaches it with API_ORIGIN = http://${{api.RAILWAY_PRIVATE_DOMAIN}}:${{api.PORT}} with the API PORT set to 8080, and the web service must be redeployed for the reference to apply.",
+    "Least-privilege database role drift: the one-time provisioning script granted only the first revision's tables to the serving role gmblr_app, so market_books and results needed a manual GRANT SELECT, INSERT after migrating. Migration credentials (MIGRATION_DATABASE_URL) never go in the API environment, and a temporary TCP proxy used for migrations must be deleted and the empty proxy list verified.",
+    "Archive triggers make database downgrade impossible by design: every revision's downgrade() raises. Rollback is a code rollback to a schema-compatible image (revisions only add nullable columns); a bad data load is fixed by a reviewed restore or corrective import. Add a new revision for every change and never edit an applied one.",
+    "Never auto-adopt an existing unversioned schema: migrate_engine refuses when owned tables exist without alembic_version (tested); take a backup and write a reviewed adoption migration instead of stamping by table names.",
+    "SQLite legacy mode commits DDL before the first DML, so the migrator issues BEGIN IMMEDIATE on SQLite and takes pg_advisory_xact_lock(714092026) on PostgreSQL to serialise concurrent migration runs.",
+    "Auto-increment sequences do not give commit-ordered visibility, so a poller using /events?after=N could skip an event committed late. The fix is a stream_cursor row incremented with UPDATE ... RETURNING inside the writing transaction so the row lock is held until commit. It is proven only by a PostgreSQL test that pauses the first insert with a before_cursor_execute hook; SQLite cannot show it.",
+    "SQLite results do not establish PostgreSQL behaviour (commit visibility, triggers, locks) and a skipped PG test is not passing evidence. The test fixture calls pytest.fail when GMBLR_TEST_ALL_ON_POSTGRES is set without a *_test database rather than falling back to SQLite; test schemas are random per test and dropped afterwards.",
+    "To serialise 'publish a forecast or book' against 'the race starts', a no-op guarded UPDATE (SET state_version = state_version WHERE status IN upcoming/open/delayed) takes the row lock first; identity writes use SELECT ... FOR UPDATE on PostgreSQL and the same no-op UPDATE on SQLite, which ignores FOR UPDATE.",
+    "SQLite drops timezone info. Every incoming datetime is normalised to UTC in the Pydantic base class (StrictInput) and UTC is re-attached when reading rows (_utc, _row), otherwise naive/aware comparisons fail only in local tests.",
+    "Pydantic validation errors echo the input, and a NaN in the echo cannot be serialised: it turned a 422 into a 500. The 422 handler now returns only type, loc and msg.",
+    "A Content-Length limit does not hold for chunked bodies: non-GET requests without a numeric Content-Length get 411, bodies over 1 MiB get 413, and /operator/ routes are refused (401 or 503) in middleware before any body is read.",
+    "Lax parsing is a bug source: a lax date reads a number as a Unix time and accepts datetime strings (foaling_date now requires YYYY-MM-DD text), and \\d and str.isdigit() accept other scripts' digits (scripts/mrc_release.py writes [0-9] throughout; api/app.py still uses \\d in the timings pattern and isdigit() on Content-Length, so the rule is applied unevenly).",
+    "The API rebuilds the whole meeting board on every request, even one it answers 304, so cost must follow the data and not the number of open desks. The web proxy shares identical reads for 1.5 s, allows 8 uncached upstream reads at once (503 with Retry-After: 2 beyond that) and strips query names a route does not read so ?cb=1, ?cb=2 cannot bypass sharing. 600 simulated desks polling together produced no failures.",
+    "Proxy allowlists must test the exact still-encoded path that is forwarded (%2e %2f %5c %00 refused outright); an upstream redirect is treated as a missing page; only complete, small (<=200 KB) 200 JSON replies without no-store/no-cache/private/max-age=0, cookies or unexpected Vary are kept.",
+    "Brotli quality 11 stalls the event loop for about half a second on a first request. Compress at level 9 once per content, keep the pending job so a herd of first requests waits for one compression, precompress hashed assets in the background after listen, and use fast levels (5 br, 6 gzip) for uncacheable bodies.",
+    "Service-worker safety: a captive portal answers every URL with a well-formed HTML page, so never store HTML as a script/style/font, store the page only if it contains id=root and an /assets/*.js reference, fill a build-named cache and commit the page last, prune only after success, delete what a failed attempt added, and run syncs serially. skipWaiting is safe only because the new cache is complete first. Still open: no 'new version' bar and open tabs keep old scripts.",
+    "Offline-first on weak links: a navigation waits SLOW_MS=3000 for the network and then serves the cached shell, and 5xx also falls back to the cache while the network request carries on to refresh it. A returning visitor on a link stalled for 15 s gets the app in about 3.4 s instead of 15.4 s.",
+    "Strict CSP without 'unsafe-inline': inline critical styles are allowed by sha256 computed from the HTML actually served. Pages built from operator settings (CONTACT_EMAIL, PUBLIC_ORIGIN) are omitted or answer 404 rather than guessed when a setting is missing or invalid; values are validated, escaped and never logged.",
+    "Logging hygiene: one JSON line per event, never addresses, headers, query strings or tokens; on exceptions log only error.name because a message can carry a request path or body; /health, /ready and successful asset requests are not logged.",
+    "Fixed-date test fixtures rot: the browser fixture computes the current card as now + 2 days and derives every other date, because the desk labels a race whose scheduled time has passed 'Start not confirmed'.",
+    "Test counts get inflated by stray copies: an earlier note quoting 451 tests counted copies of the test files in working folders; pytest testpaths are pinned in pyproject.toml.",
+    "Review process that worked: seven parallel reviewers reported 129 problems (5 blockers, 29 high); fixes ran in file-disjoint streams; four fresh reviewers re-tested every finding (97 fixed, 28 partly, 3 not, 1 n/a, 35 new, none high); a code review broke the code on purpose in 28 places and tests caught 24; the survivors got tests, each proved to fail when its fix is removed.",
+    "Which meeting is 'current' must be a pure function of the data (no clock, no state change). The desk first opened on a September 2024 race marked 'Upcoming' because eight old races with no result counted as active. Now the newest meeting that has begun supersedes older ones and a card declared for tomorrow never displaces a meeting in progress; operators declare one day's card at a time.",
+    "Names are weak identifiers: horse ids derive from published names, so namesakes collide and renames split histories. Microchips are stored as identifiers but never public (15-digit guard on public text, including the horse's own chips) and never merged; conflicts never overwrite and surface as 'needs review' with exit code 1. No correction endpoint exists yet.",
+    "Do not repair source data: parsers refuse and record problems. 106 of 509 races (21%) listed runners with no placing and no code, so they are excluded from scoring until a second official file resolves them (126 runners resolved, 520 of 538 races scorable). Page times disagreed with the official programme in 63 of 83 races (50 by 30 minutes), so the programme time wins and an operator-keyed time overrides both.",
+    "Look-ahead is easy to introduce: the first walk-forward built features on the final field (withdrawn runners included) while the publisher used the declared field. Fixed 24 Sep 2026 (moved headlines by at most 0.001 log loss) and a test now pins identical probabilities between the two paths.",
+    "Selection bias is real: eight published methods gained 2% to 3% on development days but only +0.05% to +0.50% on 25 held-back days (none significant); the adoption rule (Holm over three primaries) was written before the holdout look and the holdout is now spent. A +11.9% value-bet return in doubtful-book races was an artefact of withdrawn runners still carrying prices.",
+    "Honesty gates as product features: advice_enabled=false and model_status='unvalidated_research' on every payload, deterministic template narration, 'retrospective, not prospective' labels, a fictional demo behind ?view=demo that never falls back into the real desk, and a standing rule that deployment, passing tests or a demo are no evidence of predictive value. The model beats uniform by 10.5% but is 18.3% worse than the club's closing prices.",
+    "Source terms matter: the club's terms forbid copying, so the adapter refuses without --authorisation and operator data (cache, history, results files, microchips) is excluded from git, Docker and Railway uploads (.gitignore, .dockerignore, .railwayignore). Only an unverified operator attestation is on file and the launch runbook makes written permission a hard gate.",
+    "Staging was deployed from local source with railway up (no GitHub link), went 81 commits stale and must not be promoted. The web service needs RAILWAY_DEPLOYMENT_DRAINING_SECONDS of at least 10 because server.mjs force-exits 10 s after SIGTERM.",
+    "A result id hashes placings but not finishing times, so rebuilding a day imported before time capture reports results as present and adds no times; a corrected source yields a new id and therefore a new version by construction.",
+    "Odds text is ambiguous: key_book.py refuses a bare '3' (a board's 3 usually means 3/1 while decimal 3.0 means 2/1), the club's closing odds treat bare whole numbers as N/1, 16 of 46 withdrawn runners still carried a price, and a book whose chances sum below 100% is refused as a likely typo.",
+    "Fix evaluation windows before the trial and keep them; widening the matched-book window or changing the gate after seeing results is a change of policy that must be reported. Beating a uniform forecast shows features carry information, not an edge.",
+    "The delivery plan drifted from the code: docs/plans/2026-09-14-gmblr.md names engine/gmblr_engine/, api/quotes.py, api/settlement.py, api/ledger.py, ingestion/ and worker/, none of which exist. The queue, worker, object storage, user roles, event stream (SSE) and quote/ledger flow it promised are still unbuilt (implementation-status.md 'Still required')."
+  ],
+  "secrets_found": [
+    {
+      "path": ".github/workflows/verify.yml",
+      "kind": "hard-coded ephemeral CI PostgreSQL password and derived test connection URL for a service container (placeholder, not a real credential)"
+    },
+    {
+      "path": "api/tests/conftest.py",
+      "kind": "hard-coded test-only operator bearer token literal (not a real credential)"
+    },
+    {
+      "path": "api/tests/test_api.py",
+      "kind": "same test-only operator bearer token literal"
+    },
+    {
+      "path": "api/tests/test_postgres.py",
+      "kind": "same test-only operator bearer token literal"
+    },
+    {
+      "path": "api/tests/test_import_meeting.py",
+      "kind": "same test-only operator bearer token literal"
+    },
+    {
+      "path": "api/tests/serve_browser_fixture.py",
+      "kind": "same test-only operator bearer token literal (loopback fixture API)"
+    },
+    {
+      "path": "scripts/verify-research.mjs",
+      "kind": "same test-only operator bearer token literal (disposable loopback API)"
+    },
+    {
+      "path": "docs/product/source-register.md",
+      "kind": "operator business e-mail address in prose (personal data, not a credential; value deliberately not copied here)"
+    },
+    {
+      "path": "docs/runbooks/railway-backend.md",
+      "kind": "Railway project, environment, service and TCP-proxy UUIDs (infrastructure identifiers, not credentials)"
+    },
+    {
+      "path": "docs/product/deployment.md",
+      "kind": "Railway project, environment and service UUIDs (infrastructure identifiers, not credentials)"
+    }
+  ],
+  "coverage": "Read in full: README.md, DESIGN.md, PRODUCT.md, docs/plans, docs/product (all except source-prd.md, read selectively: product decision, scope, API contracts, Railway architecture, LLM boundaries, reliability targets; permission-request draft skimmed), docs/research (walk-forward evaluation to the method and results, model-candidates-backtest, no-api-data-sources; participant-study first 60 lines), all docs/runbooks, Dockerfile, infrastructure/api/*, railway.toml, .github/workflows/verify.yml, ignore files, .env.example (checked for credentials without printing values), package.json, pyproject.toml, requirements files, vite/ts/eslint configs, api/app.py (all 1,726 lines), api/models.py, api/migrate.py, api/serve.py, api/bootstrap.py, migrations/env.py and 0001/0002 (0003-0006 via runbook and models), server.mjs (all), public/sw.js (all), manifest, robots, security.txt, sitemap, index.html head, src/domain.ts, speech.ts, preferences.ts, copy.ts, SiteNotice.tsx, main.tsx, scripts/package_api.py, scripts/provision_railway_api.py, engine/probability.py, engine/betting.py (most), engine/evaluation.py, engine/calibration.py (head and signatures), engine/model.py (fit function), engine/features.py (head), integrations/decision_models.py (clients, question set). Read in part: src/research.ts (fetch layer, poll helpers, parsers; formatters skimmed), src/ResearchView.tsx (polling, URL sync; presentation skipped), scripts/import_meeting.py (docstring, import_meeting()), fetch_mysore.py (Fetcher, Cache, load_page, function index), race_day.py (docstring, before()), publish_forecasts.py (docstring, track_record, market_record), evaluate_model.py, mrc_release.py, resolve_starts.py, key_book.py, history_carry.py (docstrings and function indexes), verify-server.mjs/verify-research.mjs/verify-hosted.mjs (headers, check names, the claims-vs-source check), serve_browser_fixture.py (head), tests (conftest, test_postgres head, test_migrations head, test_api head, test_serving; others inventoried by count and name only). Skipped on purpose: package-lock.json (3,130 lines), PNG/binary assets (public/*.png, shots), CSS (src/styles.css, research.css, notice.css: experience lens), App.tsx and ResearchView.tsx presentation (experience lens), parser internals of fetch_mysore.py and mrc_release.py, body of evaluate_model.py (972 lines), public/about.html copy beyond what verify-server asserts, src/research.test.ts and most pytest bodies. Nothing was executed and no test was run; test counts are from grep of test function definitions (448 pytest functions, 81 Vitest cases) and from the repo's own docs (537 Python tests, 104 app tests, 47 server checks as of 20 Oct 2026). The repo has no CLAUDE.md, AGENTS.md, gemini.md, findings.md, progress.md, task_plan.md, WORK_LOG.md, TODO.md, architecture/ or tools/ directory; decisions live in README.md and docs/. Shallow clone with one commit, so history was not used. Every directory in the ls-files top-60 listing (src, scripts, public, migrations, api, engine, integrations, infrastructure, docs, .github) is covered above or named as skipped. An earlier platform.json for this repo existed in the output directory; it was used only as a cross-check and every claim kept was re-verified against the source."
+}

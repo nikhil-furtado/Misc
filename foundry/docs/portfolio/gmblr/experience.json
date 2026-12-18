@@ -1,0 +1,1122 @@
+{
+  "repo": "gmblr",
+  "lens": "experience",
+  "report_path": "/home/user/Misc/foundry/docs/portfolio/gmblr/experience.md",
+  "json_path": "/home/user/Misc/foundry/docs/portfolio/gmblr/experience.json",
+  "one_liner": "Warm, light-only 'approved sports utility' PWA front end (React 19, plain CSS, lucide, Manrope) for Mysuru racing information, built for low-literacy bilingual racegoers: 56px/44px targets, live-region and focus kit, blocked-action reasons, honest stale/demo states, partial Kannada, and a CI harness (axe + measured floors); strong patterns, but only 8 CSS variables against 81 hex literals and two drifting UI surfaces.",
+  "stack": [
+    "React ^19.3",
+    "TypeScript ^6.0.2",
+    "Vite ^8.3 (8.3.0)",
+    "plain CSS (styles.css, research.css, notice.css; no Tailwind, no CSS-in-JS)",
+    "lucide-react ^1.45.0",
+    "@fontsource/manrope ^5.3.0",
+    "@fontsource/noto-sans-kannada ^5.3.0",
+    "vitest ^5",
+    "@playwright/test ^1.63",
+    "@axe-core/playwright ^4.13",
+    "Node http server (server.mjs) with CSP and brotli",
+    "service worker and web manifest (PWA)",
+    "Web Speech API",
+    "Python FastAPI backend (platform lens)"
+  ],
+  "modules": [
+    {
+      "id": "css-custom-property-token-baseline",
+      "name": "CSS custom-property token baseline",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/styles.css:1-15",
+        "src/research.css:1-7",
+        "index.html:42-57",
+        "public/about.html:21-29",
+        "public/404.html:16-23"
+      ],
+      "summary": "The 8-variable token layer (--blue, --ink, --muted, --line, --paper, --canvas, --side, --control-border) plus the same five colour variables repeated in the inline boot CSS and static pages. Good seed for a Foundry token file; it must be extended with semantic roles it lacks (success, warning, danger, info, surface-2, focus, overlay).",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across 2,345 + 1,354 + 25 lines of CSS (var(--muted) 64x, var(--line) 35x, var(--blue) 32x). No tokens for amber, sage or status colours, so 81 hex literals still bypass it.",
+      "external": [],
+      "interface": ":root { --blue --ink --muted --line --paper --canvas --side }, .research-shell { --control-border }",
+      "parameterize": "Rename to semantic roles (--color-primary, --color-text, --color-text-muted, --color-border, --color-surface, --color-bg, --color-border-control); add warning/success/danger/info + their on-colours; generate from one JSON token source into CSS, inline boot CSS and static HTML."
+    },
+    {
+      "id": "warm-utility-palette-and-contrast-pairs",
+      "name": "Warm sports-utility palette with audited contrast pairs",
+      "category": "design-tokens-theme",
+      "paths": [
+        "DESIGN.md",
+        "PRODUCT.md",
+        "src/styles.css",
+        "src/research.css:1-7",
+        "src/demo.ts:12-80",
+        "src/notice.css"
+      ],
+      "summary": "A complete light palette: warm canvas #f5f4ef, paper #fff, ink #202820, muted #5c655f, cobalt #1649d8 with hover #103bad and active #0e3399, amber family (#fff2da surface, #80521a text) for uncertainty, pale-blue info (#eaf0ff / #e9eefc), sage context surface #e9eddf, success #297648. Contrast pairs are comment-documented (control border #767f78 is 4.1:1 on white). Reuse the pairings, not the 81 literals.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Computed contrast (this survey): ink on canvas 13.8:1, muted on canvas 5.5:1, white on cobalt 7.05:1, amber 80521a on fff2da 6.0:1; 0 axe violations on 44 demo screens (launch-readiness.md).",
+      "external": [],
+      "interface": "Palette table in experience.md Tokens; categorical tile colours in src/demo.ts",
+      "parameterize": "Collapse the 14 sage greys and 6 amber text colours into 3 neutrals + 1 warning pair; keep ink/muted/canvas/paper/primary as a swappable brand preset."
+    },
+    {
+      "id": "rem-scaled-large-type-preference",
+      "name": "Root-scaled Larger text preference with 200% verification",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/styles.css:14-18",
+        "src/styles.css:1564-1566",
+        "src/preferences.ts",
+        "src/App.tsx:108-110",
+        "src/App.tsx:239-248",
+        "src/ResearchView.tsx:175-193",
+        "scripts/verify-browser.mjs:172-189",
+        "scripts/verify-browser.mjs:918-992"
+      ],
+      "summary": "Accessibility preference: html.large-type sets font-size 125% (20px), everything is rem so the whole UI scales; preference persisted to localStorage (gmblr-large) and read by a tiny shared reader so the loading shell and a different view honour it. A test multiplies every computed font-size (TEXT_SCALE) to simulate Android 200% and asserts no sideways scroll at 280-390px.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Browser suite section 7 'Reflow: default, Larger text, 200% text'; launch-readiness: 'At 200% text size nothing scrolls sideways from 280 to 390 px'. Open item: browser page zoom 200% on narrowest phones still scrolls demo 1-22px.",
+      "external": [],
+      "interface": "html.large-type; savedPreferences(read?) => { kannada, large }; TEXT_SCALE(factor)",
+      "parameterize": "Make the scale steps a token (100/125/150%); store under an app-prefixed key; expose a hook usePreference(key); keep rem-only sizing as a lint rule."
+    },
+    {
+      "id": "self-hosted-font-loading-kn-lazy",
+      "name": "Self-hosted font pipeline with lazy script fonts and system boot paint",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/main.tsx:3-7",
+        "src/App.tsx:35",
+        "src/App.tsx:98-100",
+        "src/App.tsx:249-251",
+        "src/ResearchView.tsx:186-188",
+        "index.html:41-57",
+        "server.mjs:84-96",
+        "public/sw.js:61-71"
+      ],
+      "summary": "Fonts are npm-installed @fontsource packages (no third-party requests; CSP font-src 'self'): Manrope latin 400/500/600/700/800 imported statically, Noto Sans Kannada 400 static and 700 via dynamic import only when Kannada is chosen. First paint uses an inline system-ui style so no web font blocks. font-display swap, font-synthesis none, woff2 first. Service worker caches fonts after first view.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Launch-readiness measured the cost: 21-32% more first-visit bytes from five Manrope weights plus the Kannada font fetched in the background (56KB); a variable font would save ~30KB.",
+      "external": [
+        "@fontsource/manrope@^5.3.0",
+        "@fontsource/noto-sans-kannada@^5.3.0"
+      ],
+      "interface": "import '@fontsource/<family>/<subset>-<weight>.css'; dynamic import for script-specific faces",
+      "parameterize": "Parameterise family list and per-script lazy imports; prefer a variable font; keep the inline boot-paint snippet and CSP style-hash generation."
+    },
+    {
+      "id": "a11y-base-reset-css",
+      "name": "Accessibility-first base reset (focus ring, touch, reduced motion, sr-only)",
+      "category": "design-tokens-theme",
+      "paths": [
+        "src/styles.css:22-165",
+        "src/styles.css:1553-1563",
+        "src/styles.css:2266-2271",
+        "src/research.css:8-49"
+      ],
+      "summary": "The reusable global layer: box-sizing, font-synthesis none, inherit form fonts, touch-action manipulation and no tap highlight, a 3px cobalt :focus-visible ring with 4px offset, themed ::selection, scrollbar-color, .sr-only, hover effects gated behind (hover: hover) with a hover:none reset, brightness-filter pressed feedback, overflow-wrap rules so long words never push the page sideways, skip link, scroll-padding for sticky bars, prefers-reduced-motion kill-switch.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Every rule has a comment explaining the field problem it solves; behaviour verified by the browser suite on 5 viewport/language combinations.",
+      "external": [],
+      "interface": "global element selectors, .sr-only, .skip, :root.demo-page scroll-padding-block",
+      "parameterize": "Scope the global button/h1/svg rules; merge the duplicated .sr-only/.research-sr; move magic numbers (6.5rem scroll padding, 3px/4px focus) to tokens."
+    },
+    {
+      "id": "safe-area-short-viewport-css",
+      "name": "Safe-area, dvh and landscape-phone CSS kit",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "index.html:6-8",
+        "src/styles.css:170-184",
+        "src/styles.css:299-308",
+        "src/styles.css:349-365",
+        "src/styles.css:1762-1775",
+        "src/styles.css:2056-2065",
+        "src/styles.css:2310-2345",
+        "src/research.css:50-61",
+        "src/research.css:112-117",
+        "src/research.css:1080-1088",
+        "src/research.css:28-34"
+      ],
+      "summary": "viewport-fit=cover plus env(safe-area-inset-*) on every fixed or edge-hugging bar (rail, top bar, banner, bottom nav, footers), 100dvh/100svh, a max-height:520px landscape-phone profile that drops secondary notes and makes the rail scrollable, a slim bottom-nav row at max-height 480px, and overscroll-behavior containment in standalone mode.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Audit round: 'No sideways scrolling from 280 to 430 px wide, in portrait and landscape'; browser suite section 6 'Safe areas on all four sides, and landscape'.",
+      "external": [],
+      "interface": "padding: max(Npx, env(safe-area-inset-*)); @media (max-height: 520px)",
+      "parameterize": "Expose as utility classes or a mixin; make 520/480 height thresholds tokens."
+    },
+    {
+      "id": "buttons-primary-secondary-text-icon",
+      "name": "Button set: primary, secondary, text, icon (56px / 44px targets)",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:66-77",
+        "src/styles.css:147-160",
+        "src/styles.css:685-726",
+        "src/styles.css:1025-1031",
+        "src/styles.css:2284-2286",
+        "src/research.css:176-192",
+        "src/research.css:450-458",
+        "src/research.css:482-489",
+        "src/research.css:725-734"
+      ],
+      "summary": "Four button roles as CSS classes: .primary (cobalt, white text, min-height 56, radius 8), .secondary (white, 1px border), .text-button (44px min, bold small), .icon-button (44x44). Disabled state via opacity .52 plus aria-disabled; pressed state darkens by filter; hover only on hover-capable devices. The desk re-implements the same roles with different classes and radius 10.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used on every screen; target size asserted at >=44px (56px primary) by the browser suite on 5 viewports.",
+      "external": [
+        "lucide-react@^1.45.0 (icons)"
+      ],
+      "interface": "className primary | secondary | text-button | icon-button; modifiers hear-compact, hear-card; .button-trailing divider",
+      "parameterize": "Build as <Button variant size icon loading/> with cva; token the 56/48/44 heights; unify radius; replace filter-darken with explicit hover/active tokens (#103bad / #0e3399 already exist)."
+    },
+    {
+      "id": "large-target-form-field",
+      "name": "Large-target form field (label, 56px input/select, 16px minimum font)",
+      "category": "forms-validation",
+      "paths": [
+        "src/styles.css:1300-1340",
+        "src/styles.css:1359-1376",
+        "src/styles.css:1144-1160",
+        "src/App.tsx:1263-1359",
+        "src/App.tsx:1416-1446",
+        "src/research.css:532-560",
+        "src/research.css:622-630",
+        "src/research.css:716-724"
+      ],
+      "summary": "Label-above-control pattern: 56px-tall inputs and selects, font-size max(1rem,16px) so iOS never zooms, 22px checkbox with accent-color, preset amount chips (auto-fit grid, 54px, selected state), aria-invalid plus aria-describedby to a help/reason line, type=number with onWheel blur, inputMode and autocapitalize/autocorrect/spellcheck switched per field.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "scripts/verify-browser.mjs MEASURE flags text under 12px, inputs under 16px, overflow, wrong lang and advice vocabulary on every viewport; the 44px target assertion (lines 301-305) runs only for non-desktop viewports (390 and 320).",
+      "external": [],
+      "interface": ".field > input|select; .field-help; .amount-presets button.selected; .confirm-row",
+      "parameterize": "Wrap in <Field label help error/>; token the border colour (demo uses #cdd5c5 at 1.5:1; use --control-border #767f78); add error icon + text."
+    },
+    {
+      "id": "blocked-action-with-stated-reason",
+      "name": "Disabled-with-reason action pattern",
+      "category": "forms-validation",
+      "paths": [
+        "src/App.tsx:407-426",
+        "src/App.tsx:1323-1359",
+        "src/App.tsx:1451-1498",
+        "src/styles.css:74-78",
+        "src/styles.css:1319-1322",
+        "src/styles.css:1354-1358"
+      ],
+      "summary": "A primary button that cannot act stays focusable (aria-disabled, never the disabled attribute), is tied by aria-describedby to a visible sentence that says exactly why and what to do next (e.g. 'Tick the box above to confirm you checked the sample details.'), and the click handler no-ops. The same sentence is the error colour when the state is blocking (#8b3a1c).",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Pattern appears on quote and plan screens; PRD requires 'Unsupported planning is disabled with a reason'; exercised by browser suite section 2.",
+      "external": [],
+      "interface": "reason string -> <p id> + aria-describedby + aria-disabled",
+      "parameterize": "Extract <ReasonButton reason={string|null}/>; supply a ruleset hook that returns the first failing reason in priority order (as quoteReason does)."
+    },
+    {
+      "id": "native-dialog-preferences-panel",
+      "name": "Native <dialog> preferences panel",
+      "category": "ui-component",
+      "paths": [
+        "src/App.tsx:229-235",
+        "src/App.tsx:539-597",
+        "src/styles.css:972-1024",
+        "scripts/verify-browser.mjs:662-730"
+      ],
+      "summary": "Settings as a real modal <dialog>: showModal() makes the page inert and restores focus on close, click on the backdrop closes, heading receives focus on open, panel scrolls on short screens (100dvh max-height), one soft shadow (0 12px 35px #20282020) and rgb(32 40 32 / .35) backdrop. Holds language select, larger-text checkbox and auto-follow checkbox.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Browser suite section 4 'Preferences is a real dialog'; 0 axe violations.",
+      "external": [],
+      "interface": "dialog.preferences with aria-label; onClose; onClick target===currentTarget",
+      "parameterize": "Generalise to <Dialog title onClose size/>; support bottom-sheet presentation under 760px; add a form variant."
+    },
+    {
+      "id": "live-region-and-focus-management-kit",
+      "name": "Live-region announcer and focus-management kit",
+      "category": "ui-component",
+      "paths": [
+        "src/App.tsx:162-182",
+        "src/App.tsx:394-406",
+        "src/App.tsx:1744-1751",
+        "src/App.tsx:272-282",
+        "src/ResearchView.tsx:162-172",
+        "src/ResearchView.tsx:328-343",
+        "src/ResearchView.tsx:407-410",
+        "src/ResearchView.tsx:1000-1031",
+        "src/ResearchView.tsx:1429-1443",
+        "src/research.css:38-49"
+      ],
+      "summary": "One always-mounted role=status aria-live=polite aria-atomic region; say()/announce() clear then re-set (or append a nbsp) so an identical message is read twice; focusHeading() moves focus to main h1 after navigation; useRescueFocus(ref, rescue) layout-effect hook returns focus to the trigger when the focused node is unmounted (Stop audio, replaced race card); usePhone() useSyncExternalStore media-query hook.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Backed by browser-suite checks on focus after navigation, Stop audio and race advance; launch audit lessons.",
+      "external": [],
+      "interface": "say(message), announce(message), focusHeading(), useRescueFocus(ref, rescue), usePhone()",
+      "parameterize": "Package as @foundry/a11y: <LiveRegion/>, useAnnounce(), useFocusOnRouteChange(), useRescueFocus(), useMediaQuery()."
+    },
+    {
+      "id": "status-banner-notice-family",
+      "name": "Status banner and notice family (sticky demo banner, dismissible notice, draft note, info strip)",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:328-387",
+        "src/styles.css:1032-1086",
+        "src/styles.css:651-678",
+        "src/styles.css:1271-1279",
+        "src/research.css:127-139",
+        "src/research.css:261-303",
+        "src/App.tsx:486-501",
+        "src/App.tsx:599-654"
+      ],
+      "summary": "Seven banner variants on two colour families: amber (#fff2da) for waiting/incomplete/unreviewed (.demo-banner sticky top, .notice dismissible with 44px X, .draft-note, .race-status.warning, .research-connection offline/error sticky) and blue (#eaf0ff/#e9eefc) for neutral information (.audio-playing, .research-notice, .onboarding). Icon + text, never colour alone; messages are also routed through the live region.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Used across all 8 demo screens and the desk; PRD: 'Reserve amber for waiting or incomplete information'.",
+      "external": [
+        "lucide-react (Info, WifiOff, Volume2, X)"
+      ],
+      "interface": "<Banner tone='warning|info' sticky dismissible icon actions/>",
+      "parameterize": "Unify onto one <Alert> with tone tokens (warning/info/success/danger) and sticky option; fix the missing role on .notice (announced only through say())."
+    },
+    {
+      "id": "connection-state-bar-and-tab-title",
+      "name": "Connection/freshness bar with state-mirroring document title",
+      "category": "ui-component",
+      "paths": [
+        "src/ResearchView.tsx:89",
+        "src/ResearchView.tsx:203-297",
+        "src/ResearchView.tsx:328-330",
+        "src/ResearchView.tsx:432-461",
+        "src/research.ts:1545-1557",
+        "src/research.css:261-289"
+      ],
+      "summary": "A single status element that stays mounted and changes its words (loading / connected / offline / error) so each change is announced; it becomes sticky and amber when data is not live so a frozen list is never read as current; 'last updated' time sits outside the live region; document.title mirrors the state ('Offline, may be out of date'); polling pauses when the tab is hidden and restarts on visibilitychange/online.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Browser suite offline/reconnect checks; launch audit 'explicit stale/offline states'.",
+      "external": [],
+      "interface": "type Connection = loading|connected|error|offline; deskTitle(connection, race, observedAt)",
+      "parameterize": "Extract <FreshnessBar status lastUpdated onRetry/> and a usePolling(url,{etag,interval}) hook; remove race wording."
+    },
+    {
+      "id": "empty-state-and-loading-placeholder",
+      "name": "Empty states, reserved-space skeleton and boot/error fallbacks",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:1414-1459",
+        "src/research.css:305-319",
+        "src/research.css:1060-1079",
+        "src/main.tsx:39-93",
+        "index.html:58-77"
+      ],
+      "summary": "Empty state (icon, h2, <=440px paragraph, one action; illustrated variant with 96x100 rounded tile and badge), skeleton that reserves min-height 100svh so content does not jump on arrival, inline boot paragraph in index.html, <noscript> message, Suspense fallback and an error boundary (role=alert, 56px Reload button) that speak plainly on slow links.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "Every list/empty case in the audit; copy states what is missing and the next step.",
+      "external": [],
+      "interface": ".empty, .record-empty, .empty-illustration, .research-empty, .research-pending, LoadBoundary",
+      "parameterize": "Make <EmptyState icon title body action/>, <Skeleton variant/>, <ErrorBoundaryScreen/>; token the illustration palette."
+    },
+    {
+      "id": "scroll-strip-tabs-with-edge-shadows",
+      "name": "Horizontally scrolling tab strip with edge fades and auto-centering",
+      "category": "ui-component",
+      "paths": [
+        "src/research.css:376-418",
+        "src/research.css:1200-1245",
+        "src/ResearchView.tsx:344-360",
+        "src/ResearchView.tsx:596-627",
+        "src/research.ts:1536-1542",
+        "src/styles.css:454-488"
+      ],
+      "summary": "Race list that is a vertical rail at >=701px and a horizontal strip on phones: background-attachment layered gradients create fade-out ends and scroll-shadow hints, the current item (aria-current) is centred with scrollTo (smooth unless reduced-motion), padding leaves room for focus rings. The demo's variant is a six-column grid of toggle buttons with aria-pressed.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for the race list on every meeting; open item in launch-readiness: the focus ring can be clipped by the scroller.",
+      "external": [],
+      "interface": "nav[aria-label] > button[aria-current]; centredInStrip(left,width,stripWidth)",
+      "parameterize": "Generic <ScrollTabs items current onSelect/>; fix clipped focus ring with inset outline; use role=tablist only when it truly is tabs."
+    },
+    {
+      "id": "jump-link-pill-nav",
+      "name": "In-page jump links (pill row)",
+      "category": "ui-component",
+      "paths": [
+        "src/research.css:344-367",
+        "src/research.css:118-126",
+        "src/ResearchView.tsx:381-388",
+        "src/ResearchView.tsx:577-595"
+      ],
+      "summary": "A row of 44px pill links (Runners, Check a price, Scorecard, Evidence, Find a horse) that wraps on desktop and slides on phones; click scrolls and focuses the target without writing a fragment into the URL (keeps share links clean); anchors carry scroll-margin-top for sticky bars; conditionally includes only sections present.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "scripts/verify-research.mjs:1085-1095 clicks each jump link on a phone and asserts the target section receives focus and is brought into view.",
+      "external": [],
+      "interface": "jumps: [id,label][] ; nav.research-jumps a",
+      "parameterize": "Generalise as <JumpNav sections/> with IntersectionObserver current highlight."
+    },
+    {
+      "id": "disclosure-chevron-and-expand-toggle",
+      "name": "Disclosure patterns (details/summary chevron, aria-expanded toggle)",
+      "category": "ui-component",
+      "paths": [
+        "src/research.css:200-230",
+        "src/research.css:810-819",
+        "src/research.css:1006-1019",
+        "src/ResearchView.tsx:475-502",
+        "src/ResearchView.tsx:1601-1630"
+      ],
+      "summary": "One pure-CSS chevron for every opener (border-rotated pseudo-element, rotates when [open]), 44-48px summaries; native <details> for 'Change racecourse' and phone-only 'Form and records'; a button with aria-expanded and a dynamic aria-label for 'History' panels; on phones secondary lines collapse behind one button so a 12-runner field is not 12 screens long.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used in 3 places; rule 'One chevron for every control that opens a section' is documented in the CSS.",
+      "external": [],
+      "interface": "details.research-venue, details.research-more, button[aria-expanded]",
+      "parameterize": "Make <Disclosure/> and <Accordion/> components; keep native elements."
+    },
+    {
+      "id": "identity-number-tile",
+      "name": "Saddlecloth/identity number tile",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:581-599",
+        "src/styles.css:1226-1230",
+        "src/research.css:670-680",
+        "src/demo.ts:12-80",
+        "src/App.tsx:355-362"
+      ],
+      "summary": "Number-in-a-coloured-square used instead of photos when no verified image exists (68x76 hero, 44x48 small, 84x94 profile; desk variant is neutral 40x40 with a hairline). Colour is supplied per entity (six categorical colours, all >=4.49:1 against white).",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "PRD: 'If a photo is unavailable, use a clear number tile and spoken identity'.",
+      "external": [],
+      "interface": ".number-tile[.small], style background",
+      "parameterize": "Generalise as <IdentityTile label color size/> (jersey number, seat, avatar-initial); compute readable text colour; add colour-vision-safe palette."
+    },
+    {
+      "id": "tappable-list-row-and-card-list",
+      "name": "Tappable list rows in bordered card lists",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:755-791",
+        "src/styles.css:1168-1201",
+        "src/styles.css:1460-1493",
+        "src/styles.css:1509-1544",
+        "src/research.css:657-695",
+        "src/App.tsx:866-889",
+        "src/App.tsx:1080-1116"
+      ],
+      "summary": "Whole-row buttons (.registry-row, .runner-row) with tile, name, meta line, optional chips and chevron inside a 12px-radius bordered list that clips its children; record rows and numbered 'gate' rows with a status line; desk runner rows are an <ol> of flex rows that wrap and indent at 50-56px.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used for horses, runners, records, gates.",
+      "external": [],
+      "interface": ".horse-list > .registry-row; .record-row; .gate-row",
+      "parameterize": "Unify as <ListRow leading title meta trailing onClick/>; keep 44px+ hit area and inset focus ring (-3px offset hack in .registry-row:focus-visible)."
+    },
+    {
+      "id": "definition-list-facts-and-metric-grid",
+      "name": "Definition-list facts and metric grid",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/styles.css:1280-1299",
+        "src/styles.css:1377-1397",
+        "src/research.css:631-646",
+        "src/research.css:820-838",
+        "src/research.css:899-944",
+        "src/ResearchView.tsx:837-908"
+      ],
+      "summary": "dl-based key/value presentation in four densities: .facts (rows with hairlines, bold right-aligned dd), .payoff (large 1.8rem amounts, tabular), .research-quote-result (two-column label/value), .research-scorecard dl (auto-fit minmax(150px,1fr) grid; uppercase 0.75rem letter-spaced dt, 1.375rem 800 dd with small caption). Evidence dl collapses to one column at <=700px.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Semantic dl/dt/dd throughout; numbers use tabular-nums.",
+      "external": [],
+      "interface": "dl.facts, dl.payoff, dl.research-scorecard, dl.research-evidence",
+      "parameterize": "Create <StatGrid items/> and <KeyValueList/>; add trend/delta slot and a Skeleton state."
+    },
+    {
+      "id": "probability-meter-and-natural-frequency",
+      "name": "Big-number chance display with meter and natural-frequency copy",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/styles.css:610-650",
+        "src/App.tsx:782-809",
+        "src/research.ts:509-512",
+        "src/ResearchView.tsx:1562-1598"
+      ],
+      "summary": "Hero stat: 2.85rem/750 percentage with a smaller % glyph, a 5px aria-hidden bar underneath, and a sentence in natural frequency ('Even at 28 in 100, this horse would lose more often than it wins.'). On the desk each chance is a percent plus 'N in 100 to win' (inHundred(), '<1 in 100' floor) so low-numeracy readers have a second cue.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "PRD: 'Explain probability through natural frequencies when the user requests it'; participant-study task T2 (loss and no guarantee) tests the resulting understanding, but no session has been run.",
+      "external": [],
+      "interface": "inHundred(p) -> string; .chance, .chance-scale",
+      "parameterize": "Generalise as <Stat value unit caption bar/>; centralise the percent/natural-frequency formatter."
+    },
+    {
+      "id": "threshold-progress-meters",
+      "name": "Progress-toward-threshold meters",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/research.css:965-1001",
+        "src/ResearchView.tsx:773-833",
+        "src/research.ts:1250-1296"
+      ],
+      "summary": "Native <progress value max> with an aria-label ('Races: 12 of 500'), 8px high, accent-color cobalt, followed by tabular figures and 'of 500, met' text; used to show how far an evidence record is toward its release floors (500 races, 30 meeting days). No JS chart library anywhere in the repo.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Rendered in Show-evidence mode; verified by desk browser suite.",
+      "external": [],
+      "interface": "<progress> + <dl.research-record-meters>",
+      "parameterize": "Generalise to <Meter label value max/>; add danger/ok colour tokens and compact variant."
+    },
+    {
+      "id": "app-shell-rail-and-bottom-nav",
+      "name": "Responsive app shell: left rail to sticky bottom navigation",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/styles.css:166-327",
+        "src/styles.css:1548-1552",
+        "src/styles.css:1597-1755",
+        "src/styles.css:1756-1812",
+        "src/styles.css:2056-2086",
+        "src/App.tsx:363-380",
+        "src/App.tsx:429-484",
+        "src/App.tsx:1732-1743"
+      ],
+      "summary": "Fixed 232px rail (195 at <=1200, 176 at <=1000) with brand lockup, tagline, 54px nav buttons (aria-current, dot marker), bottom block with research-preview note, Preferences button and profile chip; at <=760px the rail disappears, a mobile brand + settings icon appear in the top bar and a 4-item bottom nav (56px buttons, labels wrap, icons aligned) sits IN the flow (sticky, not overlaid) so no text is ever hidden behind it. Stable positions are a PRD rule.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "Audit lesson: bottom nav in flow; 'Model & data' Kannada label wraps to 3 lines at 280px (open item).",
+      "external": [
+        "lucide-react"
+      ],
+      "interface": "nav items [{id,label,icon}], aria-current, onNavigate(id)",
+      "parameterize": "Config-driven <AppShell nav brand actions/>; add collapsed rail and top-nav variants; drop the fake 'GM / Preview workspace' avatar."
+    },
+    {
+      "id": "two-column-detail-and-context-rail-layout",
+      "name": "Page-title block, two-column detail grid, panels and context rail",
+      "category": "layout-page-template",
+      "paths": [
+        "src/styles.css:393-409",
+        "src/styles.css:489-493",
+        "src/styles.css:1090-1126",
+        "src/styles.css:1597-1755",
+        "src/App.tsx:690-957",
+        "src/App.tsx:959-1050",
+        "src/App.tsx:1137-1243"
+      ],
+      "summary": "The page recipe used by 7 screens: .page-title (h1 + lede + optional primary CTA and mode toggle, wraps; lede hidden and CTA promoted full-width on phones), .detail-grid (1.25fr/1fr, one column at <=1000), .panel (white, 1px line, radius 12, padding 30/24/20), and a 270-310px context rail (.race-layout) that moves under the main column and becomes two columns then one.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 5,
+      "effort": "M",
+      "evidence": "All 8 demo screens verified at 1440/390/320 with 0 axe violations.",
+      "external": [],
+      "interface": ".page-title, .detail-grid, .panel, .race-layout, .context-rail",
+      "parameterize": "Express as <PageHeader/>, <TwoColumn/>, <Panel/>, <Rail/> with container queries; token the breakpoints."
+    },
+    {
+      "id": "card-with-status-strip-and-footer",
+      "name": "Card with heading, status strip and footer",
+      "category": "layout-page-template",
+      "paths": [
+        "src/styles.css:494-558",
+        "src/styles.css:727-743",
+        "src/research.css:420-458",
+        "src/research.css:1054-1059",
+        "src/App.tsx:753-851"
+      ],
+      "summary": "Primary content card: radius 14 (demo) / 20 (desk), header row (number badge or eyebrow + h2 + meta + status chip), a full-width status strip beneath it (neutral, or amber when blocked/offline) with a 'follow' toggle label on the right, body, and a footer with a 44px help icon button.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "The main composite on both surfaces.",
+      "external": [],
+      "interface": ".race-card, .race-heading, .race-status[.warning], .race-card-footer",
+      "parameterize": "Generic <Card header status footer/>; reconcile the two radii."
+    },
+    {
+      "id": "desk-page-template-header-title-controls",
+      "name": "Public page template: header, eyebrow title, notice, controls, jump nav, footer",
+      "category": "layout-page-template",
+      "paths": [
+        "src/research.css:50-125",
+        "src/research.css:140-200",
+        "src/research.css:368-373",
+        "src/research.css:1080-1093",
+        "src/research.css:1094-1200",
+        "src/ResearchView.tsx:389-495",
+        "src/ResearchView.tsx:649-653"
+      ],
+      "summary": "Single-column responsive page: white header with wordmark + tagline + a nav (current 'Race desk' label and one link to the demo), max-width 1220px main, uppercase eyebrow above a bold sentence h1 and a muted lede, info notice, status bar, control row (Refresh button + native details), sidebar-or-strip list plus card, footer with the site notice. On phones the title shrinks, the lede and decorative icon are hidden so the content is on the first screen.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Launch audit: 'the race on or near the first screen; a desk about 21% shorter'.",
+      "external": [],
+      "interface": ".research-header, .research-main, .research-title, .research-eyebrow, .research-controls, .research-footer",
+      "parameterize": "Template with slots (eyebrow, title, lede, notice, controls, content, footer); unify with the demo shell."
+    },
+    {
+      "id": "public-static-page-kit-inline-css",
+      "name": "Static public pages with inline CSS (about/privacy, 404, boot, noscript)",
+      "category": "content-seo-marketing",
+      "paths": [
+        "public/about.html",
+        "public/404.html",
+        "index.html:41-77",
+        "server.mjs:84-100",
+        "server.mjs:228-240",
+        "public/robots.txt",
+        "public/sitemap.xml",
+        "public/.well-known/security.txt"
+      ],
+      "summary": "Zero-JS pages whose CSS is inline so they work when everything else has failed: system-ui 18px/1.6, 44rem measure, TOC of 44px links, h2 sections with aria-labelledby, an outlined notice card, 56px button, comment-marker blocks (<!--origin-->, <!--contact-->) the server removes or fills from env vars, canonical link, CSP allowing the inline blocks by sha256. About page states exactly what is stored/sent and is checked against source by a test.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 5,
+      "effort": "S",
+      "evidence": "verify-server.mjs asserts the about page claims still match src/copy.ts and the code; launch-readiness 'Public pages' section.",
+      "external": [],
+      "interface": "{{origin}}, {{contact}}, {{expires}} placeholders; data-page='about' marker",
+      "parameterize": "Parameterise brand name, sections and legal copy; keep the test that compares claims to code; add Privacy/Terms variants."
+    },
+    {
+      "id": "site-meta-icons-and-share-card-generator",
+      "name": "Site metadata, PWA manifest and icon/share-card generator",
+      "category": "content-seo-marketing",
+      "paths": [
+        "index.html:1-40",
+        "public/manifest.webmanifest",
+        "public/icon.svg",
+        "scripts/render-icons.mjs",
+        "public/og-image.png",
+        "public/apple-touch-icon.png",
+        "public/icon-192.png",
+        "public/icon-512.png",
+        "public/icon-maskable-512.png"
+      ],
+      "summary": "Head metadata (theme-color, color-scheme light, description, canonical, og:*, twitter:card, og:image alt text, og:locale en_IN), a manifest with scope, standalone display, shortcuts (race desk, demo) and any/maskable icons, and a Playwright script that renders 192/512/maskable/apple icons from one SVG plus a 1200x630 share card using the embedded Manrope woff2 so output does not depend on installed fonts.",
+      "coupling": "low",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Installability reported clean in Chrome (README); script is deterministic.",
+      "external": [
+        "@playwright/test (chromium)"
+      ],
+      "interface": "npm run icons; manifest shortcuts[]",
+      "parameterize": "Accept brand config (name, colours, tagline) and a glyph SVG; add favicon.ico and splash images."
+    },
+    {
+      "id": "site-notice-and-copy-registry",
+      "name": "Shared site notice component and single-source copy constants",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/copy.ts",
+        "src/SiteNotice.tsx",
+        "src/notice.css"
+      ],
+      "summary": "Five exported constants (tagline, 'not a betting service' statement, help-line notice, source notice, evidence summary) rendered by one <SiteNotice source/> section on every public screen and re-used by about.html; the CSS uses var() with fallbacks so it works in any shell. Overlaps the platform lens id compliance-copy-registry-with-claim-tests.",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Tests assert the about page and screens match copy.ts; browser suite scans for advice vocabulary.",
+      "external": [],
+      "interface": "<SiteNotice source?/>; constants SITE_TAGLINE, NOT_A_BETTING_SERVICE, HELP_NOTICE, SOURCE_NOTICE, WHAT_WE_KNOW",
+      "parameterize": "Turn into a typed copy registry per app with required-statements checklist (legal footer, helpline, data source)."
+    },
+    {
+      "id": "plain-language-voice-and-banned-vocabulary-rules",
+      "name": "Plain-language voice rules and banned-vocabulary gate",
+      "category": "content-seo-marketing",
+      "paths": [
+        "PRODUCT.md",
+        "DESIGN.md",
+        "docs/product/proposed-design.md",
+        "scripts/verify-browser.mjs:23-24",
+        "scripts/verify-browser.mjs:297-316",
+        "src/copy.ts"
+      ],
+      "summary": "Voice rules extracted from the copy and enforced in tests: short declarative sentences, uncertainty before numbers, no hype, no 'tip'/'advice'/'stake'/'best bet' vocabulary, practice words ('example amount', 'practice plan'), reasons next to disabled controls. A regex gate fails the build if advice vocabulary or the real venue name appears on a demo screen.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "ADVICE_WORDS = /hear advice|wait for (a )?verified|good-value|breakeven|considered decisions|maximum loss|actual bets/i; src/research.test.ts asserts spoken text never matches /stake/i.",
+      "external": [],
+      "interface": "regex lint + style guide",
+      "parameterize": "Ship a configurable banned-term list and a copy-lint script for every Foundry app; supply a generic tone guide template."
+    },
+    {
+      "id": "bilingual-lang-scoped-i18n",
+      "name": "Lightweight bilingual i18n with run-level lang attributes",
+      "category": "content-seo-marketing",
+      "paths": [
+        "src/App.tsx:84",
+        "src/App.tsx:157-161",
+        "src/App.tsx:183-198",
+        "src/styles.css:63-65",
+        "src/preferences.ts",
+        "src/main.tsx:26-37",
+        "scripts/verify-browser.mjs:93-100",
+        "scripts/verify-browser.mjs:731-838"
+      ],
+      "summary": "No i18n library: t(en, kn) returns plain English or <span lang='kn'>…</span>, the page stays lang='en', so screen readers switch voice only for Kannada runs; Kannada font loads lazily; letter-spacing reset for [lang=kn]; draft-review note on every Kannada screen; the test fails if Kannada text sits under a non-kn lang or English under a kn lang. Kannada coverage is partial (nav, headlines, Hear this race) and unreviewed.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Browser suite matrix runs every screen at 390 and 320 in en and kn; Kannada human review still pending (launch-readiness).",
+      "external": [],
+      "interface": "t(en, kn): ReactNode; savedPreferences().kannada",
+      "parameterize": "Replace with a typed message catalogue (ICU/i18next-lite) keeping the per-run lang wrapper, script-font lazy loading and the lang-mismatch test."
+    },
+    {
+      "id": "language-chooser-onboarding-card",
+      "name": "First-run language chooser card",
+      "category": "ui-component",
+      "paths": [
+        "src/App.tsx:655-689",
+        "src/styles.css:942-971",
+        "src/domain.ts:79-83",
+        "src/App.tsx:116-121"
+      ],
+      "summary": "Blue info card with a bilingual heading, two large language buttons (English / ಕನ್ನಡ), shown until a choice is made (saving the default is not a choice); replaces mandatory text-heavy onboarding. Weakness: button text computes to 12.3px, contradicting the audience.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "PRD: 'two large language choices'; hasChosenLanguage is imported and tested in src/domain.test.ts (lines 7, 134-136).",
+      "external": [],
+      "interface": ".onboarding; hasChosenLanguage(language, chosen)",
+      "parameterize": "Generalise as <FirstRunChooser options/> with 56px/1.25rem buttons and spoken sample."
+    },
+    {
+      "id": "simple-expert-density-mode",
+      "name": "Simple / Expert progressive-disclosure mode",
+      "category": "ui-component",
+      "paths": [
+        "src/App.tsx:104",
+        "src/App.tsx:428",
+        "src/App.tsx:706-713",
+        "src/App.tsx:855-889",
+        "src/styles.css:410-421",
+        "src/styles.css:2273-2286",
+        "src/ResearchView.tsx:1419-1426",
+        "src/ResearchView.tsx:1751-1786"
+      ],
+      "summary": "A toggle button (aria-pressed) flips a root class (simple-mode/expert-mode) and the data shown: Simple raises key sentences to 1.25rem and shows 2 runners; Expert shows the full field and evidence on the SAME payload (PRD: cannot show a different selection). On the desk the same idea is 'Show evidence' revealing scorecard, meters and provenance.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "PRD rule: shared payload; both modes tested.",
+      "external": [],
+      "interface": "aria-pressed toggle; .simple-mode / .expert-mode",
+      "parameterize": "<ModeSwitch/> + data-density attribute; define labels consistently (show the action, not the state)."
+    },
+    {
+      "id": "hear-this-audio-control",
+      "name": "'Hear this' speech control with failure fallbacks",
+      "category": "ui-component",
+      "paths": [
+        "src/speech.ts",
+        "src/App.tsx:252-287",
+        "src/App.tsx:626-654",
+        "src/ResearchView.tsx:984-998",
+        "src/ResearchView.tsx:1308-1374",
+        "src/ResearchView.tsx:1429-1443",
+        "src/research.css:459-481"
+      ],
+      "summary": "Primary audio action: planSpeech picks language/voice (never English text to a Kannada voice), loadVoices waits up to 2s, rate 0.9, a 4s watchdog turns a silent failure into visible text, Stop audio returns focus to the trigger, 'No Kannada voice found. Hear in English' offers a fallback, and a status line is always in the DOM. Overlaps platform lens speech-and-preferences-kit; the UI states are the experience part.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "speech.test.ts (108 lines) plus browser-suite section 5 with a speechSynthesis stub.",
+      "external": [
+        "Web Speech API"
+      ],
+      "interface": "planSpeech(language, english, kannada?), speakText(text, lang, onSpeaking, onError), stopSpeech()",
+      "parameterize": "Package <SpeakButton text lang/> + useSpeech(); template builders per app; offline-cached audio is a gap."
+    },
+    {
+      "id": "demo-mode-labelling-system",
+      "name": "Always-visible demonstration labelling system",
+      "category": "ui-component",
+      "paths": [
+        "src/App.tsx:486-516",
+        "src/App.tsx:1688-1722",
+        "src/demo.ts:81-104",
+        "src/styles.css:328-387",
+        "src/styles.css:895-928",
+        "scripts/verify-browser.mjs:297-316"
+      ],
+      "summary": "How a sandbox lives next to the real product: sticky amber banner, DEMO chip in the top bar at every width, 'GMBLR demo (sample data)' document.title prefix, 'Sample Plate 1' fictional names, a 'Try a race-day situation' scenario selector (normal, delayed, stale quote, withdrawal, offline, confirmed start), separate URL (?view=demo), and tests that fail if the real venue name appears.",
+      "coupling": "medium",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Docs: 'Demonstration status always visible'; 44 demo screens checked.",
+      "external": [],
+      "interface": "<DemoBanner/>, demoTitle(screen, name), scenario <select>",
+      "parameterize": "Reusable <SandboxBanner/> + scenario simulator pattern for any app with a demo tenant."
+    },
+    {
+      "id": "shareable-url-view-state",
+      "name": "Shareable URL view state with safe fallback",
+      "category": "app-shell-desktop-mobile",
+      "paths": [
+        "src/ResearchView.tsx:128-157",
+        "src/ResearchView.tsx:299-311",
+        "src/main.tsx:17-18"
+      ],
+      "summary": "Query-string view state (?view=demo, &meeting=, &race=, venue) read once, validated against the venue prefix and a 150-char limit, written back with history.replaceState only when it deviates from the followed default (so following stays clean), and a stale/mistyped link silently falls back to the current meeting.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "scripts/verify-research.mjs:634-650 checks that a stale link falls back to the current meeting instead of an error; lines 687-691 check a washed-out (cancelled) meeting is worded as cancelled.",
+      "external": [],
+      "interface": "linked(venue) => {meeting, race}; replaceState sync effect",
+      "parameterize": "Generic useUrlState(schema) hook."
+    },
+    {
+      "id": "search-form-with-live-status-and-expandable-results",
+      "name": "Search form with live status and expandable results",
+      "category": "search-filtering",
+      "paths": [
+        "src/ResearchView.tsx:1033-1146",
+        "src/ResearchView.tsx:1148-1254",
+        "src/research.css:696-765",
+        "src/App.tsx:1065-1134"
+      ],
+      "summary": "Labelled input + submit button (56px), minimum 2 characters with an explicit hint instead of a silent no-op, status paragraph with role=status ('Searching…', 'No imported horse matches “x”.', 'The first 100 … match'), AbortController per request, retry via an attempt counter, results as expandable buttons that lazy-load a detail panel with its own loading/error states and announcements.",
+      "coupling": "medium",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Covered by desk browser suite (search, empty meetings, offline).",
+      "external": [],
+      "interface": "<HorseSearch announce/>",
+      "parameterize": "Generic <SearchBox onSearch renderResult/> with debounce option."
+    },
+    {
+      "id": "intl-formatters-and-natural-language-numbers",
+      "name": "Intl-based formatters (en-IN currency, venue-timezone dates, ordinals, relative days)",
+      "category": "other",
+      "paths": [
+        "src/research.ts:447-526",
+        "src/research.ts:1339-1355",
+        "src/research.ts:1493-1534",
+        "src/ResearchView.tsx:90-99",
+        "src/App.tsx:85-90",
+        "src/domain.ts:49-78"
+      ],
+      "summary": "Formatter set: money(paise) via Intl en-IN INR, percent (max 1 fraction digit), timestamp 'D Mon YYYY, h:mm am IST' always with the year, dayText with weekday, dayAge (today / yesterday / N days ago) using the service's clock not the phone's, ordinal(n) with 11-13 handled, inHundred(p), ofRaces(rate, n), timeText, localStart, plus exact fractional/decimal price parsing in BigInt.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "research.test.ts (1,722 lines) covers these helpers; ordinal is implemented twice (ResearchView.tsx:657 and research.ts:1339).",
+      "external": [],
+      "interface": "pure functions with (value, timezone) signatures",
+      "parameterize": "Collect in @foundry/format with locale/currency/timezone config; de-duplicate ordinal/money."
+    },
+    {
+      "id": "provenance-text-and-inline-facts",
+      "name": "Provenance text linkifier and wrap-safe inline facts",
+      "category": "ui-component",
+      "paths": [
+        "src/ResearchView.tsx:100-127",
+        "src/ResearchView.tsx:967-980",
+        "src/ResearchView.tsx:910-965"
+      ],
+      "summary": "SourceText turns http(s) addresses into links named by hostname (rel=noopener) and trims ISO timestamps to 'YYYY-MM-DD hh:mm UTC'; Facts joins items with a non-breaking ' ·' glued to the previous item so lines never start with a separator and each fact wraps whole.",
+      "coupling": "low",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "S",
+      "evidence": "Used for evidence provenance on every forecast and result.",
+      "external": [],
+      "interface": "<SourceText text/>, <Facts items/>",
+      "parameterize": "Add configurable allowed protocols and a visually-hidden full URL."
+    },
+    {
+      "id": "race-result-and-form-displays",
+      "name": "Result list, form-run timeline and form chips",
+      "category": "domain-vertical",
+      "paths": [
+        "src/ResearchView.tsx:678-762",
+        "src/research.css:839-898",
+        "src/styles.css:1202-1279"
+      ],
+      "summary": "Ordered result block (position column + horse column, notes for withdrawn/no placing/start not recorded, provisional vs official label), last-five-runs timeline tiles with ordinal suffix and winner tint, and 32x34 form chips. Domain-specific but the pattern (rank list with exceptions and a status badge) generalises to leaderboards.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "src/research.test.ts asserts winner wording including the dead-heat case (winnerText, ~line 1071); layout verified by the desk browser suite.",
+      "external": [],
+      "interface": "<ResultBlock race/>, .form-timeline, .form-chips",
+      "parameterize": "Generalise to <RankedResultList rows status note/>."
+    },
+    {
+      "id": "race-card-composite-runner-list",
+      "name": "Race card composite with responsive runner rows",
+      "category": "domain-vertical",
+      "paths": [
+        "src/ResearchView.tsx:1258-1794",
+        "src/research.css:561-608",
+        "src/research.css:786-809",
+        "src/research.css:1282-1305"
+      ],
+      "summary": "540-line composite: heading + actions, speech status, overdue/no-result notes, forecast note, place-terms select, runner labels row, runner list with chance columns (win/place, 'N in 100', market restatement), per-runner details and history, quote check, evidence dl, footer. Layout trick: on phones/landscape the numeric columns drop under the name so long names keep the row width.",
+      "coupling": "high",
+      "maturity": 4,
+      "reuse": 2,
+      "effort": "L",
+      "evidence": "Core desk component; most tested surface in verify-research.mjs (1,490 lines).",
+      "external": [],
+      "interface": "<RaceCard race forecast book observedAt connection expert .../>",
+      "parameterize": "Not for reuse as-is; harvest the responsive 'name + metric columns' row and the evidence/footer slots."
+    },
+    {
+      "id": "quote-check-calculator-ui",
+      "name": "Price-to-chance quote calculator form",
+      "category": "domain-vertical",
+      "paths": [
+        "src/ResearchView.tsx:1644-1750",
+        "src/App.tsx:1244-1391",
+        "src/research.css:609-656",
+        "src/domain.ts:49-78"
+      ],
+      "summary": "Form of runner/market/notation/price inputs that derives decimal price, implied chance and exact return per 100 with graceful 'could not be read' messages (aria-invalid + described-by) and a standing 'this is not a recommendation' footnote. A template for any unit-converter or what-if calculator panel.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 2,
+      "effort": "M",
+      "evidence": "domain.test.ts and research.test.ts assert parsing and edge cases.",
+      "external": [],
+      "interface": ".research-quote, .research-quote-form, .research-quote-result",
+      "parameterize": "Generic <CalculatorPanel inputs outputs disclaimer/>."
+    },
+    {
+      "id": "evidence-first-claims-panels",
+      "name": "Evidence-first claims panels (caution before numbers)",
+      "category": "analytics-reporting",
+      "paths": [
+        "src/ResearchView.tsx:773-908",
+        "src/research.css:899-1005",
+        "src/copy.ts:16-19",
+        "src/App.tsx:1585-1687"
+      ],
+      "summary": "Panel pattern where plain-language limits come first ('A few races say very little. Do not read this as a track record.'), the headline finding is bold, and detailed numbers/meters/provenance appear only under 'Show evidence'. Gate rows (numbered circles + status text) list what is ready, simulated and unproven.",
+      "coupling": "high",
+      "maturity": 3,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "Strings asserted in verify-research.mjs and tests; also shown on the demo 'Model & data' screen.",
+      "external": [],
+      "interface": "<EvidencePanel/>, <ScorecardPanel/>, .gate-row",
+      "parameterize": "Generic <ClaimPanel caution finding details provenance/> for any app that reports model or metric performance."
+    },
+    {
+      "id": "a11y-measurement-and-axe-test-harness",
+      "name": "Accessibility measurement and axe test harness",
+      "category": "testing-qa",
+      "paths": [
+        "scripts/verify-browser.mjs:1-250",
+        "scripts/verify-browser.mjs:253-342",
+        "scripts/verify-browser.mjs:918-992",
+        "scripts/verify-research.mjs",
+        "package.json"
+      ],
+      "summary": "Playwright harness: viewport matrix (1440 desktop; 390 and 320 phones in en and kn; landscape), axe-core wcag2a/2aa/21aa/22aa scan with sticky bars flattened, in-page MEASURE that flags text under 12px, targets under 44px, inputs under 16px, horizontal overflow, split words, wrong lang on Kannada/English text, a TEXT_SCALE multiplier for 200% text, a speech stub, advice-vocabulary and real-venue gates, per-screen screenshots and a JSON report.",
+      "coupling": "medium",
+      "maturity": 5,
+      "reuse": 4,
+      "effort": "M",
+      "evidence": "'44 screens, 0 accessibility violations'; 104 app tests + 47 server checks + desk suite (launch-readiness.md).",
+      "external": [
+        "@playwright/test@^1.63.0",
+        "@axe-core/playwright@^4.13.0"
+      ],
+      "interface": "npm run test:browser (GMBLR_URL), npm run test:research",
+      "parameterize": "Config file of routes, nav steps, viewports, banned patterns; publish as a Foundry CLI (foundry a11y)."
+    },
+    {
+      "id": "low-literacy-usability-study-protocol",
+      "name": "Low-literacy, multilingual usability study protocol",
+      "category": "testing-qa",
+      "paths": [
+        "docs/research/participant-study.md",
+        "docs/product/source-prd.md:123-267"
+      ],
+      "summary": "Study kit: recruit at least 12 adults who cannot read the interface languages plus 6 novice readers (21 or over, recruited at or near the course), consent script, glare/crowd-noise/low-bandwidth/large-text/screen-reader conditions, six tasks T1-T6 with pass thresholds (11 of 12 on T1-T4; median under 60 s on the paper-plan task T5; no threshold yet for the price check T6), critical-error definition, no real money. Protocol only: no session has been run.",
+      "coupling": "low",
+      "maturity": 2,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Self-declared: 'No session has been run and no result exists'.",
+      "external": [],
+      "interface": "protocol document and task table",
+      "parameterize": "Template with placeholders for tasks, languages and thresholds."
+    },
+    {
+      "id": "product-design-brief-docs",
+      "name": "PRODUCT.md / DESIGN.md design brief pair",
+      "category": "dev-process-agents",
+      "paths": [
+        "PRODUCT.md",
+        "DESIGN.md",
+        "docs/product/proposed-design.md"
+      ],
+      "summary": "Two-page brief format that an agent can load first: product schema (platform, stack, users, purpose, constraints, brand commitments, evidence on hand, accessibility) and a one-paragraph visual system (hex values, type, density, mode rules). PRODUCT.md carries an 'impeccable:product-schema 1' marker.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Brief values match the shipped CSS (palette, 56px controls, 20px simple text), with the exceptions listed under Inconsistencies.",
+      "external": [],
+      "interface": "markdown templates",
+      "parameterize": "Foundry scaffold generates both files from a brand config."
+    },
+    {
+      "id": "chip-badge-and-pill-set",
+      "name": "Chip, badge and pill set",
+      "category": "ui-component",
+      "paths": [
+        "src/styles.css:329-347",
+        "src/styles.css:532-542",
+        "src/styles.css:856-867",
+        "src/styles.css:1202-1219",
+        "src/research.css:354-367"
+      ],
+      "summary": "Small status elements: DEMO chip (amber, 1px border, radius 6), preview pill (green-grey outline), status chip (clock + time), next-race number badge, form chips, jump pills. Always carry text; colour is secondary.",
+      "coupling": "low",
+      "maturity": 4,
+      "reuse": 3,
+      "effort": "S",
+      "evidence": "Used on shell, race card and lists.",
+      "external": [],
+      "interface": ".demo-chip, .preview-pill, .status-chip, .next-number",
+      "parameterize": "Unify as <Badge tone size/> with the same warning/info/neutral tones as banners."
+    }
+  ],
+  "lessons": [
+    "Make the accessibility floor a failing test, not a guideline: 12px text, 44px targets (56px primary), 16px inputs, axe wcag2a/2aa/21aa/22aa, a 200% text-scale multiplier and a 1440/390/320 by en/kn matrix. But also test what axe cannot see (non-text contrast), because 1.5:1 field borders shipped while the suite reported 0 violations.",
+    "Decide light-only on purpose when the audience is outdoors in glare, document the decision (color-scheme meta, DESIGN.md) and publish contrast pairs; do not add a dark theme by default. Still add forced-colors and prefers-contrast support, which this repo lacks.",
+    "A disabled primary action must say why: aria-disabled (still focusable) plus a visible sentence linked with aria-describedby; the click handler no-ops.",
+    "Keep one always-mounted role=status region and use a clear-then-set (or nbsp) trick so repeated messages are announced; move focus to the new h1 after navigation and rescue focus when the focused node unmounts.",
+    "Show stale data as stale: a sticky amber connection bar, a tab title that mirrors the state, polling that backs off and pauses when hidden, and a reserved-height skeleton so nothing jumps.",
+    "Prefer native elements (dialog showModal, details/summary, progress, select, aria-pressed buttons) over custom widgets: fewer bugs, cheaper to audit, and they survive 200% text.",
+    "Never rely on colour alone and pair every figure with a second cue: chances as percent plus 'N in 100', identity as a numbered tile, every status with an icon and words, and a spoken path for critical facts with a visible fallback when audio fails (never English text to a Kannada voice).",
+    "Make first paint independent of JavaScript and web fonts: inline system-ui boot CSS, zero-JS static pages with inline CSS under CSP hashes, self-hosted fonts, immutable hashed assets, brotli. Measure what each font weight costs (five weights added 21-32% first-visit bytes) and prefer one variable font.",
+    "Phone audits found the same classes of bug repeatedly: fixed overlays hiding text (keep the bottom nav in normal flow), sticky bars hiding anchors (scroll-padding), missing safe-area on all four sides, short landscape screens, focus rings clipped by scrollers, and longer Kannada labels wrapping at 320px. Add these as named checks in any new app.",
+    "Single-source regulated copy in one module, render it from one component, and gate vocabulary with a regex in tests (advice words banned, real venue never named in the demo, spoken text never matching 'stake').",
+    "When one product has two UI surfaces, share tokens and components from day one: here the desk got the 4.1:1 control border, 56px rules and focus fixes while the demo kept 1.5:1 borders, and the desk downloads the whole demo stylesheet.",
+    "Tokens beat discipline: 8 CSS variables could not stop 81 hex literals and about 70 font sizes. Define semantic colour tokens, a type scale and a lint rule against raw hex before the second screen.",
+    "Do not ship unreviewed translations silently: draft banner on each screen, lang attribute per text run with a test that fails on mismatch, lazy script font, letter-spacing reset for the script, and a statement on the English-only surface.",
+    "Reflect view state in the URL (replaceState, validated, with a quiet fallback for stale links) and keep jump links out of the fragment so shared links stay clean.",
+    "Be honest in visuals: no photos or likenesses without verification (number tiles instead), no invented data, no charts you cannot back, and put the limits before the numbers in every claim panel.",
+    "Keep a brief that agents can read first (PRODUCT.md plus DESIGN.md), but check it against code; here it drifted (20px Simple text, control border strength, 'six screens' versus eight)."
+  ],
+  "secrets_found": [
+    {
+      "path": ".github/workflows/verify.yml",
+      "kind": "literal Postgres password inside the CI service container and test database URL (ephemeral, non-production; lines 29-52); value not recorded here"
+    }
+  ],
+  "coverage": "Read in full: DESIGN.md, PRODUCT.md, README, index.html, package/tsconfig/vite/eslint config, all of src/ (styles.css, research.css, notice.css, main.tsx, App.tsx, ResearchView.tsx, SiteNotice, copy, preferences, speech, domain, demo; research.ts in part; tests grepped), public/ static pages and manifest, scripts/render-icons.mjs, scripts/verify-browser.mjs, UI-relevant docs (proposed-design, launch-readiness, acceptance-evidence, implementation-status, source-prd, plan, participant-study). Rendered and measured a built copy of the demo (1440 and 390, en/kn, large-type) and the desk without an API. Skipped as platform-lens territory: api/, engine/, migrations/, integrations/, infrastructure/, Python scripts, Dockerfile/railway/requirements/CI, server.mjs and sw.js internals, package-lock.json, ops and research docs and runbooks. No CLAUDE.md/AGENTS.md/gemini.md/findings.md exist. shots/ already held 6 PNGs from the platform lens, so no screenshots were added. Real-data desk visuals taken from those shots.",
+  "design": {
+    "language": "Restrained 'approved sports utility': warm off-white canvas, white cards, near-black ink, one cobalt primary, amber only for uncertainty; plain sentence headlines, English plus partial unreviewed Kannada, en-IN formats, no photos, gradients, shadows or casino effects.",
+    "palette": [
+      "#f5f4ef canvas",
+      "#ffffff paper",
+      "#202820 ink",
+      "#5c655f muted",
+      "#1649d8 primary (hover #103bad, pressed #0e3399)",
+      "#eaf0ff / #e9eefc info surface",
+      "#fff2da warning surface with #80521a text (alt #6b4310)",
+      "#e6cf9f warning border",
+      "#e9eddf sage context surface",
+      "#fafbf7 rail and top bar",
+      "#e2e5df hairline line",
+      "#767f78 control border (desk, 4.14:1)",
+      "#297648 connected dot",
+      "#8b3a1c blocking reason text",
+      "#5e7260 #85549a #af632b #507e88 #9b5b70 identity tile colours"
+    ],
+    "fonts": [
+      "Manrope (self-hosted @fontsource 5.3.0, latin 400/500/600/700/800)",
+      "Noto Sans Kannada (400 static, 700 lazy when Kannada chosen)",
+      "system-ui for boot paint and static pages"
+    ],
+    "ui_libs": [
+      "lucide-react ^1.45.0",
+      "React 19.3",
+      "native dialog, details/summary, progress",
+      "Web Speech API",
+      "Intl (en-IN)"
+    ],
+    "theming": "Plain CSS custom properties: 8 variables on :root and .research-shell; html.large-type scales root font to 125%; html simple-mode/expert-mode classes; preferences in localStorage (gmblr-language, gmblr-large, gmblr-follow, gmblr-onboarded); no theme provider, no Tailwind, 81 hex literals bypass the variables.",
+    "dark_mode": "None by design: light-only for outdoor glare (color-scheme: light in meta and CSS); no prefers-color-scheme, forced-colors or prefers-contrast support."
+  }
+}

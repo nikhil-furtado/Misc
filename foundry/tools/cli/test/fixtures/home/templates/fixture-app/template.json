@@ -1,0 +1,83 @@
+{
+  "id": "fixture-app",
+  "version": "0.1.0",
+  "track": "ts-next",
+  "title": "Fixture application",
+  "summary": "Template used to test composition.",
+  "options": {
+    "profile": {
+      "values": [
+        "saas",
+        "ops"
+      ],
+      "default": "saas"
+    },
+    "billing": {
+      "values": [
+        "none",
+        "gateway",
+        "billing"
+      ],
+      "default": "none"
+    },
+    "tenancy": {
+      "values": [
+        "none",
+        "app",
+        "rls"
+      ],
+      "default": "app"
+    }
+  },
+  "compose": {
+    "always": [
+      "core-errors",
+      "core-config-env",
+      "db-client",
+      "auth-sessions",
+      "sec-rate-limit"
+    ],
+    "when": [
+      {
+        "option": "profile=ops",
+        "remove": [
+          "sec-rate-limit"
+        ]
+      },
+      {
+        "option": "billing=gateway",
+        "add": [
+          "pay-gateway"
+        ],
+        "needs_status": "verified-offline"
+      },
+      {
+        "option": "billing=billing",
+        "add": [
+          "pay-billing"
+        ],
+        "needs_status": "verified-offline"
+      },
+      {
+        "option": "tenancy=rls",
+        "add": [
+          "tenancy-rls"
+        ],
+        "needs_status": "verified"
+      }
+    ]
+  },
+  "themes": {
+    "default": "calm-blue",
+    "allowed": [
+      "calm-blue",
+      "warm-paper"
+    ]
+  },
+  "scaffold": [
+    "src/app/**"
+  ],
+  "placeholders": [
+    "app_name"
+  ]
+}

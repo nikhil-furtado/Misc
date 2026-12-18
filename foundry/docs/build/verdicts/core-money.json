@@ -1,0 +1,171 @@
+{
+ "unit": "core-money",
+ "round": 2,
+ "verdict": "pass",
+ "status_confirmed": "verified-partial",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 14,
+ "acceptance_total": 14,
+ "acceptance_held": 14,
+ "acceptance": [
+  {
+   "item": "foundry verify core-money --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+   "holds": true,
+   "evidence": "run-heavy node bin/foundry.mjs verify core-money --strict (cwd repo root): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (no module-verify-runtime), FND-E050 / verified-partial for that reason only. Strict tsc, vitest in three zones and guard --copy-set are green (below), so the Tier A bootstrap acceptance holds."
+  },
+  {
+   "item": "PROVENANCE.md lists every source test as ported or not portable; candidate verification items mapped",
+   "holds": true,
+   "evidence": "C24 pass (83 scanned). Round-2 changes did not touch the Ported tests table; candidate verification items map to INV tests or AGENT.md gotchas (INV-18/19/20 design lessons mapped to AGENT.md#gotchas)."
+  },
+  {
+   "item": "Merged suite runs; coverage over 95 percent",
+   "holds": true,
+   "evidence": "73 passed (10 files). @vitest/coverage-v8 5.1.2 over modules/core-money/src: 98.98% statements, 93.1% branches, 100% functions, 99.81% lines (matches the claim)."
+  },
+  {
+   "item": "Property tests: allocate always sums exactly; add/sub inverse",
+   "holds": true,
+   "evidence": "INV-1 fast-check property present; declared probe killed. My own independent property (2,000 runs, amounts to 1e20, up to 20 weights to 1e9): parts sum exactly, every part within one minor unit of the exact share, zero weight gets zero."
+  },
+  {
+   "item": "tsc --noEmit strict, no any",
+   "holds": true,
+   "evidence": "tsc 5.9.3 over modules/core-money/** with tsconfig.base.json (strict, exactOptionalPropertyTypes) + types node + noUnusedLocals/Parameters in /tmp/fv-core-money-2: exit 0. Root program tsc -p tools/toolchain/tsconfig.root.json in the same mirror (root node_modules + pinned prefix): 4 errors, all in core-ids-utils tests (pre-existing, not this unit). No any in src or test."
+  },
+  {
+   "item": "Port the primary source format test file, golden table 99,999 / 1,00,000 / 99,99,999 / 99,99,999.5 / 1,00,00,000 never prints 100 L",
+   "holds": true,
+   "evidence": "INV-3 golden table and property present; declared probe (truncating divide) killed (4 tests fail)."
+  },
+  {
+   "item": "Suite identical under TZ=UTC and TZ=America/New_York",
+   "holds": true,
+   "evidence": "73/73 under Asia/Kolkata, UTC and America/New_York; 73/73 under Pacific/Kiritimati with FOUNDRY_TEST_SHUFFLE=31 (a seed the builder did not use)."
+  },
+  {
+   "item": "SSR byte-equality: renderToString vs hydrate in jsdom for 50 values",
+   "holds": true,
+   "evidence": "ssr.test.ts passes; my mutation (Indian grouping through Number.toLocaleString('en-IN')) makes INV-4 fail."
+  },
+  {
+   "item": "Lint rule fixture proves raw toLocale calls are flagged",
+   "holds": true,
+   "evidence": "lint-rule.test.ts INV-15: my mutations disabling the template-literal key, the ChainExpression unwrap and globalThis/window/self Intl each make INV-15 fail (the round-1 vacuous unwrap is now covered). eslint 10.17.0 with the root eslint.config.mjs over modules/core-money: 0 problems."
+  },
+  {
+   "item": "30 real-format GSTINs including bad check characters",
+   "holds": true,
+   "evidence": "Synthetic real-format GSTINs built at test time (hard rule 4); INV-7 probe (check character skipped) killed; my state-check removal is caught by the state test in india.test.ts."
+  },
+  {
+   "item": "tsc strict",
+   "holds": true,
+   "evidence": "Same run as above: exit 0. The AGENT.md Wire block, pasted into a scratch file with declared stubs and MoneyTypes.GstRateVersion / MoneyTypes.SupplyInput, also type-checks (exit 0)."
+  },
+  {
+   "item": "Property test: normalisePhone is idempotent",
+   "holds": true,
+   "evidence": "INV-8 property present; my mutations dropping the +91 path or the 12-digit 91 strip are killed."
+  },
+  {
+   "item": "Merge the two GST source suites; golden invoices intra-state, inter-state, SEZ export",
+   "holds": true,
+   "evidence": "gst.test.ts goldens present; INV-9 and INV-14 probes killed. My independent property (3,000 runs, amounts to +-1e15, rates 0..10000 incl. 1 and 9999, inclusive/exclusive, intra/inter): heads sum to the total, inclusive total equals the gross, taxable/tax match an independent half-up computation, CGST and SGST differ by at most one paisa, credit notes mirror exactly."
+  },
+  {
+   "item": "src line count within size budget (L, 2500)",
+   "holds": true,
+   "evidence": "C19 pass; src is about 1,330 lines."
+  }
+ ],
+ "invariants_attacked": 17,
+ "invariants_survived_attack": 0,
+ "prior_findings": [
+  {
+   "finding": "major: parseMoney accepted malformed grouping ('1,50' read as Rs 150, '10,00', '1,000,00', '12,345,67', '$1,00', '0,000')",
+   "status": "fixed",
+   "evidence": "WELL_GROUPED now accepts plain digits, international threes or Indian pairs ending in a three, no leading-zero group. Reproduced: all six round-1 inputs and '01,000', '00,000', '1,0000', '1,23,456,789', '123,45,678', '1,234,56', '1,,234', '1,234,' return null; '1,05,000', '12,34,567.50', '1,234,567', '9,99,99,99,999' read correctly. The round-1 permissive regex, a leading-zero international or Indian group, and a trailing two-digit Indian group are each killed by INV-11. The round-trip property holds; I extended it to fractions auto, pdfSafe 'Rs.', en-GB, en-US auto and signed output (1,000 runs to 1e20): every printed amount reads back exactly."
+  },
+  {
+   "finding": "minor: PhoneResult.mobile heuristic",
+   "status": "fixed",
+   "evidence": "Renamed mobileLike, documented as first-digit only in the type doc and AGENT.md Gotchas (never gate SMS/OTP)."
+  },
+  {
+   "finding": "minor: placeOfSupply unknown kind and legacy states",
+   "status": "fixed",
+   "evidence": "'B2B', 'toString' refused (invalid_kind); legacy 25/28 refused as supplier or declared state; mutations of both killed by INV-14."
+  },
+  {
+   "finding": "minor: tiny-number rounding, 'One Paise', relative 60m/24h, duration doc, moneyWords out of range",
+   "status": "fixed",
+   "evidence": "number(5e-7,{decimals:6}) is 0.000001; moneyWords(1n) 'One Paisa Only'; 59.5 min is '1h ago', 23.9 h '1d ago'; duration doc matches; international words past quintillions print the empty mark. Each fix killed by a mutation."
+  },
+  {
+   "finding": "minor: lint rule ChainExpression untested, template keys, globalThis.Intl",
+   "status": "fixed",
+   "evidence": "All three now covered by INV-15 (mutations killed). Number.prototype.toLocaleString.call and destructured Intl remain documented backlog."
+  },
+  {
+   "finding": "minor: AGENT.md Wire type error, input types not exported, bracketed +country prefix refused",
+   "status": "fixed",
+   "evidence": "Wire block type-checks; types reachable through MoneyTypes; a bracketed +91 prefix and +(91) are accepted (mutation killed)."
+  }
+ ],
+ "commands_run": [
+  "python3 tools/unit_brief.py core-money --stdout (all 250 lines); read the round-1 verdict, src/*.ts (all), AGENT.md, CHANGELOG.md, module.json lessons and probes, the INV-11 test block",
+  "tools/toolchain/run-heavy node bin/foundry.mjs verify core-money --strict (cwd repo root): verified-partial, only runtime checks not installed",
+  "node tools/scanners/guard.mjs modules/core-money --copy-set --layer foundation --kind lib: 26 files, 0 errors, 0 warnings",
+  "mirror /tmp/fv-core-money-2 (core-money, core-errors, core-time, core-ids-utils, tsconfig.base.json, vitest.config.ts; node_modules = /tmp/bcm/tc pinned prefix, later merged with root node_modules for eslint)",
+  "run-heavy tsc --noEmit -p tsconfig.json (strict + noUnused): exit 0",
+  "TZ=Asia/Kolkata|UTC|America/New_York run-heavy vitest run modules/core-money: 73/73 each; TZ=Pacific/Kiritimati FOUNDRY_TEST_SHUFFLE=31: 73/73",
+  "run-heavy vitest --coverage (v8, src only): 98.98/93.1/100/99.81",
+  "12 declared probes applied one at a time with the cited test file: 12/12 killed",
+  "29 own mutations (grouping regex x4, kind, legacy state, lut default, b2c declared state, inclusive floor, odd paisa side, bracket prefix, mobileLike range, lint template/chain/globalThis, relative 60m/24h, Paisa, tiny numbers, words overflow, allocate tie order, +91 path, 12-digit strip, GSTIN state, PAN holder type, double sign, moneyByCurrency order, SSR grouping via toLocaleString, duration zero unit): 28 killed by the cited or same-file tests, 1 survived (mobileLike /^[5-9]/)",
+  "scratch probes: 70 parseMoney inputs, formatter outputs in en-IN/en-US/pdfSafe/de-DE/hi-IN read back, hostile placeOfSupply/gstSplit/normalisePhone/createFormatter inputs, independent GST and allocate properties, Wire block tsc",
+  "run-heavy eslint (root eslint.config.mjs) modules/core-money: 0 problems; tsc -p tools/toolchain/tsconfig.root.json in the mirror: 4 errors, all core-ids-utils tests",
+  "foundry add core-money in a scratch dir: FND-E020 (no foundry.lock.json; no template exists yet to run foundry new), so the install line could not be exercised end to end",
+  "git status --short / git log for modules/core-money: no writes outside the dest by this unit; .verify/ is gitignored; no stray user/ directory; /tmp/fv-core-money-2 deleted"
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "where": "modules/core-money/src/calendar.ts:20-32 (INSTANT_TEXT, instantOf)",
+   "what": "Instant text that names an impossible calendar day is accepted and rolls over: fmt.date('2026-02-30T10:00Z') prints '2 Mar 2026' and '2026-02-31T23:59+05:30' prints '3 Mar 2026' (V8's Date.parse falls back to a legacy parser that rolls over; the date-only path refuses '2026-04-31'). The regex also admits forms outside ECMAScript's Date Time String Format (offset without a colon, lower-case t/z, 4-9 fraction digits), whose result is engine-defined, so a server and a browser can print different text for the same input (the L0474 class INV-4 guards).",
+   "fix": "Before Date.parse, check the date part with tryParseDateOnly(value.slice(0, 10)) and the hour/minute/second ranges, and require the standard form (upper-case T and Z, HH:mm offset); or build the epoch from the parsed parts with Date.UTC and the offset. Add the rolled-over and colon-less cases to the dates tests."
+  },
+  {
+   "severity": "minor",
+   "where": "modules/core-money/src/gst.ts:65-80 (placeOfSupply lut, customerGstin, customerState)",
+   "what": "Only `kind` is checked at run time. A non-boolean lut from a form or JSON body ('false') passes `input.lut ?? true` unchanged, so PlaceOfSupply.zeroRated is the string 'false' and gstSplit treats it as true: the SEZ or export supply carries no tax (fails open on tax). A non-string customerGstin or customerState (a number from JSON) throws TypeError ('gstin.trim is not a function') instead of AppError invalid_gstin/invalid_state. The default itself (omitted lut means zero-rated) is documented in AGENT.md.",
+   "fix": "Refuse a lut that is neither undefined nor a boolean (AppError validation, reason invalid_lut) and store zeroRated as a real boolean; type-check customerGstin and customerState and answer invalid_gstin / invalid_state. Add these to INV-14."
+  },
+  {
+   "severity": "minor",
+   "where": "modules/core-money/src/formatter.ts:121-123 (createFormatter spread) and AGENT.md Wire line 1",
+   "what": "An override that is present but undefined replaces the default. createFormatter({ locale: tenant.locale }) with an unset tenant locale (exactly the Wire pattern) canonicalises to '' and takes the non-English Intl path with the host's default locale: under LANG=de-DE the server printed '₹123.456,78', under en-US '₹123,456.78', while a browser uses its own default (hydration mismatch, Indian grouping lost, config.locale undefined). hiddenCurrencies: undefined throws TypeError; empty: undefined prints the word 'undefined'. exactOptionalPropertyTypes in tsconfig.base.json rejects this for strict TypeScript callers, but config read from env or JSON, plain JS and apps without that flag reach it.",
+   "fix": "Drop undefined entries from overrides before spreading (or refuse them with a named RangeError), refuse a locale that canonicalises to an empty tag, and add a test that createFormatter({ locale: undefined }) behaves as the default."
+  },
+  {
+   "severity": "minor",
+   "where": "modules/core-money/src/formatter.ts:156-165 (moneyByCurrency)",
+   "what": "Rows the function cannot read are dropped while the rest still print as the total. [money(100n,'INR'), {minor: 50, currency:'INR'}, {minor:'5000', currency:'INR'}] prints '₹1.00'. A Money-shaped row with a safe-integer number minor is dropped here although fmt.money prints that same row, and a BIGINT column read as a string is dropped silently. The function already prints the empty mark when nothing is left to show, so a partial total is inconsistent with its own rule.",
+   "fix": "Read each row's minor with the same intOrNull as money_, and print config.empty when any row is unreadable or has an unknown currency (hidden currencies stay excluded); add the mixed case to the INV-2 test."
+  },
+  {
+   "severity": "minor",
+   "where": "modules/core-money/test/phone.test.ts, test/money.test.ts INV-1, test/india.test.ts INV-7",
+   "what": "Test pinning gaps: widening mobileLike to /^[5-9]/ survives the whole suite (no national number starting 5 is asserted false). The lower-index tie rule of INV-1 and the known-state rule of INV-7 are each enforced only by an untitled test in the same file, not by the test the invariant cites.",
+   "fix": "Assert mobileLike false for a +91 number starting 5; move the tie-order and unknown-state assertions into the INV-1 and INV-7 tests (or cite those tests)."
+  }
+ ],
+ "notes": [
+  "Round-1 major is fixed and its mutation class is killed; no blocker or major remains, so the unit passes at its claimed status verified-partial (runtime checks C07-C10, C15, C16, C18, C20-C22, C25 await module-verify-runtime; kit-conformance re-runs verify --strict later).",
+  "Not verified offline: whether NIC e-invoice validation expects CGST and SGST to be equal on an intra-state line. The unit gives the odd paisa to CGST (documented deviation, totals exact); if the IRP rejects unequal heads, an option computing each head as round(taxable x rate/2) would be needed.",
+  "parseMoney reads only '.' as the decimal point: a KWD '1,500' typed comma-decimal style is read as 1,500 KWD, and de-DE formatter output does not read back (returns null, never a misread for INR/USD). Documented deviation.",
+  "The install/wire lines could not be run against a scratch app: foundry add needs a foundry.lock.json and no template exists yet for foundry new. The Wire block was type-checked in isolation instead (exit 0).",
+  "AGENT.md Verify's root tsc line fails in the real repo until fast-check/jsdom are installed at the root (integrator item, recorded in needs_packages), not a unit defect.",
+  "Memory used: none."
+ ]
+}

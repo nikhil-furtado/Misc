@@ -1,0 +1,137 @@
+{
+  "$comment": "Defect lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2). Each names a test by file and exact title; every lesson carries a mutation probe whose find text occurs exactly once in its file, and test/probes.test.mjs applies each probe to a scratch copy and requires the cited test to fail. Design lessons are gotchas in AGENT.md.",
+  "lessons": [
+    {
+      "id": "INV-pg-sandbox-1",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The command run by with-pg never sees an outer variable that points at a database, judged by name AND by value. By name: libpq's PG* (PGHOST, PGHOSTADDR, PGSERVICE, PGPASSWORD, PGOPTIONS, ...), DATABASE_URL, DATABASE_URI, every *_DATABASE_URL, *_DATABASE_URI, DATABASE_URL_* and DATABASE_*_URL (DATABASE_PUBLIC_URL, DATABASE_PRIVATE_URL, ...), the hosting aliases POSTGRES_* and POSTGRESQL_*, DB_URL / *_DB_URL, DIRECT_URL / *_DIRECT_URL, or an outer FOUNDRY_PG_URL. By value, whatever the name (a name list never closes the class): any variable whose trimmed value starts with postgres:// or postgresql:// (any case), or reads as a libpq keyword conninfo (host= or hostaddr= together with dbname= or port=). DATABASE_URL, FOUNDRY_PG_URL and the PG* variables with-pg sets name the sandbox. Each outer one would let a client, an app or psql \"\" reach a real database instead of the throwaway one (the lesson of a truncated development database).",
+      "test": "test/env.test.mjs::[INV-pg-sandbox-1] the child environment drops every outer variable that names a database and points the rest at the sandbox",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "if (!namesADatabase(key) && !reachesADatabase(value)) env[key] = value;",
+        "replace": "env[key] = value;"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "stop and every teardown (they run as root and delete recursively) act only on a real directory directly under /tmp/foundry-pg, named like a sandbox run and carrying this tool's marker; a path outside, a dot-dot path, a link or an unmarked directory is refused and left intact.",
+      "test": "test/guard.test.mjs::[INV-pg-sandbox-2] stop refuses a marked directory outside the sandbox root and leaves it intact",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "if (dirname(dir) !== SANDBOX_ROOT) throw",
+        "replace": "if (false) throw"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-3",
+      "class": "defect",
+      "severity": "security",
+      "rule": "When the sandbox cannot start (no binaries, another major version, no postgres user, no port), with-pg exits 4 with FND-E060 and a Fix: line and does not run the wrapped command, so a real-Postgres leg is verified-partial and can never pass without Postgres.",
+      "test": "test/missing.test.mjs::[INV-pg-sandbox-3] without the binaries with-pg exits 4 with FND-E060 and a Fix: line and never runs the command",
+      "probe": {
+        "file": "with-pg.mjs",
+        "find": "return finish(error instanceof Error && \"exit\" in error ? Number(error.exit) : EXIT.environment);",
+        "replace": "return finish(0);"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "with-pg removes the cluster and its directory after the command, whether it succeeded, failed, was killed by a signal or with-pg was interrupted, and passes the command's exit code through (128 + signal).",
+      "test": "test/lifecycle.test.mjs::[INV-pg-sandbox-4] the cluster is removed after a failing command and its exit code is passed through",
+      "probe": {
+        "file": "with-pg.mjs",
+        "find": "const cleaned = cleanup();",
+        "replace": "const cleaned = true;"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A detached watcher removes the cluster within seconds when its owner process is gone, so a SIGKILLed with-pg (or a script that never called stop) leaves no server and no data directory behind. The owner is compared by pid and start time (/proc/<pid>/stat), so a reused pid does not keep the cluster alive.",
+      "test": "test/lifecycle.test.mjs::[INV-pg-sandbox-5] when with-pg itself is SIGKILLed, the watcher removes the cluster within seconds",
+      "probe": {
+        "file": "reaper.mjs",
+        "find": "if (isSameProcess(owner, ownerStart)) return;",
+        "replace": "return;"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The cluster is UTF8 (the Python db_backend refuses SQL_ASCII), listens on its unix socket only, and FOUNDRY_PG_URL alone (socket directory, port, user, database) reaches it with every PG* variable removed, as the toolchain's test sandbox does.",
+      "test": "test/lifecycle.test.mjs::[INV-pg-sandbox-6] the URL alone reaches a UTF8, socket-only cluster as the postgres superuser, as a non-root server",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "\"-E\", \"UTF8\",",
+        "replace": "\"-E\", \"SQL_ASCII\","
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Two runs started at the same time, even with the same --id, get different ports and data directories and cannot see each other's objects.",
+      "test": "test/concurrency.test.mjs::[INV-pg-sandbox-7] two concurrent with-pg runs use different ports and directories and do not interfere",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "const port = freePort();",
+        "replace": "const port = 54329;"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-8",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Exit 4 from with-pg means only 'the sandbox could not start and the command did not run' (FND-E060). A wrapped command's own exit 4 (pytest's code for a usage error or a missing test file) and a passing command whose cluster could not be removed are reported as 1, so legStatus can never record a leg that ran, or never ran its tests, as verified-partial.",
+      "test": "test/lifecycle.test.mjs::[INV-pg-sandbox-8] a command's own exit 4 is reported as 1, never as the sandbox's verified-partial",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "if (own === EXIT.environment) {",
+        "replace": "if (false) {"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Teardown (root, pg_ctl as postgres, then SIGKILL) signals the pid in postmaster.pid only while /proc shows it is this cluster's postmaster, never merely because the pid is alive. A stale pid file after a crash, whose pid now belongs to an unrelated process, is treated as a stopped server: the directory is removed and nothing is signalled.",
+      "test": "test/teardown.test.mjs::[INV-pg-sandbox-9] [INV-pg-sandbox-11] teardown never signals a process a stale postmaster.pid names: not an unrelated process, not another sandbox's live server",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "const ours = () => isPostmasterOf(pid, data);",
+        "replace": "const ours = () => pid !== null && existsSync(`/proc/${pid}`);"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-10",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The cluster trusts every local connection to its socket as the superuser, so the sandbox directory that holds the socket is the access control: it is 0700 and owned by the run-as user (postgres when root), the socket itself is 0700 and the server log is private, and a connection as another local user is refused.",
+      "test": "test/teardown.test.mjs::[INV-pg-sandbox-10] the sandbox directory is 0700 and owned by the run-as user, and another user cannot connect",
+      "probe": {
+        "file": "lib.mjs",
+        "find": "chmodSync(dir, 0o700);",
+        "replace": "chmodSync(dir, 0o755);"
+      }
+    },
+    {
+      "id": "INV-pg-sandbox-11",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A postmaster is this cluster's only when it runs with this cluster's data directory as its working directory, not merely because it is a live postgres process: when a stale postmaster.pid names another sandbox's live server (pid reuse after a crash; both run as postgres, so pg_ctl could stop it), teardown removes the directory and that other cluster keeps serving.",
+      "test": "test/teardown.test.mjs::[INV-pg-sandbox-9] [INV-pg-sandbox-11] teardown never signals a process a stale postmaster.pid names: not an unrelated process, not another sandbox's live server",
+      "probe": {
+        "file": "proc.mjs",
+        "find": "return realpathSync(`/proc/${pid}/cwd`) === realpathSync(dataDir);",
+        "replace": "return true;"
+      }
+    }
+  ]
+}

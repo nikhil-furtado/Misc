@@ -1,0 +1,948 @@
+{
+ "repo": "planet-group",
+ "lens": "platform",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/planet-group/platform.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/planet-group/platform.json",
+ "one_liner": "City OS: a filesystem-as-database, multi-tenant editorial portal factory - one Astro 5 static template builds N city sites from data packs, a password-gated Next.js 15 console runs Node CLIs for scraping, AI drafting, media, newsletter, SEO audit and Cloudflare Pages deploy; strong SEO/GEO and gate patterns, no tests, no DB, no payments.",
+ "stack": [
+  "Node.js >=20 (.nvmrc 22), ESM .mjs CLIs with zero runtime deps, npm workspaces monorepo (apps/site, apps/dashboard)",
+  "Astro 5.18.2 static site template (marked 14.1.4, gray-matter 4.0.3), plain CSS (brisk.css, no Tailwind or UI lib)",
+  "Next.js 15.5.29 App Router + React 19.3.1 + TypeScript 5.9.3 (dashboard, port 3100, edge middleware)",
+  "Filesystem JSON + Markdown frontmatter as the database (no DB, no ORM, no queue)",
+  "Cloudflare Pages (npx wrangler pages deploy) for tenant sites; Railway (RAILPACK) for the dashboard and a static site server",
+  "GitHub Actions matrix workflow (daily cron) for refresh, build and deploy",
+  "Raw fetch integrations, no SDKs: OpenAI gpt-4o-mini, Anthropic claude-3-5-haiku-latest, Gemini gemini-2.5-flash, Wikipedia/Wikidata/Commons, Unsplash, Pexels, Open-Meteo, Google Search Console (hand-rolled RS256 JWT), Leaflet 1.9.4 + CARTO tiles via CDN"
+ ],
+ "design": {
+  "dark_mode": "none (no prefers-color-scheme rules; single light 'Brisk Neo-Editorial' theme)",
+  "fonts": [
+   "Bricolage Grotesque",
+   "Figtree"
+  ],
+  "language": "en-IN (TypeScript for dashboard, Astro/JS for site; India-specific copy and INR pricing)",
+  "palette": [
+   "#faf7f0 cream",
+   "#101114 ink",
+   "#0a84d0 blue",
+   "#ffa90f yellow",
+   "#0bc5a5 green",
+   "#f50a0a red"
+  ],
+  "theming": "CSS custom properties in apps/site/src/styles/brisk.css (hard offset shadows, 2px ink borders); one theme shared by all tenants, per-tenant differences come only from city.json brand fields; ported from the Planet Mysuru v10.3.1 'Mysuru Pulse' UI",
+  "ui_libs": []
+ },
+ "modules": [
+  {
+   "id": "shared-password-admin-auth",
+   "name": "Shared-password admin login with HMAC session cookie and edge middleware gate",
+   "category": "auth-identity",
+   "paths": [
+    "apps/dashboard/src/lib/auth.ts",
+    "apps/dashboard/src/middleware.ts",
+    "apps/dashboard/src/app/api/auth/route.ts",
+    "apps/dashboard/src/app/login/page.tsx",
+    "apps/dashboard/src/components/TopBar.tsx"
+   ],
+   "summary": "Single-operator login. POST /api/auth compares the body password with DASHBOARD_PASSWORD and sets cookie city_os_session = '<user>.<expiryMs>.<hex HMAC-SHA256>' (7 days, httpOnly, sameSite lax, secure when NODE_ENV=production). The Next.js middleware verifies the token with Web Crypto (edge safe, constant-time hex compare), answers 401 JSON for /api/* or redirects to /login, and allow-lists /login, /api/auth, /api/health, /api/public/leads, /_next and /favicon.ico. Logout is POST {action:'logout'} which deletes the cookie. Gotchas: Both DASHBOARD_PASSWORD and SESSION_SECRET silently fall back to hard-coded dev defaults when unset (fail-open, no boot check). The password compare is a plain !== (not constant-time). No rate limit or lockout. Stateless token so there is no revocation or logout-everywhere. One shared identity: no user table, no roles. Cookie payload contains a user label but nothing else.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Gates the deployed Railway dashboard (dashboardUrl in cities/_network/network.json); security checklist in docs/DEPLOYMENT.md section 5. Tests: none",
+   "external": [
+    "env:DASHBOARD_PASSWORD",
+    "env:SESSION_SECRET",
+    "Web Crypto subtle (no npm deps)",
+    "next 15 middleware"
+   ],
+   "interface": "createSessionToken(user='admin'), verifySessionToken(token), getDashboardPassword(), SESSION_COOKIE; POST /api/auth {password} or {action:'logout'}; middleware matcher '/((?!_next/static|_next/image|favicon.ico).*)'.",
+   "parameterize": "Cookie name, TTL and allow-list paths into config; refuse to boot in production unless both secrets are set and long; timing-safe password compare; login rate limit; keep verifySessionToken as the seam so a user table, OAuth or magic link can replace the password later."
+  },
+  {
+   "id": "path-safe-id-and-traversal-guards",
+   "name": "Tenant id/slug validation, path-containment checks and argv-only process spawning",
+   "category": "observability-security",
+   "paths": [
+    "apps/dashboard/src/lib/cities.ts (isValidCityId, isSafeSlug, deleteCityMedia)",
+    "apps/dashboard/src/app/api/preview/[id]/[[...slug]]/route.ts (resolveDistFile)",
+    "apps/dashboard/src/app/api/cities/[id]/media/route.ts (GET ?file=)",
+    "tools/serve-site.mjs (resolveTarget)"
+   ],
+   "summary": "Three small defences applied on every filesystem-touching route: a strict id/slug regex ^[a-z0-9-]+$, resolve-then-startsWith(root + path.sep) containment checks for every file served or deleted, and execFileSync with an argv array (never a shell string) when spawning tools. decodeURIComponent failure maps to a 400. Gotchas: The same helpers are copy-pasted in four places instead of one library. deleteCityEvent filters by an unvalidated slug (harmless but inconsistent). Symlinks are not resolved (no realpath). Containment check must keep the trailing separator, which all four copies do.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "Applied across the 20 API route files plus the static server. Tests: none",
+   "external": [
+    "node:path",
+    "node:fs"
+   ],
+   "interface": "isValidCityId(id), isSafeSlug(slug), resolveDistFile(root, segments), resolveTarget(distRoot, urlPath), deleteCityMedia(cityId, relPath).",
+   "parameterize": "Rename the tenant id type; centralise into one lib with realpath containment; add a per-route test table of traversal payloads."
+  },
+  {
+   "id": "zero-emoji-content-gate",
+   "name": "Banned-character content policy enforced at every write path and in CI",
+   "category": "forms-validation",
+   "paths": [
+    "apps/dashboard/src/lib/cities.ts (hasForbiddenEmoji)",
+    "tools/validate.mjs",
+    "tools/audit.mjs",
+    "apps/dashboard/src/app/api/public/leads/route.ts",
+    "tools/scraper.mjs, tools/draft.mjs, tools/media.mjs, tools/discover.mjs (EMOJI_STRIP)"
+   ],
+   "summary": "One regex, (?!(c)|(R)|(TM))\\p{Extended_Pictographic} with the copyright, registered and trademark signs excluded, is enforced at five choke points: dashboard write functions (hasForbiddenEmoji returns the offending char and the route answers 400), the public lead endpoint, scraped and LLM output (stripped silently), validate.mjs (tenant JSON/MD plus all app and tool source) and audit.mjs (built HTML). The written rule is: use inline SVG icons, never emoji. Gotchas: The emoji regex is duplicated in eight files (six tools plus cities.ts and the media route). Public submissions containing an emoji are rejected with a 400 (hostile UX for a lead form; strip instead). Some paths reject and some strip, with no consistent policy.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Enforced by validate.mjs and audit.mjs on every build; audit-report.json shows 100/100 for all six tenants. Tests: none (the gate itself is the test)",
+   "external": [
+    "Unicode property escapes (Node >=10)"
+   ],
+   "interface": "hasForbiddenEmoji(value) -> offending char | null; EMOJI_STRIP for sanitising; validate/audit exit code 1.",
+   "parameterize": "Make the banned-pattern list a config (emoji, profanity, brand terms); choose reject vs strip per path; ship as one shared module."
+  },
+  {
+   "id": "file-backed-content-store-crud",
+   "name": "Directory-per-tenant JSON/Markdown content store with typed CRUD and fleet aggregation",
+   "category": "database-data",
+   "paths": [
+    "apps/dashboard/src/lib/cities.ts"
+   ],
+   "summary": "The dashboard data layer in one 1,139-line module. Store = cities/<id>/{city,directory,events,sources,monetization,inbox,media-manifest}.json, guides/*.md (gray-matter frontmatter), registries/{jobs,startups,industries,legends,creators}.json plus cities/_network/*. Provides list/summary aggregation (counts, drafts pending, build/audit/scraper/GSC status), review items, create/update/delete for guides, registry entries, events, media and sources, and network lead/subscriber helpers. REPO_ROOT resolves from CITY_OS_ROOT or by walking to the folder that contains cities/. Gotchas: Synchronous fs everywhere; every dashboard page and /api/health re-reads every guide and registry and walks the image folders, which is O(cities x files) and will not scale to the 150-city target. Read-modify-write of whole JSON arrays is neither atomic nor locked, so concurrent writes lose data. Writes land on the container's ephemeral disk on Railway.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "Drives the production dashboard; helpers carry the path guards. Tests: none",
+   "external": [
+    "gray-matter ^4.0.3",
+    "env:CITY_OS_ROOT",
+    "env:GSC_SERVICE_ACCOUNT_JSON (presence only)",
+    "env:LEAD_WEBHOOK_URL"
+   ],
+   "interface": "listCities(), getCitySummary(id), getCityReviewItems(id), updateReviewStatus, getEditableItem/saveEditableItem, createGuide, createRegistryItem, deleteItem, createManualEvent, deleteCityEvent, get/saveCitySources, get/saveCityDirectoryData, listCityMedia, get/saveCityMonetization, listNetworkLeads, recordPublicLead, getFleetAnalytics; constants REGISTRY_KEYS, REPO_ROOT, CITIES_DIR, DIST_DIR.",
+   "parameterize": "Generic Collection<T> definitions with a zod schema each; atomic writes (temp file + rename) and per-file locks; swap the backing store (SQLite/Postgres/object storage) behind the same interface; remove city vocabulary and the India defaults (Asia/Kolkata, INR, lat 15 / lng 73.8)."
+  },
+  {
+   "id": "editorial-status-lifecycle",
+   "name": "Draft / published / rejected content lifecycle with publish-only builds",
+   "category": "content-seo-marketing",
+   "paths": [
+    "apps/site/src/lib/city.ts (visible, PUBLISH_ONLY)",
+    "apps/dashboard/src/lib/cities.ts (updateReviewStatus, getCityReviewItems)",
+    "apps/dashboard/src/app/api/cities/[id]/review/route.ts",
+    "docs/CITY-DATA-SCHEMA.md",
+    "tools/build.mjs (--publish-only)",
+    "tools/deploy.mjs"
+   ],
+   "summary": "Every guide (frontmatter status) and registry entry (status field) carries draft | published | rejected. Site filter visible(x) = PUBLISH_ONLY=1 ? status==='published' : status!=='rejected', so previews show drafts and production shows only approved items. All machine-made content (draft.mjs, inbox conversion, scaffolds, manual registry create) is born as draft; Approve flips to published and changes statusBadge 'Draft Review' to 'Verified'; bulk approve exists; deploy always builds with --publish-only. Gotchas: Events ignore the lifecycle (events() returns the raw list, publication_status is never read) so scraped events always ship. An item with no status counts as published in the dashboard but is hidden by PUBLISH_ONLY builds (strict === 'published'): inconsistent default. Bulk approve loops one HTTP call per item. No reviewer identity, timestamp history or audit trail.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Documented in CITY-DATA-SCHEMA.md; all 25 guides published, 13 registry drafts held back across goa (5), coorg (4), chikmagalur (4). Tests: none",
+   "external": [
+    "env:PUBLISH_ONLY"
+   ],
+   "interface": "status enum 'draft'|'published'|'rejected'; env PUBLISH_ONLY=1 or flag --publish-only; POST /api/cities/{id}/review {kind, registryKey, slug, status}.",
+   "parameterize": "Configurable status field and state machine; apply to all collections including events; add reviewer, history, scheduled publish."
+  },
+  {
+   "id": "admin-review-queue-and-cms-console",
+   "name": "Next.js admin console: review queue, item editor, brand settings, ops buttons and log pane",
+   "category": "admin-console",
+   "paths": [
+    "apps/dashboard/src/components/CityDetailClient.tsx",
+    "apps/dashboard/src/components/DashboardHomeClient.tsx",
+    "apps/dashboard/src/components/cms/ItemModal.tsx",
+    "apps/dashboard/src/components/cms/DirectoryTab.tsx",
+    "apps/dashboard/src/components/cms/EventsScraperTab.tsx",
+    "apps/dashboard/src/components/cms/MonetizationTab.tsx",
+    "apps/dashboard/src/app/cities/[id]/page.tsx",
+    "apps/dashboard/src/app/api/cities/[id]/{review,item,config,directory,sources,events,inbox}/route.ts"
+   ],
+   "summary": "App Router console. Home: fleet KPIs, city cards, new-city form. City page tabs: overview and review queue (filter, approve/reject, bulk approve), guides, registries, directory JSON editor, events plus scraper health table and source editor, media library, monetization plus newsletter preview, brand settings with logo upload, AI draft panel. Action buttons (Harvest Photos, Scrape Events, Validate, Build Preview, Publish and Deploy) call the action API and print script output in a log pane. ItemModal edits Markdown body, FAQ rows, tags, highlights and status. Gotchas: Directory and sources are edited as raw JSON textareas with alert() errors. CityDetailClient is 657 lines mixing concerns. No optimistic locking so two operators overwrite each other. 'Publish and Deploy' triggers a production Cloudflare deploy in one click with no confirm, and deploy.mjs does not check status==='live'. Full page reload after a draft run.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "Deployed on Railway; about 2,900 lines of UI; reviewed and used for the six seeded tenants (README quick start). Tests: none",
+   "external": [
+    "next ^15.1.0 (15.5.29 locked)",
+    "react ^19 (19.3.1)",
+    "typescript ^5.7 (5.9.3)",
+    "no UI library"
+   ],
+   "interface": "Routes /, /cities/[id], /crm, /expansion, /login; JSON API under /api/cities/[id]/* and /api/network/*; all client components fetch() relative URLs.",
+   "parameterize": "Replace city/guide/registry vocabulary with generic collection definitions (fields, status flow); generate tabs from a manifest; schema-driven forms instead of raw JSON; confirm dialogs and roles; split the 657-line client."
+  },
+  {
+   "id": "script-action-runner-api",
+   "name": "Whitelisted CLI action dispatcher exposed as authenticated HTTP routes",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "apps/dashboard/src/app/api/cities/[id]/action/route.ts",
+    "apps/dashboard/src/app/api/network/fleet/route.ts",
+    "apps/dashboard/src/app/api/cities/route.ts",
+    "apps/dashboard/src/app/api/cities/[id]/newsletter/route.ts"
+   ],
+   "summary": "POST /api/cities/[id]/action {action} maps a fixed verb set (validate, assets, media, audit, gsc, discover, scrape|events, draft, build, dry-deploy, deploy, newsletter) to tools/<script>.mjs and runs execFileSync(process.execPath, [script, id, ...flags], {cwd: REPO_ROOT, env: process.env}), returning {ok, action, output, city} or {error, output: stdout+stderr}. The same pattern drives /api/network/fleet (seed, seed-batch (cap 10), launch, validate, scrape, newsletter, build, media, status) and POST /api/cities (new-city). Gotchas: execFileSync is synchronous: it blocks the whole Next.js server for the duration of a run (a multi-minute build freezes every request including /api/health and logins). No timeout, no concurrency lock, no job id, no log streaming. User input flows into argv (--topic=..., --kind=..., --registry=...), so argument injection is possible though shell injection is not.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "Core of the dashboard workflow in production. Tests: none",
+   "external": [
+    "node:child_process",
+    "process.env pass-through"
+   ],
+   "interface": "POST /api/cities/{id}/action {action, kind?, registry?, topic?, publishOnly?}; POST /api/network/fleet {action, cityId?, limit?}; response {ok, output, city}.",
+   "parameterize": "Replace sync exec with a job table, spawn, SSE log streaming, per-resource lock and timeout; declare actions in a manifest with arg schemas; pass children a minimal env."
+  },
+  {
+   "id": "fleet-cli-orchestrator",
+   "name": "Multi-tenant fleet CLI: status, validate, scrape, build, seed from blueprint, launch autopilot",
+   "category": "jobs-queues-cron",
+   "paths": [
+    "tools/fleet.mjs",
+    "tools/events.mjs",
+    "package.json (fleet:* and city:* scripts)"
+   ],
+   "summary": "Subcommand CLI over all tenants. status prints a table (domain, status, guides, registry count, events, images, built, newsletter date); validate --all; scrape (events + media + discover per tenant); media; newsletter; build (validate all then build each); seed <id|batch N> scaffolds via new-city.mjs, enriches brand/geo/hubs from expansion-blueprint.json and registers the tenant in network.json; launch <id> is an autopilot: seed, events, media, discover, newsletter, build plus audit. Children run via execFileSync with stdio inherit. Gotchas: Sequential and the first failing child aborts the run (uncaught execFileSync throw) so one bad tenant stops the fleet. seed refreshes brand and geo from the blueprint on every call and can clobber manual edits. 'India', INR and tier labels hard-coded.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "Used to seed the six tenants per README; no run logs retained. Tests: none",
+   "external": [
+    "node:child_process"
+   ],
+   "interface": "node tools/fleet.mjs status|validate|scrape|media|newsletter|build|seed|launch [id|batch N|--city=id]; npm run fleet:*.",
+   "parameterize": "Command table from config; continue-on-error with per-tenant result summary; bounded concurrency; dry-run."
+  },
+  {
+   "id": "event-scraper-engine",
+   "name": "Multi-source event ingester: JSON-LD, iCal, RSS, curated recurring, dedupe and prune",
+   "category": "scraping-ingestion",
+   "paths": [
+    "tools/scraper.mjs",
+    "tools/events.mjs",
+    "cities/<id>/sources.json",
+    "cities/<id>/scraper-status.json"
+   ],
+   "summary": "Driven by per-tenant sources.json: JSON-LD Event extraction from any page (AllEvents, Townscript, custom jsonld_pages; walks @graph), an iCal VEVENT parser (line unfolding, default +05:30), RSS/Atom items, and curated weekly recurring fixtures materialised for the next 45 days (max 2 per fixture). Gotchas: A code comment promises to keep prior events when all feeds fail but the code starts from manual events only, so a network blip drops every previously scraped event (only recurring and manual survive).",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "scraper-status.json committed for six tenants with real run data; run daily by CI. Tests: none",
+   "external": [
+    "Node >=20 global fetch",
+    "no npm deps",
+    "User-Agent CityOS-EventEngine/2.0 with repo URL"
+   ],
+   "interface": "node tools/scraper.mjs <cityId>; sources.json {scrapers:{allevents,townscript,rss_feeds[],ical_feeds[],jsonld_pages[],curated_recurring[]}, curated_venues[], rules:{dropPastEvents,maxDaysAhead,dedupeThreshold}}; writes events.json and scraper-status.json.",
+   "parameterize": "Source adapters as a plugin list; timezone, currency and country from tenant config; replace the regex classifier with a taxonomy config or an LLM call; add retry/backoff, robots check and a real carry-over of prior events; vendor-neutral Event schema."
+  },
+  {
+   "id": "media-harvester-attribution-manifest",
+   "name": "Licensed photo harvester with magic-byte validation and attribution manifest",
+   "category": "storage-media",
+   "paths": [
+    "tools/media.mjs",
+    "cities/<id>/media-manifest.json"
+   ],
+   "summary": "Finds and localises photography for guides, registry entries, hubs, dishes and events. Per asset the order is Wikidata P18 image (when the entity has a wikidata id), then Unsplash search (UNSPLASH_ACCESS_KEY), then Pexels (PEXELS_API_KEY), then Wikimedia Commons search (min width 500; BAD_TITLE_RE rejects map/flag/logo/seal/emblem). Downloads are validated by magic bytes (JPEG, PNG, WebP, AVIF ftyp) with a 2 KB floor, saved under public/images/<kind>/<slug>.<ext>, written back as image plus photoCredit, and logged in media-manifest.json (source, author, license, sourceUrl, credit string, fetchedAt). Gotchas: GUIDE_HINTS hard-codes search phrases for 17 guide slugs of the six tenants and must be externalised. Fallback queries mention Kerala/Karnataka. Stock matches are keyword-based so editorial relevance is unchecked. Attribution strings are generated but displaying them depends on templates. 12 s timeout, no retry, sequential with 200-250 ms sleeps. Assets live in git (about 72 MB for six tenants).",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "Manifests committed for six tenants (goa has 91 items); CI runs --events-only daily. Tests: none",
+   "external": [
+    "gray-matter",
+    "env:UNSPLASH_ACCESS_KEY",
+    "env:PEXELS_API_KEY (neither is listed in .env.example)",
+    "Wikidata, Wikimedia Commons APIs"
+   ],
+   "interface": "node tools/media.mjs <cityId> [--force] [--events-only] [--dry-run]; manifest item {localPath, source, title, author, license, sourceUrl, credit, fetchedAt}.",
+   "parameterize": "Per-tenant query-hint config; pluggable providers; object storage (S3/R2) instead of git; image resizing and AVIF conversion; an attribution renderer component."
+  },
+  {
+   "id": "media-library-admin-api",
+   "name": "Admin media endpoints: upload, remote import, Commons search, delete, logo upload",
+   "category": "storage-media",
+   "paths": [
+    "apps/dashboard/src/app/api/cities/[id]/media/route.ts",
+    "apps/dashboard/src/app/api/cities/[id]/logo/route.ts",
+    "apps/dashboard/src/components/cms/MediaLibraryTab.tsx"
+   ],
+   "summary": "GET lists assets merged with manifest attribution; GET ?file= streams an image only from public/images (containment check); GET ?search= runs a live Wikimedia Commons search (9 s abort); POST multipart upload (5 MB cap, folder allow-list guides|registries|hubs|dishes|events|general, magic-byte type detection including an <svg sniff, slugified name plus a 4-digit time suffix); POST JSON {importUrl} imports a remote image with attribution; DELETE with path guard. The logo route accepts svg or png up to 1 MB and updates city.json brand.logoUrl. Gotchas: importUrl fetches any http(s) URL server-side with no host allow-list, no private-IP block and no response size cap (SSRF and memory risk; admin-only). SVG uploads are stored unsanitised (script in an SVG executes if opened directly on the tenant origin). Collision risk from the 4-digit suffix. No resizing. Local disk is ephemeral on Railway.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "Used by the production dashboard (media tab). Tests: none",
+   "external": [
+    "node:fs",
+    "Wikimedia Commons API"
+   ],
+   "interface": "GET/POST/DELETE /api/cities/{id}/media; POST /api/cities/{id}/logo (multipart field 'logo').",
+   "parameterize": "Storage driver (S3/R2/local); SSRF guard; SVG sanitiser (DOMPurify or svgo); dimension and size limits; per-tenant quota; CDN URLs."
+  },
+  {
+   "id": "discovery-inbox-queue",
+   "name": "Wikipedia topic-gap finder feeding an editorial inbox",
+   "category": "scraping-ingestion",
+   "paths": [
+    "tools/discover.mjs",
+    "apps/dashboard/src/app/api/cities/[id]/inbox/route.ts",
+    "cities/<id>/inbox.json"
+   ],
+   "summary": "Runs four Wikipedia search queries per tenant (heritage landmarks, notable people, economy and industries, cuisine), drops hits already covered by an existing guide or registry slug or previously dismissed, and writes up to 40 leads {id, title, summary, source, sourceUrl, suggestedKind, registryKey?, status:'new', discoveredAt} to inbox.json. The dashboard converts a lead into a draft guide or draft registry entry, or dismisses it (dismissed ids are remembered). Gotchas: Keyword search yields noise; no relevance score or LLM triage. Offline failures are swallowed silently. Conversion pre-fills only the snippet plus a source line.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "inbox.json populated 2026-12-11 for goa (21 leads) and kochi (20). Tests: none",
+   "external": [
+    "Wikipedia Action API (no key)",
+    "fetch"
+   ],
+   "interface": "node tools/discover.mjs <cityId>; GET/POST/DELETE /api/cities/{id}/inbox.",
+   "parameterize": "Query templates and registry mapping per tenant; swap the source (news, RSS, Search Console queries); add scoring."
+  },
+  {
+   "id": "ai-draft-pipeline-multi-provider",
+   "name": "Wikipedia-grounded multi-provider LLM drafter with offline fallback and human gate",
+   "category": "ai-llm",
+   "paths": [
+    "tools/draft.mjs",
+    "apps/dashboard/src/components/CityDetailClient.tsx (Generate AI Draft panel)",
+    "apps/dashboard/src/app/api/cities/[id]/action/route.ts (draft)"
+   ],
+   "summary": "Research then write. Step 1: Wikipedia opensearch plus REST summary (5 s abort) yields grounding text and a Wikidata id. Step 2: the first provider with a key wins: OPENAI_API_KEY -> gpt-4o-mini (temperature 0.35), ANTHROPIC_API_KEY -> claude-3-5-haiku-latest (max_tokens 1400, anthropic-version 2023-06-01), GEMINI_API_KEY -> gemini-2.5-flash; all via raw fetch; the system prompt demands a factual city-desk tone and no emojis. Gotchas: Non-OK provider responses are swallowed (a wrong key looks like offline-template mode). No timeout or retry on LLM calls. The Gemini key travels in the URL query string (leaks into logs and proxies). No max_tokens on OpenAI/Gemini, no cost ledger or budget cap. No schema validation of generated JSON.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "Documented in README and LAUNCH-PLAYBOOK phase 3; 13 registry drafts exist across goa, coorg and chikmagalur (a mix of 'Draft Review' and 'Draft Template' badges). Tests: none",
+   "external": [
+    "env:OPENAI_API_KEY",
+    "env:ANTHROPIC_API_KEY",
+    "env:GEMINI_API_KEY",
+    "Wikipedia REST and Action APIs",
+    "no SDKs"
+   ],
+   "interface": "node tools/draft.mjs <cityId> --kind guide|registry [--registry startups|jobs|industries|legends|creators] --topic '...' [--no-research].",
+   "parameterize": "Provider interface plus model config; prompts as versioned files; zod-validated structured output; token and cost logging; timeouts and retries; grounding adapters beyond Wikipedia; a small eval set."
+  },
+  {
+   "id": "newsletter-compiler",
+   "name": "Weekly newsletter HTML/text compiler with sponsor slot",
+   "category": "messaging-notifications",
+   "paths": [
+    "tools/newsletter.mjs",
+    "apps/dashboard/src/app/api/cities/[id]/newsletter/route.ts",
+    "apps/dashboard/src/components/cms/MonetizationTab.tsx",
+    "cities/<id>/newsletters/*"
+   ],
+   "summary": "Compiles a weekly edition per tenant from the content store: latest 4 non-draft guides, next 6 upcoming events, up to 3 featured registry picks and one sponsor block (slot guide-inline, else the first active) into an email-safe table layout (600 px, inline styles), a plain-text twin and a meta JSON (subject, counts, sponsor title) plus latest.json. The dashboard previews it and can recompile. Runs in CI daily and via fleet. Gotchas: Compile-only: no ESP or SMTP integration, no send queue, no unsubscribe link or preference centre (compliance gap); subscribers just sit in cities/_network/subscribers.json.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "Editions dated 2026-12-11 committed for six tenants. Tests: none",
+   "external": [
+    "gray-matter",
+    "no ESP"
+   ],
+   "interface": "node tools/newsletter.mjs <cityId|--all>; GET/POST /api/cities/{id}/newsletter -> {meta, html, txt}.",
+   "parameterize": "Template engine (MJML or React Email); content-source adapters; send adapter (Resend/SES/Postmark) with unsubscribe tokens and bounce handling; per-tenant theme."
+  },
+  {
+   "id": "public-lead-capture-endpoint",
+   "name": "Cross-origin public form intake with honeypot, lead/subscriber stores and webhook mirror",
+   "category": "forms-validation",
+   "paths": [
+    "apps/dashboard/src/app/api/public/leads/route.ts",
+    "apps/dashboard/src/lib/cities.ts (recordPublicLead)",
+    "apps/site/src/components/LeadCaptureBox.astro",
+    "apps/site/src/layouts/Base.astro (waitlist form)"
+   ],
+   "summary": "Static pages (Cloudflare Pages) POST JSON to the dashboard's public route. Flow: CORS * with OPTIONS 204; honeypot field website_hp is silently acknowledged ({ok:true, ignored:true}); email regex; kind enum newsletter|sponsor|submission|waitlist; emoji gate; recordPublicLead assigns id 'ld-<base36 time>-<rand4>', prepends to cities/_network/leads.json, upserts subscribers.json for newsletters (dedupe email+cityId), mirrors submissions into the tenant inbox.json for editorial triage, and POSTs LEAD_WEBHOOK_URL if set (3 s timeout, errors swallowed). Gotchas: No rate limit, captcha or origin check (honeypot only) and CORS * lets any site post. Non-atomic JSON append on an ephemeral disk, so leads can vanish on redeploy. PII is designed to live in git-tracked cities/_network/*.json. No consent text, double opt-in or unsubscribe. 500 responses echo err.message. leadApiUrl falls back to a hard-coded production Railway hostname in three places.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "Wired into all six sites (/advertise, /submit, home, network modal); leads.json and subscribers.json are empty arrays in the repo so no production traffic is evidenced. Tests: none",
+   "external": [
+    "env:LEAD_WEBHOOK_URL (dashboard; absent from .env.example)",
+    "env:PUBLIC_LEAD_API_URL (site build; undocumented)",
+    "AbortSignal.timeout"
+   ],
+   "interface": "POST /api/public/leads {cityId, kind, email, name?, company?, phone?, tierId?, category?, websiteUrl?, notes?, estimatedValueInr?, requestedCity?, sourceUrl?, website_hp?} -> 201 {ok, id, kind, cityId}; <LeadCaptureBox kind compact title subtitle ctaLabel />.",
+   "parameterize": "Storage adapter (DB table); allowed-origin list; rate limit plus Turnstile/hCaptcha; consent flags; pluggable sinks (CRM, Slack, email); kind-to-schema map; drop the INR-named field."
+  },
+  {
+   "id": "lead-crm-admin-console",
+   "name": "Lead pipeline, subscriber ledger and CSV export console",
+   "category": "admin-console",
+   "paths": [
+    "apps/dashboard/src/app/api/network/leads/route.ts",
+    "apps/dashboard/src/app/api/network/subscribers/route.ts",
+    "apps/dashboard/src/components/CrmClient.tsx",
+    "apps/dashboard/src/app/crm/page.tsx"
+   ],
+   "summary": "Minimal CRM over the lead files: filter by city and kind, status pipeline new|contacted|qualified|won|archived (PATCH), delete, CSV export for leads and subscribers (csvCell doubles quotes), waitlist tallies by requestedCity, sponsor pipeline value (INR 15,000 default when no estimate) and won value, subscriber delete by email. Gotchas: CSV export has no formula-injection guard (cells starting with = + - @ are exported raw). Hard-coded INR default value for unvalued sponsor leads inflates the pipeline figure. O(n) JSON scans, no pagination, no audit log of status changes.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "UI and routes present; no live data. Tests: none",
+   "external": [
+    "next"
+   ],
+   "interface": "GET /api/network/leads?cityId&kind&format=csv; PATCH {id,status}; DELETE ?id=; GET/DELETE /api/network/subscribers.",
+   "parameterize": "Entity-agnostic lead model; pipeline stages and currency in config; pagination; CSV escaping; database backend."
+  },
+  {
+   "id": "seo-geo-endpoint-suite",
+   "name": "Sitemaps, robots with AI-bot policy, llms.txt, llms-full.txt, RSS and search index as build-time endpoints",
+   "category": "content-seo-marketing",
+   "paths": [
+    "apps/site/src/pages/sitemap.xml.ts",
+    "apps/site/src/pages/registry-sitemap.xml.ts",
+    "apps/site/src/pages/robots.txt.ts",
+    "apps/site/src/pages/llms.txt.ts",
+    "apps/site/src/pages/llms-full.txt.ts",
+    "apps/site/src/pages/rss.xml.ts",
+    "apps/site/src/pages/search-index.json.ts",
+    "apps/site/src/pages/404.astro",
+    "apps/site/src/lib/city.ts (url, isPreview)"
+   ],
+   "summary": "Seven machine-readable endpoints generated per tenant as Astro APIRoutes: sitemap.xml (static pages plus guides with per-guide lastmod), registry-sitemap.xml (five registry hubs plus every entity), robots.txt (preview tenants: Disallow /; live tenants: Allow plus explicit GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended), llms.txt (link index with counts), llms-full.txt (guides with direct answers, FAQs, facts, directory), rss.xml (guides plus 15 events, RFC-822 dates, atom:self) and search-index.json. Meta robots flips to noindex,nofollow unless city.status is 'live'. Gotchas: Registry entry lastmod is the tenant's updated date (not per entity) with a hard-coded '2026-12-05' fallback; changefreq and priority are static; events appear in search, RSS and llms regardless of status; xmlEscape is duplicated in three files; the sitemap lists /map/, /advertise/, /submit/ unconditionally; no hreflang.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "audit.mjs requires all 11 endpoints/assets and reports 11/11 for six tenants (score 100). Tests: audit.mjs endpoint check only",
+   "external": [
+    "astro ^5 (5.18.2 locked)",
+    "marked ^14",
+    "gray-matter"
+   ],
+   "interface": "Astro APIRoute GET exports reading lib/city (city, guides(), events(), directory(), registry()) and lib/registries (REGISTRIES, load).",
+   "parameterize": "Tenant config object for site URL and bot allow-list; collection registry instead of hard-coded registries; per-item lastmod; sitemap index for large sites."
+  },
+  {
+   "id": "jsonld-graph-and-entity-schema-builder",
+   "name": "Per-page JSON-LD @graph, canonical/OG/geo meta and entity schema mapper",
+   "category": "content-seo-marketing",
+   "paths": [
+    "apps/site/src/layouts/Base.astro (baseGraph, head meta)",
+    "apps/site/src/lib/registries.ts (schemaFor, faqSchema)",
+    "apps/site/src/pages/guides/[slug].astro",
+    "apps/site/src/pages/events/index.astro",
+    "apps/site/src/components/RegistryHub.astro",
+    "apps/site/src/components/RegistryDetail.astro"
+   ],
+   "summary": "One JSON-LD @graph per page: base nodes NewsMediaOrganization, WebSite and TouristDestination (Wikidata sameAs, GeoCoordinates) plus page schemas passed through Base props.schemas: NewsArticle + FAQPage + BreadcrumbList on guides, CollectionPage + ItemList on hubs, JobPosting / Person / Organization|LocalBusiness on registry entities (schemaFor), up to 30 Event objects on the calendar. Also canonical, og/twitter tags, geo.* and ICBM meta, speculationrules prerender and noindex for preview. Gotchas: Registry-to-schema-type is a fixed map. JobPosting datePosted falls back to city.updated or today and employmentType is hard-coded FULL_TIME; emitting JobPosting for entries that are not live vacancies risks a structured-data policy violation. audit.mjs only inspects the first ld+json block and three required types. Fonts load from Google Fonts at runtime.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "evidence": "audit.mjs verifies every page; 40 pages for goa score 100. Tests: audit.mjs (JSON-LD parse + required types)",
+   "external": [
+    "astro"
+   ],
+   "interface": "Base props {title, description, canonicalPath, ogType, ogImage, schemas[], noindex}; schemaFor(key, entity); faqSchema(faqs, pageUrl).",
+   "parameterize": "Replace NewsMedia/TouristDestination with tenant-declared entity types; make schemaFor a registry keyed by collection; validate output against schema.org in CI."
+  },
+  {
+   "id": "post-build-seo-audit-gate",
+   "name": "Dependency-free post-build HTML audit with score and non-zero exit",
+   "category": "testing-qa",
+   "paths": [
+    "tools/audit.mjs",
+    "cities/<id>/audit-report.json"
+   ],
+   "summary": "Crawls dist/<id>: requires 11 endpoints/assets to exist and be non-empty (sitemap.xml, registry-sitemap.xml, robots.txt, llms.txt, llms-full.txt, rss.xml, search-index.json, favicon.svg, og/default.svg, _headers, 404.html); per HTML page asserts exactly one h1, non-empty title and meta description, canonical (except 404), og:image (warning), parseable JSON-LD whose @graph has NewsMediaOrganization, WebSite and TouristDestination, every root-relative href and img src resolves in dist, and no emoji. Score = 100 - 10*issues - 2*warnings (floor 0); writes audit-report.json; exits 1 on any issue. Playbook requires 100/100. Gotchas: Regex HTML parsing (misses single-quoted attributes, srcset, CSS url(), different attribute order). Only href values starting with '/' are checked; external links and anchors are not. First ld+json block only. Score formula is arbitrary and any issue fails the build regardless.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "evidence": "All six tenants 100/100 as of 2026-12-12 (audit-report.json); runs on every build and in CI. Tests: is itself the test layer; no tests of the auditor",
+   "external": [
+    "node:fs",
+    "node:path"
+   ],
+   "interface": "node tools/audit.mjs <cityId>; audit-report.json {cityId, auditedAt, score, pagesChecked, endpointsOk, endpointsTotal, issuesCount, warningsCount, issues[], warnings[]}.",
+   "parameterize": "Required endpoint list and JSON-LD types from config; a real HTML parser (cheerio/parse5); heading hierarchy, alt text, Lighthouse; SARIF/JUnit output."
+  },
+  {
+   "id": "content-validation-gate",
+   "name": "Pre-build lint of a tenant data pack",
+   "category": "testing-qa",
+   "paths": [
+    "tools/validate.mjs"
+   ],
+   "summary": "Checks city.json required fields (cityId, brand.name, brand.domain, geo.shortName/lat/lng) and the bare-hostname rule; the five registry files exist, are arrays, have slug+name+summary and unique slugs; guide frontmatter has title+excerpt (gray-matter parse errors reported); events.json is an array; directory.json has sections; monetization arrays; then an emoji scan of tenant JSON/MD and all app and tool source. --all iterates tenants; exit 1 on any error; warnings never fail. Gotchas: Hand-written checks rather than a schema; no field types for events or registries beyond a few keys; does not verify hero.featuredGuideSlug exists or that image files exist (audit catches broken images later); scans the whole tenant dir including public/.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Runs in every build and CI. Tests: none for the validator",
+   "external": [
+    "gray-matter"
+   ],
+   "interface": "node tools/validate.mjs <cityId|--all>.",
+   "parameterize": "JSON Schema or zod per collection loaded from config; referential-integrity checks; machine-readable report."
+  },
+  {
+   "id": "og-favicon-headers-asset-generator",
+   "name": "Zero-dependency SVG favicon, OG cards and Cloudflare _headers generator",
+   "category": "content-seo-marketing",
+   "paths": [
+    "tools/assets.mjs"
+   ],
+   "summary": "Generates per-tenant static assets: SVG favicon (four-quadrant mark plus city initial), default 1200x630 OG card (brand name, wrapped tagline, domain, coordinates), per-guide OG/cover SVG cards (category pill, read time, 3-line wrapped title, cycling four-colour palette) and Cloudflare Pages _headers (nosniff, SAMEORIGIN, referrer and permissions policy, immutable /_astro/*, cache rules for og, llms and search-index). Idempotent; --force overwrites. wrapText(maxChars, maxLines) adds an ellipsis. Gotchas: SVG og:image is not rendered by Facebook, LinkedIn or X (they need PNG/JPEG), so social previews of these cards will not show; fonts are Arial Black/Helvetica, not the brand fonts; palette hard-coded inline.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Generated assets committed for six tenants (audit requires favicon, og/default.svg and _headers). Tests: audit.mjs checks file presence only",
+   "external": [
+    "gray-matter"
+   ],
+   "interface": "node tools/assets.mjs <cityId> [--force]; writes public/favicon.svg, og/default.svg, og/guides/<slug>.svg, _headers.",
+   "parameterize": "Template files with design tokens; a PNG rasteriser (resvg/sharp) for OG; brand fonts."
+  },
+  {
+   "id": "multi-tenant-astro-site-template",
+   "name": "One Astro 5 static template building N tenants from data folders (CITY env)",
+   "category": "layout-page-template",
+   "paths": [
+    "apps/site/astro.config.mjs",
+    "apps/site/src/lib/city.ts",
+    "apps/site/src/lib/registries.ts",
+    "apps/site/src/pages/**",
+    "apps/site/src/components/Registry*.astro",
+    "apps/site/package.json"
+   ],
+   "summary": "astro.config.mjs reads CITY (default goa) and CITY_OS_ROOT, loads cities/<CITY>/city.json, sets site=https://<brand.domain>, publicDir=cities/<CITY>/public, outDir=dist/<CITY>, trailingSlash always, format directory. lib/city.ts loads JSON and Markdown at build time (readJson with fallback, guides() via gray-matter + marked, PUBLISH_ONLY filter, a tolerant registry() normaliser aliasing subtitle/tag, badge/statusBadge, facts array/record, answer/directAnswer, excerpt/description). Five registries share one hub and one detail component keyed by a REGISTRIES config; dynamic routes use getStaticPaths. Gotchas: One tenant per build, so six tenants mean six sequential builds; the template reads the sibling cities/ folder so tenant data is not a package; copy and the five-registry model are India/city flavoured; no i18n; tsconfig strict:false; Base.astro is 913 lines with inline scripts.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "L",
+   "evidence": "Six tenants build and audit at 100/100; design lineage from Planet Mysuru v10.3.1 (last commit message). Tests: audit.mjs and validate.mjs only",
+   "external": [
+    "astro ^5.0.0",
+    "marked ^14.0.0",
+    "gray-matter ^4.0.3",
+    "Node >=20"
+   ],
+   "interface": "env CITY, CITY_OS_ROOT, PUBLISH_ONLY, PUBLIC_LEAD_API_URL; exports city, registry(key), guides(), events(), directory(), monetization(), network(), url(path), photoCreditFor(); REGISTRIES config.",
+   "parameterize": "Collection definitions in config (name, path, schema type, noun); a tenant manifest instead of India defaults; move inline scripts into components; build matrix across tenants."
+  },
+  {
+   "id": "tenant-scaffolder-cli",
+   "name": "New-tenant scaffolder that writes a full starter data pack and registers it",
+   "category": "other",
+   "paths": [
+    "tools/new-city.mjs",
+    "apps/dashboard/src/app/api/cities/route.ts"
+   ],
+   "summary": "Creates cities/<id>/ from nothing: city.json (status preview), directory.json (emergency 112/108 plus transit placeholder), events.json [], starter draft guide, five draft registries, sources.json (AllEvents and Townscript URLs, one recurring fixture, rules), monetization.json (four sponsorship tiers at INR 3,500 / 9,000 / 15,000 / 45,000, newsletter config, two sponsor slots), registers the tenant in cities/_network/network.json and runs assets.mjs. Id is sanitised to [a-z0-9-]; refuses to overwrite. Gotchas: Everything is inline JS template literals (no template files). Defaults hard-code India, INR, placeholder lat 15 / lng 75 and a production Railway lead URL in the network doc. shortName derives from the raw id ('new-delhi' becomes 'New-delhi'). The syndicate tier text names Mysuru, Goa and Kochi.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Used to create the six tenants. Tests: none",
+   "external": [
+    "node:fs",
+    "node:child_process"
+   ],
+   "interface": "node tools/new-city.mjs <cityId> [brandName] [domain] [region]; POST /api/cities {cityId, brandName?, domain?, region?}.",
+   "parameterize": "Template directory plus variables; per-vertical presets; remove hard-coded pricing and URLs."
+  },
+  {
+   "id": "build-validate-audit-deploy-pipeline",
+   "name": "Ordered per-tenant build, audit and Cloudflare Pages deploy scripts",
+   "category": "devops-deploy",
+   "paths": [
+    "tools/build.mjs",
+    "tools/build-all.mjs",
+    "tools/deploy.mjs",
+    "apps/site/package.json (build script)",
+    "package.json (scripts)"
+   ],
+   "summary": "Per tenant: assets -> validate -> astro build with CITY and PUBLISH_ONLY env -> audit. build-all discovers tenants then builds the Next dashboard with CITY_OS_ROOT. deploy.mjs always builds --publish-only first, supports --dry-run, requires CLOUDFLARE_API_TOKEN, then runs npx wrangler pages deploy dist/<id> --project-name <cloudflareProject>. Windows-aware npm/npx and shell flags. Gotchas: Railway's build runs every tenant build serially before the dashboard (linear growth; about 160 pages total today). wrangler is not a dependency (npx fetches the latest at deploy time, unpinned). deploy.mjs ignores city status while CI checks status=live. CLOUDFLARE_ACCOUNT_ID is not checked locally.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Used for six tenants and on Railway. Tests: none",
+   "external": [
+    "env:CITY",
+    "env:PUBLISH_ONLY",
+    "env:CITY_OS_ROOT",
+    "env:CLOUDFLARE_API_TOKEN",
+    "env:CLOUDFLARE_ACCOUNT_ID",
+    "wrangler via npx"
+   ],
+   "interface": "npm run city:build|city:deploy -- <id> [--publish-only|--dry-run]; npm run build (all tenants plus dashboard).",
+   "parameterize": "Step list from config; parallel matrix; pinned wrangler; status guard; upload artifacts instead of building on the host."
+  },
+  {
+   "id": "github-actions-tenant-matrix-workflow",
+   "name": "Scheduled GitHub Actions matrix: discover tenants, refresh data, build, optional GSC sync and deploy",
+   "category": "devops-deploy",
+   "paths": [
+    ".github/workflows/city-os-deploy.yml"
+   ],
+   "summary": "Two jobs. discover lists tenant folders containing city.json (optionally filtered by workflow_dispatch input city) and emits a JSON array; build-and-deploy runs a fail-fast:false matrix with Node 22 and npm cache, npm ci, refreshes events, event media, newsletter and assets, runs city:build --publish-only, optional GSC sync, reads status and cloudflareProject from city.json and deploys with wrangler only when status=live and the token is present. Cron 30 2 * * * (08:00 IST). Gotchas: Step-level env is used in the same step's if: (env.GSC_SERVICE_ACCOUNT_JSON != '' and env.CLOUDFLARE_API_TOKEN != ''); by GitHub's context rules a step's own env is not visible to its if, so these steps likely never run (unverified: no run history in a shallow clone). The workflow_dispatch input is interpolated straight into a node -e script (script-injection pattern).",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Present in repo; all tenants are status preview so the deploy branch has never had a reason to run. Tests: none",
+   "external": [
+    "actions/checkout@v4",
+    "actions/setup-node@v4",
+    "Cloudflare Pages",
+    "secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GSC_SERVICE_ACCOUNT_JSON"
+   ],
+   "interface": "workflow_dispatch input city; secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GSC_SERVICE_ACCOUNT_JSON.",
+   "parameterize": "Pass inputs through env; job-level env for conditions; add a pull_request job running validate+audit; commit-back or artifact step; GitHub environments."
+  },
+  {
+   "id": "railway-dashboard-runtime",
+   "name": "Railway config, signal-forwarding Next start wrapper and health endpoint",
+   "category": "devops-deploy",
+   "paths": [
+    "railway.json",
+    ".nvmrc",
+    "tools/start-server.mjs",
+    "apps/dashboard/next.config.mjs",
+    "apps/dashboard/src/app/api/health/route.ts",
+    "docs/DEPLOYMENT.md"
+   ],
+   "summary": "railway.json: builder RAILPACK, buildCommand npm run build, startCommand npm run start, healthcheckPath /api/health (120 s), restartPolicyType ON_FAILURE max 5; .nvmrc 22. start-server.mjs spawns next start -H 0.0.0.0 -p $PORT (default 3100) with CITY_OS_ROOT and forwards SIGINT/SIGTERM. next.config sets poweredByHeader false and outputFileTracingRoot to the monorepo root. /api/health (force-dynamic, public) returns {ok, status, cities, timestamp}. Gotchas: The dashboard writes data into the container filesystem so edits vanish on redeploy unless a Railway Volume is attached or changes are committed back (documented, not automated). Health does a full listCities scan. No Dockerfile or version pin beyond .nvmrc. Missing secrets do not block boot.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Production Railway URLs recorded in cities/_network/network.json (dashboardUrl, siteUrl); step-by-step in DEPLOYMENT.md section 4. Tests: none",
+   "external": [
+    "Railway",
+    "env:PORT",
+    "env:DASHBOARD_PASSWORD",
+    "env:SESSION_SECRET",
+    "env:CITY_OS_ROOT (set by start-server)"
+   ],
+   "interface": "railway.json; npm run start; GET /api/health.",
+   "parameterize": "Separate DATA_DIR (volume) from code; boot preflight; cheap health that does not scan data; add a Dockerfile."
+  },
+  {
+   "id": "multi-host-static-server",
+   "name": "Host-header virtual-hosting static server for built tenants",
+   "category": "devops-deploy",
+   "paths": [
+    "tools/serve-site.mjs"
+   ],
+   "summary": "Zero-dependency Node http server for dist/<tenant>: resolves the tenant by (1) /c/<id>/ path prefix, (2) Host header via a domain map (domain, www.domain, <id>.localhost), (3) ?city= query plus cookie, (4) planet_city cookie, else default CITY; /switch/<id> sets the cookie and redirects; /_network/health lists configured and built tenants; traversal-safe file resolution with directory index and .html fallback, per-tenant 404.html, no-cache for HTML and 1 h otherwise, nosniff and X-Planet-City headers. Builds the default tenant at boot if dist is missing. Gotchas: The tenant route map is rebuilt from disk on every request; no gzip/brotli, ETag, range or HEAD handling; the cookie switcher does not exist on Cloudflare Pages (Base.astro only intercepts switch links on localhost and *.up.railway.app); blocking execFileSync build at startup delays listen.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "network.json records a Railway siteUrl service; docs/DEPLOYMENT.md section 5 describes virtual hosting. Tests: none",
+   "external": [
+    "node:http",
+    "no deps"
+   ],
+   "interface": "env PORT (default 4321), CITY; routes /_network/health, /switch/<id>, /c/<id>/*.",
+   "parameterize": "Config-driven host map; compression and cache headers by extension; ETag."
+  },
+  {
+   "id": "admin-static-preview-proxy",
+   "name": "Auth-gated preview of the built static site inside the dashboard",
+   "category": "admin-console",
+   "paths": [
+    "apps/dashboard/src/app/api/preview/[id]/[[...slug]]/route.ts"
+   ],
+   "summary": "Serves dist/<id> under /api/preview/<id>/ behind the admin session: traversal-safe resolution (file, dir index, .html), MIME table, 404.html fallback, no-store; for HTML it rewrites root-relative href/src values and the search-index fetch URL so the compiled site works under a sub-path. Gotchas: Regex rewriting misses srcset, CSS url(/...), other inline-script paths, and og/canonical URLs; files are read fully into memory; no range requests; previews still carry absolute canonical URLs to the live domain.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Documented as the way to review builds on Railway (README, LAUNCH-PLAYBOOK phase 5). Tests: none",
+   "external": [
+    "next"
+   ],
+   "interface": "GET /api/preview/{id}/{...path}.",
+   "parameterize": "Build previews with a base path instead of rewriting HTML; stream files."
+  },
+  {
+   "id": "gsc-service-account-sync",
+   "name": "Google Search Console sync via hand-rolled service-account JWT",
+   "category": "analytics-reporting",
+   "paths": [
+    "tools/gsc.mjs",
+    "apps/dashboard/src/lib/cities.ts (gsc summary)",
+    "cities/<id>/gsc-metrics.json"
+   ],
+   "summary": "No googleapis dependency: builds an RS256 JWT (scope webmasters.readonly, 1 h) with node:crypto, exchanges it at oauth2.googleapis.com/token, POSTs searchAnalytics/query for a 28-day summary and the top 10 queries, and writes clicks28d, impressions28d, ctr28d, avgPosition28d and topQueries. GSC_SERVICE_ACCOUNT_JSON accepts raw JSON or a file path; with it unset the tool prints setup steps and exits 0. Gotchas: No retry or token cache. The service account's client_email must be added as a user on the sc-domain: property. The dashboard reads indexedPages but this script never writes it. No gsc-metrics.json is committed, so the feature was not exercised on these tenants (all preview). The .env parser is duplicated.",
+   "coupling": "low",
+   "maturity": 2,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Documented in DEPLOYMENT.md section 3; no run output committed. Tests: none",
+   "external": [
+    "node:crypto",
+    "env:GSC_SERVICE_ACCOUNT_JSON",
+    "Google OAuth2 and Search Console API"
+   ],
+   "interface": "node tools/gsc.mjs <cityId>; env GSC_SERVICE_ACCOUNT_JSON.",
+   "parameterize": "Extract a generic google-service-account token minter; more dimensions (page, country, device); date range args; keep history not just the last snapshot."
+  },
+  {
+   "id": "client-side-instant-search",
+   "name": "Static JSON index plus Ctrl+K modal search and in-page filters",
+   "category": "search-filtering",
+   "paths": [
+    "apps/site/src/pages/search-index.json.ts",
+    "apps/site/src/layouts/Base.astro (modal markup and script)",
+    "apps/site/src/components/RegistryHub.astro (filter chips)",
+    "apps/site/src/pages/map/index.astro (filter)"
+   ],
+   "summary": "Build-time flat index of guides, registry entities, events and directory items ({title, type, badge, url, summary, text}); Ctrl/Cmd+K or '/' opens a modal, lazily fetches /search-index.json once, AND-matches whitespace terms by substring, renders up to 14 results with arrow/enter/escape navigation, building DOM with textContent. Hub pages filter cards via data-search attributes and data-group chips. Gotchas: Substring match only (no ranking, fuzziness or stemming). The whole index ships to every visitor and grows with content. The logic is inline in the 913-line layout, so it must be extracted before reuse. The preview proxy needs a special rewrite for the fetch URL.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "search-index.json is an audit-required endpoint (11/11 on all tenants). Tests: audit.mjs endpoint presence only",
+   "external": [
+    "none"
+   ],
+   "interface": "GET /search-index.json -> [{title,type,badge,url,summary,text}]; keys Ctrl+K and '/'.",
+   "parameterize": "Extract into a component plus script; MiniSearch or Pagefind for ranking; configurable sources."
+  },
+  {
+   "id": "shortlist-and-share-widgets",
+   "name": "localStorage shortlist, copy-for-WhatsApp, city pulse clock/weather bar",
+   "category": "ui-component",
+   "paths": [
+    "apps/site/src/layouts/Base.astro (PlanetShortlist, city pulse, network switcher, copy-link)",
+    "apps/site/src/pages/index.astro (itinerary copy, bucket list)"
+   ],
+   "summary": "Client-only utilities: a localStorage shortlist (key planet_shortlist_<cityId>) with toggle/has/render, modal list and a copy-as-text brief for WhatsApp; a city-pulse bar (IST clock plus Open-Meteo current temperature, no key); reading-progress bar; copy-share-link buttons; itinerary copy and a bucket-list checklist in localStorage. Gotchas: The shortlist modal builds HTML by string concatenation from stored title and url (self-XSS if a title carries markup; titles come from data attributes). The Open-Meteo fetch has no timeout or cache. IST and en-IN hard-coded.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "S",
+   "evidence": "Present on all six tenants. Tests: none",
+   "external": [
+    "Open-Meteo API (no key)",
+    "localStorage"
+   ],
+   "interface": "window.PlanetShortlist {toggle, has, render}; attributes data-shortlist-btn, data-sl-url|title|type, data-copy-url.",
+   "parameterize": "Namespace the storage key, timezone and copy; escape output; ship as a framework-agnostic module."
+  },
+  {
+   "id": "city-map-leaflet-page",
+   "name": "Leaflet map page with grouped pins, filters and fly-to cards",
+   "category": "ui-component",
+   "paths": [
+    "apps/site/src/pages/map/index.astro"
+   ],
+   "summary": "Leaflet 1.9.4 (unpkg CDN) with CARTO Voyager tiles: pins for hubs, the first 35 events, 8 startups/industries and 8 legends/creators, group filter chips, text search and click-card-to-fly with popup. Gotchas: Hubs, registry entities and events without venue coordinates get hash-derived pseudo-random offsets around the city centre (deterministicOffset, FNV-1a), so most pins are not real locations (data-honesty risk). Popups concatenate unescaped titles into HTML. Leaflet is loaded from unpkg without SRI.",
+   "coupling": "medium",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Route is in the sitemap and audited. Tests: none",
+   "external": [
+    "leaflet 1.9.4 (CDN)",
+    "CARTO tiles"
+   ],
+   "interface": "Build-time pins array injected with define:vars.",
+   "parameterize": "Require real coordinates or hide the pin; self-host Leaflet with SRI; escape popups; add a geocoding step to the data pipeline."
+  },
+  {
+   "id": "sponsorship-inventory-and-roi-estimator",
+   "name": "Data-driven sponsor slots and tiers with a discount/ROI estimator that prefills the lead form",
+   "category": "domain-vertical",
+   "paths": [
+    "cities/<id>/monetization.json",
+    "apps/site/src/pages/advertise/index.astro",
+    "apps/dashboard/src/components/cms/MonetizationTab.tsx",
+    "apps/dashboard/src/app/api/cities/[id]/monetization/route.ts",
+    "apps/site/src/lib/city.ts (monetization)"
+   ],
+   "summary": "monetization.json = {currency, newsletter{name,cadence,subscriberPitch,senderName}, sponsorshipTiers[{id,name,priceMonthly,billingCycle,badge,summary,deliverables[]}], activeSponsors[{id,slot,title,sponsorName,badge,summary,ctaLabel,ctaUrl,active}]}; slots home-strip, events-top and guide-inline are consumed by pages and the newsletter. The advertise page has a client estimator (city-count discount 15/25/35% at 3/10/20 cities, duration discount 5/10/20% at 3/6/12 months, flat syndicate tier) that fills the sponsor form (estimatedValueInr, notes). Gotchas: No payment processing, invoicing or contract flow exists (despite the pricing). The estimated reach figures are fabricated multipliers (cities x 28,000 readers, cities x 4,800 subscribers) while every tenant is in preview with zero subscribers. Fleet analytics assume INR 15,000 per unvalued sponsor lead. Prices are India-specific.",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 3,
+   "effort": "M",
+   "evidence": "Seed data in six tenants; no payments evidence. Tests: none",
+   "external": [
+    "none"
+   ],
+   "interface": "slot ids; tier schema; estimator inputs (tier, cities 1-25, months).",
+   "parameterize": "Currency and price book in config; real analytics for reach; link to Stripe/Razorpay invoices."
+  },
+  {
+   "id": "network-registry-and-expansion-blueprint",
+   "name": "Sibling-portal registry, 26-city expansion blueprint and waitlist voting",
+   "category": "domain-vertical",
+   "paths": [
+    "cities/_network/network.json",
+    "cities/_network/expansion-blueprint.json",
+    "apps/dashboard/src/components/ExpansionClient.tsx",
+    "apps/dashboard/src/app/expansion/page.tsx",
+    "apps/dashboard/src/app/api/network/fleet/route.ts",
+    "apps/site/src/layouts/Base.astro (network switcher, waitlist)"
+   ],
+   "summary": "network.json lists sibling portals {id, brandName, domain, externalUrl, status, managedByCityOS, region, state, tier, notes} plus leadApiUrl, dashboardUrl, siteUrl; expansion-blueprint.json (version 4.0) holds 26 candidate cities toward a 150-city target {name, state, region, tier, wikidataId, coordinates, tagline, priorityScore, flagshipHubs}. The Expansion page seeds one city or the top-N unseeded by priorityScore and launches end to end; sites render a footer/network switcher and a waitlist vote form that posts kind=waitlist leads. Gotchas: network.json embeds production Railway URLs read by every build and used as fallbacks. External flagship 'mysuru' is listed as live-external and is not managed here. Only 7 of 150 cities exist. Blueprint facts were authored by hand or LLM and are unverified.",
+   "coupling": "high",
+   "maturity": 2,
+   "reuse": 2,
+   "effort": "S",
+   "evidence": "Seeded the six tenants. Tests: none",
+   "external": [
+    "none"
+   ],
+   "interface": "network.json schema; fleet seed/launch commands.",
+   "parameterize": "Generic 'sibling sites' registry; remove roadmap marketing from templates."
+  },
+  {
+   "id": "launch-playbook-and-quality-gate-sops",
+   "name": "Operator SOPs: six-phase launch playbook, data schema reference, deployment guide, CLI reference",
+   "category": "dev-process-agents",
+   "paths": [
+    "README.md",
+    "docs/LAUNCH-PLAYBOOK.md",
+    "docs/CITY-DATA-SCHEMA.md",
+    "docs/DEPLOYMENT.md"
+   ],
+   "summary": "The repo's only process docs: a six-phase launch SOP (scaffold, enrich metadata, draft, human review and logo, build preview and pass the 100/100 audit, promote to live with a dry-run first), a full data schema with an editorial lifecycle table, a deployment guide (Cloudflare Pages, Actions secrets, GSC, Railway, security checklist) and a CLI command table. Written for a human operator; no agent-instruction files exist. Gotchas: Docs mention city-os/ and a root .env while the repo root is planet-group. README claims 'tested on v22.18.0' and a 100/100 gate without CI evidence. No CLAUDE.md, AGENTS.md or task logs, so decisions and incidents are unrecorded. DEPLOYMENT.md documents LEAD_WEBHOOK_URL but .env.example omits it.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Docs match the code on every command checked. Tests: none",
+   "external": [
+    "none"
+   ],
+   "interface": "Markdown SOPs with command blocks.",
+   "parameterize": "Convert to Foundry SOP templates (new-tenant, content-launch, deploy) with checklists; add a CLAUDE.md-style rules file."
+  },
+  {
+   "id": "node-cli-tool-conventions",
+   "name": "Shared conventions of the 17 Node tools in tools/",
+   "category": "dev-process-agents",
+   "paths": [
+    "tools/*.mjs",
+    "package.json (scripts)",
+    ".env.example"
+   ],
+   "summary": "ESM .mjs run by node; root = path.resolve(import.meta.dirname, '..'); first positional arg is the tenant id (default 'goa' or env CITY); flags hand-parsed (--force, --dry-run, --publish-only, --events-only, --kind=...); log lines prefixed [tool]; exit 1 with a message on a missing tenant; tools chain through execFileSync(process.execPath, ...); optional .env loaded by a six-line loader; tools never import app code and communicate only through the filesystem; npm scripts namespaced city:* and fleet:*. Gotchas: The .env loader is copy-pasted into draft, gsc and media and ignores export syntax and quoted values with spaces. Arg parsing differs per tool (a getFlag helper exists only in draft.mjs). No shared helper lib so slugify, cleanText, readJsonSafe and the emoji regex are duplicated across several tools. No --help.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Consistent across all tools. Tests: none",
+   "external": [
+    "Node >=20 (22 recommended)"
+   ],
+   "interface": "npm run city:<verb> -- <id> [flags]; npm run fleet:<verb>.",
+   "parameterize": "Shared lib plus commander/cac; typed config; a tenant resolver; --help."
+  },
+  {
+   "id": "wikimedia-grounding-clients",
+   "name": "Key-less Wikipedia, Wikidata and Commons API clients",
+   "category": "third-party-integrations",
+   "paths": [
+    "tools/draft.mjs (fetchWikiResearch)",
+    "tools/discover.mjs",
+    "tools/media.mjs (lookupWikidataPhoto, searchCommonsPhoto)",
+    "apps/dashboard/src/app/api/cities/[id]/media/route.ts (search)"
+   ],
+   "summary": "Wikipedia opensearch plus REST page summary (extract, wikibase_item, URL); Wikipedia list=search; Wikidata wbgetclaims P18 then Commons imageinfo (url, mime, size, extmetadata Artist and LicenseShortName, descriptionurl, thumburl at 900-1200 px); Commons generator=search namespace 6. All send a descriptive User-Agent with the repo URL, use AbortController timeouts (5-12 s) and degrade to null on error. Gotchas: Four copy-pasted implementations instead of one client. No caching, retry or Retry-After handling. Wikipedia text is CC BY-SA and is fed to the LLM as grounding with only a 'Wikipedia Reference' link as credit. Entity matching takes the first opensearch hit, which can be the wrong article.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "evidence": "Manifests record real Commons hits for six tenants. Tests: none",
+   "external": [
+    "Wikipedia REST and Action APIs",
+    "Wikidata API",
+    "Wikimedia Commons API",
+    "no keys"
+   ],
+   "interface": "fetchWikiResearch(query) -> {title, extract, wikidata, url} | null; lookupWikidataPhoto(id); searchCommonsPhoto(q, minWidth).",
+   "parameterize": "One typed client with caching and backoff; configurable language/project; an attribution helper."
+  }
+ ],
+ "lessons": [
+  "[doc] Railway container disk is ephemeral and the dashboard writes content to it: attach a Volume or commit edits back, otherwise approvals, leads and uploads vanish on redeploy (docs/DEPLOYMENT.md).",
+  "[doc] The dashboard needs a persistent Node host (it spawns child processes and writes files); it cannot run on serverless/edge hosting. Static sites go to Cloudflare Pages, admin goes to a long-lived host.",
+  "[doc + code comment] Always build with --publish-only before deploying and run --dry-run first; preview builds include drafts, production must not.",
+  "[doc] status 'preview' means meta noindex plus robots Disallow: /; only status 'live' emits indexable pages and the AI-bot allow-list. Gate go-live on one field.",
+  "[doc] Hard gates that pay off: zero-emoji content rule (use inline SVG icons) and brand.domain must be a bare hostname (no scheme, no slash); both are checked by validate.mjs.",
+  "[code comment] AllEvents sometimes returns the organizer as a stringified Python dict; unwrap it by regex before display.",
+  "[code comment] Materialise only the next two occurrences of a recurring event fixture, not the full series, or the calendar floods.",
+  "[code] Wikimedia calls need a descriptive User-Agent with a contact URL, a bad-title filter (map, flag, logo, seal, emblem), Wikidata P18 as the first image source, and a short sleep between calls.",
+  "[code] Validate downloaded images by magic bytes (JPEG, PNG, WebP, AVIF) and a minimum size, never by Content-Type; stock sites and CDNs return HTML error pages with 200.",
+  "[inferred] Use Web Crypto (crypto.subtle) for session HMACs in Next edge middleware; node:crypto is unavailable there.",
+  "[doc] Keep the shared template free of tenant copy: choose the tenant with an env var (CITY) at build time and keep every word of content in the data pack.",
+  "[code] A cross-origin lead form on static pages needs CORS plus a silent honeypot (return ok:true so bots learn nothing) and a short-timeout webhook mirror that never blocks the response.",
+  "[inferred] A preview proxy that serves a static site under a sub-path must rewrite root-relative URLs, which is fragile (srcset, CSS url(), inline JS); build previews with a base path instead.",
+  "[inferred] The tools/*.mjs import gray-matter only through npm-workspace hoisting although the root package.json declares no dependencies: keep dependencies explicit in each package.",
+  "[bug found in review] Substring keyword classifiers misfire ('startup' contains 'art', 'rainy' contains 'ai'): anchor with word boundaries or use a taxonomy/LLM.",
+  "[bug found in review] A comment promising 'keep prior events on failure' was not implemented: a network blip wipes scraped data; write the fallback and test it.",
+  "[bug found in review] newsletter.mjs uses a const (shortName) before its declaration inside a map callback: a latent crash for events without venue name or neighbourhood; no tests existed to catch it.",
+  "[bug found in review] GitHub Actions: a step's own env is not visible to that step's if:, so the optional GSC and deploy steps probably never run; use job-level env or a prior step output.",
+  "[bug found in review] SVG og:image cards are ignored by Facebook, LinkedIn and X; generate PNG for social previews.",
+  "[bug found in review] Fabricated data creeps in under deadline: hash-derived map coordinates and cities x 28,000 'reach' multipliers present guesses as facts; label estimates or leave them out.",
+  "[bug found in review] Status defaults diverge between dashboard (missing status counts as published) and site (PUBLISH_ONLY requires === 'published'); define the default once in a shared lib."
+ ],
+ "secrets_found": [
+  {
+   "path": "apps/dashboard/src/lib/auth.ts",
+   "kind": "hard-coded fallback admin password and fallback session-signing secret (dev defaults used when env vars are unset; fail-open)"
+  },
+  {
+   "path": "README.md",
+   "kind": "documents the fallback admin password in plain text (around line 89)"
+  },
+  {
+   "path": ".env.example",
+   "kind": "weak placeholder session-secret string (template value, not a live secret)"
+  },
+  {
+   "path": "cities/_network/network.json",
+   "kind": "hard-coded production Railway hostnames (dashboardUrl, siteUrl, leadApiUrl; infrastructure disclosure, not a credential)"
+  },
+  {
+   "path": "tools/new-city.mjs",
+   "kind": "hard-coded production Railway hostname used as default lead API URL (around line 297)"
+  },
+  {
+   "path": "apps/site/src/lib/city.ts",
+   "kind": "hard-coded production Railway hostnames as fallbacks (around lines 166 and 173)"
+  },
+  {
+   "path": "cities/_network/leads.json",
+   "kind": "PII store (lead emails/phones) committed to git by design; currently an empty array"
+  },
+  {
+   "path": "cities/_network/subscribers.json",
+   "kind": "PII store (subscriber emails) committed to git by design; currently an empty array"
+  }
+ ],
+ "coverage": "Read in full: README.md, docs/ (DEPLOYMENT, CITY-DATA-SCHEMA, LAUNCH-PLAYBOOK), .github/workflows/city-os-deploy.yml, root package.json, railway.json, .env.example, .nvmrc, .gitignore, all 17 tools/*.mjs, dashboard lib/auth.ts, lib/cities.ts (all 1,139 lines), middleware.ts, all 20 api route files, login page, layout and TopBar, and in the site lib/city.ts, lib/registries.ts, the robots/llms/sitemap/search-index/rss endpoints, LeadCaptureBox, Base.astro (head, footer, network modal, pulse/shortlist/search scripts), guides/[slug] head, the map page and the advertise ROI script. Skimmed or grepped only: dashboard UI components (CityDetailClient, CrmClient, ExpansionClient, DashboardHomeClient, MonetizationTab, ItemModal, MediaLibraryTab, EventsScraperTab, DirectoryTab), RegistryHub/RegistryDetail, index/events/directory/submit/404 pages, llms-full and registry-sitemap endpoints. Skipped on purpose: cities/*/public binary assets (about 441 images, about 72 MB; no value for platform lens), package-lock.json (read only for locked versions), apps/site brisk.css and apps/dashboard globals.css (design lens), and the bodies of city data (guides, registries, events, directory) beyond structure and samples. Not present in the repo, so not surveyed: tests, CI for pull requests, Dockerfile, DB migrations, queue/worker, payments, email provider, error tracking, CLAUDE.md/AGENTS.md or any agent-instruction, task-log or PRD files. Git history is a shallow single commit (1582f63, 'feat(city-os): match Planet Mysuru v10.3.1 Brisk magazine UI/UX across all 6 portals'), so no churn, authorship or incident history could be mined. The git ls-files directory listing was run: 634 tracked files, 527 of them under cities/ (six tenants plus _network), the rest in apps/dashboard/src, apps/site/src, tools, docs, .github and root config; every directory is covered above or named as skipped."
+}

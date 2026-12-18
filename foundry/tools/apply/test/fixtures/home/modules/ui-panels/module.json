@@ -1,0 +1,56 @@
+{
+  "id": "ui-panels",
+  "title": "Fixture ui-panels",
+  "summary": "Fixture module ui-panels for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "ui",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "owned",
+  "status": "draft",
+  "requires": [
+    "core-errors@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md",
+      "README.md"
+    ],
+    "scaffold": [
+      "scaffold/src/app/panels/page.tsx"
+    ]
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "ui-panels"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  },
+  "npm": {
+    "zod": "pin"
+  },
+  "scripts": {
+    "panels:check": "node bin/check.mjs"
+  },
+  "middleware": [
+    {
+      "slot": 10,
+      "file": "src/next.ts",
+      "export": "panelContext"
+    }
+  ]
+}

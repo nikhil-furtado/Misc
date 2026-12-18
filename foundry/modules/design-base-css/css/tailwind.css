@@ -1,0 +1,21 @@
+/*
+ * Tailwind v4 only: variants that match the plain-CSS rules of this module. Import it from a Tailwind entry after
+ * index.css. It is not part of the contrast-gated stylesheets (it declares no colour, and @custom-variant is a
+ * Tailwind directive the gate's reader refuses by design).
+ *
+ *   short:          short landscape phones, the same query as .fd-short-hide / .fd-short-static
+ *   reduced:        the OS setting OR <html data-motion="reduced|static">, like motion.css
+ *   motion-static:  <html data-motion="static"> only
+ */
+@custom-variant short (@media (max-height: 480px) and (orientation: landscape));
+
+@custom-variant reduced {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-motion="reduced"] *, [data-motion="static"] *) {
+    @slot;
+  }
+}
+
+@custom-variant motion-static (&:where([data-motion="static"] *));

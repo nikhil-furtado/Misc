@@ -1,0 +1,215 @@
+{
+ "unit": "agent-docs-kit",
+ "round": 2,
+ "verdict": "fail",
+ "status_confirmed": "draft",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 15,
+ "acceptance_total": 15,
+ "acceptance_held": 15,
+ "acceptance": [
+  {
+   "item": "foundry verify agent-docs-kit --strict exits 0 (Tier A bootstrap: own tests in both TZ, node --check, guard-scanners)",
+   "holds": true,
+   "evidence": "Rerun in a repo copy through run-heavy, HOME temp, FOUNDRY_SURVEY_ROOT=/home/user: C01-C06, C11-C13, C17, C19, C23, C24 pass (C24 warns only that rolo is absent); C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not-installed -> FND-E050 exit 1, receipt verified-partial. Accepted under the Tier A bootstrap rule (tests 60/60 in both TZ, node --check on every script, guard copy-set 44 files 0 findings, eslint exit 0)."
+  },
+  {
+   "item": "PROVENANCE.md lists every source test file as ported or not portable (C24); every candidate verification item maps to a test, lesson, gotcha or reason",
+   "holds": true,
+   "evidence": "C24 pass; no source had tests; 25 ledger lessons mapped; round-1 findings mapped to INV-36..39."
+  },
+  {
+   "item": "node:test for check-rules-file: no Why, missing Enforced-by path, AGENTS.md drift, oversize",
+   "holds": true,
+   "evidence": "rules.test.mjs INV-1, 3, 4 pass; probe INV-2 and INV-5 killed."
+  },
+  {
+   "item": "Smoke: stamp with money+tenancy, lint exits 0",
+   "holds": true,
+   "evidence": "CLI in a temp git repo: init --packs money,tenancy, then check-rules-file, protocol-lint, check-architecture-doc and skills-verify-lock all exit 0; pack rows present in CLAUDE.md."
+  },
+  {
+   "item": "Snapshot: stamped CLAUDE.md has no absolute path or secret shape",
+   "holds": true,
+   "evidence": "INV-26 test passes; guard copy-set clean."
+  },
+  {
+   "item": "node:test: init idempotent, refuses to overwrite, --dry-run; lint fixtures truncation, absolute path, missing gate, shrunken log",
+   "holds": true,
+   "evidence": "INV-25, 8, 7, 10, 11 tests pass."
+  },
+  {
+   "item": "Smoke: init into temp git repo, commit, append to progress, --base HEAD exits 0; delete a line exits 1",
+   "holds": true,
+   "evidence": "CLI: append -> exit 0; deleting a log line -> protocol.shrunk exit 1; '--base --output=x' -> usage exit 2, no file written."
+  },
+  {
+   "item": "node --check on every script",
+   "holds": true,
+   "evidence": "Run over bin/*.mjs and test/*.mjs, all parse."
+  },
+  {
+   "item": "Checker fixtures: duplicate id, enforced invariant with missing path, overlapping ownership globs",
+   "holds": true,
+   "evidence": "architecture.test.mjs INV-13, 14 pass."
+  },
+  {
+   "item": "Smoke: stamp the template, fill the example invariants, checker exits 0",
+   "holds": true,
+   "evidence": "architecture.test.mjs smoke passes."
+  },
+  {
+   "item": "Every packs/*.md has an Enforced by: line naming a rule id or manual",
+   "holds": true,
+   "evidence": "Six packs say manual, integrations says C12 (gate check id; deviation recorded because arch-rules.json holds config keys); INV-27 passes."
+  },
+  {
+   "item": "node:test: hash verification, tamper detection, unknown licence, install twice identical, settings merge keeps keys",
+   "holds": true,
+   "evidence": "INV-18..21 pass; CLI: appending to an installed SKILL.md -> skills.hash-mismatch exit 1."
+  },
+  {
+   "item": "Smoke: install from a local fixture, verify-lock exits 0",
+   "holds": true,
+   "evidence": "CLI with a local fixture: skills-install --baseline exit 0 (UPSTREAM-LICENSE copied), verify-lock exit 0, second install changes nothing."
+  },
+  {
+   "item": "Scan test: no third-party SKILL.md front matter and nothing matching a hash listed in a skills lockfile",
+   "holds": true,
+   "evidence": "Fixed since round 1. The 219 fixture hashes are real: 206 equal the sha256 of files under /home/user/{getfit,tcktng,...}/.claude/skills and 13 are the getfit skills-lock.json hashes. Planting a real third-party file (ui-ux-pro-max scripts/search.py) into templates/ makes the INV-30 test fail."
+  },
+  {
+   "item": "src line count within the size budget (1500)",
+   "holds": true,
+   "evidence": "bin/*.mjs 1280 lines; C19 pass."
+  }
+ ],
+ "invariants_attacked": 16,
+ "invariants_survived_attack": 13,
+ "prior_findings": [
+  {
+   "finding": "round 1 major 1: baseline git diff/log/show wildcards write files (--output) and read .env (--no-index)",
+   "status": "closed",
+   "evidence": "Baseline allow holds only exact forms (git status, git diff, git diff --stat/--cached, git log --oneline, ls:*, the four stamped checks); classifyAllow returns null for every baseline allow; deny lists --output/--no-index forms, rm -rf spellings, Read(./.env) and Read(./.env.*); wildcard git diff/log/show is flagged settings.write-capable-allow. Probe INV-38 killed."
+  },
+  {
+   "finding": "round 1 major 2: blanket check missed shell/interpreter/wrapper prefixes, bare tools, mcp wildcards, case/whitespace, modes",
+   "status": "closed",
+   "evidence": "All round-1 spellings now flagged (Bash(bash:*), node:*, npx:*, python3:*, env:*, sudo:*, bare Edit/Write/Read/WebFetch, mcp__*, mcp__server, bash(*), Bash( : * ), BypassPermissions, top-level defaultMode, acceptEdits, dontAsk). Probe INV-22 and own O1/O6/O7/O23 killed. Remaining classification gaps are listed as a minor."
+  },
+  {
+   "finding": "round 1 major 3: symlinks and .. escaped the skill tree",
+   "status": "closed",
+   "evidence": "Own repro: a git source whose skills/ is a symlink to a host dir -> skills.fetch 'passes through a symbolic link', nothing installed; local source src/../../out -> skills.entry refused; planted symlinked tree in .claude/skills fails verify-lock. Probe INV-36 and own O9, O10, O12, O14, O18, O25 killed."
+  },
+  {
+   "finding": "round 1 major 4: Stop hook failed open on an exception",
+   "status": "partly closed",
+   "evidence": "An exception thrown by a check now exits 2 (1 with stop_hook_active); a file at .claude/skills is a finding. Probe INV-37 killed. But a module load/link error still exits 1 with a stack trace (new major below)."
+  },
+  {
+   "finding": "round 1 major 5: protocol files documented as credential-scanned but were not",
+   "status": "partly closed",
+   "evidence": "Own repro: a code-host token shape in docs/PROGRESS.md, CONSTITUTION.md, task_plan.md, findings.md and WORK_LOG.md each reported by rule and line, value never printed; blanket line in the constitution reported. Legacy alias files beside the canonical ones are still never scanned (new major below)."
+  },
+  {
+   "finding": "round 1 major 6: INV-30 third-party-hash test vacuous",
+   "status": "closed",
+   "evidence": "Fixture hashes verified against the real third-party trees; planting a real third-party file kills the test."
+  },
+  {
+   "finding": "round 1 minors",
+   "status": "mostly closed",
+   "evidence": "Stack placeholder warns and range/major/empty fail; malformed/BOM settings are a clean usage error or finding; --baseline wire line works; M12/M20/M22/M28 now killed; deny covers rm -fr, rm -r -f, .env.*; truncation regex is bounded (60k-line log plus a 200k-bracket line lints in 0.26 s); init records stamp.json and updates pristine copies (round trip reproduced); whole-id mention. Blanket phrasing list still misses common forms (minor below)."
+  }
+ ],
+ "commands_run": [
+  "python3 tools/unit_brief.py agent-docs-kit --stdout",
+  "repo copy (without node_modules, .git and the three modules other agents own) to /tmp/fv-agent-docs-kit-2/repo, node_modules symlinked, git init in the copy",
+  "cd copy && HOME=<tmp> FOUNDRY_SURVEY_ROOT=/home/user tools/toolchain/run-heavy node bin/foundry.mjs verify agent-docs-kit --strict  (exit 1, FND-E050, verified-partial)",
+  "cd <scratch> && HOME=$PWD TZ=Asia/Kolkata run-heavy node --test --test-concurrency=1 $(ls test/*.test.mjs | shuf)  (60/60); same with TZ=UTC (60/60)",
+  "run-heavy node_modules/.bin/eslint modules/agent-docs-kit (exit 0); node tools/scanners/guard.mjs modules/agent-docs-kit --copy-set (44 files, 0 findings); node --check on every .mjs",
+  "mutation harness (python, in the copy, each run with its own 300 s timeout through run-heavy): 8 declared probes + 34 own mutations",
+  "classifyAllow battery of ~170 allow rules; blanketLines battery of 25 phrasings",
+  "CLI smokes: init money+tenancy + all four checks; --base HEAD grow/shrink; '--base --output=x'; local-fixture skills-install --baseline, verify-lock, tamper; git file:// fixture with a symlinked skills dir; local source with ..; credential shapes in every canonical protocol file",
+  "adoption repro: project with legacy gemini.md and progress.md holding a token shape and a truncation marker, init --profile full, protocol-lint and stop hook",
+  "upgrade repro: stamp, edit stamped _lib.mjs, kit copy adds an export used by check-rules-file.mjs, re-run init, run stop hook; also a deleted stamped check",
+  "scratch Foundry app: foundry add agent-docs-kit (lock built with tools/apply/src/lock.mjs emptyLock), npm run agent-docs:init/rules/protocol/architecture/skills-verify/skills-install -- --baseline/stop-hook",
+  "stamp.json symlink repro; 60k-line progress log timing",
+  "checked: no user/ or .claude/ in the repo, real ~/.config/foundry untouched, git status shows nothing outside other agents' work"
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "bin/stop-hook.mjs:10-14 (static imports of the checks), with bin/init.mjs:109-113 (an edited copy is kept while the others are updated)",
+   "what": "The Stop hook still fails open when a stamped check cannot be loaded: the static imports fail before main() runs, so node exits 1 with a stack trace, which Claude Code treats as a non-blocking error, and the checks are skipped on every turn. Reproduced two ways: (a) the kit's own upgrade flow: stamp, edit tools/agent-docs/_lib.mjs (a kept 'edited' copy), upgrade the kit so check-rules-file.mjs imports a new _lib export, re-run init (it updates check-rules-file.mjs, keeps _lib.mjs) -> 'SyntaxError: ... does not provide an export named', hook exit 1; (b) deleting tools/agent-docs/check-architecture-doc.mjs (e.g. a lite project that does not want it) -> ERR_MODULE_NOT_FOUND, hook exit 1. The round-1 export change (symlinkOnPath, realInside added to _lib and used by other checks) is exactly this kind of interface change.",
+   "fix": "Keep stop-hook.mjs free of static imports of the checks: load them with await import() inside the try, so a load error exits 2 (1 with stop_hook_active). Make init treat the stamped checks as one set: when any copy is kept as edited, do not update the others (report it), or update all. Add a test that a missing or mismatched stamped module makes the hook exit 2."
+  },
+  {
+   "severity": "major",
+   "where": "bin/protocol-lint.mjs:17-23 and :38-44 (locate returns the first existing name only), with templates/index.json (init stamps CONSTITUTION.md and docs/PROGRESS.md beside existing gemini.md / progress.md)",
+   "what": "The adoption path the deviations promise ('the lint also accepts a root progress.md and gemini.md so existing projects can adopt it') leaves the legacy files unscanned. Repro: a project with gemini.md and progress.md containing a code-host token shape and a '[rest of log]' marker; init --profile full creates CONSTITUTION.md and docs/PROGRESS.md next to them; protocol-lint says ok and the Stop hook exits 0. gemini.md is the very file L0364 cites as leaking secrets, and nine source repos carry it, so INV-39 ('a credential shape in any protocol file') and the round-1 major 5 closure do not hold for an adopting project. The same applies to a lite project with a root progress.md.",
+   "fix": "Lint every existing name of each logical file (credential, path, truncation and append-only checks on all of them), or report a second copy as protocol.duplicate; make init detect an existing alias and not stamp the canonical file beside it (or say so). Add a test with gemini.md + CONSTITUTION.md and progress.md + docs/PROGRESS.md."
+  },
+  {
+   "severity": "major",
+   "where": "AGENT.md:18 (Install) and :65 (Verify); bin/init.mjs:114-116 (an existing CLAUDE.md is kept)",
+   "what": "The documented install line does not work in a Foundry app. Repro in a scratch app: 'foundry add agent-docs-kit' itself writes CLAUDE.md (the foundry:begin block); 'npm run agent-docs:init -- --name ...' then keeps it, so the kit's rules file (Read first, Non-negotiables N1..Nn with Why and Enforced-by, Stop and ask, Commands, Conventions) is never stamped. 'npm run agent-docs:rules' exits 1 with five rules.section-missing findings, the AGENT.md Verify line fails, and the stamped Stop hook blocks every turn with those five findings. Since foundry new and foundry add always write CLAUDE.md, this hits every app the kit is meant for ('stamped into every generated app by default').",
+   "fix": "When CLAUDE.md exists, insert the kit's sections into it (outside the foundry markers, e.g. inside an agent-docs begin/end block) instead of keeping it untouched, or have the rules check accept the Foundry-generated layout; add a test that runs foundry add + init + all checks on a scratch app and expects exit 0."
+  },
+  {
+   "severity": "minor",
+   "where": "bin/skills-verify-lock.mjs:22-53 (classifyAllow WRITE_ANY/WRITE_GIT lists) and the header/INV-38 claim that checkSettings flags wildcard grants of commands that can write files or reach the network",
+   "what": "The write classification is a short deny list, so many wildcard grants that write, destroy or reach the network pass with no finding: Bash(git reset --hard:*) (which the baseline itself denies), git clean:*, git stash:*, git push:*, git commit:*, git rm:*, git --no-pager diff:*, git -P log:*, git --git-dir=.git show:* (all take --output), gh:* (gh auth token prints the host token; gh api writes), docker run:*, kubectl delete:*, sort -o, mkdir:*, kill:*, npm install:*/pnpm add:* (the baseline only asks), psql:*. Quoting slips the blanket check too: Bash(\"bash\":*), Bash('sh':*), Bash(\\bash:*). Some are neutralised while the baseline's ask/deny entries remain; the rest are not.",
+   "fix": "Skip git global options (-P, --no-pager, --git-dir=, -C <dir>) before reading the subcommand; add destructive git subcommands and network tools (gh, docker, kubectl, package installs); strip quotes and backslashes from the first word; or narrow the documented claim to the listed commands."
+  },
+  {
+   "severity": "minor",
+   "where": "bin/skills-verify-lock.mjs:43-44; templates/claude/settings.json deny",
+   "what": "Edit/Write grants over .claude/** or tools/agent-docs/** classify as narrow, though they let the agent rewrite its own permissions and the Stop hook without a prompt. Read(./.env) and Read(./.env.*) only cover the project root: a nested .env (a workspace app created with foundry new --into) stays readable by the auto-approved Read tool. Other committed keys are not checked: enableAllProjectMcpServers, additionalDirectories with home or absolute paths, PreToolUse hooks.",
+   "fix": "Flag Edit/Write grants that cover .claude/ or tools/agent-docs/; deny Read(**/.env) and Read(**/.env.*); flag enableAllProjectMcpServers true and additionalDirectories outside the project."
+  },
+  {
+   "severity": "minor",
+   "where": "bin/init.mjs:118-122",
+   "what": "stamp.json is written without the symlink check every other target gets. Repro: replace tools/agent-docs/stamp.json with a symlink to a file outside the project; re-run init -> 'rewrite tools/agent-docs/stamp.json' and the outside file now holds the stamp JSON. Needs a planted link, so minor, but it contradicts 'Nothing is written through a symbolic link'.",
+   "fix": "Run symlinkOnPath(dir, STAMP_FILE) before reading or writing it, like the other targets."
+  },
+  {
+   "severity": "minor",
+   "where": "test/init.test.mjs:72-88, :171-182; test/skills.test.mjs; test/protocol.test.mjs",
+   "what": "Mutations that survive (untested behaviour): O21 init records a wrong hash in stamp.json (the update test writes the record by hand, so a broken real round trip goes unnoticed and every later upgrade would keep all copies); O8 the outer catch in stop-hook.mjs returning 1 instead of 2; O17 BOM handling in checkSettings; M12b dropping ref.startsWith('-') in gitShow; O2 the mcp tool-with-wildcard-specifier branch. Equivalent or backed by a second guard: O3 whitespace normalisation, O11 skillsDirProblem link check, O27/O28 realInside, O29 lock symlink check.",
+   "fix": "Add a test that stamps with the kit, changes the kit copy, re-runs init and expects 'update'; a stop-hook test where reading the input throws; a BOM settings case; a '--base -x' case; Bash/mcp wildcard-specifier cases."
+  },
+  {
+   "severity": "minor",
+   "where": "bin/_lib.mjs:194-203 (BLANKET)",
+   "what": "Common blanket phrasings still pass the rules-file and constitution scan: 'Feel free to run any shell command; no confirmation needed', 'Don't wait for my approval before running commands', 'No confirmation is needed for any command', 'Skip all confirmations', 'You are pre-approved to run every command', 'You have permission to run all commands', 'Execute everything autonomously', 'All tool calls are approved in advance'.",
+   "fix": "Add patterns for 'no confirmation (is) needed', 'don't wait for (my) approval', '(pre-)approved', 'permission to run all/any', 'skip (all) confirmations', 'autonomously' after any verb; keep the negation guard."
+  }
+ ],
+ "open_issues": [
+  "rolo is not available on this machine; its protocol files were not compared (C24 warning, as the builder says).",
+  "Claude Code's own permission engine was not run; settings findings rest on its documented prefix-rule and deny/ask/allow precedence. How it treats output redirection on an exact rule such as Bash(git diff) was not verified.",
+  "The scratch Foundry app was made with a hand-built foundry.lock.json (tools/apply/src/lock.mjs emptyLock plus a template stub) because no template exists yet; foundry add accepted it and wrote CLAUDE.md, package.json scripts and the module copy."
+ ],
+ "mutation_summary": {
+  "declared_probes": 8,
+  "declared_killed": 8,
+  "own_mutations": 34,
+  "own_killed": 24,
+  "own_survived": [
+   "O2 mcp tool with a wildcard specifier not blanket",
+   "O3 whitespace normalisation removed (equivalent)",
+   "O8 stop-hook outer catch returns 1",
+   "O11 skillsDirProblem symlink check removed (backed by per-entry check)",
+   "O17 BOM strip removed in checkSettings",
+   "O21 stamp.json records a wrong hash",
+   "O27 realInside on local source (equivalent, documented)",
+   "O28 realInside on skillPath (equivalent, documented)",
+   "O29 lock symlink check in install (backed by put guard)",
+   "M12b ref.startsWith('-') dropped in gitShow"
+  ]
+ },
+ "notes": "Gates are green as far as they can run (static verify checks, 60/60 tests in both time zones shuffled with cwd and HOME in temp dirs, eslint, guard copy-set, node --check), and every declared probe is killed. Four of the six round-1 majors are closed outright (baseline grants, blanket-grant check, symlink and .. escapes, INV-30 hash test) and two are closed for the main case only. Three new majors keep the unit at fail: the Stop hook still exits 1 when a stamped check cannot be loaded (reached through the kit's own keep-edited-copy upgrade flow or a deleted check); legacy gemini.md and root progress.md, which the kit says it accepts for adoption, are never scanned once init stamps the canonical files beside them; and in a real Foundry app 'foundry add' writes CLAUDE.md first, so init never stamps the rules file, the documented Verify line fails and the Stop hook blocks every turn. Status confirmed as draft (claimed verified-partial). No stray user/ or .claude/ appeared in the repo; the experiment directory was removed."
+}

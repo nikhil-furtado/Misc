@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "foundry/theme.schema.json",
+  "$comment": "Contract v1. A theme file defines every role of $defs.role in every mode it declares and no role value for a mode it does not declare. design-tokens-contract must keep its TOKEN_ROLES identical to $defs.role.enum (FRAMEWORK-SPEC 8.2). Colour and CSS values are restricted to characters that cannot break out of a custom-property declaration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "contract", "kind", "status", "modes", "language", "color"],
+  "$defs": {
+    "role": {
+      "enum": [
+        "canvas", "surface-1", "surface-2", "surface-3", "surface-sunken", "surface-inverse",
+        "on-inverse", "scrim", "ink-1", "ink-2", "ink-3", "ink-4", "line-1", "line-2", "line-3",
+        "line-ink", "ring", "signal", "signal-hover", "signal-press", "signal-edge", "on-signal",
+        "signal-ink", "signal-wash", "positive", "positive-mark", "positive-wash", "positive-line",
+        "caution", "caution-mark", "caution-wash", "caution-line", "critical", "critical-mark",
+        "critical-wash", "critical-line", "info", "info-mark", "info-wash", "info-line", "on-state",
+        "viz-1", "viz-2", "viz-3", "viz-4", "viz-5", "viz-6", "viz-7", "viz-8", "viz-seq-1",
+        "viz-seq-2", "viz-seq-3", "viz-seq-4", "viz-div-neg", "viz-div-mid", "viz-div-pos",
+        "viz-grid", "viz-axis", "viz-context-1", "viz-context-2"
+      ]
+    },
+    "colorValue": {
+      "type": "string",
+      "pattern": "^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch)\\([-+0-9.%a-z ,/]{3,80}\\))$"
+    },
+    "cssValue": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 .,%()/+*_#-]{1,120}$",
+      "not": { "pattern": "[uU][rR][lL]\\s*\\(|/\\*|\\*/" }
+    },
+    "fontFamily": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}$" },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "type": "boolean" },
+        "forced": { "type": "boolean" }
+      }
+    },
+    "roleValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "light": { "$ref": "#/$defs/colorValue" },
+        "dark": { "$ref": "#/$defs/colorValue" }
+      }
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 140 },
+    "contract": { "type": "integer", "minimum": 1 },
+    "kind": { "enum": ["app", "site", "deck"] },
+    "status": { "enum": ["gated", "draft"] },
+    "reviewed": { "type": "boolean" },
+    "modes": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "light": { "$ref": "#/$defs/mode" },
+        "dark": { "$ref": "#/$defs/mode" }
+      },
+      "oneOf": [
+        {
+          "required": ["light"],
+          "properties": {
+            "light": {
+              "required": ["default"],
+              "properties": {
+                "default": { "const": true }
+              }
+            }
+          }
+        },
+        {
+          "required": ["dark"],
+          "properties": {
+            "dark": {
+              "required": ["default"],
+              "properties": {
+                "default": { "const": true }
+              }
+            }
+          }
+        }
+      ],
+      "if": {
+        "anyOf": [
+          {
+            "required": ["light"],
+            "properties": {
+              "light": {
+                "required": ["forced"],
+                "properties": {
+                  "forced": { "const": true }
+                }
+              }
+            }
+          },
+          {
+            "required": ["dark"],
+            "properties": {
+              "dark": {
+                "required": ["forced"],
+                "properties": {
+                  "forced": { "const": true }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": { "maxProperties": 1 }
+    },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personality", "visitorMode", "fonts"],
+      "properties": {
+        "personality": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "visitorMode": { "enum": ["persuade", "operate", "read", "experience"] },
+        "dials": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "variance": { "type": "integer", "minimum": 1, "maximum": 10 },
+            "motion": { "type": "integer", "minimum": 1, "maximum": 10 },
+            "density": { "type": "integer", "minimum": 1, "maximum": 10 }
+          }
+        },
+        "forbidden": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+        },
+        "fonts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ui", "display", "mono"],
+          "properties": {
+            "ui": { "$ref": "#/$defs/fontFamily" },
+            "display": { "$ref": "#/$defs/fontFamily" },
+            "mono": { "$ref": "#/$defs/fontFamily" }
+          }
+        },
+        "fontsource": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^@fontsource(-variable)?/[a-z0-9][a-z0-9-]*$"
+          }
+        }
+      }
+    },
+    "color": {
+      "type": "object",
+      "required": [
+        "canvas", "surface-1", "surface-2", "surface-3", "surface-sunken", "surface-inverse",
+        "on-inverse", "scrim", "ink-1", "ink-2", "ink-3", "ink-4", "line-1", "line-2", "line-3",
+        "line-ink", "ring", "signal", "signal-hover", "signal-press", "signal-edge", "on-signal",
+        "signal-ink", "signal-wash", "positive", "positive-mark", "positive-wash", "positive-line",
+        "caution", "caution-mark", "caution-wash", "caution-line", "critical", "critical-mark",
+        "critical-wash", "critical-line", "info", "info-mark", "info-wash", "info-line", "on-state",
+        "viz-1", "viz-2", "viz-3", "viz-4", "viz-5", "viz-6", "viz-7", "viz-8", "viz-seq-1",
+        "viz-seq-2", "viz-seq-3", "viz-seq-4", "viz-div-neg", "viz-div-mid", "viz-div-pos",
+        "viz-grid", "viz-axis", "viz-context-1", "viz-context-2"
+      ],
+      "propertyNames": { "$ref": "#/$defs/role" },
+      "additionalProperties": { "$ref": "#/$defs/roleValue" }
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "space": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "$ref": "#/$defs/cssValue" }
+        },
+        "type": {
+          "type": "object",
+          "propertyNames": { "pattern": "^(?:-?[0-9]+|display-l|display-xl)$" },
+          "additionalProperties": { "$ref": "#/$defs/cssValue" }
+        },
+        "radius": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sm": { "$ref": "#/$defs/cssValue" },
+            "md": { "$ref": "#/$defs/cssValue" },
+            "lg": { "$ref": "#/$defs/cssValue" },
+            "pill": { "$ref": "#/$defs/cssValue" },
+            "control": { "$ref": "#/$defs/cssValue" },
+            "card": { "$ref": "#/$defs/cssValue" },
+            "overlay": { "$ref": "#/$defs/cssValue" }
+          }
+        },
+        "shadow": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "$ref": "#/$defs/cssValue" }
+        },
+        "density": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "compact": {
+              "anyOf": [
+                { "type": "integer", "minimum": 16, "maximum": 96 },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["row-h", "ctl-h", "cell-x"],
+                  "properties": {
+                    "row-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "ctl-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "cell-x": { "type": "integer", "minimum": 0, "maximum": 64 }
+                  }
+                }
+              ]
+            },
+            "default": {
+              "anyOf": [
+                { "type": "integer", "minimum": 16, "maximum": 96 },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["row-h", "ctl-h", "cell-x"],
+                  "properties": {
+                    "row-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "ctl-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "cell-x": { "type": "integer", "minimum": 0, "maximum": 64 }
+                  }
+                }
+              ]
+            },
+            "comfortable": {
+              "anyOf": [
+                { "type": "integer", "minimum": 16, "maximum": 96 },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["row-h", "ctl-h", "cell-x"],
+                  "properties": {
+                    "row-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "ctl-h": { "type": "integer", "minimum": 16, "maximum": 96 },
+                    "cell-x": { "type": "integer", "minimum": 0, "maximum": 64 }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "motion": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "$ref": "#/$defs/cssValue" }
+        },
+        "z": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 10000 }
+        },
+        "breakpoint": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "$ref": "#/$defs/cssValue" }
+        }
+      }
+    },
+    "overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doctrine_exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "reason"],
+            "properties": {
+              "rule": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["modes"],
+        "properties": {
+          "modes": { "required": ["light"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "color": {
+            "additionalProperties": { "required": ["light"] }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "color": {
+            "additionalProperties": {
+              "properties": { "light": false }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["modes"],
+        "properties": {
+          "modes": { "required": ["dark"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "color": {
+            "additionalProperties": { "required": ["dark"] }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "color": {
+            "additionalProperties": {
+              "properties": { "dark": false }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

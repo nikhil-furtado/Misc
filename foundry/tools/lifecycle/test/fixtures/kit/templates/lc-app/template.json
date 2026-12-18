@@ -1,0 +1,29 @@
+{
+  "id": "lc-app",
+  "version": "1.0.0",
+  "track": "ts-next",
+  "title": "Lifecycle fixture app",
+  "options": {},
+  "compose": {
+    "always": [
+      "core-guard",
+      "db-client"
+    ],
+    "when": []
+  },
+  "themes": {
+    "default": "calm",
+    "allowed": [
+      "calm"
+    ]
+  },
+  "scaffold": [
+    "src/app/**",
+    "src/styles/**"
+  ],
+  "placeholders": [
+    "app_name",
+    "app_slug",
+    "default_theme"
+  ]
+}

@@ -1,0 +1,3679 @@
+{
+  "cluster": "ops-security-quality",
+  "narrative": "The portfolio holds a deep, but uneven, stock of ops, security and quality code: 211 surveyed modules with reuse of 3 or more, collapsing into 64 canonical candidates (two of them, request-context and s3-offsite-py, are carved out of larger modules rather than absorbing a whole one). Security is strongest: harness has the most correct SSRF gate, picasso the best structural redaction engine (fused with harness's learned-secret registry), evntx the best CSP/RLS/audit/encryption work, and nitksaa the safest trusted-proxy client IP logic. Observability and deploy are thinner: logging, health and config exist in many shapes, but only picasso, content-machine and isw combine honesty (truthful health, refuse-to-boot guards, pure rules engines) with testability; most Docker and CI kits were never built or run, so the plan makes building them in CI the verification. Testing is rich in ideas rather than code: PGlite worlds, source-reading invariants with sanity counts, auto-discovering RLS tests, four-layer network guards, a11y measurement beyond axe, three-outcome eval gates and budget gates with self-checking counters. Python (content-machine, gmblr) supplies the only implementations of backups with real restores, SigV4 off-site upload, preflight/safe-boot, CSRF/session middleware and the dual-database matrix, so the plan carries a parallel Python track rather than porting everything. Where several repos implement the same capability (SSRF in six repos, rate limiting in ten, audit logs in eight, security headers in five, CI pipelines in seven or more) each candidate names one primary source, the specific variants fused in, and the inferior variants to leave behind (mrko SSRF, cc debug endpoint, clinicos health and logging, edubuddy chain without retry, vep chain race). Priority P0 is deliberately short (16): request-context, error-model, structured-logging, secret-redaction, config-env, boot-guard-readiness, health-checks, rate-limit-core, client-ip-trusted-proxy, security-headers-csp, docker-kit-node, railway-deploy-kit, ci-github-actions, vitest-pglite-kit, e2e-playwright-kit and a11y-gate. Important gaps remain: metrics/alerting, key rotation, supply-chain gates, Postgres restore drills, migration safety, CSRF for Node, webhook contract tests and a Node network guard, all listed as new work rather than extraction.",
+  "candidates": [
+    {
+      "id": "request-context",
+      "name": "Request context (AsyncLocalStorage)",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "One AsyncLocalStorage carrying requestId, actor, tenant, client IP and user agent through a request so logs, audit rows, traces and error references all correlate without threading arguments.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/request-context.ts",
+            "packages/core/src/audit.ts"
+          ],
+          "role": "primary",
+          "take": "runWithRequestContext/currentRequestContext, randomUUID request id, UA capped at 400 chars; the shape audit rows and logs read from."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "server.js"
+          ],
+          "role": "secondary",
+          "take": "Inbound X-Request-ID is accepted only if it matches a strict charset/length pattern"
+        }
+      ],
+      "best_of_breed_reason": "Only evntx has a real ALS context that the audit writer consumes inside the same transaction; web-dashboard adds the validated inbound-id rule. Others thread requestId by hand or not at all.",
+      "absorbs": [],
+      "interface": "runWithRequestContext(ctx, fn); currentRequestContext(): RequestContext | undefined; requireRequestContext(); requestContextFromHeaders(headers, {trustedProxyHops}): RequestContext; withRequestContext(handler) adapters for Next route handlers and Express/Hono middleware; getRequestId()",
+      "generalization": [
+        "Strip tenant/actor specifics: make actor and tenant optional string ids set via setActor() after auth resolves.",
+        "Accept inbound x-request-id only if /^[A-Za-z0-9._-]{8,64}$/; always echo it on the response and in error bodies.",
+        "Take client IP from client-ip-trusted-proxy rather than a raw header; cap UA at 400 chars"
+      ],
+      "depends_on": [],
+      "verification": [
+        "tsc --noEmit strict",
+        "vitest: nested async fns and Promise.all branches see the same context",
+        "smoke: Express and Next route example echo x-request-id and a malformed inbound id is replaced"
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "lessons": [
+        "ALS is Node-only: Next middleware (edge) cannot use it",
+        "Audit rows written inside the request transaction must read the context from ALS, not re-derive IP/UA"
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "error-model",
+      "name": "Application error taxonomy and safe HTTP errors",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "A closed set of error codes with HTTP status mapping, a split between internal message and user-facing message, a public-bounds rule so internals never reach clients",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/errors.ts"
+          ],
+          "role": "primary",
+          "take": "AppError with a 13-value code enum, default HTTP status per code, safe userMessage separate from the internal message"
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/guest/safe-error.ts"
+          ],
+          "role": "secondary",
+          "take": "Conventions as helpers: never store or show exception text"
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "server.js"
+          ],
+          "role": "secondary",
+          "take": "Unknown errors answer a generic body with a short hex reference that is also logged"
+        }
+      ],
+      "best_of_breed_reason": "stridez has the cleanest typed taxonomy with a user-message split; cohost contributes the boundary rule and web-dashboard the reference-id convention. clinicos mixes errors with console logging and echoes messages.",
+      "absorbs": [
+        "stridez/app-error-taxonomy",
+        "cohost/safe-error-and-public-bounds"
+      ],
+      "interface": "class AppError(code: ErrorCode, message, {userMessage?, status?, details?, cause?}); ErrorCode union (validation, unauthenticated, forbidden, not_found, conflict, rate_limited, payload_too_large, unavailable, upstream_failed, misconfigured, precondition_failed, unprocessable, internal)",
+      "generalization": [
+        "Keep codes generic (drop domain-specific ones) and let apps extend via a registered map without widening the union silently.",
+        "Unknown errors: log full error through structured-logging with a 8-hex reference",
+        "Add mapPgError for 23505/23503/22P02/23514 and make it opt-in so the module has no pg dependency."
+      ],
+      "depends_on": [
+        "request-context"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: each code maps to its status; AppError.message never appears in a response body",
+        "smoke: a route that throws returns a body with reference and the same reference appears"
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "external": [
+        "zod (optional adapter)"
+      ],
+      "lessons": [
+        "Never echo err.message from 5xx or from unknown throwables; the reference id is the only handle.",
+        "Parse errors and oversize bodies need dedicated handlers or they surface as 500s."
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "structured-logging",
+      "name": "Structured JSON logging with redaction at emit",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "A small JSON-line logger (scoped children, level control, redaction at the emit boundary, swappable sink for tests) plus process lifecycle helpers (uncaughtException, graceful SIGTERM drain)",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/observability/logger.ts",
+            "src/lib/observability/trace.ts"
+          ],
+          "role": "primary",
+          "take": "logger.ts: JSON-line output, scoped child loggers, redaction applied at emit, setLogSink for tests, LOG_LEVEL; instrumentation register() that logs env problems at boot."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "server.mjs"
+          ],
+          "role": "secondary",
+          "take": "Log hygiene: only error.name, never query strings or bodies; SIGTERM drains with a 10 s force-exit"
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "server/problems.ts"
+          ],
+          "role": "secondary",
+          "take": "Bounded in-memory problem ring (200 entries) and a diagnostics report that is safe to paste"
+        }
+      ],
+      "best_of_breed_reason": "picasso is the only TS logger that redacts at the emit boundary and is testable through a sink; gmblr's hygiene rules and harness's problem ring fill the operational gaps. clinicos' winston setup leaks raw error objects.",
+      "absorbs": [
+        "gmblr/redacted-json-logging-graceful-shutdown",
+        "clinicos/error-handling-and-logging",
+        "harness/diagnostics-report-and-problem-ring"
+      ],
+      "interface": "createLogger({service, level?, sink?, redact?}): Logger; logger.child({scope}); log.debug|info|warn|error(msg, fields?) / log.error(msg, err, fields); setLogSink(fn)/captureLogs() for tests; installProcessHandlers({logger, exitOnFatal})",
+      "generalization": [
+        "Pull request id/actor/tenant automatically from request-context; every line carries service, level, ts, requestId.",
+        "Default redactor is secret-redaction's redactDeep; errors serialise",
+        "Never log URL query strings, bodies, headers; log route templates not raw paths."
+      ],
+      "depends_on": [
+        "secret-redaction",
+        "request-context"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: secrets in message, fields, nested objects and Error causes never reach the sink",
+        "smoke: node script sends SIGTERM to an http server with an in-flight request and asserts drain"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "env: LOG_LEVEL, LOG_STACKS, SERVICE_NAME"
+      ],
+      "lessons": [
+        "Redact at the sink boundary, not at call sites: call-site discipline always fails.",
+        "Log error.name and a reference, not the message of an arbitrary upstream error."
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "secret-redaction",
+      "name": "Secret redaction engine (shapes, keys, learned values)",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "One redaction engine used by logs, error reports, Sentry scrubbing, audit diffs and API responses: ordered shape detectors, word-based sensitive-key detection, a structural walker",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/crypto/redaction.ts",
+            "src/lib/observability/redaction.ts"
+          ],
+          "role": "primary",
+          "take": "redaction.ts: ordered DETECTORS (url query credentials, labelled credentials keeping the label, JWT/bearer/provider shapes), idempotent [redacted:Nchars] placeholder"
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "server/redact.ts"
+          ],
+          "role": "secondary",
+          "take": "Learned-secret registry (rememberSecret/trackSecrets/redactKnown): every secret loaded from the secret"
+        }
+      ],
+      "best_of_breed_reason": "picasso's structural walker and key-word logic is the most correct (it does not blank gate_key or model_key); harness adds the by-value registry that catches secrets of unknown shape. Fused, they cover both failure modes.",
+      "absorbs": [
+        "picasso/secret-redaction-leak-guard",
+        "harness/secret-store-and-redactor"
+      ],
+      "interface": "redactText(s, opts?): string; redactDeep<T>(v, opts?): T; rememberSecret(value, {label?}); forgetSecret(value); clearSecrets(); isSensitiveKey(key): boolean; containsCredentialShape(s): boolean; assertNoLeak(output, secrets[]) test helper; createRedactor({detectors, extraKeys, personal}).",
+      "generalization": [
+        "Keep placeholder format [redacted:Nchars] (idempotent: redacting twice is a no-op, and it reveals only length class).",
+        "Take the harness registry with a cap and minimum length (short values would redact common words) and an env-secret loader",
+        "Provider shape table is data, not code, so apps add their own shapes"
+      ],
+      "depends_on": [],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: table-driven leak tests for each shape, nested Error.cause, Map/Set, circular refs",
+        "bench: ReDoS guard test passes on adversarial input"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "Shape matching alone misses unknown shapes; learn secrets by value too.",
+        "Idempotence matters because logs get redacted again by the transport."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "secret-redaction-py",
+      "name": "Secret redaction and JSON logging for Python services",
+      "layer": "foundation",
+      "track": "python",
+      "category": "observability-security",
+      "summary": "Python counterpart: regex shape table plus by-value registry, installed on the logging record factory and on stdout/stderr so even stray prints are scrubbed, with JSON logs and retention.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_redact.py",
+            "tools/lib_logger.py"
+          ],
+          "role": "primary",
+          "take": "lib_redact.py: env secret values found by name regex, by-value registry (512 cap), provider shape patterns, ReDoS lookbehind fix, snippet() cuts before scan"
+        }
+      ],
+      "best_of_breed_reason": "Only Python implementation; battle-tested with real leaks (an earlier regex was ReDoS-prone) and the only one that scrubs stdout/stderr, which is where tracebacks and subprocess output leak.",
+      "absorbs": [
+        "content-machine/secret-redaction-logging"
+      ],
+      "interface": "redact(text) -> str; snippet(text, n=200) -> str; register_secret(value); load_env_secrets(); install(); uninstall(); get_logger(name) -> logging.Logger (JSON); RedactingStream; pytest fixture redaction_clean.",
+      "generalization": [
+        "Pull shape patterns into a data table shared (as JSON) with the TS engine so both stay in sync.",
+        "Make install() idempotent and callable from subprocess entrypoints (subprocesses do not inherit the hooks).",
+        "Parameterise log directory and retention days; default to stderr-only JSON when no volume is set."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pytest: shapes, registry cap, idempotence, ReDoS timing test, record factory scrubs exception text",
+        "ruff check",
+        "smoke: python -c that prints a registered secret to stdout and a logging.exception and asserts"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "env: LOG_DIR, LOG_RETENTION_DAYS, LOG_LEVEL"
+      ],
+      "lessons": [
+        "Subprocesses must call install() themselves.",
+        "Cut input before scanning: bounds regex cost."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "observability-tracing-sentry",
+      "name": "Tracing, event metrics and Sentry/OTel wiring",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Span helper with an in-memory recent buffer and optional OTLP/HTTP export, typed product-event emitter, provider-call metrics",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/observability/trace.ts",
+            "src/lib/observability/logger.ts"
+          ],
+          "role": "primary",
+          "take": "Trace spans, recent-trace buffer and OTLP exporter; instrumentation register()."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/observability/index.ts"
+          ],
+          "role": "secondary",
+          "take": "span(name, attrs, fn) over the OpenTelemetry API, Sentry loaded lazily only when SENTRY_DSN is set"
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/observability/index.ts"
+          ],
+          "role": "secondary",
+          "take": "instrumentProviderCall: per-provider success/error counts in hourly Redis buckets (26 h TTL) feeding"
+        }
+      ],
+      "best_of_breed_reason": "picasso is the only repo with its own trace + OTLP path testable offline; stridez's typed events and evntx's provider metrics fit on top; isw's scrub rules are the best beforeSend implementation.",
+      "absorbs": [
+        "picasso/observability-tracing-logging-health",
+        "stridez/observability-otel-sentry-events",
+        "evntx/provider-metrics-sentry-otel",
+        "isw/sentry-scrub-and-security-headers",
+        "nitksaa/sentry-and-security-headers",
+        "vep/llm-trace-cost-meter"
+      ],
+      "interface": "startSpan(name, attrs, fn); recentTraces(); createOtlpExporter({endpoint, headers}); initSentry({dsn, environment, release, sampleRate}); scrubSentryEvent(event); defineEvents({...}) -> emit(name, props); instrumentProvider(name, fn, {store}) with integrationHealth()",
+      "generalization": [
+        "Optional peer deps: @sentry/nextjs and @opentelemetry/api loaded lazily so apps without DSN pay nothing.",
+        "beforeSend and beforeBreadcrumb call redactDeep; drop request.cookies, headers.authorization, query strings",
+        "Event names registered as data, validated in tests against a docs table (no ad-hoc names)."
+      ],
+      "depends_on": [
+        "secret-redaction",
+        "structured-logging",
+        "config-env",
+        "request-context"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: scrubSentryEvent removes cookies/auth/query and learned secrets",
+        "smoke: local OTLP collector stub receives one span batch"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "@sentry/nextjs (optional)",
+        "@opentelemetry/api (optional)",
+        "env: SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS"
+      ],
+      "lessons": [
+        "Sentry events leak query strings and cookies by default.",
+        "Observability must fail open: an exporter error never breaks a request."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "health-checks",
+      "name": "Truthful health and readiness endpoints",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Liveness/readiness split with pluggable per-dependency probes: honest statuses, 503 only when the service cannot do its job, DB round-trip with timeout, and no values or paths in the body.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/app/api/health/route.ts",
+            "src/lib/observability/logger.ts"
+          ],
+          "role": "primary",
+          "take": "Per-dependency checks with statuses ok|degraded|unavailable|not_configured|enabled|disabled; 200 only when the database is ok; unavailable never reports ok; no aggregate boolean."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_health.py"
+          ],
+          "role": "secondary",
+          "take": "Three-state healthy/degraded/unhealthy with 503 only on unhealthy, probe registry (set_probe)"
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/app/api/health/route.ts"
+          ],
+          "role": "secondary",
+          "take": "db-health: select 1 round trip used by the container HEALTHCHECK."
+        }
+      ],
+      "best_of_breed_reason": "picasso's honest per-dependency model plus content-machine's three-state semantics and cached expensive probes make the strongest synthesis; cc and clinicos are cautionary (env leak; optional dependency failing the deploy).",
+      "absorbs": [
+        "cc/health-and-env-diagnostics",
+        "clinicos/health-check-endpoint",
+        "edubuddy/db-health-endpoint",
+        "web-dashboard/health-shutdown-ops-telemetry"
+      ],
+      "interface": "createHealth({service, version, startedAt, probes}); Probe {name, critical, timeoutMs, check(): ProbeResult}; ProbeResult {status: ok|degraded|unavailable|not_configured|disabled, latencyMs, note?}; dbProbe(runSelect1), redisProbe(ping), volumeProbe(path), httpProbe(url, {guard})",
+      "generalization": [
+        "Strip product-specific probes (loops, pulse); keep probe interface and the four stock probes.",
+        "Optional dependencies (Redis, search) are non-critical: degraded, never 503.",
+        "Cache expensive probes 20 s; run probes in parallel with per-probe timeouts; never include connection strings, hostnames"
+      ],
+      "depends_on": [
+        "config-env",
+        "structured-logging",
+        "secret-redaction"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: critical down gives 503, optional down gives 200+degraded, timeout gives unavailable",
+        "smoke: docker HEALTHCHECK against the example app exits 0 healthy and non-zero with DB stopped"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "A health check that cannot fail is theatre; do a real DB round trip.",
+        "Optional dependency down must not fail the deploy healthcheck."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "python-health-and-safe-boot",
+      "name": "Python safe-boot preflight and truthful health",
+      "layer": "platform",
+      "track": "python",
+      "category": "devops-deploy",
+      "summary": "Boot-time preflight that refuses to start on an unsafe or unmounted data volume (exit 78, then a pause so the platform does not loop), a three-state health module with probes",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_preflight.py",
+            "tools/lib_health.py"
+          ],
+          "role": "primary",
+          "take": "lib_preflight.py (env_flag, is_loopback, is_public_https, public_base_url, is_mount, probe_writable, SQLite quick_check tolerant of harmless unused pages, tidy_unused_pages)"
+        }
+      ],
+      "best_of_breed_reason": "Only repo with a battle-tested refuse-to-boot path including the restart-loop pause; born from a deploy that wrote to an ephemeral disk and lost data.",
+      "absorbs": [
+        "content-machine/safe-boot-preflight",
+        "content-machine/health-endpoint-probes"
+      ],
+      "interface": "preflight.run(checks, *, pause_seconds=10) -> exit(78) on failure; checks: volume_mounted(path), writable(path), sqlite_ok(path), public_https(url), secret_strength(name); health.snapshot(); health.set_probe(name, fn); serve.main() (execvp).",
+      "generalization": [
+        "Extract the hard-coded app paths into parameters (DATA_DIR default /data).",
+        "Make REQUIRE_VOLUME / REQUIRE_APP_PASSWORD style guards a generic require_env_when(prod, names) rule list.",
+        "Keep the 10 s pause before a non-zero exit so restart policies do not spin."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pytest: unmounted volume refuses, loopback public URL refused in prod",
+        "ruff check",
+        "smoke: docker run with no volume exits 78 after the pause"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "pytest",
+        "env: DATA_DIR, REQUIRE_VOLUME, PUBLIC_BASE_URL, TRUSTED_PROXY_IPS"
+      ],
+      "lessons": [
+        "exec into the server (os.execvp) so SIGTERM reaches it; run under tini as PID 1.",
+        "Production is detected by RAILWAY_ENVIRONMENT_NAME; NODE_ENV is unreliable there."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "config-env",
+      "name": "Typed environment configuration and capability map",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "A pure, testable env reader that collects problems instead of throwing, exposes capability flags for optional integrations, reports integration status without values, normalises public URLs",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/config/env.ts",
+            "src/lib/config/problems.ts"
+          ],
+          "role": "primary",
+          "take": "config/env.ts + problems.ts: EnvReader collects EnvProblem{key,severity,message}, never throws, readEnv(source) is pure, assertEnvValid only at migration/boot, boolean spellings, base64Key"
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/lib/env.ts"
+          ],
+          "role": "secondary",
+          "take": "ENV_KEYS test that diffs process.env reads in source against .env.example; absent-means-local convention."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/env.ts"
+          ],
+          "role": "secondary",
+          "take": "has.* capability flags and register() startup guard with a test removing each var in turn."
+        }
+      ],
+      "best_of_breed_reason": "picasso's never-throw collector is the most testable core; nitksaa's drift test and stridez's has.* map are the two features every app needs; assetbot's status registry powers the admin integrations page.",
+      "absorbs": [
+        "picasso/typed-env-config",
+        "nitksaa/env-config-zod",
+        "stridez/env-config-startup-guard",
+        "assetbot/env-config-optional-integrations-status",
+        "expenseflow/env-config-and-url-normalisation"
+      ],
+      "interface": "defineEnv(schema) -> {read(source=process.env): {value, problems}, assert(), has, status(), names}; field builders str/int/bool/url/postgresUrl/base64Key/enum/secret({minLength}); required: true|'production'|false; integrations({stripe:['STRIPE_SECRET_KEY',...]}) -> status()",
+      "generalization": [
+        "Replace the app-specific key list with the schema object; keep the reader pure (source injected).",
+        "Offer an optional zod adapter without making zod a hard dependency.",
+        "Boolean spellings true/1/yes/on and false/0/no/off, anything else is a problem."
+      ],
+      "depends_on": [],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: each required var removed in turn yields exactly one problem; booleans",
+        "smoke: foundry env:check against example app exits 0 and 1"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "zod (optional)"
+      ],
+      "lessons": [
+        "Keep ONE secret name end-to-end and test that .env.example covers every env read.",
+        "Absent means local: never default a production secret."
+      ],
+      "repos_with_it": 5
+    },
+    {
+      "id": "boot-guard-readiness",
+      "name": "Production boot guard and readiness posture report",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "A pure rules engine that evaluates configuration into blocker/warning/ok findings with remediation text, reused by the boot log, the health endpoint and a launch:check CLI",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/lib/config/rules.ts",
+            "apps/web/lib/config/boot.ts"
+          ],
+          "role": "primary",
+          "take": "apps/web/lib/config/rules.ts: pure evaluateConfig to pass/warn/fail with remediation, PLACEHOLDER_PATTERNS, MIN_SECRET_LENGTH 32, isProductionEnvironment via RAILWAY_ENVIRONMENT_NAME"
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/infra/production-safety.ts"
+          ],
+          "role": "secondary",
+          "take": "COMMITTED_DEV_SECRETS denylist (values committed in .env.example/dev scripts)"
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/api/src/modules/ops/readiness.ts"
+          ],
+          "role": "secondary",
+          "take": "readiness.ts: blocker/warning/ok findings and logReadiness at boot."
+        }
+      ],
+      "best_of_breed_reason": "isw has the richest rule set and the pure-function shape shared across boot, health and CLI; evntx adds the dev-secret denylist (strongest guard against shipping a committed default); vep's posture vocabulary is the cleanest output.",
+      "absorbs": [
+        "isw/config-rules-preflight-health",
+        "evntx/production-boot-guard",
+        "vep/readiness-posture-report"
+      ],
+      "interface": "defineRules(rules[]); evaluate(env, {production}): ReadinessReport{findings[{id, level:'blocker'|'warning'|'ok', message, remediation}]}; enforceBoot(report, {mode:'refuse'|'log', pauseMs}); rule packs: secretStrength(names,{min:32}), noPlaceholders, noDevDefaults(deniedValues)",
+      "generalization": [
+        "Make rules data (id, severity, predicate over env source) so apps add their own; remove isw-specific club/site rules.",
+        "Denylist is populated automatically from .env.example values and a committed dev-defaults file, compared by value",
+        "In production refuse to boot (exit 78 + pause) when any blocker exists; elsewhere log."
+      ],
+      "depends_on": [
+        "config-env",
+        "structured-logging"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: every rule has pass and fail cases; dev-secret denylist catches values copied",
+        "smoke: launch:check CLI exit codes with a prod-like env"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "Secret strength rule: at least 32 chars and not a placeholder.",
+        "Report names and remediation, never values."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "secret-resolver",
+      "name": "Secret resolution policy and credential resolver",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Layered secret lookup (env, then vault such as OpenBao, then decrypted stored value) with a production policy for missing or short secrets: derive-and-warn or refuse",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/lib/link-secret.ts",
+            "src/server/auth/secret.ts"
+          ],
+          "role": "primary",
+          "take": "Secret-resolution policy: in production a missing or <32-char secret becomes a per-process random key with a boot warning (sessions die on restart)"
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "src/openbao.js"
+          ],
+          "role": "secondary",
+          "take": "Credential resolver: AppRole login to an HTTPS-only OpenBao KV v2 mount, per-group field allowlist"
+        }
+      ],
+      "best_of_breed_reason": "getfit's policy encodes the failure semantics (what to do when a secret is missing) that nobody else wrote down; web-dashboard supplies the only vault-backed resolver.",
+      "absorbs": [
+        "getfit/secret-resolution-policy",
+        "web-dashboard/credential-resolver-openbao"
+      ],
+      "interface": "resolveSecret(name, {policy:'require'|'derive'|'optional', minLength:32, sources:[env(), vault(), stored()]}); createVaultSource({url, roleId, secretId, mount, allowFields}); redactedShape(value) -> {configured:boolean, hint}; boot warnings via boot-guard-readiness.",
+      "generalization": [
+        "Vault source is an interface; OpenBao/HashiCorp implementation is one driver, AWS/GCP secret managers are follow-ups.",
+        "Per-process random derivation logs a warning once per name and marks the name as ephemeral in health.",
+        "Cache TTL and field allowlists are configuration, not literals."
+      ],
+      "depends_on": [
+        "config-env",
+        "secret-redaction"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: precedence order, short secret in production derives with warning, retired default rejected",
+        "smoke: against a stub KV v2 server"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "external": [
+        "env: OPENBAO_ADDR, OPENBAO_ROLE_ID, OPENBAO_SECRET_ID, OPENBAO_MOUNT"
+      ],
+      "lessons": [
+        "A random per-process secret silently invalidates sessions on every restart; warn loudly.",
+        "Never fall back to a development default in production."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "ssrf-safe-fetch",
+      "name": "SSRF-safe outbound fetch gate (TypeScript)",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "One choke point for every server-side fetch of a user- or tenant-supplied URL: resolve all addresses, reject if any is non-public, pin the dialled IP, re-validate every redirect hop",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "server/net/gate.ts",
+            "server/net/cidr.ts"
+          ],
+          "role": "primary",
+          "take": "server/net/gate.ts + cidr.ts: createGate(deps) with check/request/stream/fetchFor/recent; NetPolicy"
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/net/safe-fetch.ts"
+          ],
+          "role": "secondary",
+          "take": "isUrlAllowed predicate evaluated per hop in addition to address checks, lexicalUrlError"
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "src/net.js"
+          ],
+          "role": "secondary",
+          "take": "stripSensitiveRequestHeaders on cross-origin redirect, readCapped with declared-length refusal"
+        }
+      ],
+      "best_of_breed_reason": "harness has the only gate that is correct on all axes (own parser, pinned dial, per-hop policy, byte+time caps, secret-free attribution) and the strongest tests with fake DNS fixtures",
+      "absorbs": [
+        "harness/ssrf-safe-net-gate",
+        "cohost/ssrf-safe-fetch",
+        "web-dashboard/ssrf-safe-fetch",
+        "tcktng/ssrf-safe-outbound-fetch",
+        "mrko/ssrf-guarded-link-preview"
+      ],
+      "interface": "createGate({resolve?, dial?, now?}) -> {check(url, policy), request(url, init, policy), stream(url, init, policy), fetchFor(policy): typeof fetch, recent()}",
+      "generalization": [
+        "Remove harness control-plane coupling (secret-store and audit) behind two optional callbacks: onBlocked(record)",
+        "Default policy: https only, ports 443, redirects 'public' with a 5-hop cap, 2 MB cap, 10 s timeout",
+        "Reject URLs with userinfo, non-numeric/octal IPv4 forms, IPv6 zone ids; treat metadata IPs 169.254.169.254, 100.100.100.200"
+      ],
+      "depends_on": [
+        "secret-redaction"
+      ],
+      "verification": [
+        "tsc --noEmit strict",
+        "vitest: conformance table",
+        "smoke: gate against a local http server with public-only default blocks 127.0.0.1 and allows"
+      ],
+      "effort": "L",
+      "priority": "P1",
+      "external": [
+        "env: NET_ALLOW_PRIVATE_TARGETS (test only)"
+      ],
+      "lessons": [
+        "Resolve ALL A/AAAA answers and reject if ANY is non-public",
+        "Re-validate every redirect hop, not just the first URL."
+      ],
+      "repos_with_it": 5
+    },
+    {
+      "id": "ssrf-guard-py",
+      "name": "SSRF guard for Python services",
+      "layer": "platform",
+      "track": "python",
+      "category": "observability-security",
+      "summary": "Python counterpart: public-host test, peer-IP recheck after connect through urllib3 connection subclasses, bounded redirects and a snippet cap so upstream bodies never reach logs.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_ssrf_guard.py"
+          ],
+          "role": "primary",
+          "take": "lib_ssrf_guard.py: check_url, is_public_host (is_global belt for CGNAT), _PeerChecked._new_conn peer check, safe_request with MAX_REDIRECTS=5, redact_response_snippet (200 chars)"
+        }
+      ],
+      "best_of_breed_reason": "Only Python implementation; the peer-IP recheck after connect closes the DNS-rebinding window that resolve-then-connect leaves open, and an earlier shared-super() bug was fixed in the tests.",
+      "absorbs": [
+        "content-machine/ssrf-guard"
+      ],
+      "interface": "check_url(url, policy) -> None|raises SsrfBlocked; safe_request(method, url, *, policy, max_bytes, timeout) -> Response; is_public_host(host); SsrfPolicy dataclass mirroring the TS NetPolicy; snippet(body, 200).",
+      "generalization": [
+        "Mirror the TS NetPolicy field names and error codes so one conformance table drives both.",
+        "Replace requests/urllib3 monkeypatching with an adapter mounted on a Session so it is opt-in.",
+        "Add the metadata-address blocks and userinfo/port policy from the TS gate."
+      ],
+      "depends_on": [
+        "secret-redaction-py"
+      ],
+      "verification": [
+        "pytest: shared conformance table, rebinding stub, redirect-to-private, oversize body",
+        "ruff check",
+        "smoke: safe_request against a local server with allow_private flag"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "requests",
+        "urllib3"
+      ],
+      "lessons": [
+        "Recheck the peer IP after connect (rebinding), not just before.",
+        "Cap and redact response snippets before logging."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "rate-limit-core",
+      "name": "Rate limiters: sliding window, token bucket, chain",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "In-process limiters behind one store interface: sliding window with LRU cap and sweep, token bucket with an injected clock, a chain evaluated narrowest-bucket-first",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/lib/rate-limit.ts",
+            "apps/web/lib/api/rate-limit.ts"
+          ],
+          "role": "primary",
+          "take": "lib/rate-limit.ts: SlidingWindowLimiter allow/blocked/record/sweep with LRU eviction, sharedLimiter on globalThis, keyPart, ipBucket (IPv6 /64, port stripping), publicReadRouteKey."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/accounts/rate-limit.ts"
+          ],
+          "role": "secondary",
+          "take": "RateLimitStore seam and token bucket with explicit clock."
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/lib/rate-limit.ts"
+          ],
+          "role": "secondary",
+          "take": "rateLimitChain: apply buckets narrowest first and return the first denial."
+        }
+      ],
+      "best_of_breed_reason": "isw's limiter has the bounded memory (LRU cap, sweep) and globalThis sharing that dev reload needs; stridez's store seam makes Redis a drop-in; tcktng's chain gives the narrow-to-wide pattern. getfit and assetbot lack bounds.",
+      "absorbs": [
+        "assetbot/inmemory-sliding-window-rate-limiter",
+        "getfit/sliding-window-rate-limiter",
+        "stridez/rate-limit-token-bucket",
+        "tcktng/rate-limit-and-client-ip",
+        "isw/rate-limiter-client-ip"
+      ],
+      "interface": "interface RateLimitStore {hit(key, rule): Promise<Decision>; peek; reset}; slidingWindow({limit, windowMs, maxKeys, now?}); tokenBucket({capacity, refillPerSec, now?}); rateLimitChain([{name, key, rule}]) -> Decision; Decision {allowed, remaining, resetAt, retryAfterSec, policy}",
+      "generalization": [
+        "Store interface first; memory implementation here, Redis in rate-limit-redis-lockout.",
+        "Document per-process limits do not span replicas; expose a startup warning when numReplicas>1 and the memory store",
+        "Cap keys (default 10,000) with LRU eviction and a sweep timer that unrefs."
+      ],
+      "depends_on": [
+        "client-ip-trusted-proxy"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: window boundaries with fake clock, LRU eviction, chain ordering, header output",
+        "smoke: Express and Next route examples return 429 with Retry-After on the (limit+1)th call"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "lessons": [
+        "Per-process limiters do not span replicas.",
+        "Global per-IP limits break polling UIs: scope limits per route class."
+      ],
+      "repos_with_it": 5
+    },
+    {
+      "id": "client-ip-trusted-proxy",
+      "name": "Trusted-proxy client IP resolution",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Resolve the real client address from X-Forwarded-For by counting trusted hops from the right; a chain shorter than the hop count means 'unknown', never a spoofable left-most value.",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/lib/net/client-address.ts",
+            "src/lib/assets/rate-limit.ts"
+          ],
+          "role": "primary",
+          "take": "client-address.ts: chain shorter than TRUSTED_PROXY_HOPS yields a shared 'unknown' bucket; hops<1 yields unknown; port/IPv6 normalisation; X-Real-IP honoured only when a proxy is present."
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/infra/rate-limit.ts"
+          ],
+          "role": "secondary",
+          "take": "client-ip.ts: hops 0 ignores headers entirely (weaker fallback to left-most is the thing not to copy)."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/lib/rate-limit.ts"
+          ],
+          "role": "secondary",
+          "take": "clientIpFromHeaders reading the right-most hop, TRUSTED_PROXY_HOPS default 1"
+        }
+      ],
+      "best_of_breed_reason": "nitksaa fails closed on a short chain; evntx falls back to the attacker-controlled left-most entry, isw to a fixed default of 1 that is wrong behind two proxies.",
+      "absorbs": [
+        "nitksaa/public-rate-limit-client-ip"
+      ],
+      "interface": "clientIp(headers, {trustedHops = envInt('TRUSTED_PROXY_HOPS', 1), cloudflare = false}): {ip: string, trusted: boolean}; normalizeIp(raw); UNKNOWN_IP; ipBucket(ip) (IPv6 /64).",
+      "generalization": [
+        "Hop count from TRUSTED_PROXY_HOPS; Cloudflare CF-Connecting-IP only when TRUST_CLOUDFLARE_HEADERS=1.",
+        "Return a trusted flag so callers can decline IP-keyed decisions (keep account-keyed ones).",
+        "Document Railway (1 hop), Vercel (1), Cloudflare in front of Railway (2)."
+      ],
+      "depends_on": [],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: table of chains x hops incl. spoofed left entries, IPv6, ports, short chain, hops 0",
+        "smoke: Express example behind a fake proxy"
+      ],
+      "effort": "S",
+      "priority": "P0",
+      "external": [
+        "env: TRUSTED_PROXY_HOPS, TRUST_CLOUDFLARE_HEADERS"
+      ],
+      "lessons": [
+        "Count from the right; a short chain is unknown, not left-most.",
+        "hops 0 means ignore all headers."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "rate-limit-redis-lockout",
+      "name": "Redis rate limit store, escalating lockout and login throttle",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Replica-safe store (atomic fixed window in MULTI), escalating lockout for repeated failures, and the failure-only login throttle with pair/IP/email buckets.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/infra/rate-limit.ts",
+            "packages/core/src/infra/client-ip.ts"
+          ],
+          "role": "primary",
+          "take": "hitRateLimit (MULTI INCR + EXPIRE NX + TTL), peek, clear, setLockout/lockoutRemaining over a Redis client."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "server/control/limits.ts"
+          ],
+          "role": "secondary",
+          "take": "Escalating lockout: 10 failures/min leads to 60 s doubling to 15 min, quiet reset after 10 min"
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/rate-limit.ts"
+          ],
+          "role": "secondary",
+          "take": "Failure-only login throttle: buckets 10/15 min per (account,IP) pair, 30/10 min per IP"
+        }
+      ],
+      "best_of_breed_reason": "evntx's atomic Redis window is correct under concurrency; harness's escalation schedule is tested with a manual clock; cohost's failure-only buckets avoid locking out legitimate users.",
+      "absorbs": [
+        "evntx/redis-rate-limit-lockout-client-ip",
+        "harness/rate-limit-and-lockout",
+        "cohost/login-throttle-and-rate-limiter"
+      ],
+      "interface": "createRedisStore(client, {prefix}): RateLimitStore; lockout({base:60, factor:2, max:900, quietReset:600}) with record(key,fail)/status(key)/clear(key); loginThrottle({pair, ip, email}) -> {check(ctx), recordFailure(ctx), recordSuccess(ctx)}.",
+      "generalization": [
+        "Client is an interface (ioredis, node-redis, Upstash REST adapters).",
+        "Fail open or fail closed is a policy flag per limiter (login: closed; public reads: open), logged on error.",
+        "Lockout state keyed by hashed identifier, never the raw email."
+      ],
+      "depends_on": [
+        "rate-limit-core",
+        "client-ip-trusted-proxy"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest with redis-memory stub: atomic window, TTL, lockout escalation and quiet reset with fake",
+        "smoke: against a real Redis in docker compose"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "ioredis or redis (peer)",
+        "env: REDIS_URL"
+      ],
+      "lessons": [
+        "Count failures only on login, or normal use locks users out.",
+        "Atomic INCR+EXPIRE NX in MULTI; separate calls leave immortal keys."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "fastapi-security-kit",
+      "name": "FastAPI security kit: headers, CSRF/session, rate limit",
+      "layer": "platform",
+      "track": "python",
+      "category": "observability-security",
+      "summary": "ASGI middleware set for Python apps: security headers on every response including 401s, CORS allowlist, CSRF double-check (header plus Origin)",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_security.py",
+            "tools/lib_ratelimit.py"
+          ],
+          "role": "primary",
+          "take": "http-security-middleware stack in api_server, lib_security.py (session cookie, CSRF, hashed sessions in DB, constant-time compare, per-IP login failure counts)"
+        }
+      ],
+      "best_of_breed_reason": "Only Python implementation; battle-tested in production behind Railway with real login traffic.",
+      "absorbs": [
+        "content-machine/http-security-middleware",
+        "content-machine/sliding-window-rate-limiter"
+      ],
+      "interface": "install_security(app, settings) adds SecurityHeadersMiddleware, CorsMiddleware(allow_origins), CsrfMiddleware, SecretSafeJSONResponse; SessionStore(db).create/validate/revoke; limiter('login', 5, 900).check(ip, key); client_ip(request, trusted_cidrs).",
+      "generalization": [
+        "Move CSP and headers into data with the same defaults as security-headers-csp.",
+        "Sessions stored as sha256(token); expire and rotate on privilege change.",
+        "Parameterise cookie name, TTLs; drop dashboard cache/gzip behaviour (app specific)."
+      ],
+      "depends_on": [
+        "secret-redaction-py"
+      ],
+      "verification": [
+        "pytest: headers present on 401/404/500, CSRF rejects missing header and cross-origin",
+        "ruff check",
+        "smoke: uvicorn example app via httpx"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "fastapi",
+        "starlette",
+        "env: CORS_ORIGINS, TRUSTED_PROXY_IPS, SESSION_COOKIE_NAME"
+      ],
+      "lessons": [
+        "Apply security headers to error responses too.",
+        "Hash session tokens at rest; compare in constant time."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "audit-log",
+      "name": "Append-only audit log with request context",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Audit trail written in the same transaction as the change, with an action-name registry, reason-required actions, redacted before/after diffs, immutability enforced by DB triggers",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/audit.ts",
+            "packages/core/src/request-context.ts"
+          ],
+          "role": "primary",
+          "take": "audit.ts: ACTION_RE subject.verb, in-transaction insert through ctx.tx, platformAudit, changedFields diff, bigint-safe JSON; request-context integration."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "packages/db/src/schema/identity.ts"
+          ],
+          "role": "secondary",
+          "take": "Migration 0001 reject_audit_mutation trigger and the audit-query module (facets, 500-row cap)."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "src/db/schema/org.ts"
+          ],
+          "role": "secondary",
+          "take": "Migration 0003 BEFORE UPDATE OR DELETE trigger raising restrict_violation with one carve-out"
+        }
+      ],
+      "best_of_breed_reason": "evntx's in-transaction writer with a validated action registry is the most robust; vep's trigger and query API plus nitksaa's ON DELETE SET NULL carve-out are the two pieces that make immutability real",
+      "absorbs": [
+        "evntx/audit-log-request-context",
+        "picasso/audit-log",
+        "vep/append-only-audit-log",
+        "nitksaa/immutable-audit-trail",
+        "isw/audit-log-append-only",
+        "stridez/audit-log-provenance",
+        "tcktng/audit-log",
+        "clinicos/request-audit-log",
+        "clinicos/superadmin-audit-log"
+      ],
+      "interface": "defineActions({'invoice.void': {reasonRequired: true}}); audit(tx, {action, entity, entityId, actorId, tenantId, before, after, reason?, provenance?}); platformAudit(...); queryAudit({tenantId, action?, actor?, entity?, from?, to?, cursor, limit<=500}) -> {rows, facets, nextCursor}",
+      "generalization": [
+        "Drizzle/Postgres first; SQL migration shipped separately so Prisma users can run it.",
+        "Diff + redaction through secret-redaction; store before/after jsonb with size cap.",
+        "Trigger blocks UPDATE/DELETE except the actor FK SET NULL carve-out"
+      ],
+      "depends_on": [
+        "request-context",
+        "secret-redaction",
+        "db-least-privilege-role"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest on PGlite/real Postgres: insert in tx rolls back with the change, UPDATE/DELETE rejected",
+        "smoke: query API facets and cap"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Audit rows must be written in the same transaction as the change.",
+        "Triggers do not stop TRUNCATE and the table owner can disable them: revoke TRUNCATE and run the app"
+      ],
+      "repos_with_it": 9
+    },
+    {
+      "id": "audit-hash-chain",
+      "name": "Tamper-evident hash chain for audit logs",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Hash-chained append for audit or ledger rows (database per tenant, or JSONL files) with canonical JSON, verification, concurrency-safe append and retention anchors.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "server/control/audit.ts"
+          ],
+          "role": "primary",
+          "take": "control/audit.ts: JSONL monthly files 0600, h = sha256(prevH + line), head file, gzip of past months, 12-month/50 MB retention with an anchor so verification survives pruning"
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/server/audit/index.ts"
+          ],
+          "role": "secondary",
+          "take": "recordAudit appends a SHA-256 chained row (seq, prevHash, before/after, reason, actorIsAgent)"
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/server/db/store.ts"
+          ],
+          "role": "secondary",
+          "take": "store.audit() appends an event with hash and previousHash, verifyAuditChain detects tampering or gaps"
+        }
+      ],
+      "best_of_breed_reason": "harness is the only chain with a retention anchor, 0600 files and redaction-before-hash, and it is tested; edubuddy supplies the DB variant but needs the missing retry. vep races.",
+      "absorbs": [
+        "harness/hash-chained-audit-log",
+        "edubuddy/audit-hash-chain",
+        "getfit/audit-hash-chain-log",
+        "vep/hash-chained-integrity-log"
+      ],
+      "interface": "canonicalJson(v); link(prevHash, payload): hash; createJsonlChain({dir, retentionMonths, maxBytes}) {append, verify, head, prune}; createDbChain({tx, table, scope}) {append (advisory lock + retry on UNIQUE(scope,seq)), verify(scope, range)}; verifyChain(rows) -> {ok, brokenAt}.",
+      "generalization": [
+        "Extract chain primitives; two adapters (JSONL, Postgres).",
+        "Postgres adapter takes pg_advisory_xact_lock(scope) and retries on unique violation; add the missing tests for verify.",
+        "HMAC-tag IPs and personal fields so the chain does not carry raw PII."
+      ],
+      "depends_on": [
+        "audit-log",
+        "secret-redaction"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: tampering with any row/line is detected at the right index",
+        "smoke: CLI verify over a sample chain"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Concurrent appends must serialise (advisory lock or unique+retry).",
+        "Hash a canonical form; JSON key order must not matter."
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "security-headers-csp",
+      "name": "Security headers and nonce CSP for Next",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "observability-security",
+      "summary": "Strict nonce-based CSP with strict-dynamic generated in middleware, HSTS in production only, COOP/CORP, frame-ancestors, an embed exemption, and a staged Report-Only rollout.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/src/middleware.ts",
+            "apps/web/src/lib/security-headers.ts"
+          ],
+          "role": "primary",
+          "take": "security-headers.ts (contentSecurityPolicy/securityHeaders/originsFromEnv: nonce + strict-dynamic, unsafe-eval only in dev, HSTS prod, frame-ancestors self, COOP/CORP) + middleware.ts nonce"
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "next.config.ts"
+          ],
+          "role": "secondary",
+          "take": "Embed exemption using a negative-lookahead header source so /embed/* may be framed while everything else"
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/lib/config/sentry-scrub.ts"
+          ],
+          "role": "secondary",
+          "take": "Staged rollout: enforced CSP for frame-ancestors, base-uri and object-src while the full CSP ships"
+        }
+      ],
+      "best_of_breed_reason": "evntx's nonce + strict-dynamic with a tested middleware and a Playwright spec is the only strong CSP; tcktng's embed pattern and isw's Report-Only staging add what real products need. stridez/edubuddy ship no CSP.",
+      "absorbs": [
+        "evntx/security-headers-csp-nonce",
+        "stridez/security-headers-next-config",
+        "tcktng/next-security-headers-and-middleware",
+        "edubuddy/security-headers-policy"
+      ],
+      "interface": "buildCsp({nonce, dev, connectSrc[], imgSrc[], frameAncestors, reportUri, reportOnly}); securityHeaders({production}); createSecurityMiddleware({matcher, embedPaths, reportOnly}); nextConfigHeaders({embedPaths}); originsFromEnv(names).",
+      "generalization": [
+        "Parameterise connect/img/font origins; auto-add Sentry/analytics origins from config-env when set.",
+        "Reporting endpoint and Report-Only toggle by env CSP_MODE=report|enforce.",
+        "HSTS only when production (never on localhost); includeSubDomains opt-in."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: header snapshot for dev/prod/report-only, embed route framed, others not",
+        "Playwright: no CSP violation console errors on the example app pages"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "env: CSP_MODE, CSP_REPORT_URI, APP_ORIGIN"
+      ],
+      "lessons": [
+        "Nonces need dynamic rendering: static pages cannot carry them.",
+        "unsafe-eval only in dev."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "http-hardening-express",
+      "name": "Express/Node HTTP hardening baseline",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Express baseline: trust proxy as a hop count, validated request id, webhooks mounted before the JSON parser, size-capped JSON with dedicated errors, blocked-path patterns",
+      "sources": [
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "server.js",
+            "src/compress.js"
+          ],
+          "role": "primary",
+          "take": "server.js hardening: trust proxy hop count (default false), X-Request-ID validation, operational counters, raw-body webhooks before express.json"
+        },
+        {
+          "repo": "clinicos",
+          "paths": [
+            "backend/src/app.js"
+          ],
+          "role": "secondary",
+          "take": "Express API bootstrap order (helmet, cors, json, routes, error)"
+        }
+      ],
+      "best_of_breed_reason": "web-dashboard's server wiring is the more defensive and was exercised by a large smoke suite; clinicos shows the standard order but with the polling-limiter mistake.",
+      "absorbs": [
+        "clinicos/express-api-bootstrap",
+        "web-dashboard/http-hardening-and-error-reference"
+      ],
+      "interface": "createHardenedApp({trustProxyHops, jsonLimit:'256kb', blockedPaths, cors:{origins}, health, rateLimits, onWebhooks(app)}): Express; blockedPaths([...]) regexes; requestId middleware; errorHandler (uses error-model).",
+      "generalization": [
+        "Compose from error-model, request-context, rate-limit-core, security headers; no business routes.",
+        "Hono/Fastify adapters are follow-ups; interface stays framework-neutral where possible.",
+        "Raw-body webhook registration helper that guarantees ordering."
+      ],
+      "depends_on": [
+        "error-model",
+        "request-context",
+        "rate-limit-core",
+        "client-ip-trusted-proxy",
+        "input-guards"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest + supertest: blocked paths 404, oversize body 413 JSON, bad JSON 400",
+        "smoke: boot example and curl /health"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "express",
+        "helmet (optional)",
+        "cors"
+      ],
+      "lessons": [
+        "Webhooks must be mounted before the JSON parser.",
+        "trust proxy is a hop count, not true."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "input-guards",
+      "name": "Request input guards: body caps and path-safe ids",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Bounded body readers (declared and streaming size caps, bracket-flood guard) and path-safe id/traversal helpers used before touching the filesystem or spawning processes.",
+      "sources": [
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/http/body.ts",
+            "lib/cleaning/body.ts"
+          ],
+          "role": "primary",
+          "take": "lib/http/body.ts: DEFAULT_JSON_LIMIT 256 KB, WEBHOOK_LIMIT 1 MB, declared Content-Length refusal, streaming abort, MAX_JSON_BRACKETS 10,000 flood guard, readJsonOrNull."
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "apps/dashboard/src/lib/cities.ts"
+          ],
+          "role": "secondary",
+          "take": "Path helpers: id regex ^[a-z0-9-]+$, resolve then startsWith(root + sep) check"
+        }
+      ],
+      "best_of_breed_reason": "cohost's reader is thorough but not yet used by any route (TODO HIGH): packaging it with adapters is the fix; planet-group's traversal logic is right but duplicated.",
+      "absorbs": [
+        "cohost/bounded-request-body-readers",
+        "planet-group/path-safe-id-and-traversal-guards"
+      ],
+      "interface": "readBodyCapped(req, {limit}); readJson(req, {limit, maxBrackets}) -> unknown | throws AppError(payload_too_large|validation); readJsonOrNull; assertSafeId(id, re?); resolveInside(root, ...parts) -> string (realpath-aware, rejects symlinks escaping root); safeSpawn(cmd, argv[]) argv-only.",
+      "generalization": [
+        "Fetch API (Request) and Node IncomingMessage adapters.",
+        "Add realpath containment (the gap in planet-group).",
+        "argv-only spawn helper that rejects shell strings."
+      ],
+      "depends_on": [
+        "error-model"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: content-length lie, chunked oversize abort, 10k-bracket flood, ../ and encoded variants",
+        "smoke: Next route handler example"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "Declared length alone is not enough; abort while streaming.",
+        "Bracket flood is a cheap CPU DoS on JSON.parse."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "envelope-encryption",
+      "name": "Field encryption: envelope AES-256-GCM, KMS seam, password hashing",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Versioned field encryption (enc:v1 with AAD binding tenant and field), per-tenant data keys wrapped by a key-provider (local HKDF or KMS), blind indexes for lookups",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/crypto/aead.ts",
+            "packages/core/src/crypto/key-provider.ts"
+          ],
+          "role": "primary",
+          "take": "AES-256-GCM field format enc:v1:<keyVersion>:<iv>:<ct>:<tag> with AAD tenant:<id>|<field>; KeyProvider interface (local master key or AWS KMS) wrapping per-tenant data keys; blind index."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/crypto/kms.ts"
+          ],
+          "role": "secondary",
+          "take": "LocalKmsDriver deriving a per-tenant KEK by HKDF-SHA256 from KMS_LOCAL_ROOT_KEY (tenant id as salt)"
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "src/secrets.js"
+          ],
+          "role": "secondary",
+          "take": "scrypt hashing with strict well-formedness check (64-byte digest, canonical base64url)"
+        }
+      ],
+      "best_of_breed_reason": "evntx has the cleanest format and provider seam with tests; picasso's HKDF per-tenant KEK is a good local driver; web-dashboard contributes the password-hash verification and fingerprint, but its key derivation is weak.",
+      "absorbs": [
+        "evntx/envelope-field-encryption",
+        "picasso/envelope-encryption-kms",
+        "web-dashboard/secrets-at-rest-and-password-hash"
+      ],
+      "interface": "createCrypto({keyProvider, keyVersion}) -> {encryptField(tenantId, field, plaintext), decryptField(...), blindIndex(tenantId, field, value), rewrap(...)}; KeyProvider {wrap(tenantId, dek), unwrap(...)}; LocalKeyProvider(rootKey); hashPassword(pw)/verifyPassword(pw, stored) (scrypt)",
+      "generalization": [
+        "Format string versioned; decrypt supports old versions, encrypt always latest.",
+        "AAD includes tenant and field so ciphertexts cannot be swapped between rows.",
+        "Add key id + re-encrypt migration utility (rotation gap in all sources)."
+      ],
+      "depends_on": [
+        "secret-redaction",
+        "config-env"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: round trip, tamper detection (flip tag, swap AAD), wrong key gives locked state",
+        "smoke: rotate keys on sample table"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "env: ENCRYPTION_MASTER_KEY, KMS_LOCAL_ROOT_KEY, AWS_KMS_KEY_ID"
+      ],
+      "lessons": [
+        "Bind ciphertext to tenant and field with AAD.",
+        "Wrong or missing key is a 'locked' state, not an exception storm."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "credentials-vault-py",
+      "name": "Optional at-rest encryption for stored credentials (Python)",
+      "layer": "platform",
+      "track": "python",
+      "category": "observability-security",
+      "summary": "Fernet-based enc:v1 storage for credentials in a settings table: plain when no key (flagged), encrypted when CREDENTIALS_KEY is set, 'locked' (never exposed) when the key is wrong or missing.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_credentials.py",
+            "tools/db.py"
+          ],
+          "role": "primary",
+          "take": "lib_credentials.py: lazy cryptography import, enc:v1: prefix, locked state, secret keys in app_settings."
+        }
+      ],
+      "best_of_breed_reason": "Only Python implementation; its locked-state handling is the notable idea (shared with envelope-encryption).",
+      "absorbs": [
+        "content-machine/credentials-at-rest-encryption"
+      ],
+      "interface": "encrypt(value) -> 'enc:v1:...'; decrypt(stored) -> Value|Locked; status() -> {encrypted:int, plain:int, locked:int}; migrate_to_encrypted(table).",
+      "generalization": [
+        "Same envelope version prefix as envelope-encryption; add key id.",
+        "Parameterise table/column names."
+      ],
+      "depends_on": [
+        "secret-redaction-py"
+      ],
+      "verification": [
+        "pytest: round trip, wrong key locked, no key plain and flagged",
+        "ruff check"
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "external": [
+        "cryptography",
+        "env: CREDENTIALS_KEY"
+      ],
+      "lessons": [
+        "Import cryptography lazily so keyless installs work."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "kill-switch-flags",
+      "name": "Kill switches and module flags",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Operational on/off switches resolved from environment and a per-tenant jsonb map with 'more restrictive wins', used to disable expensive or risky modules instantly.",
+      "sources": [
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/flags/flags.ts",
+            "src/lib/flags/tenant.ts"
+          ],
+          "role": "primary",
+          "take": "flags.ts / tenant.ts / capabilities.ts: five modules resolved from env layer (INFERENCE_ENABLED, MODULE_*) and per-tenant kill_switches; the restrictive value wins."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with a layered resolver; fits any app that spends money or sends messages.",
+      "absorbs": [
+        "picasso/kill-switch-flags"
+      ],
+      "interface": "defineFlags({inference:{env:'INFERENCE_ENABLED', default:true}}); resolveFlag(name, {tenantSwitches}) -> {enabled, reason}; assertEnabled(name); capabilitiesFor(tenant); admin setter writes via audit-log.",
+      "generalization": [
+        "Generic flag registry; drop the five picasso modules.",
+        "Reason string for UI ('disabled by env' vs 'disabled for tenant')."
+      ],
+      "depends_on": [
+        "config-env",
+        "audit-log"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: env off beats tenant on; tenant off beats env on; unknown flag throws"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "The more restrictive layer wins, always."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "consent-ledger",
+      "name": "Consent ledger with notices as data",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "observability-security",
+      "summary": "Append-only consent ledger (sequence-ordered, latest entry wins), purposes and versioned notices defined as data, and a generated privacy page so policy text cannot drift from behaviour",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/accounts/consent.ts",
+            "src/app/api/privacy/consent/route.ts"
+          ],
+          "role": "primary",
+          "take": "consents table append-only by trigger, five purposes, CONSENT_NOTICES as data with CONSENT_NOTICE_VERSION, record/read/test helpers"
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/modules/consent/ledger.ts"
+          ],
+          "role": "secondary",
+          "take": "Per-member ledger with monotonic sequence (several writes can share a millisecond)"
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/db/schema/compliance.ts"
+          ],
+          "role": "secondary",
+          "take": "12 purposes, versioning by supersede, verification method, data_access_log of who viewed what and why."
+        }
+      ],
+      "best_of_breed_reason": "stridez's 'notices as data' makes the privacy page generated and testable; getfit's monotonic sequence fixes the same-millisecond ordering bug; edubuddy adds the access log.",
+      "absorbs": [
+        "stridez/consent-ledger-notices-as-data",
+        "getfit/consent-ledger",
+        "edubuddy/consent-vault-access-log"
+      ],
+      "interface": "definePurposes({marketing_email:{required:false, withdrawalEffects:[...]}}); defineNotices({version, byLanguage}); recordConsent(tx, {subjectId, purpose, granted, noticeVersion, method}); currentConsent(subjectId, purpose); renderPrivacyPage(notices, retention)",
+      "generalization": [
+        "Subject = user or member (generic subject id).",
+        "Require a published notice version to record a grant.",
+        "Sequence column, not timestamp, defines order."
+      ],
+      "depends_on": [
+        "audit-log"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest on PGlite: append-only trigger, ordering within one ms, withdrawal triggers hook",
+        "smoke: privacy page example"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Order by sequence, not timestamp.",
+        "Policy text generated from the same data as behaviour."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "dsr-export-erasure",
+      "name": "Data-subject requests: export, erasure, retention",
+      "layer": "platform",
+      "track": "ts-next",
+      "category": "observability-security",
+      "summary": "Request register with response clocks, export by the inversion rule (every table keyed to the person unless explicitly excluded), erasure by tombstone with an explicit keep-list and reason",
+      "sources": [
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/api/src/modules/consent/service.ts",
+            "packages/db/src/schema/identity.ts"
+          ],
+          "role": "primary",
+          "take": "requestDsr (7-day due), fulfilExport by inversion rule with categories/notIncluded in the response, fulfilErasure tombstoning with keep-list and reason, runRetentionJob"
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/accounts/rights.ts"
+          ],
+          "role": "secondary",
+          "take": "RETENTION_SCHEDULE as data, export format versioned (stridez.dpdp.export/1), erase receipt"
+        },
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/core/src/privacy/export.ts"
+          ],
+          "role": "secondary",
+          "take": "Breach register with 72 h overdue flag, tenant export zip, termination purge after 30-day grace."
+        }
+      ],
+      "best_of_breed_reason": "vep's inversion rule with the completeness test is the one that prevents forgotten tables; stridez adds versioned export, receipts and the no-penalty guard; evntx the breach register.",
+      "absorbs": [
+        "tcktng/account-deletion-and-data-export",
+        "vep/dsr-export-erasure-retention",
+        "stridez/data-rights-export-erasure-retention",
+        "getfit/data-rights-requests",
+        "evntx/dpdp-privacy-ops",
+        "isw/dpdp-erasure-workflow"
+      ],
+      "interface": "requestDsr(tx, {subjectId, kind:'export'|'erasure'|'correction', now}); fulfilExport(subjectId) -> {format, data, categories, notIncluded}; fulfilErasure(subjectId, {keep:{table:reason}}) -> receipt; runRetentionJob(schedule); breach register API",
+      "generalization": [
+        "Schema introspection to list every table with a subject-key column; excluded tables must be named with a reason.",
+        "Clocks configurable per regime (DPDP 30/7, GDPR 30).",
+        "Receipts stored in audit-log without personal data."
+      ],
+      "depends_on": [
+        "audit-log",
+        "consent-ledger"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest on PGlite: completeness test fails when a new subject table is neither exported nor excluded",
+        "smoke: export zip opens"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Invert the rule: export everything unless excluded, or tables get forgotten.",
+        "Tombstone, do not delete, rows that financial or audit history depends on."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "signed-links-cron-auth",
+      "name": "Purpose-bound signed links and cron route auth",
+      "layer": "foundation",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "HMAC-signed, purpose-bound, expiring tokens for one-click links, and a constant-time shared-secret check for externally triggered cron routes.",
+      "sources": [
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/lib/tokens.ts",
+            "src/lib/cron-auth.ts"
+          ],
+          "role": "primary",
+          "take": "tokens.ts purpose-bound HMAC signing; cron-auth.ts shared-secret check for /api/cron/*."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with both; tiny and reusable.",
+      "absorbs": [
+        "tcktng/signed-tokens-and-cron-auth"
+      ],
+      "interface": "signToken({purpose, subject, ttlSec}, secret) / verifyToken(token, {purpose, secret}); requireCronAuth(req, {header:'authorization', secretName:'CRON_SECRET'}) -> void|403.",
+      "generalization": [
+        "Version the token format and include key id for rotation.",
+        "timingSafeEqual with length check.",
+        "Cron routes return 404-ish generic on failure."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest: tamper, expiry, wrong purpose, wrong secret, constant-time path"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "external": [
+        "env: CRON_SECRET, SIGNING_SECRET"
+      ],
+      "lessons": [
+        "Bind tokens to a purpose or they can be replayed across endpoints."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "db-least-privilege-role",
+      "name": "Least-privilege database serving role",
+      "layer": "platform",
+      "track": "cross",
+      "category": "observability-security",
+      "summary": "SQL and a script that create a serving role with only the grants the app needs (INSERT/SELECT on archive tables, no CREATE, no TRUNCATE), prove it with has_*_privilege asserts",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "scripts/provision_railway_api.py",
+            "scripts/verify_railway_postgres.py"
+          ],
+          "role": "primary",
+          "take": "provision_railway_api.py and verify_railway_postgres.py: temp TCP proxy migrate, serving role grants, has_*_privilege assertions, secrets written via stdin with --skip-deploys"
+        }
+      ],
+      "best_of_breed_reason": "Only repo that proves privilege limits mechanically; closes the 'TRUNCATE is not blocked by triggers' gap in audit-log.",
+      "absorbs": [
+        "gmblr/scoped-db-role-provisioning"
+      ],
+      "interface": "provisionRole({admin_url, role, tables:{append_only:[...], mutable:[...]}}) -> prints statements; verifyRole(url, expectations); SQL templates for append-only tables.",
+      "generalization": [
+        "Provider-neutral SQL core; Railway CLI wrapper optional.",
+        "Never echo connection strings; read from env or stdin.",
+        "Expectations file generated from the table lists."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "pytest/vitest against Postgres: role cannot UPDATE append-only, cannot TRUNCATE",
+        "smoke: dry-run prints SQL only"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "external": [
+        "psycopg or pg"
+      ],
+      "lessons": [
+        "Triggers do not stop TRUNCATE; grants do.",
+        "Prove privileges with assertions, not belief."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "integrity-checks-self-healing",
+      "name": "Named integrity checks with safe auto-repair",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "A registry of named, independently reported integrity checks (per tenant, with drift amounts persisted) plus optional safe auto-repairs run lazily in-request with a throttled atomic slot claim",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/lib/health",
+            "apps/web/lib/actions/system-health.ts"
+          ],
+          "role": "primary",
+          "take": "16 stuck-state checks, 6 safe repairs, atomic slot claim in a settings row with 5-minute throttle, advisory-lock repairs, HEALTH_AUTO_HEAL flag; lazy in-request pass."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/server/ledger/invariants.ts"
+          ],
+          "role": "secondary",
+          "take": "Eight named ledger invariants run per tenant and persisted with drift amounts."
+        }
+      ],
+      "best_of_breed_reason": "Both express the same pattern (checks as data, results persisted); isw adds repair and no-scheduler throttling.",
+      "absorbs": [
+        "isw/system-health-self-healing",
+        "edubuddy/ledger-invariant-checks"
+      ],
+      "interface": "defineCheck({id, scope, run(ctx) -> {ok, drift?, detail}, repair?(ctx)}); runChecks({scope}); persistRun(); autoHealIfDue({throttleSec:300, slotKey}); admin API list/run/repair.",
+      "generalization": [
+        "Product checks removed; keep registry, runner, storage, throttle.",
+        "Repairs idempotent and gated by HEALTH_AUTO_HEAL.",
+        "Results never include personal data."
+      ],
+      "depends_on": [
+        "audit-log",
+        "health-checks"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest on PGlite: throttle claims one slot under concurrency, repair idempotent, drift persisted"
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "external": [
+        "env: HEALTH_AUTO_HEAL"
+      ],
+      "lessons": [
+        "Without a scheduler, claim an atomic slot so only one request heals."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "status-banners",
+      "name": "System-mode and connection banners",
+      "layer": "ui",
+      "track": "ts-next",
+      "category": "observability-security",
+      "summary": "React banners for connection loss (probe and invalidate on recovery) and operating modes (paused, off, test, live) with confirm-gated resume.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "dashboard/src/app/ConnectionBanner.jsx",
+            "dashboard/src/app/PublishingBanner.jsx"
+          ],
+          "role": "primary",
+          "take": "ConnectionBanner (probes every 4 s when unreachable, invalidates queries on recovery) and PublishingBanner."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with the pattern.",
+      "absorbs": [
+        "content-machine/cm-global-status-banners"
+      ],
+      "interface": "<ConnectionBanner probeUrl intervalMs onRecover/>; <ModeBanner mode onResume/>.",
+      "generalization": [
+        "Replace app queries with callbacks.",
+        "Token-based styling via tokens-core."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "health-checks"
+      ],
+      "verification": [
+        "vitest + testing-library: banner shows on failure and hides on recovery"
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "Tell the user when the server is unreachable; do not show stale data silently."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "safe-html-templating",
+      "name": "Escape-by-default HTML templating for vanilla front ends",
+      "layer": "platform",
+      "track": "static",
+      "category": "observability-security",
+      "summary": "An html tagged template that escapes every interpolation, raw() for trusted markup, safeLink allowing http/https only, zero dependencies and compatible with script-src 'self'.",
+      "sources": [
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "dashboard/app.js"
+          ],
+          "role": "primary",
+          "take": "dashboard/app.js html``, raw, setHtml, escapeHtml, safeLink."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with an escape-by-default template helper; avoids innerHTML XSS in static dashboards.",
+      "absorbs": [
+        "web-dashboard/safe-html-templating"
+      ],
+      "interface": "html`...${v}...`; raw(s); setHtml(el, tpl); escapeHtml(s); safeLink(url).",
+      "generalization": [
+        "Separate file, ES module, no globals.",
+        "Tests for attribute and URL contexts."
+      ],
+      "depends_on": [],
+      "verification": [
+        "vitest/jsdom: injection payloads escape in text/attr/href; javascript: refused"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "lessons": [
+        "Escape by default; raw() must be rare and reviewed."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "ci-guard-scanners",
+      "name": "CI guard scanners: content guard, forbidden patterns, secrets scan, lint rules",
+      "layer": "tooling",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Repo scanners run first in CI: a denylist content guard (strings that must never ship), a boundary scanner (forbidden import/call patterns by path), gitleaks wiring",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "ci/content-guard.ts",
+            "ci/denylist.ts"
+          ],
+          "role": "primary",
+          "take": "content-guard denylist job run before everything else."
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "scripts/check-model-boundary.mjs"
+          ],
+          "role": "secondary",
+          "take": "Forbidden-pattern boundary scanner and ci-secrets-scan."
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            ".github/workflows/ci.yml"
+          ],
+          "role": "secondary",
+          "take": "Lint + gitleaks workflow."
+        }
+      ],
+      "best_of_breed_reason": "Combined they cover string denylists, architectural boundaries, secrets and money correctness; each is a few hundred lines.",
+      "absorbs": [
+        "stridez/content-guard-denylist-ci",
+        "vep/ci-forbidden-pattern-boundary-scanner",
+        "vep/ci-secrets-scan",
+        "web-dashboard/ci-lint-gitleaks-workflow",
+        "getfit/zero-float-money-lint",
+        "clinicos/frontend-backend-contract-audit",
+        "clinicos/jsx-missing-import-audit"
+      ],
+      "interface": "foundry-guard run [--rules guard.config.ts]; rule types: denylist(strings, globs), boundary(from, notImportFrom), pattern(regex, message); gitleaks.toml template; rule packs money-no-float, contract-audit (client calls vs server routes), jsx-imports.",
+      "generalization": [
+        "Rules as config; fail with file:line and fix hint.",
+        "Self-test: each rule must have a fixture it flags."
+      ],
+      "depends_on": [],
+      "verification": [
+        "node:test: every rule flags its fixture and ignores clean fixtures; run on example app"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Run guards first, they are cheap.",
+        "A scanner must prove it finds what it guards."
+      ],
+      "repos_with_it": 5
+    },
+    {
+      "id": "site-monitoring",
+      "name": "Site monitoring: probes, TLS/DNS/web-vitals collectors, issue reconcile",
+      "layer": "platform",
+      "track": "node",
+      "category": "observability-security",
+      "summary": "Probe collectors (uptime with 3-probe confirmation, TLS expiry, DNS, PageSpeed field data), maintenance windows, a self-check that discards a sweep when the monitor itself is blind",
+      "sources": [
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "src/issues.js",
+            "src/collectors/uptime.js"
+          ],
+          "role": "primary",
+          "take": "collectors: uptime confirmation with 3 probes and WAF challenge as refusal, TLS expiry (14-day warning on auto-renewing hosts), DNS records, PageSpeed field-data-first CWV"
+        },
+        {
+          "repo": "web-design",
+          "paths": [],
+          "role": "reference",
+          "take": "Simple uptime + SSL checker with Telegram alerts on change"
+        }
+      ],
+      "best_of_breed_reason": "web-dashboard's collectors are confirmation-based, handle WAF pages and know when the monitor itself is blind; its reconcile semantics are the only careful ones. web-design's checker disables TLS verification.",
+      "absorbs": [
+        "web-dashboard/site-health-collectors",
+        "web-dashboard/monitor-self-check-and-maintenance-windows",
+        "web-dashboard/issue-reconcile-engine",
+        "web-design/uptime-ssl-monitor"
+      ],
+      "interface": "probeUptime(url, {confirm:3}); tlsExpiry(host); dnsRecords(host); pageSpeed(url, key); selfCheck(referenceHosts) -> blind?; maintenanceWindows.isPlanned(scope, now); reconcile({existing, results, evaluatedRules, now}) -> {open, resolved, reopened}; alert transport interface.",
+      "generalization": [
+        "Fetches go through ssrf-safe-fetch; alert transport (Telegram/email/webhook) and history store are interfaces.",
+        "Rules and scopes are data; retired rules and removed scopes are dropped on reconcile.",
+        "Unreadable provider holds account-scope issues open; unevaluated input never resolves an issue."
+      ],
+      "depends_on": [
+        "ssrf-safe-fetch"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "vitest with fake network: confirmation logic, challenge page, blind sweep discarded",
+        "smoke: one sweep against a local stub server"
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "external": [
+        "env: PAGESPEED_API_KEY"
+      ],
+      "lessons": [
+        "Confirm failures with multiple probes before alerting.",
+        "A monitor that cannot reach the internet must not report every site down."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "docker-kit-node",
+      "name": "Docker kit for Node apps (Next standalone, API, worker)",
+      "layer": "platform",
+      "track": "node",
+      "category": "devops-deploy",
+      "summary": "Multi-stage Dockerfile templates for Next standalone, a Node API/worker (tsx runtime) and an Express/static app, all non-root with HEALTHCHECK, a volume-aware entrypoint",
+      "sources": [
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "Dockerfile",
+            "railway.toml"
+          ],
+          "role": "primary",
+          "take": "Dockerfile + railway.toml: node:22-alpine, corepack pnpm, Next standalone output, non-root uid 1001, HEALTHCHECK node fetch /api/health, preDeployCommand tsx migrate."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "Dockerfile"
+          ],
+          "role": "secondary",
+          "take": "Three-stage bookworm-slim image reused by web, worker and cron processes via different start commands"
+        },
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "Dockerfile"
+          ],
+          "role": "secondary",
+          "take": "docker-entrypoint.sh: chown the mounted volume as root then drop to su-exec node"
+        }
+      ],
+      "best_of_breed_reason": "edubuddy's standalone image is the one that is known to build and deploy (healthcheck and preDeploy included); nitksaa's one-image-many-processes and web-dashboard's volume chown entrypoint add what the others need",
+      "absorbs": [
+        "cc/node-docker-multistage-healthcheck",
+        "edubuddy/railway-standalone-docker-deploy",
+        "evntx/docker-compose-dockerfiles",
+        "nitksaa/docker-railway-deploy-kit",
+        "vep/railway-docker-deploy-kit",
+        "web-dashboard/container-deploy-docker-railway"
+      ],
+      "interface": "templates/docker/{next-standalone,node-service,express-static}.Dockerfile, docker-entrypoint.sh, .dockerignore, compose.dev.yml (postgres, redis, mailpit); foundry deploy docker:init --kind next|api|worker; HEALTHCHECK uses the health-checks live route.",
+      "generalization": [
+        "Parameterise node version, package manager (pnpm via corepack), port, health path; ARG for standalone vs full.",
+        "Always non-root (uid 1001), tini or --init, and exec form CMD.",
+        "Build must not touch the database; migrations only in preDeploy/start."
+      ],
+      "depends_on": [
+        "health-checks"
+      ],
+      "verification": [
+        "docker build of each template against the example app in CI",
+        "container smoke: HEALTHCHECK turns healthy; docker run with no DATABASE_URL exits via boot-guard",
+        "hadolint on templates"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "docker",
+        "hadolint (CI)"
+      ],
+      "lessons": [
+        "Build must not need the database; migrations run at deploy.",
+        "Run as non-root and chown the volume at start: mounted volumes arrive root-owned."
+      ],
+      "repos_with_it": 7
+    },
+    {
+      "id": "docker-kit-python",
+      "name": "Docker kit for Python services (with optional Node build stage)",
+      "layer": "platform",
+      "track": "python",
+      "category": "devops-deploy",
+      "summary": "Two-stage image (Node dashboard build then Python runtime) with tini as PID 1, HEALTHCHECK, DATA_DIR volume, restart policy and a launcher that exec()s uvicorn.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "Dockerfile",
+            "railway.toml"
+          ],
+          "role": "primary",
+          "take": "Dockerfile + railway.toml: node build stage then python runtime, tini ENTRYPOINT, HEALTHCHECK, DATA_DIR volume, REQUIRE_VOLUME/REQUIRE_APP_PASSWORD, restartPolicyType ALWAYS, numReplicas=1"
+        },
+        {
+          "repo": "web-design",
+          "paths": [],
+          "role": "reference",
+          "take": "Docker/Railway for a Node+Python site."
+        }
+      ],
+      "best_of_breed_reason": "content-machine's is deployed for real with volume and tini; web-design's is a thinner variant.",
+      "absorbs": [
+        "content-machine/docker-railway-deploy-template",
+        "web-design/railway-docker-node-python-deploy"
+      ],
+      "interface": "templates/docker/python-service.Dockerfile (+ optional node-build stage), railway.toml for Python, entrypoint using serve.py (exec).",
+      "generalization": [
+        "Remove remote-script installs; pin versions and digests.",
+        "Parameterise app module, port, data dir.",
+        "Non-root user with volume chown entrypoint shared with docker-kit-node."
+      ],
+      "depends_on": [
+        "python-health-and-safe-boot"
+      ],
+      "verification": [
+        "docker build + run in CI; HEALTHCHECK healthy",
+        "pytest in the image"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "docker"
+      ],
+      "lessons": [
+        "tini as PID 1 and exec into the server so SIGTERM arrives.",
+        "numReplicas=1 when state is SQLite on a volume."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "railway-deploy-kit",
+      "name": "Railway deploy kit: config, runbook, migrations contract",
+      "layer": "platform",
+      "track": "cross",
+      "category": "devops-deploy",
+      "summary": "railway.json/toml recipes (healthcheck, restart policy, watchPatterns, one config per service, preDeployCommand migrations, private networking, DATABASE_SSL) plus a runbook",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "docs/runbook.md",
+            "docs/launch-config.md"
+          ],
+          "role": "primary",
+          "take": "railway-deploy-runbook: service layout, variable list, scheduled jobs, rollback."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "railway.toml"
+          ],
+          "role": "secondary",
+          "take": "railway.toml with preDeployCommand and DATABASE_SSL note."
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "railway.json"
+          ],
+          "role": "secondary",
+          "take": "railway.json + railway.worker.json + railway.cron.json: one config file per service."
+        }
+      ],
+      "best_of_breed_reason": "isw's runbook is the most complete operational document; edubuddy/nitksaa/picasso provide verified config shapes; clinicos/planet-group the monorepo and signal-handling details",
+      "absorbs": [
+        "clinicos/railway-monorepo-deploy",
+        "cohost/railway-db-push-deploy-contract",
+        "gmblr/railway-docker-release-kit",
+        "isw/railway-deploy-runbook",
+        "picasso/ci-railway-deploy",
+        "planet-group/railway-dashboard-runtime",
+        "stridez/deploy-railway-prepare-bootstrap",
+        "tcktng/railway-deploy-and-ci"
+      ],
+      "interface": "templates/railway/{web,worker,cron}.json, railway.toml for Docker, RUNBOOK.md template, scripts/predeploy.mjs (migrate with advisory lock), scripts/start.sh (migrate, optional seed, exec), foundry deploy railway:check (validates config vs expectations).",
+      "generalization": [
+        "One config file per service; healthcheckPath, timeout 120-300 s, restart ON_FAILURE max 5.",
+        "watchPatterns include shared packages.",
+        "Migrations in preDeployCommand, never in build; document DATABASE_SSL for private network."
+      ],
+      "depends_on": [
+        "docker-kit-node",
+        "boot-guard-readiness",
+        "health-checks"
+      ],
+      "verification": [
+        "foundry deploy railway:check against fixtures: fails on missing healthcheck, build-time DB access",
+        "dry-run of predeploy script against PGlite",
+        "doc lint: runbook lists every env name from config-env"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "env: RAILWAY_API_TOKEN, RAILWAY_ENVIRONMENT_NAME, RAILWAY_VOLUME_MOUNT_PATH, DATABASE_SSL"
+      ],
+      "lessons": [
+        "Keep deploy migrations out of build.",
+        "Never commit tokens; getfit/legalflow Railway scripts embedded one, not copied here."
+      ],
+      "repos_with_it": 10
+    },
+    {
+      "id": "render-blueprint",
+      "name": "Render blueprint for FastAPI + Postgres",
+      "layer": "platform",
+      "track": "python",
+      "category": "devops-deploy",
+      "summary": "render.yaml blueprint recipes for a Python web service with managed Postgres, health check, env wiring and a Docker variant.",
+      "sources": [
+        {
+          "repo": "legalflow",
+          "paths": [
+            "render.yaml",
+            "architecture/deployment.md"
+          ],
+          "role": "primary",
+          "take": "Python web service on uvicorn, free Postgres wired by fromDatabase connectionString, secrets as sync:false, generateValue for the JWT secret, Python version pin."
+        },
+        {
+          "repo": "ecom",
+          "paths": [
+            "Dockerfile"
+          ],
+          "role": "secondary",
+          "take": "Same gunicorn command across Procfile, Dockerfile and render.yaml"
+        }
+      ],
+      "best_of_breed_reason": "legalflow's blueprint is the only complete Render example; ecom's multi-target config adds comparisons.",
+      "absorbs": [
+        "legalflow/render-blueprint-fastapi-postgres",
+        "ecom/deploy-config-render-railway-docker"
+      ],
+      "interface": "templates/render/render.yaml (+docker variant); foundry deploy render:check.",
+      "generalization": [
+        "Parameterise service names/regions/plans; secrets as sync:false only.",
+        "Healthcheck path and migration command."
+      ],
+      "depends_on": [
+        "python-health-and-safe-boot"
+      ],
+      "verification": [
+        "yaml schema validation in CI",
+        "doc check: required env names match config-env"
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "Secrets must be sync:false; never inline."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "deploy-vercel-static-hosts",
+      "name": "Static and Vercel hosting recipes with clean URLs",
+      "layer": "platform",
+      "track": "static",
+      "category": "devops-deploy",
+      "summary": "Deployment recipes for static sites and Next on Vercel: vercel.json (cleanUrls, headers), Hostinger .htaccess, Cloudflare Pages via wrangler, a clean-URL migrator and verifier",
+      "sources": [
+        {
+          "repo": "web-design",
+          "paths": [
+            "websites/mysore-yoga/vercel.json",
+            "vercel.json"
+          ],
+          "role": "primary",
+          "take": "vercel.json (cleanUrls, trailingSlash false, security headers, long asset cache); Hostinger .htaccess (force HTTPS, no-cache index, gzip/expires); clean-URL migrator rewriting canonicals"
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "tools/build.mjs"
+          ],
+          "role": "secondary",
+          "take": "Per tenant: assets, validate, build, audit; deploy.mjs always builds publish-only first"
+        },
+        {
+          "repo": "cc",
+          "paths": [
+            "agencyos/vercel.json"
+          ],
+          "role": "secondary",
+          "take": "Next + Vercel + Prisma deploy (postinstall prisma generate, build command)."
+        }
+      ],
+      "best_of_breed_reason": "web-design and planet-group each deploy real sites; combined they cover Vercel, shared hosting and Cloudflare Pages with a verified clean-URL strategy.",
+      "absorbs": [
+        "web-design/vercel-static-deploy-config",
+        "web-design/hostinger-htaccess-static-hosting",
+        "web-design/clean-urls-migrator-verifier",
+        "planet-group/build-validate-audit-deploy-pipeline",
+        "planet-group/github-actions-tenant-matrix-workflow",
+        "cc/nextjs-vercel-prisma-deploy"
+      ],
+      "interface": "templates/static/{vercel.json,.htaccess,wrangler.toml,_headers,_redirects}; scripts/clean-urls.mjs migrate|verify; workflows/static-deploy.yml (matrix over sites); foundry deploy static:check.",
+      "generalization": [
+        "Headers (CSP hash-based) generated once and emitted per host format.",
+        "Verifier crawls built output and a deployed URL: every legacy .html URL redirects to the clean URL.",
+        "Vercel Root Directory documented; Prisma generate in postinstall for Next."
+      ],
+      "depends_on": [
+        "seo-html-audit-gate"
+      ],
+      "verification": [
+        "unit: header generators per host",
+        "clean-url verifier against fixture site",
+        "CI dry-run of the matrix workflow"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "wrangler",
+        "env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, VERCEL_TOKEN"
+      ],
+      "lessons": [
+        "Set Vercel Root Directory for monorepos.",
+        "Verify redirects after migration; do not trust the config."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "deploy-systemd-vps",
+      "name": "systemd units, timers and headful browser runtime for a VPS",
+      "layer": "platform",
+      "track": "cross",
+      "category": "devops-deploy",
+      "summary": "Service and timer unit templates with hardening options and an Xvfb recipe for headful Chromium on a server.",
+      "sources": [
+        {
+          "repo": "assetbot",
+          "paths": [
+            "assetbot.service",
+            "assetbot-cleanup.service"
+          ],
+          "role": "primary",
+          "take": "Long-running service (EnvironmentFile, Restart=always, xvfb-run wrapper, ExecStartPre killing stale processes), oneshot job unit plus daily Persistent timer with randomised delay"
+        }
+      ],
+      "best_of_breed_reason": "Only repo targeting a VPS.",
+      "absorbs": [
+        "assetbot/systemd-service-and-timer-units",
+        "assetbot/xvfb-headful-chromium-runtime"
+      ],
+      "interface": "templates/systemd/{app.service,job.service,job.timer}; foundry deploy systemd:render; xvfb-run wrapper script.",
+      "generalization": [
+        "Add NoNewPrivileges, ProtectSystem, PrivateTmp, Restart=on-failure, EnvironmentFile with 0600.",
+        "Parameterise user, paths, schedule."
+      ],
+      "depends_on": [
+        "boot-guard-readiness"
+      ],
+      "verification": [
+        "systemd-analyze verify on rendered units in CI",
+        "systemd-analyze security score threshold"
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "lessons": [
+        "Hardening flags and a locked-down EnvironmentFile."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "backup-restore-sqlite-py",
+      "name": "Backup, verify and restore for SQLite + media",
+      "layer": "platform",
+      "track": "python",
+      "category": "devops-deploy",
+      "summary": "One tar.gz holding a consistent online SQLite copy (integrity-checked), media and state folders, with manifest, sha256s, rotation, verify, staged restore applied at next boot",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_backup.py",
+            "tools/api_backups.py"
+          ],
+          "role": "primary",
+          "take": "lib_backup.py (1500 lines): online backup API snapshot + integrity_check, manifest.json, rotation, room check, inspect_archive, staged restore applied before anything opens the DB"
+        }
+      ],
+      "best_of_breed_reason": "Only repo with a backup that has been restored for real; its restore-moves-data-aside and 'pause publishing after restore' are lessons paid for in an incident.",
+      "absorbs": [
+        "content-machine/backup-restore-offsite"
+      ],
+      "interface": "create_backup(reason) -> Backup; list_backups(); verify_backup(path); restore(path, force=False); stage_restore(path)/apply_pending_restore(); prune(); run_if_due(); CLI python -m foundry_backup {backup,list,verify,restore,clean}; hooks: after_restore(db_file, backup_created_at).",
+      "generalization": [
+        "Replace hard-coded content_machine names with parameters (DB name, media dir, state dirs).",
+        "Move app-specific carry_over_what_went_out into an after_restore hook interface.",
+        "Off-site upload delegated to s3-offsite-py."
+      ],
+      "depends_on": [
+        "s3-offsite-py",
+        "python-health-and-safe-boot"
+      ],
+      "verification": [
+        "pytest: snapshot is consistent under concurrent writes, corrupt archive fails verify",
+        "restore drill in CI: backup, wipe, restore, diff",
+        "ruff"
+      ],
+      "effort": "L",
+      "priority": "P1",
+      "lessons": [
+        "Copying a live SQLite file can tear it: use the online backup API.",
+        "Restore must move existing data aside, never delete it."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "s3-offsite-py",
+      "name": "S3-compatible off-site upload (hand-rolled SigV4)",
+      "layer": "platform",
+      "track": "python",
+      "category": "devops-deploy",
+      "summary": "Dependency-free SigV4 client for S3-compatible buckets (R2, B2, S3, Railway buckets): upload, list, prune, connectivity test.",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_backup.py"
+          ],
+          "role": "primary",
+          "take": "lib_backup.py sigv4_headers, _s3_request, upload_offsite, list_offsite, _prune_offsite, test_offsite; fake_s3 for tests."
+        }
+      ],
+      "best_of_breed_reason": "Only dependency-free implementation; has a fake S3 server for tests.",
+      "absorbs": [],
+      "interface": "S3Config.from_env('BACKUP_S3_'); put_object(path, key); list_objects(prefix); delete_old(prefix, keep); test_offsite().",
+      "generalization": [
+        "Extract from lib_backup; streaming upload with unsigned payload only over HTTPS.",
+        "Fake S3 server fixture shipped."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pytest against fake S3: signing test vector, upload, list, prune",
+        "ruff"
+      ],
+      "effort": "S",
+      "priority": "P1",
+      "external": [
+        "env: BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_S3_REGION"
+      ],
+      "lessons": [
+        "Test the signature against published SigV4 vectors."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "backup-postgres-node",
+      "name": "Scheduled Postgres logical backup to S3-compatible storage",
+      "layer": "platform",
+      "track": "node",
+      "category": "devops-deploy",
+      "summary": "pg_dump streamed through gzip to local scratch and uploaded to an S3-compatible bucket by a scheduled job, with exit-code verification, graceful degradation when storage is unconfigured",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "packages/db/scripts/nightly-backup.mjs",
+            "docs/runbook.md"
+          ],
+          "role": "primary",
+          "take": "packages/db/scripts/nightly-backup.mjs: spawn pg_dump, gzip pipeline, exit code check, discard on failure, upload via @aws-sdk/client-s3 when credentials exist; runbook section."
+        },
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/lib_backup.py"
+          ],
+          "role": "secondary",
+          "take": "Manifest, retention and verify concepts to fuse."
+        }
+      ],
+      "best_of_breed_reason": "isw has the only Postgres dump job and encodes the exit-code lesson (a pipeline can succeed on a short stream); content-machine contributes manifest/verify/retention.",
+      "absorbs": [
+        "isw/db-backup-script"
+      ],
+      "interface": "backup-postgres.mjs (env DATABASE_URL, BACKUP_*): dump -> gzip -> sha256 manifest -> upload -> prune; restore-drill.mjs (restore into scratch DB and run sanity query); runs as Railway scheduled job.",
+      "generalization": [
+        "Add sha256 manifest and size sanity (reject tiny dumps).",
+        "Add retention pruning and a restore-drill script (gap).",
+        "Support Railway scheduled job and GitHub Actions cron."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "integration: backup a PGlite/real Postgres to a fake S3 and restore into scratch DB",
+        "unit: failing pg_dump exit code discards file"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "@aws-sdk/client-s3",
+        "pg_dump (postgresql-client)",
+        "env: DATABASE_URL, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET"
+      ],
+      "lessons": [
+        "The exit code, not the stream finishing, signals a complete dump.",
+        "No scheduled backup counts until a restore has been rehearsed."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "ci-github-actions",
+      "name": "GitHub Actions workflow templates (verify, db, evals, build, e2e, nightly)",
+      "layer": "tooling",
+      "track": "cross",
+      "category": "devops-deploy",
+      "summary": "Composable workflow templates: content-guard first, typecheck/lint/test, a Postgres service job, three-outcome eval job, build with bundle budget, e2e with evidence upload",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            ".github/workflows/ci.yml",
+            ".nvmrc"
+          ],
+          "role": "primary",
+          "take": ".github/workflows/ci.yml: 7 jobs (content-guard first, typecheck, lint, test, postgres service driver job, ai-evals, build+bundle budget, e2e), concurrency cancel, PGlite env."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            ".github/workflows/ci.yml"
+          ],
+          "role": "secondary",
+          "take": "pgvector service, db:setup, golden, trace --check, playwright, degraded e2e, nightly drift schedule job"
+        },
+        {
+          "repo": "nitksaa",
+          "paths": [
+            ".github/workflows/ci.yml"
+          ],
+          "role": "secondary",
+          "take": "Fresh-clone tree check first, verify with Postgres, perf at PERF_COUNT=50000"
+        }
+      ],
+      "best_of_breed_reason": "stridez's CI is the best-organised and was run in anger; nitksaa's fresh-clone check and three-outcome eval job and picasso's nightly drift/evidence upload are the best additions. isw and gmblr CI never executed.",
+      "absorbs": [
+        "evntx/ci-github-actions-pipeline",
+        "gmblr/github-actions-verify-pipeline",
+        "isw/ci-github-actions",
+        "nitksaa/ci-pipeline-github-actions",
+        "stridez/ci-github-actions-pipeline",
+        "vep/ci-pipeline-template"
+      ],
+      "interface": "templates/workflows/{ci.yml,nightly.yml,security.yml,static-deploy.yml}; reusable jobs: guard, static, unit, db, evals, build, e2e, a11y; inputs: node version, package manager, db kind (pglite|postgres), has-evals, has-e2e; foundry ci:init.",
+      "generalization": [
+        "Jobs call package scripts by fixed names (typecheck, lint, test, test:db, evals, build, test:e2e) so they are portable.",
+        "Concurrency group cancels superseded runs; permissions read-only by default.",
+        "Eval job outcomes: real (ran), waived (explicit AI_GATES_WAIVED with warning in summary), fail."
+      ],
+      "depends_on": [
+        "ci-guard-scanners",
+        "vitest-pglite-kit",
+        "e2e-playwright-kit",
+        "eval-harness",
+        "quality-budget-gates"
+      ],
+      "verification": [
+        "actionlint on all templates",
+        "act or a scratch GitHub repo dry run of ci.yml on the example app (must go green)",
+        "workflow for a Postgres job proves service container wiring"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "GitHub Actions",
+        "gitleaks-action",
+        "cyclonedx"
+      ],
+      "lessons": [
+        "A pipeline that never ran is not CI: run it on the example app.",
+        "Make 'green but never gated' impossible: required jobs list in the repo docs."
+      ],
+      "repos_with_it": 8
+    },
+    {
+      "id": "ci-electron-installer",
+      "name": "Electron installer CI pipeline",
+      "layer": "tooling",
+      "track": "electron",
+      "category": "devops-deploy",
+      "summary": "Cross-platform build/sign/notarise/release workflow for an Electron app.",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            ".github/workflows/ci.yml",
+            ".github/workflows/windows-installer.yml"
+          ],
+          "role": "primary",
+          "take": "Verify CI (format, Playwright, tests, build, e2e, Electron smoke under xvfb) plus installer workflows: unsigned NSIS and macOS arm64 DMG/ZIP, ad-hoc signed unless signing secrets are set."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with installer CI.",
+      "absorbs": [
+        "harness/installer-ci-pipeline"
+      ],
+      "interface": "templates/workflows/electron-release.yml; scripts for version stamping and smoke install.",
+      "generalization": [
+        "Parameterise product name/appId; secrets via GitHub environments."
+      ],
+      "depends_on": [
+        "ci-github-actions"
+      ],
+      "verification": [
+        "actionlint",
+        "dry-run on example electron shell without signing"
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "lessons": [
+        "Never commit signing material."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "monorepo-ts-baseline",
+      "name": "TypeScript monorepo and Vite/React toolchain baselines",
+      "layer": "tooling",
+      "track": "node",
+      "category": "devops-deploy",
+      "summary": "pnpm workspace shell (tsconfig bases, scripts, lint/format, changesets-free versioning) and a Vite + React + TS baseline with strict settings.",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "package.json",
+            "pnpm-workspace.yaml"
+          ],
+          "role": "primary",
+          "take": "pnpm 10 workspaces, Node 22, TS strict with noUncheckedIndexedAccess and Bundler resolution, shamefully-hoist for Prisma, ESLint 9 flat configs, no-restricted-syntax rule for server actions."
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "package.json"
+          ],
+          "role": "secondary",
+          "take": "Strict tsc noEmit then vite build, manifest on, ESLint flat config with react-hooks, Prettier, Vitest"
+        }
+      ],
+      "best_of_breed_reason": "isw's shell is used daily across apps; gmblr contributes the Vite variant.",
+      "absorbs": [
+        "isw/monorepo-pnpm-ts-shell",
+        "gmblr/vite-react-ts-toolchain-baseline"
+      ],
+      "interface": "templates/monorepo/{pnpm-workspace.yaml,tsconfig.base.json,package.json scripts}; templates/vite-react-ts; foundry init:monorepo.",
+      "generalization": [
+        "Strict TS (noUncheckedIndexedAccess), eslint flat config, prettier, node engines.",
+        "Standard script names consumed by ci-github-actions."
+      ],
+      "depends_on": [],
+      "verification": [
+        "fresh generate then pnpm install && typecheck && lint && test && build"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "pnpm",
+        "typescript",
+        "eslint",
+        "vite"
+      ],
+      "lessons": [
+        "Standard script names are the contract with CI."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "flutter-build-baseline",
+      "name": "Flutter Android/iOS build baseline",
+      "layer": "tooling",
+      "track": "flutter",
+      "category": "devops-deploy",
+      "summary": "Build configuration and scripts for Flutter apps (Android/iOS signing placeholders, flavors, CI build).",
+      "sources": [
+        {
+          "repo": "rolo",
+          "paths": [
+            "android/app/build.gradle",
+            "android/build.gradle"
+          ],
+          "role": "primary",
+          "take": "Known-good pins (AGP 8.9.1, Gradle 8.11.1, Kotlin 2.1.0, Java 17, compileSdk 36, minSdk 24, Flutter 3.38+) and release minify with a long ProGuard keep list."
+        }
+      ],
+      "best_of_breed_reason": "Only Flutter repo.",
+      "absorbs": [
+        "rolo/flutter-android-ios-build-baseline"
+      ],
+      "interface": "templates/flutter/{android,ios gradle/xcconfig snippets}, scripts/build.sh, workflow template.",
+      "generalization": [
+        "Signing via CI secrets only; flavors parameterised."
+      ],
+      "depends_on": [
+        "ci-github-actions"
+      ],
+      "verification": [
+        "flutter build apk --debug on the template in CI"
+      ],
+      "effort": "S",
+      "priority": "P2",
+      "external": [
+        "flutter"
+      ],
+      "lessons": [
+        "Never commit keystores."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "demo-mode-seed-guard",
+      "name": "Guarded demo mode and demo account seeding",
+      "layer": "process",
+      "track": "node",
+      "category": "devops-deploy",
+      "summary": "Demo data/accounts that can only be created when demo mode is explicitly on, with interlocks so production cannot ship demo credentials.",
+      "sources": [
+        {
+          "repo": "tcktng",
+          "paths": [
+            "src/instrumentation.ts",
+            "src/lib/auto-seed.ts"
+          ],
+          "role": "primary",
+          "take": "Demo mode safe to ship: boot warnings when demo auth or mock payments are on in production, auto-seed only on an empty database under a Postgres advisory lock"
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "lib/demo/seed.ts"
+          ],
+          "role": "secondary",
+          "take": "seedDemoAccount creates or resets a demo host; password from DEMO_ACCOUNT_PASSWORD or generated"
+        }
+      ],
+      "best_of_breed_reason": "tcktng's interlock refuses to seed in production; cohost's env-derived password avoids committed demo credentials.",
+      "absorbs": [
+        "tcktng/guarded-demo-mode-and-seed",
+        "cohost/demo-account-seeding"
+      ],
+      "interface": "isDemoMode(); assertDemoAllowed(); seedDemoAccount({password: env DEMO_ACCOUNT_PASSWORD or generated}); boot-guard rule noDemoInProduction.",
+      "generalization": [
+        "Interlock with boot-guard-readiness: demo auth or mock payments on in production is a blocker.",
+        "Auto-seed only on an empty database under an advisory lock; no default demo password."
+      ],
+      "depends_on": [
+        "boot-guard-readiness",
+        "seeded-data-rng"
+      ],
+      "verification": [
+        "vitest: seed refused in production env",
+        "smoke: seed and sign in on example app"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "env: DEMO_MODE, DEMO_ACCOUNT_PASSWORD"
+      ],
+      "lessons": [
+        "Demo credentials must never be committed or default."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "hardened-static-server",
+      "name": "Hardened Node static server with optional read-only API proxy",
+      "layer": "platform",
+      "track": "node",
+      "category": "devops-deploy",
+      "summary": "Zero-dependency static/SPA server with hash-based style CSP computed from served HTML, refusal of encoded slashes/dots/NUL, hidden-dotfile guard, multi-host routing and signal handling.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "server.mjs",
+            "Dockerfile"
+          ],
+          "role": "primary",
+          "take": "Single-file server: per-content ETags/304, immutable caching only for hashed assets, brotli/gzip once per content off the event loop, CSP allowing inline style only by sha256"
+        },
+        {
+          "repo": "planet-group",
+          "paths": [
+            "tools/serve-site.mjs"
+          ],
+          "role": "secondary",
+          "take": "Zero-dependency server resolving the tenant by path prefix, Host header domain map, query and cookie"
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "server.mjs"
+          ],
+          "role": "secondary",
+          "take": "Read-only API proxy in the same server: forwards only GETs on an allowlisted prefix and query"
+        }
+      ],
+      "best_of_breed_reason": "gmblr's hardening plus planet-group's multi-host mapping.",
+      "absorbs": [
+        "gmblr/hardened-node-static-server",
+        "planet-group/multi-host-static-server",
+        "gmblr/read-only-api-proxy-coalescing"
+      ],
+      "interface": "createStaticServer({roots | hosts:{host:dir}, headers, spaFallback, csp:{hashStyles:true}, port, readProxy?:{upstream, routes:[{prefix, query}], coalesceMs:1500, maxUncached:8}}).",
+      "generalization": [
+        "Extract from the 702-line server; the read-only API proxy becomes an optional module.",
+        "Uses input-guards for path safety."
+      ],
+      "depends_on": [
+        "input-guards"
+      ],
+      "verification": [
+        "node:test: traversal variants refused, dotfiles hidden, CSP hashes match inline styles, host routing"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Compute CSP style hashes from the served HTML at startup."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "vitest-pglite-kit",
+      "name": "Vitest + PGlite/real-Postgres test world",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "A test database harness: in-process PGlite per worker (or a real Postgres via env) with migrations applied, table-order truncation between tests, a refuse-to-reset-non-test-DB guard, world factories",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "tests/helpers/db.ts",
+            "vitest.config.ts"
+          ],
+          "role": "primary",
+          "take": "tests/helpers/db.ts (PGlite shared per worker, ALL_TABLES truncate order, assertTestDatabase refuses a non-test DB: born from an incident that truncated a dev DB) + vitest.config.ts"
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "packages/db/src/testing.ts"
+          ],
+          "role": "secondary",
+          "take": "makeWorld/pglite-test-world factories: tenants, users and fixtures wired through real services."
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "vitest.config.mts"
+          ],
+          "role": "secondary",
+          "take": "vitest-pglite harness fixture style."
+        }
+      ],
+      "best_of_breed_reason": "stridez's helper has the safety guard and is used by the whole suite; vep's world factories and nitksaa's real-DB variant fill the dialect gaps.",
+      "absorbs": [
+        "edubuddy/vitest-pglite-harness",
+        "getfit/vitest-quality-gate-config",
+        "nitksaa/test-harness-real-db",
+        "stridez/testing-pglite-harness",
+        "vep/pglite-test-world"
+      ],
+      "interface": "createTestDb({mode:'pglite'|'postgres', migrationsDir, tables}) -> {db, reset(), close()}; assertTestDatabase(url); defineWorld(factories) -> makeWorld(overrides); vitestBase({coverage}) config; DB_MODE env.",
+      "generalization": [
+        "Auto-discover table truncation order via FK graph instead of ALL_TABLES literal.",
+        "reset() refuses unless URL/db name matches test pattern.",
+        "Same API for PGlite and real Postgres so tests run in both."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "self-test suite: reset isolates tests, refuses a non-test URL, truncation order handles FKs",
+        "CI runs the example app's tests in both modes"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "vitest",
+        "@electric-sql/pglite",
+        "drizzle-orm (adapter optional)"
+      ],
+      "lessons": [
+        "Refuse to reset a database that is not named like a test one.",
+        "PGlite lacks some extensions/locking: keep a real-Postgres mode."
+      ],
+      "repos_with_it": 5
+    },
+    {
+      "id": "test-rls-golden-acceptance",
+      "name": "RLS auto-discovery, golden and acceptance harness",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "Row-level-security tests that auto-discover every tenant-scoped table (enabled and forced, policy shape, cross-tenant read/insert/update/delete denied, append-only tables), plus golden-file",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "packages/db/test/rls.test.ts",
+            "packages/db/test"
+          ],
+          "role": "primary",
+          "take": "packages/db/test/rls.test.ts: information_schema discovery of tenant_id tables, asserts RLS enabled+forced, policy regex, cross-tenant denials, append-only checks"
+        }
+      ],
+      "best_of_breed_reason": "Only repo with auto-discovering RLS tests; new tables are covered without anyone remembering to add a test.",
+      "absorbs": [
+        "evntx/testing-rls-golden-acceptance-harness"
+      ],
+      "interface": "rlsSuite({db, tenantColumn:'tenant_id', appendOnly:[...], exempt:{table:reason}}); goldenFile(name, produce) with --update; acceptance(requirementId, fn) registry check that every requirement id has a test.",
+      "generalization": [
+        "Parameterise tenant column and session variable (set_config).",
+        "Exemptions require a written reason.",
+        "Sanity assertion: discovered table count above a floor."
+      ],
+      "depends_on": [
+        "vitest-pglite-kit"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "self-test: a table without RLS makes the suite fail",
+        "runs against real Postgres in CI (PGlite RLS limits noted)"
+      ],
+      "effort": "L",
+      "priority": "P1",
+      "external": [
+        "fast-check (optional)"
+      ],
+      "lessons": [
+        "Auto-discover tables, assert it finds them.",
+        "Test with a non-superuser role: superusers bypass RLS."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "test-fake-network-py",
+      "name": "Python test harness: NetworkGuard and per-run sandbox",
+      "layer": "tooling",
+      "track": "python",
+      "category": "testing-qa",
+      "summary": "pytest harness that blocks real network at four layers (socket, requests/urllib3, httpx, DNS), records and fails on any attempt at phase end, provides fakes for providers",
+      "sources": [
+        {
+          "repo": "content-machine",
+          "paths": [
+            "tools/conftest.py",
+            "tools/fake_postiz.py"
+          ],
+          "role": "primary",
+          "take": "tools/conftest.py: per-run tmp dir, forced DB_PATH/GENERATED_MEDIA_DIR, slow/paid features off, 4-layer NetworkGuard recording RealNetworkBlocked and failing at phase end"
+        }
+      ],
+      "best_of_breed_reason": "Only repo that makes real network use a test failure rather than a flake; covers four layers so a library cannot sneak around.",
+      "absorbs": [
+        "content-machine/fake-network-test-harness"
+      ],
+      "interface": "pytest plugin foundry_netguard: fixture netguard, netguard.expect_blocked(), fake_provider(name) registry, tmp_data_dir autouse; markers allow_network; env FORCE_TEST_ENV.",
+      "generalization": [
+        "Plugin form with entry point; exemption list must be explicit and reasoned.",
+        "Fakes registered by name with fixtures; ship generic HTTP fake server."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pytest self-tests: each layer blocked, expect_blocked passes only when attempted, tmp dir cleaned",
+        "ruff"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "pytest",
+        "env: DB_PATH, GENERATED_MEDIA_DIR"
+      ],
+      "lessons": [
+        "Make real network use a failing test, recorded and reported at the end of the phase.",
+        "Force test config via env in conftest so a dev DB can never be touched."
+      ],
+      "repos_with_it": 1
+    },
+    {
+      "id": "test-kit-node",
+      "name": "Node test kit: node:test runner, tmp cleanup, fake clock, route harness",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "Test utilities for node:test or tsx scripts: a preload that deletes mkdtemp folders at exit, ManualClock, tempDir, fake long-running adapters, fake HTTP services",
+      "sources": [
+        {
+          "repo": "harness",
+          "paths": [
+            "tests/tmp-cleanup.ts",
+            "tests/runtime/helpers.ts"
+          ],
+          "role": "primary",
+          "take": "test-infra fixtures: preload deleting mkdtemp folders at process end (the suite once filled a disk), ManualClock, tempDir, fake services (dns, api, mcp http/stdio, wordpress, shopify, ...)"
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "scripts/run-tests.mjs"
+          ],
+          "role": "secondary",
+          "take": "tsx route test harness: call route handlers in-process with a cookie jar and stubbed Razorpay"
+        },
+        {
+          "repo": "cohost",
+          "paths": [
+            "tests/unit"
+          ],
+          "role": "secondary",
+          "take": "node --test methodology (200 files): logic in pure modules without @/ imports, explicit .ts import paths"
+        }
+      ],
+      "best_of_breed_reason": "harness's infra solves real problems (disk fill, clock control); tcktng's in-process route harness is the pattern for Next route tests; cc/clinicos are inferior.",
+      "absorbs": [
+        "cc/ts-jest-supertest-harness",
+        "clinicos/integration-test-runner",
+        "cohost/node-test-runner-methodology",
+        "harness/test-infra-fixtures-and-cleanup",
+        "tcktng/tsx-route-test-harness",
+        "gmblr/node-server-sw-verification-suite"
+      ],
+      "interface": "installTmpCleanup(); tempDir(prefix); ManualClock(now).tick(ms); callRoute(handler, {method, url, headers, body, cookies}) -> Response; CookieJar; runWithTz(['UTC','Asia/Kolkata'], suite); startFakeHttp(routes).",
+      "generalization": [
+        "Split the generic tools from harness-specific fake services (keep dns/http/mcp fakes only).",
+        "Route harness works with Fetch-API Request/Response so Next route handlers run unchanged."
+      ],
+      "depends_on": [],
+      "verification": [
+        "tsc --noEmit",
+        "self-tests: tmp dirs removed at exit, clock ticks, cookie persistence, TZ repetition",
+        "example app route tests use it"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "tsx"
+      ],
+      "lessons": [
+        "Clean temp dirs at process end or CI disks fill.",
+        "Inject the clock; never sleep in tests."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "test-source-invariants",
+      "name": "Source-reading invariant and ratchet tests",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "Tests that read source files to enforce architecture and security invariants (call sites, authz guards on every route, no raw SQL outside the data layer, claims in docs match code)",
+      "sources": [
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/modules/tenancy/call-sites.test.ts",
+            "src/modules/portability/export.test.ts"
+          ],
+          "role": "primary",
+          "take": "call-sites.test.ts: walk src, assert offenders [] AND 'finds the code it guards' sanity counts."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/e2e/authz-page-guards.spec.ts"
+          ],
+          "role": "secondary",
+          "take": "Authz guard ratchet specs: every route must call an authz helper"
+        },
+        {
+          "repo": "tcktng",
+          "paths": [
+            "scripts/test-copy-claims.ts"
+          ],
+          "role": "secondary",
+          "take": "Invariant guard suites."
+        }
+      ],
+      "best_of_breed_reason": "getfit's sanity-count rule prevents vacuous passes (the most common failure of this test type); isw's ratchet makes legacy exceptions shrinkable.",
+      "absorbs": [
+        "getfit/source-reading-invariant-tests",
+        "isw/authz-guard-ratchet-specs",
+        "tcktng/invariant-guard-suites",
+        "gmblr/source-truth-claims-test"
+      ],
+      "interface": "defineInvariant({id, glob, find: regex|ast, expectAtLeast, forbid?, allow:[...]}); runInvariants(); ratchet({id, current, baseline file}); claimsMatchCode(docFile, claims).",
+      "generalization": [
+        "Invariants as config objects.",
+        "Ratchet baseline file committed, only decreases.",
+        "AST helpers via ts-morph optional."
+      ],
+      "depends_on": [],
+      "verification": [
+        "vitest/node:test self-tests: a missing guard is reported, a vacuous invariant (finds 0) fails"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "A source-reading test must assert it found the code it guards.",
+        "Ratchet exceptions: they may only shrink."
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "e2e-playwright-kit",
+      "name": "Playwright e2e kit: config, fixtures, guards, roles, disposable stack",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "Playwright setup with console-error and failed-request guards, multi-role storage-state login, disposable stack boot (server + DB seed on random ports), degraded-mode runs",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/playwright.config.ts",
+            "apps/web/e2e/global-setup.ts"
+          ],
+          "role": "primary",
+          "take": "Multi-role e2e: saved sessions per role, role matrices."
+        },
+        {
+          "repo": "isw",
+          "paths": [
+            "apps/web/playwright.config.ts"
+          ],
+          "role": "secondary",
+          "take": "Playwright harness config and helpers."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "playwright.config.ts"
+          ],
+          "role": "secondary",
+          "take": "e2e quality gates helpers."
+        }
+      ],
+      "best_of_breed_reason": "evntx's multi-role sessions and stridez's console/network guards combine into the standard; gmblr's disposable stack and picasso's degraded mode add reproducibility and honesty checks.",
+      "absorbs": [
+        "evntx/playwright-multi-role-e2e",
+        "isw/playwright-e2e-harness",
+        "stridez/e2e-playwright-quality-gates",
+        "harness/e2e-playwright-golden-path-harness",
+        "gmblr/playwright-disposable-stack-e2e",
+        "picasso/degraded-mode-e2e",
+        "web-dashboard/browser-ui-test-and-demo-seed",
+        "web-dashboard/ui-e2e-and-demo-seed"
+      ],
+      "interface": "playwright.config via definePlaywright({webServer, projects}); test fixtures: guards (fails on console errors and 4xx/5xx except allowlisted), asRole('admin'|'member'), seeded(); startDisposableStack(); scripts: e2e, e2e:degraded.",
+      "generalization": [
+        "Roles declared once; global setup logs in each role and saves storage state.",
+        "Guards allowlist requires a written reason.",
+        "Disposable stack uses PGlite or docker postgres on random ports and seeds with seeded-data-rng."
+      ],
+      "depends_on": [
+        "vitest-pglite-kit",
+        "seeded-data-rng"
+      ],
+      "verification": [
+        "example app: e2e green headless in CI, deliberately failing console error is caught",
+        "trace/video upload on failure"
+      ],
+      "effort": "L",
+      "priority": "P0",
+      "external": [
+        "@playwright/test"
+      ],
+      "lessons": [
+        "Fail tests on console errors and unexpected network failures.",
+        "Test degraded modes: the product must say honestly what is off."
+      ],
+      "repos_with_it": 7
+    },
+    {
+      "id": "a11y-gate",
+      "name": "Accessibility gate: axe plus measured metrics",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "axe-core WCAG 2.2 AA scans per page with written-reason allowances (and dead-allowance reporting), plus numeric measurements (44 px targets, 18 px text, contrast via painted pixel, 200% zoom) written",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "tests/a11y/measure.ts",
+            "tests/a11y/public-surfaces.spec.ts"
+          ],
+          "role": "primary",
+          "take": "tests/a11y/measure.ts (490 lines): typography 18px/1.5, 44x44 targets, contrast via painted pixel, zoom; JSON report."
+        },
+        {
+          "repo": "stridez",
+          "paths": [
+            "e2e/helpers/a11y.ts"
+          ],
+          "role": "secondary",
+          "take": "e2e/helpers/a11y.ts: axe WCAG 2.2 AA tags, allowances need a written reason >= 15 chars"
+        },
+        {
+          "repo": "gmblr",
+          "paths": [
+            "scripts/verify-browser.mjs"
+          ],
+          "role": "secondary",
+          "take": "Viewport matrix measurement and axe harness."
+        }
+      ],
+      "best_of_breed_reason": "nitksaa's measurements find what axe cannot (target size, painted contrast, zoom); stridez's allowance discipline stops allowlists rotting; together they define the gate.",
+      "absorbs": [
+        "evntx/a11y-axe-e2e",
+        "getfit/playwright-e2e-axe-suite",
+        "gmblr/a11y-measurement-and-axe-test-harness",
+        "isw/a11y-axe-e2e-harness",
+        "nitksaa/a11y-measurement-harness",
+        "stridez/a11y-perf-gate-tooling",
+        "vep/axe-wcag-gate"
+      ],
+      "interface": "expectNoA11yViolations(page, {allow:[{rule, selector, reason}], tags}); measurePage(page, {minTarget:44, minFont:18, zoom:2}) -> report; a11y.config.ts lists pages and viewports; asserts rulesRun > 0.",
+      "generalization": [
+        "Parameterise thresholds (some products need 44px/18px low-literacy rules, defaults WCAG AA).",
+        "Both light and dark schemes scanned.",
+        "Allowance unused => fail."
+      ],
+      "depends_on": [
+        "e2e-playwright-kit"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "fixture pages with known violations: detected; allowance with short reason rejected",
+        "runs on example app in CI"
+      ],
+      "effort": "M",
+      "priority": "P0",
+      "external": [
+        "@axe-core/playwright"
+      ],
+      "lessons": [
+        "Assert rules passed (rulesRun > 0), not just 'no violations'.",
+        "Allowances need written reasons and die when unused."
+      ],
+      "repos_with_it": 7
+    },
+    {
+      "id": "ui-guard-tests",
+      "name": "Design token contrast, copy and layout guard tests",
+      "layer": "design",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "Fast unit tests that enforce design rules without a browser: token and theme contrast ratios, forbidden copy (emoji, banned words, hype), layout and design assertions, and mobile overflow checks.",
+      "sources": [
+        {
+          "repo": "evntx",
+          "paths": [
+            "apps/web/test/tokens.test.ts"
+          ],
+          "role": "primary",
+          "take": "Vitest reads globals.css as text, resolves token pairs per theme and asserts WCAG ratios (body 7:1, text 4.5:1, state colours on washes, primary label on signal, focus ring); no browser."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "tests/pages/theme-css.test.ts"
+          ],
+          "role": "secondary",
+          "take": "theme-css-contrast-tests: parses theme CSS and checks pairs per theme."
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "e2e/design-system.spec.ts"
+          ],
+          "role": "secondary",
+          "take": "Asserts computed styles instead of screenshots: type scale, typefaces, row pitch, measure, two themes"
+        }
+      ],
+      "best_of_breed_reason": "evntx's token-level contrast test catches regressions at the source; harness's theme CSS parser covers shipped CSS; the guard specs encode brand rules.",
+      "absorbs": [
+        "evntx/token-contrast-test",
+        "getfit/design-e2e-assertion-suite",
+        "harness/theme-css-contrast-tests",
+        "isw/copy-and-layout-guard-specs",
+        "tcktng/design-guard-tests",
+        "web-design/playwright-mobile-overflow-audit"
+      ],
+      "interface": "contrastPairs(tokens, pairs[], {min}); themeCssContrast(cssFiles); copyGuard({denylist, emojiPolicy}); layoutGuard(rules); overflowAudit(pages, viewports).",
+      "generalization": [
+        "Pairs and rules from the design-system token file (tokens-core).",
+        "Copy rules configurable per brand."
+      ],
+      "depends_on": [
+        "tokens-core",
+        "e2e-playwright-kit"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "self-tests with failing token pair, banned copy, overflowing fixture page"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Contrast regression tests on tokens catch the cheapest failures first."
+      ],
+      "repos_with_it": 6
+    },
+    {
+      "id": "quality-budget-gates",
+      "name": "Budget gates: bundle size, query counts, Core Web Vitals",
+      "layer": "tooling",
+      "track": "ts-next",
+      "category": "testing-qa",
+      "summary": "Numeric budgets that fail CI: first-load JS per page from the Next manifest, SQL statement counts per operation (counter verified to count), and CWV/Lighthouse thresholds",
+      "sources": [
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/web/scripts/check-bundle-budget.mjs",
+            ".github/workflows/ci.yml"
+          ],
+          "role": "primary",
+          "take": "check-bundle-budget (250 KB gzip first-load per page), query-count budget harness (counts via prepareQuery patch; earlier hook counted zero so every budget passed vacuously)"
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "architecture/agent_optimized_interface_architecture.md"
+          ],
+          "role": "secondary",
+          "take": "UX/a11y/CWV standards pack giving the thresholds."
+        }
+      ],
+      "best_of_breed_reason": "vep is the only repo with real budgets and the query-count idea with a lesson about a vacuous counter.",
+      "absorbs": [
+        "vep/bundle-budget-gate",
+        "vep/query-count-budget-test-harness",
+        "vep/web-quality-gates",
+        "web-design/ux-a11y-cwv-standards-pack"
+      ],
+      "interface": "checkBundleBudget({manifest, kb:250}); withQueryCounter(db, fn) -> {count, statements}; expectQueries(fn).toBeLessThanOrEqual(n); lighthouse budget file; standards.md.",
+      "generalization": [
+        "Budgets in one config file; counters pluggable per ORM.",
+        "Counter self-test: a known query must count 1."
+      ],
+      "depends_on": [
+        "vitest-pglite-kit"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "counter sanity test, bundle gate against fixture manifest"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Verify the counter counts, or every budget passes vacuously.",
+        "Budget in numbers the product team picked for its device class."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "eval-harness",
+      "name": "Eval harness with threshold gates and honest outcomes",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "Golden-set evaluation runner for AI features with thresholds, validation of the golden files before scoring, exit codes 0 pass/skip, 1 gate failed, 2 untrustworthy",
+      "sources": [
+        {
+          "repo": "nitksaa",
+          "paths": [
+            "evals/run-evals.ts",
+            "evals/suites.ts"
+          ],
+          "role": "primary",
+          "take": "ai-eval-gates harness: golden sets (extraction F1 0.90, merge precision 0.95 with recall guard, draft copy 100% no invented facts), load.ts validation, exit codes 0/1/2"
+        },
+        {
+          "repo": "vep",
+          "paths": [
+            "apps/ai-gateway/evals/run.py"
+          ],
+          "role": "secondary",
+          "take": "11 numbered evals with EVAL_THRESHOLDS, slices, kappa and rollback rules."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "scripts/golden.ts"
+          ],
+          "role": "secondary",
+          "take": "Golden-set harness with required cases (missingRequiredCases) and quality-gate runner turning"
+        }
+      ],
+      "best_of_breed_reason": "nitksaa's exit-code contract and validation are the cleanest; vep's thresholds as data and picasso's required-case and unavailable semantics complete it.",
+      "absorbs": [
+        "nitksaa/ai-eval-gates-harness",
+        "vep/llm-eval-harness-ci-gate",
+        "picasso/golden-set-harness"
+      ],
+      "interface": "defineEval({id, golden, score(item, output) -> number, threshold, slices?}); runEvals({providers, maxUnavailableShare}) -> exit 0/1/2; requiredCases([...]); report JSON; waive via explicit env with step summary.",
+      "generalization": [
+        "Provider is an interface; a deterministic fake provider ships for CI.",
+        "Golden files validated (schema, counts) before scoring.",
+        "Unavailable never counts as pass."
+      ],
+      "depends_on": [
+        "config-env"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "self-tests: threshold failure exit 1, unavailable share exit 2, missing required case fails",
+        "CI eval job example"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Unavailable must never pass.",
+        "Validate golden data before scoring it."
+      ],
+      "repos_with_it": 3
+    },
+    {
+      "id": "verify-all-gate",
+      "name": "Local verify-all gate and quality-gate runner",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "One command that runs every check sequentially or sharded without stopping at the first failure, reruns failures once, and writes a PASS / PASS-ON-RERUN / FAIL status per step",
+      "sources": [
+        {
+          "repo": "isw",
+          "paths": [
+            "scripts/verify-all.sh",
+            "scripts/e2e-db.sh"
+          ],
+          "role": "primary",
+          "take": "local-verify-all-gate: typecheck, lint, builds, web suite in six shards, a11y, etc., --last-failed rerun, status.txt."
+        },
+        {
+          "repo": "picasso",
+          "paths": [
+            "src/lib/gates/runner.ts"
+          ],
+          "role": "secondary",
+          "take": "Quality gate runner: re-stamps blocking from one definition, throws become unavailable."
+        }
+      ],
+      "best_of_breed_reason": "isw's runner is what makes CI-less repos safe (isw CI never ran); picasso's semantics prevent silent passes.",
+      "absorbs": [
+        "isw/local-verify-all-gate",
+        "picasso/quality-gate-runner"
+      ],
+      "interface": "foundry verify [--only a,b] [--shard 3/6]; verify.config.ts steps: [{id, cmd, blocking, retry}]; output status.json + status.txt.",
+      "generalization": [
+        "Steps are data; CI calls the same runner.",
+        "Status file machine readable."
+      ],
+      "depends_on": [
+        "ci-github-actions"
+      ],
+      "verification": [
+        "self-tests with passing, failing, flaky and unavailable steps",
+        "run on example app"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Never stop at the first failure; report all.",
+        "A gate that cannot run is not a pass."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "seeded-data-rng",
+      "name": "Deterministic seeded data: RNG streams and demo worlds",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "Named-stream seeded RNG (adding a row never reshuffles the dataset), relative dates, chunked inserts, a seeder orchestrator in dependency order",
+      "sources": [
+        {
+          "repo": "stridez",
+          "paths": [
+            "src/lib/seed/rand.ts",
+            "src/lib/seed/config.ts"
+          ],
+          "role": "primary",
+          "take": "makeRand(...parts): independent streams per named purpose (int, float, pick, weighted, shuffle, sample, gauss clamped to 3 sigma, fork); byte-identical seeding per SEED"
+        },
+        {
+          "repo": "edubuddy",
+          "paths": [
+            "src/db/seed/context.ts"
+          ],
+          "role": "secondary",
+          "take": "Mulberry32, insertChunked, orchestrator that truncates and auto-discovers module seed files"
+        },
+        {
+          "repo": "getfit",
+          "paths": [
+            "src/server/seed.ts"
+          ],
+          "role": "secondary",
+          "take": "seedDatabase(handle, now) with dates relative to now so demos"
+        }
+      ],
+      "best_of_breed_reason": "stridez's named streams are the correct RNG design; edubuddy's orchestrator and evntx's through-services rule make the data valid.",
+      "absorbs": [
+        "edubuddy/deterministic-seed-framework",
+        "evntx/demo-seed-scenario-engine",
+        "getfit/seeded-demo-dataset-generator",
+        "stridez/seed-deterministic-rng-demo-data"
+      ],
+      "interface": "makeRand(seed, ...parts) -> Rand; rand.fork(name); daysAgo(n, now); seedAll({modules, seed, now}); defineSeeder({id, after:[...], run(ctx)}); insertChunked.",
+      "generalization": [
+        "Dates relative to a passed 'now'.",
+        "Seeders discover by convention (seed.ts) and sort by dependency.",
+        "Seeded data must pass invariant checks."
+      ],
+      "depends_on": [
+        "vitest-pglite-kit"
+      ],
+      "verification": [
+        "tsc --noEmit",
+        "determinism test: two runs byte-identical; adding a stream does not change others"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "lessons": [
+        "Named streams keep data stable when schemas grow.",
+        "Seed through real services so ledger and audit rows are valid."
+      ],
+      "repos_with_it": 4
+    },
+    {
+      "id": "seo-html-audit-gate",
+      "name": "Static site content validation and post-build SEO audit gate",
+      "layer": "tooling",
+      "track": "static",
+      "category": "testing-qa",
+      "summary": "Pre-build content validation (schemas, slugs, frontmatter, emoji policy) and post-build crawl of dist: required endpoints/assets, one h1, titles/descriptions/canonical/og, JSON-LD validity",
+      "sources": [
+        {
+          "repo": "planet-group",
+          "paths": [
+            "tools/validate.mjs",
+            "tools/audit.mjs"
+          ],
+          "role": "primary",
+          "take": "content-validation-gate, editorial-quality-gates (validate.mjs/audit.mjs, score = 100 - 10*issues - 2*warnings)"
+        },
+        {
+          "repo": "web-design",
+          "paths": [
+            "tools/verify_seo_geo_sxo.py"
+          ],
+          "role": "secondary",
+          "take": "SEO/GEO/SXO audit with Playwright checks at 390x844 and 1280x800 and an optimiser."
+        }
+      ],
+      "best_of_breed_reason": "planet-group's gate has been run on every build; web-design's browser checks are additive.",
+      "absorbs": [
+        "planet-group/content-validation-gate",
+        "planet-group/editorial-quality-gates",
+        "planet-group/post-build-seo-audit-gate",
+        "web-design/seo-geo-sxo-audit-gate"
+      ],
+      "interface": "foundry-audit validate --config site.config.json; foundry-audit crawl dist --required [...]; rules as data; JSON report; exit 1 on issues.",
+      "generalization": [
+        "Required file list configurable (llms.txt, rss.xml, sitemap.xml).",
+        "Emoji rule configurable.",
+        "Optional Playwright layer."
+      ],
+      "depends_on": [],
+      "verification": [
+        "fixture site with known issues: each rule reports",
+        "runs in CI on the example static site"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "gray-matter",
+        "playwright (optional)"
+      ],
+      "lessons": [
+        "Crawl the built output, not the source.",
+        "Required assets: 404.html, _headers, sitemap, robots."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "offline-smoke-harness",
+      "name": "Offline smoke harness with simulated providers",
+      "layer": "tooling",
+      "track": "node",
+      "category": "testing-qa",
+      "summary": "Boot the real app under a hostile network (any non-loopback request fails) with simulated providers and a seeded workspace, then walk key routes; guard fails if the process exits before all tests ran.",
+      "sources": [
+        {
+          "repo": "web-dashboard",
+          "paths": [
+            "scripts/smoke-test.js",
+            "scripts/test-clock.js"
+          ],
+          "role": "primary",
+          "take": "Single 53k-line smoke file with registered test cases, TEST_ONLY filter, exit guard, temp DATA_DIR, in-process stand-in servers via overridable base URLs, Date shifter."
+        },
+        {
+          "repo": "harness",
+          "paths": [
+            "scripts/desktop-smoke.cjs"
+          ],
+          "role": "secondary",
+          "take": "Electron offline smoke test (xvfb, fails on non-loopback request, verifies preload bridge) and simulated"
+        }
+      ],
+      "best_of_breed_reason": "Both prove the product works without outside services; web-dashboard's structure should be split, not copied.",
+      "absorbs": [
+        "web-dashboard/offline-smoke-test-harness",
+        "harness/desktop-offline-smoke-test",
+        "harness/simulated-provider-demo-workspace"
+      ],
+      "interface": "defineSmoke({name, run}); runSmoke({only}); startStubServers({telegram, google}); withDateShift(date); assertNoExternalRequests().",
+      "generalization": [
+        "Split by feature; shared harness only.",
+        "Base URLs overridable by env for stubs."
+      ],
+      "depends_on": [
+        "test-kit-node"
+      ],
+      "verification": [
+        "self-test: external request fails; exit guard trips when a case is skipped"
+      ],
+      "effort": "M",
+      "priority": "P2",
+      "lessons": [
+        "Make unexpected external requests fail the run.",
+        "Guard against the process exiting before all tests ran."
+      ],
+      "repos_with_it": 2
+    },
+    {
+      "id": "pytest-ruff-dualdb-baseline",
+      "name": "Python pytest + ruff baseline with dual-database matrix",
+      "layer": "tooling",
+      "track": "python",
+      "category": "testing-qa",
+      "summary": "pyproject baseline (ruff, pytest, coverage) and a fixture running the same tests against SQLite and Postgres.",
+      "sources": [
+        {
+          "repo": "gmblr",
+          "paths": [
+            "pyproject.toml",
+            "requirements.txt"
+          ],
+          "role": "primary",
+          "take": "python-ruff-pytest-baseline and dual-database-pytest-matrix."
+        }
+      ],
+      "best_of_breed_reason": "Only repo with the dual-DB matrix.",
+      "absorbs": [
+        "gmblr/python-ruff-pytest-baseline",
+        "gmblr/dual-database-pytest-matrix"
+      ],
+      "interface": "pyproject.toml template; conftest db_backend fixture parametrised (sqlite|postgres); CI matrix.",
+      "generalization": [
+        "Postgres via service container; skip with reason when unavailable (visible in report)."
+      ],
+      "depends_on": [],
+      "verification": [
+        "pytest on sample app in both backends",
+        "ruff check"
+      ],
+      "effort": "M",
+      "priority": "P1",
+      "external": [
+        "pytest",
+        "ruff",
+        "psycopg"
+      ],
+      "lessons": [
+        "Run the suite on every supported DB, or dialect bugs ship."
+      ],
+      "repos_with_it": 1
+    }
+  ],
+  "deferred": [
+    {
+      "module": "edubuddy/sensitive-case-register",
+      "reason": "Vertical schema for school safeguarding incidents (committee ownership, statutory due dates, sealed parties, anonymous reports). Its reusable ideas (access log with purpose, hashed claim token) are covered by consent-ledger and audit-log; the register itself belongs to an education vertical."
+    },
+    {
+      "module": "harness/exposure-tunnel-guard",
+      "reason": "Specific to a local-first desktop control plane that may be exposed through a tunnel (public-tunnel suffix list, 127.0.0.1 listener). Revisit in an Electron/local-agent cluster; the tightening-limits-when-exposed idea can be added to rate-limit-core later."
+    },
+    {
+      "module": "harness/hosting-publish-vercel-railway",
+      "reason": "Product feature (publish a generated site to Vercel or Railway through their APIs with a stored token). Not an ops module for Foundry apps; revisit if Foundry gains one-click publishing, reusing secret-resolver for tokens."
+    },
+    {
+      "module": "expenseflow/telegram-webhook-admin-scripts",
+      "reason": "Telegram webhook set/info/delete admin scripts belong to a messaging/bots cluster; the only generic part (webhook admin CLI) is a few dozen lines."
+    },
+    {
+      "module": "web-dashboard/hack-integrity-cloaking-detector",
+      "reason": "WordPress/agency vertical (detects injected content and cloaking on client sites). Not a general ops capability; belongs to a web-agency vertical."
+    },
+    {
+      "module": "web-design/wp-audit-remediation-sop",
+      "reason": "WordPress remediation standard operating procedure; vertical process document for the agency product."
+    },
+    {
+      "module": "web-design/wp-theme-bootstrap-kit",
+      "reason": "WordPress theme bootstrap; vertical template for the agency product, not part of the shared ops/security/quality layer."
+    },
+    {
+      "module": "gmblr/low-literacy-usability-study-protocol",
+      "reason": "Research protocol document for a specific audience; belongs to a design-research/process cluster, not to testing infrastructure (the measurable parts are in a11y-gate)."
+    },
+    {
+      "module": "rolo/link-handshake-verifier-scripts",
+      "reason": "Verifier scripts specific to one Flutter app and its Next backend pairing; the generic idea (client calls vs server routes) is covered by the contract-audit rule pack in ci-guard-scanners."
+    }
+  ],
+  "gaps": [
+    "No shared, production-grade metrics layer: counters/histograms with a Prometheus or OTLP endpoint, SLO definitions and alert rules; every repo has at most ad-hoc counters or Sentry events.",
+    "No uptime/alerting and incident runbook templates for Foundry apps themselves (only agency-style site monitors exist); no paging integration or status page.",
+    "No secret/key rotation tooling: envelope encryption has no rotate/re-encrypt migration, signed tokens have no key id, session secrets rotate only by restarting.",
+    "No supply-chain gates: SBOM, npm audit/pip-audit policy, dependency review, Dependabot/Renovate config, pinned base-image digests, image scanning (Trivy/Grype). Only vep has an SBOM job.",
+    "No CSRF/session-cookie hardening module for Next/Node (only the Python content-machine implementation exists); no generic origin check middleware for route handlers.",
+    "No verified Postgres restore drill: backups exist (pg_dump to S3) but nothing schedules a restore into a scratch database and verifies it; SQLite restore is only drilled in one repo.",
+    "No migration safety tooling: expand/contract checklist, lock-timeout guard, dry-run on a production-sized copy, rollback plan generator.",
+    "No distributed idempotency/queue-safe locking primitive shared across replicas (rate limits and health auto-heal are per-process or ad hoc advisory locks).",
+    "No visual regression testing, Lighthouse CI wiring, DAST/ZAP baseline or security-header scanner in CI.",
+    "No contract tests for inbound/outbound webhooks (signature verification fixtures, replay protection, retry semantics) as a reusable kit.",
+    "No load/soak test harness (k6/autocannon scripts with budgets) beyond one repo's PERF_COUNT seed-size perf job.",
+    "No log retention/shipping story (Railway logs are short-lived): no drain config, no log-based alert, no PII-retention policy on logs.",
+    "No Node-side equivalent of the Python NetworkGuard (fail tests on any real network use) and no shared HTTP mock server contract for provider fakes.",
+    "No production-readiness checklist generator that reads the actual app (env names, routes, DB tables) and emits the filled-in runbook, DSR table map and RLS exemptions.",
+    "No generic feature-flag service (percentage rollouts, per-tenant overrides with audit) beyond the kill-switch resolver.",
+    "No Docker image verification in CI in any repo: Dockerfiles exist for most apps, but the evntx, web-dashboard, nitksaa and vep images were never built in CI; only the edubuddy and content-machine images are known to deploy."
+  ],
+  "json_path": "/home/user/Misc/foundry/docs/synthesis/clusters/ops-security-quality.json",
+  "md_path": "/home/user/Misc/foundry/docs/synthesis/clusters/ops-security-quality.md"
+}

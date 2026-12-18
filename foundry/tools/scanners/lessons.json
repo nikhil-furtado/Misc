@@ -1,0 +1,379 @@
+{
+ "$comment": "Defect lessons of this unit in the module manifest lessons shape: each names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file. test/lessons.test.mjs validates this file and test/probes.test.mjs runs every probe.",
+ "lessons": [
+  {
+   "id": "INV-guard-scanners-1",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A finding carries a rule id, a file, a line, a severity and a static message from the rule catalogue, never the matched text, so a secret in a scanned file cannot reach stdout, stderr, a report or an API result.",
+   "test": "test/output.test.mjs::[INV-guard-scanners-1] a finding carries rule, file, line and a static message, never the matched text",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "if (hit) out.push(makeFinding(rule, info.rel, i + 1));",
+    "replace": "if (hit) out.push({ ...makeFinding(rule, info.rel, i + 1), excerpt: line.trim() });"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-2",
+   "class": "defect",
+   "severity": "security",
+   "rule": "Neither a denylist term nor a rule's pattern text is ever printed: the denylist itself is the thing that must not leak, so a finding names its rule and nothing it matched on.",
+   "test": "test/output.test.mjs::[INV-guard-scanners-2] neither a denylist term nor a rule's pattern appears in any output",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "message: `${def.message} Fix: ${def.hint}`,",
+    "replace": "message: `${def.message} Fix: ${def.hint} (${def.regex ?? \"\"})`,"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-3",
+   "class": "defect",
+   "severity": "security",
+   "rule": "Errors about malformed configuration, denylists and allow lists are static text; they never echo the file, a parser snippet or a value from it.",
+   "test": "test/output.test.mjs::[INV-guard-scanners-3] errors about malformed input are static and never echo the file",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "catch { throw new ScannerError(\"the denylist file is missing or is not valid JSON\"); }",
+    "replace": "catch (e) { throw new ScannerError(e.message); }"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-4",
+   "class": "defect",
+   "severity": "security",
+   "rule": "PROVENANCE.md is outside the copy set and may name sources: the same names in src or docs fail, only the exact excluded name is dropped, and a manifest whose files.exclude does not list PROVENANCE.md is itself a finding.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-4] PROVENANCE.md may name sources and is excluded; the same names in src fail; a manifest that forgets to exclude it fails",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "if (manifest && !exclude.includes(\"PROVENANCE.md\"))",
+    "replace": "if (false)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-5",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A literal default on an environment read whose name or assigned variable says SECRET, PASSWORD, TOKEN, KEY or HASH fails, in every default syntax; public keys and commit hashes are not secrets; a name counts when any of its tokens ends with a secret word (JWTSECRET, DBPASSWORD, APIKEY), an empty-string default is an error too, and so is a default through an upper-case constant. Python keyword defaults and pydantic Field defaults (lower- or upper-case field names) count, and so do a cast in parentheses and an optional call before the default ((process.env.X as string) ?? 'v', process.env.X?.trim() ?? 'v'); a trailing qualifier (SALT_ROUNDS, TOKEN_URL), a data-structure key (CACHE_KEY), PWD, a publishable key and an ordinary word ending in a secret word (MONKEY) do not; a shell, compose, env or Dockerfile default (${NAME:-literal}, ${NAME-literal}, ${NAME:=literal}) on a secret name fails too, and so does a Dockerfile ARG or ENV with a literal value (ARG NAME=literal, ENV NAME literal), while ${NAME:?}, an empty default, a bare ARG and a reference to another variable do not.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-5] a literal default on a SECRET, PASSWORD, TOKEN, KEY or HASH name is reported",
+   "probe": {
+    "file": "failopen.mjs",
+    "find": "const hits = tokens.filter((t, i) => (SECRET_TOKENS.has(t) || (SECRET_SUFFIX.test(t) && !SUFFIX_WORDS.has(t))) && !(t === \"KEY\" && DATA_KEYS.has(tokens[i - 1])));",
+    "replace": "const hits = [];"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-6",
+   "class": "defect",
+   "severity": "security",
+   "rule": "Math.random in platform code fails, because a predictable value must never become an identifier, a token or a code; comments, tests and UI layers are exempt; a Math.random reference and Python's random module (its functions and a from-import) count the same; text inside a plain quoted string only names the call and is not a finding, while a call inside a template expression is.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-6] Math.random in platform code is reported, comments and UI layers are not",
+   "probe": {
+    "file": "failopen.mjs",
+    "find": "matches(kind === \"py\" ? RE.pyRandom : RE.mathRandom, text)",
+    "replace": "[]"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-7",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A dev bypass flag, a fixed one-time code or a dummy login path fails everywhere except the one bootstrap module that owns dev bypasses behind assertNotProduction; the home is the module id or that module's own directory (modules/, src/foundry/ or .foundry/base/ followed by its id), never any other directory of that name.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-7] a dev bypass flag, fixed OTP or dummy login is reported outside auth-bootstrap only",
+   "probe": {
+    "file": "failopen.mjs",
+    "find": "return opts.moduleId === home || [\"modules\", \"src/foundry\", \".foundry/base\"].some((at) => `/${info.rel}`.includes(`/${at}/${home}/`));",
+    "replace": "return true;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-8",
+   "class": "defect",
+   "severity": "security",
+   "rule": "NODE_ENV alone is not a production guard: a check on it passes only next to APP_ENV or assertNotProduction, or next to a flag such as isProduction that the file defines from APP_ENV; the variable the comparison is assigned to never counts as context. Bracket, switch and includes spellings are comparisons, and a flag later reassigned from NODE_ENV is not context on that line.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-8] NODE_ENV alone is not a guard but APP_ENV and assertNotProduction are",
+   "probe": {
+    "file": "failopen.mjs",
+    "find": "for (const index of nodeEnvGuards(text))",
+    "replace": "for (const index of [])"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-9",
+   "class": "defect",
+   "severity": "security",
+   "rule": "Every provider key shape, private key, token, credential URL and hash is a finding in source; a documented example key is allowed only in test files and only by its sha-256, never as a string in the allow list.",
+   "test": "test/secrets.test.mjs::[INV-guard-scanners-9] every secret shape is found in a source file, and a documented example key is allowed in tests only",
+   "probe": {
+    "file": "secrets.mjs",
+    "find": "notAllowedExample: (m, _line, info) => !(info.isTest && ALLOWED.has(sha256(m[1] ?? m[0]))),",
+    "replace": "notAllowedExample: (m, _line, info) => !ALLOWED.has(sha256(m[1] ?? m[0])),"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-10",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A committed .env file or private key file is reported by name even when it is empty; only examples, samples and templates are exempt.",
+   "test": "test/secrets.test.mjs::[INV-guard-scanners-10] a committed env file or key file is reported by name, examples and templates are not",
+   "probe": {
+    "file": "secrets.mjs",
+    "find": "for (const r of NAME_RULES) if (r.re.test(file.info.base)",
+    "replace": "for (const r of NAME_RULES) if (false && r.re.test(file.info.base)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-11",
+   "class": "defect",
+   "severity": "security",
+   "rule": "An allow entry names one rule, one path and a reason, and may not cover the whole tree or a whole top-level directory, so an exception cannot grow into a hole; an allow path is anchored at the scan root, so a bare file name names that one file and never every file of that name.",
+   "test": "test/content-guard.test.mjs::[INV-guard-scanners-11] an allow entry needs a reason and may never cover the whole tree",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "if (coversWholeTree(entry.path) || broadAllowPath(entry.path)) throw",
+    "replace": "if (false) throw"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-12",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A committed database file, SQLite file under any name, database dump, or CSV with e-mail, phone or name columns and more than three data rows fails the copy set.",
+   "test": "test/pii.test.mjs::[INV-guard-scanners-12] a committed database file or dump, and a CSV of personal columns with more than three rows, fail",
+   "probe": {
+    "file": "pii.mjs",
+    "find": "if (DATA_NAME.test(file.info.base) || sqliteMagic)",
+    "replace": "if (sqliteMagic)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-13",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "A short name in the denylist matches as a whole token only (case-sensitive at two characters), so it never flags an ordinary word that contains it.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-13] short names match as whole tokens only, so they cannot flag ordinary words",
+   "probe": {
+    "file": "build-denylist.mjs",
+    "find": "return term.length <= A.tokenMaxLength ? \"token\" : \"substring\";",
+    "replace": "return \"substring\";"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-14",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A generated denylist is identifying: a copy of it that git would commit, or any copy in a module copy set, is a finding.",
+   "test": "test/brand.test.mjs::[INV-guard-scanners-14] a denylist that git would commit is a finding, one that is ignored is not",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "if (denylistCommitted(opts, file.info.rel))",
+    "replace": "if (false)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-15",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A scanner must prove it finds what it guards: every rule carries a fixture it flags and a clean fixture it ignores, and a rule without either fails the run before anything is scanned.",
+   "test": "test/content-guard.test.mjs::[INV-guard-scanners-15] a rule proves it finds what it guards: both fixtures are required and run",
+   "probe": {
+    "file": "content-guard.mjs",
+    "find": "if (run(text).length === 0) problems.push(",
+    "replace": "if (false) problems.push("
+   }
+  },
+  {
+   "id": "INV-guard-scanners-16",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A scan that covers no files, cannot read a file, or meets a text file over the size cap fails closed instead of reporting a clean result.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-16] a scan that covers nothing, or cannot read a file, fails closed",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "if (stats.files === 0 && !opts.allowEmpty)",
+    "replace": "if (false)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-17",
+   "class": "defect",
+   "severity": "security",
+   "rule": "Symbolic links are never followed: a link is reported (an error in a copy set) and the file behind it is not read, so a link cannot smuggle outside content in or hide a file.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-17] symbolic links are never followed: a link to a secret outside the tree is not read",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "if (e.isSymbolicLink()) skipped.push({ rel: r, reason: \"symlink\" });",
+    "replace": "if (e.isSymbolicLink()) files.push({ rel: r, abs: p, size: 4096 });"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-18",
+   "class": "design",
+   "severity": "correctness",
+   "rule": "Run guards first, they are cheap: the guard command is the first verification step, before tests and builds.",
+   "mapped_to": "AGENT.md#gotchas"
+  },
+  {
+   "id": "INV-guard-scanners-19",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The scanners scan their own unit: a hostname, chat id, person name, secret-shaped value, bypass flag or committed denylist in the scanner sources fails the self-scan.",
+   "test": "test/selfscan.test.mjs::[INV-guard-scanners-19] the scanner unit passes its own copy-set scan, and a planted violation fails it",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "export const sha256 = (value) =>",
+    "replace": "export const nonce = () => Math.random();\nexport const sha256 = (value) =>"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-20",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The denylist writer refuses a path that git would commit, writes the file readable by its owner only, and prints counts, never terms.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-20] the writer refuses a path git would commit and the CLI prints counts, never terms",
+   "probe": {
+    "file": "build-denylist.mjs",
+    "find": "if (!force && (state === \"tracked\" || state === \"untracked\"))",
+    "replace": "if (false)"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-21",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A term that is shaped like a secret is dropped from the generated denylist and counted, never written, whether it is bare or quoted.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-21] a secret-shaped term is dropped and counted, never written",
+   "probe": {
+    "file": "build-denylist.mjs",
+    "find": "if (secretShaped(term)) { dropped++; continue; }",
+    "replace": "if (false) { dropped++; continue; }"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-22",
+   "class": "defect",
+   "severity": "security",
+   "rule": "An entry the scan cannot read (a file that cannot be opened, a directory that cannot be listed, a code or text file that reads as binary) is an error finding, never a silent skip.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-22] an entry the scan cannot read is an error, never a silent skip",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "try { data = readFileData(f); } catch { out.push(makeFinding(SCAN_RULES.unreadable, f.rel, 1)); continue; }",
+    "replace": "try { data = readFileData(f); } catch { continue; }"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-23",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set scan never runs without names: with no denylist given it builds one from the survey index (merged with the generated file) or uses the generated file, and with neither brand.denylist-missing is an error whatever requireDenylist a caller passes, in the API and in `guard.mjs <dir> --copy-set` of a checkout with no survey; only an explicit opt-out (--no-denylist, denylist false) scans without names, a tree scan without names reports a warning, and a corrupt generated denylist is refused by every entry point (the API's tree scan too), never read as no names.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-23] a copy-set scan never runs without names: no denylist file means one built in memory, and none at all is an error",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "...opts, requireDenylist: true,",
+    "replace": "requireDenylist: true, ...opts,"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-24",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set scan skips exactly the entries add never copies (.git, node_modules and .verify at any depth, as tools/cli/src/fsx.mjs walk does): files under coverage, caches and .venv are scanned, build output and caches are hygiene.build-output, .venv is copyset.dependency-dir, and a node_modules directory is reported as copyset.dependency-dir without being read; a tree scan counts the directories it skipped.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-24] a copy set skips exactly what add skips: build output, caches and .venv are read and reported, node_modules is reported unread",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "const { files, skipped, skippedDirs } = walk(root, { skip: COPY_SET_SKIP });",
+    "replace": "const { files, skipped, skippedDirs } = walk(root);"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-25",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "Scan time stays linear in the input: env-read patterns are anchored, repetition inside patterns is bounded (a credential name is at most 64 characters on each side of its keyword), a rule context is two bounded searches rather than a wildcard run over the line, regex-literal ends are computed in one pass, NODE_ENV context is computed once per line and per file, and line numbers come from line starts computed once, so a 1 MB single-line file of 'token ', 'Bearer ', unclosed regex classes or NODE_ENV checks, or a file of 60,000 hits, scans in seconds; the same holds for .sql files (rows counted per statement in one forward pass) and for the comment lexer (forks that merge or diverge, deep templates, f-string fields, unclosed comments).",
+   "test": "test/output.test.mjs::[INV-guard-scanners-25] a 1 MB single-line file and a file of many hits scan in bounded time"
+  },
+  {
+   "id": "INV-guard-scanners-26",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The copy set the scanner reads is exactly the set add copies (tools/cli/src/fsx.mjs copySet): PROVENANCE.md, PINS-REQUEST.json and each files.exclude entry are matched as an exact relative path or a basename, never as a glob; an exclude entry with a glob character or that is not a canonical relative path is copyset.manifest-invalid and hides nothing, so src/** cannot hide src.",
+   "test": "test/copyset.test.mjs::[INV-guard-scanners-26] the copy set is exactly what add copies: exclusions match by path or basename, and a glob exclusion hides nothing and is a finding",
+   "probe": {
+    "file": "copy-set.mjs",
+    "find": "const kept = files.filter((f) => !out.has(f.rel) && !out.has(base(f.rel)) &&",
+    "replace": "const kept = files.filter((f) => !out.has(f.rel) &&"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-27",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A denylist that names nothing counts as missing: an empty term list, or a generated list with no repository names, raises brand.denylist-missing (an error in a copy set or with --require-denylist), in the API and through the CLI with an empty generated file.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-27] a denylist that names nothing counts as missing: an empty list, or a generated one with no repository names, never passes a name",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "if (deny && !namesSomething(deny)) deny = null;",
+    "replace": "if (false) deny = null;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-28",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A generated denylist never pre-empts the survey: when the survey index is reachable the list is built from it at scan time and merged with the generated file, so an empty or stale file can add names but never drop one the survey holds.",
+   "test": "test/build-denylist.test.mjs::[INV-guard-scanners-28] a stale or empty generated denylist never drops a name the survey holds: the survey build is merged in",
+   "probe": {
+    "file": "build-denylist.mjs",
+    "find": "return fresh ? mergeDenylists(fresh, loadDenylist(generated)) : generated;",
+    "replace": "return generated;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-29",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A copy-set path ships verbatim, so the denylist names and the hostname shape run over every copy-set file's relative path (directory and file names) and report it at line 0 with the same rule id, never echoing the matched text.",
+   "test": "test/brand.test.mjs::[INV-guard-scanners-29] a listed name or a real hostname used as a file or directory name in a copy set is a finding that never echoes it",
+   "probe": {
+    "file": "brand.mjs",
+    "find": "if (opts.copySet) out.push(...pathFindings(file.info.rel, state, opts));",
+    "replace": "if (false) out.push(...pathFindings(file.info.rel, state, opts));"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-30",
+   "class": "defect",
+   "severity": "security",
+   "rule": "A finding about the scan itself (scan.*, copyset.*, brand.denylist-missing, brand.denylist-committed, or any finding on the scan root '.') can never be allowed away: validateAllow refuses such entries and applyAllow never filters such findings, even through a wildcard.",
+   "test": "test/content-guard.test.mjs::[INV-guard-scanners-30] a finding about the scan itself can never be allowed away: meta rules are refused and never filtered",
+   "probe": {
+    "file": "lib.mjs",
+    "find": "f.file === \".\" || isMetaRule(f.rule) || ",
+    "replace": ""
+   }
+  },
+  {
+   "id": "INV-guard-scanners-31",
+   "class": "defect",
+   "severity": "security",
+   "rule": "The comment lexer that feeds the fail-open scanner never reads code as a comment: template literals keep a stack with brace depth inside ${...}, Python f- and t-strings track {...} fields, format specs and nested same-type quotes (in a raw one a backslash escapes only a quote or a backslash), a '/' that may open a regex or divide (after ')', ']', '}', '!', '++', '--' or a closed template) is read both ways and blanked only where both readings agree, a '/' after a keyword such as return, default or extends opens a regex, a '/*' that never closes is no comment and one spanning lines must start its line, '://' opens no line comment, a line comment ends at every line terminator (a lone CR, and U+2028 and U+2029 in JS), and in .vue, .svelte and .astro files only <script> bodies (and an Astro --- fence) are lexed as code; past a bound on readings or nesting nothing more is blanked.",
+   "test": "test/failopen.test.mjs::[INV-guard-scanners-31] the comment lexer never reads code as a comment: template nesting, a regex after ), f-string braces",
+   "probe": {
+    "file": "lexer.mjs",
+    "find": "fr.push({ t: CODE, d: 0, tpl: true });",
+    "replace": "void 0;"
+   }
+  },
+  {
+   "id": "INV-guard-scanners-32",
+   "class": "defect",
+   "severity": "correctness",
+   "rule": "SQL personal rows are counted per statement in one forward pass: a statement's rows end at its ';' or at the next INSERT, whichever comes first, so another table's rows never count and a file with no ';' scans in linear time.",
+   "test": "test/pii.test.mjs::[INV-guard-scanners-32] SQL rows count per statement in one forward pass: a statement ends at its ';' or the next INSERT, and a 1 MB file without ';' scans fast",
+   "probe": {
+    "file": "pii.mjs",
+    "find": "text.slice(from, Math.min(semi, to))",
+    "replace": "text.slice(from, semi)"
+   }
+  }
+ ]
+}

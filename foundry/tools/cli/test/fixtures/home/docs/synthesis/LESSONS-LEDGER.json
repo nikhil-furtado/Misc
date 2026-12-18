@@ -1,0 +1,18 @@
+{
+  "lessons": [
+    {
+      "id": "L9001",
+      "class_hint": "defect",
+      "candidate": "cand-a",
+      "text": "Keep one copy of the loader.",
+      "target": "u-auth"
+    },
+    {
+      "id": "L9002",
+      "class_hint": "design",
+      "candidate": "cand-a",
+      "text": "Other unit.",
+      "target": "u-ui"
+    }
+  ]
+}

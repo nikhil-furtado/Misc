@@ -1,0 +1,106 @@
+/*
+ * Surface and elevation utilities over token contract v1. Plain classes inside @layer components, so they work in a
+ * static site and a Tailwind app alike and any utility on the same element still wins.
+ *
+ * One edge per element: a border or a shadow, never both (with a border, shadow alpha stays under 0.04).
+ * Glass is opaque unless the browser can blur AND mix colours, and opaque again under reduced transparency or
+ * the solid preset ([data-glass="solid"] on any ancestor, or .glass-solid), so text on it never meets a raw backdrop.
+ */
+@layer components {
+  /* In-flow card: border, no shadow. */
+  .surface {
+    background-color: var(--surface-1);
+    color: var(--ink-1);
+    border: 1px solid var(--line-1);
+    border-radius: var(--radius-card);
+    box-shadow: none;
+  }
+
+  /* Raised card: shadow, no border. */
+  .surface-raised {
+    background-color: var(--surface-1);
+    color: var(--ink-1);
+    border: 0;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  .glass {
+    background-color: var(--surface-1);
+    color: var(--ink-1);
+  }
+
+  /* Coloured glow under a filled control (no border on the same element). */
+  .glow-signal {
+    box-shadow: 0 1px 2px var(--shadow-ambient), 0 10px 22px -10px color-mix(in srgb, var(--signal) 55%, transparent);
+  }
+  .glow-positive {
+    box-shadow: 0 1px 2px var(--shadow-ambient), 0 10px 22px -10px color-mix(in srgb, var(--positive-mark) 55%, transparent);
+  }
+  .glow-caution {
+    box-shadow: 0 1px 2px var(--shadow-ambient), 0 10px 22px -10px color-mix(in srgb, var(--caution-mark) 55%, transparent);
+  }
+  .glow-critical {
+    box-shadow: 0 1px 2px var(--shadow-ambient), 0 10px 22px -10px color-mix(in srgb, var(--critical-mark) 55%, transparent);
+  }
+  .glow-info {
+    box-shadow: 0 1px 2px var(--shadow-ambient), 0 10px 22px -10px color-mix(in srgb, var(--info-mark) 55%, transparent);
+  }
+
+  /* Film grain over a section: a fixed noise tile at the mode's grain opacity; never intercepts the pointer. */
+  .grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Chamfered housing: two cut corners of --chamfer. */
+  .chamfer {
+    --chamfer: 10px;
+    clip-path: polygon(var(--chamfer) 0, 100% 0, 100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, 0 100%, 0 var(--chamfer));
+  }
+
+  /* Ambient page atmosphere: a signal wash fading into the canvas (ink-1 on signal-wash is a gated pair). */
+  .atmosphere {
+    background-color: var(--canvas);
+    background-image: radial-gradient(60rem 28rem at 15% -10%, var(--signal-wash), transparent 70%);
+  }
+}
+
+@supports (background-color: color-mix(in srgb, red 50%, transparent)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @layer components {
+    .glass {
+      background-color: color-mix(in srgb, var(--surface-1) var(--glass-opacity), transparent);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+    }
+  }
+}
+
+/* Reduced transparency and the solid (no-blur) preset: opaque, no filter. */
+@media (prefers-reduced-transparency: reduce) {
+  @layer components {
+    .glass {
+      background-color: var(--surface-1);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+@layer components {
+  [data-glass="solid"] .glass,
+  .glass.glass-solid {
+    background-color: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

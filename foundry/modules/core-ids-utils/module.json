@@ -1,0 +1,287 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "core-ids-utils",
+  "title": "Ids, ports and adapters, cache, event bus and QR",
+  "summary": "Prefixed ULIDs and deterministic ids, ports-and-adapters driver selection with AppContext, cache kit, typed event bus, QR SVG encoder.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "foundation",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "provides": [
+    "id.generate",
+    "port.context",
+    "cache.ttl",
+    "event.bus",
+    "qr.encode"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "env": [
+    {
+      "name": "AI_DRIVER",
+      "required": false,
+      "secret": false,
+      "dev_default": "local",
+      "doc": "Name of the AI driver the app selects; the app reads it and passes it to defineDriver(...).select(choice, settings). This module reads no environment variable."
+    }
+  ],
+  "ports": [
+    {
+      "name": "CacheDriver",
+      "file": "src/cache.ts",
+      "contract_test": "test/port-contract.ts",
+      "adapters": [
+        "memory",
+        "redis"
+      ]
+    }
+  ],
+  "size_budget": {
+    "src_lines": 1500
+  },
+  "lessons": [
+    {
+      "id": "INV-core-ids-utils-1",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "deterministicId and deterministicUuid hash type- and length-framed parts with SHA-256; no hand-rolled hash, no plain join (a 64-bit hash for idempotency keys collided). A part that is not well-formed text (a lone surrogate would hash as U+FFFD) or a finite number is refused with RangeError.",
+      "test": "test/ids.test.ts::[INV-core-ids-utils-1] deterministic ids are SHA-256 of framed parts: shifted separators, types and 100k near-identical seeds never collide"
+    },
+    {
+      "id": "INV-core-ids-utils-2",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "newPublicCode is random from the CSPRNG and never derived from the clock; ids are not document numbers (numbering is a separate module).",
+      "test": "test/ids.test.ts::[INV-core-ids-utils-2] a public code carries no time: codes minted at one instant differ, and the clock never changes one"
+    },
+    {
+      "id": "INV-core-ids-utils-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "newId is strictly increasing per source, inside one millisecond and when the clock steps back.",
+      "test": "test/ids.test.ts::[INV-core-ids-utils-3] newId stays strictly increasing inside one millisecond and when the clock steps back"
+    },
+    {
+      "id": "INV-core-ids-utils-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A driver whose required settings are missing reports configured=false with the missing names; selecting it never throws and its status never carries a setting's value.",
+      "test": "test/ports.test.ts::[INV-core-ids-utils-4] missing credentials yield configured=false with the missing names, no throw and no value"
+    },
+    {
+      "id": "INV-core-ids-utils-5",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Ports answer Result values with a retryable flag (not configured: non-retryable; outage: retryable); a port call never throws to the caller.",
+      "test": "test/ports.test.ts::[INV-core-ids-utils-5] an unconfigured port answers a non-retryable Result and a stub outage a retryable one; neither throws"
+    },
+    {
+      "id": "INV-core-ids-utils-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An unknown driver name is reported as an error naming the known drivers; it is never silently replaced by the default.",
+      "test": "test/ports.test.ts::[INV-core-ids-utils-6] an unknown driver name is reported as not configured, never replaced by the default"
+    },
+    {
+      "id": "INV-core-ids-utils-7",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A cache tier that throws, hangs past driverTimeoutMs or returns unreadable data, and a key or version that cannot be encoded (a lone UTF-16 surrogate, a value whose text conversion throws), is a miss: getOrLoad serves the loader's value and nothing throws (also checked against a stopped real Redis).",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-7] a cache tier that throws, hangs or returns garbage is a miss: the loader's result is served"
+    },
+    {
+      "id": "INV-core-ids-utils-8",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "With a version function, entries are keyed by the current version, so append-only data is fresh as soon as the version moves, regardless of the TTL; a failing version read loads fresh and caches nothing.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-8] a new row in append-only data is seen at once through the version key, long before the TTL"
+    },
+    {
+      "id": "INV-core-ids-utils-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every key carries its tenant (forTenant), so one tenant never reads or invalidates another tenant's entry: a tenant view's clear() drops only that tenant's entries, and the all-tenant clearAll() exists on the root cache only.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-9] [INV-core-ids-utils-18] keys are namespaced by tenant: one tenant never reads or clears another tenant's entry, at any key boundary",
+      "probe": {
+        "file": "src/cache.ts",
+        "find": "return build(`t.${tenantId}`);",
+        "replace": "return build(\"_\");"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A subscriber or adapter that throws or rejects is isolated (reported to onError): publish still resolves and every other subscriber and adapter still runs.",
+      "test": "test/bus.test.ts::[INV-core-ids-utils-10] a throwing or rejecting subscriber or adapter never breaks the publisher or the others"
+    },
+    {
+      "id": "INV-core-ids-utils-11",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Transient events reach live subscribers but never enter the replay ring or an adapter, so since(seq) and forwarders only see durable events.",
+      "test": "test/bus.test.ts::[INV-core-ids-utils-11] transient events stream to subscribers but never enter the ring or reach an adapter"
+    },
+    {
+      "id": "INV-core-ids-utils-12",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "publish validates the payload with the event's schema; an unknown name or invalid payload throws a TypeError before anything is numbered, buffered or delivered.",
+      "test": "test/bus.test.ts::[INV-core-ids-utils-12] an invalid payload is rejected before anything is delivered, buffered or numbered"
+    },
+    {
+      "id": "INV-core-ids-utils-13",
+      "class": "defect",
+      "severity": "security",
+      "rule": "qrToSvg accepts only hex colours, currentColor, transparent or a colour keyword, and escapes the title (text only), so no colour or title can break out of an SVG attribute or element.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] [INV-core-ids-utils-20] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title",
+      "probe": {
+        "file": "src/qr.ts",
+        "find": "if (!COLOUR.test(fg) || !COLOUR.test(bg)) throw",
+        "replace": "if (false) throw"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-18",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The stored key is name:tenant:version:key, where the tenant and the encoded version hold no ':' and the key is encoded last, so the layout is injective: tenants that are prefixes of each other ('a', 'ab'), keys holding ':' or '%3A', and look-alike keys never share an entry. Encoded parts are encodeURIComponent output, '%u' plus four hex digits per UTF-16 code unit for text with a lone surrogate, or '%h' plus SHA-256 hex for text over 256 encoded characters; '%' in encodeURIComponent output is always followed by two upper-case hex digits, so the three forms never meet.",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-9] [INV-core-ids-utils-18] keys are namespaced by tenant: one tenant never reads or clears another tenant's entry, at any key boundary",
+      "probe": {
+        "file": "src/cache.ts",
+        "find": "return id === NO_KEY ? NO_KEY : `${base}${v}:${id.slice(base.length)}`;",
+        "replace": "return id === NO_KEY ? NO_KEY : `${root}${v}:${tenant}${String(key)}`;"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "qrToSvg interpolates only numbers it has checked: size an integer 1-8192, margin an integer 0-64, and a symbol whose version is 1-40, size 17 + 4 x version and modules a size x size grid of booleans; a string, fraction or out-of-range value is a RangeError.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] [INV-core-ids-utils-20] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title",
+      "probe": {
+        "file": "src/qr.ts",
+        "find": "!Number.isInteger(margin) || ",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-20",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The qrToSvg colour pattern is anchored at both ends, so a colour that merely starts or ends with a valid keyword or hex value ('\" onload=\"alert(1)\" x=\"red', 'red\" x=\"') is a RangeError, never interpolated into an attribute.",
+      "test": "test/qr.test.ts::[INV-core-ids-utils-13] [INV-core-ids-utils-19] [INV-core-ids-utils-20] qrToSvg refuses colour, size, margin and symbol values that could break out of an attribute, and escapes the title",
+      "probe": {
+        "file": "src/qr.ts",
+        "find": "const COLOUR = /^(?:#",
+        "replace": "const COLOUR = /(?:#"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "An invalidate retires only the running loads of its own key in its own namespace, and a clear only those of its own namespace (clearAll: all), so one tenant's writes never stop another tenant's running load from being shared by concurrent callers or cached (a global invalidation counter turned one tenant's writes into a load stampede for every tenant).",
+      "test": "test/cache.test.ts::[INV-core-ids-utils-21] one tenant's invalidate and clear never stop another tenant's running load from being shared or cached",
+      "probe": {
+        "file": "src/cache.ts",
+        "find": "retire(id === NO_KEY ? (f) => f.ns === base : (f) => f.id === id);",
+        "replace": "retire(() => true);"
+      }
+    },
+    {
+      "id": "INV-core-ids-utils-14",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Stub adapters ship with a down toggle (StubAdapter.down, failNext, RecordingSink.down) so outage paths are tested, not assumed.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-ids-utils-15",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "A port that holds messages for later (outbox, held notifications) is paired with a runner that is scheduled; this module ships no runner, so the app or jobs module must own one.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-ids-utils-16",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "The QR encoder is checked module-for-module against a reference encoder at each forced mask, not only by decoding; decode-only tests miss mask-selection and placement errors.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-core-ids-utils-17",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Keep QR payloads short (a signed token or id, not JSON) so the symbol stays at a low version and scans from a phone screen.",
+      "mapped_to": "AGENT.md#gotchas"
+    }
+  ],
+  "verify": {
+    "needs": [
+      "redis"
+    ],
+    "smoke": "examples/usage.ts",
+    "fast": true
+  },
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "id.generate",
+      "port.context",
+      "cache.ttl",
+      "event.bus",
+      "qr.encode"
+    ],
+    "keywords": [
+      "ulid",
+      "prefixed id",
+      "deterministic id",
+      "uuid v8",
+      "public code",
+      "ports and adapters",
+      "driver",
+      "AppContext",
+      "Result",
+      "TestClock",
+      "stub adapter",
+      "cache",
+      "ttl",
+      "lru",
+      "single flight",
+      "redis",
+      "event bus",
+      "replay",
+      "sse",
+      "qr code",
+      "svg"
+    ],
+    "when_to_use": "Any app that needs sortable prefixed ids, swappable drivers for external services with a zero-credential local twin, a fail-open cache, typed in-process events with replay, or QR codes as SVG.",
+    "not_for": [
+      "human document or invoice numbers (db-numbering)",
+      "durable job queues and outboxes (jobs-queue, jobs-outbox)",
+      "rate limiting (sec-rate-limit)",
+      "reading a QR code from a camera",
+      "cross-process pub/sub delivery guarantees (use a broker behind a BusAdapter)"
+    ]
+  },
+  "npm_dev": {
+    "ioredis": "pin",
+    "jsqr": "pin",
+    "qrcode": "pin",
+    "zod": "pin"
+  }
+}

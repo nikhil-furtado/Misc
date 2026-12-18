@@ -1,0 +1,54 @@
+{
+  "$schema": "../../tools/schema/module.schema.json",
+  "id": "db-client",
+  "title": "Database client",
+  "summary": "Postgres client with a PGlite twin for dev and tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "B",
+  "cut": "core",
+  "install": "managed",
+  "status": "verified",
+  "requires": [
+    "core-errors@1",
+    "core-config-env@1"
+  ],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [
+      "db.client"
+    ],
+    "keywords": [
+      "database",
+      "postgres",
+      "sql"
+    ],
+    "when_to_use": "The app stores data.",
+    "not_for": []
+  },
+  "provides": [
+    "db.client"
+  ],
+  "npm": {
+    "postgres": "pin"
+  },
+  "uses_env": [
+    "DATABASE_URL",
+    "APP_ENV"
+  ]
+}

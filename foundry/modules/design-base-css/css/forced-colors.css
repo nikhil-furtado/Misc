@@ -1,0 +1,37 @@
+/*
+ * Forced colours (Windows High Contrast and similar): the browser replaces author colours with system colours and
+ * drops backgrounds and box-shadows. What would vanish is given a system-colour edge, so state is never carried by
+ * a background or a shadow alone. System colour keywords only, never a literal colour.
+ */
+@layer base {
+  @media (forced-colors: active) {
+    /* A box-shadow focus ring disappears here; the outline from base.css stays, in the system highlight. */
+    :focus-visible {
+      outline-color: Highlight !important;
+    }
+
+    /* Filled buttons lose their fill: an outline keeps their edge without changing layout. */
+    button,
+    [role="button"] {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    /* Selected, current and pressed states usually show as a background: give them a visible mark too. */
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-current]:not([aria-current="false"]) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .fd-skip-link {
+      border-color: LinkText;
+    }
+
+    /* Icons drawn in currentColor follow the system text colour. */
+    svg {
+      forced-color-adjust: auto;
+    }
+  }
+}

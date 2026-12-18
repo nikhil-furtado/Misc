@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+- [feat] `createTestDb`: each test database works in the `public` schema of a database of its own (a fresh in-process PGlite by default; on a real Postgres 16 with `DB_MODE=postgres` and `FOUNDRY_PG_URL`, `CREATE DATABASE foundry_test_<pid>_<hex>`, dropped on close), so drizzle-kit migrations qualified with `"public"` apply unchanged; migrations applied in file-name order; `reset({ keep })` empties the `public` tables children first with `TRUNCATE ... RESTART IDENTITY` and refuses once the connection has left its database.
+- [security] Nothing resets a database that is not plainly a test one: production and staging refuse first, the Postgres mode resets only the `foundry_test_` database it created itself, on this machine (`assertTestDatabase` also requires a URL's database to be named like a test one), a PGlite folder's own name (after `.` and `..`) must say test, `DATABASE_URL` is never read and the Postgres mode never falls back to PGlite.
+- [security] Postgres URLs are read exactly as the driver reads them, and a URL it could read another way refuses (a repeated host, port, dbname, user or password, a `#`, no host, a bad port); host, port and database go to the driver explicitly so `PG*` variables are never consulted.
+- [security] Network guard: under the setup file a socket, fetch, UDP send or DNS query for another machine fails with `NetworkGuardError` and is recorded (every `dns` and `dns.promises` entry point, `Resolver` instances included, and a name whose lookup answers another machine); `*.localhost` is not loopback; a refusal the test swallows still fails it, in `afterEach` or the file's `afterAll`.
+- [security] `seedAll` refuses production, staging and an ambiguous `NODE_ENV` before any seeder runs.
+- [feat] Named random streams (`makeRand`, `fork`), seeders in dependency order with checks (`defineSeeder`, `seedAll`, `discoverSeeders`, `insertChunked`), worlds of factories (`defineWorld`).
+- [feat] `ManualClock` with timers driven by `tick` (time never runs backwards, even when a timer ticks the clock itself; a timer loop that never advances throws), date helpers on an injected instant, `runWithTz`.
+- [feat] Named random streams have a 128-bit state (cyrb128 + sfc32).
+- [feat] `callRoute` and `CookieJar` for route handlers in process (cookies keyed by name and path, RFC 6265 default path), `startFakeHttp` for a third party on loopback, temp-folder cleanup at a clean exit (a failing test file keeps its folders), and `vitestBase` with the setup file (spread it into `defineConfig`; it excludes fixtures, `.foundry` and the module's own tests under `src/foundry`).

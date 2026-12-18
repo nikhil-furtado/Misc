@@ -1,0 +1,48 @@
+{
+  "id": "db-client",
+  "title": "Fixture db-client",
+  "summary": "Fixture module db-client for the lifecycle tests.",
+  "version": "1.0.0",
+  "api": 1,
+  "layer": "platform",
+  "kind": "lib",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "src/index.ts"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "db-client"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  },
+  "env": [
+    {
+      "name": "DATABASE_URL",
+      "required": true,
+      "secret": true,
+      "min_length": 16,
+      "dev_default": null,
+      "doc": "Postgres connection string."
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "unit": "release-gates",
+  "round": 5,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 8,
+  "acceptance_total": 8,
+  "acceptance_held": 6,
+  "acceptance": [
+    {
+      "item": "foundry verify release-gates --strict exits 0",
+      "holds": false,
+      "evidence": "run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (114), C04 (37), C05 (22), C06 (14), C11 (29), C12 (29), C13 (27), C17, C19 (36), C23, C24 (21) pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime has none) -> FND-E050 exit 1, receipt .verify/release-gates.json verified-partial. Environmental, not the unit's; the claimed verified-partial is justified."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test as ported or not portable; candidate verification items mapped",
+      "holds": true,
+      "evidence": "C24 pass (21 scanned); PROVENANCE maps each brief verification item to a test; Deviations now record the env-style-only widening and the call-followed-by-arrow rule; AGENT.md Gotchas states both."
+    },
+    {
+      "item": "self-tests with passing, failing, flaky and unavailable steps",
+      "holds": true,
+      "evidence": "test/gate.test.mjs INV-1 to INV-4 and the status-schema test pass (66/66 overall); probes for INV-2 and INV-4 killed."
+    },
+    {
+      "item": "run on example app",
+      "holds": true,
+      "evidence": "Scratch app (git repo with package.json test script, src, docs) under /tmp: bin/gate.mjs -> test pass, integrity pass, PASS exit 0, .gate/status.json valid against schema/status.schema.json (ajv 6.15.0 from the root node_modules, $schema dropped; the schemas use only draft-07 keywords); bin/integrity.mjs --json exit 0, ok true."
+    },
+    {
+      "item": "node:test temp git repos: shadowed directory, local-only file, secret in markdown (value absent), missing path, env drift",
+      "holds": true,
+      "evidence": "test/integrity.test.mjs and scope tests pass in both time zones; INV-5 probe killed; value absence asserted by noValue in credentials tests."
+    },
+    {
+      "item": "Smoke: run on this repository and on a clean fixture (exit 0)",
+      "holds": false,
+      "evidence": "Clean fixture: exit 0, ok true, no findings. This repository: full run (no --only) with smoke/foundry.integrity.json on a fresh clone of HEAD 6c00595 in /tmp: exit 1; tree 1156, scan 1038 (docs 233, excluded 805, binary 132, unread 0), drift 233 all ran; exactly ONE finding: docs/build/reports/core-money.json line 304 pii:phone (fingerprint e4ed3e99697801ab). The verdict-file sample the fixer reported is gone (the integrator's redaction holds), but the core-money REPORT committed in the same commit 6c00595 carries a bracketed country-prefix phone-format sample. The finding is correct and the unit must not pin it (docs/build is never pinned). With that one line redacted and staged in the clone, the same full run exits 0, ok true, zero findings, no unused-allow and no loose-secret-entry note. External content, not a unit defect."
+    },
+    {
+      "item": "Run with --json and validate the schema of the output",
+      "holds": true,
+      "evidence": "The HEAD smoke JSON, the clean-fixture JSON and the example-app status.json validate (ajv 6.15.0) against schema/integrity.schema.json and schema/status.schema.json."
+    },
+    {
+      "item": "src line count within the size budget (1500)",
+      "holds": true,
+      "evidence": "src/*.mjs total 1487 lines; C19 pass."
+    }
+  ],
+  "round4_findings": [
+    {
+      "finding": "major: stale smoke pins allow[40], allow[41] on the core-observability verdict",
+      "fixed": "yes",
+      "evidence": "No allow entry names docs/build or BUILD-PLAN.json any more (secret entries are only tools/scanners/patterns/failopen.json:188 and six tools/scanners/test/secrets.test.mjs lines, all with fingerprints). The full smoke on the clone has no unused-allow finding."
+    },
+    {
+      "finding": "BUILD-PLAN.json line pin",
+      "fixed": "yes (replaced by a rule)",
+      "evidence": "BUILD-PLAN.json line 15576 (an interface sketch, a call then a return arrow) is not reported; SIGNATURE in src/scan.mjs. See the minor finding on that rule's scope."
+    },
+    {
+      "finding": "minor: value character classes",
+      "fixed": "yes",
+      "evidence": "Own 3000-value runs over all 94 printable characters: .env unquoted 97.1% found (round 4: 42%); misses are placeholder-shaped substrings (2.3%) and values starting with a quote. Literals that do not contain their own quote are found; literals containing their own ESCAPED quote are not (see minors)."
+    },
+    {
+      "finding": "minor: unclosable or over-long literals in code",
+      "fixed": "yes",
+      "evidence": "Mutants 'closes-later removed', 'closes-later uses indexOf' and '512 rule removed' are killed by INV-30."
+    },
+    {
+      "finding": "minor: INV-25 survivors",
+      "fixed": "yes",
+      "evidence": "afterQuote forced true, CODE_CALL as includes('(') and CODE_PATH accepting a bare identifier are all killed by INV-25."
+    },
+    {
+      "finding": "minor: credential names",
+      "fixed": "yes",
+      "evidence": "pass, passphrase, starts-with and plural-guard mutants killed by INV-26; DB_PASS, GPG_PASSPHRASE, SECRETKEY found; SECRETS_MANAGER, PWD, DB_PWD not names."
+    },
+    {
+      "finding": "minor: readIndex memory",
+      "fixed": "yes in code, untested",
+      "evidence": "Blobs are read one batch at a time by a generator; the batch=1 test checks correctness, but a mutant that ignores the batch size (all blobs in one read) survives, so the memory bound itself is not tested."
+    },
+    {
+      "finding": "minor: secret allow entry without fingerprint",
+      "fixed": "yes",
+      "evidence": "Note on checks.scan names the entries; removing it is killed by INV-28."
+    },
+    {
+      "finding": "minor: AGENT.md Verify list",
+      "fixed": "yes",
+      "evidence": "Lists INV-2, 4, 5, 12, 13, 16 to 23 and 25 to 30, exactly the security-severity lessons in module.json."
+    }
+  ],
+  "fail_open_judgement": "The call-followed-by-arrow exemption does open a narrow fail-open path: CODE_CALL accepts an UNCLOSED call (the closing paren is optional) and the rule applies in every file, .env and YAML included, so any unquoted value made of identifier characters, '(' and then anything, followed on the same line by ' ->', is skipped. In 5000 random 20-character passwords over the printable set (quotes excluded), 4831 are found as DB_PASSWORD=<value> in .env and 97 of those (about 2%) disappear when ' -> rotated' follows (same in a markdown rotation note). It needs the arrow, so it is minor, but it is wider than the interface-sketch case it exists for, and the tests do not pin its scope: dropping the CODE_CALL condition (any value before '->' skipped) and dropping the !quote condition both survive the 66 tests. The env-style-only widening opens no new path: outside env-style files behaviour is unchanged from round 4 (documented), inside them it only finds more; mutants removing it or removing YAML/.env from ENV_FILE show YAML is not covered by a test (survivor) while .env is.",
+  "invariants_attacked": 19,
+  "invariants_survived_attack": 0,
+  "commands_run": [
+    "python3 tools/unit_brief.py release-gates --stdout",
+    "git clone <repository> /tmp/fv-release-gates-5/clone (HEAD 6c00595); cd clone/foundry && run-heavy node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json --json  (exit 1: one pii:phone finding at docs/build/reports/core-money.json:304)",
+    "same run after redacting that one line and staging it in the clone  (exit 0, zero findings)",
+    "run-heavy node bin/foundry.mjs verify release-gates --strict  (exit 1, runtime checks not installed only; verified-partial)",
+    "cd <tmp cwd> && TZ=Asia/Kolkata run-heavy node --test $(ls modules/release-gates/test/*.test.mjs | shuf)  (66/66)",
+    "cd <tmp cwd> && TZ=UTC run-heavy node --test (shuffled)  (66/66); no user/ directory created",
+    "run-heavy node_modules/.bin/eslint modules/release-gates  (exit 0)",
+    "node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool  (27 files, 0 errors, 0 warnings)",
+    "probe.py: each of the 19 declared probes applied to a copy in /tmp/fv-release-gates-5/mut, cited test run by name (all 19 fail their test)",
+    "own.py: 26 own mutants against the full suite (20 killed, 6 survived: 4 listed below, 2 benign)",
+    "charset.mjs / miss.mjs / sig.mjs / esc.mjs / code.mjs: detection measurements with values assembled at run time",
+    "linear.mjs via run-heavy: 11 hostile line shapes at 250k and 1M characters, code/env/doc modes",
+    "shim.mjs with a PATH git shim that fails only 'cat-file --batch'",
+    "clean fixture: bin/integrity.mjs --json (exit 0); example app: bin/gate.mjs (PASS, exit 0); ajv 6.15.0 schema validation of all three outputs"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/scan.mjs:61 (secret-assignment operator part [:=] directly after the name)",
+      "what": "Typed and operator assignments are missed in code AND docs: export const apiKey: string = \"<value>\" (TypeScript), API_KEY: str = \"<value>\" (Python, e.g. a pydantic settings default), const API_KEY: &str (Rust), let/val x: String (Swift, Kotlin), apiKey := \"<value>\" (Go), 'api_key' => '<value>' (PHP, Ruby), API_KEY ||= \"<value>\". All eight shapes return no finding with a high-entropy 21-character value, while the same value after 'export const apiKey =' is found. Pre-existing since round 1, not a regression, and not documented in AGENT.md Gotchas, so an app author would assume hard-coded literals in typed code are caught. Literal defaults behind an expression (os.getenv(\"K\", \"<value>\"), process.env.K ?? \"<value>\", API_KEY = (\"<value>\") are also missed (no name directly before the literal); that part may belong to guard-scanners' fail-closed check.",
+      "fix": "After the name allow an optional bounded type annotation and the extra operators, e.g. (?:[ \\t]{0,8}:[ \\t]{0,8}[\\w$&<>\\[\\].|]{1,64})?[ \\t]{0,8}(?::=|=>|\\|\\|=|\\?\\?=|[:=]) (all bounded, so the rule stays linear), add the shapes to INV-30, and state the remaining expression-default gap in Gotchas."
+    },
+    {
+      "severity": "minor",
+      "where": "src/scan.mjs:32 (CODE_CALL) and :111-112 (SIGNATURE use)",
+      "what": "The interface-sketch exemption is wider than the sketch: CODE_CALL accepts an unclosed call and the rule runs in .env/YAML/shell too, so about 2% of random punctuation passwords written as NAME=<value> are skipped when ' ->' follows on the line (a rotation note). Two mutants survive: dropping the CODE_CALL condition (every unquoted value before '->' skipped) and dropping the !quote condition.",
+      "fix": "Require a closed call with identifier-like arguments for the exemption (e.g. /^[A-Za-z_$][\\w$.]*\\([\\w$., ]*\\)$/), skip it in ENV_FILE files, and add to INV-30 that a random value followed by ' -> x' and an unclosed-call value followed by '->' are still reported."
+    },
+    {
+      "severity": "minor",
+      "where": "src/files.mjs:168-173 (stagedVersions) and src/scan.mjs:188-196 (scanOne)",
+      "what": "Swallowed read failure answers success: when 'git cat-file --batch' fails for a batch, every staged entry in it becomes skip 'unread'; scanOne drops that version silently when the working copy is readable, and counts the file unread (a note only) when it is not. Reproduced with a PATH git shim failing only cat-file --batch: a repository whose staged docs/a.md (deleted locally) and docs/b.md (edited locally) both hold an access-key id reports ok true, zero findings, and a note blaming 'submodules, symlinks out of the root'; with real git the same repository reports both findings.",
+      "fix": "Distinguish a blob git failed to read from a symlink/submodule: report it as secret:unscanned (no allow covers it) or make checks.scan unavailable, so ok is false; reword the note."
+    },
+    {
+      "severity": "minor",
+      "where": "src/scan.mjs:61 literal branch ((?!\\2)\\S) and :108",
+      "what": "A literal holding its own quote escaped (JSON \\\", shell \\\", YAML '') ends at the escape; when that is within the first 16 characters the value is missed. Measured on 3000 values over all 94 printable characters: JSON 81% found, .env double-quoted 81%, YAML single-quoted 84%, escaped JS literal 85%. INV-30's generator replaces the own quote instead of escaping it, so this is not exercised.",
+      "fix": "Read escapes inside the literal ((?:\\\\.|''|(?!\\2)\\S), still bounded 16..512) and add escaped-quote cases to INV-30."
+    },
+    {
+      "severity": "minor",
+      "where": "src/scan.mjs:15 (PLACEHOLDER) and test/credentials.test.mjs:156",
+      "what": "PLACEHOLDER is unanchored, so a real value merely containing '...', '<x>', '${', '$(', '{{' or '****' is taken for a placeholder: 70 of 3000 random full-charset values (2.3%) in .env. The INV-30 generator filters out < > $ so the test cannot see it; removing the '...' alternative survives the suite.",
+      "fix": "Anchor the shape alternatives to the whole value (^<...>$, ^\\$\\{...\\}$, a leading ${ or $(, trailing ...), keep the word alternatives, and let the generator use all printable characters."
+    },
+    {
+      "severity": "minor",
+      "where": "test/credentials.test.mjs (INV-27, INV-30)",
+      "what": "Two properties the lessons state are not tested: YAML being an env-style file (removing ya?ml from ENV_FILE survives) and the streaming memory bound (ignoring the batch size so all blobs are read in one call survives; the batch=1 test checks correctness only).",
+      "fix": "Add a .yml unquoted value with a quote inside to INV-30, and assert in INV-27 that a small batch issues several cat-file reads (e.g. count calls through an injected reader or a PATH shim)."
+    },
+    {
+      "severity": "nit",
+      "where": "test/credentials.test.mjs:177-178",
+      "what": "The loop variable ext is used only in the message; every iteration scans the same lines with code: true, so the js/ts/py claim is tested once.",
+      "fix": "Drop the loop or scan through files with those extensions."
+    }
+  ],
+  "open_issues": [
+    "docs/build/reports/core-money.json line 304 (committed in 6c00595) holds a bracketed country-prefix phone-format sample; the repository smoke exits 1 on it until it is redacted at the source (do not pin it). With it redacted the full smoke exits 0.",
+    "pins.json has no section for system executables (git, bash, gitleaks); integrator decision outside this unit (unchanged).",
+    "AGENT.md Install line (foundry add release-gates) not exercised: no app template or foundry.lock.json; the Wire lines were run in a scratch app.",
+    "gitleaks is not installed; --gitleaks verified only through the unit's fake-gitleaks test (INV-13 probe killed).",
+    "C07-C10, C15, C16, C18, C20-C22, C25 need module-verify-runtime, absent here; no tsc (plain .mjs).",
+    "The two held personal-data pins awaiting the user's review (allow[20], allow[21]) were left untouched and their values not read.",
+    "Other agents' uncommitted changes (core-observability, core-money verdict, foundry-cli-lifecycle verdict) were in the working tree; the HEAD smoke was therefore run on a fresh clone."
+  ],
+  "mutation_summary": {
+    "declared_probes": 19,
+    "declared_probes_killed": 19,
+    "own_mutations": 26,
+    "own_killed": 20,
+    "survivors": [
+      "SIGNATURE without the CODE_CALL condition",
+      "SIGNATURE also for quote-opened runs",
+      "ENV_FILE without YAML",
+      "readIndex batch size ignored (one read)"
+    ],
+    "benign_survivors_not_counted": [
+      "dropping the quote-in-run skip (only adds doc false positives; code still skips via afterQuote)",
+      "dropping the '...' placeholder alternative (only adds findings)"
+    ],
+    "killed_own": [
+      "SIGNATURE removed",
+      "SIGNATURE without the arrow",
+      "env widening everywhere",
+      "env widening never",
+      "ENV_FILE without .env",
+      "512-character rule removed",
+      "closes-later rule removed",
+      "closes-later via indexOf",
+      "trailing , ; trim removed",
+      "plural guard removed",
+      "pass removed",
+      "passphrase removed",
+      "starts-with removed",
+      "loose-entry note removed",
+      "staged content dropped",
+      "batch position off by one",
+      "literal minimum 16 -> 24",
+      "CODE_CALL as includes('(')",
+      "afterQuote always true",
+      "CODE_PATH bare identifier"
+    ]
+  },
+  "linear_time": "11 hostile shapes (unclosed and chained calls up to 512, unclosed and far-closing quotes, repeated call->arrow, 128-character name runs that fail, short assignments, quote soup, one 1M-character token run, phone-like runs, env quote widening) at 250k vs 1M characters in code, env and doc modes: ratios 2.3x to 4.2x, at most 113 ms per 1M characters. The cached last-quote index keeps the closes-later rule linear.",
+  "notes": "Verdict pass at verified-partial. Every round-4 finding is fixed: no file under docs/build or the build plan is pinned, the charset and unclosed-literal minors are fixed and killed by INV-30, the three INV-25 survivors are killed, credential names, the loose-entry note and the Verify list are right, and all 19 declared probes plus 20 of 26 own mutants are killed (4 survivors are test gaps listed as minors, 2 only add findings). Tests 66/66 shuffled in both time zones, eslint and the guard scanner clean, hostile lines linear. The two acceptance items not green are outside the unit: the runtime checks are not installed (verified-partial), and the HEAD smoke exits 1 on one correct pii:phone finding in docs/build/reports/core-money.json line 304, committed with the integrator's redaction commit (the verdict-file sample is gone, the report still has one); with that line redacted the full smoke exits 0 with no finding. Minors worth a later round, most important first: typed and operator assignments (TypeScript and Python annotations, Go :=, =>) are missed everywhere; the arrow exemption accepts unclosed calls and runs in .env (about 2% of punctuation passwords hidden before '->', scope untested); a failed staged-blob read answers ok; escaped own quotes cut literals; PLACEHOLDER is unanchored."
+}

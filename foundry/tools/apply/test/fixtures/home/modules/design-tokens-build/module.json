@@ -1,0 +1,41 @@
+{
+  "id": "design-tokens-build",
+  "title": "Fixture design-tokens-build",
+  "summary": "Fixture module design-tokens-build for the apply tests.",
+  "version": "0.1.0",
+  "api": 1,
+  "layer": "design",
+  "kind": "tool",
+  "track": "node",
+  "tier": "A",
+  "cut": "core",
+  "install": "managed",
+  "status": "draft",
+  "requires": [],
+  "exports": {
+    ".": "bin/tokens.mjs"
+  },
+  "size_budget": {
+    "src_lines": 600
+  },
+  "lessons": [],
+  "files": {
+    "exclude": [
+      "PROVENANCE.md"
+    ],
+    "scaffold": []
+  },
+  "discover": {
+    "capabilities": [],
+    "keywords": [
+      "design-tokens-build"
+    ],
+    "when_to_use": "Fixture for tests.",
+    "not_for": [
+      "production"
+    ]
+  },
+  "scripts": {
+    "tokens": "node bin/tokens.mjs build"
+  }
+}

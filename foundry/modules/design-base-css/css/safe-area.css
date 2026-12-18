@@ -1,0 +1,83 @@
+/*
+ * Safe-area and viewport kit. Each rule names the failure it prevents.
+ *
+ * env(safe-area-inset-*) is always 0 unless the page sets `viewport-fit=cover` in its viewport meta (VIEWPORT_CONTENT
+ * in js/viewport.js); with it, content under the notch, the rounded corners and the home indicator must be padded.
+ */
+@layer base {
+  :root {
+    /* All four sides: landscape phones put the notch on the left or right, not only the top. */
+    --fd-safe-top: env(safe-area-inset-top, 0px);
+    --fd-safe-right: env(safe-area-inset-right, 0px);
+    --fd-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --fd-safe-left: env(safe-area-inset-left, 0px);
+    /* Heights of the sticky header and bottom bar; html scroll-padding reads them so anchors land below the header. */
+    --fd-header-h: 0px;
+    --fd-footer-h: 0px;
+  }
+}
+
+@layer components {
+  /*
+   * Full-height shells. 100vh is the largest viewport on mobile browsers, so a bar at the bottom of a 100vh box sits
+   * under the toolbar; dvh follows the toolbar. The vh line stays as the fallback for browsers without dvh.
+   */
+  .fd-min-h-screen-safe {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .fd-h-screen-safe {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* Padding that is at least the safe-area inset; set --fd-pad on the element for a design minimum (max of the two). */
+  .fd-pt-safe {
+    padding-top: max(var(--fd-pad, 0px), var(--fd-safe-top));
+  }
+
+  .fd-pr-safe {
+    padding-right: max(var(--fd-pad, 0px), var(--fd-safe-right));
+  }
+
+  .fd-pb-safe {
+    padding-bottom: max(var(--fd-pad, 0px), var(--fd-safe-bottom));
+  }
+
+  .fd-pl-safe {
+    padding-left: max(var(--fd-pad, 0px), var(--fd-safe-left));
+  }
+
+  .fd-px-safe {
+    padding-left: max(var(--fd-pad, 0px), var(--fd-safe-left));
+    padding-right: max(var(--fd-pad, 0px), var(--fd-safe-right));
+  }
+
+  /* A scroller of its own (a drawer, a table pane) under a sticky header: anchors and focus scroll clear of it. */
+  .fd-scroll-pad-header {
+    scroll-padding-top: calc(var(--fd-header-h) + var(--fd-safe-top));
+  }
+
+  /*
+   * A scroller clips the outline of its focused children (overflow clips outlines). Room equal to the ring's width
+   * plus its offset keeps the whole ring visible inside a horizontal strip, a list pane or a table.
+   */
+  .fd-ring-room {
+    padding: calc(max(2px, var(--fd-focus-width)) + var(--fd-focus-offset));
+  }
+
+  /*
+   * Short landscape phones (about 320 to 480px tall): fixed and sticky bars would eat the viewport. Hide what can go,
+   * and let bars scroll away with the page. Tailwind apps use the `short:` variant from tailwind.css instead.
+   */
+  @media (max-height: 480px) and (orientation: landscape) {
+    .fd-short-hide {
+      display: none;
+    }
+
+    .fd-short-static {
+      position: static;
+    }
+  }
+}

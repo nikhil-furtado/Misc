@@ -1,0 +1,257 @@
+{
+  "$comment": "Defect lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2): each names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file. test/lessons.test.mjs validates this file, checks every title exists and runs every probe.",
+  "lessons": [
+    {
+      "id":"INV-foundry-schemas-1",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A schema keyword the validator does not implement is an error when the schema is compiled, never silently ignored, so a typo cannot turn a guard off.",
+      "test":"test/validator.test.mjs::[INV-foundry-schemas-1] an unsupported schema keyword is an error even in a branch that is never taken",
+      "probe":{"file":"src/validate.mjs","find":"if (!KEYWORDS.has(key)) throw new SchemaError(`unsupported keyword \"${key}\" at ${where}`);","replace":"if (!KEYWORDS.has(key)) continue;"}
+    },
+    {
+      "id":"INV-foundry-schemas-2",
+      "class":"defect",
+      "severity":"security",
+      "rule":"Validation errors name paths, property names and schema-side values, never the offending instance value, so a secret inside a bad file cannot reach a log.",
+      "test":"test/validator.test.mjs::[INV-foundry-schemas-2] validation errors never contain the offending instance value",
+      "probe":{"file":"src/validate.mjs","find":"fail(\"const\", `must equal ${JSON.stringify(value)}`)","replace":"fail(\"const\", `must equal ${JSON.stringify(value)} but got ${JSON.stringify(data)}`)"}
+    },
+    {
+      "id":"INV-foundry-schemas-3",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A secret environment variable never carries a development default in a manifest.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-3] a secret env entry with a dev default is rejected",
+      "probe":{"file":"module.schema.json","find":"\"dev_default\": { \"const\": null }","replace":"\"dev_default\": { \"type\": [\"string\", \"null\"] }"}
+    },
+    {
+      "id":"INV-foundry-schemas-4",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A secret environment variable declares a minimum length, so a placeholder value cannot pass the production check.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-4] a secret env entry without min_length is rejected",
+      "probe":{"file":"module.schema.json","find":"\"required\": [\"min_length\"],","replace":"\"required\": [],"}
+    },
+    {
+      "id":"INV-foundry-schemas-5",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A security-severity lesson without a mutation probe is rejected, so no security invariant ships without proof that its test bites.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-5] a security lesson without a probe is rejected",
+      "probe":{"file":"module.schema.json","find":"\"then\": { \"required\": [\"probe\"] }","replace":"\"then\": {}"}
+    },
+    {
+      "id":"INV-foundry-schemas-6",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A module's files block always excludes PROVENANCE.md, so provenance never ships into an app.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-6] a files block that does not exclude PROVENANCE.md is rejected",
+      "probe":{"file":"module.schema.json","find":"\"contains\": { \"const\": \"PROVENANCE.md\" }","replace":"\"contains\": { \"type\": \"string\" }"}
+    },
+    {
+      "id":"INV-foundry-schemas-7",
+      "class":"defect",
+      "severity":"security",
+      "rule":"pins.json accepts only exact versions; a range, tag, operator or empty value is rejected.",
+      "test":"test/pins.test.mjs::[INV-foundry-schemas-7] a range, tag, operator or empty value is not a valid pin",
+      "probe":{"file":"pins.schema.json","find":"\"pattern\": \"^(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-8",
+      "class":"defect",
+      "severity":"security",
+      "rule":"Theme colour values are restricted to injection-safe shapes (a hex colour, or rgb, hsl or oklch with plain characters and at most 80 characters inside the brackets), so a theme file cannot smuggle CSS into the generated stylesheet.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-8] colour values cannot carry CSS injection",
+      "probe":{"file":"theme.schema.json","find":"\"pattern\": \"^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch)\\\\([-+0-9.%a-z ,/]{3,80}\\\\))$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-9",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A file path used as a key in foundry.lock.json is relative and canonical: no . or .. segment, no empty segment, no backslash, no control character and no line terminator, so a tampered lock cannot make upgrade or remove touch files outside the app. A line terminator in a key must not hide a traversal from a lookahead.",
+      "test":"test/lock-schema.test.mjs::[INV-foundry-schemas-9] lock file paths cannot traverse out of the app",
+      "probe":{"file":"lock.schema.json","find":"\"fileHashes\": {\n      \"type\": \"object\",\n      \"propertyNames\": { \"$ref\": \"#/$defs/relPath\" },","replace":"\"fileHashes\": {\n      \"type\": \"object\","}
+    },
+    {
+      "id":"INV-foundry-schemas-10",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A module export path is a relative file path inside the module: no leading slash, no .., no // and no /./, so the generated barrel never imports outside it.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-10] export paths cannot traverse out of the module",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^(?!/)(?![\\\\s\\\\S]*\\\\.\\\\.)(?![\\\\s\\\\S]*//)(?!\\\\./)(?![\\\\s\\\\S]*/\\\\./)[A-Za-z0-9_./-]+\\\\.(ts|tsx|mjs|js|css|json|py|dart)$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-11",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A formatted FND error is exactly one cause line and one Fix line; a parameter value cannot add lines, carry a control, format (bidi override, zero-width) or separator character, or exceed 200 characters, so error output cannot be forged and a terminal cannot be steered by a file name or id.",
+      "test":"test/errors.test.mjs::[INV-foundry-schemas-11] a formatted error is exactly one cause line and one Fix line, whatever the parameters contain",
+      "probe":{"file":"src/index.mjs","find":"const oneLine = (v) => printable(String(v).replace(/\\s+/g, \" \").trim()).slice(0, 200);","replace":"const oneLine = (v) => String(v);"}
+    },
+    {
+      "id":"INV-foundry-schemas-12",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"An unknown key in a manifest is rejected, so a misspelled field cannot silently do nothing.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-12] an unknown manifest key is rejected"
+    },
+    {
+      "id":"INV-foundry-schemas-13",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"The capability enum in module.schema.json equals capabilities.json, and an unknown capability is rejected.",
+      "test":"test/capabilities.test.mjs::[INV-foundry-schemas-13] the manifest capability enum equals capabilities.json and an unknown capability is rejected"
+    },
+    {
+      "id":"INV-foundry-schemas-14",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"A theme defines every colour role in every declared mode and nothing for an undeclared mode.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-14] a theme missing a role in a declared mode is rejected, and a value for an undeclared mode too"
+    },
+    {
+      "id":"INV-foundry-schemas-15",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Every dangling cluster dependency id resolves through aliases.json.",
+      "test":"test/aliases.test.mjs::[INV-foundry-schemas-15] every dangling cluster dependency id resolves through aliases.json"
+    },
+    {
+      "id":"INV-foundry-schemas-16",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Every npm and pip package named in EXTERNALS is pinned exactly or listed in PINS-TODO.md.",
+      "test":"test/pins.test.mjs::[INV-foundry-schemas-16] every npm and pip package named in EXTERNALS has an exact pin or an entry in PINS-TODO.md"
+    },
+    {
+      "id":"INV-foundry-schemas-17",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Error catalogue placeholders are declared params and every declared param is used.",
+      "test":"test/errors.test.mjs::[INV-foundry-schemas-17] cause and fix are one line each, their placeholders are declared params, and every param is used"
+    },
+    {
+      "id":"INV-foundry-schemas-18",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"CLAUDE.md is exactly the 12 builder-protocol lines of FRAMEWORK-SPEC 11.3.",
+      "test":"test/docs.test.mjs::[INV-foundry-schemas-18] CLAUDE.md is exactly the 12 builder-protocol lines of FRAMEWORK-SPEC 11.3"
+    },
+    {
+      "id":"INV-foundry-schemas-19",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Template cross-field rules are enforced: option defaults, option references, default theme, profiles.",
+      "test":"test/template-schema.test.mjs::[INV-foundry-schemas-19] cross-field rules: option defaults, when.option targets, theme default, profiles"
+    },
+    {
+      "id":"INV-foundry-schemas-20",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Every module unit of the build plan provides at least one capability of the closed vocabulary.",
+      "test":"test/capabilities.test.mjs::[INV-foundry-schemas-20] every module unit of the plan is the default or an alternate provider of some capability"
+    },
+    {
+      "id":"INV-foundry-schemas-21",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"A theme has exactly one default mode, and forced applies only to a theme with a single mode.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-21] exactly one declared mode is the default and forced implies a single mode"
+    },
+    {
+      "id":"INV-foundry-schemas-22",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"An id that names an Object.prototype member is not an alias and not an error code.",
+      "test":"test/aliases.test.mjs::[INV-foundry-schemas-22] an id that names an Object.prototype member is not an alias"
+    },
+    {
+      "id":"INV-foundry-schemas-23",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A manifest script runs a bin/*.mjs file of the module with plain arguments only: no shell operator, substitution, quote, glob or traversal, because scripts are merged into the app package.json and run by npm.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-23] a script value can only run a module bin file, never a shell command",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^node (?![\\\\s\\\\S]*\\\\.\\\\.)(?![\\\\s\\\\S]*//)(?![\\\\s\\\\S]*/\\\\./)bin/[A-Za-z0-9_./-]+\\\\.mjs( [A-Za-z0-9_./=:@, -]*)?$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-24",
+      "class":"defect",
+      "severity":"security",
+      "rule":"Every other field that names a file (routes, middleware, ports, db, verify.smoke, files, a lesson probe file and test file), a template scaffold glob and a registry theme path is a canonical relative path with no traversal, because the verifier opens those files and the CLI copies by them.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-24] every other file path in a manifest, template or registry is a safe relative path",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^(?!/)(?![A-Za-z]:)(?![\\\\s\\\\S]*//)(?![\\\\s\\\\S]*/$)(?![\\\\s\\\\S]*(?:^|/)[. ]+(?:/|$))[^\\\\\\\\\\\\u0000-\\\\u001f\\\\u007f-\\\\u009f\\\\u2028\\\\u2029]+$\"","replace":"\"pattern\": \"^[\\\\s\\\\S]*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-25",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A route path starts with a slash and has no empty or dot-only segment and no character a route segment does not need, because wire turns it into a directory of the app.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-25] a route path cannot traverse out of the app",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^(?:/|(?![\\\\s\\\\S]*//)(?![\\\\s\\\\S]*/$)(?![\\\\s\\\\S]*/\\\\.+(?:/|$))/[A-Za-z0-9_./:*@()\\\\[\\\\]-]+)$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-26",
+      "class":"defect",
+      "severity":"security",
+      "rule":"Theme scale values and keys are restricted to injection-safe characters: no ; : ! backslash { } @ quote < >, no line break, no url( and no comment token, at most 120 characters.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-26] scale values and keys cannot carry CSS injection",
+      "probe":{"file":"theme.schema.json","find":"\"pattern\": \"^[A-Za-z0-9 .,%()/+*_#-]{1,120}$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-27",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A theme font family name is at most 61 characters over letters, digits, space, dot, underscore and hyphen, so it cannot break out of a font-family declaration.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-27] font names cannot carry CSS injection",
+      "probe":{"file":"theme.schema.json","find":"\"pattern\": \"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-28",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A theme fontsource entry is exactly an @fontsource package name with a lowercase slug and no path, because it feeds a generated import line.",
+      "test":"test/theme-schema.test.mjs::[INV-foundry-schemas-28] font package names cannot carry an import injection",
+      "probe":{"file":"theme.schema.json","find":"\"pattern\": \"^@fontsource(-variable)?/[a-z0-9][a-z0-9-]*$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-29",
+      "class":"defect",
+      "severity":"security",
+      "rule":"The app directory and the workspace directories in the lock are . or a canonical relative directory over [A-Za-z0-9_./-], so a tampered lock cannot point a workspace outside the app.",
+      "test":"test/lock-schema.test.mjs::[INV-foundry-schemas-29] a lock directory (app or workspace) cannot traverse out of the app",
+      "probe":{"file":"lock.schema.json","find":"\"pattern\": \"^(?:\\\\.|(?!/)(?![\\\\s\\\\S]*//)(?![\\\\s\\\\S]*/$)(?![\\\\s\\\\S]*(?:^|/)[. ]+(?:/|$))[A-Za-z0-9_./-]+)$\"","replace":"\"pattern\": \"^.*$\""}
+    },
+    {
+      "id":"INV-foundry-schemas-30",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A validation error is always one line: a property name with a line break, control or format character (bidi override, zero-width) is shown as an escape, so a hostile key cannot forge extra output lines or reorder what the reader sees.",
+      "test":"test/validator.test.mjs::[INV-foundry-schemas-30] an error is one line, whatever the property names contain",
+      "probe":{"file":"src/validate.mjs","find":".replace(/[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]/gu, (c) => {","replace":".replace(/(?!)/gu, (c) => {"}
+    },
+    {
+      "id":"INV-foundry-schemas-31",
+      "class":"defect",
+      "severity":"security",
+      "rule":"A secret environment variable declares a min_length of at least 16 (a non-secret may declare 1), in a manifest and in the generated registry, so a one-character minimum cannot pass as a length check.",
+      "test":"test/module-schema.test.mjs::[INV-foundry-schemas-31] a secret's min_length has a floor of 16, a non-secret may declare 1",
+      "probe":{"file":"module.schema.json","find":"\"min_length\": { \"minimum\": 16 },","replace":"\"min_length\": { \"minimum\": 1 },"}
+    },
+    {
+      "id":"INV-foundry-schemas-32",
+      "class":"defect",
+      "severity":"security",
+      "rule":"An identifier that becomes a directory name, a CSS selector, a SQL identifier or an .env line (module, theme, template and recipe ids, id references, env names, table prefixes, versions, hashes) is matched by a pattern that is anchored at both ends over its exact alphabet, so a/../../x, a trailing newline or an upper-case name cannot pass. Every pattern of every schema is a known grammar, is checked against an independent oracle, and a new pattern needs a grammar first.",
+      "test":"test/identifiers.test.mjs::[INV-foundry-schemas-32] every identifier pattern is a known, anchored grammar and agrees with an independent oracle",
+      "probe":{"file":"module.schema.json","find":"\"pattern\": \"^[a-z][a-z0-9-]*$\" },\n    \"title\"","replace":"\"pattern\": \"^[a-z][a-z0-9-]*\" },\n    \"title\""}
+    },
+    {
+      "id":"INV-foundry-schemas-33",
+      "class":"defect",
+      "severity":"correctness",
+      "rule":"Every constraint of every contract schema (required, closed objects, enums, constants, types, bounds, lengths, item counts, unique items, property names, patterns, alternatives) rejects its violation at every place a fixture document reaches it, and a constraint no fixture reaches is a test failure, so a deleted or loosened keyword cannot go unnoticed.",
+      "test":"test/keywords.test.mjs::[INV-foundry-schemas-33] every constraint of every contract schema rejects its violation wherever a fixture reaches it"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "unit": "design-tokens-build",
+  "round": 11,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 8,
+  "acceptance_total": 8,
+  "acceptance_held": 8,
+  "acceptance": [
+    {
+      "item": "foundry verify design-tokens-build --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+      "holds": true,
+      "evidence": "Rerun through run-heavy with HOME in a temp dir and FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw: C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 skipped (design-lint absent); C07-C10, C15, C16, C18, C20-C22, C25 not-installed (module-verify-runtime absent), so verify exits 1 for reasons outside the unit. Root tsc: no error in design-tokens-build, design-color-science or design-tokens-contract. Strict tsc over src, test and examples (/tmp/fdtb-tsc/tsconfig.json): exit 0. vitest with cwd and HOME in a temp dir, shuffled: 232/232 under TZ=Asia/Kolkata and TZ=UTC. eslint 0 problems; guard --copy-set --layer design --kind lib: 41 files, 0 findings. No stray user/ or .claude/ afterwards."
+    },
+    {
+      "item": "PROVENANCE.md lists every source test file as ported or not portable; every candidate verification item maps somewhere",
+      "holds": true,
+      "evidence": "C24 passes (39 scanned); round 10 added one PROVENANCE line, mapping otherwise unchanged."
+    },
+    {
+      "item": "Golden-file snapshot tests per emitter (CSS, tailwind4, tailwind3, hsl, dart, hex module)",
+      "holds": true,
+      "evidence": "test/emit.test.ts golden comparisons pass in both time zones."
+    },
+    {
+      "item": "Round-trip toDtcg then readDtcg; alias cycle and depth over 8 throw a typed error",
+      "holds": true,
+      "evidence": "test/dtcg.test.ts round-trip and the 8-hop / 9-hop alias-depth and cycle tests pass in both time zones."
+    },
+    {
+      "item": "Gate fails on ink-3 at 3.97:1 (#7c8085) and passes after the fix (#666a70)",
+      "holds": true,
+      "evidence": "test/gate.test.ts:133 passes; end to end, ':root { --ink-3: #7c8085; }' over the reference tokens.css reports 'ink-3 on surface-1 is 3.97:1', and bin/tokens.mjs build --input with light ink-3 #7c8085 exits 1 and writes nothing."
+    },
+    {
+      "item": "Gate passes the tokens-core reference theme and every shipped preset in both modes",
+      "holds": true,
+      "evidence": "bin/tokens.mjs build --target css,dart from a temp dir: 174 measurements, 0 problems, exit 0; --target nope exits 2, a missing --input exits 4. No preset module exists yet (recorded deviation)."
+    },
+    {
+      "item": "Parser self-test across hex, rgb, hsl triplet and oklch fixtures and alias chains",
+      "holds": true,
+      "evidence": "Tests pass. My own 43-spelling differential of readCssColor against lightningcss 1.33.0 (none, calc(), e-notation, upper case, comments, turn/grad/rad hues, out-of-range channels, alpha forms, hwb/lab/color()) agrees wherever the gate reads a value; none, calc(), comments inside a function and non-deg hue units are unreadable (fail closed); only out-of-sRGB oklch differs (known open issue)."
+    },
+    {
+      "item": "src line count is within the size budget for effort L",
+      "holds": true,
+      "evidence": "C19 passes; src+bin 2,496 of 2,500 (wc -l)."
+    }
+  ],
+  "invariants_attacked": [
+    "INV-design-tokens-build-23",
+    "INV-design-tokens-build-24",
+    "INV-design-tokens-build-25",
+    "INV-design-tokens-build-26"
+  ],
+  "invariants_survived_attack": [
+    "INV-design-tokens-build-23",
+    "INV-design-tokens-build-24",
+    "INV-design-tokens-build-25",
+    "INV-design-tokens-build-26"
+  ],
+  "mutations": [
+    "Harness check: a no-op edit in a /tmp copy passes (231 passed, 1 skipped), so a killed mutant is the guard and not the harness.",
+    "Declared probes, both KILLED (whole module suite in a /tmp copy): INV-23 (role check skipped for hslAliases names: 4 failed), INV-24 (.some -> .every over alternatives: 2 failed).",
+    "Own mutations of the round-10 code, all KILLED: MAX_ALTERNATIVES 64 -> 100000 (3 failed); coverage checks only alternative 0 (2 failed); ':root.dark[data-mode=\"dark\"]' dropped from DEFAULT_GATE_SCOPES (2 failed); '+' dropped from GLUE (2 failed); the substituted-name-before-'(' glue check removed (1 failed); the 64 :is()-depth limit in expand removed (2 failed); expand keeps the partial list past the cap instead of null (2 failed); matchSpecificity counts a non-anchored match as placing an alternative (4 failed); an empty expansion read as the selector itself (1 failed).",
+    "Candidate fix for minor finding 1 (accept an hslAliases name in the color form when its var() chain reaches its own role with the same value) SURVIVES the whole suite (231 passed, 1 skipped) and still reports all 24 round-10 repros and variants, so no test pins translucent role aliases either way."
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/gate.ts:286 (role check requires read(name, r.value)?.a === 1) together with :284 (the alias shortcut now skipped for every hslAliases name, round 10)",
+      "what": "Regression from round 10, fail-closed: in the default 'color' alias form a shadcn alias that points at its own role is reported when the role is translucent, with a false message. The opacity requirement exists for the hsl form (a triplet carries no alpha) but now also applies to the color form, where the emitted alias block's 'var(--line-1)' carries the alpha. Repros against the reference tokens.css and manifest: ':root.dark, :root[data-mode=dark], .dark, [data-mode=dark] { --line-1: rgb(255 255 255 / 0.1); }' gives 'dark: --border (tokens.css:156) stands for --line-1 (shadcn), but shows another colour here; change --line-1 instead' (line-1 is an exempt decorative token; a translucent dark border is shadcn's own default), and '--surface-1: rgb(255 255 255 / 0.04)' gives the same for --card and --popover. A theme file with dark line-1 'rgb(255 255 255 / 0.1)' (accepted by the contract's themeProblems) can no longer be built: bin/tokens.mjs build --input exits 1 with that message. At commit 149eb1c (before round 10) the alias shortcut passed these. AGENT.md line 56 states the opacity rule only for the hsl form.",
+      "fix": "At gate.ts:286 accept, in the color form, an alias whose var() chain reaches its own role with the role's value: '(read(name, r.value)?.a === 1 || (!trip && r.via.slice(1).includes(role) && resolveVars(tokens, role).value === r.value))' (verified in a /tmp copy: the translucent repros pass, all 24 round-10 repros still fail, 231 tests pass); add a test with a translucent line-1 theme."
+    },
+    {
+      "severity": "minor",
+      "where": "design-tokens-contract hslAliases (the shadcn alias map) read by src/gate.ts:284",
+      "what": "shadcn's sidebar variables (--sidebar, --sidebar-foreground, --sidebar-primary, --sidebar-primary-foreground, --sidebar-accent, --sidebar-accent-foreground, --sidebar-border, --sidebar-ring), which the shadcn CLI adds with its Sidebar component, are not in hslAliases, so a var() alias of any gated or exempt token under those names is never held to a role: ':root, .theme-light, [data-mode=light], .dark, [data-mode=dark] { --sidebar-primary: var(--signal); --sidebar-primary-foreground: var(--signal); }' gives ok:true (bg-sidebar-primary text-sidebar-primary-foreground at 1:1), as does '--sidebar-foreground: var(--ink-4)'. The same names with a literal colour are reported as unpaired. Not a manifest pair, so minor; it is the round-10 major-1 pattern for the one shadcn family the map leaves out.",
+      "fix": "Add the sidebar family to the contract's shadcn alias map (sidebar -> surface-1, sidebar-foreground -> ink-1, sidebar-primary -> signal, sidebar-primary-foreground -> on-signal, sidebar-accent -> surface-2, sidebar-accent-foreground -> ink-1, sidebar-border -> line-1, sidebar-ring -> ring) and emit them in the alias block, or note in AGENT.md that sidebar-* aliases are ungated."
+    },
+    {
+      "severity": "minor",
+      "where": "src/css-parse.ts (comments in a selector read as whitespace)",
+      "what": "A comment between two compound parts is read as a descendant combinator: ':root/**/.dark { ... }' is reported as ':root .dark sets --ink-3, but no measured scope matches that selector', while a browser (and lightningcss 1.33.0) reads ':root.dark'. Fail-closed (no descendant selector is ever placed, so no fail-open follows), but the message names a selector the author did not write.",
+      "fix": "Drop a comment inside a selector without inserting whitespace (or mark a selector containing a comment unreadable with its own reason)."
+    }
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py design-tokens-build --stdout",
+    "HOME=<tmp> FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw tools/toolchain/run-heavy node bin/foundry.mjs verify design-tokens-build --strict (static checks pass; runtime checks not-installed; exit 1 for that reason)",
+    "cd <tmp> && for tz in Asia/Kolkata UTC: HOME=<tmp> TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw run-heavy vitest run --root /home/user/Misc/foundry modules/design-tokens-build (232/232 each)",
+    "run-heavy npx tsc -p tools/toolchain/tsconfig.root.json --noEmit | grep design-tokens-build|design-color-science|design-tokens-contract (no output)",
+    "run-heavy npx tsc -p /tmp/fdtb-tsc/tsconfig.json --noEmit (exit 0)",
+    "npx eslint modules/design-tokens-build (0 problems)",
+    "node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib (41 files, 0 findings)",
+    "wc -l src/*.ts bin/* (2496)",
+    "Node 22 harness in /tmp/fv-design-tokens-build-11 (type stripping + resolve hook) gating ~150 override stylesheets against the reference tokens.css and manifest: round-10 repros and variants (var() chains, fallbacks, every hslAliases name, conditional and island-only aliases, hsl form), :is()/:where() and nesting variants, specificity boosters inside :is(), layers and !important orderings, CSS-wide keywords, system colours, translucent tokens, @property/@keyframes/@page/@font-face/@variant/@starting-style, attribute operators and case, escapes in strings, comment placement, declaration error recovery, @theme shadowing",
+    "lightningcss 1.33.0 (read-only, root node_modules) as oracle: colour differential and ':root/**/.dark'",
+    "Performance/crash probes: 63 chained :is(), 2,000-deep :is() and :not(), 64/65 alternatives, 999 selectors x 64 alternatives (1.2 s), 60-deep nesting: no hang, no crash",
+    "bin/tokens.mjs build smoke in a temp dir (--target css,dart; --input bad/fixed/translucent theme; --target nope; missing --input)",
+    "Mutation runs (declared probes INV-23, INV-24 and 9 own mutations) in per-mutant /tmp copies through run-heavy with timeout 600",
+    "git show --stat d27bfde; git show 149eb1c:./modules/design-tokens-build/src/gate.ts (read-only); git status --short"
+  ],
+  "notes": "Round 11. Both round-10 majors are closed at the root: every hslAliases name re-pointed through var() (directly, through a knob, through a fallback, under @media, on islands only, or in the hsl form) is reported, and every :is()/:where() alternative or flattened parent-list member that is not a state is reported in any order, including mixed selector lists; specificity of :is() is the maximum over its arguments (boosted-argument repros are measured correctly). The minors (a) and (c) are closed. The declared probes and 9 own mutations of the new code are killed, and no input hung or crashed the reader. I found no new fail-open reachable by plausible app CSS: layers, !important, CSS-wide keywords, system colours, translucent and conditional knobs, @property, @keyframes, @page, @variant, attribute operators and case, escapes and comment placement all either measure the browser's value or fail closed. Three minors: (1) a round-10 regression that refuses, with a false message, a theme or override whose shadcn-aliased role is translucent (a translucent border), (2) shadcn's sidebar-* family is outside the alias map, so its var() aliases are ungated, (3) a comment between compound selectors is read as a descendant combinator (fail-closed, misleading message). Known open issues (two-level island depth, @-moz-document, solver renames, derived roles, budget, out-of-sRGB oklch, islands carrying both markers) were not re-reported. Plain properties such as 'body { color: #7c8085 }' are not gated by design (design-lint, C14, owns raw literals). Status verified-partial is justified: the static gates are green and the runtime checks are not installed. The temp copy and probes in /tmp/fv-design-tokens-build-11 are deleted; working-tree changes under modules/agent-docs-kit belong to a concurrent fixer and were not touched."
+}

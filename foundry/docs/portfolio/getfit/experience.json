@@ -1,0 +1,970 @@
+{
+ "repo": "getfit",
+ "lens": "experience",
+ "report_path": "/home/user/Misc/foundry/docs/portfolio/getfit/experience.md",
+ "json_path": "/home/user/Misc/foundry/docs/portfolio/getfit/experience.json",
+ "one_liner": "Akhara gym ERP: a hand-rolled, token-driven Next.js 15 / Tailwind v4 design system (light-first, one blue accent, slate dark theme, Inter plus Devanagari) with accessible primitives, SVG charts, a role-aware shell and an e2e suite that asserts computed styles; the strongest reusable asset in the repo.",
+ "stack": [
+  "Next.js 15 App Router",
+  "React 19",
+  "TypeScript strict",
+  "Tailwind CSS v4 (@theme inline)",
+  "clsx + tailwind-merge",
+  "@phosphor-icons/react",
+  "motion",
+  "zod",
+  "Playwright + axe-core",
+  "vitest"
+ ],
+ "modules": [
+  {
+   "id": "akhara-design-tokens",
+   "name": "Token layer: CSS variables, @theme inline map, keyframes, base rules",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/app/globals.css"
+   ],
+   "summary": "955-line Tailwind v4 stylesheet. Three token scopes (:root light, .dark, [data-board] landing) of grounds, ink steps, accent, four state triples, five chart colours, radii, shadows, motion durations and easings, layout widths; an @theme inline block maps them to utilities (bg-surface, text-ink-3, border-line, fill-chart-1); a type scale as --text-* with weight and tracking; custom variants hoverable and rail; base focus, selection, scrollbar and coarse-pointer rules.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "CSS custom properties; Tailwind utilities bg-paper/surface/surface-2/surface-3, text-ink..ink-4, border-line/line-strong, bg-accent/accent-soft, text-ok/warn/risk/info, text-title/heading/body/meta/label, rounded-sm/DEFAULT/lg/pill, shadow-card/raised/pop, duration-*, ease-out; variants dark:, hoverable:, rail:",
+   "external": [
+    "tailwindcss ^4",
+    "@tailwindcss/postcss"
+   ],
+   "parameterize": "Replace the --accent* family and the akhara-specific [data-board] scope; keep the structure (ground/ink/state/chart/radius/motion) and the @theme inline mapping; drop landing-only text-hero/text-mega if the app has no marketing page.",
+   "evidence": "Every ink/ground pair has a documented WCAG ratio in docs/DESIGN.md (lowest text pair 4.95:1); e2e/design-system.spec.ts asserts computed type scale, radii, row pitch, two themes and accent; my Playwright probe confirmed computed values match the doc."
+  },
+  {
+   "id": "theme-boot-and-toggle",
+   "name": "Flash-free light/dark theme boot, toggle and meta theme-color sync",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/app/layout.tsx",
+    "src/components/shell/ThemeToggle.tsx",
+    "src/lib/chrome.ts",
+    "src/components/portal/ReapplyTheme.tsx"
+   ],
+   "summary": "Inline boot script reads localStorage akhara-theme (falls back to prefers-color-scheme), toggles the .dark class on <html> and rewrites meta theme-color before first paint; also sets data-sidebar from akhara-sidebar. ThemeToggle has word and icon variants and keeps the meta tag in sync; ReapplyTheme restores the class on pages that remount the root.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "THEME_BOOTSTRAP string, <ThemeToggle variant='word'|'icon' />, chrome.ts PAPER_LIGHT/PAPER_DARK/BOARD constants, <ReapplyTheme />",
+   "external": [
+    "localStorage keys akhara-theme, akhara-sidebar"
+   ],
+   "parameterize": "Rename the storage keys; update the three theme-color hexes to the new paper tokens.",
+   "evidence": "Covered by the two-theme and axe-in-both-themes e2e checks; no next-themes dependency, so there is no hydration flash."
+  },
+  {
+   "id": "cn-class-merge",
+   "name": "cn() with a tailwind-merge config that knows the custom type and colour scale",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/lib/cn.ts"
+   ],
+   "summary": "clsx + extendTailwindMerge teaching tailwind-merge the custom text-* size groups, the ink/surface colour names and the rounded scale, so that later classes override earlier ones correctly.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "cn(...inputs): string",
+   "external": [
+    "clsx",
+    "tailwind-merge ^2.6"
+   ],
+   "parameterize": "Mirror whatever custom --text-* and --color-* names the new token file defines.",
+   "evidence": "Used by every src/ui primitive. Comment says badge is 11px while Badge and DESIGN say 12px (stale)."
+  },
+  {
+   "id": "motion-system",
+   "name": "Motion tokens, MotionProvider, Reveal/Stagger and scroll-progress hook",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/ui/motion.tsx",
+    "src/app/globals.css"
+   ],
+   "summary": "motion/react wrapped in MotionProvider reducedMotion=user, with EASE_OUT and DURATION constants matching the CSS variables, Reveal and Stagger wrappers and useScrollProgress. The CSS side defines named keyframes (scrim-in, drawer-in, dialog-in, menu-in, sheet-in, skeleton-sweep, bar-in) each with its own reduced-motion override plus a global 0.01ms clamp.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "<MotionProvider>, <Reveal>, <Stagger>, useScrollProgress(ref), EASE_OUT, DURATION",
+   "external": [
+    "motion ^13"
+   ],
+   "parameterize": "None beyond duration values.",
+   "evidence": "Reduced-motion override per animation is a documented lesson (an infinite 0.01ms animation flickers)."
+  },
+  {
+   "id": "font-pipeline-latin-devanagari",
+   "name": "Self-hosted variable font set with unicode-range split (Latin + Devanagari)",
+   "category": "design-tokens-theme",
+   "paths": [
+    "public/fonts",
+    "src/app/globals.css",
+    "public/welcome/CREDITS.md"
+   ],
+   "summary": "Seven woff2 files declared with @font-face and font-display swap: Inter variable 100-900 (latin and latin-ext, the latter carries the rupee sign), Anek Devanagari 100-800, Anek Latin 100-800 with stretch 75-125 (landing display only), Spline Sans Mono. No next/font; stack is Inter, Anek Devanagari, system. Tabular numerals are applied to table, input, output, time and [data-num].",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "--font-sans / --font-mono / --font-display; .devanagari class",
+   "external": [
+    "woff2 binaries (about 640KB total, Devanagari alone 258KB)"
+   ],
+   "parameterize": "Swap Anek Devanagari for the target script's companion face; add another @font-face per script with unicode-range.",
+   "evidence": "e2e design-system.spec asserts the typefaces. No preload hints, so first paint relies on swap."
+  },
+  {
+   "id": "print-stylesheet",
+   "name": "Print block: white grounds, black ink, chrome hidden",
+   "category": "design-tokens-theme",
+   "paths": [
+    "src/app/globals.css"
+   ],
+   "summary": "@media print forces white surfaces and black ink, hides [data-chrome] and .no-print, removes shadows, and lets invoices and cards print as documents.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "data-chrome attribute on shell chrome, .no-print utility",
+   "evidence": "Asserted by the print case in e2e/design-system.spec.ts."
+  },
+  {
+   "id": "a11y-naming-and-focus-helpers",
+   "name": "Accessible-name helpers and scroll-region wrapper",
+   "category": "ui-component",
+   "paths": [
+    "src/lib/a11y.ts",
+    "src/ui/ScrollRegion.tsx"
+   ],
+   "summary": "nameWithCount() builds 'Label, N' accessible names for filter chips and tabs (so the visible count is part of the name); ScrollRegion turns a horizontally scrolling table or strip into a focusable, named region.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "nameWithCount(label, count), <ScrollRegion label>",
+   "evidence": "Heading and accessible-name assertions in e2e/design-system.spec.ts."
+  },
+  {
+   "id": "button-family",
+   "name": "Button, LinkButton, ButtonGroup, SegmentButton",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Button.tsx"
+   ],
+   "summary": "Five variants (primary, secondary, ghost, danger, link) and three sizes (32/36/40px, raised to 44px on coarse pointers), loading state with inert guard, link-styled-as-button and segmented control. One-primary-action-per-page is a documented rule.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Button variant size loading>, <LinkButton href>, <ButtonGroup>, <SegmentButton active>",
+   "parameterize": "None; colours come from tokens.",
+   "evidence": "Touch-target and focus-ring e2e assertions; used in every route."
+  },
+  {
+   "id": "form-controls",
+   "name": "Field system: Field, Input, SearchField, Textarea, Select, MoneyInput, Switch, Checkbox",
+   "category": "forms-validation",
+   "paths": [
+    "src/ui/Field.tsx"
+   ],
+   "summary": "A Field wrapper supplies a FieldStatus context so child controls get aria-invalid, aria-required and aria-describedby automatically; 16px inputs on touch to stop iOS zoom; MoneyInput takes rupees and emits paise; Switch and Checkbox are 44px targets.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "<Field label hint error required><Input/></Field>, <MoneyInput onChange(paise)>, <Switch>, <Checkbox>, <SearchField>",
+   "parameterize": "MoneyInput is INR/paise specific; generalise to currency and minor-unit digits.",
+   "evidence": "Sign-in, enrolment wizard, plan drawer, POS and settings all consume it; axe passes on every route."
+  },
+  {
+   "id": "overlay-drawer-dialog",
+   "name": "Drawer (right/left/bottom) and Dialog with focus trap and scroll lock",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Overlay.tsx"
+   ],
+   "summary": "useFocusTrap, SCRIM, CloseButton, Drawer (md/lg/xl widths, three edges, bottom sheet on phones) and Dialog; focus is trapped and restored, Escape closes, onClose is held in a ref so re-renders do not reset focus. URL-driven opening (?new=1, ?record=1) is the usual caller pattern.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "<Drawer open onClose side size title>, <Dialog open onClose title>, useFocusTrap(ref, active)",
+   "parameterize": "None.",
+   "evidence": "Overlay focus e2e case; 25 component files use Dialog. Weakness: comment says the page behind is made inert but the code does not set inert; body overflow lock is set inline per overlay."
+  },
+  {
+   "id": "menu-system",
+   "name": "useMenu hook and Menu panel/items",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Menu.tsx",
+    "src/components/shell/useMenu.ts"
+   ],
+   "summary": "Disclosure menu with roving tabindex, arrow/Home/End/Escape handling, click-outside, MenuPanel, MenuItem, MenuRadioItem, MenuLink, MenuSeparator, MenuLabel.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "useMenu() -> {open, triggerProps, panelProps}, <MenuPanel>, <MenuItem>, <MenuRadioItem>"
+  },
+  {
+   "id": "toast-note-meter",
+   "name": "Toast provider, inline Note and Meter",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Feedback.tsx"
+   ],
+   "summary": "ToastProvider/useToast with two live regions (role status and role alert); risk toasts never auto-dismiss, others last 5s and pause on hover or focus. Note is the inline callout; Meter is the labelled progress bar.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "useToast().push({tone,title,body}), <Note tone>, <Meter value max label>",
+   "evidence": "47 aria-live uses in the repo; toast behaviour is documented in docs/DESIGN.md."
+  },
+  {
+   "id": "badge-state-cell",
+   "name": "Badge pill, StateCell plain-word status and tone maps",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Badge.tsx"
+   ],
+   "summary": "Tone enum (neutral, ok, warn, risk, info, accent) rendered as a pill only for exceptions; StateCell prints the ordinary state as a plain grey word. STATE_TONE maps domain states to tones and healthTone maps a health band.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "<Badge tone>, <StateCell state>, STATE_TONE, healthTone()",
+   "parameterize": "STATE_TONE and healthTone import gym domain enums from @/modules and @/lib/enums; replace with the new domain's state map. Badge itself is generic.",
+   "evidence": "Pill-vs-word rule asserted in the pills e2e case."
+  },
+  {
+   "id": "panel-description-list",
+   "name": "Panel, SectionLabel, DescriptionList, StatRow, KeyValue",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Panel.tsx",
+    "src/ui/KeyValue.tsx",
+    "src/ui/SectionHeader.tsx"
+   ],
+   "summary": "The white 12px-radius bordered card with header/body/footer slots, the small uppercase section label, and dt/dd description and stat rows used on every detail page.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Panel><PanelHeader/><PanelBody/><PanelFooter/></Panel>, <SectionLabel>, <DescriptionList>, <KeyValue>, <SectionHeader>"
+  },
+  {
+   "id": "data-table-kit",
+   "name": "Table primitives, sticky head, sortable TH, edge-fade scroll rail",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Table.tsx",
+    "src/ui/ScrollRail.tsx",
+    "src/ui/ScrollRegion.tsx"
+   ],
+   "summary": "TableWrap, THead, TH (sortable with aria-sort), TBody, TR, TD, PrimaryCell on a 48px row pitch; sticky head is opt-in via max-height; ScrollRail/useEdgeRail adds literal-class edge fades on horizontal overflow.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "M",
+   "interface": "<TableWrap><THead><TH sort>..., useEdgeRail(), <EdgeRail>",
+   "evidence": "Row-pitch e2e assertion. Tailwind needs literal class names, hence the explicit rail-fade-* masks."
+  },
+  {
+   "id": "tabs-link-and-state",
+   "name": "LinkTabs, Tabs, TabPanel and the section-tab wrappers",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Tabs.tsx",
+    "src/components/shell/AccessTabs.tsx",
+    "src/components/settings/SettingsTabs.tsx",
+    "src/components/reports/ReportTabs.tsx"
+   ],
+   "summary": "Route-driven LinkTabs (tabs are links, so the URL is the state) plus a client Tabs/TabPanel pair; count pills in the label feed nameWithCount. Section tab bars in settings, access and reports are thin wrappers.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<LinkTabs items=[{href,label,count}]>, <Tabs>, <TabPanel>",
+   "evidence": "Section-tab e2e case. Tabs and LinkTabs duplicate the count-pill markup."
+  },
+  {
+   "id": "stat-card-bucket-row",
+   "name": "StatCard, BucketList/BucketRow and BandBar",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/StatCard.tsx",
+    "src/ui/Bucket.tsx",
+    "src/components/dashboard/BandBar.tsx",
+    "src/components/dashboard/BucketFigure.tsx"
+   ],
+   "summary": "The dashboard vocabulary: a stat card with a stretched link and pointer-events layering so inner popovers still work, and 56px bucket rows with a chevron (3 columns on desktop); BandBar is the stacked proportion bar.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<StatCard label value delta href>, <BucketList><BucketRow label value href/>, <BandBar segments>",
+   "evidence": "Visible in the dashboard screenshots; self-explaining-figure e2e case."
+  },
+  {
+   "id": "figure-metric-explainer",
+   "name": "Figure, Stat, Delta and the self-explaining MetricLabel popover",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Metric.tsx"
+   ],
+   "summary": "Tabular large-figure typography (36/28/24px) with a unit rule: no figure without its unit or denominator. MetricLabel dotted-underlines the label and opens a non-modal disclosure that defines the metric.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Figure>, <Stat label value unit>, <Delta value>, <MetricLabel definition>",
+   "evidence": "Self-explaining-figure e2e case. Popover closes only on Escape and click-outside; some comments still mention a retired serif."
+  },
+  {
+   "id": "india-money-date-formatters",
+   "name": "Money/Count/Percent components and INR/IST formatters",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Money.tsx",
+    "src/lib/money.ts",
+    "src/lib/dates.ts",
+    "src/ui/PageGreeting.tsx"
+   ],
+   "summary": "bigint paise to rupees with Indian digit grouping (12,34,567.89), compact L/Cr form, a real minus sign (U+2212); Percent always carries n/d and prints no data on a zero denominator; dates are formatted in Asia/Kolkata with en-IN and an ordinal greeting date.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "formatINR(paise, {compact}), <Money>, <Count>, <Percent num den>, formatDate/DateTime/Time, <PageGreeting>",
+   "parameterize": "Make currency code, minor-unit exponent, grouping locale and time zone config; keep the n/d rule.",
+   "evidence": "Unit tests exist for money, dates and PageGreeting."
+  },
+  {
+   "id": "empty-skeleton-states",
+   "name": "EmptyState (server component) and Skeleton family",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/EmptyState.tsx",
+    "src/ui/Skeleton.tsx"
+   ],
+   "summary": "EmptyState says which kind of empty it is and offers the action ('Add the first one' versus 'Clear the filters'); deliberately not a client component so it can render in server pages. SkeletonBar, SkeletonCard, PageSkeleton use a skeleton-sweep keyframe.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<EmptyState title body action>, <SkeletonBar>, <SkeletonCard>, <PageSkeleton>",
+   "evidence": "Empty-state e2e case. Sections still re-declare local Empty and skeleton components (duplication)."
+  },
+  {
+   "id": "avatar-icon-caret",
+   "name": "Avatar, Icon wrapper and Caret",
+   "category": "ui-component",
+   "paths": [
+    "src/ui/Avatar.tsx",
+    "src/ui/Icon.tsx",
+    "src/ui/Caret.tsx"
+   ],
+   "summary": "Initial-letter avatar, Phosphor icon wrapper with sm 14 / md 16 / lg 20 / xl 28 sizes and aria-hidden by default, and the disclosure caret.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<Avatar name>, <Icon as size>, <Caret open>",
+   "external": [
+    "@phosphor-icons/react ^2.1"
+   ],
+   "parameterize": "Swap the icon import if not Phosphor."
+  },
+  {
+   "id": "url-driven-filter-bar",
+   "name": "Toolbar/FilterBar, SearchField, DateRangeSelect, Pagination",
+   "category": "search-filtering",
+   "paths": [
+    "src/ui/Toolbar.tsx",
+    "src/ui/DateRangeSelect.tsx",
+    "src/ui/dateRange.ts",
+    "src/ui/Pagination.tsx"
+   ],
+   "summary": "List-page controls whose state lives in the URL (?q, ?range, ?branch, ?page): chips with counts, a search plus selects row, an IST-bounded date range resolver and link-based pagination, so every state is shareable and server-rendered.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "<Toolbar>, <FilterBar>, <DateRangeSelect>, resolveRange(range), <Pagination page total hrefFor>",
+   "evidence": "dateRange and Pagination have unit tests; filter-chip e2e case."
+  },
+  {
+   "id": "command-palette",
+   "name": "Command palette (Ctrl/Cmd+K) with server search",
+   "category": "search-filtering",
+   "paths": [
+    "src/components/shell/CommandPalette.tsx",
+    "src/components/shell/paletteWords.ts",
+    "src/app/api/search/route.ts"
+   ],
+   "summary": "The only keyboard shortcut in the app. Built from the same NAV tree as the sidebar plus a /api/search fetch for records; focus-trapped dialog with roving results.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "<CommandPalette/> mounted in the shell; GET /api/search?q=",
+   "parameterize": "Replace NAV import and the /api/search record sources.",
+   "evidence": "paletteWords and search route have unit tests."
+  },
+  {
+   "id": "qr-code-and-scanner",
+   "name": "Server-drawn SVG QR code and BarcodeDetector scanner",
+   "category": "ui-component",
+   "paths": [
+    "src/components/door/QrCode.tsx",
+    "src/components/kiosk/QrScanner.tsx"
+   ],
+   "summary": "QR rendered as inline SVG (printable, no canvas) and a tablet camera scanner built on the browser BarcodeDetector API (no polyfill, so unsupported browsers need another path).",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 4,
+   "effort": "S",
+   "parameterize": "None."
+  },
+  {
+   "id": "loop-video-and-motion-toggle",
+   "name": "LoopVideo with poster, MotionToggle, Slot/Rise helpers",
+   "category": "ui-component",
+   "paths": [
+    "src/app/welcome/LoopVideo.tsx",
+    "src/app/welcome/MotionToggle.tsx",
+    "src/app/welcome/Slot.tsx"
+   ],
+   "summary": "Looping hero video that always renders its poster, pauses or unmounts under reduced motion, and has a user-visible Pause/Play toggle; priority flag controls preload.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "<LoopVideo src poster priority>, <MotionToggle>",
+   "evidence": "welcome.spec.ts e2e."
+  },
+  {
+   "id": "membership-card-canvas",
+   "name": "Canvas-rendered CR80 membership card",
+   "category": "ui-component",
+   "paths": [
+    "src/components/members/MembershipCard.tsx"
+   ],
+   "summary": "Draws a printable ID card on a canvas: member photo cropped to a disc (initials on the disc when there is no photo) plus text; one of two places with hard-coded hex values (white and black for print).",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "M",
+   "parameterize": "Card text and layout are gym-specific."
+  },
+  {
+   "id": "action-result-ux-pattern",
+   "name": "Server-action result contract and its UI handling",
+   "category": "forms-validation",
+   "paths": [
+    "src/server/action.ts",
+    "src/ui/Feedback.tsx",
+    "src/components/dashboard/TodayList.tsx"
+   ],
+   "summary": "action() wrapper returns ActionResult<T> = ok:data | error+code; the UI maps ok to a toast and error to inline Field errors; optimistic hide with rollback plus toast in TodayList; submits stay disabled until hydration so a pre-hydration click cannot post natively.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "action(schema, handler) -> ActionResult<T>; useTransition + useToast in client",
+   "external": [
+    "zod"
+   ],
+   "evidence": "123 useTransition uses; 0 useOptimistic (hand-rolled optimistic state)."
+  },
+  {
+   "id": "stepper-wizard",
+   "name": "Multi-step enrolment wizard pattern",
+   "category": "forms-validation",
+   "paths": [
+    "src/components/members/EnrolmentWizard.tsx"
+   ],
+   "summary": "Four-step wizard with aria-current=step Stepper, per-step validation and a partial save (lead stored at step 2). The pattern is reusable, the fields are gym-specific.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Extract Stepper and the step-save contract; leave field sets to the app."
+  },
+  {
+   "id": "enquiry-form-honeypot",
+   "name": "Public enquiry form with honeypot and rate limit",
+   "category": "forms-validation",
+   "paths": [
+    "src/components/website/EnquiryForm.tsx"
+   ],
+   "summary": "Public lead form with a hidden honeypot field, +91 10-digit phone hint, consent line and an action result that never reveals internal state.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "parameterize": "Replace field list and the server action it posts to."
+  },
+  {
+   "id": "svg-chart-kit",
+   "name": "Hand-drawn SVG BarChart, LineChart, HeatGrid with data-table fallback",
+   "category": "analytics-reporting",
+   "paths": [
+    "src/ui/charts/shared.tsx",
+    "src/ui/charts/BarChart.tsx",
+    "src/ui/charts/LineChart.tsx",
+    "src/ui/charts/HeatGrid.tsx",
+    "src/ui/charts/index.ts"
+   ],
+   "summary": "No chart library. Charts are role=img SVG using the chart-1..5 tokens (5 series max), niceScale axes, a halo behind marks, a legend, native tooltips and a visually hidden data table carrying the same numbers; bar-in clip-path entrance.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "<BarChart series data>, <LineChart>, <HeatGrid>, niceScale()",
+   "evidence": "Charts are checked by axe; tokens are shared with the print rules."
+  },
+  {
+   "id": "report-metric-grid-trend",
+   "name": "Report page parts: MetricGrid, MetricRow, TrendChart, ReportRangePicker",
+   "category": "analytics-reporting",
+   "paths": [
+    "src/components/reports/MetricGrid.tsx",
+    "src/components/reports/MetricRow.tsx",
+    "src/components/reports/TrendChart.tsx",
+    "src/components/reports/ReportRangePicker.tsx",
+    "src/components/reports/ReportParts.tsx"
+   ],
+   "summary": "Reporting layer composed over the ui primitives. TrendChart is a second, separate SVG implementation with monochrome ink series (not the chart tokens), which is an inconsistency to resolve on adoption.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Fold TrendChart into svg-chart-kit before reuse."
+  },
+  {
+   "id": "console-shell",
+   "name": "Authenticated console shell: Sidebar, TopBar, BranchCard, MobileNav, ShellContext",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "src/components/shell/Sidebar.tsx",
+    "src/components/shell/TopBar.tsx",
+    "src/components/shell/BranchCard.tsx",
+    "src/components/shell/ShellContext.tsx",
+    "src/components/shell/sidebarKey.ts",
+    "src/app/(console)/layout.tsx"
+   ],
+   "summary": "White 264px sidebar that folds to a 72px rail (key akhara-sidebar), collapsible nav groups (akhara-nav-groups-v2), a branch card, a 64px top bar with Quick add, search tile, door tile, fullscreen and theme toggles, and a 64px phone bottom tab bar with a More sheet. One breakpoint (lg 1024px) switches between them.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 4,
+   "effort": "L",
+   "interface": "<ConsoleLayout> assembling <Sidebar/>, <TopBar/>, <MobileNav/>, <ShellContext.Provider>",
+   "parameterize": "Rename akhara-* keys, replace branch concept with tenant switcher, and inject nav via the NAV tree.",
+   "evidence": "Sidebar and rail and phone e2e cases; 638-line Sidebar.tsx. Known gaps: TopBar renders a child without a key (dev-mode React warning on every console page); QuickAdd duplicates Button classes."
+  },
+  {
+   "id": "nav-tree-and-role-access",
+   "name": "Single NAV tree plus role-aware filtering",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "src/components/shell/nav.ts",
+    "src/components/shell/navAccess.ts",
+    "src/components/shell/DestinationRefused.tsx",
+    "src/components/shell/RoleSwitcher.tsx",
+    "src/middleware.ts"
+   ],
+   "summary": "One NAV data structure feeds the sidebar, the mobile sheet, the bottom bar and the palette; navAccess filters it to what the person may use (nothing is greyed out); DestinationRefused keeps the page title on a refusal.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "interface": "NAV, filterNav(role/permissions), <DestinationRefused>",
+   "parameterize": "Replace the permission model; keep the tree-as-data pattern.",
+   "evidence": "shell-access.test.tsx and nav-pages.test.ts; permissions.spec.ts e2e."
+  },
+  {
+   "id": "pwa-manifest-and-install",
+   "name": "Per-surface PWA manifests and install capture",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "src/components/shell/appIdentity.ts",
+    "src/app/manifest.ts",
+    "src/app/m/[token]/manifest.webmanifest/route.ts",
+    "src/app/layout.tsx"
+   ],
+   "summary": "Console manifest and a per-member-portal manifest named for the member's own gym, app icon as a first-letter tile, an INSTALL_CAPTURE script that stashes beforeinstallprompt, and no service worker on purpose.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "S",
+   "interface": "appIdentity(), manifest(), INSTALL_CAPTURE",
+   "parameterize": "App name, background and theme colours.",
+   "evidence": "scripts/make-app-icons.mjs generates icons."
+  },
+  {
+   "id": "member-portal-frame",
+   "name": "Token-link member portal frame (mobile-first)",
+   "category": "app-shell-desktop-mobile",
+   "paths": [
+    "src/components/portal/PortalFrame.tsx",
+    "src/components/portal/MemberCard.tsx",
+    "src/components/portal/StreakCalendar.tsx",
+    "src/app/m/[token]/layout.tsx",
+    "src/app/m/[token]/(home)/page.tsx"
+   ],
+   "summary": "A no-login, signed-link customer app: tenant-branded frame, member card, streak calendar, bottom-tab nav, install prompt and a self-serve get-my-link flow.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "parameterize": "Replace tenant branding and the link-token auth."
+  },
+  {
+   "id": "page-header-body-greeting",
+   "name": "PageHeader / PageBody scaffold and greeting header",
+   "category": "layout-page-template",
+   "paths": [
+    "src/components/shell/PageHeader.tsx",
+    "src/ui/PageGreeting.tsx",
+    "src/ui/SectionHeader.tsx"
+   ],
+   "summary": "Standard page chrome: one h1, optional description and one primary action; PageBody centres content at max 100rem with px-4/6/8 gutters and space-y-8 sections.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "interface": "<PageHeader title description action>, <PageBody>, <PageGreeting>"
+  },
+  {
+   "id": "auth-card-signin-page",
+   "name": "Sign-in card page (OTP + passkey)",
+   "category": "layout-page-template",
+   "paths": [
+    "src/app/signin/page.tsx",
+    "src/app/signin/SignInForm.tsx",
+    "src/app/signin/error.tsx",
+    "src/app/signin/loading.tsx"
+   ],
+   "summary": "Centred 28rem card with a +91 mobile field, a primary Send code, an or rule, a secondary passkey button and a quieter demo-mode note. Never reveals whether a number is registered.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 4,
+   "effort": "M",
+   "parameterize": "Replace OTP and passkey server actions; keep the layout and copy rules.",
+   "evidence": "auth.spec.ts e2e."
+  },
+  {
+   "id": "error-loading-notfound-templates",
+   "name": "error.tsx, loading.tsx, not-found.tsx page templates",
+   "category": "layout-page-template",
+   "paths": [
+    "src/app/(console)/error.tsx",
+    "src/app/(console)/loading.tsx",
+    "src/app/(console)/not-found.tsx"
+   ],
+   "summary": "Route-level boundary pages that name the problem and the recovery, keep the shell, and use PageSkeleton during loading.",
+   "coupling": "low",
+   "maturity": 4,
+   "reuse": 5,
+   "effort": "S"
+  },
+  {
+   "id": "dashboard-page-template",
+   "name": "Dashboard: greeting, stat-card grid, bucket columns, today list",
+   "category": "layout-page-template",
+   "paths": [
+    "src/app/(console)/page.tsx",
+    "src/components/dashboard/TodayList.tsx",
+    "src/components/dashboard/OpeningChecklistCard.tsx",
+    "src/components/dashboard/touch.ts"
+   ],
+   "summary": "Server-rendered landing page: PageGreeting, 5 stat cards plus 2 wide cards, three columns of bucket rows with chevrons, and a Today list with optimistic hide.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Replace the module queries; keep the grid and card composition."
+  },
+  {
+   "id": "list-page-template",
+   "name": "List page: stat cards, filter chips, toolbar, table, pagination",
+   "category": "layout-page-template",
+   "paths": [
+    "src/app/(console)/members",
+    "src/components/members/RosterTable.tsx",
+    "src/components/members/MemberProfileHeader.tsx"
+   ],
+   "summary": "Members list and profile pages: stat cards, chip filters with counts, search and five selects, selectable table with CSV export (UTF-8 BOM), a profile header and tabbed detail pages.",
+   "coupling": "high",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Keep the composition; swap the columns and filters."
+  },
+  {
+   "id": "landing-page-scrollytelling",
+   "name": "Marketing landing page /welcome",
+   "category": "content-seo-marketing",
+   "paths": [
+    "src/app/welcome/page.tsx",
+    "src/app/welcome/welcome.css",
+    "src/app/welcome/Scoreboard.tsx",
+    "src/app/welcome/HealthMeter.tsx",
+    "src/app/welcome/ConsentSwitch.tsx",
+    "src/app/welcome/DoorDecision.tsx",
+    "src/app/welcome/Walkthrough.tsx"
+   ],
+   "summary": "Dark, photographed, scoped-token page: looping video hero, live-figure scoreboard, mandate-health meter, consent switch, offline-door decision card, full-bleed leakage band, pinned screenshot walkthrough and a close. No pricing, testimonials or FAQ by brand rule.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "L",
+   "parameterize": "All copy and the five demo widgets are product-specific; the structure (hero, proof widgets, walkthrough, close) and [data-board] tokens are reusable.",
+   "evidence": "welcome.spec.ts e2e; media provenance is in public/welcome/CREDITS.md. Stale marigold comments remain in welcome.css and page.tsx."
+  },
+  {
+   "id": "public-gym-page-seo",
+   "name": "Public branch page with JSON-LD, OG and enquiry CTA",
+   "category": "content-seo-marketing",
+   "paths": [
+    "src/app/g/[slug]/page.tsx",
+    "src/app/g/[slug]/layout.tsx"
+   ],
+   "summary": "Server-rendered public profile with ExerciseGym JSON-LD, OG and Twitter metadata, plan cards, open-now hours, photos, map and WhatsApp CTA and the enquiry form.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Schema type and fields."
+  },
+  {
+   "id": "invoice-sheet-print",
+   "name": "Print-first invoice sheet",
+   "category": "documents-pdf-export",
+   "paths": [
+    "src/components/finance/InvoiceSheet.tsx",
+    "src/components/portal/PrintButton.tsx"
+   ],
+   "summary": "Invoice laid out as a printable document: supplier and recipient GSTIN blocks, SAC code and rate, CGST/SGST versus IGST split rows. PrintButton is duplicated across finance, inventory, portal and staff.",
+   "coupling": "medium",
+   "maturity": 4,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Tax fields and company block."
+  },
+  {
+   "id": "pos-terminal",
+   "name": "Point-of-sale terminal screen",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/inventory/PosTerminal.tsx"
+   ],
+   "summary": "1067-line touch-first POS built on cart helpers (cart units, fit-to-shelf, quote). Valuable as a reference for dense touch UI; heavily domain-bound.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "L"
+  },
+  {
+   "id": "calendar-and-class-board",
+   "name": "PT calendar and class board",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/schedule/PtCalendar.tsx",
+    "src/components/schedule/ClassBoard.tsx"
+   ],
+   "summary": "Week calendar for personal-training slots and a class board; sampled by heading only, so internals are unverified.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "L"
+  },
+  {
+   "id": "checklist-board",
+   "name": "Checklist board and opening checklist card",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/checklist/ChecklistBoard.tsx",
+    "src/components/dashboard/OpeningChecklistCard.tsx"
+   ],
+   "summary": "Task-list pattern with who/when completion that can be repurposed for any shift or SOP checklist.",
+   "coupling": "medium",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M"
+  },
+  {
+   "id": "inbox-thread-list",
+   "name": "Inbox: conversation list and thread view",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/inbox/ConversationList.tsx",
+    "src/components/inbox/Thread.tsx"
+   ],
+   "summary": "Two-pane message UI: conversation list plus thread view; sampled by heading only.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "M",
+   "parameterize": "Message model and channel adapters."
+  },
+  {
+   "id": "kiosk-keypad-screen",
+   "name": "Front-desk kiosk and poster check-in",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/kiosk/KioskScreen.tsx",
+    "src/components/kiosk/PosterCheckin.tsx",
+    "src/app/kiosk",
+    "src/app/(console)/door/kiosk/poster/page.tsx"
+   ],
+   "summary": "Big-target kiosk keypad and a printable bilingual (English + Hindi) QR poster sized with container query units.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 2,
+   "effort": "M"
+  },
+  {
+   "id": "domain-composites-money-retention",
+   "name": "Finance, retention and settings composites",
+   "category": "domain-vertical",
+   "paths": [
+    "src/components/money/HeadroomSimulator.tsx",
+    "src/components/money/MandateRegister.tsx",
+    "src/components/retention/RiskTable.tsx",
+    "src/components/finance/CashCloseDrawer.tsx",
+    "src/components/finance/DiscountDecision.tsx",
+    "src/components/settings/Toggles.tsx"
+   ],
+   "summary": "Composites that show how the primitives assemble into domain screens: mandate register, headroom simulator, risk table, cash-close drawer, discount decision dialog and 44px CheckRow toggles. Mostly reference material.",
+   "coupling": "high",
+   "maturity": 3,
+   "reuse": 1,
+   "effort": "L"
+  },
+  {
+   "id": "design-doc-and-brand-rules",
+   "name": "Design system doc, product brief and surface briefs",
+   "category": "dev-process-agents",
+   "paths": [
+    "docs/DESIGN.md",
+    "PRODUCT.md",
+    ".impeccable/surfaces/console.md",
+    ".impeccable/surfaces/landing.md",
+    "gemini.md"
+   ],
+   "summary": "35KB design doc written from what shipped (tokens, WCAG ratios, rules, lessons, retired directions), plus a product brief with brand rules and per-surface design briefs. This is the template for a Foundry design-system spec.",
+   "coupling": "low",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "S",
+   "parameterize": "Replace values; keep headings (principles, tokens, components, rules, lessons)."
+  },
+  {
+   "id": "design-e2e-assertion-suite",
+   "name": "Playwright + axe design-system conformance suite",
+   "category": "testing-qa",
+   "paths": [
+    "e2e/design-system.spec.ts",
+    "e2e/accessibility.spec.ts",
+    "playwright.config.ts"
+   ],
+   "summary": "Asserts computed styles rather than screenshots: type scale, typefaces, tracking, pills, depth and corners, row pitch, measure, two themes, accent, sidebar and rail, phone, filter chips, section tabs, 44px touch targets, name-with-count, heading outline, focus ring, icons, print, empty state, overlay focus, self-explaining figure, hidden requirement ids. axe runs on every route in both themes.",
+   "coupling": "medium",
+   "maturity": 5,
+   "reuse": 5,
+   "effort": "M",
+   "external": [
+    "@playwright/test ^1.49",
+    "axe-core ^4.13"
+   ],
+   "parameterize": "Route lists and login fixture; token names. Cash close and Opening checklist are not yet in the route lists.",
+   "evidence": "Seen but not run in this survey."
+  },
+  {
+   "id": "impeccable-skill-pack",
+   "name": "Vendored design-quality agent skills",
+   "category": "dev-process-agents",
+   "paths": [
+    ".claude/skills/impeccable",
+    ".claude/agents",
+    ".claude/skills",
+    "skills-lock.json"
+   ],
+   "summary": "182 tracked files under .claude: a 163-file impeccable skill pack that critiques and polishes UI, four impeccable agents (asset-producer, documenter, finish-reviewer, manual-edit-applier) and 14 other design-taste skills (for example minimalist-ui, industrial-brutalist-ui, high-end-visual-design, frontend-design, brandkit, image-to-code). Pinned by skills-lock.json, so they are installed third-party skills, not authored here; useful as an agent-side companion to a design system.",
+   "coupling": "low",
+   "maturity": 3,
+   "reuse": 3,
+   "effort": "S",
+   "evidence": "Only file counts and names were inspected, not the content of each skill; skills-lock.json indicates they were installed from elsewhere. Check licences before redistributing."
+  }
+ ],
+ "lessons": [
+  "Author tokens once as CSS variables and map them with Tailwind v4 @theme inline so components never hold hex; keep light, dark and a scoped landing set side by side.",
+  "Teach tailwind-merge the custom text-* size and colour groups and the rounded key, or cn() silently drops classes.",
+  "Use ink steps, not opacity, for text hierarchy; document the contrast ratio of every ink/ground pair (lowest here is 4.95:1).",
+  "Boot the theme with a synchronous inline script that also rewrites meta theme-color; the meta must follow the class, not the media query.",
+  "Reduced motion needs a per-animation override in addition to the global 0.01ms clamp, because an infinite animation at 0.01ms flickers.",
+  "Spend a Badge pill only on exceptions; show the ordinary state as a plain word (status is a word first, colour second).",
+  "No figure without its unit or denominator; zero denominators print 'no data'; money lives as integer minor units and is formatted at the edge.",
+  "Make URL the state for filters, ranges, tabs and drawers so every view is shareable and server-rendered.",
+  "Give chips and tabs a written accessible name that includes the count (nameWithCount); wrap scrolling tables in a named focusable region.",
+  "Disable submit buttons until hydration so an early tap cannot post natively; never reveal whether an identifier is registered.",
+  "Keep onClose in a ref inside focus-trap hooks and apply real inert plus a shared scroll lock (the repo documents inert but does not apply it).",
+  "Tailwind needs literal class names: spell out edge-fade masks and tone maps instead of building class strings.",
+  "Keep presentational blocks like EmptyState as server components; avoid hooks in them.",
+  "One NAV data tree should feed sidebar, mobile sheet, bottom bar and command palette; filter once by permission and never grey out.",
+  "Assert computed styles, roles and axe in e2e (type scale, radii, row pitch, touch targets, focus ring, both themes) instead of screenshot diffs; add every new route to the route lists.",
+  "Write the design doc from what shipped, with principles, tokens, contrast ratios, lessons and retired directions; stale comments from retired directions are the main drift risk.",
+  "Resist per-section duplication (PrintButton, Empty, skeletons, QuickAdd button classes): export small shared pieces from the barrel early.",
+  "Self-host variable fonts with unicode-range splits, one companion face per script, and tabular numerals for tables and inputs; add preload hints for the first-paint face."
+ ],
+ "secrets_found": [
+  {
+   "path": "src/modules/payments/razorpay.test.ts",
+   "kind": "test fixture with a Razorpay test-key-prefix literal (rzp_test), not a live credential; value not copied"
+  }
+ ],
+ "coverage": "Read the whole token file, nearly all of src/ui and src/ui/charts, the shell, console layout and dashboard, sign-in, landing, portal frame, public gym page, manifests, middleware, design docs and the design-system e2e describe list; sampled the heads of about 30 domain composites. Ran the app from a scratch copy (instrumentation stubbed there only), took 6 screenshots and probed computed styles. Skipped as other lenses: src/modules, src/server, src/app/actions, drizzle, edge, scripts, non-design e2e specs, binary media, lockfile. .claude skills are named but not read in depth. Playwright e2e, vitest and next build were not run.",
+ "design": {
+  "fonts": [
+   "Inter variable 100-900 (UI)",
+   "Anek Devanagari 100-800 (Hindi/Marathi)",
+   "Anek Latin 100-800 stretch 75-125 (landing display only)",
+   "Spline Sans Mono 300-700 (identifiers)"
+  ],
+  "palette": [
+   "paper #f7f8fa / dark #0b1220",
+   "surface #ffffff / dark #111a2e",
+   "line #e4e7ec / dark #1f2a44",
+   "ink #0f172a / dark #e6ebf5",
+   "accent #2463eb / dark #2f6bea",
+   "ok #067647",
+   "warn #b54708",
+   "risk #b42318",
+   "info #5925dc",
+   "chart #2463eb #eb6834 #1baf7a #eda100 #e87ba4"
+  ],
+  "ui_libs": [
+   "hand-rolled src/ui primitives",
+   "@phosphor-icons/react",
+   "motion (motion/react)",
+   "clsx",
+   "tailwind-merge",
+   "hand-drawn SVG charts"
+  ],
+  "theming": "CSS variables in :root, .dark and [data-board] mapped through Tailwind v4 @theme inline; .dark class on html set by an inline boot script from localStorage akhara-theme or prefers-color-scheme; meta theme-color kept in sync; single accent, no per-tenant theming.",
+  "dark_mode": "Yes: class strategy, hand-picked slate palette (not an inversion), axe-tested in both themes.",
+  "language": "English only UI, hard-coded strings, no i18n framework; Indian formats (INR paise, en-IN grouping, IST); Hindi and Marathi content set in Anek Devanagari with lang attributes; ten language codes in languages.ts."
+ }
+}

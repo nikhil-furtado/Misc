@@ -1,0 +1,230 @@
+{
+  "$comment": "Lessons of this unit in the module manifest lessons shape (FRAMEWORK-SPEC 4.2): a defect names a test by file and exact title; every security lesson carries a mutation probe whose find text occurs exactly once in its file; a design lesson is mapped to AGENT.md. test/lessons.test.mjs validates this file and test/probes.test.mjs runs every probe.",
+  "lessons": [
+    {
+      "id": "INV-foundry-cli-core-1",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "One copy of the loaders (readJson, loadEnv, writeJsonAtomic, run) serves every command; a second copy is the drift the ledger warns about.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-foundry-cli-core-2",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Programs are started with an argv array and the shell forced off, so an argument can never become a command.",
+      "test": "test/lib.test.mjs::[INV-foundry-cli-core-2] run passes arguments as an argv array and never through a shell",
+      "probe": {
+        "file": "src/fsx.mjs",
+        "find": "...opts, shell: false });",
+        "replace": "...opts, shell: true });"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-3",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Every import is a node: built-in or a relative path; nothing depends on a hoisted package, and the unit declares no dependency.",
+      "test": "test/structure.test.mjs::[INV-foundry-cli-core-3] every import is a node: built-in or a relative path inside the repository: nothing relies on hoisting"
+    },
+    {
+      "id": "INV-foundry-cli-core-4",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "pins install puts exactly the pinned (or requested) versions into modules/<id>/node_modules, never touches the root node_modules or lockfile, and a second run is a no-op.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-4] pins install puts exactly the pinned versions in modules/<id>/node_modules and leaves the root alone"
+    },
+    {
+      "id": "INV-foundry-cli-core-5",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Data goes to stdout and logs and errors to stderr, so --json output stays parseable and commands compose in pipelines.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-foundry-cli-core-6",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "Exit codes are distinct: 0 ok, 1 verification failed, 2 usage, 3 conflict, 4 environment.",
+      "test": "test/cli.test.mjs::[INV-foundry-cli-core-6] exit codes: 0 ok, 1 verification failed, 2 usage, 3 conflict, 4 environment, each distinct"
+    },
+    {
+      "id": "INV-foundry-cli-core-7",
+      "class": "defect",
+      "severity": "security",
+      "rule": "new-module accepts only ids matching [a-z][a-z0-9-]* and writes only inside modules/<id>, never over an existing path or through a symlink.",
+      "test": "test/builder.test.mjs::[INV-foundry-cli-core-7] new-module writes only inside modules/<id>: traversal, absolute, hidden and odd ids are refused",
+      "probe": {
+        "file": "src/fsx.mjs",
+        "find": "export const MODULE_ID = /^[a-z][a-z0-9-]*$/;",
+        "replace": "export const MODULE_ID = /^.*$/;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-8",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every printed line is passed through the control-character escaper, so manifest, AGENT.md and query text cannot move the cursor, set a title or forge an error line.",
+      "test": "test/find.test.mjs::[INV-foundry-cli-core-8] text from queries, manifests and AGENT.md cannot inject terminal control sequences",
+      "probe": {
+        "file": "src/output.mjs",
+        "find": "printable(String(value)).trimEnd()",
+        "replace": "String(value).trimEnd()"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-9",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A package name or version reaches npm only after the pins schema accepts it as an exact pin; ranges, tags, URLs, flags and shell text never do.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-9] a hostile or ranged name or version never reaches npm and never runs a shell",
+      "probe": {
+        "file": "src/pins-requests.mjs",
+        "find": "return validateDocument(\"pins\", doc).valid;",
+        "replace": "return true;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-10",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "plan is a dry run: it writes nothing, anywhere, whatever the outcome.",
+      "test": "test/find.test.mjs::[INV-foundry-cli-core-10] plan writes nothing: the directory listing and every byte stay as they were"
+    },
+    {
+      "id": "INV-foundry-cli-core-11",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "plan prints at most 40 lines unless --full or --json, with the last line saying how many were cut.",
+      "test": "test/find.test.mjs::[INV-foundry-cli-core-11] plan output stays within 40 lines when a plan has many conflicts, and --full lifts the cap"
+    },
+    {
+      "id": "INV-foundry-cli-core-12",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "Every error path prints FND-Exxx with one cause line and one Fix line on stderr, never a stack trace and nothing on stdout.",
+      "test": "test/cli.test.mjs::[INV-foundry-cli-core-12] every error path prints FND-Exxx, one cause line and one Fix line, and nothing on stdout"
+    },
+    {
+      "id": "INV-foundry-cli-core-13",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Foundry home is FOUNDRY_HOME or the checkout of the CLI file; a set but invalid value fails closed with FND-E093 (exit 4) and the current directory or an app lock never decides.",
+      "test": "test/cli.test.mjs::[INV-foundry-cli-core-13] Foundry home is FOUNDRY_HOME or the checkout of the CLI file, a bad value is FND-E093 and exit 4",
+      "probe": {
+        "file": "src/home.mjs",
+        "find": "if (!isFoundryHome(candidate)) fail(\"FND-E093\");",
+        "replace": "void candidate;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-14",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "build-queue prints exactly the units that are not verified and whose depends_on are all verified.",
+      "test": "test/builder.test.mjs::[INV-foundry-cli-core-14] build-queue prints exactly the units whose depends_on are all verified and that are not verified themselves"
+    },
+    {
+      "id": "INV-foundry-cli-core-15",
+      "class": "defect",
+      "severity": "security",
+      "rule": "pins install and pins add take module ids only: a path never leaves modules/.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-15] pins install and pins add take module ids only: a path never leaves modules/",
+      "probe": {
+        "file": "src/pins.mjs",
+        "find": "const id = assertId(ctx.positionals[1] ?? usage(\"missing argument <id>\"));",
+        "replace": "const id = ctx.positionals[1] ?? usage(\"missing argument <id>\");"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-16",
+      "class": "defect",
+      "severity": "ux",
+      "rule": "When nothing fits, search prints the nearest capabilities and the line \"no module fits: build it in the app, do not bend a near-miss.\" and exits 0.",
+      "test": "test/find.test.mjs::[INV-foundry-cli-core-16] a query nothing fits prints nearest capabilities and the no-match line, exit 0"
+    },
+    {
+      "id": "INV-foundry-cli-core-17",
+      "class": "defect",
+      "severity": "security",
+      "rule": "pins merge refuses a range, a licence outside the allowlist (unknown included) and two versions of one package, lists each offender by name, and writes nothing.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-17] pins merge refuses ranges, bad and unknown licences and conflicting versions, listing each by name, and writes nothing",
+      "probe": {
+        "file": "src/pins-merge.mjs",
+        "find": "if (!licenseAllowed(decision.license)) {",
+        "replace": "if (false) {"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-18",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "index output is deterministic (sorted keys, no timestamps, no absolute paths): a second run writes nothing.",
+      "test": "test/index.test.mjs::[INV-foundry-cli-core-18] index is deterministic: a second run writes nothing and the bytes match"
+    },
+    {
+      "id": "INV-foundry-cli-core-19",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A JSON parse failure names the file and never echoes its content, so a secret inside a malformed file cannot reach a log.",
+      "test": "test/lib.test.mjs::[INV-foundry-cli-core-19] a JSON parse failure names the file and never echoes its content",
+      "probe": {
+        "file": "src/fsx.mjs",
+        "find": "return fail(\"FND-E090\", { detail: `${label} is not valid JSON` });",
+        "replace": "return fail(\"FND-E090\", { detail: `${label} is not valid JSON: ${text.slice(0, 80)}` });"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-20",
+      "class": "defect",
+      "severity": "security",
+      "rule": "brief measures a cited source only when its real path stays inside the repository's own directory: a symlink or .. never reaches another file.",
+      "test": "test/builder.test.mjs::[INV-foundry-cli-core-20] brief sizes: a symlink that leaves the repository and a path with .. are never followed",
+      "probe": {
+        "file": "src/brief.mjs",
+        "find": "if (real !== realBase && !real.startsWith(`${realBase}/`)) return \"outside the repository\";",
+        "replace": "void realBase;"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-21",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "A verdict counts as verified only when it is valid JSON whose verdict is exactly \"pass\".",
+      "test": "test/builder.test.mjs::[INV-foundry-cli-core-21] a failed, malformed, empty or symlinked verdict never counts as verified"
+    },
+    {
+      "id": "INV-foundry-cli-core-22",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "pins merge is all-or-nothing: a lockfile failure restores pins.json and package.json and keeps the request files.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-22] a lockfile failure rolls back pins.json and package.json and keeps the requests"
+    },
+    {
+      "id": "INV-foundry-cli-core-23",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "An alias equal to a module id is a collision (FND-E083) unless it resolves to exactly that module: the shipped identity alias tenancy-rls -> [tenancy-rls] must not stop foundry index or index --check.",
+      "test": "test/index.test.mjs::[INV-foundry-cli-core-23] the shipped identity alias tenancy-rls -> [tenancy-rls] never collides, any other alias that equals a module id still does (FND-E083)"
+    },
+    {
+      "id": "INV-foundry-cli-core-24",
+      "class": "defect",
+      "severity": "security",
+      "rule": "pins merge judges the registry's licence for an npm package: a licence declared in a request never overrides it (a declared value is only a fallback when the registry lookup fails, and must agree with the registry whenever it answers), and pins add refuses --license for npm.",
+      "test": "test/pins.test.mjs::[INV-foundry-cli-core-24] pins merge judges the registry's licence for an npm package: a declared licence never overrides it, and --license is refused for npm",
+      "probe": {
+        "file": "src/pins-merge.mjs",
+        "find": "  return { license: registry, source: \"registry\" };",
+        "replace": "  return { license: claim ?? registry, source: \"registry\" };"
+      }
+    },
+    {
+      "id": "INV-foundry-cli-core-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The public entry src/index.mjs exports at most 40 names and every one has a one-line signature under Wire in AGENT.md (C03, C19): a sibling unit can learn from AGENT.md alone that receiptOf, copySet, EXIT or fail exist.",
+      "test": "test/surface.test.mjs::[INV-foundry-cli-core-25] every export of src/index.mjs has a one-line signature under Wire in AGENT.md, and the entry stays within 40 exports"
+    }
+  ]
+}

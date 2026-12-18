@@ -1,0 +1,488 @@
+{
+ "$comment": "Fail-open shapes. Name tokens are matched on whole tokens of an env or variable name (SESSION_SECRET -> SESSION, SECRET). Fixtures are segment arrays; they are data here, never code.",
+ "devBypassHome": "auth-bootstrap",
+ "secretNameTokens": [
+  "SECRET",
+  "PASSWORD",
+  "PASSWD",
+  "TOKEN",
+  "KEY",
+  "HASH",
+  "SALT",
+  "CREDENTIAL",
+  "CREDENTIALS",
+  "PASSPHRASE"
+ ],
+ "hashExemptTokens": [
+  "GIT",
+  "COMMIT",
+  "BUILD",
+  "SHA",
+  "REV",
+  "REVISION",
+  "VERSION",
+  "RELEASE"
+ ],
+ "publicTokens": [
+  "PUBLIC",
+  "PUBLISHABLE"
+ ],
+ "qualifierTokens": [
+  "ROUNDS",
+  "LENGTH",
+  "LEN",
+  "ALGORITHM",
+  "ALG",
+  "URL",
+  "URI",
+  "ENDPOINT",
+  "PREFIX",
+  "HEADER",
+  "TTL",
+  "EXPIRY",
+  "EXPIRES",
+  "LIFETIME",
+  "PATH",
+  "FILE",
+  "DIR",
+  "NAME",
+  "FIELD",
+  "PARAM",
+  "COOKIE",
+  "STRATEGY",
+  "TYPE",
+  "FORMAT",
+  "VERSION",
+  "MIN",
+  "MAX",
+  "SIZE",
+  "BYTES",
+  "BITS",
+  "COUNT",
+  "ENABLED"
+ ],
+ "suffixExemptWords": [
+  "MONKEY",
+  "WHISKEY",
+  "WHISKY",
+  "HOCKEY",
+  "TURKEY",
+  "DONKEY",
+  "JOCKEY",
+  "LACKEY",
+  "HOTKEY",
+  "BASALT",
+  "ASPHALT",
+  "SMASH",
+  "RASH"
+ ],
+ "dataKeyPrefixes": [
+  "CACHE",
+  "SORT",
+  "PRIMARY",
+  "FOREIGN",
+  "PARTITION",
+  "IDEMPOTENCY",
+  "STORAGE",
+  "LOCAL",
+  "QUERY",
+  "ROUTE",
+  "MAP",
+  "LOOKUP",
+  "UNIQUE",
+  "COMPOSITE",
+  "SHORTCUT",
+  "HOT",
+  "GROUP",
+  "DEDUPE",
+  "DEDUP",
+  "RATE",
+  "LIMIT",
+  "LOCK",
+  "QUEUE",
+  "EVENT",
+  "OBJECT",
+  "BUCKET",
+  "SESSION_STORE"
+ ],
+ "mathRandomSkipLayers": [
+  "ui",
+  "design"
+ ],
+ "nodeEnvSafeContext": [
+  "APP_ENV",
+  "assertNotProduction"
+ ],
+ "patterns": {
+  "mathRandom": "\\bMath\\s*(?:\\?\\.|\\.)\\s*random\\b|\\bMath\\s*(?:\\?\\.)?\\[\\s*[\\\"'`]random[\\\"'`]\\s*\\]|\\{[^{}=]{0,200}\\brandom\\b[^{}=]{0,200}\\}\\s*=\\s*Math\\b",
+  "bypassFlag": "\\b(?:AUTH_DISABLED|DISABLE_AUTH|DISABLE_AUTHENTICATION|AUTH_DISABLE|AUTH_BYPASS|BYPASS_AUTH|SKIP_AUTH|NO_AUTH|AUTH_OFF|DEV_LOGIN|DEMO_LOGIN|DUMMY_LOGIN|FIXED_OTP|DEV_OTP|TEST_OTP|MASTER_OTP|OTP_BYPASS|BYPASS_OTP|authDisabled|disableAuth|skipAuth|bypassAuth|devLogin|demoLogin|dummyLogin|fixedOtp|otpBypass|bypassOtp)\\b",
+  "staticCode": "\\b(?:\\w{0,40}(?:otp|OTP|Otp)\\w{0,40}|pin|PIN|passcode|verificationCode|verification_code)\\s*(?:(?:===?|!==?|==|!=|:|=)\\s*[\"'`]\\d{4,8}[\"'`]|(?:===?|!==?)\\s*\\d{4,8}\\b)|\\b(?:code|Code)\\s*(?:===?|==)\\s*[\"'`]?(?:(\\d)\\1{3,7}|123456|1234)[\"'`]?(?!\\d)",
+  "fakeLoginPath": "[\\\"'`/](?:dev|dummy|demo|fake|backdoor|bypass)[-_/](?:login|signin|sign-in|auth)\\b",
+  "nodeEnv": "\\bNODE_ENV\\b(?:[\"'`]\\s*\\])?\\s*(?:===?|!==?)\\s*[\"'`](?:production|development|test)[\"'`]|[\"'`](?:production|development|test)[\"'`]\\s*(?:===?|!==?)\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\bswitch\\s*\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])|\\.includes\\(\\s*(?:[\\w$]+\\??\\.)*(?:NODE_ENV\\b|[\\w$]+\\s*\\[\\s*[\"'`]NODE_ENV[\"'`]\\s*\\])",
+  "swallowedEmpty": "catch\\s*(?:\\([^)]{0,200}\\))?\\s*\\{[^{}]{0,240}?\\b(?:json|send)\\s*\\(\\s*(?:\\[\\s*\\]|\\{\\s*[\\\"']?\\w+[\\\"']?\\s*:\\s*\\[\\s*\\]\\s*\\})",
+  "pyRandom": "\\brandom\\s*\\.\\s*(?:random|randint|randrange|choice|choices|getrandbits|sample|uniform|shuffle)\\s*\\(|\\bfrom\\s+random\\s+import\\b"
+ },
+ "rules": [
+  {
+   "id": "failopen.secret-default",
+   "severity": "error",
+   "message": "A secret falls back to a literal default.",
+   "hint": "Remove the default; read the secret through the typed env spec or settings so an unset value refuses to boot (in shell and compose files, ${NAME:?}).",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "const s = process.env.SESSION_",
+      "SECRET ?? \"dev-value\";"
+     ],
+     [
+      "const s = process.env.",
+      "ADMIN_PASSWORD || 'admin123';"
+     ],
+     [
+      "const secret = process.env.AUTH ?? 'x';"
+     ],
+     [
+      "const { API_",
+      "KEY = 'abc' } = process.env;"
+     ],
+     [
+      "const s = process.env['JWT_",
+      "SECRET'] ?? \"d\";"
+     ],
+     [
+      "const s = process.env.SIGNING_",
+      "KEY ? process.env.SIGNING_KEY : \"d\";"
+     ],
+     [
+      "const s = Deno.env.get(\"COOKIE_",
+      "SECRET\") ?? \"d\";"
+     ]
+    ],
+    "clean": [
+     [
+      "const s = process.env.SESSION_",
+      "SECRET;"
+     ],
+     [
+      "const p = process.env.PUBLIC_",
+      "KEY ?? \"pk\";"
+     ],
+     [
+      "const v = process.env.GIT_",
+      "HASH ?? \"dev\";"
+     ],
+     [
+      "const n = process.env.APP_NAME ?? \"app\";"
+     ],
+     [
+      "// const s = process.env.SESSION_",
+      "SECRET ?? \"x\";"
+     ]
+    ],
+    "also": [
+     {
+      "file": "src/x.py",
+      "flag": [
+       [
+        "SECRET_KEY = os.environ.get(\"SECRET_",
+        "KEY\", \"insecure\")"
+       ],
+       [
+        "tok = os.getenv('API_",
+        "TOKEN', 'abc')"
+       ],
+       [
+        "pw = os.environ.get('DB_PASS",
+        "WORD') or 'x'"
+       ],
+       [
+        "    session_",
+        "secret: str = \"dev\""
+       ]
+      ],
+      "clean": [
+       [
+        "SECRET_KEY = os.environ[\"SECRET_",
+        "KEY\"]"
+       ],
+       [
+        "name = os.getenv('APP_NAME', 'app')"
+       ]
+      ]
+     },
+     {
+      "file": "deploy/compose.yml",
+      "flag": [
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-dev",
+        "secret123}"
+       ],
+       [
+        "  - SESSION_",
+        "SECRET=${SESSION_SECRET-\"dev-value\"}"
+       ]
+      ],
+      "clean": [
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:?set it}"
+       ],
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-}"
+       ],
+       [
+        "    JWT_",
+        "SECRET: ${JWT_SECRET:-change-me}"
+       ],
+       [
+        "    PORT: ${PORT:-3000}"
+       ],
+       [
+        "#   JWT_",
+        "SECRET: ${JWT_SECRET:-dev",
+        "secret123}"
+       ]
+      ]
+     },
+     {
+      "file": "start.sh",
+      "flag": [
+       [
+        "export SESSION_",
+        "SECRET=\"${SESSION_SECRET:-dev",
+        "secret123}\""
+       ],
+       [
+        "API_",
+        "TOKEN=${API_TOKEN:=abc}"
+       ]
+      ],
+      "clean": [
+       [
+        "export SESSION_",
+        "SECRET=\"${SESSION_SECRET:-${OLD_SESSION_SECRET}}\""
+       ],
+       [
+        "export MODE=${MODE:-dev}"
+       ]
+      ]
+     },
+     {
+      "file": "Dockerfile",
+      "flag": [
+       [
+        "ARG JWT_",
+        "SECRET=dev",
+        "secret123"
+       ],
+       [
+        "ENV API_",
+        "TOKEN dev",
+        "value"
+       ]
+      ],
+      "clean": [
+       [
+        "ARG JWT_",
+        "SECRET"
+       ],
+       [
+        "ENV JWT_",
+        "SECRET=${JWT_SECRET}"
+       ],
+       [
+        "ENV PORT=3000"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "failopen.secret-empty-default",
+   "severity": "error",
+   "message": "A secret falls back to an empty string.",
+   "hint": "Remove the default; an empty secret signs and verifies anything.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "const s = process.env.API_",
+      "TOKEN ?? \"\";"
+     ]
+    ],
+    "clean": [
+     [
+      "const s = process.env.API_",
+      "TOKEN ?? \"x\" + \"\";"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.math-random",
+   "severity": "error",
+   "message": "Math.random is used in runtime code.",
+   "hint": "Use a cryptographic source (crypto.randomInt or crypto.randomBytes; Python: the secrets module), or take randomness as a parameter.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "const id = Math.",
+      "random().toString(36);"
+     ],
+     [
+      "const rnd = Math.",
+      "random;"
+     ]
+    ],
+    "clean": [
+     [
+      "const r = rng.next();"
+     ],
+     [
+      "// Math.",
+      "random() is banned"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.bypass-flag",
+   "severity": "error",
+   "message": "A dev bypass flag is present outside the bootstrap module.",
+   "hint": "Dev bypasses live in exactly one module behind assertNotProduction(); remove the flag here.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "if (process.env.AUTH_",
+      "DISABLED) next();"
+     ],
+     [
+      "const skip = cfg.skip",
+      "Auth;"
+     ],
+     [
+      "if (process.env.auth",
+      "_disabled) next();"
+     ]
+    ],
+    "clean": [
+     [
+      "const authenticated = true;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.fixed-otp",
+   "severity": "error",
+   "message": "A fixed one-time code is compared or assigned.",
+   "hint": "Fixed codes are not shipped; issue random codes and read them from the dev mail sink in tests.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "if (otp === \"12",
+      "3456\") ok();"
+     ],
+     [
+      "const devOtp = '4",
+      "444';"
+     ],
+     [
+      "if (code === \"00",
+      "0000\") ok();"
+     ],
+     [
+      "if (otp == 12",
+      "3456) ok();"
+     ]
+    ],
+    "clean": [
+     [
+      "if (err.code === \"23505\") dup();"
+     ],
+     [
+      "const otp = randomCode();"
+     ],
+     [
+      "const otpExpiryMs = 30",
+      "0000;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.dummy-login",
+   "severity": "error",
+   "message": "A dummy login route or helper is present.",
+   "hint": "Dummy logins are not shipped; use real sign-in with a seeded account in dev only.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "app.post('/api/dev-",
+      "login', h);"
+     ]
+    ],
+    "clean": [
+     [
+      "app.post('/api/login', h);"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.node-env-guard",
+   "severity": "error",
+   "message": "NODE_ENV is used alone as a guard.",
+   "hint": "Use APP_ENV with assertNotProduction(); hosts force NODE_ENV to production during build.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "if (process.env.NODE_",
+      "ENV !== \"production\") fakeSuccess();"
+     ]
+    ],
+    "clean": [
+     [
+      "if (process.env.NODE_",
+      "ENV !== \"production\") assertNotProduction();"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "failopen.swallowed-empty",
+   "severity": "warning",
+   "message": "A handler swallows an error and answers success with an empty list.",
+   "hint": "Return an error status so callers can tell a failure from an empty result.",
+   "selfTest": {
+    "file": "src/x.ts",
+    "flag": [
+     [
+      "try { load(); } catch (e) { return NextResponse.",
+      "json([]); }"
+     ]
+    ],
+    "clean": [
+     [
+      "try { load(); } catch (e) { return NextResponse.",
+      "json([], { status: 500 }); }"
+     ]
+    ]
+   }
+  }
+ ],
+ "suffixPattern": "(?:SECRET|PASSWORD|PASSWD|PASSPHRASE|TOKEN|APIKEY|KEY|HASH|SALT|CREDENTIALS?)$",
+ "nodeEnvSafeFlags": [
+  "isProduction"
+ ],
+ "bypassFlagFlags": "gi"
+}
