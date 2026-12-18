@@ -21,6 +21,9 @@ const LIST_PSEUDO = new Set(["is", "where", "not", "matches", "any", "-webkit-an
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
 const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCodeAt(0) >= 0x80;
 const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
+/** CSS whitespace only: JS `\s` and trim() also take U+00A0, U+FEFF, U+000B, U+2028, U+3000 ..., which CSS keeps in a name. */
+export const cssTrim = (s: string): string => s.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+export const cssNorm = (s: string): string => cssTrim(s.replace(/[ \t\n\r\f]+/g, " "));
 const bad = (m: string): never => {
   throw new SyntaxError(m);
 };
@@ -36,7 +39,7 @@ class Reader {
   }
   ws(): boolean {
     const start = this.i;
-    while (/\s/.test(this.peek())) this.i++;
+    while (/[ \t\n\r\f]/.test(this.peek())) this.i++;
     return this.i > start;
   }
   /** One escape after the backslash at this.i, decoded (`lenient`: a bad one is U+FFFD, else a SyntaxError). */
@@ -45,7 +48,7 @@ class Reader {
     if (isHex(this.peek())) {
       let h = "";
       while (h.length < 6 && isHex(this.peek())) h += this.s[this.i++];
-      if (/\s/.test(this.peek())) this.i++;
+      if (/[ \t\n\r\f]/.test(this.peek())) this.i++;
       const cp = parseInt(h, 16);
       return cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ? "\ufffd" : String.fromCodePoint(cp);
     }
@@ -99,12 +102,11 @@ class Reader {
       }
     }
     if (depth !== 0) throw new SyntaxError("unclosed (");
-    const raw = this.s.slice(start, this.i).replace(/\s+/g, " ").trim();
+    const raw = cssNorm(this.s.slice(start, this.i));
     this.i++;
     return raw;
   }
 }
-
 function list(r: Reader, depth: number): Complex[] {
   if (depth > MAX_SELECTOR_NESTING) throw new SyntaxError("nested too deep");
   const out: Complex[] = [complex(r, depth)];
@@ -114,7 +116,6 @@ function list(r: Reader, depth: number): Complex[] {
   }
   return out;
 }
-
 function complex(r: Reader, depth: number): Complex {
   r.ws();
   const parts: Simple[][] = [compound(r, depth)];
@@ -133,7 +134,6 @@ function complex(r: Reader, depth: number): Complex {
   }
   return { parts, combinators };
 }
-
 function compound(r: Reader, depth: number): Simple[] {
   const out: Simple[] = [];
   for (;;) {
@@ -155,7 +155,6 @@ function compound(r: Reader, depth: number): Simple[] {
   if (out.length === 0) throw new SyntaxError("selector expected");
   return out;
 }
-
 function attribute(r: Reader): Simple {
   r.i++;
   r.ws();
@@ -181,7 +180,6 @@ function attribute(r: Reader): Simple {
   r.i++;
   return { k: "attr", name, op, value: flag === "i" ? value.toLowerCase() : value, flag };
 }
-
 function pseudo(r: Reader, depth: number): Simple {
   r.i++;
   const element = r.peek() === ":";
@@ -201,7 +199,6 @@ function pseudo(r: Reader, depth: number): Simple {
   if (element || (raw === null && LEGACY_ELEMENTS.has(name))) return { k: "element", name, raw };
   return { k: "pseudo", name, list: list_, raw };
 }
-
 const cache = new Map<string, Complex[] | null>();
 /** A selector list read, or null when it is not one this reader understands. */
 function parse(sel: string): Complex[] | null {
@@ -222,7 +219,6 @@ function parse(sel: string): Complex[] | null {
   cache.set(sel, out);
   return out;
 }
-
 const escIdent = (s: string): string => [...s].map((c, i) => (isIdentChar(c) && !(i === 0 && /[0-9]/.test(c)) ? c : `\\${c.codePointAt(0)?.toString(16) ?? ""} `)).join("").replace(/ $/, "");
 const escString = (s: string): string => s.replace(/["\\\n]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 function writeSimple(x: Simple): string {
@@ -254,9 +250,8 @@ export function decodeEscapes(s: string): string {
 /** One selector (or list) in its canonical spelling; text this reader cannot read keeps its own, whitespace collapsed. */
 export function canonicalSelector(sel: string): string {
   const p = parse(sel);
-  return p ? p.map(writeComplex).join(", ") : sel.replace(/\s+/g, " ").trim();
+  return p ? p.map(writeComplex).join(", ") : cssNorm(sel);
 }
-
 export type Specificity = [number, number, number];
 const add = (a: Specificity, b: Specificity): Specificity => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const max = (xs: Specificity[]): Specificity => xs.reduce<Specificity>((m, x) => (compareSpecificity(x, m) > 0 ? x : m), [0, 0, 0]);
@@ -273,13 +268,11 @@ function specOf(c: Complex): Specificity {
     }
   return s;
 }
-
 /** Specificity [ids, classes + attributes + pseudo-classes, types] of one selector; `:where()` counts 0, `:is()` its highest argument. */
 export function specificity(selector: string): Specificity {
   const p = parse(selector);
   return p ? max(p.map(specOf)) : [0, 0, 0];
 }
-
 /** One element state of a scope (html with no class, html.dark, a `.dark` island ...): what its one selector says. */
 export interface ScopeElement {
   readonly root: boolean;
@@ -290,7 +283,6 @@ export interface ScopeElement {
   /** The state's selector, canonical: a rule selector written exactly so matches whatever its shape. */
   readonly exact: ReadonlySet<string>;
 }
-
 /** The element state one selector describes (`:root`, `:root.dark`, `.dark`, `[data-theme="x"] [data-mode="dark"]` ...). */
 export function scopeElement(selector: string): ScopeElement {
   const [types, ids, classes] = [new Set<string>(), new Set<string>(), new Set<string>()];
@@ -308,7 +300,6 @@ export function scopeElement(selector: string): ScopeElement {
   }
   return { root, types, ids, classes, attrs, exact: new Set([canonicalSelector(selector)]) };
 }
-
 type Tri = "yes" | "no" | "unknown";
 type Hit = { readonly t: Tri; readonly anchored: boolean };
 const YES: Hit = { t: "yes", anchored: true };
@@ -323,19 +314,17 @@ function attrHit(el: ScopeElement, x: Extract<Simple, { k: "attr" }>): boolean {
     const v = ci ? a.value.toLowerCase() : a.value;
     const w = x.value;
     if (x.op === "=") return v === w;
-    if (x.op === "~=") return v.split(/\s+/).includes(w);
+    if (x.op === "~=") return v.split(/[ \t\n\r\f]+/).includes(w);
     if (x.op === "|=") return v === w || v.startsWith(`${w}-`);
     if (x.op === "^=") return w !== "" && v.startsWith(w);
     if (x.op === "$=") return w !== "" && v.endsWith(w);
     return w !== "" && v.includes(w);
   });
 }
-
 function anyOf(el: ScopeElement, xs: readonly Complex[]): Hit {
   const hits = xs.map((c) => complexHit(el, c));
   return hits.find((h) => h.t === "yes") ?? (hits.some((h) => h.t === "unknown") ? UNKNOWN : NO);
 }
-
 function simpleHit(el: ScopeElement, x: Simple): Hit {
   switch (x.k) {
     case "type":
@@ -362,7 +351,6 @@ function simpleHit(el: ScopeElement, x: Simple): Hit {
     }
   }
 }
-
 function complexHit(el: ScopeElement, c: Complex): Hit {
   if (el.exact.has(writeComplex(c))) return YES;
   if (c.parts.length !== 1) return NO; // a combinator: the scope's element is not the subject
@@ -376,7 +364,6 @@ function complexHit(el: ScopeElement, c: Complex): Hit {
   }
   return unknown ? UNKNOWN : { t: "yes", anchored };
 }
-
 /**
  * The specificity with which `selector` matches the scope's element, or null when it does not (or this reader cannot
  * tell). A selector that matches every element (`*`, `:not(.x)`) is null too: it also sets the value on every

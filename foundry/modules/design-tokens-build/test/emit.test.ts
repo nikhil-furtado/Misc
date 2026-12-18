@@ -150,8 +150,8 @@ describe("[INV-design-tokens-build-1] the emitted shadcn-hsl.css passes the gate
   it("each triplet passes where it shows its role's colour, and fails once it shows another", () => {
     for (const th of [plainTheme(), fixtureTheme()]) {
       const files = (hsl: string) => [{ name: "tokens.css", text: emitCss(th, { aliases: false }) }, { name: "shadcn-hsl.css", text: hsl }, { name: "tailwind-theme.css", text: emitTailwind4(th) }];
-      expect(gateCss(files(emitShadcnHsl(th)), tokenManifest(th)).problems).toEqual([]);
-      const bad = gateCss(files(emitShadcnHsl(th).replace(/--muted-foreground: [^;]+;/, "--muted-foreground: 0 0% 80%;")), tokenManifest(th)).problems;
+      expect(gateCss(files(emitShadcnHsl(th)), tokenManifest(th, { aliasForm: "hsl" })).problems).toEqual([]);
+      const bad = gateCss(files(emitShadcnHsl(th).replace(/--muted-foreground: [^;]+;/, "--muted-foreground: 0 0% 80%;")), tokenManifest(th, { aliasForm: "hsl" })).problems;
       expect(bad).toHaveLength(1);
       expect(bad[0]).toMatch(/^light: --muted-foreground \(shadcn-hsl\.css:\d+\) stands for --ink-3 \(shadcn\), but shows another colour here/);
     }

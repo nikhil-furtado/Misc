@@ -750,5 +750,6 @@
     "chart-3": "viz-3",
     "chart-4": "viz-4",
     "chart-5": "viz-5"
-  }
+  },
+  "aliasForm": "color"
 }

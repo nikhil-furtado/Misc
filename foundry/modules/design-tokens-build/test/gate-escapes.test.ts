@@ -59,6 +59,31 @@ describe("[INV-design-tokens-build-19] escapes in property names and at-keywords
   });
 });
 
+describe("[INV-design-tokens-build-19] the reader tokenises as CSS Syntax does, so no later rule is hidden from the gate", () => {
+  const low = `${DARK.replace(/"/g, "")} { --ink-3: #3a3a3a; }`; // 1.64:1 in dark
+  it("an unquoted url() is one token: a comment marker or a quote inside it opens nothing, and a bad url() drops its declaration", () => {
+    failsOn(`.x { --a: url(/*); }\n${low}\n.z { --b: 1 } /**/`, "dark: ink-3 on ");
+    failsOn(`.hero { background-image: url(/*); }\n${low}\n/* end */`, "dark: ink-3 on ");
+    failsOn(`.x { --a: url(a'b); }\n${low} /*'); } */`, "dark: ink-3 on ");
+    const css = parseCss([{ name: "a.css", text: '.x { --a: url(/*); --b: URL( a"b ); --c: url( x y ); --d: url("q;"); --e: uRl(a\\)b); --f: f(url(/*)); --g: myurl(1) }' }]);
+    expect(css.rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--a=url(/*)", '--d=url("q;")', "--e=uRl(a\\)b)", "--f=f(url(/*))", "--g=myurl(1)"]);
+  });
+  it("a custom-property-like selector at the top level or in a group rule is a rule, not a declaration with a {} value", () => {
+    failsOn(`--x:hover { }\n${low}`, "dark: ink-3 on ");
+    failsOn(`@layer a { --x:hover { } }\n${low}`, "dark: ink-3 on ");
+    failsOn(`@media (min-width: 1px) { --x:hover { } }\n${low}`, "dark: ink-3 on ");
+    expect(parseCss([{ name: "a.css", text: "--x:hover { --a: red } .y { --b: { c } }" }]).rules.map((r) => `${r.selectors.join()} ${r.decls.map((d) => `${d.prop}=${d.value}`).join()}`)).toEqual(["--x:hover --a=red", ".y --b={ c }"]);
+  });
+  it("only CSS whitespace is whitespace: U+00A0, U+FEFF, U+2028 and U+3000 keep a name or selector apart, and U+000B makes a declaration invalid", () => {
+    for (const ch of ["\u00a0", "\ufeff", "\u000b", "\u2028", "\u3000"]) failsOn(`${low}\n${DARK} { --ink-3${ch}: #a1a19b; }`, "dark: ink-3 on ");
+    failsOn(`${low}\n${DARK} { \u00a0--ink-3: #a1a19b; }`, "dark: ink-3 on ");
+    failsOn(`${low}\n:root.dark\u00a0, :root[data-mode=dark\u00a0], .dark\u00a0, [data-mode=dark\u00a0] { --ink-3: #a1a19b }`, "dark: ink-3 on ");
+    failsOn(`${low}\n:root.dark,\u00a0:root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b }`, 'dark (:root[data-mode="dark"]): ink-3 on ');
+    expect(parseCss([{ name: "a.css", text: ".a { --x\u00a0: red; --y\u000b: red; --z \t: red\f; \u00a0--w: red }" }]).rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--x\u00a0=red", "--z=red", "\u00a0--w=red"]);
+    failsOn(`${NINE} { --soft: #a1a19b\u00a0; }`, "colour token --soft (overrides.css:1) cannot be measured");
+  });
+});
+
 describe("[INV-design-tokens-build-19] a gated token in any skipped at-rule fails, and only var(--<token>) maps a namespace name", () => {
   it("a @theme namespace name that maps a gated token to anything but exactly var(--<token>) fails, ignored or not", () => {
     failsOn("@theme {\n  --text-color-ink-3: var(--ink-1);\n}", "overrides.css:2: @theme sets --text-color-ink-3, which replaces the gated token --ink-3", ig("@theme"));
@@ -90,7 +115,7 @@ describe("[INV-design-tokens-build-1] Tailwind theme colour reads are colours, a
 
 describe("[INV-design-tokens-build-19] shadcn triplets and same-mode islands", () => {
   const aliased = (alias: string) =>
-    gateCss([{ name: "a.css", text: `:root { --canvas: #ffffff; --ink-3: #767676; --muted-foreground: ${alias}; }` }], { pairs: [["ink-3", "canvas", "text"]], exempt: [{ token: "canvas", reason: "page" }], hslAliases: { "muted-foreground": "ink-3" }, modes: ["light"] }, { scopes: { light: [":root"] } });
+    gateCss([{ name: "a.css", text: `:root { --canvas: #ffffff; --ink-3: #767676; --muted-foreground: ${alias}; }` }], { pairs: [["ink-3", "canvas", "text"]], exempt: [{ token: "canvas", reason: "page" }], hslAliases: { "muted-foreground": "ink-3" }, aliasForm: "hsl", modes: ["light"] }, { scopes: { light: [":root"] } });
   it("a triplet within 1 per channel of its role passes; 2 off or translucent fails", () => {
     expect(aliased("0 0% 46.3%").problems).toEqual([]);
     expect(aliased("0 0% 47.06%").problems.join("\n")).toContain("--muted-foreground (a.css:1) stands for --ink-3 (shadcn), but shows another colour here");

@@ -10,7 +10,7 @@
 import { contrast, deltaE2000, type Rgb } from "../../design-color-science/src/index";
 import { hexOf } from "./color";
 import { parseCss, type CssRule, type CssSource, type ParsedCss } from "./css-parse";
-import { cascadeOf, canonicalSelector, isRootState, matchRules, readCssColor, resolveVars, scopeSelectors, withInherited, type RuleMatch, type ScopedValue } from "./cascade";
+import { cascadeOf, canonicalSelector, isRootState, isTriplet, matchRules, readCssColor, resolveVars, scopeSelectors, withInherited, type RuleMatch, type ScopedValue } from "./cascade";
 import { checkIgnores, colourNames, condKey, isColorDecl, isIgnored, isTailwindInternal, looksLikeColor, unplacedProblems, type GateIgnore } from "./coverage";
 import type { Exemption } from "./emit-data";
 
@@ -29,6 +29,8 @@ export interface GateManifest {
   readonly modes?: readonly string[];
   /** Names (shadcn) that pass where their value shows the named role's colour, a translucent role painted over the canvas. */
   readonly hslAliases?: Readonly<Record<string, string>>;
+  /** How those names are read: `hsl` (shadcn-hsl.css, `hsl(var(--primary))`: each must hold a bare triplet) or `color` (default: a full colour, and a bare triplet on any token is reported). */
+  readonly aliasForm?: "color" | "hsl";
 }
 export interface ContrastGateOptions {
   /** Scope name to selectors (`":root, .theme-light"` or an array). Default: light and dark as in the contract. */
@@ -107,25 +109,22 @@ function hueSat(c: { r: number; g: number; b: number }): { hue: number; sat: num
 }
 
 const inBand = (hue: number, [from, to]: readonly [number, number]): boolean => (from <= to ? hue >= from && hue <= to : hue >= from || hue <= to);
-/** Measure `fg` on `bg` in one scope: NaN when either cannot be read. */
-function measure(tokens: ReadonlyMap<string, ScopedValue>, fg: string, bg: string, canvas: string): { ratio: number; problem?: string } {
-  const f = resolveVars(tokens, fg);
-  const b = resolveVars(tokens, bg);
-  const fc = readCssColor(f.value);
-  let bc = readCssColor(b.value);
-  if (fc === null) return { ratio: NaN, problem: f.problem ?? `--${fg} is not a readable colour` };
-  if (bc === null) return { ratio: NaN, problem: b.problem ?? `--${bg} is not a readable colour` };
-  if (bc.a < 1) {
-    const under = readCssColor(resolveVars(tokens, canvas).value);
-    if (under === null || under.a < 1) return { ratio: NaN, problem: `--${bg} is translucent and --${canvas} is not an opaque colour to paint it over` };
-    const a = bc.a;
-    bc = { r: a * bc.r + (1 - a) * under.r, g: a * bc.g + (1 - a) * under.g, b: a * bc.b + (1 - a) * under.b, a: 1 };
-  }
-  return { ratio: contrast(hexOf(fc), hexOf(bc)) };
+/** A token's resolved value as the colour it paints (a bare triplet only where the manifest reads it as hsl(var(--x)), and there only a triplet). */
+type Read = (name: string, value: string | null) => Rgb | null;
+/** Why a value is not a colour where it is used, when the reason is its form (`hsl`: the name is read as hsl(var(--x))). */
+const formProblem = (label: string, name: string, v: string | null, hsl: boolean): string | undefined =>
+  hsl ? `${label} is read as hsl(var(--${name})) (shadcn), so it must hold a bare H S% L% triplet` : isTriplet(v) ? `${label} holds an HSL triplet, but it is used as var(--${name}); write hsl(${v})` : undefined;
+/** Measure `fg` on `bg` in one scope (a translucent background painted over the canvas): NaN when either cannot be read. */
+function measure(tokens: ReadonlyMap<string, ScopedValue>, fg: string, bg: string, canvas: string, read: Read, hsl: (n: string) => boolean): { ratio: number; problem?: string } {
+  const [f, b] = [resolveVars(tokens, fg), resolveVars(tokens, bg)];
+  const [fc, bc] = [read(fg, f.value), painted(tokens, bg, canvas, read)];
+  if (fc === null) return { ratio: NaN, problem: f.problem ?? formProblem(`--${fg}`, fg, f.value, hsl(fg)) ?? `--${fg} is not a readable colour` };
+  if (read(bg, b.value) === null) return { ratio: NaN, problem: b.problem ?? formProblem(`--${bg}`, bg, b.value, hsl(bg)) ?? `--${bg} is not a readable colour` };
+  return bc === null ? { ratio: NaN, problem: `--${bg} is translucent and --${canvas} is not an opaque colour to paint it over` } : { ratio: contrast(hexOf(fc), hexOf(bc)) };
 }
 /** A token's colour in a scope, a translucent one painted over the canvas (null when unreadable). */
-function painted(tokens: ReadonlyMap<string, ScopedValue>, name: string, canvas: string): Rgb | null {
-  const c = readCssColor(resolveVars(tokens, name).value);
+function painted(tokens: ReadonlyMap<string, ScopedValue>, name: string, canvas: string, read: Read): Rgb | null {
+  const c = read(name, resolveVars(tokens, name).value);
   if (c === null || c.a >= 1) return c;
   const u = readCssColor(resolveVars(tokens, canvas).value);
   return u === null || u.a < 1 ? null : { r: c.a * c.r + (1 - c.a) * u.r, g: c.a * c.g + (1 - c.a) * u.g, b: c.a * c.b + (1 - c.a) * u.b, a: 1 };
@@ -187,7 +186,10 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   const matchesOf = (state: string): RuleMatch[] => matchCache.get(state) ?? (matchCache.set(state, matchRules(css, state, skip)).get(state) as RuleMatch[]);
   const cascades = new Map<string, Map<string, ScopedValue>>();
   const colourMemo = new Map<string, boolean>();
-  const colourish = (v: string): boolean => colourMemo.get(v) ?? (colourMemo.set(v, readCssColor(v.trim()) !== null || looksLikeColor(v)).get(v) as boolean);
+  const colourish = (v: string): boolean => colourMemo.get(v) ?? (colourMemo.set(v, readCssColor(v, true) !== null || looksLikeColor(v)).get(v) as boolean);
+  const roleOf = (n: string): string | undefined => (Object.hasOwn(manifest.hslAliases ?? {}, n) ? manifest.hslAliases?.[n] : undefined);
+  const hsl = (n: string): boolean => manifest.aliasForm === "hsl" && roleOf(n) !== undefined; // shadcn reads it as hsl(var(--n))
+  const read: Read = (n, v) => (hsl(n) ? (isTriplet(v) ? readCssColor(v, true) : null) : readCssColor(v));
   // a token problem is reported once per declaration, with the states it appears in (the first few named)
   const byToken = new Map<string, { at: number; states: string[]; more: number }>();
   const omitted = new Set<string>(); // keys past the cap
@@ -260,27 +262,27 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       const key = `${i}\u0000${sig(p.fg)}\u0000${sig(p.bg)}\u0000${sig(canvas)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const m = measure(tokens, p.fg, p.bg, canvas);
+      const m = measure(tokens, p.fg, p.bg, canvas, read, hsl);
       const ok = m.ratio >= p.min;
       checks.push(Object.freeze({ scope, ...p, ratio: m.ratio, ok }));
       if (!ok) problems.push(`${scope}: ${p.fg} on ${p.bg} is ${fmtRatio(m.ratio)}:1, needs ${p.min}:1 (${p.purpose})${m.problem ? `: ${m.problem}` : ""}`);
     }
     for (const [name, decl] of tokens) {
       const plain = !decl.value.includes("var("); // a value without var() is read once per gate run, and once per declaration
-      if (named.has(name) || isTailwindInternal(name) || (plain && !colourish(decl.value)) || (under !== null && ((plain && sameDecl(decl, under.get(name))) || !changed(name)))) continue;
+      const [role, trip] = [roleOf(name), hsl(name)];
+      if (named.has(name) || isTailwindInternal(name) || (plain && !trip && !colourish(decl.value)) || (under !== null && ((plain && sameDecl(decl, under.get(name))) || !changed(name)))) continue;
       const r = resolveVars(tokens, name);
-      const readable = readCssColor(r.value) !== null;
-      if (!readable && !looksLikeColor(r.value) && !looksLikeColor(decl.value) && ![...decl.value.matchAll(/var\(\s*--([\w-]+)/g)].some(([, v = ""]) => named.has(v) || readCssColor(resolveVars(tokens, v).value) !== null) && !r.problem?.startsWith("var() expansion")) continue;
+      const readable = read(name, r.value) !== null;
+      if (!readable && !trip && !looksLikeColor(r.value) && !looksLikeColor(decl.value) && ![...decl.value.matchAll(/var\(\s*--([\w-]+)/g)].some(([, v = ""]) => named.has(v) || readCssColor(resolveVars(tokens, v).value) !== null) && !r.problem?.startsWith("var() expansion")) continue;
       // an alias of a gated or exempt token with that token's value here (an island may inherit another value)
-      if (r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue;
-      const role = Object.hasOwn(manifest.hslAliases ?? {}, name) ? manifest.hslAliases?.[name] : undefined;
+      if (!trip && r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue;
       // the alias is opaque, as an emitted triplet is (it carries no alpha), and shows its role painted over the canvas
-      if (role !== undefined && readCssColor(r.value)?.a === 1 && sameRgb(painted(tokens, name, canvas), painted(tokens, role, canvas))) continue;
+      if (role !== undefined && read(name, r.value)?.a === 1 && sameRgb(painted(tokens, name, canvas, read), painted(tokens, role, canvas, read))) continue;
       const alias = r.via.slice(1).find((v) => named.has(v));
       const at = `--${name} (${decl.file}:${decl.line})`;
       tokenProblem(scope, `${readable ? `a${alias ?? ""}` : "u"}\u0000${at}`, () =>
         !readable
-          ? `colour token ${at} cannot be measured (${(r.value ?? decl.value).slice(0, 40)}); use a plain colour, or exempt it with a reason`
+          ? (formProblem(at, name, r.value, trip) ?? `colour token ${at} cannot be measured (${(r.value ?? decl.value).slice(0, 40)}); use a plain colour, or exempt it with a reason`)
           : role !== undefined
             ? `${at} stands for --${role} (shadcn), but shows another colour here; change --${role} instead`
             : alias !== undefined
@@ -290,7 +292,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
     }
     const viz = (opts.viz ?? ["viz-1", "viz-2", "viz-3", "viz-4", "viz-5", "viz-6", "viz-7", "viz-8"]).filter((v) => tokens.has(v));
     if (under !== null && !viz.some(changed)) return;
-    const vizColors = viz.map((v) => ({ name: v, c: readCssColor(resolveVars(tokens, v).value) }));
+    const vizColors = viz.map((v) => ({ name: v, c: read(v, resolveVars(tokens, v).value) }));
     if (opts.vizHueBan) {
       for (const { name, c } of vizColors) {
         if (c === null) problems.push(`${scope}: --${name} is not a readable colour for the chart hue rule`);

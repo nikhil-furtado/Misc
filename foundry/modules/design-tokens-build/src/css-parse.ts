@@ -4,12 +4,13 @@
 // a list as `:is(...)`, else a descendant); bare declarations in a nested group rule belong to the parent's selectors
 // under that condition; `@scope (X)` puts `:scope` = `:is(X)` and its bare declarations on `:where(X)`. As browsers do:
 // comments, strings, parentheses and escapes never split a rule, top-level CDO/CDC are dropped, open blocks close at
-// the end of input, and `;` or braces inside a () or [] block (or a custom property's {} block) never end a
-// declaration, and escapes in a declaration name or at-keyword are decoded (`-\-x` is `--x`, `@\import` is `@import`).
+// the end of input, `;` or braces inside a () or [] block (or a custom property's {} block in a declaration list) never
+// end a declaration, an unquoted url() is one token (a bad one drops its declaration), only [ \t\n\r\f] is whitespace, a
+// name that is not an identifier drops its declaration, and escapes in a declaration name or at-keyword are decoded.
 // `@property`, `@import`, `@plugin` and `@config` are kept for the gate; other at-rule blocks (@keyframes, @font-face,
 // @theme) are skipped, and every custom property declared inside one is kept in `skipped` for the gate to report.
 // Bounded: input size, nesting depth, selectors per rule and flattened selector characters per file (RangeError past one).
-import { decodeEscapes } from "./selector";
+import { cssNorm as norm, cssTrim, decodeEscapes } from "./selector";
 
 /** One declaration. */
 export type CssDecl = { readonly prop: string; readonly value: string; readonly important: boolean; readonly line: number };
@@ -71,22 +72,23 @@ export function splitTopLevel(s: string, sep = ","): string[] {
     else if (ch === "(" || ch === "[") depth++;
     else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
     if (ch === sep && depth === 0 && quote === "") {
-      out.push(cur.trim());
+      out.push(cssTrim(cur));
       cur = "";
     } else cur += ch;
   }
-  if (cur.trim() !== "") out.push(cur.trim());
+  if (cssTrim(cur) !== "") out.push(cssTrim(cur));
   return out;
 }
 
-const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
-const AT_KEYWORD = /^@((?:[\w-]|[\u0080-\uffff]|\\(?:[0-9a-fA-F]{1,6}\s?|[^\n0-9a-fA-F]))+)/;
+const AT_KEYWORD = /^@((?:[\w-]|[\u0080-\uffff]|\\(?:[0-9a-fA-F]{1,6}[ \t\n\r\f]?|[^\n0-9a-fA-F]))+)/;
+const IDENT = /^(?:[\w-]|[\u0080-\uffff]|\\(?:[0-9a-fA-F]{1,6}[ \t\n\r\f]?|[^\n\r\f0-9a-fA-F]))+$/;
 /** A statement or prelude with its at-keyword's escapes decoded. */
 const atDecoded = (s: string, m = AT_KEYWORD.exec(s)): string => (m ? `@${decodeEscapes(m[1] ?? "")}${s.slice(m[0].length)}` : s);
-/** A declaration's name (escapes decoded) and the index of the first unescaped ":" (-1, name "" when none). */
+/** A declaration's name (escapes decoded; "" when it is not an identifier) and the index of the first unescaped ":" (-1, name "" when none). */
 function declName(buf: string): { prop: string; at: number } {
   const at = /^(?:[^:\\]|\\[\s\S])*/.exec(buf)?.[0].length ?? 0;
-  return at < buf.length ? { prop: decodeEscapes(buf.slice(0, at).trim()), at } : { prop: "", at: -1 };
+  const raw = cssTrim(buf.slice(0, at));
+  return at < buf.length ? { prop: IDENT.test(raw) ? decodeEscapes(raw) : "", at } : { prop: "", at: -1 };
 }
 function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[] {
   if (!parent) return child;
@@ -100,10 +102,10 @@ function nestSelectors(parent: StyleFrame | undefined, child: string[]): string[
 
 /** `value !important` split, without a backtracking expression. */
 function importance(raw: string): { value: string; important: boolean } {
-  const v = raw.trimEnd();
+  const v = cssTrim(raw);
   if (v.length < 10 || v.slice(-9).toLowerCase() !== "important") return { value: v, important: false };
-  const head = v.slice(0, -9).trimEnd();
-  return head.endsWith("!") ? { value: head.slice(0, -1).trim(), important: true } : { value: v, important: false };
+  const head = cssTrim(v.slice(0, -9));
+  return head.endsWith("!") ? { value: cssTrim(head.slice(0, -1)), important: true } : { value: v, important: false };
 }
 
 /** Read stylesheets in order. Throws RangeError past MAX_CSS_BYTES, MAX_CSS_DEPTH or MAX_RULE_SELECTORS. */
@@ -140,6 +142,8 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     let blank = true;
     let bufLine = 1;
     let line = 1;
+    let i = 0;
+    let badUrl = false; // a bad url() in the statement drops it as a declaration
     const blocks: string[] = []; // the closers of the (), [] and value {} blocks open in the current statement
     const append = (s: string, ws = false): void => {
       if (blank && !ws) {
@@ -151,17 +155,25 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
     const reset = (): void => {
       buf = "";
       blank = true;
+      badUrl = false;
+    };
+    /** text[i, end) consumed: its newlines counted, i left on its last character. */
+    const take = (end: number): string => {
+      for (let k = i + 1; k < end; k++) if (text[k] === "\n") line++;
+      const s = text.slice(i, end);
+      i = end - 1;
+      return s;
     };
     const flushDecl = (): void => {
       const top = stack[stack.length - 1];
-      const { prop, at } = declName(buf);
-      const decl = (): CssDecl => ({ prop, ...importance(buf.slice(at + 1).trim()), line: bufLine });
+      const { prop, at } = badUrl ? { prop: "", at: -1 } : declName(buf);
+      const decl = (): CssDecl => ({ prop, ...importance(buf.slice(at + 1)), line: bufLine });
       if (!blank && skip > 0 && prop.startsWith("--")) skipped.push({ at: skipAt, ...decl(), file: src.name });
       if (!blank && skip === 0) {
-        const s = atDecoded(buf.trim());
+        const s = atDecoded(cssTrim(buf));
         if (top?.kind === "style") {
           if (prop !== "") top.decls.push(decl());
-        } else if (s.slice(0, 6).toLowerCase() === "@layer" && /\s/.test(s[6] ?? "")) {
+        } else if (s.slice(0, 6).toLowerCase() === "@layer" && /[ \t\n\r\f]/.test(s[6] ?? "")) {
           for (const n of splitTopLevel(s.slice(6))) addLayer([...layerPath, norm(n)].join("."));
         } else if (/^@(?:import|plugin|config)(?![\w-])/i.test(s)) imports.push({ file: src.name, line: bufLine, text: norm(s).slice(0, 120) });
       }
@@ -226,42 +238,43 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       if (chars > MAX_RULE_SELECTOR_CHARS || (selectorChars -= chars) < 0) throw new RangeError(`${src.name}:${startLine}: nested selectors flatten to more than ${MAX_RULE_SELECTOR_CHARS} characters in a rule or 4 times the file's size`);
       push({ kind: "style", selectors, decls: [], line: startLine, order: order++, implicit: false, scopeRoot: null });
     };
-    for (let i = 0; i < text.length; i++) {
+    for (; i < text.length; i++) {
       const ch = text[i] ?? "";
       if (ch === "\n") line++;
       if (ch === "/" && text[i + 1] === "*") {
         const end = text.indexOf("*/", i + 2);
-        const stop = end < 0 ? text.length : end + 2;
-        for (let k = i + 1; k < stop; k++) if (text[k] === "\n") line++;
-        i = stop - 1;
+        take(end < 0 ? text.length : end + 2);
         append(" ", true);
         continue;
       }
       if (ch === "\\") {
-        const next = text[i + 1] ?? "";
-        if (next === "\n") line++;
-        append(ch + next);
-        i++;
+        append(take(Math.min(i + 2, text.length)));
         continue;
       }
       if (ch === '"' || ch === "'") {
         let j = i + 1;
         while (j < text.length && text[j] !== ch && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
-        for (let k = i + 1; k < j && k < text.length; k++) if (text[k] === "\n") line++;
-        append(text.slice(i, Math.min(j + 1, text.length)));
-        if (text[j] === "\n") line++;
-        i = j;
+        append(take(Math.min(j + 1, text.length)));
         continue;
       }
-      if (stack.length === 0 && blank && ch === "<" && text.startsWith("<!--", i)) {
-        i += 3;
+      let k = i + 1; // CSS Syntax 4.3.6: an unquoted url( is one token up to the first unescaped ")"
+      while (ch === "(" && /[ \t\n\r\f]/.test(text[k] ?? "")) k++;
+      if (ch === "(" && /(?:^|[^\w\\\u0080-\uffff-])url$/i.test(buf.slice(-4)) && text[k] !== '"' && text[k] !== "'") {
+        for (let gap = false; k < text.length && text[k] !== ")"; k++) {
+          const c = text[k] ?? ""; // a quote, "(", a control, a bad escape or inner whitespace makes it a bad url
+          if (c === "\\" && text[k + 1] !== "\n" && ++k) badUrl ||= gap;
+          else if (/[ \t\n\r\f]/.test(c)) gap = true;
+          else badUrl ||= gap || /["'(\\]/.test(c) || c < " " || c === "\u007f";
+        }
+        append(take(Math.min(k + 1, text.length)));
         continue;
       }
-      if (stack.length === 0 && blank && ch === "-" && text.startsWith("-->", i)) {
-        i += 2;
+      if (stack.length === 0 && blank && (text.startsWith("<!--", i) || text.startsWith("-->", i))) {
+        i += ch === "<" ? 3 : 2; // top-level CDO and CDC are dropped
         continue;
       }
-      if (ch === "(" || ch === "[" || (ch === "{" && blocks.length === 0 && declName(buf).prop.startsWith("--"))) {
+      const top = stack[stack.length - 1]?.kind; // a {} value block opens only in a declaration list
+      if (ch === "(" || ch === "[" || (ch === "{" && blocks.length === 0 && (top === "style" || top === "skip") && declName(buf).prop.startsWith("--"))) {
         blocks.push(ch === "(" ? ")" : ch === "[" ? "]" : "}");
         append(ch);
       } else if (blocks.length > 0 || ch === ")" || ch === "]") {
@@ -272,7 +285,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       else if (ch === "}") {
         flushDecl();
         pop();
-      } else append(ch, /\s/.test(ch));
+      } else append(ch, /[ \t\n\r\f]/.test(ch));
     }
     flushDecl();
     while (stack.length > 0) pop(); // CSS Syntax closes every block still open at the end of the input

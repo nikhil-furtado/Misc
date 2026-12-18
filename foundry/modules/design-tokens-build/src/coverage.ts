@@ -4,7 +4,7 @@
 // scope took into account (a selector no scope describes, `*`, `body`, a descendant, a condition left out), with
 // file:line, unless an explicit ignore entry with a reason names its selector or condition; and every colour declared
 // inside a skipped at-rule (@theme, @keyframes, @utility ...), always when it sets or shadows a gated token.
-import { readCssColor } from "./cascade";
+import { isTriplet, readCssColor } from "./cascade";
 import type { CssRule, ParsedCss } from "./css-parse";
 import { canonicalSelector } from "./selector";
 
@@ -55,7 +55,7 @@ const TW_THEME_READ = new RegExp(`(?<![\\w-])(?:--theme\\(\\s*--(?:${NS})-|theme
 export function looksLikeColor(value: string | null): boolean {
   if (value === null) return false;
   const v = value.trim().toLowerCase();
-  if (v.startsWith("#") || TW_THEME_READ.test(v) || v.replace(/"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'/g, "").includes("\\")) return true;
+  if (v.startsWith("#") || isTriplet(v) || TW_THEME_READ.test(v) || v.replace(/"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'/g, "").includes("\\")) return true;
   if (NAMED_COLORS.has(v)) return true;
   const open = v.indexOf("(");
   if (open <= 0 || !COLOR_FUNCTIONS.has(v.slice(0, open))) return false;
@@ -70,7 +70,7 @@ export function refsAny(value: string, names: ReadonlySet<string>): boolean {
 /** A declaration the gate must account for: a name in `colour` (see colourNames), a colour value, or a var() of such a name. */
 export function isColorDecl(name: string, value: string, colour: ReadonlySet<string>): boolean {
   if (isTailwindInternal(name)) return false;
-  return colour.has(name) || readCssColor(value) !== null || looksLikeColor(value) || refsAny(value, colour);
+  return colour.has(name) || readCssColor(value, true) !== null || looksLikeColor(value) || refsAny(value, colour);
 }
 /**
  * The names the gate treats as colour: the manifest's, every custom property declared (anywhere) with a colour value,

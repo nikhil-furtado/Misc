@@ -5,7 +5,7 @@
 // budget per value and an expansion budget per cascade. An island inherits its parent's computed (resolved) values.
 import { parseColor, type Rgb } from "../../design-color-science/src/index";
 import { splitTopLevel, type CssRule, type ParsedCss } from "./css-parse";
-import { canonicalSelector, compareSpecificity, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
+import { canonicalSelector, compareSpecificity, cssTrim, matchSpecificity, scopeElement, specificity, type Specificity } from "./selector";
 
 export { canonicalSelector, compareSpecificity, specificity };
 /** A scope given as a selector list ("`:root, .dark`") or an array: each selector is one element state. */
@@ -122,13 +122,13 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
   if (!hit) return null;
   const at = hit.index;
   let i = at + 4;
-  while (/\s/.test(s[i] ?? "")) i++;
+  while (/[ \t\n\r\f]/.test(s[i] ?? "")) i++;
   if (s[i] !== "-" || s[i + 1] !== "-") return "bad";
   const nameStart = i + 2;
   i = nameStart;
   while (i < s.length && /[\w-]/.test(s[i] ?? "")) i++;
   const name = s.slice(nameStart, i);
-  while (/\s/.test(s[i] ?? "")) i++;
+  while (/[ \t\n\r\f]/.test(s[i] ?? "")) i++;
   if (name === "") return "bad";
   if (s[i] === ")") return { start: at, end: i + 1, name, fallback: undefined };
   if (s[i] !== ",") return "bad";
@@ -145,17 +145,17 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
 type Deep = { value: string; via: string[]; depth: number } | { problem: string; via: string[] };
 type Memo = { readonly done: Map<string, Deep>; readonly busy: Set<string>; left: number };
 const memos = new WeakMap<ReadonlyMap<string, ScopedValue>, Memo>();
-/** Resolve var() references against a cascade (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. */
+/** Resolve var() references against a cascade (fallbacks honoured); cycles, chains over 8 and runaway expansion are unresolved. A chain is followed no deeper than the depth left, so a long one never recurses past it. */
 export function resolveVars(tokens: ReadonlyMap<string, ScopedValue>, name: string): Resolved {
   if (!tokens.has(name)) return { value: null, via: [name], problem: `--${name} is not declared` };
   let memo = memos.get(tokens);
   if (!memo) memos.set(tokens, (memo = { done: new Map(), busy: new Set(), left: MAX_EXPANSION }));
   const r = deep(tokens, memo, name);
-  return "problem" in r ? { value: null, via: r.via, problem: r.problem.replace("$", name) } : { value: r.value.trim(), via: r.via };
+  return "problem" in r ? { value: null, via: r.via, problem: r.problem.replace("$", name) } : { value: cssTrim(r.value), via: r.via };
 }
 
-/** One declared name resolved once per cascade ("$" in a problem stands for the name asked for). */
-function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string): Deep {
+/** One declared name resolved once per cascade ("$" in a problem stands for the name asked for); `room`: the var() levels left below it (a problem found with less than the full depth is not kept). */
+function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string, room = MAX_VAR_DEPTH): Deep {
   const hit = memo.done.get(name);
   if (hit) return hit;
   memo.busy.add(name);
@@ -173,16 +173,16 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
       let rep: string | { problem: string };
       if (tokens.has(m.name)) {
         if (memo.busy.has(m.name)) return { problem: `var() cycle through --${m.name}` };
-        const r = deep(tokens, memo, m.name);
+        const r = d + 1 > room ? { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}`, via: [m.name] } : deep(tokens, memo, m.name, room - d - 1);
         for (const v of r.via) via.add(v);
         if ("problem" in r) return r;
-        if (d + 1 + r.depth > MAX_VAR_DEPTH) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
+        if (d + 1 + r.depth > room) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
         depth = Math.max(depth, d + 1 + r.depth);
         rep = r.value;
       } else if (m.fallback !== undefined) {
         depth = Math.max(depth, d + 1);
-        if (d + 1 > MAX_VAR_DEPTH) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
-        rep = expand(m.fallback.trim(), d + 1);
+        if (d + 1 > room) return { problem: `var() chain from --$ is deeper than ${MAX_VAR_DEPTH}` };
+        rep = expand(cssTrim(m.fallback), d + 1);
       } else return { problem: `--${m.name} is not declared` };
       if (typeof rep !== "string") return rep;
       if ((memo.left -= out.length + rep.length) < 0) return { problem: `var() expansion is over ${MAX_EXPANSION} characters for this scope` };
@@ -193,15 +193,16 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
   const r = expand(tokens.get(name)?.value ?? "", 0);
   memo.busy.delete(name);
   const out: Deep = typeof r === "string" ? { value: r, via: [...via], depth } : { problem: r.problem, via: [...via] };
-  memo.done.set(name, out);
+  if (typeof r === "string" || room === MAX_VAR_DEPTH) memo.done.set(name, out);
   return out;
 }
 
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
-/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science, plus the shadcn bare HSL triplet `222 47% 11%` (read as hsl()). */
-export function readCssColor(value: string | null): Rgb | null {
-  if (value === null) return null;
-  const v = value.trim();
-  if (v.length > 200) return null;
-  return parseColor(TRIPLET.test(v) ? `hsl(${v})` : v);
+/** A bare shadcn HSL triplet (`222 47% 11%`), which is a colour only inside hsl(var(--x)). */
+export const isTriplet = (v: string | null): boolean => v !== null && !/[^\S \t\n\r\f]/.test(v) && TRIPLET.test(cssTrim(v));
+/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science; a bare triplet only with `triplet` (read as hsl()). Whitespace CSS does not count as whitespace (U+00A0 ...) makes it unreadable. */
+export function readCssColor(value: string | null, triplet = false): Rgb | null {
+  const v = cssTrim(value ?? "");
+  if (value === null || v.length > 200 || /[^\S \t\n\r\f]/.test(v)) return null;
+  return parseColor(triplet && TRIPLET.test(v) ? `hsl(${v})` : v);
 }

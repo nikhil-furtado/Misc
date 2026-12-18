@@ -5,7 +5,7 @@ import { FOUNDRY_PLAIN } from "../../design-tokens-contract/src/index";
 import { parseCss, splitTopLevel, MAX_CSS_BYTES } from "../src/css-parse";
 import { canonicalSelector, readCssColor, resolveVars, scopeTokens, specificity, compareSpecificity, MAX_VAR_DEPTH } from "../src/cascade";
 import { DEFAULT_GATE_SCOPES, expandPairs, fmtRatio, gateParsedCss } from "../src/gate";
-import { PAIR_GROUPS, buildTokens, emitCss, formatContrastReport, gateCss, resolveSource, tokenManifest, type GateManifest } from "../src/index";
+import { PAIR_GROUPS, buildTokens, emitCss, emitShadcnHsl, emitTailwind4, formatContrastReport, gateCss, resolveSource, tokenManifest, type GateManifest } from "../src/index";
 import { plainTheme, variant } from "./helpers/fixture";
 
 const one = (text: string, name = "tokens.css") => [{ name, text }];
@@ -96,10 +96,23 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
     expect(resolveVars(tokensOf(chain(9)), "v1")).toMatchObject({ value: "#fff" });
     expect(resolveVars(tokensOf(":root { --a: var(--b, var(--c, rgb(1 2 3))); }"), "a").value).toBe("rgb(1 2 3)");
   });
+  it("[INV-design-tokens-build-9] a long var() chain is cut at the depth limit without deep recursion (performance guard)", () => {
+    const chain = (hops: number) => `:root { ${Array.from({ length: hops }, (_, i) => `--v${i}: var(--v${i + 1});`).join(" ")} --v${hops}: #fff; }`;
+    for (const n of [1_000, 3_000, 6_000, 12_000]) {
+      const t0 = performance.now();
+      const tokens = tokensOf(chain(n));
+      expect(resolveVars(tokens, "v0").problem, `size ${n}`).toMatch(/deeper than 8/);
+      expect(resolveVars(tokens, `v${n - 8}`), `size ${n}`).toMatchObject({ value: "#fff" });
+      expect(resolveVars(tokens, `v${n - 9}`).problem, `size ${n}`).toMatch(/deeper than 8/);
+      expect(performance.now() - t0, `size ${n}`).toBeLessThan(1_000);
+    }
+  });
   it("reads hex, rgb(), hsl(), oklch() and the shadcn bare triplet; anything else is null", () => {
     expect(readCssColor("#fff")).toMatchObject({ r: 255, g: 255, b: 255 });
     expect(readCssColor("rgb(0 0 0 / 50%)")?.a).toBeCloseTo(0.5);
-    expect(readCssColor("222 47% 11%")).not.toBeNull();
+    expect(readCssColor("222 47% 11%")).toBeNull();
+    expect(readCssColor("222 47% 11%", true)).not.toBeNull();
+    expect(readCssColor("222\u00a047%\u00a011%", true)).toBeNull();
     expect(readCssColor("oklch(0.6 0.012 70)")).not.toBeNull();
     expect(readCssColor("4px")).toBeNull();
     expect(readCssColor(null)).toBeNull();
@@ -180,6 +193,33 @@ describe("[INV-design-tokens-build-9] what cannot be measured fails closed", () 
     expect(over("#000000").ok).toBe(true);
     expect(over("#ffffff").ok).toBe(false);
     expect(over("rgb(0 0 0 / 10%)").problems.join()).toMatch(/translucent/);
+  });
+});
+
+describe("[INV-design-tokens-build-9] a bare HSL triplet is a colour only where the manifest says it is read as hsl(var(--x))", () => {
+  const t = plainTheme();
+  const D = ":root.dark, :root[data-mode=dark], .dark, [data-mode=dark]";
+  const colourForm = (over: string) => gateCss([...one(emitCss(t)), { name: "overrides.css", text: over }], tokenManifest(t));
+  const hslFiles = (over: string) => [{ name: "tokens.css", text: emitCss(t, { aliases: false }) }, { name: "shadcn-hsl.css", text: emitShadcnHsl(t) }, { name: "tailwind-theme.css", text: emitTailwind4(t) }, { name: "overrides.css", text: over }];
+  it("a triplet on a contract role or on a colour-form alias is reported, never measured as hsl()", () => {
+    expect(tokenManifest(t).aliasForm).toBe("color");
+    expect(colourForm("").problems).toEqual([]);
+    for (const [name, v] of [["on-signal", "0 0% 5%"], ["ink-3", "60 3% 62%"]]) {
+      const r = colourForm(`${D} { --${name}: ${v}; }`);
+      expect(r.ok).toBe(false);
+      expect(r.problems.join("\n")).toContain(`--${name} holds an HSL triplet, but it is used as var(--${name}); write hsl(${v})`);
+    }
+    expect(colourForm(`${D} { --primary-foreground: 0 0% 5%; }`).problems.join("\n")).toMatch(/--primary-foreground \(overrides\.css:1\) holds an HSL triplet/);
+  });
+  it("with shadcn-hsl.css as the alias form, an alias must hold a triplet; a full colour there fails", () => {
+    const m = tokenManifest(t, { aliasForm: "hsl" });
+    expect(m.aliasForm).toBe("hsl");
+    expect(gateCss(hslFiles(""), m).problems).toEqual([]);
+    const r = gateCss(hslFiles(`${D} { --primary: #7a93ff; }`), m);
+    expect(r.ok).toBe(false);
+    expect(r.problems.join("\n")).toContain("--primary (overrides.css:1) is read as hsl(var(--primary)) (shadcn), so it must hold a bare H S% L% triplet");
+    expect(gateCss(hslFiles(""), tokenManifest(t)).ok).toBe(false);
+    expect(buildTokens(t, { targets: ["hsl", "manifest"] }).files["tokens.manifest.json"]).toContain('"aliasForm": "hsl"');
   });
 });
 

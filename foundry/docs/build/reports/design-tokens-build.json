@@ -1,32 +1,37 @@
 {
   "unit": "design-tokens-build",
   "status": "verified-partial",
-  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict && $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit && cd /tmp && TZ=Asia/Kolkata FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build && TZ=UTC FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build && cd /home/user/Misc/foundry && $R npx eslint modules/design-tokens-build && node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib && cd /tmp && node /home/user/Misc/foundry/bin/foundry.mjs tokens build --target dart --out /tmp/fdtb5/out",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict; $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit 2>&1 | grep -E 'design-tokens-build|design-color-science|design-tokens-contract' (no output); cd /tmp/fdtb6-home && for tz in Asia/Kolkata UTC; do HOME=/tmp/fdtb6-home TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build; done && cd /home/user/Misc/foundry && $R npx eslint modules/design-tokens-build && node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib && cd /tmp && node /home/user/Misc/foundry/bin/foundry.mjs tokens build --target dart --out /tmp/fdtb6/out",
   "verify_exit": 1,
   "verify_output": [
     "design-tokens-build (module)",
-    "C01-C06, C11-C13, C17, C19, C23, C24: pass",
+    "C01-C06, C11-C13, C17, C19 (2496/2500), C23, C24: pass",
     "C14 Design lint: skipped (design-lint-absent)",
     "C07-C10, C15, C16, C18, C20-C22, C25: not-installed (module-verify-runtime absent)",
     "design-tokens-build: FAIL (C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/design-tokens-build.json",
     "FND-E050 (only for the runtime checks that are not installed)"
   ],
-  "summary": "Fixer round 5 (last extra round). The major and all seven minors are fixed within the unchanged 2500-line budget (src+bin 2490 as C19 counts; room made by removing blank lines between top-level functions in gate.ts, coverage.ts and cascade.ts; no code moved out). Major: css-parse.ts decodes CSS escapes with selector.ts's decoder (new export decodeEscapes, Reader.escape gained a lenient mode) in every declaration name before the '--' test (style rules, skipped @theme/@keyframes/@utility bodies, the custom-property {} value-block test), in at-keywords before @import/@plugin/@config/@layer/@property/condition matching, and in @property names; the first unescaped ':' splits a declaration. Escapes inside values are not decoded: a custom property whose value holds a backslash outside a string is an unmeasurable colour (reported, or its pair fails), so an escaped var() reference or function name can never pass silently. Minors: (2) tests pin that '@theme { --text-color-ink-3: var(--ink-1) }' and 'var(--ink-3, #ffffff)' fail with @theme ignored; (3) hslAliases: the alias must be opaque and within 1 per RGB channel of its role painted over the canvas (a triplet 2 off, and a translucent triplet, fail); (4) a gated token set inside any skipped at-rule (@utility, @custom-variant, @keyframes, @keyframes inside @theme, @theme itself) always fails, ignore or not; (5) --theme(--color-*...), --theme(--<colour namespace>-*...), theme(colors.*...) and theme(--<namespace>-*) are colour reads reported as unmeasurable; (6) @property of a colour name fails with file:line unless its syntax is '*' or '<color>'; (7) an island is measured inside islands of its own scope too (the s === scope exclusion is gone, an island is not nested in itself); (8) once 500 token problems are listed, condition variants are no longer measured (one problem says how many states were left; the gate has already failed), a variant re-checks only tokens whose declaration or var() chain changed, plain values' colour-likeness is memoised, and island variant cascades are not cached: the verdict's ladder at 16,000 tokens (1.76 MB) now takes about 1.1 s and 320 MB (was 96 s, 4.6 GB); ascending-size guard added. 187 tests pass under TZ=Asia/Kolkata and UTC (shuffled), strict tsc 0 errors, eslint 0, guard 0 findings, every static gate passes; runtime checks are not installed, so the status stays verified-partial.",
+  "summary": "Fixer round 6. All three majors and the minor are fixed at the root, each with a failing test written first, within the 2500-line budget (src+bin 2496 as C19 counts; room made by simplifying: measure() now reuses painted(), the reader's comment/string/escape/url branches share one take() helper, CDO and CDC share one branch, and selector.ts lost its separator blank lines). (1) css-parse.ts tokenises an unquoted url( per CSS Syntax 4.3.6: one token to the first unescaped ')', no comment or string scanning inside; a quote, '(', a control, a bad escape or whitespace before a non-')' makes a bad url whose declaration is dropped. A custom property's {} value block opens only when the innermost frame is a declaration list (style rule or skipped at-rule body), so '--x:hover { }' at the top level or in an @layer/@media body is a rule. (2) Only [ \\t\\n\\r\\f] is whitespace: new selector.ts helpers cssTrim/cssNorm replace JS trim()/\\s in splitTopLevel, norm, declName, importance, the at-keyword escape, the selector reader (ws, escapes, balanced, canonical fallback, ~=), findVar, resolveVars, the var() fallback and readCssColor; a declaration name that is not an identifier sequence (non-ASCII counts as ident, as browsers and lightningcss do) is dropped (U+000B), and a colour value holding non-CSS whitespace is unmeasurable. (3) readCssColor reads a bare triplet only when asked; the manifest gains aliasForm ('color' default, 'hsl'), recorded by tokenManifest/emitManifest and set to 'hsl' by buildTokens when the hsl target is built. In the gate a triplet is read only for hslAliases names in the hsl form, where it is required (a full colour there fails: 'is read as hsl(var(--primary)) (shadcn), so it must hold a bare H S% L% triplet'); on any other token it is reported ('holds an HSL triplet, but it is used as var(--on-signal); write hsl(...)'). (4) var() resolution passes the remaining depth down and does not memoise a problem found with less than the full depth: a 12,000-link chain is cut at 8 in milliseconds and a name deep in it still resolves alone. All 193 tests pass in both time zones in shuffled order; verify static checks pass; runtime checks are not installed, so the status stays verified-partial.",
   "files_written": [
     "modules/design-tokens-build/src/css-parse.ts",
     "modules/design-tokens-build/src/selector.ts",
-    "modules/design-tokens-build/src/coverage.ts",
+    "modules/design-tokens-build/src/cascade.ts",
     "modules/design-tokens-build/src/gate.ts",
-    "modules/design-tokens-build/src/cascade.ts (blank lines only)",
-    "modules/design-tokens-build/test/gate-escapes.test.ts (new)",
+    "modules/design-tokens-build/src/coverage.ts",
+    "modules/design-tokens-build/src/emit-data.ts",
+    "modules/design-tokens-build/src/build.ts",
+    "modules/design-tokens-build/test/gate-escapes.test.ts",
+    "modules/design-tokens-build/test/gate.test.ts",
+    "modules/design-tokens-build/test/emit.test.ts",
+    "modules/design-tokens-build/test/fixtures/golden/tokens.manifest.json.golden",
+    "modules/design-tokens-build/module.json",
     "modules/design-tokens-build/AGENT.md",
     "modules/design-tokens-build/PROVENANCE.md",
     "modules/design-tokens-build/CHANGELOG.md",
-    "modules/design-tokens-build/module.json (INV-1 and INV-19 rule text)",
     "docs/build/reports/design-tokens-build.json",
-    ".verify/design-tokens-build.json (gitignored receipt)"
+    ".verify/design-tokens-build.json (receipt)"
   ],
-  "src_lines": 2490,
+  "src_lines": 2496,
   "tests": {
     "files": [
       "test/design-tokens-build.test.ts",
@@ -39,8 +44,8 @@
       "test/tokens-bin.test.ts",
       "test/helpers/fixture.ts"
     ],
-    "count": 187,
-    "result": "187 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE random seeds and FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw (read-only; the real-Tailwind tests ran, 0 skipped); cwd /tmp/fdtb5, no stray user/ directory in the repo"
+    "count": 193,
+    "result": "193 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE (tailwind compile tests ran against /tmp/fdtb-tw); cwd and HOME were a temp dir and no stray user/ or .claude/ appeared in the repository"
   },
   "acceptance": {
     "strict tsc, tests under both TZ, guard-scanners": "met",
@@ -50,7 +55,7 @@
     "gate fails ink-3 at 3.97:1 (#7c8085) and passes after #666a70": "met (INV-2)",
     "gate passes the reference theme and every shipped preset in both modes": "reference theme met in both modes (alone, with tailwind-theme.css, and in HSL mode with shadcn-hsl.css); bin smoke 174 measurements 0 problems; no preset module exists yet (recorded as deviation)",
     "parser self-test across hex, rgb, hsl triplet, oklch and alias chains": "met (reader tests, postcss agreement, INV-6, INV-8)",
-    "src lines within budget": "met (2490 of 2500 as C19 counts them, src plus bin; largest file selector.ts 394 lines)",
+    "src lines within budget": "met (2496 of 2500 as C19 counts them, src plus bin; largest source file 381 lines, limit 400)",
     "gate fails an override that breaks AA however it is written (verify round 1 blocker)": "met: the 27 round-1 spellings plus every round-2 repro fail: partial scope states (3), per-selector coverage (3), var() knobs (2), combined conditions, nested layers, [] blocks, @import, @property, ignore of one selector, and 6 masking selectors (:hover, :focus-within, :not(:hover), :has(), a combinator, ::before)",
     "foundry tokens build --target dart --out <dir> (round 2 major)": "met: bin/tokens.mjs, end-to-end test runs bin/foundry.mjs tokens build in a temp dir; gate failure exits 1 and writes nothing",
     "round-3 island model (light islands, inheritance from every root state, computed values)": "met: verdict repros 1, 2 (html.theme-light and html[data-mode=light]) and 3 fail; end to end, checkCssFiles over the built tokens.css plus repro 3 as overrides.css fails with 'dark (.dark in :root): ink-3 on canvas is 1.48:1'; the reference theme alone passes (174 measurements)",
@@ -59,7 +64,8 @@
     "round-4 Tailwind colour namespaces shadowing the bridge (major)": "met: '@theme { --text-color-ink-3: #c8c8c8 }' with ignore [{ selector: '@theme', reason }] fails with 'overrides.css:2: @theme sets --text-color-ink-3, which replaces the gated token --ink-3 ...'; every other namespace is tested on --canvas; the real tailwindcss 4.3.5 compile shows the utility reading the namespace variable (and @theme inline writing #c8c8c8) while the gate fails it",
     "round-4 minors": "met: @plugin/@config reported (statement and block), problem list once per declaration and capped, --alpha() reported, emitted shadcn-hsl.css passes and a changed triplet fails, island in an island of another scope measured",
     "round-5 escapes in property names and at-keywords (major)": "met: every verdict repro fails: '-\\-ink-3: #3a3a3a' on the four dark selectors, '--ink\\-3: var(--surface-3)' and '--ink\\2d 3: var(--canvas)' (and '\\2d -ink-3') on all nine states, '@\\import \"evil.css\";', '@keyframes k { to { --ink\\-3: ... } }' with @keyframes ignored, '@theme { --text-color-ink\\-3: ... }' and '@\\74 heme { --color-ink-3: ... }' with @theme ignored; a parser test pins the decoded names, conditions, imports, @property names and the escaped value-block name",
-    "round-5 minors": "met: items 2-8 each have a test (gate-escapes.test.ts) and each fix was mutated back and killed"
+    "round-5 minors": "met: items 2-8 each have a test (gate-escapes.test.ts) and each fix was mutated back and killed",
+    "round-6 findings (tokenizer, CSS whitespace, triplets, var() chain depth)": "met: every verdict repro now fails the gate (url(/*) three ways, url(a'b), '--x:hover { }', U+00A0 / U+FEFF / U+000B / U+2028 / U+3000 after the name, U+00A0 before it, the U+00A0 selector mask, '--on-signal: 0 0% 5%', '--ink-3: 60 3% 62%', '--primary-foreground: 0 0% 5%', and '--primary: #7a93ff' in HSL form); a 6,000- and 12,000-link chain resolves to 'deeper than 8' without a RangeError"
   },
   "invariants": [
     {
@@ -226,7 +232,7 @@
     "static": "C01-C06, C11-C13, C17, C19, C23, C24 ran and passed (foundry verify --strict through run-heavy)",
     "runtime": "C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so verify exits 1 and the status is verified-partial",
     "C14": "skipped: design-lint does not exist yet",
-    "also_ran": "strict tsc (temp tsconfig in /tmp extending tsconfig.base.json over src, test, examples, typeRoots at the root @types): 0 errors; root tsc (tools/toolchain/tsconfig.root.json): 39 errors, none in this module; eslint: 0 problems; guard --copy-set --layer design --kind lib: 38 files, 0 findings; vitest 187/187 in both time zones, shuffled; bin smoke from /tmp/fdtb5: foundry tokens build --target dart and bin/tokens.mjs build --target css,tailwind,json then --check exit 0 (174 measurements, 0 problems)"
+    "also_ran": "root tsc (tools/toolchain/tsconfig.root.json): errors only in other modules' tests (missing zod, ioredis, fast-check), none in this module or its dependencies; eslint: 0 problems; guard --copy-set --layer design --kind lib: 38 files, 0 findings; vitest 193/193 in both time zones, shuffled, with the Tailwind compile tests; bin smoke from /tmp: foundry tokens build --target dart (174 measurements, 0 problems)"
   },
   "ported_tests": [
     {
@@ -268,7 +274,9 @@
     "An alias or knob declared only on ':root' is now reported inside islands (behaviour change, stricter): a forced island inherits html's computed value, so ':root { --muted-text: var(--ink-3) }' shows the light ink in a .dark island. The test 'a pure alias of a gated token is not a new token' was updated accordingly: the alias declared on every scope's selectors passes, on :root alone it fails with its own message.",
     "Colours inside skipped at-rules are reported, not measured (the verdict allowed either for @theme). Island-in-island nesting is measured one level deep since round 4 (an island inside an island of another scope); deeper nesting is not.",
     "Round 4: the problem text for an unpaired colour token now carries its declaration ('colour token --x is in no pair and has no exemption (file:line); ...') and is listed once per declaration with '(also in ...)' for further states; tests that matched the old per-state text were updated to the new format (same assertions on what fails).",
-    "Round 4: tokenManifest output gains 'hslAliases' (additive field; the golden manifest changed accordingly)."
+    "Round 4: tokenManifest output gains 'hslAliases' (additive field; the golden manifest changed accordingly).",
+    "Round 6: non-ASCII code points count as identifier characters (as browsers and lightningcss treat them), not the newer CSS Syntax ED list, so '--ink-3' plus U+00A0 is a separate property and is reported as an unpaired colour token rather than dropped.",
+    "Round 6: a hand-written manifest with hslAliases and no aliasForm is the color form, so gating shadcn-hsl.css against it fails until aliasForm: 'hsl' is added (fail-closed); tests that gate shadcn-hsl.css now pass aliasForm: 'hsl'."
   ],
   "open_issues": [
     "Cross-unit naming: design-color-science's solver emits roles secondary and secondary-ink, which collide with design-tokens-contract's alias --secondary (var(--surface-2)). Handled at this boundary only: RESERVED_NAMES (every role, alias key and mode-scope variable) is refused as an extension name everywhere (resolveSource, readDtcg, checkResolved, withSolvedRoles), and withSolvedRoles renames solver-only roles through SOLVER_RENAMES (secondary -> spot, secondary-ink -> spot-ink; tested, INV-5). The integrator should decide whether design-color-science renames these roles upstream (then SOLVER_RENAMES can shrink to an identity map).",
@@ -276,11 +284,11 @@
     "withSolvedRoles overlays only the 13 solved contract roles; derived roles (signal-hover, signal-press, surface-3, state tones) keep the base theme's values, so a solved brand laid over the reference theme fails a few dark pairs (e.g. on-signal on signal-hover). The build's gate reports them; deriving the remaining roles belongs to design-color-science or a preset unit.",
     "ColorReader adaptation: design-tokens-contract's ColorReader returns a [r, g, b, a] tuple while design-color-science's parseColor returns { r, g, b, a } | null; colorReader adapts explicitly (INV-14, tested against the contract's gateTheme on an oklch theme).",
     "Runtime checks (C07-C10, C15, C16, C18, C20-C22, C25) and coverage are unmeasured until module-verify-runtime and a coverage provider exist; C14 waits for design-lint.",
-    "Not fixed (not in any verdict): Firefox's @-moz-document is still skipped (a colour declared inside it is now reported like any skipped at-rule); a bare HSL triplet used as var(--x) is still read as hsl().",
+    "Not fixed (not in any verdict): Firefox's @-moz-document is still skipped (a colour declared inside it is now reported like any skipped at-rule).",
     "Nested islands are measured two levels deep (an island inside any other island, of either mode, inside each root state); a third level (light in dark in light) is not measured. Recorded in PROVENANCE and AGENT.md.",
     "Performance: the verdict's problem ladder is bounded (16,000 unnamed colour tokens under five media queries: about 1.1 s, 320 MB). Not bounded by the cap: many NON-colour custom properties redeclared under several conditions in every state still cost tokens x variants (4,000 such properties under five media queries in all nine states: about 7 s, 740 MB; 16,000: about 48 s, 2.8 GB). It fails closed or passes correctly, never fails open. Making variant cascades incremental (base cascade plus the conditional rules only) is the fix and needs room the budget does not have.",
     "hslAliases: a translucent role is still emitted as a triplet painted over the canvas (a triplet cannot carry alpha without breaking hsl(var(--x) / a)), so off the canvas the alias differs slightly from the role. 'Compare alpha' is implemented as: the alias must be opaque, as every emitted triplet is. The verdict's further idea of checking '<color>' @property values against bare triplets is not done (not in the round-5 list).",
-    "Line budget: 2490 of 2500 (src plus bin as C19 counts). Further gate work needs a budget review or a split at the seam gate/cascade/coverage/css-parse/selector (the gate) versus build/emit/dtcg/model (the build)."
+    "Line budget: 2496 of 2500 (src plus bin as C19 counts). Further gate work needs a budget review or a split at the seam gate/cascade/coverage/css-parse/selector (the gate) versus build/emit/dtcg/model (the build)."
   ],
   "pins_requests": [],
   "notes": [
@@ -290,18 +298,17 @@
     "Mutation runs and experiments used /tmp/fdtb-mut, /tmp/fdtb-proto, /tmp/fdtb-bin and /tmp/fdtb-tsc; every mutated file was restored (tests green afterwards).",
     "Round 3: nothing installed; /tmp/fdtb-tw (tailwindcss 4.3.5) reused read-only. Mutation runs restored every file (checked by a final clean run, 169 passed).",
     "Round 4: nothing installed; /tmp/fdtb-tw (tailwindcss 4.3.5) read only. Experiments, probes and mutations in /tmp/fdtb-fix4; every mutated file restored and checked against a backup. No git command that changes the repository was run.",
-    "Round 5: nothing was installed; /tmp/fdtb-tw was only read; experiments and the strict tsconfig lived in /tmp/fdtb5. No git command that changes the repository was run; other modified files in git status belong to tools/lifecycle (another agent)."
+    "Round 5: nothing was installed; /tmp/fdtb-tw was only read; experiments and the strict tsconfig lived in /tmp/fdtb5. No git command that changes the repository was run; other modified files in git status belong to tools/lifecycle (another agent).",
+    "Round 6: the whole-repository tsc (tools/toolchain/tsconfig.root.json) reports errors only in other modules' tests (core-ids-utils: zod, ioredis; core-money: fast-check not installed); no error in design-tokens-build, design-color-science or design-tokens-contract.",
+    "Round 6: lightningcss from the root node_modules was used read-only as an oracle for single-declaration cases (url(/*) kept as a url, --x plus U+00A0 and U+FEFF kept as separate properties, U+000B dropped, '--x:hover {}' at top level a rule); it was not added as a dependency.",
+    "Nothing was installed this round; /tmp/fdtb-tw was reused for the Tailwind compile tests."
   ],
-  "round": 5,
-  "own_mutations": "Round 5, each applied alone against the whole suite and restored, all KILLED: declaration-name decoding removed (3 tests); at-keyword decoding removed in statements (2) and in block preludes (2); @property name decoding removed (1); value-block test back to the raw '--' regex (1); hslAliases tolerance 2 (1); alias opacity check removed (1); always-fail back to @keyframes only (2); bridge exemption loosened to any 'var(--' (1); Tailwind theme-read detection removed (1); escape-in-value detection removed (1); @property syntax check disabled (1); same-scope island exclusion restored (1); variant skip past the cap disabled (1, the ascending-size guard). Declared probes unchanged (INV-3, 4, 9, 19, 21).",
+  "round": 6,
+  "own_mutations": "Round 6, each applied alone and restored, all KILLED: url branch disabled (1 test); value-block frame condition removed (1); identifier check on declaration names removed (1); cssTrim back to JS trim() (1); readCssColor reading triplets unconditionally (3); gate read() reading triplets for every name (2); var() depth check before recursion removed (1, RangeError). The five registered probes (INV-3, 4, 9, 19, 21) were re-run against their test files and all were killed.",
   "findings_fixed": [
-    "major (css-parse.ts): escapes decoded in declaration names (declName: first unescaped ':', decodeEscapes), skipped at-rule names, at-keywords (atDecoded before @import/@plugin/@config/@layer/@property/conditions) and @property names; values with an escape outside a string are unmeasurable colours (coverage.ts looksLikeColor). Tests: gate-escapes '[INV-19] escapes in property names and at-keywords are decoded as a browser decodes them' (4 tests).",
-    "minor (test gap): '[INV-19] a gated token in any skipped at-rule fails, and only var(--<token>) maps a namespace name' pins var(--ink-1) and var(--ink-3, #ffffff).",
-    "minor (hslAliases): gate.ts sameRgb at 1 per channel plus readCssColor(alias).a === 1; tests for 2 off and a translucent triplet.",
-    "minor (@utility/@variant): coverage.ts fails a gated token set in any skipped at-rule (or a @theme namespace name shadowing one), ignore or not.",
-    "minor (--theme()/theme()): TW_THEME_READ built from the same namespace list makes them colours, reported as unmeasurable; spacing reads still pass.",
-    "minor (@property syntax): a colour @property with syntax other than '*' or '<color>' (or none) fails with file:line.",
-    "minor (same-scope nesting): the s === scope exclusion is dropped (o !== state); the verdict repro and its dark mirror fail.",
-    "minor (time/memory): variants skipped past the token-problem cap, plain-value colour test memoised, unchanged plain declarations skipped in variants, island variant cascades not cached; ascending-size guard '[INV-20] the token-problem ladder stays bounded in time'."
+    "major (css-parse.ts tokenizer): unquoted url() read as one url token (CSS Syntax 4.3.6), bad url drops its declaration; {} value block only inside a declaration list. Tests: gate-escapes.test.ts '[INV-design-tokens-build-19] the reader tokenises as CSS Syntax does, so no later rule is hidden from the gate' (the verifier's three url and '--x:hover' repros, '--x:hover { }' inside @layer and @media bodies, and a parse table of good and bad urls).",
+    "major (JS whitespace): cssTrim/cssNorm (CSS whitespace only) in css-parse norm/declName/importance/splitTopLevel/@layer test, selector.ts reader, cascade findVar/resolveVars/fallback/readCssColor; a non-identifier declaration name is dropped. Tests pin U+00A0, U+FEFF, U+000B, U+2028, U+3000 after the name, U+00A0 before it, the U+00A0 selector mask, a U+00A0 after a selector comma, and a colour value holding U+00A0.",
+    "major (triplets): readCssColor(value, triplet=false); manifest aliasForm 'color'|'hsl' (golden manifest gains \"aliasForm\": \"color\"); gate reads a triplet only for hslAliases names in hsl form and requires it there; elsewhere a triplet is reported. Tests: gate.test.ts '[INV-design-tokens-build-9] a bare HSL triplet is a colour only where the manifest says it is read as hsl(var(--x))' (both directions plus buildTokens writing aliasForm hsl).",
+    "minor (var() chain): deep() takes the depth left and recursion stops at it; test gate.test.ts '[INV-design-tokens-build-9] a long var() chain is cut at the depth limit without deep recursion (performance guard)' at 1,000 / 3,000 / 6,000 / 12,000 links (was RangeError at 6,000)."
   ]
 }

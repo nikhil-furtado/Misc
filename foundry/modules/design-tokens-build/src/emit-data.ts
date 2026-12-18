@@ -75,11 +75,14 @@ export interface TokenManifest {
   readonly exempt: readonly Exemption[];
   /** shadcn names to their role: a triplet (shadcn-hsl.css) passes where it shows the role's colour. */
   readonly hslAliases: Readonly<Record<string, string>>;
+  /** `color`: the aliases are tokens.css's `var(--role)` block; `hsl`: shadcn-hsl.css's triplets, read as `hsl(var(--x))`. */
+  readonly aliasForm: "color" | "hsl";
 }
+type ManifestExtra = { pairs?: readonly PairEntry[]; exempt?: readonly Exemption[]; aliasForm?: "color" | "hsl" };
 
 const CONTRACT_EXEMPT = "not a text or control colour in contract v1 (decorative, structural, fill or chart context)";
 /** The manifest of a theme: every contract pair, every extension pair, and the contract roles no pair names, exempt with a reason. An extension with no pair is NOT exempt: the gate fails on it until a pair or an exemption is added. */
-export function tokenManifest(theme: ResolvedTheme, extra: { pairs?: readonly PairEntry[]; exempt?: readonly Exemption[] } = {}): TokenManifest {
+export function tokenManifest(theme: ResolvedTheme, extra: ManifestExtra = {}): TokenManifest {
   const t = checkResolved(theme);
   const pairs: PairEntry[] = [
     ...PAIRS.map((p): PairEntry => [p.fg, p.bg, p.min, p.purpose]),
@@ -91,10 +94,10 @@ export function tokenManifest(theme: ResolvedTheme, extra: { pairs?: readonly Pa
     ...TOKEN_ROLES.filter((r) => !named.has(r)).map((r) => ({ token: r, reason: CONTRACT_EXEMPT })),
     ...(extra.exempt ?? []),
   ];
-  return { theme: t.id, contract: 1, modes: modesOf(t), required: [...TOKEN_ROLES], tokens: tokenNames(t), pairs, exempt, hslAliases: { ...ALIASES } };
+  return { theme: t.id, contract: 1, modes: modesOf(t), required: [...TOKEN_ROLES], tokens: tokenNames(t), pairs, exempt, hslAliases: { ...ALIASES }, aliasForm: extra.aliasForm === "hsl" ? "hsl" : "color" };
 }
 
 /** `tokens.manifest.json`. */
-export function emitManifest(theme: ResolvedTheme, extra: { pairs?: readonly PairEntry[]; exempt?: readonly Exemption[] } = {}): string {
+export function emitManifest(theme: ResolvedTheme, extra: ManifestExtra = {}): string {
   return `${JSON.stringify(tokenManifest(theme, extra), null, 2)}\n`;
 }

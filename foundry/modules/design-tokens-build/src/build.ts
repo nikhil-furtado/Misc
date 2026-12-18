@@ -70,7 +70,7 @@ export function buildTokens(source: ResolvedTheme, opts: BuildOptions = {}): Bui
     else if (target === "hex-module") {
       files["tokens.hex.ts"] = emitHexModule(t);
       files["tokens.json"] = emitTokensJson(t);
-    } else if (target === "manifest") files["tokens.manifest.json"] = emitManifest(t);
+    } else if (target === "manifest") files["tokens.manifest.json"] = emitManifest(t, { aliasForm: targets.includes("hsl") ? "hsl" : "color" });
     else if (target === "dtcg") files["tokens.dtcg.json"] = `${JSON.stringify(toDtcg(t), null, 2)}\n`;
     else files["contrast-report.md"] = formatContrastReport(gate, `Contrast report: ${t.id}`);
   }
