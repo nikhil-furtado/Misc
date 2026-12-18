@@ -2,7 +2,7 @@
 import { sql } from "drizzle-orm";
 import type { Sql } from "postgres";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkExtensions, SUPPORTED_EXTENSIONS } from "../src/index";
+import { checkExtensions, SSL_MODES, SUPPORTED_EXTENSIONS } from "../src/index";
 import { closeDb, createDb, getDb, queryRows, sslOption } from "../src/server";
 
 afterEach(async () => {
@@ -82,5 +82,7 @@ describe("client", () => {
     expect(sslOption("disable")).toBe(false);
     expect(sslOption("require")).toBe("require");
     expect(sslOption("verify-full")).toBe("verify-full");
+    // Every DATABASE_SSL mode the env spec accepts maps to a defined postgres-js option.
+    expect(SSL_MODES.map((m) => sslOption(m))).toEqual([false, "require", "verify-full"]);
   });
 });

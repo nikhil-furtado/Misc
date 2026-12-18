@@ -128,18 +128,6 @@
       "reason": "survey quote of seed, demo or role data, reviewed by shape; pinned to this line so new personal data is still reported"
     },
     {
-      "path": "docs/portfolio/cc/platform.md",
-      "kind": "pii:email",
-      "line": 301,
-      "reason": "held for the integrator's review: may be a real work address; pinned to this line so any other personal data in the survey is still reported"
-    },
-    {
-      "path": "docs/portfolio/cc/platform.md",
-      "kind": "pii:email",
-      "line": 699,
-      "reason": "held for the integrator's review: may be a real work address; pinned to this line so any other personal data in the survey is still reported"
-    },
-    {
       "path": "docs/portfolio/clinicos/experience.md",
       "kind": "pii:email",
       "line": 280,

@@ -298,7 +298,6 @@ PrismaClient globalThis singleton (dev hot-reload safe, error-only logging in pr
   - Arrays/objects are stored as JSON strings in TEXT columns (contacts, goals, platforms, hashtags, checklist, reactions...) and JSON.parse'd on every read; the /api/debug fallback text 'Using default (SQLite)' and `*.db` in .gitignore show this is an SQLite-era choice kept after moving to Postgres.
   - No @@index on any foreign-key column (Postgres does not auto-index FKs); only unique constraints exist.
   - No prisma/migrations directory: db push + hand-run setup.sql, so there is no migration history and no drift guard.
-  - Two seed implementations with different identities (prisma/seed.ts upserts demo@agencyos.app; api/seed/route.ts creates nikhil@merako.in and others).
   - Account, Session, VerificationToken, SocialMediaCalendar and CalendarPost are never queried by code (grep of db.<model>).
   - setup.sql is a generated artifact (16 CREATE TABLE, FK statements) that can drift from schema.prisma.
 
@@ -696,7 +695,6 @@ The 16-model Prisma schema: User(+Auth.js tables), Client, Contract, RetainerMon
 
 ## Not reusable
 
-- **Brand and PII strings to scrub:** 'Merako', 'Meraki', 'AgencyOS', 'Crafted with Soul. Delivered with Fire.', nikhil@merako.in, priya@/rahul@/sneha@/arjun@merako.in, 'Nikhil Furtado', hello@merako.co, merako.co, demo@agencyos.dev, demo@agencyos.app, app.agencyos.com (found in lib/manifesto.ts, prisma/seed.ts, api/seed/route.ts, lib/auth.ts, reports/page.tsx, docs).
 - **Hard-coded team names:** lib/store.ts, shoots/page.tsx and clients/new/page.tsx embed real team member names as assignees and defaults.
 - **Locale and tax defaults:** INR, GST, en-IN formatting and Vercel region bom1 are baked into utils.ts, pages and vercel.json.
 - **The seven large dashboard pages as pages** (team, clients/[id], shoots, chat, calendar, tasks, reports): single 900-2000 line files mixing types, fetch calls, mock data and UI; extract the patterns (see modules) rather than lifting the files.

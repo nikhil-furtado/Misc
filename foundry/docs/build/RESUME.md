@@ -2,17 +2,30 @@
 
 Everything needed to continue is in this repository, on branch `claude/happy-hamilton-1wvjsq`. A session, a container or a person can pick the build up from a clean checkout at any time. [PROGRESS.md](PROGRESS.md) is the latest snapshot (refreshed and committed every 30 minutes), [LOG.md](LOG.md) is one line per snapshot.
 
-## Status: RUNNING (resumed 2026-12-17 19:3x UTC after the second pause)
+## Status: PAUSED (2026-12-18 03:45 UTC, at the user's request)
 
-The 30-minute loop is running again. Builders, verifiers and fixers are plain subagents launched from prompts generated out of `tools/workflows/foundry-build.js` (see "Relaunching work").
+Nothing is running: no builder, verifier or fixer, and the 30-minute loop (`tools/autocheckpoint.sh`) is stopped. **20 of 129 units pass** (Tier A 20/26). Wave 0 to 3 are done; wave 4 has core-config-env and core-money; wave 5 has test-vitest-pglite.
 
-Wave 1 at the last update (2026-12-17 ~20:00 UTC):
+Units in progress when paused:
 
-| Unit | State | Next step |
+| Unit | State | Next step on resume |
 |---|---|---|
-| `foundry-cli-core` | **pass** (round 2), status `verified-partial` (module-verify not installed yet). Minor findings left in the verdict. | Done. |
-| `toolchain-root` | Round 1 verdict `fail` (5 majors). Round 1 fix finished: all 5 majors fixed, 73 node tests, 93 Python tests with a real Postgres green. | Verifier, round 2. |
-| `guard-scanners` | Round 2 verdict `fail` (5 majors: glob excludes hide files, quadratic hosting-token context, untested CLI denylist requirement, empty denylist fails open, repo names as paths unchecked). | Fixer, round 2 (last round), then verifier round 3. |
+| `agent-docs-kit` (wave 5) | Verify round 2 `fail`: 3 majors (Stop hook fails open when a stamped check cannot load; legacy gemini.md / root progress.md never scanned next to the canonical files; in a Foundry app `foundry add` writes CLAUDE.md first so the rules file is never stamped). Fix round 2 **finished** and its report is committed. Its new `test/snapshots/CLAUDE.md` gives 27 `missing-path` findings in the release-gates integrity smoke: the verifier should judge that. | Verifier, round 3. |
+| `db-client` (wave 5) | Verify round 2 `fail`: 1 major (the DL4 boot-guard heuristic: any one accepted file clears every DL4 in the repo; eight plausible app files and an in-file warning switch the edubuddy rule off). Fix round 2 was **stopped part-way**: a small edit in `test/client.test.ts` is committed, the fix itself is not done. | Fixer, round 2 again (from the verdict), then verifier round 3. |
+| `design-base-css` (wave 4) | Built (round 1). Verify round 1 `fail`: 3 majors (safe-area helpers in `@layer components` lose to any app rule or Tailwind utility; `data-motion` reduced/static never reaches `<html>`, so smooth page scrolling survives; the 44px coarse-pointer floors are forced on every `<button>`, including Radix/shadcn checkboxes, radios and switches) plus minors in the verdict. | Fixer, round 1. |
+| `module-verify-runtime` (wave 6) | Builder round 1 was **stopped part-way**. Partial files are committed under `tools/gates-runtime/` (no report, no verdict). | Builder, round 1 again (it should read and finish or replace the partial files). |
+| `db-migrate` (wave 6) | Not started; needs `db-client`. | Builder after db-client passes. |
+| `kit-conformance` (wave 7) | Needs every Tier A unit. Tier B waits for it. | |
+
+Extra rounds beyond the plan's 2 fix rounds have been used on guard-scanners, module-verify, pg-sandbox, foundry-cli-lifecycle, release-gates, core-observability, design-tokens-build (11 verify rounds) and core-config-env; the final report lists them.
+
+Prompts for the units were generated with `INSTALLS_ALLOWED=yes node tools/workflows/gen-prompt.mjs <builder|fixer|verifier> <unit> <round> > prompt.txt` (it cuts the agent prompts out of `tools/workflows/foundry-build.js`) and run as background subagents, four at a time. A fixer prompt embeds only the main finding: tell the fixer to read the whole verdict. Pinned test packages used during the build lived in `/tmp` (tailwindcss 4.3.5 and postcss 8.5.35 in `/tmp/fdtb-tw` as `FOUNDRY_TAILWIND_DIR`, jsdom 31.3.0 as `FOUNDRY_JSDOM_DIR`); reinstall the pinned versions into a temp prefix outside the repo in a new container.
+
+The user said yes (2026-12-18) to installing the build's pinned packages on the cloud computer, and asked on 2026-12-18 to take out two lines with work email addresses in `docs/portfolio/cc/platform.md`: done in the pause commit, and the two release-gates smoke allow entries that pinned them are removed. The addresses remain in earlier commits of this public repository.
+
+Integrator decisions still open: root devDependencies for test packages (zod, ioredis, qrcode, express, fast-check, @vitest/coverage-v8, jsdom, tailwindcss, postcss, react, react-dom, @electric-sql/pglite; root tsc shows errors in other units until then), a test-only lightningcss pin, stylelint 18.2.0 pin request (design-base-css), which module owns `createTestDb` (db-client and test-vitest-pglite both export one), ENV-OWNERS.json for db-client's five variables, the core-config-env assertBoot message masking a hook's variable name, `tools/apply` composeEnv wiring, `foundry new` calling agent-docs-kit init, and the secondary/spot naming in design-color-science.
+
+To resume: run the "First five minutes" commands, restart the loop, then launch the "Next step" column above.
 
 In a fresh container: clone the branch to `/home/user/Misc` (the briefs use `/home/user/Misc/foundry`), run `npm ci` in `foundry/`, clone the source repositories read-only to `/home/user/<repo-lowercase>` (`rolo` was not granted on 2026-12-17), restart the loop with `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`, and continue from the table. `tools/checkpoint.sh` adds the current attribution line and pushes with `push.negotiate` (works from a shallow clone).
 
