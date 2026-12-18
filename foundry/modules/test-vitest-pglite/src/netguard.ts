@@ -72,7 +72,7 @@ function guardLookup(o: Record<string, unknown>, host: string): Record<string, u
     inner(h, opts, (e: Error | null, address: unknown, family: unknown) => {
       const list: unknown[] = Array.isArray(address) ? address.map((a: { address?: unknown }) => a.address) : [address];
       const bad = e === null ? list.find((a) => typeof a !== "string" || !isLocalHost(a)) : undefined;
-      if (bad !== undefined) cb(refuse(String(bad), "socket"));
+      if (bad !== undefined) cb(refuse(typeof bad === "string" ? bad : "a lookup answer that is not an address", "socket"));
       else cb(e, address, family);
     });
   return { ...o, lookup };

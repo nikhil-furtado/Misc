@@ -179,7 +179,8 @@ interface JsonReport {
   testResults: { name: string; status: string; message: string; assertionResults: { status: string; failureMessages: string[] }[] }[];
 }
 
-describe("the AGENT.md wiring, run in a child Vitest", () => {
+// A child marks itself so a config that loses its include can never make this file spawn itself again.
+describe.skipIf(process.env["TVP_WIRE_CHILD"] === "1")("the AGENT.md wiring, run in a child Vitest", () => {
   let status: number | null = null;
   let report: JsonReport;
   let out = "";
@@ -196,9 +197,10 @@ describe("the AGENT.md wiring, run in a child Vitest", () => {
     for (const f of readdirSync(fixtures)) copyFileSync(join(fixtures, f), join(app, "test", f));
     writeFileSync(join(app, "stray.test.ts"), `import { it } from "vitest";\nit("is outside the include", () => {\n  throw new Error("ran");\n});\n`);
     const cli = join(createRequire(import.meta.url).resolve("vitest/package.json"), "..", "vitest.mjs");
-    const env = { ...process.env, TVP_OUT: out, FOUNDRY_KEEP_TMP: "", FOUNDRY_TEST_SHUFFLE: "" };
+    const env = { ...process.env, TVP_OUT: out, TVP_WIRE_CHILD: "1", FOUNDRY_KEEP_TMP: "", FOUNDRY_TEST_SHUFFLE: "" };
     const run = spawnSync(process.execPath, [cli, "run", "--reporter=json", "--outputFile", join(out, "report.json")], { cwd: app, env, encoding: "utf8", timeout: 80_000 });
     status = run.status;
+    if (!existsSync(join(out, "report.json"))) throw new Error(`the child Vitest wrote no report (status ${String(run.status)}): ${`${run.stdout}${run.stderr}`.slice(-800)}`);
     report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as JsonReport;
   }, 90_000);
 

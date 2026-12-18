@@ -60,3 +60,6 @@ export function dbSettings(env: EnvSource): DbSettings {
     problems: reading.problems.filter((p) => p.severity === "error" && Object.hasOwn(envSpec, p.key)).map((p) => p.key),
   };
 }
+
+/** The process environment, read in this one place. Only createTestDb uses it, and only to refuse a production-like process. */
+export const processEnv = (): EnvSource => process.env;

@@ -298,7 +298,7 @@
       "test": "test/pglite.test.ts::[INV-db-client-26] createTestDb refuses a production-like caller, by default judged on process.env",
       "probe": {
         "file": "src/testing.ts",
-        "find": "const caller = opts.env ?? process.env;",
+        "find": "const caller = opts.env ?? processEnv();",
         "replace": "const caller = opts.env ?? {};"
       }
     },

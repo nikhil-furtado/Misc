@@ -29,9 +29,9 @@ Never copied into apps (`files.exclude`).
 | L1099 | design | made a defect invariant: INV-test-vitest-pglite-5 (named streams; a new stream never shifts another) |
 | L1100 | design | INV-test-vitest-pglite-13 -> AGENT.md#gotchas (seed through real services, with a check per seeder); `seedAll` passes `deps` and runs every `check` after all seeders |
 
-Lessons not from the ledger, found while building: INV-2 (network guard, including DNS and UDP, and a swallowed refusal still fails), INV-6 (seeding refuses production before any seeder runs; dependency order), INV-7 (per-test schema isolation, TRUNCATE bypasses row triggers), INV-8 (children-first truncation, kept tables that reference reset ones refuse), INV-9 (cookies across calls), INV-10 (time-zone repetition restores TZ), INV-11 (fake third party on loopback only).
+Lessons not from the ledger, found while building: INV-2 (network guard, including DNS and UDP, and a swallowed refusal still fails), INV-6 (seeding refuses production before any seeder runs; dependency order), INV-7 (a database per test db, public schema, TRUNCATE bypasses row triggers), INV-14 (DATABASE_URL is never read), INV-15 (driver-exact URL reading, explicit connection options, a database of its own on a local server), INV-8 (children-first truncation, kept tables that reference reset ones refuse), INV-9 (cookies across calls), INV-10 (time-zone repetition restores TZ), INV-11 (fake third party on loopback only).
 
-Acceptance: "same test file runs against PGlite and against pg-sandbox Postgres" -> `test/db.test.ts` runs `runDbContract` (from `test/db-contract.ts`) in the mode `DB_MODE` names: plain `npx vitest run` is the PGlite leg, `with-pg ... DB_MODE=postgres npx vitest run test/db.test.ts` the Postgres leg. "A test that opens a non-localhost socket fails with a network-guard error" -> `[INV-test-vitest-pglite-2] a test that opens a non-localhost socket fails its run under the setup file, even when it swallows the error` runs fixture test files in a child Vitest with the setup file and asserts the failure.
+Acceptance (the child-Vitest test runs the config text of AGENT.md's Wire block, so the documented wiring is the tested one): "same test file runs against PGlite and against pg-sandbox Postgres" -> `test/db.test.ts` runs `runDbContract` (from `test/db-contract.ts`) in the mode `DB_MODE` names: plain `npx vitest run` is the PGlite leg, `with-pg ... DB_MODE=postgres npx vitest run test/db.test.ts` the Postgres leg. "A test that opens a non-localhost socket fails with a network-guard error" -> `[INV-test-vitest-pglite-2] a test that opens a non-localhost socket fails its run under the setup file, even when it swallows the error` runs fixture test files in a child Vitest with the setup file and asserts the failure.
 
 ## Ported tests
 
@@ -53,11 +53,29 @@ Acceptance: "same test file runs against PGlite and against pg-sandbox Postgres"
 | (none) | new | [INV-test-vitest-pglite-3] the clock never reads the wall clock and a day of timers fires in order without a real timer |
 | (none) | new | [INV-test-vitest-pglite-7] writes in one test are gone in the next, identities restart, and kept reference data stays |
 | (none) | new | [INV-test-vitest-pglite-9] Set-Cookie lands in the jar and goes back on the next call; Max-Age=0 and expiry remove it |
+| (none) | new | [INV-test-vitest-pglite-9] a cookie without Path gets the request's default path, and cookies are kept per name and path |
+| (none) | new | [INV-test-vitest-pglite-7] a drizzle-kit migration qualified with "public" applies, and what a database wrote is gone after close |
+| (none) | new | [INV-test-vitest-pglite-7] reset empties the public tables only, whatever the search_path, and refuses after close |
+| (none) | new | [INV-test-vitest-pglite-14] DATABASE_URL is never read: not in the pglite mode, and the postgres mode still needs FOUNDRY_PG_URL |
+| (none) | new | [INV-test-vitest-pglite-15] refuses a remote server and every URL spelling the driver could read another way |
+| (none) | new | [INV-test-vitest-pglite-15] each test database is a database of its own, dropped on close: what it wrote to public never reaches the URL's database |
+| (none) | new | [INV-test-vitest-pglite-15] host, port and database go to the driver explicitly: PG* variables and a URL without a database change nothing |
+| (none) | new | [INV-test-vitest-pglite-2] every DNS entry point is refused: resolver instances, resolve*, reverse and lookupService |
+| (none) | new | [INV-test-vitest-pglite-2] a name that resolves to another machine is refused (a custom lookup, net or http), and *.localhost is not loopback |
+| (none) | new | [INV-test-vitest-pglite-4] under the setup file a failing test file keeps its temp folder and a passing one removes it |
+| (none) | new | [INV-test-vitest-pglite-3] a timer that ticks or sets the clock itself never makes time run backwards |
+| (none) | new | [INV-test-vitest-pglite-3] a timer rescheduling itself at 0 ms throws instead of spinning, while a long day of 1 s timers runs |
+| (none) | new | [INV-test-vitest-pglite-5] streams have a 128-bit state: labels whose 32-bit seeds coincide still draw differently |
+| (none) | new | [INV-test-vitest-pglite-1] a PGlite folder's own name must say test, after . and .. are applied; memory is always a test database |
 
 ## Deviations
 
 - `defineWorld` is a builder (`.with(name, factory).make(...)`) rather than one object of factories, so each factory's type sees the ones before it.
-- `createTestDb` isolates by a fresh `foundry_test_` schema on the given server instead of creating a database per test; the server's database must still be named like a test one (`assertTestDatabase`) and is never `DATABASE_URL`.
+- `createTestDb` gives each test database a database of its own and works in its `public` schema (PGlite: a fresh instance; Postgres: `CREATE DATABASE foundry_test_<pid>_<hex>` through a connection to the URL's database, `DROP DATABASE ... WITH (FORCE)` on close), so drizzle-kit migrations that qualify every name with `"public"` apply unchanged and nothing written outlives close. An earlier draft used a `foundry_test_` schema per test database; that leaked anything qualified with `public` into the URL's database. The URL's database must still be named like a test one and is never `DATABASE_URL`; the role needs `CREATEDB`.
+- `parsePgUrl` follows postgres 4.3.0's own parser (authority ends at the first `/` or `?`, the query's `host`, `port` and `dbname` win, an empty `host=` falls back to the authority) and refuses what that parser would read differently from a person or another driver.
+- `*.localhost` names are not loopback here (they go to DNS like any other name), unlike the source guard.
+- Named streams use cyrb128 + sfc32 (128-bit state) instead of a 32-bit hash and Mulberry32, after two labels were found that share a 32-bit seed.
+- `test/fixtures/drizzle/0000_init.sql` is real output of drizzle-kit 0.31.11 (`generate`), installed in a scratch prefix outside the repository.
 - No `migrations/` folder and no `src/next.ts`: the module owns no tables and needs no Next glue. Fixture migrations live under `test/fixtures/migrations`.
 - No `env` entries in `module.json`: a tooling module adds nothing to an app's `.env.example`; the test-run variables are listed in AGENT.md.
 - The guard also refuses UDP and DNS lookups for other machines (the source guarded sockets and fetch only).

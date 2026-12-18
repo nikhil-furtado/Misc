@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EnvError, type EnvSource } from "../../core-config-env/src/index";
 import { createDb, type DbHandle, type DbSchema } from "./client";
+import { processEnv } from "./env";
 import { isProductionLike, type DbGuardOptions } from "./guard";
 import { runScript } from "./rows";
 
@@ -68,7 +69,7 @@ export interface TestDbOptions<S extends DbSchema = DbSchema> {
 
 /** A fresh in-memory PGlite database with migrations applied; refused in a production-like process. Close it in afterAll/afterEach. */
 export async function createTestDb<S extends DbSchema = DbSchema>(opts: TestDbOptions<S> = {}): Promise<DbHandle<S>> {
-  const caller = opts.env ?? process.env;
+  const caller = opts.env ?? processEnv();
   if (isProductionLike(caller, opts.platformSignals ? { platformSignals: opts.platformSignals } : {})) {
     throw new EnvError(["createTestDb is refused in a production-like process (APP_ENV, NODE_ENV or a platform signal): it is for tests only"]);
   }

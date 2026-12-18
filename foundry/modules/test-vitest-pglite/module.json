@@ -2,7 +2,7 @@
   "$schema": "../../tools/schema/module.schema.json",
   "id": "test-vitest-pglite",
   "title": "Test world: PGlite or real Postgres, guards, clock, seeds",
-  "summary": "Test world for DB modules: PGlite by default, real Postgres via FOUNDRY_PG_URL, a fresh database per test db, manual clock, network guard, seeded data.",
+  "summary": "Test world for DB modules: PGlite or local Postgres, a fresh database per test db, manual clock, network guard, seeded data.",
   "version": "0.1.0",
   "api": 1,
   "layer": "tooling",
@@ -35,7 +35,7 @@
       "id": "INV-test-vitest-pglite-1",
       "class": "defect",
       "severity": "security",
-      "rule": "Nothing resets a database that is not plainly a test one: APP_ENV production or staging (or an ambiguous NODE_ENV) refuses first; a URL's database must be named like a test one (a whole word test or tests) and its server must be this machine unless FOUNDRY_PG_ALLOW_REMOTE gives a reason; a URL the driver could read another way (a repeated host, port, dbname, user or password, a '#', no host, a bad port) refuses; a PGlite folder's own last segment, after . and .. are applied, must say test; postgres mode never falls back to PGlite; no refusal echoes the URL.",
+      "rule": "Nothing resets a database that is not plainly a test one: APP_ENV production or staging (or an ambiguous NODE_ENV) refuses first; assertTestDatabase requires a URL's database to be named like a test one (a whole word test or tests) and its server to be this machine unless FOUNDRY_PG_ALLOW_REMOTE gives a reason, and the postgres mode resets only a foundry_test_ database it created itself; a URL the driver could read another way (a repeated host, port, dbname, user or password, a '#', no host, a bad port) refuses; a PGlite folder's own last segment, after . and .. are applied, must say test; postgres mode never falls back to PGlite; no refusal echoes the URL.",
       "test": "test/dbguard.test.ts::[INV-test-vitest-pglite-1] refuses to reset a database not named like a test one, a remote server, or anything in production, and never echoes the URL",
       "probe": {
         "file": "src/dbguard.ts",
