@@ -3,7 +3,8 @@
 //   node tools/agent-docs/check-rules-file.mjs [--dir .] [--max-lines 400] [--json]
 // Exit 0 clean, 1 findings, 2 usage. Every non-negotiable carries a Why and an Enforced-by that is UNENFORCED or names
 // files that exist; AGENTS.md is exactly the pointer; the file stays under its size budget; no machine-local paths,
-// credentials or blanket-autonomy phrases; generated blocks (<!-- x:begin -->...<!-- x:end -->) are left alone.
+// credentials or blanket-autonomy phrases; generated blocks (<!-- x:begin -->...<!-- x:end -->) are left alone, except
+// the kit's own <!-- agent-docs:begin --> block, which init appends to an existing file and which is checked in full.
 import { join, isAbsolute, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -14,6 +15,19 @@ import {
 export const RULES_FILE = "CLAUDE.md";
 export const POINTER_FILE = "AGENTS.md";
 export const REQUIRED_SECTIONS = ["Read first", "Non-negotiables", "Stop and ask", "Commands", "Conventions"];
+/** The block init appends to an existing rules file: the kit's own sections, checked like the rest of the file. */
+export const KIT_BLOCK = "agent-docs";
+
+/** Generated blocks (every marker pair but the kit's own): the checks leave their content alone. */
+const generated = (text) => { const m = markerBlocks(text); return { ...m, blocks: m.blocks.filter((b) => b.name !== KIT_BLOCK) }; };
+
+/** Required sections that the text lacks outside generated blocks. */
+export function missingSections(text) {
+  const body = text.replace(/\r\n/g, "\n");
+  const { blocks } = generated(body);
+  const secs = sections(body).filter((s) => !insideBlock(blocks, s.line));
+  return REQUIRED_SECTIONS.filter((name) => !sectionNamed(secs, name));
+}
 
 /** The exact text of AGENTS.md: a pointer, never a second copy of the rules. */
 export const AGENTS_POINTER = `# AGENTS.md
@@ -40,14 +54,14 @@ export function checkRulesFile(dir, { maxLines = 400 } = {}) {
   const body = text.replace(/\r\n/g, "\n");
   const count = body.endsWith("\n") ? body.split("\n").length - 1 : body.split("\n").length;
   if (count > maxLines) out.push(finding("rules.oversize", RULES_FILE, maxLines + 1, `${count} lines, budget ${maxLines}: move detail into docs/ (long rules files are cut off in agent context)`));
-  const { blocks, problems } = markerBlocks(body);
+  const { blocks, problems } = generated(body);
   for (const p of problems) out.push(finding("rules.marker", RULES_FILE, p.line, `${p.message}; generated blocks need one begin and one end marker`));
   for (const n of absolutePathLines(body)) out.push(finding("rules.absolute-path", RULES_FILE, n, "a machine-local absolute path; use a repository-relative path"));
   for (const c of credentialLines(body)) out.push(finding(`rules.credential.${c.rule}`, RULES_FILE, c.line, "a credential-shaped string; remove it and rotate it if it was real"));
   for (const n of blanketLines(body)) out.push(finding("rules.blanket-autonomy", RULES_FILE, n, "blanket permission to act without asking; permissions belong in .claude/settings.json, least privilege"));
   for (const { t, n } of linesOf(body)) if (!insideBlock(blocks, n) && /\{\{\s*[\w.-]+\s*\}\}/.test(t)) out.push(finding("rules.unfilled", RULES_FILE, n, "an unfilled {{placeholder}}"));
   const secs = sections(body).filter((s) => !insideBlock(blocks, s.line));
-  for (const name of REQUIRED_SECTIONS) if (!sectionNamed(secs, name)) out.push(finding("rules.section-missing", RULES_FILE, 0, `section "${name}" is missing`));
+  for (const name of missingSections(body)) out.push(finding("rules.section-missing", RULES_FILE, 0, `section "${name}" is missing`));
   out.push(...checkRules(dir, body, sectionNamed(secs, "Non-negotiables"), blocks));
   out.push(...checkPointer(dir));
   return out;
@@ -97,4 +111,4 @@ export async function run(argv, out = process.stdout) {
   return report("check-rules-file", checkRulesFile(projectDir(a.dir), { maxLines }), { json: a.json, out });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main((argv) => run(argv));
+if (import.meta.url === pathToFileURL(String(process.argv[1])).href) await main((argv) => run(argv));

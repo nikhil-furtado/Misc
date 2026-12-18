@@ -146,6 +146,33 @@ test("[INV-agent-docs-kit-38] the settings baseline auto-approves nothing that c
   assert.deepEqual(rules(checkSettings(dir)), ["settings.write-capable-allow", "settings.write-capable-allow", "settings.write-capable-allow"]);
 });
 
+test("[INV-agent-docs-kit-44] destructive and networked wildcards, git global options, quoted shells, self-edit grants, all project MCP servers and outside directories fail", (t) => {
+  const write_ = [
+    "Bash(git reset --hard:*)", "Bash(git clean:*)", "Bash(git stash:*)", "Bash(git push:*)", "Bash(git commit:*)", "Bash(git rm:*)", "Bash(git --no-pager diff:*)",
+    "Bash(git -P log:*)", "Bash(git --git-dir=.git show:*)", "Bash(git -C sub log:*)", "Bash(gh:*)", "Bash(docker run:*)", "Bash(kubectl delete:*)", "Bash(npm install:*)",
+    "Bash(pnpm add:*)", "Bash(psql:*)", "Bash(sort:*)", "Bash(mkdir:*)", "Bash(kill:*)",
+  ];
+  for (const rule of write_) assert.equal(classifyAllow(rule), "write", rule);
+  for (const rule of ['Bash("bash":*)', "Bash('sh':*)", "Bash(\\bash:*)", "mcp__server__run(*)"]) assert.equal(classifyAllow(rule), "blanket", rule);
+  for (const rule of ["Edit(.claude/**)", "Write(tools/**)", "Edit(./.claude/settings.json)", "Write(**/*.mjs)", "MultiEdit(tools/agent-docs/*)"]) assert.equal(classifyAllow(rule), "self", rule);
+  for (const rule of ["Bash(git status:*)", "Bash(npm test:*)", "Edit(docs/**)", "Write(src/app/*.ts)", "mcp__server__run"]) assert.equal(classifyAllow(rule), null, rule);
+  const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+  for (const rule of ["Read(**/.env)", "Read(**/.env.*)"]) assert.ok(baseline.permissions.deny.includes(rule), `the baseline denies ${rule}`);
+  const dir = stamped(t);
+  const base = JSON.parse(read(dir, ".claude/settings.json"));
+  const cases = [
+    [{ ...base, permissions: { ...base.permissions, allow: ["Edit(.claude/**)"] } }, ["settings.self-edit"]],
+    [{ ...base, enableAllProjectMcpServers: true }, ["settings.mcp-all"]],
+    [{ ...base, permissions: { ...base.permissions, additionalDirectories: ["../shared", "~/notes", "docs/extra"] } }, ["settings.outside-dir", "settings.outside-dir"]],
+  ];
+  for (const [settings, want] of cases) {
+    write(dir, ".claude/settings.json", JSON.stringify(settings));
+    assert.deepEqual(rules(checkSettings(dir)), want, JSON.stringify(want));
+  }
+  write(dir, ".claude/settings.json", `\uFEFF${JSON.stringify({ ...base, permissions: { ...base.permissions, allow: ["Bash(*)"] } })}`);
+  assert.deepEqual(rules(checkSettings(dir)), ["settings.blanket-allow"], "a byte-order mark does not hide the settings");
+});
+
 /** A committed git repository built by fn(repo); returns {repo, sha}. */
 function gitRepo(t, fn) {
   const repo = tempDir(t);

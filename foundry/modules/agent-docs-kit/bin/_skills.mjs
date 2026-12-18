@@ -94,7 +94,7 @@ export function serialiseLock(lock) {
 
 function git(cwd, argv) {
   const r = spawnSync("git", argv, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
-  if (r.status !== 0) throw new Error(`git ${argv[0]} failed: ${(r.stderr || "").trim().split("\n").pop()?.slice(0, 160) ?? ""}`);
+  if (r.status !== 0) throw new Error(`git ${argv[0]} failed: ${[r.stderr].join("").trim().split("\n").pop().slice(0, 160)}`);
   return r.stdout;
 }
 
@@ -112,8 +112,8 @@ export function buildImage(dir, e) {
       const link = symlinkOnPath(dir, e.source);
       if (link) throw new Error(`the local source passes through a symbolic link (${link})`);
       root = join(dir, e.source);
-      if (!existsSync(root) || !lstatSync(root).isDirectory()) throw new Error(`local source ${e.source} is not a directory`);
-      if (!realInside(dir, root)) throw new Error(`local source ${e.source} lies outside the project`);
+      // realInside is a second layer behind the link refusal: with no link and no .. it cannot fail on its own.
+      if (!existsSync(root) || !lstatSync(root).isDirectory() || !realInside(dir, root)) throw new Error(`local source ${e.source} is not a directory inside the project`);
     } else {
       root = join(work, "src");
       git(work, ["clone", "--quiet", "--no-checkout", "--", e.source, root]);
@@ -124,8 +124,7 @@ export function buildImage(dir, e) {
     const link = symlinkOnPath(root, rel);
     if (link) throw new Error(`skillPath ${e.skillPath} passes through a symbolic link (${link})`);
     const skill = join(root, rel);
-    if (!existsSync(skill) || !lstatSync(skill).isDirectory()) throw new Error(`skillPath ${e.skillPath} does not exist in the source`);
-    if (!realInside(root, skill)) throw new Error(`skillPath ${e.skillPath} lies outside the source`);
+    if (!existsSync(skill) || !lstatSync(skill).isDirectory() || !realInside(root, skill)) throw new Error(`skillPath ${e.skillPath} is not a directory inside the source`);
     const image = join(work, "image");
     mkdirSync(image, { recursive: true });
     for (const f of filesOf(skill)) cpSync(join(skill, f), join(image, f));

@@ -5,7 +5,8 @@
 // plan items carry a status; no truncation markers; no machine-local paths; ISO dates; the constitution stays law, not
 // a data dump; with --base, the append-only logs only grew (every line at the base is still there, in order; only the
 // resume block may be rewritten); credential shapes in every protocol file (reported by rule and line, never the value)
-// and blanket-autonomy lines in the constitution. A full secret and personal-data scan belongs to the repository scanners.
+// and blanket-autonomy lines in the constitution. Every existing name of a file is scanned (a legacy gemini.md or root
+// progress.md beside the canonical file is also a protocol.duplicate). A full secret scan belongs to the repository scanners.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -34,13 +35,9 @@ export function detectProfile(dir) {
   return FILES.constitution.names.some((n) => readIf(join(dir, n)) !== null) ? "full" : "lite";
 }
 
-/** The first existing name of a logical file: {rel, text} or null. */
+/** Every existing name of a logical file, canonical first: [{rel, text}]. */
 function locate(dir, key) {
-  for (const rel of FILES[key].names) {
-    const text = readIf(join(dir, rel));
-    if (text !== null) return { rel, text: text.replace(/\r\n/g, "\n") };
-  }
-  return null;
+  return FILES[key].names.map((rel) => ({ rel, text: readIf(join(dir, rel)) })).filter((f) => f.text !== null).map((f) => ({ ...f, text: f.text.replace(/\r\n/g, "\n") }));
 }
 
 /** Text with the resume block blanked (it is the one part of a log that is rewritten). */
@@ -71,17 +68,23 @@ export function lintProtocol(dir, { profile = detectProfile(dir), base = null, m
   const out = [];
   for (const [key, spec] of Object.entries(FILES)) {
     if (spec.full && profile !== "full") continue;
-    const f = locate(dir, key);
-    if (!f) { out.push(finding("protocol.missing", spec.names[0], 0, `${spec.names[0]} is missing (${profile} profile)`)); continue; }
+    const copies = locate(dir, key);
+    if (copies.length === 0) { out.push(finding("protocol.missing", spec.names[0], 0, `${spec.names[0]} is missing (${profile} profile)`)); continue; }
+    // Every copy is a committed document: the content scans and the append-only check run on each of them.
+    for (const f of copies) {
+      if (f !== copies[0]) out.push(finding("protocol.duplicate", f.rel, 0, `${copies[0].rel} and ${f.rel} are two copies of one file; merge them into ${copies[0].rel} and delete ${f.rel}`));
+      linesOf(f.text).forEach(({ t, n }) => {
+        if (TRUNCATION.test(t)) out.push(finding("protocol.truncated", f.rel, n, "a truncation marker: logs are append-only and are never shortened"));
+        if (NON_ISO_DATE.test(t)) out.push(finding("protocol.date", f.rel, n, "write dates as YYYY-MM-DD"));
+      });
+      for (const n of absolutePathLines(f.text)) out.push(finding("protocol.absolute-path", f.rel, n, "a machine-local absolute path; use a repository-relative path"));
+      for (const c of credentialLines(f.text)) out.push(finding(`protocol.credential.${c.rule}`, f.rel, c.line, "a credential-shaped string in a committed document; remove it and rotate it if it was real"));
+      if (key === "constitution") for (const n of blanketLines(f.text)) out.push(finding("protocol.blanket-autonomy", f.rel, n, "blanket permission to act without asking; permissions belong in .claude/settings.json, least privilege"));
+      if (base && spec.appendOnly) appendOnly(dir, base, f, spec, copies, out);
+    }
+    const f = copies[0];
     const secs = sections(f.text);
     for (const h of spec.headings) if (!sectionNamed(secs, h)) out.push(finding(h === "Protocol 0" ? "protocol.no-gate" : "protocol.heading-missing", f.rel, 0, h === "Protocol 0" ? "the Protocol 0 gate is missing: no tools code before discovery is answered, the schema is pointed to and the blueprint approved" : `heading "${h}" is missing`));
-    linesOf(f.text).forEach(({ t, n }) => {
-      if (TRUNCATION.test(t)) out.push(finding("protocol.truncated", f.rel, n, "a truncation marker: logs are append-only and are never shortened"));
-      if (NON_ISO_DATE.test(t)) out.push(finding("protocol.date", f.rel, n, "write dates as YYYY-MM-DD"));
-    });
-    for (const n of absolutePathLines(f.text)) out.push(finding("protocol.absolute-path", f.rel, n, "a machine-local absolute path; use a repository-relative path"));
-    for (const c of credentialLines(f.text)) out.push(finding(`protocol.credential.${c.rule}`, f.rel, c.line, "a credential-shaped string in a committed document; remove it and rotate it if it was real"));
-    if (key === "constitution") for (const n of blanketLines(f.text)) out.push(finding("protocol.blanket-autonomy", f.rel, n, "blanket permission to act without asking; permissions belong in .claude/settings.json, least privilege"));
     if (key === "progress") {
       const resume = markerBlocks(f.text).blocks.find((b) => b.name === "resume");
       if (!resume) out.push(finding("protocol.no-resume", f.rel, 0, "the progress log needs a resume block (<!-- resume:begin --> ... <!-- resume:end -->) so a new or compacted session can recover"));
@@ -90,7 +93,6 @@ export function lintProtocol(dir, { profile = detectProfile(dir), base = null, m
     }
     if (key === "plan") for (const s of secs.filter((x) => /^(?:Phase|Protocol 0)/i.test(x.title))) planStatus(f.rel, f.text, s, out);
     if (key === "constitution") constitution(f, secs, maxConstitution, out);
-    if (base && spec.appendOnly) appendOnly(dir, base, f, spec, out);
   }
   return out;
 }
@@ -105,10 +107,11 @@ function constitution(f, secs, max, out) {
   if (!body.some(({ t }) => /`[^`\s]+\.[\w]+`/.test(t))) out.push(finding("protocol.schema-pointer", f.rel, schema.line, "the Schema section names the file that owns the schema, as `path/to/schema.ext`"));
 }
 
-function appendOnly(dir, base, f, spec, out) {
+/** Compare a copy with its own name at the base, or (a rename) with a name that no longer exists. */
+function appendOnly(dir, base, f, spec, copies, out) {
   let before = null;
   let at = null;
-  for (const rel of spec.names) {
+  for (const rel of [f.rel, ...spec.names.filter((n) => !copies.some((c) => c.rel === n))]) {
     before = gitShow(dir, base, rel);
     if (before !== null) { at = rel; break; }
   }
@@ -126,4 +129,4 @@ export async function run(argv, out = process.stdout) {
   return report("protocol-lint", lintProtocol(dir, { profile: a.profile ?? detectProfile(dir), base: a.base ?? null }), { json: a.json, out });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main((argv) => run(argv));
+if (import.meta.url === pathToFileURL(String(process.argv[1])).href) await main((argv) => run(argv));

@@ -127,4 +127,4 @@ export async function run(argv, out = process.stdout) {
   return report("skills-install", r.findings, { json: a.json, out });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main((argv) => run(argv));
+if (import.meta.url === pathToFileURL(String(process.argv[1])).href) await main((argv) => run(argv));

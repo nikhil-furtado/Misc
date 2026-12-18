@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "$comment": "The stamp list read by bin/init.mjs. Text entries fill {{placeholders}}; a line whose value is empty is dropped. mode copy is verbatim, merge-json merges into an existing file, lines appends missing lines. Nothing is ever overwritten.",
+  "$comment": "The stamp list read by bin/init.mjs. Text entries fill {{placeholders}}; a line whose value is empty is dropped. mode copy is verbatim (the copies are updated together), merge-json merges into an existing file, lines appends missing lines. insert appends the kit's sections to an existing file that lacks them, in a marker block of that name. aliases are legacy names: when one exists the entry is not stamped. Nothing is ever overwritten.",
   "params": {
     "project_name": {
       "flag": "--name",
@@ -42,7 +42,8 @@
   "stamp": [
     {
       "from": "templates/rules/CLAUDE.md",
-      "to": "CLAUDE.md"
+      "to": "CLAUDE.md",
+      "insert": "agent-docs"
     },
     {
       "from": "templates/rules/AGENTS.md",
@@ -54,6 +55,9 @@
       "to": "docs/PROGRESS.md",
       "profiles": [
         "lite"
+      ],
+      "aliases": [
+        "progress.md"
       ]
     },
     {
@@ -61,6 +65,9 @@
       "to": "docs/PROGRESS.md",
       "profiles": [
         "full"
+      ],
+      "aliases": [
+        "progress.md"
       ]
     },
     {
@@ -68,6 +75,9 @@
       "to": "CONSTITUTION.md",
       "profiles": [
         "full"
+      ],
+      "aliases": [
+        "gemini.md"
       ]
     },
     {

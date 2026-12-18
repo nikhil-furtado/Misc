@@ -52,7 +52,7 @@
       "id": "INV-agent-docs-kit-2",
       "class": "defect",
       "severity": "security",
-      "rule": "Blanket permission to run commands never goes in the rules file or the constitution; a blanket-autonomy phrase (run, proceed or act without asking, never ask, act autonomously, full autonomy) fails the check unless it is negated in the same clause, because permissions belong in settings.",
+      "rule": "Blanket permission to run commands never goes in the rules file or the constitution; a blanket-autonomy phrase (run, proceed or act without asking, never ask, don't wait for approval, no confirmation needed, skip confirmations, pre-approved, permission to run all, autonomously, full autonomy) fails the check unless it is negated in the same clause, because permissions belong in settings.",
       "test": "test/rules.test.mjs::[INV-agent-docs-kit-2] a blanket-autonomy phrase in the rules file fails",
       "probe": {
         "file": "bin/_lib.mjs",
@@ -291,8 +291,8 @@
       "test": "test/init.test.mjs::[INV-agent-docs-kit-37] the stop hook fails closed: a check that throws blocks the stop instead of ending the turn",
       "probe": {
         "file": "bin/stop-hook.mjs",
-        "find": "  try {\n    result = checks(projectDir(undefined));\n  } catch (e) {",
-        "replace": "  {\n    result = checks(projectDir(undefined));\n  } if (false) { const e = 0;"
+        "find": "  try {\n    result = await checks(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());\n  } catch (e) {",
+        "replace": "  {\n    result = await checks(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());\n  } if (false) { const e = 0;"
       }
     },
     {
@@ -303,7 +303,7 @@
       "test": "test/skills.test.mjs::[INV-agent-docs-kit-38] the settings baseline auto-approves nothing that can write files, and wildcard git diff, log or show grants fail",
       "probe": {
         "file": "bin/skills-verify-lock.mjs",
-        "find": " || (w0 === \"git\" && WRITE_GIT.has(w1))",
+        "find": " || (w0 === \"git\" && WRITE_GIT.has(gitSub(words)))",
         "replace": ""
       }
     },
@@ -317,6 +317,66 @@
         "file": "bin/protocol-lint.mjs",
         "find": "for (const c of credentialLines(f.text)) out.push(",
         "replace": "for (const c of []) out.push("
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-40",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The Stop hook fails closed when a stamped check cannot be loaded: it imports no check statically and loads them with import() inside its guard, so a missing check, a link error (a check importing an export an edited _lib.mjs lacks) or a missing export blocks the stop (exit 2, or 1 when already continuing) instead of exiting 1 with a stack trace.",
+      "test": "test/upgrade.test.mjs::[INV-agent-docs-kit-40] the stop hook fails closed when a stamped check is missing, does not link or lacks its export",
+      "probe": {
+        "file": "bin/stop-hook.mjs",
+        "find": "import { pathToFileURL } from \"node:url\";",
+        "replace": "import { pathToFileURL } from \"node:url\";\nimport \"./check-architecture-doc.mjs\";"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-41",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The stamped checks import each other, so init moves them as one set: a re-run after a kit upgrade updates every copy that still matches the hash recorded in stamp.json (the record is the hash of what was written), and when any copy was edited none is created or updated (each is held and reported).",
+      "test": "test/upgrade.test.mjs::[INV-agent-docs-kit-41] a kit upgrade updates the stamped checks together, and an edited copy holds back the whole set",
+      "probe": {
+        "file": "bin/init.mjs",
+        "find": "if (edited.length > 0 && [\"create\", \"update\"].includes(a.action)) Object.assign(a, { action: \"hold\", heldBy: edited });",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-42",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every existing name of a protocol file is linted (credential, path, truncation, date, blanket and append-only checks): a legacy gemini.md or root progress.md is scanned, a second copy beside the canonical file is protocol.duplicate, and init does not stamp CONSTITUTION.md or docs/PROGRESS.md beside an existing legacy name.",
+      "test": "test/upgrade.test.mjs::[INV-agent-docs-kit-42] legacy gemini.md and root progress.md are linted, never shadowed by a canonical copy stamped beside them",
+      "probe": {
+        "file": "bin/protocol-lint.mjs",
+        "find": "for (const f of copies) {",
+        "replace": "for (const f of copies.slice(0, 1)) {"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-43",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "In a Foundry app (CLAUDE.md already written by foundry new or add), init appends the kit's sections in an agent-docs block after the foundry block, once; the rules check reads that block like the rest of the file, so the documented Verify line and the Stop hook pass.",
+      "test": "test/upgrade.test.mjs::[INV-agent-docs-kit-43] in a Foundry app, init appends the kit's sections outside the foundry block and every check passes",
+      "probe": {
+        "file": "bin/check-rules-file.mjs",
+        "find": "blocks: m.blocks.filter((b) => b.name !== KIT_BLOCK)",
+        "replace": "blocks: m.blocks"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-44",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Committed settings fail on a wildcard over a destructive git subcommand (also after git's global options), a networked or package-install command, a quoted or escaped shell, an Edit or Write grant covering .claude/ settings or the Stop hook, enableAllProjectMcpServers or an additional directory outside the project; the baseline denies every nested .env file.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-44] destructive and networked wildcards, git global options, quoted shells, self-edit grants, all project MCP servers and outside directories fail",
+      "probe": {
+        "file": "bin/skills-verify-lock.mjs",
+        "find": "  if ([\"edit\", \"multiedit\", \"write\", \"notebookedit\"].includes(tool)) return GUARDED.some((g) => globCovers(spec, g)) ? \"self\" : null;\n",
+        "replace": ""
       }
     },
     {

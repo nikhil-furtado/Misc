@@ -1,38 +1,12 @@
 // The data-layer checker, run as a process against repositories built in temp directories.
-import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { ids, installed, PGLITE, report, repo, run, unguarded, URL_NAME } from "./dl-helpers";
 import { MODULE_ROOT, removeTempDirs, tempDir } from "./helpers";
 
 afterAll(removeTempDirs);
 
-const BIN = join(MODULE_ROOT, "bin/check-data-layer.mjs");
-const run = (...args: string[]) => {
-  const r = spawnSync(process.execPath, [BIN, ...args], { encoding: "utf8", timeout: 30_000 });
-  return { code: r.status, out: r.stdout, err: r.stderr };
-};
-type Report = { scanned: number; guards: string[]; findings: { id: string; file: string; line: number }[] };
-const report = (root: string): Report => JSON.parse(run(root, "--json").out) as Report;
-const ids = (r: Report) => r.findings.map((f) => `${f.id} ${f.file}:${f.line}`);
-function repo(files: Record<string, string>): string {
-  const root = tempDir("repo");
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, rel)), { recursive: true });
-    writeFileSync(join(root, rel), text);
-  }
-  return root;
-}
-/** An app with db-client installed the way `foundry add` copies it: every shipped folder under src/foundry/db-client. */
-function installed(files: Record<string, string>): string {
-  const root = repo(files);
-  for (const dir of ["bin", "src", "scripts", "examples", "migrations"]) cpSync(join(MODULE_ROOT, dir), join(root, "src/foundry/db-client", dir), { recursive: true });
-  return root;
-}
-
-const URL_NAME = ["DATABASE", "URL"].join("_");
-const PGLITE = 'import { PGlite } from "@electric-sql/pglite";';
-const unguarded = [PGLITE, `const url = process.env.${URL_NAME};`, 'export const db = url ? connect(url) : new PGlite(".data/db");', "declare function connect(u: string): unknown;"].join("\n");
 const violating = {
   "package.json": JSON.stringify({ scripts: { "db:push": "drizzle-kit push", sync: "prisma db push --skip-generate", migrate: "node migrate.mjs" } }, null, 2),
   "src/db/schema.ts": [
@@ -144,22 +118,30 @@ describe("check-data-layer", () => {
     expect(r.guards).toEqual([]);
     expect(ids(r)).toEqual(["DL4 src/lib/db.ts:1"]);
     expect(run(app).code).toBe(1);
+    // An installed module on the client's import path is not a guard either, even one that reads like a guard.
+    const installedGuard = `export function check() {\n  if (!process.env.${URL_NAME} && process.env.APP_ENV === "production") throw new Error("no database");\n}`;
+    const viaInstalled = report(installed({ "package.json": "{}", "src/foundry/other/src/boot.ts": installedGuard, "src/lib/db.ts": `import { check } from "@/foundry/other/src/boot";\n${unguarded}` }));
+    expect(viaInstalled.guards).toEqual([]);
+    expect(ids(viaInstalled)).toEqual(["DL4 src/lib/db.ts:2"]);
     // Without the app's client, db-client's own copied files raise nothing and guard nothing.
     const bare = report(installed({ "package.json": JSON.stringify({ name: "app" }) }));
     expect(bare).toMatchObject({ guards: [], findings: [] });
-    // A real boot guard in app code clears it, as an instrumentation hook or a boot module would.
+    // A real boot guard clears it: an instrumentation hook that collects missing variables, or a module the client imports.
     const hook = `export async function register() {\n  if (process.env.NODE_ENV !== "production") return;\n  const missing: string[] = [];\n  if (!process.env.${URL_NAME}) missing.push("${URL_NAME}");\n\n  if (missing.length === 0) return;\n  console.error(missing.join(", "));\n  process.exit(1);\n}`;
-    for (const guard of [hook, 'import { assertProductionSafe } from "@/foundry/db-client/src/index";\nassertProductionSafe(process.env);', 'import { dbBootProblems } from "./db";\nassertBoot(reading, process.env, [dbBootProblems]);']) {
-      const ok = report(installed({ "package.json": "{}", "src/lib/db.ts": unguarded, "src/boot.ts": guard }));
-      expect(ok).toMatchObject({ guards: ["src/boot.ts"], findings: [] });
+    const ok = report(installed({ "package.json": "{}", "src/lib/db.ts": unguarded, "src/instrumentation.ts": hook }));
+    expect(ok).toMatchObject({ guards: ["src/instrumentation.ts"], findings: [] });
+    const client = `import "./boot";\n${unguarded}`;
+    for (const guard of ['import { assertProductionSafe } from "@/foundry/db-client/src/index";\nassertProductionSafe(process.env);', 'import { dbBootProblems } from "@/foundry/db-client/src/index";\nassertBoot(reading, process.env, [dbBootProblems]);']) {
+      const r2 = report(installed({ "package.json": "{}", "src/lib/db.ts": client, "src/lib/boot.ts": guard }));
+      expect(r2).toMatchObject({ guards: ["src/lib/boot.ts"], findings: [] });
     }
   });
 
   it("[INV-db-client-22] a file that imports PGlite is never a boot guard for another file, even when it guards itself", () => {
     const selfGuarded = [PGLITE, 'import { assertProductionSafe } from "./guard";', "assertProductionSafe(process.env);", `export const a = process.env.${URL_NAME} ?? new PGlite();`].join("\n");
-    const r = report(repo({ "src/a.ts": selfGuarded, "src/b.ts": unguarded }));
+    const r = report(repo({ "src/a.ts": selfGuarded, "src/b.ts": `import { a } from "./a";\n${unguarded}` }));
     expect(r.guards).toEqual([]);
-    expect(ids(r)).toEqual(["DL4 src/b.ts:1"]);
+    expect(ids(r)).toEqual(["DL4 src/b.ts:2"]);
   });
 
   it("[INV-db-client-23] words in comments, unrelated assertions and scripts are not guards; a production-gated throw on a missing URL is", () => {
@@ -178,7 +160,9 @@ describe("check-data-layer", () => {
     const gated = [PGLITE, `const url = process.env.${URL_NAME}?.trim();`, 'if (!url && process.env.APP_ENV === "production") throw new Error("no database");', "export const db = url ?? new PGlite();"].join("\n");
     expect(report(repo({ "src/client.ts": gated })).findings).toEqual([]);
     const db = 'import { assertNotProduction } from "./env";\n' + `if (!process.env.${URL_NAME}) assertNotProduction(process.env, "an embedded database");`;
-    expect(report(repo({ "src/client.ts": unguarded, "src/db-guard.ts": db }))).toMatchObject({ guards: ["src/db-guard.ts"], findings: [] });
+    expect(report(repo({ "src/client.ts": `import "./db-guard";\n${unguarded}`, "src/db-guard.ts": db }))).toMatchObject({ guards: ["src/db-guard.ts"], findings: [] });
+    const inFile = [PGLITE, 'import { assertNotProduction } from "./env";', `const url = process.env.${URL_NAME};`, 'if (!url) assertNotProduction(process.env, "an embedded database");', "export const db = url ?? new PGlite();"].join("\n");
+    expect(report(repo({ "src/client.ts": inFile })).findings).toEqual([]);
   });
 
   it("config include and exclude narrow the scan; usage errors and an empty scan exit 2", () => {

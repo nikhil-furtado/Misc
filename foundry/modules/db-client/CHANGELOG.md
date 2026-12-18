@@ -14,3 +14,5 @@
 - [fix] `db:check` catches tokens before `push`, aliased and namespaced pg-core imports, the `money` type, and `sql.raw` / `.unsafe` / `$queryRawUnsafe` with any non-literal argument.
 - [security] `platformSignals` reach `createDb`, `getDb` and the guard functions; `dbBootProblems` honours assertBoot's `strict`; `createTestDb` refuses a production-like process; `createDb` refuses a non-postgres URL scheme, naming DATABASE_URL only.
 - [fix] `queryRows` returns bytea as a plain `Uint8Array` on both drivers; `lintSchema` judges camelCase money names; `migrationScript` ends a statement whose chunk closes with a comment line.
+- [security] `db:check` DL4 guards are read from statements, not co-occurrence: a throw or exit counts only under if conditions (or an earlier if-return) that establish a missing DATABASE_URL and production, and a guard clears only the PGlite files it protects (a boot entry clears all, an imported or importing module its own client).
+- [fix] `db:check` DL2 reads any quoted column name; findings are reported once per rule, file and line.

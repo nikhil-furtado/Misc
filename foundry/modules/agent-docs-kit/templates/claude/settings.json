@@ -29,7 +29,9 @@
       "Bash(rm -r -f:*)",
       "Bash(rm -f -r:*)",
       "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
     ]
   },
   "hooks": {

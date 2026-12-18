@@ -44,7 +44,8 @@ test("[INV-agent-docs-kit-25] init is idempotent, never overwrites an existing f
   write(dir, "CLAUDE.md", "# My own rules\n");
   write(dir, ".gitignore", "node_modules/\n");
   init(dir, { name: "Sample app" });
-  assert.equal(read(dir, "CLAUDE.md"), "# My own rules\n", "an existing rules file is kept");
+  assert.ok(read(dir, "CLAUDE.md").startsWith("# My own rules\n\n<!-- agent-docs:begin -->\n## Read first\n"), "an existing rules file is kept; the kit's sections are appended in a block");
+  assert.deepEqual(checkRulesFile(dir), []);
   assert.match(read(dir, ".gitignore"), /^node_modules\/\n/);
   const first = allFiles(dir);
   const again = init(dir, { name: "Sample app" });

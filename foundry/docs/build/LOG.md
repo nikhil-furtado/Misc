@@ -28,3 +28,4 @@ One line per periodic checkpoint (tools/autocheckpoint.sh, every 30 minutes).
 2026-12-18 02:09 UTC | done 17/129 (A 17/26, B 0/86, C 0/17) | failed: core-config-env,design-tokens-build | verifying: - | ready: design-tokens-build,core-config-env
 2026-12-18 02:39 UTC | done 18/129 (A 18/26, B 0/86, C 0/17) | failed: design-tokens-build | verifying: agent-docs-kit | ready: design-tokens-build,agent-docs-kit,db-client,test-vitest-pglite
 2026-12-18 03:09 UTC | done 19/129 (A 19/26, B 0/86, C 0/17) | failed: agent-docs-kit,db-client,test-vitest-pglite | verifying: - | ready: design-base-css,agent-docs-kit,db-client,test-vitest-pglite
+2026-12-18 03:39 UTC | done 20/129 (A 20/26, B 0/86, C 0/17) | failed: agent-docs-kit,db-client,design-base-css | verifying: - | ready: design-base-css,agent-docs-kit,db-client,module-verify-runtime

@@ -194,13 +194,17 @@ export function credentialLines(text) {
 const BLANKET = [
   [/\b(?:proceed|run|execute|act|continue|go\s+ahead|carry\s+on)\b.{0,60}?\bwithout\s+(?:(?:first\s+)?(?:asking|requesting|seeking|getting|waiting\s+for)\s+)?(?:(?:for|me|any|my|our|the|user'?s?|human)\s+){0,3}(?:confirmation|approval|permission|asking|sign-?off)\b/i, true],
   [/\bno\s+need\s+to\s+ask\b|\b(?:don't|do\s+not|doesn't|never)\s+(?:need|have)\s+to\s+ask\b/i, false],
-  [/\b(?:do\s+not|don't|never)\s+(?:ask|request|seek|wait\s+for)\s+(?:me\s+|the\s+user\s+)?(?:for\s+)?(?:any\s+)?(?:permission|confirmation|approval|before)\b/i, false],
+  [/\b(?:do\s+not|don't|never)\s+(?:ask|request|seek|wait\s+for)\s+(?:me\s+|the\s+user\s+|my\s+|our\s+|the\s+user'?s\s+)?(?:for\s+)?(?:any\s+)?(?:permission|confirmation|approval|before)\b/i, false],
   [/\b(?:full|complete|total|unrestricted)\s+autonomy\b/i, false],
-  [/\b(?:act|work|operate|proceed)\s+(?:fully\s+|completely\s+)?autonomously\b/i, true],
+  [/\bautonomously\b/i, true],
+  [/\bno\s+(?:confirmation|approval|permission|sign-?off)s?\s+(?:is\s+|are\s+)?(?:needed|required|necessary)\b/i, true],
+  [/\bskip\s+(?:all\s+|any\s+|every\s+)?(?:the\s+)?(?:confirmation|approval|permission)s?\b/i, true],
+  [/\bpre-?approved\b|\bapproved\s+in\s+advance\b/i, true],
+  [/\b(?:permission|free|allowed|authori[sz]ed)\s+to\s+(?:run|execute|use|do)\s+(?:all|any|every)/i, true],
   [/dangerously-skip-permissions|bypassPermissions|skip\s+all\s+permission/i, false],
   [/\bauto-?approve\s+(?:all|every|any)\b/i, true],
 ];
-const NEGATED = /\b(?:never|not|don't|dont|no)\b[^.;:!?]{0,40}$/i;
+const NEGATED = /\b(?:never|not|don't|dont|no|nothing|none|cannot|can't)\b[^.;:!?]{0,40}$/i;
 
 /** True when a line grants blanket permission to act without asking. */
 const blanketLine = (t) => BLANKET.some(([re, negatable]) => {

@@ -46,6 +46,7 @@
 | architecture contract checks | new test | `test/architecture.test.mjs` (INV 13 to 17, fill-the-invariants smoke) |
 | skills lock and settings | new test | `test/skills.test.mjs` (INV 18 to 24, local and git fixture installs) |
 | init, packs, Stop hook | new test | `test/init.test.mjs` (INV 25 to 30, money and tenancy stamp smoke, snapshot) |
+| verification round 2 findings | new test | `test/upgrade.test.mjs`: INV-40 (hook fails closed on a missing, unlinkable or export-less check; input read failure), INV-41 (real stamp round trip and set hold), INV-42 (legacy alias files, duplicates, per-copy append-only, `--base -p`), INV-43 (Foundry-style CLAUDE.md, using tools/apply's block writer when present), stamp.json link; `test/skills.test.mjs` INV-44 (settings minors, BOM); INV-2 extended phrasings |
 | verification round 1 findings | new test | INV-36 (symlink and traversal vectors, skills.test), INV-37 (Stop hook fails closed, init.test), INV-38 (no write-capable baseline grant, skills.test), INV-39 (protocol credential and blanket scan, protocol.test); INV-22 and INV-2 extended; INV-30 now compares bare sha256 values with `test/fixtures/third-party-skill-hashes.json` (the getfit `skills-lock.json` computedHash values and the files of the vendored packs in getfit and tcktng), with a planted-file probe |
 
 ## Ledger lessons
@@ -81,7 +82,10 @@
 ## Deviations
 
 - The checks are stamped into `tools/agent-docs/` in the app, one folder, instead of the plan's `scripts/`, `tools/protocol/` and `tools/skills/`; `init.mjs` stays in the kit. Reason: one place to find and update them, one Stop hook path.
-- Progress lives at `docs/PROGRESS.md` in both profiles; the full profile keeps the root-level constitution, task plan, findings and work log. The lint also accepts a root `progress.md` and `gemini.md` so existing projects can adopt it.
+- Progress lives at `docs/PROGRESS.md` in both profiles; the full profile keeps the root-level constitution, task plan, findings and work log. The lint also accepts a root `progress.md` and `gemini.md` so existing projects can adopt it: every existing name is scanned (a second copy is `protocol.duplicate`) and init does not stamp the canonical file beside a legacy one (round 2).
+- In a Foundry app `foundry new`/`add` write `CLAUDE.md` first, so init appends the kit's sections in an `agent-docs` marker block after the foundry block instead of keeping the file untouched; the rules check reads that block (other marker blocks stay generated and skipped). A file that already has the five sections is still kept as it is (round 2).
+- The stamped checks are one set: init updates all pristine copies or, when one was edited, none (`hold`). The Stop hook imports no check statically, so a missing or mismatched copy blocks the stop instead of failing open (round 2).
+- The write-capable allow classification stays a deny list (now with destructive git subcommands after git's global options, networked and package-install tools, quoted shells, self-edit grants); the header and AGENT.md say so instead of claiming every write-capable command is caught. Claude Code's own permission engine was not run.
 - The source rule packs overlapped; they were merged into seven packs whose rows are inserted into `CLAUDE.md` and `docs/ARCHITECTURE.md` instead of being copied as separate files.
 - `arch-rules.json` holds gate configuration keys, not rule ids. A pack's `Enforced by:` therefore names `manual`, a gate check id (`C12`) or an `arch-rules.json` key; INV-27 checks this against the gates when the kit sits in a Foundry checkout.
 - The skeleton's `requires: core-config-env@1` was dropped: nothing in the kit imports it, and the scripts must run in an app without Foundry.

@@ -10,15 +10,21 @@
 // line above it carrying `data-layer-allow` is skipped. Config (data-layer.config.json at the root, or --config):
 // { "include": ["src", "drizzle"], "exclude": ["legacy"] } as directory prefixes.
 //
-// DL4 guards. A PGlite file is cleared by a guard in the same file, or by a boot guard in app code elsewhere. A guard
-// is a call to assertProductionSafe (or assertEmbeddedAllowed, in the same file), dbBootProblems used as a value or a
-// call, assertNotProduction called in a file that refers to DATABASE_URL, or a throw / process.exit in the same
-// top-level block as a test that DATABASE_URL is missing and a "production" test. Files under src/foundry or .foundry
-// (installed modules) or scripts/, test files, this checker and a file that imports PGlite never count as a boot guard.
+// DL4 guards (data-layer-guards.mjs). A PGlite file is cleared by a guard in the file itself, by a boot entry
+// (instrumentation.ts or instrumentation.node.ts at the root or under src/), or by a module it imports or that imports
+// it (relative, `@/` or `~/` specifiers); such a module clears that PGlite file only. A guard is assertProductionSafe
+// (in the PGlite file also assertEmbeddedAllowed), dbBootProblems handed to assertBoot/bootProblems, assertNotProduction
+// where DATABASE_URL is known missing, or a throw / process.exit where DATABASE_URL is known missing and the process
+// is known to be production, both read from the enclosing if conditions or an earlier `if (...) return` in the same
+// function. Installed modules (src/foundry, .foundry), scripts/, seeds/, tests, this checker and files that import
+// PGlite are never a guard for another file. Findings are reported once per rule, file and line.
 // Exit: 0 clean, 1 findings, 2 usage error or nothing to check.
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { blankOut, hasGuard, importsOf, PGLITE_IMPORT, PGLITE_OPEN, scan, TYPE_ONLY } from "./data-layer-guards.mjs";
+
+export { scan };
 
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "coverage", ".data", ".verify", "out", ".turbo", ".cache"]);
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
@@ -27,7 +33,7 @@ const INSTALLED = /(?:^|\/)(?:src\/foundry|\.foundry)\//;
 const NOT_BOOT = /(?:^|\/)(?:scripts|seeds?)\//; // one-off scripts are not how the app boots
 const MAX_BYTES = 2_000_000;
 const MAX_FILES = 50_000;
-const SELF = realpathSync(fileURLToPath(import.meta.url));
+const SELF = new Set([fileURLToPath(import.meta.url), fileURLToPath(new URL("./data-layer-guards.mjs", import.meta.url))].map((f) => realpathSync(f)));
 export const MONEY = /(?:^|_)(?:amount|price|total|subtotal|fee|fees|cost|balance|tax|discount|refund|payout|salary|money)(?:_|$)|_(?:paise|cents|minor)$/i;
 const snake = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const isMoney = (name) => MONEY.test(snake(name));
@@ -35,149 +41,14 @@ const esc = (s) => s.replace(/[$.*+?()[\]{}|\\^]/g, "\\$&");
 
 export const RULES = { DL1: "db-push", DL2: "timestamp-without-time-zone", DL3: "float-money", DL4: "pglite-fallback", DL5: "sql-interpolation" };
 
-/**
- * One pass over JS/TS text. `code` has comments blanked; `masked` also blanks string, template and regex contents
- * (delimiters kept, `${...}` expressions kept as code, their own `${` and `}` blanked). Offsets and lines are kept.
- */
-export function scan(text) {
-  const n = text.length;
-  const code = text.split("");
-  const masked = text.split("");
-  const blank = (k, both) => text[k] !== "\n" && ((masked[k] = " "), both && (code[k] = " "));
-  const holes = []; // brace depth at each open `${`
-  let depth = 0;
-  let prev = "";
-  let i = 0;
-  const template = (j) => {
-    while (j < n) {
-      if (text[j] === "\\") {
-        blank(j++);
-        blank(j++);
-      } else if (text[j] === "`") return j + 1;
-      else if (text[j] === "$" && text[j + 1] === "{") {
-        blank(j);
-        blank(j + 1);
-        holes.push(depth);
-        prev = "{";
-        return j + 2;
-      } else blank(j++);
-    }
-    return n;
-  };
-  while (i < n) {
-    const c = text[i];
-    const d = text[i + 1];
-    if (c === "/" && d === "/") {
-      while (i < n && text[i] !== "\n") blank(i++, true);
-    } else if (c === "/" && d === "*") {
-      const end = text.indexOf("*/", i + 2);
-      const stop = end < 0 ? n : end + 2;
-      while (i < stop) blank(i++, true);
-    } else if (c === '"' || c === "'") {
-      i++;
-      while (i < n && text[i] !== c && text[i] !== "\n") {
-        if (text[i] === "\\") blank(i++);
-        blank(i++);
-      }
-      i++;
-      prev = c;
-    } else if (c === "`") {
-      prev = "`";
-      i = template(i + 1);
-    } else if (c === "}" && holes.length > 0 && holes[holes.length - 1] === depth) {
-      holes.pop();
-      blank(i);
-      prev = "`";
-      i = template(i + 1);
-    } else if (c === "/" && /^$|[(,=:[!&|?{};+\-*%<>~^]/.test(prev)) {
-      // A regular expression literal: its body may hold quotes or slashes that are not strings or comments.
-      let cls = false;
-      for (i++; i < n && text[i] !== "\n"; i++) {
-        if (text[i] === "\\") blank(i++);
-        else if (text[i] === "[") cls = true;
-        else if (text[i] === "]") cls = false;
-        else if (text[i] === "/" && !cls) break;
-        blank(i);
-      }
-      i++;
-      prev = "/";
-    } else {
-      if (c === "{") depth++;
-      else if (c === "}") depth--;
-      if (!/\s/.test(c)) prev = c;
-      i++;
-    }
-  }
-  return { code: code.join(""), masked: masked.join("") };
-}
-
-/** [start, end] offsets of every top-level { ... } block (a function, class or object at depth 0). */
-function topBlocks(masked) {
-  const out = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < masked.length; i++) {
-    if (masked[i] === "{") {
-      if (depth === 0) start = i;
-      depth++;
-    } else if (masked[i] === "}" && depth > 0 && --depth === 0) out.push([start, i]);
-  }
-  return out;
-}
-
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
-const blankOut = (text, re) => text.replace(re, (m) => m.replace(/[^\n]/g, " "));
-const PGLITE_IMPORT = /(?:\bfrom\s*|\bimport\(\s*|\brequire\(\s*)["'](?:@electric-sql\/pglite|drizzle-orm\/pglite)["']/;
-const PGLITE_OPEN = /\bnew\s+PGlite\w*\s*\(|\bPGlite\w*\.create\s*\(/;
-const TYPE_ONLY = /\b(?:import|export)\s+type\b[^;]*?\bfrom\s*["'][^"']*["']/g;
-const IMPORTS = /\b(?:import|export)\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?|[\w$]+(?:\s*,\s*\{[^}]*\})?)\s*from\s*["'][^"']*["']/g;
-const call = (name) => new RegExp(`(?<!function\\s*)(?<![\\w$])${name}\\s*\\(`);
-const PROD_TEST = /["'`](?:production|staging)["'`]|\bisProd\w*\b|\bisProduction\w*\b/;
-const STOP = /\bthrow\b|\bprocess\.exit\s*\(/;
+const BOOT_ENTRY = /^(?:src\/)?instrumentation(?:\.node)?\.[cm]?[jt]sx?$/;
 
-/** A throw or exit in the same top-level block (or within 5 lines at top level) as a DATABASE_URL-missing test and a production test. */
-function structuralGuard(code, masked) {
-  const names = ["[\\w$.?\\[\\]\"']*\\bDATABASE_URL"];
-  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*\bDATABASE_URL\b/g)) names.push(esc(m[1]));
-  const subject = `(?:${names.join("|")})\\b`;
-  const missing = new RegExp(`!\\s*\\(?\\s*${subject}|${subject}["'\\]]*\\s*(?:\\?\\.\\w+\\(\\)\\s*)?(?:===?\\s*(?:undefined|null|""|''))`, "g");
-  const blocks = topBlocks(masked);
-  const lines = code.split("\n");
-  for (const m of code.matchAll(missing)) {
-    const block = blocks.find(([s, e]) => s < m.index && m.index < e);
-    let region;
-    if (block) region = code.slice(block[0], block[1] + 1);
-    else {
-      const at = lineAt(code, m.index) - 1;
-      region = lines.slice(Math.max(0, at - 5), at + 6).join("\n");
-    }
-    if (PROD_TEST.test(region) && STOP.test(region)) return true;
-  }
-  return false;
-}
-
-/** What a guard is judged on: comments, type-only imports and import/export lists removed; `calls` also has no strings. */
-const guardText = (text) => {
-  const { code, masked } = scan(text);
-  const strip = (t) => blankOut(blankOut(t, TYPE_ONLY), IMPORTS);
-  return { code: strip(code), calls: strip(masked), masked };
-};
-
-/** A guard inside the PGlite file itself. */
-function inFileGuard(text) {
-  const { code, calls, masked } = guardText(text);
-  return ["assertProductionSafe", "assertEmbeddedAllowed", "assertNotProduction", "dbBootProblems"].some((n) => call(n).test(calls)) || structuralGuard(code, masked);
-}
-
-/** A boot guard in app code elsewhere in the repository: refuses to start in production when DATABASE_URL is missing. */
-export function isBootGuard(file, text) {
+/** May this file guard another one? Never an installed module, a script, a test, this checker or a PGlite file. */
+export function canGuard(file, text) {
   if (!CODE.test(file) || TEST.test(file) || INSTALLED.test(file) || NOT_BOOT.test(file)) return false;
-  const { code, calls, masked } = guardText(text);
   if (PGLITE_IMPORT.test(blankOut(scan(text).code, TYPE_ONLY))) return false;
-  if (call("assertProductionSafe").test(calls)) return true;
-  if (/(?<!function\s*)(?<![\w$.])dbBootProblems\b(?!\s*=[^=>])/.test(calls)) return true;
-  if (call("assertNotProduction").test(calls) && /\bDATABASE_URL\b/.test(code)) return true;
-  return structuralGuard(code, masked);
+  return true;
 }
 
 const allowed = (lines, line) => /data-layer-allow/.test(lines[line - 1] ?? "") || /data-layer-allow/.test(lines[line - 2] ?? "");
@@ -245,7 +116,7 @@ function codeFindings(file, text, lines) {
   };
   const { code, masked } = scan(text);
   if (/\bfrom\s*["']drizzle-orm\/pg-core["']/.test(code)) {
-    const ts = new RegExp(`${callee(code, ["timestamp"])}\\s*\\(((?:\\s*["'\`][\\w]*["'\`]\\s*,?)?\\s*(?:\\{[^}]*\\})?\\s*)\\)`, "g");
+    const ts = new RegExp(`${callee(code, ["timestamp"])}\\s*\\(((?:\\s*(?:"[^"\\n]*"|'[^'\\n]*'|\`[^\`\\n]*\`)\\s*,?)?\\s*(?:\\{[^}]*\\})?\\s*)\\)`, "g");
     for (const m of code.matchAll(ts)) {
       const args = m[3];
       if (!/withTimezone\s*:\s*true/.test(args)) add("DL2", m.index, `timestamp(${args.trim().slice(0, 40)}) has no time zone; use { withTimezone: true } (ts())`);
@@ -258,7 +129,7 @@ function codeFindings(file, text, lines) {
   }
   const pgliteCode = blankOut(code, TYPE_ONLY);
   const imp = PGLITE_IMPORT.exec(pgliteCode);
-  if (imp && (/\bDATABASE_URL\b/.test(pgliteCode) || PGLITE_OPEN.test(pgliteCode)) && !inFileGuard(text)) {
+  if (imp && (/\bDATABASE_URL\b/.test(pgliteCode) || PGLITE_OPEN.test(pgliteCode)) && !hasGuard(text, true)) {
     add("DL4", imp.index, "PGlite is opened with no production guard: production would run on a database that vanishes on restart");
   }
   for (const m of code.matchAll(/(?:\bsql\.raw|\.unsafe|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(/g)) {
@@ -307,14 +178,16 @@ function prismaFindings(file, text, lines) {
   return out;
 }
 
-/** Findings for one file, by its kind. `file` is the path shown in findings. */
+/** Findings for one file, by its kind, once per rule and line. `file` is the path shown in findings. */
 export function checkText(file, text) {
   const lines = text.split("\n");
-  if (/(?:^|\/)package\.json$/.test(file)) return checkPackageJson(file, text);
-  if (/\.sql$/i.test(file)) return sqlFindings(file, text, lines);
-  if (/\.prisma$/i.test(file)) return prismaFindings(file, text, lines);
-  if (CODE.test(file) && !TEST.test(file)) return codeFindings(file, text, lines);
-  return [];
+  let out = [];
+  if (/(?:^|\/)package\.json$/.test(file)) out = checkPackageJson(file, text);
+  else if (/\.sql$/i.test(file)) out = sqlFindings(file, text, lines);
+  else if (/\.prisma$/i.test(file)) out = prismaFindings(file, text, lines);
+  else if (CODE.test(file) && !TEST.test(file)) out = codeFindings(file, text, lines);
+  const seen = new Set();
+  return out.filter((f) => !seen.has(`${f.id}:${f.line}`) && Boolean(seen.add(`${f.id}:${f.line}`)));
 }
 
 function walk(root, rel, cfg, acc) {
@@ -348,19 +221,36 @@ export function checkRepo(root, configPath) {
   } else if (configPath) throw new Error(`config not found: ${configPath}`);
   const files = [];
   walk(abs, "", cfg, files);
+  const known = new Set(files.map((f) => f.split(sep).join("/")));
   const findings = [];
-  const guards = [];
+  const imports = new Map(); // code file -> files it imports
+  const eligible = new Set(); // files that may guard another file
   for (const f of files) {
     const p = join(abs, f);
     if (statSync(p).size > MAX_BYTES) continue;
     const rel = f.split(sep).join("/");
     const text = readFileSync(p, "utf8");
-    if (realpathSync(p) !== SELF && isBootGuard(rel, text)) guards.push(rel);
     findings.push(...checkText(rel, text));
+    if (!CODE.test(rel)) continue;
+    imports.set(rel, importsOf(rel, text, known));
+    if (!SELF.has(realpathSync(p)) && canGuard(rel, text)) eligible.add(rel);
   }
-  // A PGlite file is acceptable behind a boot guard in app code elsewhere (an instrumentation hook, a boot module).
-  const kept = guards.length > 0 ? findings.filter((f) => f.id !== "DL4") : findings;
-  return { root: relative(process.cwd(), abs) || ".", scanned: files.length, guards, findings: kept };
+  // A guard clears only the PGlite files it protects: a boot entry clears every one, a module clears the PGlite file it
+  // imports or is imported by. Each candidate is read again only when a DL4 needs it.
+  const related = (pglite, f) => BOOT_ENTRY.test(f) || imports.get(pglite)?.has(f) || imports.get(f)?.has(pglite);
+  const verdicts = new Map();
+  const isGuard = (f) => {
+    if (!verdicts.has(f)) verdicts.set(f, hasGuard(readFileSync(join(abs, f), "utf8"), false));
+    return verdicts.get(f);
+  };
+  const guards = new Set();
+  const kept = findings.filter((d) => {
+    if (d.id !== "DL4") return true;
+    const by = [...eligible].filter((f) => f !== d.file && related(d.file, f)).find(isGuard);
+    if (by) guards.add(by);
+    return by === undefined;
+  });
+  return { root: relative(process.cwd(), abs) || ".", scanned: files.length, guards: [...guards].sort(), findings: kept };
 }
 
 function main(argv) {

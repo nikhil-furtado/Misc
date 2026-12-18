@@ -5,9 +5,11 @@
 // still hashes to the pin (drift or tampering fails); nothing unlocked sits in .claude/skills/; a tracked (vendored)
 // tree with an unknown or non-permissive licence fails; a symbolic link on the way to an installed tree fails.
 // Settings: no permission mode but default or plan; no blanket allow (a wildcard, a bare write/exec/network tool, a
-// shell, interpreter or wrapper prefix, an mcp wildcard), no wildcard grant of a command that can write files or reach
-// the network, no machine-local grant in the committed file (those go in the untracked settings.local.json); hooks
-// reach scripts through $CLAUDE_PROJECT_DIR and never through an absolute path.
+// shell, interpreter or wrapper prefix, an mcp wildcard), no wildcard grant of a listed command that can write files,
+// delete or reach the network (WRITE_ANY, the WRITE_GIT subcommands after git's global options, package installs), no
+// Edit/Write grant over the settings or the Stop hook, no enableAllProjectMcpServers, no additional directory outside the
+// project and no machine-local grant in the committed file (those go in the untracked settings.local.json); hooks
+// reach scripts through $CLAUDE_PROJECT_DIR and never through an absolute path. The lists are a deny list, not a proof.
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,9 +27,33 @@ const RUNNERS = [["npm", "exec"], ["pnpm", "dlx"], ["pnpm", "exec"], ["yarn", "d
 // Commands that can create or overwrite files, delete, or reach the network. Granted with a trailing wildcard they are a
 // write grant: any first word in WRITE_ANY (find -delete, sed -i, curl -o ...), the git subcommands in WRITE_GIT
 // (diff, log and show take --output), and the package managers and git alone.
-const WRITE_ANY = new Set(["find", "sed", "awk", "gawk", "perl", "tee", "cp", "mv", "dd", "rm", "ln", "tar", "unzip", "zip", "rsync", "scp", "ssh", "curl", "wget", "chmod", "chown", "touch", "truncate", "install", "patch"]);
-const WRITE_GIT = new Set(["diff", "log", "show", "format-patch", "archive", "bundle", "config", "apply", "am", "fetch", "pull", "clone", "-c", "submodule", "worktree", "checkout", "restore"]);
-const WRITE_ALONE = new Set(["git", "npm", "pnpm", "yarn", "make", "docker", "kubectl"]);
+const WRITE_ANY = new Set([
+  "find", "sed", "awk", "gawk", "perl", "tee", "cp", "mv", "dd", "rm", "rmdir", "ln", "mkdir", "tar", "unzip", "zip", "rsync", "scp", "ssh", "curl", "wget",
+  "chmod", "chown", "touch", "truncate", "install", "patch", "sort", "split", "shred", "unlink", "kill", "pkill", "killall", "gh", "docker", "podman",
+  "kubectl", "helm", "terraform", "aws", "gcloud", "az", "psql", "mysql", "mongosh", "redis-cli", "sqlite3", "nc", "ncat",
+]);
+const WRITE_GIT = new Set([
+  "diff", "log", "show", "format-patch", "archive", "bundle", "config", "apply", "am", "fetch", "pull", "clone", "-c", "submodule", "worktree", "checkout",
+  "restore", "reset", "clean", "stash", "push", "commit", "rm", "mv", "rebase", "merge", "switch", "branch", "tag", "gc", "prune", "cherry-pick", "revert",
+  "update-ref", "filter-branch", "init",
+]);
+const WRITE_ALONE = new Set(["git", "npm", "pnpm", "yarn", "bun", "make", "pip", "pip3", "cargo", "gem", "brew", "apt", "apt-get", "composer"]);
+// Package managers: these subcommands install, remove or publish code.
+const PKG_WRITE = new Set(["install", "i", "ci", "add", "update", "upgrade", "uninstall", "remove", "rm", "publish", "link"]);
+// git options before the subcommand; those listed take a separate value (git -C dir log).
+const GIT_VALUE_OPT = new Set(["-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"]);
+// Self-protection: an Edit or Write grant over these lets the agent rewrite its own permissions or its Stop hook.
+const GUARDED = [".claude/settings.json", ".claude/skills.lock.json", "tools/agent-docs/stop-hook.mjs"];
+
+/** True when a permission path pattern (gitignore-like: ** any depth, * one segment) can match the path. */
+const globCovers = (pattern, path) => new RegExp(`^${pattern.replace(/^\.?\/(?!\/)/, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?/g, "\0").replace(/\*/g, "[^/]*").replace(/\0/g, ".*")}(?:/.*)?$`).test(path);
+
+/** The git subcommand of a git command line (words after "git"), skipping global options. */
+function gitSub(words) {
+  let i = 1;
+  while (i < words.length && words[i].startsWith("-") && words[i] !== "-c") i += GIT_VALUE_OPT.has(words[i]) ? 2 : 1;
+  return words[i] ?? "";
+}
 
 /**
  * Classify one allow rule after normalising case and whitespace: "blanket", "write" (a wildcard over a write-capable
@@ -41,15 +67,17 @@ export function classifyAllow(rule) {
   const spec = m[2] === undefined ? null : m[2].trim();
   if (tool.includes("*") || (tool.startsWith("mcp__") && (spec === null ? tool.split("__").length < 3 : /\*/.test(spec)))) return "blanket";
   if (spec === null || /^(?:domain:)?[\s./~*:]*$/.test(spec)) return WIDE_TOOLS.has(tool) ? "blanket" : null;
+  if (["edit", "multiedit", "write", "notebookedit"].includes(tool)) return GUARDED.some((g) => globCovers(spec, g)) ? "self" : null;
   if (tool !== "bash") return null;
   const wild = /(?::\s*\*|\s\*|\*)$/.test(spec);
-  const words = spec.replace(/(?::\s*\*|\s\*|\*)$/, "").trim().toLowerCase().split(" ").filter(Boolean);
+  // Quotes and backslashes do not change the command the shell runs: Bash("bash":*) is Bash(bash:*).
+  const words = spec.replace(/(?::\s*\*|\s\*|\*)$/, "").replace(/["'\\]/g, "").trim().split(" ").filter(Boolean).map((w) => (/^-[A-Z]$/.test(w) ? w : w.toLowerCase()));
   const [w0 = "", w1 = ""] = words.map((w) => w.split("/").pop());
   if (words.length === 0) return "blanket";
   if (WRAPPER.test(w0) || (INTERPRETER.test(w0) && (words.length === 1 || w1.startsWith("-")))) return "blanket";
   if (RUNNERS.some(([a, b]) => a === w0 && b === w1 && words.length <= 2)) return "blanket";
   if (!wild) return null;
-  if (WRITE_ANY.has(w0) || (w0 === "git" && WRITE_GIT.has(w1)) || (WRITE_ALONE.has(w0) && words.length === 1)) return "write";
+  if (WRITE_ANY.has(w0) || (w0 === "git" && WRITE_GIT.has(gitSub(words))) || (WRITE_ALONE.has(w0) && (words.length === 1 || PKG_WRITE.has(w1)))) return "write";
   return null;
 }
 
@@ -71,8 +99,14 @@ export function checkSettings(dir) {
     const r = String(rule).trim();
     const kind = classifyAllow(r);
     if (kind === "blanket") out.push(finding("settings.blanket-allow", SETTINGS_FILE, 0, `allow "${r.slice(0, 40)}" is blanket permission; allow read-only commands one by one`));
+    else if (kind === "self") out.push(finding("settings.self-edit", SETTINGS_FILE, 0, `allow "${r.slice(0, 40)}" lets the agent edit its own settings or Stop hook without asking; narrow it to the app's source`));
     else if (kind === "write") out.push(finding("settings.write-capable-allow", SETTINGS_FILE, 0, `allow "${r.slice(0, 40)}" is a wildcard over a command that can write files or reach the network; allow exact read-only forms only`));
     else if (absolutePathLines(r).length > 0) out.push(finding("settings.local-grant", SETTINGS_FILE, 0, "an allow rule with a machine-local path is a personal grant: move it to .claude/settings.local.json"));
+  }
+  if (s?.enableAllProjectMcpServers === true) out.push(finding("settings.mcp-all", SETTINGS_FILE, 0, "enableAllProjectMcpServers approves every server a clone's .mcp.json names; approve servers one by one (enabledMcpjsonServers)"));
+  for (const d of Array.isArray(p.additionalDirectories) ? p.additionalDirectories : []) {
+    const v = String(d);
+    if (/^(?:[/~\\]|[A-Za-z]:)|(?:^|[/\\])\.\.(?:[/\\]|$)|\$/.test(v)) out.push(finding("settings.outside-dir", SETTINGS_FILE, 0, `additionalDirectories "${v.slice(0, 40)}" reaches outside the project; personal directories go in .claude/settings.local.json`));
   }
   for (const [event, groups] of Object.entries(s?.hooks ?? {})) {
     for (const g of Array.isArray(groups) ? groups : []) for (const h of Array.isArray(g?.hooks) ? g.hooks : []) {
@@ -130,4 +164,4 @@ export async function run(argv, out = process.stdout) {
   return report("skills-verify-lock", [...verifyLock(dir), ...checkSettings(dir)], { json: a.json, out });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main((argv) => run(argv));
+if (import.meta.url === pathToFileURL(String(process.argv[1])).href) await main((argv) => run(argv));

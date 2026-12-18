@@ -71,6 +71,10 @@ Checker on the source repositories (read-only, re-run in fix round 1): edubuddy 
 | none | new | [INV-db-client-26] createTestDb refuses a production-like caller, by default judged on process.env |
 | none | new | [INV-db-client-27] a chunk ending in a comment line after an unterminated statement still ends that statement |
 | none | new | [INV-db-client-28] a URL that is not postgres:// or postgresql:// is refused before connecting, naming DATABASE_URL and never the value |
+| none | new | [INV-db-client-32] a guard clears only the PGlite files it protects: a boot entry clears all, a related module its own client, anything else none |
+| none | new | [INV-db-client-33] plausible app files that do not refuse to boot never clear DL4: at their own path, as the boot entry, or imported by the client (and its positive twin: shapes that refuse to boot in production on a missing URL do clear DL4) |
+| none | new | [INV-db-client-34] DL4 fires for a file that opens PGlite with its URL from a config object, never naming the variable |
+| none | new | [INV-db-client-35] DL2 reads any quoted column name, a finding is reported once per rule and line, and a test helper outside test dirs is silenced on its import line |
 
 The other sources name no test files; edubuddy, nitksaa and vep exercise their clients only through feature tests, which are not portable (product data).
 
@@ -97,3 +101,12 @@ Verdict findings and what changed:
 - lintSchema snake-cases a column name before the money test (INV-db-client-11). platformSignals flow through createDb, getDb, isProductionLike, dbBootProblems and assertProductionSafe; dbBootProblems honours assertBoot's `strict` (INV-db-client-25). createTestDb refuses a production-like caller (INV-db-client-26). queryRows normalises bytea and bytea[] to plain Uint8Array (INV-db-client-5 covers it on both drivers). migrationScript appends `\n;` when a chunk's last statement is unterminated, ignoring trailing comment lines (INV-db-client-27). createDb refuses a non-postgres scheme (INV-db-client-28).
 - Test strength: an inactive live customer (M27), a NULL reference (M26) and the prepare default (M15) are asserted. M17 and M18 stay equivalent (a multi-statement simple query is one implicit transaction); M24 and M25 near-equivalent as the verdict says.
 - Temp directories: every test that makes one removes it in afterAll; the 92 leftover directories from round 1 were deleted.
+
+## Fix round 2
+
+Verdict findings and what changed:
+- Major, DL4 guard judged by co-occurrence and clearing the whole repository: guard analysis moved to `bin/data-layer-guards.mjs` (a statement reader: functions, if/else, early returns, try blocks; no proximity or same-block rule). A guard counts only where it protects: in the PGlite file, in a boot entry (`instrumentation.ts` / `instrumentation.node.ts` at the root or in `src/`, clears every PGlite file) or in a module the PGlite file imports or that imports it (relative, `@/`, `~/`; clears that file only). A throw/exit counts only where the enclosing if conditions or an earlier if-return in the same function establish a missing DATABASE_URL and production (stridez's `NODE_ENV !== 'production'` return and `missing.push` list are followed); `assertNotProduction` only under a missing-URL test; `dbBootProblems` only as an argument of `assertBoot`/`bootProblems`. The verdict's eight shapes plus a try-caught throw, a URL variable of another function, a dev-only throw and a throw in a returned arrow are negative fixtures, each tried at its own path, as the boot entry and imported by the client (INV-db-client-33); scoping is INV-db-client-32. Mutant O11 is the INV-33 probe. stridez keeps no DL4 (guard src/instrumentation.ts), edubuddy keeps DL4 src/db/client.ts:16; tcktng src/lib/tokens.ts and mrko's pool getter are no longer guards. AGENT.md's DL4 gotcha states the rule as coded.
+- Minor, untested PGLITE_OPEN alternative: INV-db-client-34 (config-object URL with `new PGlite` and `PGlite.create`; type-only import raises nothing), probe = mutant O6. Mutant O14 is moot: `assertNotProduction` now counts only under a missing-URL test, covered by INV-23.
+- Minor, test helper outside test dirs: AGENT.md says to put `data-layer-allow` on or above its PGlite import or exclude it; INV-db-client-35 shows both the finding and the silencing. No file-name exemption was added (a name is not a guard).
+- Minor nits: DL2 accepts any quoted column name; findings are de-duplicated by rule, file and line (INV-db-client-35).
+- Minor, assertBoot message masking: a core-config-env interface question, recorded as an open issue for the integrator; core-config-env was not edited.

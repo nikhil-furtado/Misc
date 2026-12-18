@@ -234,7 +234,7 @@
       "id": "INV-db-client-21",
       "class": "defect",
       "severity": "security",
-      "rule": "check-data-layer never takes an installed module (src/foundry/**, .foundry/**), a script, a test or the checker itself for a boot guard: an app with db-client installed still gets DL4 for an unguarded PGlite client, and a guard is a real call (assertProductionSafe, dbBootProblems, assertNotProduction beside DATABASE_URL) or a production-gated throw on a missing DATABASE_URL in app code.",
+      "rule": "check-data-layer never takes an installed module (src/foundry/**, .foundry/**), a script, a test or the checker itself for a guard: an app with db-client installed still gets DL4 for an unguarded PGlite client, and only a real guard on the client's boot path (an instrumentation hook, a module the client imports) clears it.",
       "test": "test/check-data-layer.test.ts::[INV-db-client-21] an app with db-client installed under src/foundry still gets DL4 for an unguarded PGlite client; the installed copy itself is clean",
       "probe": {
         "file": "bin/check-data-layer.mjs",
@@ -258,12 +258,12 @@
       "id": "INV-db-client-23",
       "class": "defect",
       "severity": "security",
-      "rule": "Words in comments, an assertNotProduction call unrelated to the database, a function merely named isProduction and one-off scripts never count as a DL4 guard; a production-gated throw or exit on a missing DATABASE_URL does.",
+      "rule": "Words in comments, an assertNotProduction call unrelated to a missing DATABASE_URL, a function merely named isProduction and one-off scripts never count as a DL4 guard; a production-gated throw on a missing DATABASE_URL, or assertNotProduction under a missing-DATABASE_URL test, does.",
       "test": "test/check-data-layer.test.ts::[INV-db-client-23] words in comments, unrelated assertions and scripts are not guards; a production-gated throw on a missing URL is",
       "probe": {
-        "file": "bin/check-data-layer.mjs",
-        "find": "return { code: strip(code), calls: strip(masked), masked };",
-        "replace": "return { code: strip(text), calls: strip(text), masked };"
+        "file": "bin/data-layer-guards.mjs",
+        "find": "  const calls = strip(masked);",
+        "replace": "  const calls = strip(text);"
       }
     },
     {
@@ -320,6 +320,49 @@
         "find": "throw new EnvError([\"DATABASE_URL must be a postgres:// or postgresql:// URL\"]);",
         "replace": "void 0;"
       }
+    },
+    {
+      "id": "INV-db-client-32",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A DL4 guard clears only the PGlite files it protects: a boot entry (instrumentation.ts or instrumentation.node.ts at the root or under src/) clears every PGlite file, a module the PGlite file imports or that imports it (relative, @/ or ~/, not type-only) clears that file only, and any other file clears none.",
+      "test": "test/check-data-layer-guards.test.ts::[INV-db-client-32] a guard clears only the PGlite files it protects: a boot entry clears all, a related module its own client, anything else none",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": "  const related = (pglite, f) => BOOT_ENTRY.test(f) || imports.get(pglite)?.has(f) || imports.get(f)?.has(pglite);",
+        "replace": "  const related = () => true;"
+      }
+    },
+    {
+      "id": "INV-db-client-33",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A guard must refuse to boot: a throw or process.exit counts only where the enclosing if conditions (or an earlier if-return in the same function) establish both that DATABASE_URL is missing and that the process is production, not inside a try, a nested function or a later unrelated statement; assertNotProduction counts only under a missing-DATABASE_URL test and dbBootProblems only as an argument of assertBoot or bootProblems. A migrate runner, a dev-reset route, a doctor route, a health route, a logger, an env loader, a production warning followed by an unrelated throw and a dev-only reset helper are not guards wherever they sit.",
+      "test": "test/check-data-layer-guards.test.ts::[INV-db-client-33] plausible app files that do not refuse to boot never clear DL4: at their own path, as the boot entry, or imported by the client",
+      "probe": {
+        "file": "bin/data-layer-guards.mjs",
+        "find": "    if (k.missing && k.prod) return true;",
+        "replace": "    if (k.missing) return true;"
+      }
+    },
+    {
+      "id": "INV-db-client-34",
+      "class": "defect",
+      "severity": "security",
+      "rule": "DL4 fires for a file that opens PGlite (new PGlite or PGlite.create) even when it never names DATABASE_URL, for example a URL read from a config object; a type-only PGlite import raises nothing.",
+      "test": "test/check-data-layer-guards.test.ts::[INV-db-client-34] DL4 fires for a file that opens PGlite with its URL from a config object, never naming the variable",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": "(/\\bDATABASE_URL\\b/.test(pgliteCode) || PGLITE_OPEN.test(pgliteCode))",
+        "replace": "/\\bDATABASE_URL\\b/.test(pgliteCode)"
+      }
+    },
+    {
+      "id": "INV-db-client-35",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "DL2 reads any quoted column name (timestamp(\"created-at\")), each finding is reported once per rule, file and line, and a data-layer-allow comment on or above a PGlite import silences DL4 for a test helper kept outside test directories.",
+      "test": "test/check-data-layer-guards.test.ts::[INV-db-client-35] DL2 reads any quoted column name, a finding is reported once per rule and line, and a test helper outside test dirs is silenced on its import line"
     },
     {
       "id": "INV-db-client-19",
