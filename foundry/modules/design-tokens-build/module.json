@@ -152,7 +152,7 @@
       "id": "INV-design-tokens-build-19",
       "class": "defect",
       "severity": "security",
-      "rule": "The gate fails closed on overrides it cannot place: a scope is a list of element states (light: html, html.theme-light, html[data-mode=light]; dark: html.dark, html[data-mode=dark]; plus the islands of each mode, .theme-light / [data-mode=light] and .dark / [data-mode=dark], each measured inside every root state of every scope and inheriting that html's computed values, var() resolved there), each measured on its own; a rule applies to a state when one of its selectors matches it (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules; @scope fails closed, INV-22), and coverage is kept per selector; a custom property that a colour reads through var() is a colour declaration; every combination of the conditions (@media, @supports) that set a colour is measured beside the base, past MAX_VARIANTS (32) the gate fails unless conditions are marked exclusive; every colour declaration whose selector no measured state took into account (body, *, a descendant, :hover, a pseudo-element, a component class, a condition left out), every @import, Tailwind @plugin and @config (code that can set any token) and every colour @property that does not inherit or whose syntax is not <color> or * is a problem naming file:line, unless an ignore entry with a reason names that selector, condition or '@import' / '@plugin' / '@config'; a colour custom property inside a skipped at-rule is a problem too (ignorable by '@<at-rule>'), and always when any skipped at-rule (@keyframes, @utility, @custom-variant ...) sets a gated token or a @theme name in any Tailwind colour namespace (--color-, --text-color-, --background-color-, --border-color-, --divide-color-, --ring-color-, --ring-offset-color-, --outline-color-, --accent-color-, --caret-color-, --placeholder-color-, --fill-, --stroke-, --text-decoration-color-, --box-shadow-color-, --drop-shadow-color-, --text-shadow-color- plus the token) shadows the bridge's mapping of a gated token with anything but var(--<token>). An island is measured inside islands of its own mode as well as the other's, and a shadcn hslAliases triplet passes only when opaque and within 1 per RGB channel of its role. '--x:hover { }' outside a rule is a rule, and a U+00A0, U+FEFF, U+2028 or U+3000 in a declaration name or selector keeps it apart from the token or state it resembles; whatever the reader cannot read with certainty fails the gate (INV-22). Round 9: a class, id or attribute name that no scope state names may be on the element, so a selector testing it is undecided (not placed, reported) rather than true under :not(); names a scope state names are partitioned by the states (:root:not(.dark):not([data-mode=dark]) still reads exactly).",
+      "rule": "The gate fails closed on overrides it cannot place: a scope is a list of element states (light: html, html.theme-light, html[data-mode=light]; dark: html.dark, html[data-mode=dark]; plus the islands of each mode, .theme-light / [data-mode=light] and .dark / [data-mode=dark], each measured inside every root state of every scope and inheriting that html's computed values, var() resolved there), each measured on its own; a rule applies to a state when one of its selectors matches it (canonical: html, :root:root, :is(), :where(), case, escapes, :root.dark, nested &.dark, bare declarations in nested group rules; @scope fails closed, INV-22), and coverage is kept per selector and, from round 10, per :is() / :where() argument and per member of a nested parent list (a rule is placed only when every alternative matches a state, in any order); a custom property that a colour reads through var() is a colour declaration; every combination of the conditions (@media, @supports) that set a colour is measured beside the base, past MAX_VARIANTS (32) the gate fails unless conditions are marked exclusive; every colour declaration whose selector no measured state took into account (body, *, a descendant, :hover, a pseudo-element, a component class, a condition left out), every @import, Tailwind @plugin and @config (code that can set any token) and every colour @property that does not inherit or whose syntax is not <color> or * is a problem naming file:line, unless an ignore entry with a reason names that selector, condition or '@import' / '@plugin' / '@config'; a colour custom property inside a skipped at-rule is a problem too (ignorable by '@<at-rule>'), and always when any skipped at-rule (@keyframes, @utility, @custom-variant ...) sets a gated token or a @theme name in any Tailwind colour namespace (--color-, --text-color-, --background-color-, --border-color-, --divide-color-, --ring-color-, --ring-offset-color-, --outline-color-, --accent-color-, --caret-color-, --placeholder-color-, --fill-, --stroke-, --text-decoration-color-, --box-shadow-color-, --drop-shadow-color-, --text-shadow-color- plus the token) shadows the bridge's mapping of a gated token with anything but var(--<token>). An island is measured inside islands of its own mode as well as the other's, and a shadcn hslAliases triplet passes only when opaque and within 1 per RGB channel of its role. '--x:hover { }' outside a rule is a rule, and a U+00A0, U+FEFF, U+2028 or U+3000 in a declaration name or selector keeps it apart from the token or state it resembles; whatever the reader cannot read with certainty fails the gate (INV-22). Round 9: a class, id or attribute name that no scope state names may be on the element, so a selector testing it is undecided (not placed, reported) rather than true under :not(); names a scope state names are partitioned by the states (:root:not(.dark):not([data-mode=dark]) still reads exactly).",
       "test": "test/gate-fail-closed.test.ts::[INV-design-tokens-build-19] every override a browser applies is measured or reported",
       "probe": {
         "file": "src/gate.ts",
@@ -190,6 +190,44 @@
         "find": "const problems = css.unreadable.map((u) =>",
         "replace": "const problems = ([] as typeof css.unreadable).map((u) =>"
       }
+    },
+    {
+      "id": "INV-design-tokens-build-23",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A shadcn hslAliases name is held to its role in every alias form: the shortcut that passes an alias of a gated or exempt token with that token's value applies only to names without a manifest role, so '--primary-foreground: var(--ink-1)', '--destructive-foreground: var(--ink-1)', '--muted-foreground: var(--ink-4)' and '--primary-foreground: var(--signal)' are reported in light and dark, while an alias that still shows its role's colour (the dark '--muted-foreground: var(--ink-3)') passes.",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-23] a shadcn alias re-pointed through var() must still show its role",
+      "probe": {
+        "file": "src/gate.ts",
+        "find": "if (role === undefined && !trip && r.via",
+        "replace": "if (!trip && r.via"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-24",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Every :is() / :where() argument outside :not() (and every member of a parent list a nested rule is flattened onto as :is()) is its own alternative for placement: a selector matches a state with its own specificity when one alternative matches it anchored, but its colour rule is placed only when each alternative matches some state, in any order; otherwise it is reported with file:line like an unmatched list item. So ':where(.dark, .dark *)', ':is(.dark, [data-mode=dark], .card)', ':is(:root.dark, :root.dark *)', ':is(.dark, *)', ':is(*, .dark)' and '.dark, .card { &:not(.theme-light) {...} }' are reported while ':is(.dark, [data-mode=dark])', ':where(:root.dark)' and nested state lists pass. A selector read as more than MAX_ALTERNATIVES (64) alternatives, or with more than 64 :is() distributed along one, matches nothing (reported).",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-24] every :is() / :where() argument of a colour rule must match a state, in any order",
+      "probe": {
+        "file": "src/coverage.ts",
+        "find": ".some((k) => !measured.get(rule)?.has(`${i}:${k}`))",
+        "replace": ".every((k) => !measured.get(rule)?.has(`${i}:${k}`))"
+      }
+    },
+    {
+      "id": "INV-design-tokens-build-25",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "The default states do not assume the mode markers partition: html with both the class and the data-mode attribute of a mode (next-themes with attribute class and data-mode) is a state of its own (:root.dark[data-mode=\"dark\"], :root.theme-light[data-mode=\"light\"]), so a :not() over the other marker cannot hide a value there; islands are assumed to carry one marker (AGENT.md).",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-25] html may carry both mode markers at once (class and data-mode)"
+    },
+    {
+      "id": "INV-design-tokens-build-26",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "var() substitutes tokens: a substituted value ending in a name or number followed by '(' (an ident before a block is not a function) and a substituted '+' before a number (a delim, not a sign) are glued and unresolved, like a number glued to a number.",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-26] a substituted name before ( or a lone + before a number is glued, as a browser keeps it apart"
     },
     {
       "id": "INV-design-tokens-build-15",

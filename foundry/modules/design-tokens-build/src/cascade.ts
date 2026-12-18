@@ -16,19 +16,19 @@ export function scopeSelectors(scope: string | readonly string[]): string[] {
 
 /** The winning declaration of a custom property in a scope. */
 export type ScopedValue = { readonly value: string; readonly file: string; readonly line: number };
-/** A rule with a selector that matches the element state, the specificity it matches at and which selectors matched. */
-export type RuleMatch = { readonly rule: CssRule; readonly spec: Specificity; readonly sels: readonly number[] };
+/** A rule with a selector that matches the element state, the specificity it matches at and which alternatives matched ("selector:alternative"). */
+export type RuleMatch = { readonly rule: CssRule; readonly spec: Specificity; readonly sels: readonly string[] };
 /** Every rule (any condition) that applies to one element state; `skip` leaves a rule's selector out; `known`: see ScopeElement. */
 export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule, i: number) => boolean, known?: ReadonlySet<string>): RuleMatch[] {
   const el = scopeElement(canonicalSelector(state), known);
   const out: RuleMatch[] = [];
   for (const rule of css.rules) {
     let spec: Specificity | null = null;
-    const sels: number[] = [];
+    const sels: string[] = [];
     rule.selectors.forEach((s, i) => {
       const m = skip?.(rule, i) ? null : matchSpecificity(el, s);
-      if (m) sels.push(i);
-      if (m && (spec === null || compareSpecificity(m, spec) > 0)) spec = m;
+      if (m) sels.push(...m.alts.map((k) => `${i}:${k}`));
+      if (m && (spec === null || compareSpecificity(m.spec, spec) > 0)) spec = m.spec;
     });
     if (spec) out.push({ rule, spec, sels });
   }
@@ -145,8 +145,8 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
   return "bad";
 }
 
-/** Characters that join a number, name or hash into one token with what touches them (`.` and `%` too, on a number). */
-const GLUE = /[\w\-#@.%\u0080-\uffff]/;
+/** Characters that join a number, name or hash into one token with what touches them (`.` and `%` on a number, `+` before one; `(` after a name). */
+const GLUE = /[\w\-#@.%+\u0080-\uffff]/;
 type Deep = { value: string; via: string[]; depth: number } | { problem: string; via: string[] };
 type Memo = { readonly done: Map<string, Deep>; readonly busy: Set<string>; left: number };
 const memos = new WeakMap<ReadonlyMap<string, ScopedValue>, Memo>();
@@ -191,7 +191,7 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
       } else return { problem: `--${m.name} is not declared` };
       if (typeof rep !== "string") return rep;
       const [l, r] = [out[m.start - 1] ?? "", out[m.end] ?? ""]; // a browser substitutes tokens: `rgb(var(--d)1 ...)` with 16 is "16 1", not 161
-      if ((GLUE.test(l) && GLUE.test(rep[0] ?? r)) || (GLUE.test(rep.at(-1) ?? l) && GLUE.test(r))) return { problem: "--$ glues a var() result to the text beside it, which a browser keeps as separate tokens" };
+      if ((GLUE.test(l) && GLUE.test(rep[0] ?? r)) || (GLUE.test(rep.at(-1) ?? l) && (GLUE.test(r) || r === "("))) return { problem: "--$ glues a var() result to the text beside it, which a browser keeps as separate tokens" };
       if ((memo.left -= out.length + rep.length) < 0) return { problem: `var() expansion is over ${MAX_EXPANSION} characters for this scope` };
       out = out.slice(0, m.start) + rep + out.slice(m.end);
       pos = m.start + rep.length;

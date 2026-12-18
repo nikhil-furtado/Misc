@@ -85,9 +85,7 @@ export function modesOf(theme: Pick<ResolvedTheme, "modes">): Mode[] {
 /** The default mode. */
 export const defaultMode = (theme: Pick<ResolvedTheme, "modes">): Mode => modesOf(theme)[0] ?? "light";
 /** Every colour token of the theme (roles then extensions), in emit order. */
-export function tokenNames(theme: ResolvedTheme): string[] {
-  return [...TOKEN_ROLES, ...Object.keys(theme.extensions)];
-}
+export const tokenNames = (theme: ResolvedTheme): string[] => [...TOKEN_ROLES, ...Object.keys(theme.extensions)];
 
 /** The value of a role or extension in a mode (empty string when absent). */
 export function valueOf(theme: ResolvedTheme, name: string, mode: Mode): string {

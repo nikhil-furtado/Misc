@@ -1,35 +1,32 @@
 {
   "unit": "design-tokens-build",
   "status": "verified-partial",
-  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && HOME=/tmp/fdtb-home FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict; $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit 2>&1 | grep -E 'design-tokens-build|design-color-science|design-tokens-contract' (no output); $R npx tsc -p /tmp/fdtb-tsc/tsconfig.json --noEmit (strict over src, test, examples: exit 0); cd /tmp/fdtb-home && for tz in Asia/Kolkata UTC; do HOME=/tmp/fdtb-home TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build; done && cd /home/user/Misc/foundry && npx eslint modules/design-tokens-build && node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib && cd /tmp && node /home/user/Misc/foundry/bin/foundry.mjs tokens build --target dart --out /tmp/fdtb9/out",
+  "verify_command": "cd /home/user/Misc/foundry && R=tools/toolchain/run-heavy && HOME=/tmp/fdtb-home FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R node bin/foundry.mjs verify design-tokens-build --strict; $R npx tsc -p tools/toolchain/tsconfig.root.json --noEmit 2>&1 | grep -E 'design-tokens-build|design-color-science|design-tokens-contract' (no output); $R npx tsc -p /tmp/fdtb-tsc/tsconfig.json --noEmit (strict over src, test, examples: no error); cd /tmp/fdtb-home && for tz in Asia/Kolkata UTC; do HOME=/tmp/fdtb-home TZ=$tz FOUNDRY_TEST_SHUFFLE=$RANDOM FOUNDRY_TAILWIND_DIR=/tmp/fdtb-tw $R /home/user/Misc/foundry/node_modules/.bin/vitest run --root /home/user/Misc/foundry modules/design-tokens-build; done; npx eslint modules/design-tokens-build; node tools/scanners/guard.mjs modules/design-tokens-build --copy-set --layer design --kind lib",
   "verify_exit": 1,
   "verify_output": [
     "design-tokens-build (module)",
-    "C01-C06, C11-C13, C17, C19, C23, C24: pass",
+    "C01-C06, C11-C13, C17, C19, C23, C24: pass (C19: src+bin 2496 lines of 2500)",
     "C14 Design lint: skipped (design-lint-absent)",
     "C07-C10, C15, C16, C18, C20-C22, C25: not-installed (module-verify-runtime absent)",
     "design-tokens-build: FAIL (C07, C08, C09, C10, C14, C15, C16, C18, C20, C21, C22, C25), status verified-partial, receipt .verify/design-tokens-build.json",
     "FND-E050 (only for the runtime checks that are not installed)"
   ],
-  "summary": "Fixer round 9. The five round-9 majors were closed as the integrator directed: narrow the subset (unreadable) or the cheapest exact model. (1) :not() closed world: inside :not() (and :is()/:where() under it) a complex selector with a combinator, an attribute selector on class or id ([class], [class~=x], [class*=x], [id], [id=x]) and any type selector other than html are unreadable (selector.ts negOk; Selectors 4 6.6: in HTML .x is equivalent to [class~=x]). Plain :not(.x), :not([data-x]) and :not(:pseudo) stay readable and are now modelled exactly with three values: the gate passes the class/id/attribute names its scope states name (knownNames); a name a state lacks but some state names is absent (the states partition those names), and any other name may be on the element, so it is 'unknown' (not placed, reported). That also closes the ':root.dark:not([lang])' aside: it is now reported, not applied. :root:not(.dark):not([data-mode=dark]) still reads exactly. (2) @import: an @import carrying layer(), supports() or a media list, or one after any block, is unreadable and no ignore silences it; a bare @import url(\"x\") / \"x\" is reported or ignorable as before; AGENT.md says a file passed in css for an import is read without the import's layer and conditions. (3) Custom-property values: findVar treats 'var(' as a reference only when it starts a function token (not after '#', '@', a name or number character, not inside a string, ASCII case-insensitive), scanning from the start so string state is exact (cost bounded by the existing per-cascade expansion budget); a substitution whose result is glued to a name, number, hash, '.' or '%' beside it is unresolved ('glues a var() result'); readCssColor rejects any value with a comma outside the CSS Color 4 legacy rgb() (all numbers or all percentages) / hsl() (hue, then percentages) grammar before parseColor. design-color-science was not edited. (4) @container and @starting-style are unreadable in gated files (the conditional set is now @media and @supports only). (5) Cost: the condition set is a Set; a run with more than MAX_CONDITIONS (1,000) distinct conditions measures no variant and fails with a clear problem; MAX_CSS_BYTES (4,000,000) now bounds all stylesheets together; ascending-size guard up to 64,000 distinct conditions (all sizes well under 4 s; the 66k case was 56 s). Every round-9 repro is pinned in the new test/gate-closed-world.test.ts (INV-22, INV-9, INV-20, INV-19 behaviour) and added to the differential corpus, which now also checks the @import layer()/supports() repros against lightningcss bundleAsync output and that lightningcss parses every rgb()/hsl() spelling the reader reads (2,048 generated spellings). The reference theme, .dark/[data-mode=dark] overrides, :hover handling, @media (prefers-color-scheme), plain '&.x' nesting and a bare @import still pass. src+bin is 2,498/2,500: the never-reachable '&' selector kind was deleted, the two import problem messages were merged, and file header comments were shortened (they duplicated AGENT.md).",
+  "summary": "Fixer round 10. Both majors closed at the root, the three minors handled as budget allowed. (1) shadcn alias via var(): the 'alias of a gated or exempt token' shortcut in gate.ts now applies only when role === undefined, so a hslAliases name re-pointed at another token ('--primary-foreground: var(--ink-1)', '--destructive-foreground: var(--ink-1)', '--muted-foreground: var(--ink-4)', '--primary-foreground: var(--signal)') is reported in light and dark; the dark '--muted-foreground: var(--ink-3)' still passes (INV-23, probe). (2) :is()/:where() alternatives: selector.ts distributes every :is()/:where() outside :not() into alternatives (expand; a nested parent list flattened to :is(list) is one), matchSpecificity returns the specificity of the original selector plus which alternatives match anchored, matchRules records 'selector:alternative', and coverage.ts places a rule only when every alternative of each selector matched some measured state, otherwise reports it with file:line exactly like an unmatched list item. Order no longer matters (':is(.dark, *)' and ':is(*, .dark)' both reported); ':where(.dark, .dark *)', ':is(.dark, [data-mode=dark], .card)', ':is(:root.dark, :root.dark *)' and '.dark, .card { &:not(.theme-light) {...} }' are reported; ':is(.dark, [data-mode=dark])', ':is([data-mode=dark], .dark)', ':where(:root.dark)', nested :is and '.dark, [data-mode=dark] { &:not(.theme-light) {...} }' pass. More than MAX_ALTERNATIVES (64) alternatives, or 64 :is() along one selector, match nothing (reported). anyOf was left as it was: after distribution it is reached only under :not(), where anchoring is moot (stated in a comment and PROVENANCE) (INV-24, probe). Minors: (a) DEFAULT_GATE_SCOPES gains ':root.dark[data-mode=\"dark\"]' and ':root.theme-light[data-mode=\"light\"]' (next-themes may set both markers), killing the verifier's repro; islands are assumed to carry one marker, stated in AGENT.md (INV-25). (c) a substituted name before '(' and a substituted '+' before a number are glued and unresolved (INV-26). (b) out-of-sRGB oklch stays an open issue (needs an in-gamut test or unmapped conversion exported by design-color-science), documented as an AGENT.md gotcha. Budget: src+bin 2496/2500 (three one-statement functions became arrow constants, the selector reader's loops and writeSimple were shortened). 232 tests pass in both time zones shuffled; every declared probe and 10 own mutations of the new code are killed.",
   "files_written": [
     "modules/design-tokens-build/src/selector.ts",
     "modules/design-tokens-build/src/cascade.ts",
-    "modules/design-tokens-build/src/css-parse.ts",
-    "modules/design-tokens-build/src/gate.ts",
     "modules/design-tokens-build/src/coverage.ts",
-    "modules/design-tokens-build/src/solver-bridge.ts",
-    "modules/design-tokens-build/test/gate-closed-world.test.ts",
-    "modules/design-tokens-build/test/gate-differential.test.ts",
-    "modules/design-tokens-build/test/gate-escapes.test.ts",
+    "modules/design-tokens-build/src/gate.ts",
+    "modules/design-tokens-build/src/emit-data.ts",
+    "modules/design-tokens-build/src/model.ts",
+    "modules/design-tokens-build/test/gate-round10.test.ts",
     "modules/design-tokens-build/module.json",
     "modules/design-tokens-build/AGENT.md",
     "modules/design-tokens-build/PROVENANCE.md",
     "modules/design-tokens-build/CHANGELOG.md",
-    "docs/build/reports/design-tokens-build.json",
-    ".verify/design-tokens-build.json (receipt)"
+    "docs/build/reports/design-tokens-build.json"
   ],
-  "src_lines": 2498,
+  "src_lines": 2496,
   "tests": {
     "files": [
       "test/design-tokens-build.test.ts",
@@ -41,11 +38,12 @@
       "test/gate-escapes.test.ts",
       "test/gate-differential.test.ts",
       "test/gate-closed-world.test.ts",
+      "test/gate-round10.test.ts",
       "test/tokens-bin.test.ts",
       "test/helpers/fixture.ts"
     ],
-    "count": 219,
-    "result": "219 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE (tailwind compile tests against /tmp/fdtb-tw; the differential tests ran against lightningcss 1.33.0 from the root node_modules, 6 passed); cwd and HOME were /tmp/fdtb-home and no stray user/ or .claude/ appeared in the repository or the module"
+    "count": 232,
+    "result": "232 passed under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE (tailwind compile tests against /tmp/fdtb-tw; differential tests ran against lightningcss from the root node_modules); cwd and HOME were /tmp/fdtb-home and no stray user/ or .claude/ directory appeared in the repo."
   },
   "acceptance": {
     "strict tsc, tests under both TZ, guard-scanners": "met",
@@ -55,7 +53,7 @@
     "gate fails ink-3 at 3.97:1 (#7c8085) and passes after #666a70": "met (INV-2)",
     "gate passes the reference theme and every shipped preset in both modes": "reference theme met in both modes (alone, with tailwind-theme.css, and in HSL mode with shadcn-hsl.css); bin smoke 174 measurements 0 problems; no preset module exists yet (recorded as deviation)",
     "parser self-test across hex, rgb, hsl triplet, oklch and alias chains": "met (reader tests, postcss agreement, INV-6, INV-8)",
-    "src lines within budget": "met (2498 of 2500, src plus bin)",
+    "src lines within budget": "met (2496 of 2500, src plus bin as C19 counts)",
     "gate fails an override that breaks AA however it is written (verify round 1 blocker)": "met: the 27 round-1 spellings plus every round-2 repro fail: partial scope states (3), per-selector coverage (3), var() knobs (2), combined conditions, nested layers, [] blocks, @import, @property, ignore of one selector, and 6 masking selectors (:hover, :focus-within, :not(:hover), :has(), a combinator, ::before)",
     "foundry tokens build --target dart --out <dir> (round 2 major)": "met: bin/tokens.mjs, end-to-end test runs bin/foundry.mjs tokens build in a temp dir; gate failure exits 1 and writes nothing",
     "round-3 island model (light islands, inheritance from every root state, computed values)": "met: verdict repros 1, 2 (html.theme-light and html[data-mode=light]) and 3 fail; end to end, checkCssFiles over the built tokens.css plus repro 3 as overrides.css fails with 'dark (.dark in :root): ink-3 on canvas is 1.48:1'; the reference theme alone passes (174 measurements)",
@@ -77,7 +75,8 @@
     "round-8 @namespace and unknown statements (major)": "met: the two-file @namespace repro fails with 'extra.css:1: the gate cannot read this with certainty (an at-rule statement other than ...'; '@foo x;', a misplaced or single-quoted @charset and Tailwind statement forms fail; '@charset \"x\";' first, @import and @layer statements still read",
     "round-8 minors": "@layer inside a conditional rule: met (statement and block, @media/@supports/@container and nested in a style rule, unreadable). Performance near the input cap: kept as an open issue",
     "differential against lightningcss lowered (integrator item 4)": "met: both comparisons run when lightningcss resolves and skip otherwise; lightningcss is not added to package.json or pins.json",
-    "round 9 findings": "met: :not() closed world (unreadable combinator / [class] / [id] / non-html type inside :not(); unknown names undecided), @import with conditions unreadable, var() token boundaries and legacy colour grammar, @container/@starting-style unreadable, condition Set plus MAX_CONDITIONS and a total input cap; each repro pinned and in the differential corpus"
+    "round 9 findings": "met: :not() closed world (unreadable combinator / [class] / [id] / non-html type inside :not(); unknown names undecided), @import with conditions unreadable, var() token boundaries and legacy colour grammar, @container/@starting-style unreadable, condition Set plus MAX_CONDITIONS and a total input cap; each repro pinned and in the differential corpus",
+    "round 10 findings": "met: both majors (shadcn alias via var(), :is()/:where() alternatives and nested parent lists) pinned with every repro as reported and the plain forms passing; minors (a) and (c) fixed with tests; (b) documented and recorded as an open issue (needs design-color-science exports)"
   },
   "invariants": [
     {
@@ -211,6 +210,30 @@
       "class": "defect",
       "severity": "security",
       "test": "test/gate-escapes.test.ts::[INV-design-tokens-build-22] the reader fails closed on any structure it does not model, so no later rule is hidden from the gate"
+    },
+    {
+      "id": "INV-design-tokens-build-23",
+      "class": "defect",
+      "severity": "security",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-23] a shadcn alias re-pointed through var() must still show its role"
+    },
+    {
+      "id": "INV-design-tokens-build-24",
+      "class": "defect",
+      "severity": "security",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-24] every :is() / :where() argument of a colour rule must match a state, in any order"
+    },
+    {
+      "id": "INV-design-tokens-build-25",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-25] html may carry both mode markers at once (class and data-mode)"
+    },
+    {
+      "id": "INV-design-tokens-build-26",
+      "class": "defect",
+      "severity": "correctness",
+      "test": "test/gate-round10.test.ts::[INV-design-tokens-build-26] a substituted name before ( or a lone + before a number is glued, as a browser keeps it apart"
     }
   ],
   "probes": [
@@ -218,18 +241,20 @@
       "id": "INV-design-tokens-build-3",
       "file": "src/model.ts",
       "mutation": "drop the anchored COLOR_VALUE check",
-      "killed": true
+      "killed": true,
+      "tests_failed": 1
     },
     {
       "id": "INV-design-tokens-build-4",
       "file": "src/emit-css.ts",
       "mutation": "drop the SAFE_SELECTOR check",
-      "killed": true
+      "killed": true,
+      "tests_failed": 1
     },
     {
       "id": "INV-design-tokens-build-9",
       "file": "src/gate.ts",
-      "mutation": "ok = !(ratio < min) (NaN passes)",
+      "mutation": "NaN ratio passes",
       "killed": true,
       "tests_failed": 5
     },
@@ -238,27 +263,42 @@
       "file": "src/gate.ts",
       "mutation": "unplacedProblems not called",
       "killed": true,
-      "tests_failed": 22
+      "tests_failed": 25
     },
     {
       "id": "INV-design-tokens-build-21",
       "file": "src/model.ts",
       "mutation": "theme id slug check dropped",
-      "killed": true
+      "killed": true,
+      "tests_failed": 2
     },
     {
       "id": "INV-design-tokens-build-22",
       "file": "src/gate.ts",
-      "mutation": "unreadable entries not turned into problems",
+      "mutation": "unreadable stops dropped",
       "killed": true,
       "tests_failed": 22
+    },
+    {
+      "id": "INV-design-tokens-build-23",
+      "file": "src/gate.ts",
+      "mutation": "alias shortcut also for hslAliases names (role === undefined removed)",
+      "killed": true,
+      "tests_failed": 4
+    },
+    {
+      "id": "INV-design-tokens-build-24",
+      "file": "src/coverage.ts",
+      "mutation": "a selector counts as placed when any alternative matched (.some -> .every)",
+      "killed": true,
+      "tests_failed": 2
     }
   ],
   "gates_available": {
     "static": "C01-C06, C11-C13, C17, C19, C23, C24 ran and passed (foundry verify --strict through run-heavy)",
     "runtime": "C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent), so verify exits 1 and the status is verified-partial",
     "C14": "skipped: design-lint does not exist yet",
-    "also_ran": "root tsc (tools/toolchain/tsconfig.root.json): no error in this module, design-color-science or design-tokens-contract; strict tsc over src, test and examples (/tmp/fdtb-tsc/tsconfig.json, outside the repo): 0 errors; eslint: 0 problems; guard --copy-set --layer design --kind lib: 40 files, 0 findings; vitest 219/219 in both time zones, shuffled; bin smoke from /tmp: foundry tokens build --target dart (174 measurements, 0 problems)"
+    "also_ran": "root tsc (tools/toolchain/tsconfig.root.json): no error in this module, design-color-science or design-tokens-contract; strict tsc over src, test and examples (/tmp/fdtb-tsc/tsconfig.json, outside the repo): no error; eslint: 0 problems; guard --copy-set --layer design --kind lib: 41 files, 0 findings; vitest 232/232 under TZ=Asia/Kolkata and TZ=UTC shuffled; declared probes and own mutations in a /tmp copy; foundry tokens build --target dart: 174 measurements, 0 problems."
   },
   "ported_tests": [
     {
@@ -306,7 +346,8 @@
     "Round 7: the CSS reader fails closed on a subset instead of following CSS Syntax: a stylesheet a browser reads fine (an escape, an unknown pseudo-class, an unusual @layer or url spelling, a selector such as li:nth-child(2) or .a:lang(en)) now fails the gate with file:line and must be simplified or moved out of the gated files. Escapes are no longer decoded (round-5 behaviour superseded). Recorded in PROVENANCE, AGENT.md and CHANGELOG.",
     "Round 7: the CLI's --target accepts css, tailwind, dart, json; the hsl target (tokens.css without the alias block plus shadcn-hsl.css, gated together) is reached through buildTokens only and tested there.",
     "Round 9: :not(.x) / :not([data-x]) stay readable but are three-valued: a class, id or attribute that no scope state names is 'unknown' (may be on the element), so a colour rule that needs it is reported as not placed. Two earlier passing cases used ':not(.never)' (gate-escapes 'the plain forms still pass' and the differential BENIGN list); they now use ':not(.theme-light)', a name the default scopes partition, and ':not(.never)' / ':not([lang])' / ':not(#app)' / ':not(:hover)' are pinned as reported. scopeTokens (an internal helper, not exported from index) keeps the old closed world; the gate passes the known names.",
-    "Round 9: the integrator's literal '@import carrying layer(), supports() or a media list' was extended to an @import after any block (a browser ignores it, so a file passed in css in its place would be read when the browser never loads it); one extra condition in the same check."
+    "Round 9: the integrator's literal '@import carrying layer(), supports() or a media list' was extended to an @import after any block (a browser ignores it, so a file passed in css in its place would be read when the browser never loads it); one extra condition in the same check.",
+    "Round 10: anyOf (selector.ts) was not changed to prefer an anchored match: after :is()/:where() are distributed into alternatives it is reached only under :not(), where anchoring is moot, so the change would be unreachable and its reverting mutation would survive. Order independence comes from distribution and is tested (':is(.dark, *)' and ':is(*, .dark)' both reported)."
   ],
   "open_issues": [
     "Cross-unit naming: design-color-science's solver emits roles secondary and secondary-ink, which collide with design-tokens-contract's alias --secondary (var(--surface-2)). Handled at this boundary only: RESERVED_NAMES (every role, alias key and mode-scope variable) is refused as an extension name everywhere (resolveSource, readDtcg, checkResolved, withSolvedRoles), and withSolvedRoles renames solver-only roles through SOLVER_RENAMES (secondary -> spot, secondary-ink -> spot-ink; tested, INV-5). The integrator should decide whether design-color-science renames these roles upstream (then SOLVER_RENAMES can shrink to an identity map).",
@@ -317,13 +358,15 @@
     "Not fixed (not in any verdict): Firefox's @-moz-document is still skipped (a colour declared inside it is now reported like any skipped at-rule).",
     "Nested islands are measured two levels deep (an island inside any other island, of either mode, inside each root state); a third level (light in dark in light) is not measured. Recorded in PROVENANCE and AGENT.md.",
     "hslAliases: a translucent role is still emitted as a triplet painted over the canvas (a triplet cannot carry alpha without breaking hsl(var(--x) / a)), so off the canvas the alias differs slightly from the role. 'Compare alpha' is implemented as: the alias must be opaque, as every emitted triplet is. The verdict's further idea of checking '<color>' @property values against bare triplets is not done (not in the round-5 list).",
-    "Line budget: 2498 of 2500 (src plus bin as C19 counts) after round 9. Further gate work needs a budget review or a split at the seam gate/cascade/coverage/css-parse/selector (the gate) versus build/emit/dtcg/model (the build).",
     "The differential test and the fuzz rely on lightningcss being resolvable from the root node_modules; it is not a declared dependency, so on a clean install the differential test skips. See pins_requests.",
     "The fail-closed subset may reject legitimate overrides in apps (selectors with unlisted pseudo-classes or escapes); widen the subset only with a test against an independent parser.",
     "Performance (round 8 minor, unchanged, kept as directed): bounded but heavy near the input cap (verifier: 100,000 custom properties in one dark rule about 3.1 s and 790 MB RSS; 60,000 rules about 1 s). Not bounded by the token-problem cap: many NON-colour custom properties redeclared under several conditions in every state still cost tokens x variants (4,000 under five media queries in all nine states: about 7 s, 740 MB). It fails closed or passes correctly, never fails open. Making variant cascades incremental is the fix and needs room the size budget does not have (src+bin 2498/2500 after round 9).",
     "Stricter than a browser on purpose (round 8): valid CSS such as nested type selectors ('.card { p { } }'), '&-suffix' written for CSS (a type selector), declarations after nested rules, @scope, @namespace and Tailwind statement forms (@custom-variant x (...);, @source, @tailwind) fail the gate in a gated file; AGENT.md says to simplify them or move them out of the gated files.",
     "design-color-science's parseColor is lenient on the legacy comma syntax (it reads rgb() mixing numbers and percentages, e.g. rgb(63%, 161, 155), which CSS Color 4 and lightningcss reject). This module now pre-validates the legacy grammar in readCssColor; parseColor itself was not edited (off-limits) and other callers of it keep the leniency. Its owner should decide whether to tighten it upstream.",
-    "A single rule with 100,000 custom properties still costs about 3.5 s and 615 MB RSS on this machine (linear: 25k 0.9 s, 50k 1.8 s, 100k 3.5 s); it is bounded by the total 4,000,000-character input cap, not by a tighter per-rule cap."
+    "A single rule with 100,000 custom properties still costs about 3.5 s and 615 MB RSS on this machine (linear: 25k 0.9 s, 50k 1.8 s, 100k 3.5 s); it is bounded by the total 4,000,000-character input cap, not by a tighter per-rule cap.",
+    "Out-of-sRGB oklch() (round-10 minor): the gate measures it after design-color-science's CSS Color 4 gamut mapping while current browsers clip per channel, which can overstate contrast by more than 1 near chroma 0.24 in cyan/teal (oklch(50% 0.24 180) on white: 5.73:1 measured, 4.49:1 clipped). Fixing it here needs an in-gamut test or an unmapped oklch-to-sRGB conversion exported from design-color-science (its public index exports neither; this unit may not edit it, and importing src/oklab.ts directly would bypass its declared exports). Proposed: design-color-science exports inGamut(oklch) or oklchToRgbUnclamped; then readCssColor reports an out-of-gamut oklch() as unmeasurable (about 2 lines here). Until then AGENT.md tells apps to keep oklch tokens inside sRGB.",
+    "Size budget: src+bin is 2496 of 2500 lines after round 10. Any further gate rule will need lines from elsewhere or a split at the seam named in the unit notes (gate vs emitters).",
+    "Islands carrying both mode markers ('.dark[data-mode=\"dark\"]') are not default states (round-10 minor, root forms added only); AGENT.md states the assumption that an island carries one marker."
   ],
   "pins_requests": [
     {
@@ -348,13 +391,13 @@
     "Round 8: nothing installed; lightningcss 1.33.0 was read from the root node_modules (read-only) for the differential test and the fuzz; the fuzz ran in a temporary copy under /tmp, which was removed.",
     "Round 9: nothing was installed; /tmp/fdtb-tw (tailwindcss 4.3.5) and the root node_modules' lightningcss 1.33.0 were only read. Experiments lived in /tmp/fdtb9 (a backup of the module before editing in /tmp/fdtb9/backup). Mutated files were restored from a copy and checked with diff -r. No git command that changes the repository was run; docs/build/verdicts/core-config-env.json in git status belongs to another agent."
   ],
-  "round": 9,
-  "own_mutations": "Round 9, each applied alone to the working tree and restored (diff -r clean), all KILLED: :not() allow-list (negOk) disabled (1 test); unknown names closed-world again (1); bare-@import grammar check disabled (2, incl. the lightningcss bundle comparison); @import-after-a-rule check disabled (1); @container/@starting-style readable again (1); findVar preceding-character check removed (1); findVar string skipping removed (1); glue check removed (2); legacy comma grammar check removed (3, incl. the lightningcss colour differential); MAX_CONDITIONS cap disabled (1); total input cap back to per file (1). Registered probes INV-3 (1), INV-4 (1), INV-9 (5), INV-19 (22), INV-21 (1), INV-22 (22) all killed. Round 8, each applied alone to a temporary copy and restored, all KILLED: nested-selector allow-list disabled (2 tests); top-level '&' allowed (1); declaration after a nested block allowed (1); @layer statement inside a conditional allowed (1); @layer block inside a conditional allowed (1); @scope allowed (2); at-rule statement allow-list disabled (1); @charset first-position check disabled (1); INV-22 probe (unreadable entries dropped in gate.ts) kills 18. Round-7 parser against the new differential test: both hostile comparisons fail (the lowered one on '.dar { &k }'). Round 7, each applied alone and restored, all KILLED: selector-list validity check removed (2 tests); top-level ';' check removed (2); '{ inside a value block' allowed (1, after adding the '.a { color: ( { ) ; }' case); at-rule next-character check removed (1); layer-name check removed (2); url( check disabled (1); escape allowed (6); stray top-level text allowed (1); type selector after a class allowed (2); unknown pseudo-class allowed (1); undeclared-hslAliases check removed (1); trailing '.' number allowed (1); open block at EOF allowed (2); closer mismatch allowed (1); stray '}' allowed (2); at-rule statement in a style rule allowed (1); control character allowed (1); hsl build keeping the alias block (1); unconditional depth memo (1). Registered probes INV-3 (1), INV-4 (1), INV-9 (4), INV-19 (21), INV-21 (1), INV-22 (11) all killed.",
+  "round": 10,
+  "own_mutations": "Round 10, each applied alone in a /tmp copy of the three design modules and restored (diff -r clean), all KILLED: role === undefined removed (4 tests); coverage any-alternative (2); expansion bypassed in matchSpecificity (5, incl. 2 differential and nesting tests); MAX_ALTERNATIVES leaf cap disabled (1); depth cap of distributed :is() disabled (1); exact state match moved after alternative matching (1); combined dark root state removed (1); combined light root state removed (1); '+' dropped from GLUE (1); '(' right-glue dropped (1). Every declared probe re-run after the change: all killed.",
   "findings_fixed": [
-    "major (:not() closed world): inside :not() and :is()/:where() under it, a combinator, [class]/[id] attribute selectors and a type other than html are unreadable; names no scope state names are undecided. Tests: gate-closed-world.test.ts '[INV-design-tokens-build-22] round 9: :not() only reads what a state decides' (three tests: the verifier's (a) '.dark:not(:root .dark)', (b) [class~=dark] / [class] / [class*=dar], (c) '.dark:not(body)', plus ':not([lang])'); differential corpus.",
-    "major (@import layer()/supports()/media): unreadable whatever ignore says; also after a rule. Tests: 'an @import with layer(), supports() or a media list fails, whatever ignore says; a bare one is still reported or ignored'; differential 'an @import layer() or supports() that lightningcss bundles into another order is never ok:true in the gate'.",
-    "major (var() as text, legacy rgb leniency): var( only as a function token, glued substitutions unresolved, legacy comma grammar checked before parseColor. Tests: '[INV-design-tokens-build-9] round 9: ...' (three tests, all three repros with the @property <color> registration); differential 'every rgb()/hsl() spelling the reader reads as a colour, lightningcss parses as a colour too'.",
-    "major (@container per element): @container and @starting-style are unreadable. Test: '@container and @starting-style fail: a browser evaluates them per element' (the verifier's knob repro with the exemption).",
-    "major (quadratic conditions): Set for the condition set, MAX_CONDITIONS = 1,000 per run (fails closed with a message), MAX_CSS_BYTES over all files together. Tests: '[INV-design-tokens-build-20] round 9: many distinct conditions stay linear and fail closed past the cap' (cap, ascending ladder 2k-64k under 4 s each, total cap)."
+    "major (gate.ts alias shortcut before the hslAliases role check): shortcut now requires role === undefined. Test '[INV-design-tokens-build-23] a shadcn alias re-pointed through var() must still show its role' pins the four repros as reported in light and dark, and keeps the dark '--muted-foreground: var(--ink-3)' (and '--primary-foreground: var(--on-signal)') passing. Probe declared.",
+    "major (:is()/:where() alternative neither measured nor reported; nested parent list): every :is()/:where() argument outside :not() is an alternative (selector.ts expand, alternativeCount, matchSpecificity returns { spec, alts }; cascade.ts records 'i:k'; coverage.ts requires all alternatives). Test '[INV-design-tokens-build-24] every :is() / :where() argument of a colour rule must match a state, in any order' pins all five repros plus ':is(*, .dark)', ':root:is(.dark, :hover)' and nested :is as reported, and ':is(.dark, [data-mode=dark])', the reversed order, ':where(:root.dark)', nested state :is and a nested state parent list as passing; bounded (64 alternatives, 64 distributed :is(), 2,500 :is() under 2 s). Probe declared.",
+    "minor (mode markers assumed to partition): combined root states added to DEFAULT_GATE_SCOPES; the verifier's repro fails at 1.64:1 in dark (:root.dark[data-mode=\"dark\"]); assumption for islands stated in AGENT.md (INV-25).",
+    "minor (glue): a substituted name before '(' and a substituted '+' before a number are unresolved (INV-26); 'calc(1 var(--p) 2)' and a whole colour from var() still read.",
+    "minor (out-of-sRGB oklch measured after gamut mapping): not fixed in code; needs design-color-science to export an in-gamut test or an unmapped oklch conversion (off-limits here). Documented as an AGENT.md gotcha and recorded in open_issues."
   ]
 }

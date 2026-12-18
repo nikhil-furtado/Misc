@@ -53,10 +53,10 @@ export interface ContrastGateOptions {
 }
 export type PairCheck = { readonly scope: string; readonly fg: string; readonly bg: string; readonly min: number; readonly purpose: string; readonly ratio: number; readonly ok: boolean };
 export type ContrastGateResult = { readonly ok: boolean; readonly problems: readonly string[]; readonly pairs: readonly PairCheck[]; readonly scopes: readonly string[] };
-/** Element states per mode: html with no class, with the class, with the attribute, and the islands that force the mode. */
+/** Element states per mode: html with no class, with the class, the attribute or both (next-themes may set both), and the islands that force the mode. */
 export const DEFAULT_GATE_SCOPES = Object.freeze({
-  light: [":root", ":root.theme-light", ':root[data-mode="light"]', ".theme-light", '[data-mode="light"]'],
-  dark: [":root.dark", ':root[data-mode="dark"]', ".dark", '[data-mode="dark"]'],
+  light: [":root", ":root.theme-light", ':root[data-mode="light"]', ':root.theme-light[data-mode="light"]', ".theme-light", '[data-mode="light"]'],
+  dark: [":root.dark", ':root[data-mode="dark"]', ':root.dark[data-mode="dark"]', ".dark", '[data-mode="dark"]'],
 });
 
 /** A ratio floored to two decimals for messages (never rounded up into a pass). */
@@ -183,7 +183,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   const canvas = opts.canvas ?? "canvas";
   const checks: PairCheck[] = [];
   const scopeNames: string[] = [];
-  const measured = new Map<CssRule, Set<number>>();
+  const measured = new Map<CssRule, Set<string>>();
   const mark = (ms: readonly RuleMatch[]): void => ms.forEach((m) => m.sels.forEach((i) => measured.set(m.rule, (measured.get(m.rule) ?? new Set()).add(i))));
   const initial = new Map(css.properties.flatMap((p) => p.decls.filter((d) => d.prop === "initial-value").map((d) => [p.name, { value: d.value, file: p.file, line: d.line }] as const)));
   const matchCache = new Map<string, RuleMatch[]>();
@@ -280,8 +280,8 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       const r = resolveVars(tokens, name);
       const readable = read(name, r.value) !== null;
       if (!readable && !trip && !looksLikeColor(r.value) && !looksLikeColor(decl.value) && ![...decl.value.matchAll(/var\(\s*--([\w-]+)/g)].some(([, v = ""]) => named.has(v) || readCssColor(resolveVars(tokens, v).value) !== null) && !r.problem?.startsWith("var() expansion")) continue;
-      // an alias of a gated or exempt token with that token's value here (an island may inherit another value)
-      if (!trip && r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue;
+      // an alias of a gated or exempt token with that token's value here (an island may inherit another value); a shadcn alias must show its role
+      if (role === undefined && !trip && r.via.slice(1).some((v) => named.has(v) && resolveVars(tokens, v).value === r.value)) continue;
       // the alias is opaque, as an emitted triplet is (it carries no alpha), and shows its role painted over the canvas
       if (role !== undefined && read(name, r.value)?.a === 1 && sameRgb(painted(tokens, name, canvas, read), painted(tokens, role, canvas, read))) continue;
       const alias = r.via.slice(1).find((v) => named.has(v));
@@ -307,8 +307,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
     }
     if (opts.minDeltaE !== undefined) {
       for (let i = 1; i < vizColors.length; i++) {
-        const a = vizColors[i - 1];
-        const b = vizColors[i];
+        const [a, b] = [vizColors[i - 1], vizColors[i]];
         if (!a || !b) continue;
         const d = a.c && b.c ? deltaE2000(hexOf(a.c), hexOf(b.c)) : NaN;
         if (!(d >= opts.minDeltaE)) problems.push(`${scope}: --${a.name} and --${b.name} are ${Number.isFinite(d) ? d.toFixed(1) : "n/a"} apart (CIEDE2000), need ${opts.minDeltaE}`);
@@ -322,9 +321,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   }
 }
 /** Run the gate over stylesheet texts in cascade order (tokens.css, then overrides.css). */
-export function gateCss(sources: readonly CssSource[], manifest: GateManifest, opts: ContrastGateOptions = {}): ContrastGateResult {
-  return gateParsedCss(parseCss(sources), manifest, opts);
-}
+export const gateCss = (sources: readonly CssSource[], manifest: GateManifest, opts: ContrastGateOptions = {}): ContrastGateResult => gateParsedCss(parseCss(sources), manifest, opts);
 /** `contrast-report.md`: every pair in every scope with its ratio and verdict, then the problems. */
 export function formatContrastReport(result: ContrastGateResult, title = "Contrast report"): string {
   const lines = [`# ${title}`, "", `Result: ${result.ok ? "pass" : "FAIL"} (${result.pairs.length} measurements, ${result.problems.length} problems)`, ""];

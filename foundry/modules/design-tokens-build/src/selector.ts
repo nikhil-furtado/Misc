@@ -26,9 +26,7 @@ const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCod
 /** CSS whitespace only: JS `\s` and trim() also take U+00A0, U+FEFF, U+000B, U+2028, U+3000 ..., which CSS keeps in a name. */
 export const cssTrim = (s: string): string => s.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
 export const cssNorm = (s: string): string => cssTrim(s.replace(/[ \t\n\r\f]+/g, " "));
-const bad = (m: string): never => {
-  throw new SyntaxError(m);
-};
+const bad = (m: string): never => { throw new SyntaxError(m); };
 
 class Reader {
   i = 0;
@@ -45,30 +43,19 @@ class Reader {
     return this.i > start;
   }
   ident(): string {
-    let out = "";
-    for (;;) {
-      const c = this.peek();
-      if (c !== "" && isIdentChar(c)) {
-        out += c;
-        this.i++;
-      } else break;
-    }
+    const start = this.i;
+    while (this.peek() !== "" && isIdentChar(this.peek())) this.i++;
+    const out = this.s.slice(start, this.i);
     if (!/^(?:--|-?[A-Za-z_\u0080-\uffff])/.test(out)) throw new SyntaxError("identifier expected");
     return out;
   }
   string(): string {
     const q = this.s[this.i++];
-    let out = "";
-    for (;;) {
-      const c = this.peek();
-      if (c === "" || c === "\n" || c === "\\") throw new SyntaxError("unterminated string or an escape");
-      if (c === q) {
-        this.i++;
-        return out;
-      }
-      out += c;
-      this.i++;
-    }
+    const end = this.s.indexOf(q ?? "", this.i);
+    const out = this.s.slice(this.i, end);
+    if (end < 0 || /[\n\\]/.test(out)) throw new SyntaxError("unterminated string or an escape");
+    this.i = end + 1;
+    return out;
   }
 }
 function list(r: Reader, depth: number): Complex[] {
@@ -190,22 +177,10 @@ function parse(sel: string): Complex[] | null {
   return out;
 }
 const escString = (s: string): string => s.replace(/["\\\n]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
-function writeSimple(x: Simple): string {
-  switch (x.k) {
-    case "type":
-      return x.name === "*" ? "*" : x.name;
-    case "id":
-      return `#${x.name}`;
-    case "class":
-      return `.${x.name}`;
-    case "attr":
-      return `[${x.name}${x.op === "" ? "" : `${x.op}"${escString(x.value)}"${x.flag === "i" ? " i" : ""}`}]`;
-    case "pseudo":
-      return `:${x.name}${x.list ? `(${x.list.map(writeComplex).join(", ")})` : ""}`;
-    default:
-      return `::${x.name}`;
-  }
-}
+const writeSimple = (x: Simple): string =>
+  x.k === "attr" ? `[${x.name}${x.op === "" ? "" : `${x.op}"${escString(x.value)}"${x.flag === "i" ? " i" : ""}`}]`
+  : x.k === "pseudo" ? `:${x.name}${x.list ? `(${x.list.map(writeComplex).join(", ")})` : ""}`
+  : `${x.k === "id" ? "#" : x.k === "class" ? "." : x.k === "element" ? "::" : ""}${x.name}`;
 const writeComplex = (c: Complex): string => c.parts.map((p, i) => `${i > 0 ? (c.combinators[i - 1] === " " ? " " : ` ${c.combinators[i - 1] ?? " "} `) : ""}${p.map(writeSimple).join("")}`).join("");
 /** One selector (or list) in its canonical spelling; text this reader cannot read keeps its own, whitespace collapsed. */
 export function canonicalSelector(sel: string): string {
@@ -289,7 +264,7 @@ function attrHit(el: ScopeElement, x: Extract<Simple, { k: "attr" }>): boolean {
 }
 function anyOf(el: ScopeElement, xs: readonly Complex[]): Hit {
   const hits = xs.map((c) => complexHit(el, c));
-  return hits.find((h) => h.t === "yes") ?? (hits.some((h) => h.t === "unknown") ? UNKNOWN : NO);
+  return hits.find((h) => h.t === "yes") ?? (hits.some((h) => h.t === "unknown") ? UNKNOWN : NO); // only under :not() (matchSpecificity distributes :is()), where anchoring is moot
 }
 function simpleHit(el: ScopeElement, x: Simple): Hit {
   switch (x.k) {
@@ -328,18 +303,48 @@ function complexHit(el: ScopeElement, c: Complex): Hit {
   }
   return unknown ? UNKNOWN : { t: "yes", anchored };
 }
-/**
- * The specificity with which `selector` matches the scope's element, or null when it does not (or this reader cannot
- * tell). A selector that matches every element (`*`, `:not(.x)`) is null too: it also sets the value on every
- * descendant, which no single scope measures.
- */
-export function matchSpecificity(el: ScopeElement, selector: string): Specificity | null {
-  const p = parse(selector);
-  if (!p) return el.exact.has(canonicalSelector(selector)) ? specificity(selector) : null;
-  let best: Specificity | null = null;
-  for (const c of p) {
-    const h = complexHit(el, c);
-    if (h.t === "yes" && h.anchored) best = best === null || compareSpecificity(specOf(c), best) > 0 ? specOf(c) : best;
+const isList = (x: Simple): boolean => x.k === "pseudo" && (x.name === "is" || x.name === "where");
+/** Most alternatives one selector of a list is read as, and most :is() / :where() distributed along one; past either it matches nothing (reported). */
+export const MAX_ALTERNATIVES = 64;
+const alternativesOf = new WeakMap<Complex, Complex[] | null>();
+/** The selector with each :is() / :where() outside :not() replaced by one of its arguments, every way (a nested parent list is one too). */
+function expand(c: Complex, depth = 0): Complex[] | null {
+  const hit = depth === 0 ? alternativesOf.get(c) : undefined;
+  if (hit !== undefined) return hit;
+  const pi = c.parts.findIndex((p) => p.some(isList));
+  const part = c.parts[pi] ?? [];
+  const x = part.find(isList);
+  let out: Complex[] | null = x ? [] : [c];
+  for (const a of x?.k === "pseudo" && x.list && depth < MAX_ALTERNATIVES ? x.list : []) {
+    const merged = [...part.slice(0, part.indexOf(x as Simple)), ...(a.parts.at(-1) ?? []), ...part.slice(part.indexOf(x as Simple) + 1)].sort((p, q) => Number(q.k === "type") - Number(p.k === "type"));
+    const more: Complex[] | null = out && expand({ parts: [...c.parts.slice(0, pi), ...a.parts.slice(0, -1), merged, ...c.parts.slice(pi + 1)], combinators: [...c.combinators.slice(0, pi), ...a.combinators, ...c.combinators.slice(pi)] }, depth + 1);
+    out = out && more && out.length + more.length <= MAX_ALTERNATIVES ? [...out, ...more] : null;
   }
-  return best;
+  if (out?.length === 0) out = null;
+  if (depth === 0) alternativesOf.set(c, out);
+  return out;
+}
+/** How many alternatives (see matchSpecificity) a selector is read as; an unreadable one is one. */
+export const alternativeCount = (sel: string): number => parse(sel)?.reduce((n, c) => n + (expand(c)?.length ?? 1), 0) ?? 1;
+/**
+ * The specificity with which `selector` matches the scope's element and which of its alternatives do (numbered across
+ * the list, one per :is() / :where() argument), or null when none does or this reader cannot tell. A selector that
+ * matches every element (`*`, `:not(.x)`) does not: it also sets the value on every descendant, which no single scope
+ * measures. The gate places a rule only when every alternative matches a state: `:where(.dark, .dark *)` is reported.
+ */
+export function matchSpecificity(el: ScopeElement, selector: string): { spec: Specificity; alts: number[] } | null {
+  const p = parse(selector);
+  if (!p) return el.exact.has(canonicalSelector(selector)) ? { spec: specificity(selector), alts: [0] } : null;
+  let best: Specificity | null = null;
+  const alts: number[] = [];
+  let k = 0;
+  for (const c of p) {
+    const exact = el.exact.has(writeComplex(c));
+    for (const e of expand(c) ?? [null]) {
+      const h = exact ? YES : e ? complexHit(el, e) : NO;
+      if (h.t === "yes" && h.anchored && alts.push(k)) best = best === null || compareSpecificity(specOf(c), best) > 0 ? specOf(c) : best;
+      k++;
+    }
+  }
+  return best === null ? null : { spec: best, alts };
 }

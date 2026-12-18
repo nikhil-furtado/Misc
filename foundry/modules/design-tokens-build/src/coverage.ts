@@ -3,7 +3,7 @@
 // account (unless a reasoned ignore names its selector or condition), each colour inside a skipped at-rule, and imports.
 import { isTriplet, readCssColor } from "./cascade";
 import type { CssRule, ParsedCss } from "./css-parse";
-import { canonicalSelector } from "./selector";
+import { alternativeCount, canonicalSelector } from "./selector";
 
 /** Tailwind's own internal colour variables (set by utilities, not tokens); every other `--tw-*` name is gated. */
 const TAILWIND_INTERNAL =
@@ -121,10 +121,10 @@ export function isIgnored(rule: CssRule, i: number, ignores: readonly GateIgnore
 }
 
 /** One problem per colour declaration of a rule with a selector that no measured state (or variant) took into account. */
-export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, ReadonlySet<number>>, colour: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
+export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, ReadonlySet<string>>, colour: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
   const out: string[] = [];
   for (const rule of css.rules) {
-    const left = rule.selectors.filter((_, i) => !measured.get(rule)?.has(i) && !isIgnored(rule, i, ignores));
+    const left = rule.selectors.filter((s, i) => [...Array(alternativeCount(s)).keys()].some((k) => !measured.get(rule)?.has(`${i}:${k}`)) && !isIgnored(rule, i, ignores));
     if (left.length === 0) continue;
     const sel = left.join(", ").slice(0, 120);
     const cond = rule.conditions.length > 0 ? ` under @${rule.conditions.join(" @")}` : "";

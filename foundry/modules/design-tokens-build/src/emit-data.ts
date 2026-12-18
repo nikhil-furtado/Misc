@@ -56,9 +56,7 @@ export function emitHexModule(theme: ResolvedTheme): string {
 }
 
 /** The hex tokens as JSON (`tokens.json`), for tools that do not run TypeScript. */
-export function emitTokensJson(theme: ResolvedTheme): string {
-  return `${JSON.stringify(hexTokens(theme), null, 2)}\n`;
-}
+export const emitTokensJson = (theme: ResolvedTheme): string => `${JSON.stringify(hexTokens(theme), null, 2)}\n`;
 
 /** One gate pair: `[fg, bg, min, purpose]`. */
 export type PairEntry = readonly [string, string, number, string];

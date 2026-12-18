@@ -1,0 +1,148 @@
+{
+  "unit": "db-client",
+  "round": 1,
+  "verdict": "fail",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 15,
+  "acceptance_total": 15,
+  "acceptance_held": 15,
+  "acceptance": [
+    {"item": "foundry verify db-client --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)", "holds": true, "evidence": "Repo copy in /tmp/fv-db-client-1, HOME in the temp dir: run-heavy node bin/foundry.mjs verify db-client --strict: C01-C06, C11-C13, C17, C19, C23, C24 pass (C06 5 owner-unknown warnings, C24 repo-unavailable warnings only because HOME was a temp dir), C14 not applicable, C07-C10, C15, C16, C18, C20-C22, C25 not installed; exit 1, receipt verified-partial. guard.mjs --copy-set --layer platform --kind lib: 34 files, 0 errors, 0 warnings."},
+    {"item": "PROVENANCE.md lists every source test file as ported or not portable; candidate verification items mapped", "holds": true, "evidence": "C24 pass; Ported tests table covers the stridez postgres-driver tests (changed/merged) and the new INV tests; candidate verification items and ledger lessons L0103-L0125 mapped."},
+    {"item": "npx tsc --noEmit on the package", "holds": true, "evidence": "run-heavy tsc -p <tmp>/tsconfig.json (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes; types node) over src, test, examples with pinned drizzle-orm 0.45.4, @electric-sql/pglite 0.6.3, drizzle-kit 0.31.11, postgres 4.3.0 installed in a temp prefix: exit 0. npx eslint modules/db-client: exit 0."},
+    {"item": "Vitest on PGlite: createTestDb applies migrations, queryRows identical shape for both drivers (parametrised)", "holds": true, "evidence": "test/pglite.test.ts and runDriverSuite pass. Own probe over 18 column types: identical on both drivers except bytea (Buffer on postgres-js, plain Uint8Array on PGlite), see minor finding."},
+    {"item": "Same suite on postgres-js through pg-sandbox with a test that fails when that leg is skipped", "holds": true, "evidence": "with-pg (Postgres 16): 9 files, 48 tests pass. Without FOUNDRY_PG_URL: [INV-db-client-3] fails, exit 1; with FOUNDRY_PG_OPTIONAL=1: 36 passed, 5 skipped."},
+    {"item": "Unit test: assertProductionSafe throws with APP_ENV=production and no URL", "holds": true, "evidence": "[INV-db-client-2] passes; declared probe killed."},
+    {"item": "Smoke: node scripts/smoke-db.mjs boots both drivers, inserts and selects a row", "holds": true, "evidence": "Under with-pg: pglite ok, postgres-js ok, exit 0; without a URL it reports the missing half (exit 1); --pglite-only skips knowingly."},
+    {"item": "Typecheck a fixture schema using every helper; drizzle-kit generate produces the expected SQL snapshot", "holds": true, "evidence": "[INV-db-client-15] passes (drizzle-kit/api generateMigration equals test/fixtures/migrations/0001_tables.sql); own mutation money dataType numeric killed."},
+    {"item": "Schema lint test fails on seeded bad fixtures", "holds": true, "evidence": "[INV-db-client-11] passes; own mutation dropping timestamp(n) killed. Gap for camelCase money names noted as minor."},
+    {"item": "PGlite test: bigint money round-trips at the safe-integer boundary and rejects overflow explicitly", "holds": true, "evidence": "[INV-db-client-6] passes on both drivers; mutations isSafeInteger->isInteger and no read guard killed."},
+    {"item": "Run the checker against fixture repos: one violating, one clean; assert exit codes and messages", "holds": true, "evidence": "[INV-db-client-10] passes (11 located findings, exit 1; clean exit 0). Its strength is weak: see the major finding and surviving mutants M19, M20, M23."},
+    {"item": "Run the checker against stridez, nitksaa and edubuddy and confirm it flags the known edubuddy production fallback", "holds": true, "evidence": "edubuddy: DL1 package.json:17 and DL4 src/db/client.ts:16, exit 1; stridez: DL1 only (guard in src/instrumentation.ts, correctly recognised); nitksaa: DL1 only."},
+    {"item": "Database tests also pass against real Postgres 16 started by pg-sandbox", "holds": true, "evidence": "48/48 under TZ=Asia/Kolkata and UTC, and shuffled with FOUNDRY_TEST_SHUFFLE=7 and 4242; no Postgres process left afterwards."},
+    {"item": "src line count within the size budget", "holds": true, "evidence": "593 src lines against 1500; C19 pass."},
+    {"item": "The tenant-scope contract suite exists and passes against an in-memory fake runner", "holds": true, "evidence": "test/tenant-scope-contract.ts run by test/tenant-scope.test.ts passes; mutation loosening checkTenantId killed (3 tests fail)."}
+  ],
+  "invariants_attacked": 16,
+  "invariants_survived_attack": 14,
+  "prior_findings": [],
+  "commands_run": [
+    "python3 tools/unit_brief.py db-client --stdout",
+    "npm install --ignore-scripts --save-exact drizzle-orm@0.45.4 @electric-sql/pglite@0.6.3 drizzle-kit@0.31.11 postgres@4.3.0 (temp prefix /tmp/fv-db-client-1/prefix, HOME in the temp dir)",
+    "repo copy /tmp/fv-db-client-1/repo (tar without node_modules/.git; node_modules entries symlinked to the root plus the temp prefix)",
+    "cd <copy> && HOME=<tmp> tools/toolchain/run-heavy -- node bin/foundry.mjs verify db-client --strict (exit 1, verified-partial; only runtime checks not installed)",
+    "node tools/scanners/guard.mjs modules/db-client --copy-set --layer platform --kind lib (0 errors, 0 warnings)",
+    "run-heavy -- tsc -p <tmp>/tsconfig.json (src, test, examples): exit 0",
+    "npx eslint modules/db-client: exit 0",
+    "TZ=Asia/Kolkata and TZ=UTC: run-heavy --postgres -- node tools/pg-sandbox/with-pg.mjs --id fv-dbc-1 -- npx vitest run modules/db-client (48/48 each)",
+    "FOUNDRY_TEST_SHUFFLE=7 and 4242 under with-pg: 48/48",
+    "npx vitest run modules/db-client without FOUNDRY_PG_URL: INV-db-client-3 fails, exit 1; with FOUNDRY_PG_OPTIONAL=1: 36 passed, 5 skipped",
+    "with-pg -- node scripts/smoke-db.mjs (exit 0); without a URL (reports missing half); --pglite-only",
+    "own probe test under with-pg: 18-type queryRows parity on both drivers, updatedAtTrigger on a table named user, 17 APP_ENV/NODE_ENV/platform spellings through isProductionLike and dbBootProblems, createTestDb inside APP_ENV=production, createDb in production with a real URL",
+    "own probe test: createDb errors for malformed, unreachable, unknown-host, wrong-scheme, bad-percent and wrong-user URLs carrying a marker password, getDb rejection, DATABASE_SSL=verify-full against a non-TLS server: no password in message, stack or own properties",
+    "node bin/check-data-layer.mjs on /home/user/edubuddy, /home/user/stridez, /home/user/nitksaa (read-only)",
+    "check-data-layer on hand-made trees: unguarded fallback alone (DL4, exit 1), with db-client src/guard.ts beside it (exit 0), and a tree of DL1/DL2/DL3/DL4/DL5 shapes the checker misses",
+    "FOUNDRY_HOME=<fixture home with real core-config-env, core-ids-utils, db-client, core-errors, core-observability>: foundry new app1 --template fixture-app --no-register; foundry add db-client; node src/foundry/db-client/bin/check-data-layer.mjs before and after adding an unguarded PGlite client",
+    "mutation runner /tmp/fv-db-client-1/tools/mut.py under with-pg: 2 declared probes and 31 own mutations, each running its cited test files"
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "where": "bin/check-data-layer.mjs:36-37 (isBootGuard) and :168-169 (checkRepo drops every DL4 when any guard file exists)",
+      "what": "DL4, the rule for the edubuddy incident (an unguarded PGlite fallback in production), is switched off in every app that installs db-client. isBootGuard counts any non-test code file that mentions DATABASE_URL, the word production and throw/process.exit and does not import PGlite as a repository-wide boot guard. The checker's own source and the module's src/guard.ts both match, and `foundry add` copies them to src/foundry/db-client/, so checkRepo removes every DL4 finding. Reproduced through the real add path: foundry new app1 --template fixture-app, foundry add db-client, then src/lib/db.ts doing `url ? postgres(url) : new PGlite('.data/pglite')` with no guard: `node src/foundry/db-client/bin/check-data-layer.mjs` reports guards [src/foundry/db-client/bin/check-data-layer.mjs, src/foundry/db-client/src/guard.ts], 0 findings, exit 0. The same file alone in a bare tree gives DL4 and exit 1. The test 'db-client itself passes its own checker' is suppressed the same way, and mutants M19 (guard may import PGlite) and M23 (any mention of production counts as an in-file guard) survive the tests.",
+      "fix": "Exclude installed modules (src/foundry/**) and the checker's own file from guard detection. Require a real guard: a call to assertProductionSafe, dbBootProblems or assertNotProduction from app code, or a throw that depends on DATABASE_URL being missing within a few lines of a production test, not three words anywhere in the file. Add tests: an app tree with db-client copied under src/foundry/db-client plus an unguarded client must exit 1 with DL4; a client file that only mentions production in a comment must still be flagged; a file that imports PGlite is never a guard for another file."
+    },
+    {
+      "severity": "minor",
+      "where": "bin/check-data-layer.mjs:56, 71, 74, 79, 82-84",
+      "what": "Heuristic false negatives, each reproduced on a hand-made tree: DL1 misses `npx drizzle-kit@0.31 push` and `drizzle-kit --config=x push`. DL2 and DL3 miss namespace or aliased imports (`pg.timestamp('at')`, `timestamp as t0`, `pg.real('price')`, `pg.doublePrecision('unit_price')`). The SQL rules do not flag the Postgres money type. DL4 misses a client that reads the URL through a config object (no DATABASE_URL literal), and the in-file guard regex accepts any function named isProduction(. DL5 misses the commonest shapes: a template held in a variable and passed to sql.raw, string concatenation into sql.raw or $queryRawUnsafe, `sql.raw(table)` inside a tagged template, and a statement keyword outside its list (TRUNCATE). Mutant M20 (keyword list reduced to select) survives.",
+      "fix": "Allow tokens between drizzle-kit and push (and an @version); match the timestamp/real/doublePrecision callee after a dot; add the money type; for DL5 flag sql.raw, .unsafe and $queryRawUnsafe/$executeRawUnsafe with any non-literal argument (a variable or concatenation), and widen the keyword list. Add a violating fixture per shape."
+    },
+    {
+      "severity": "minor",
+      "where": "src/schema-lint.ts:37",
+      "what": "lintSchema tests the raw column name against MONEY_NAME, so a camelCase money column (`doublePrecision('unitPrice')`, or any key under Drizzle's casing: 'snake_case', the pattern edubuddy uses) is not flagged: lintSchema on such a table returned []. The repository checker snake-cases names first, so the two rules disagree.",
+      "fix": "Snake-case the name before testing it (as check-data-layer does) and add a camelCase case to the INV-db-client-11 test."
+    },
+    {
+      "severity": "minor",
+      "where": "src/guard.ts:13-20, src/client.ts:171-176",
+      "what": "isProductionLike calls assertNotProduction with no AppEnvOptions, and neither createDb nor getDb accepts platform signals. So the only platform signal is RAILWAY_ENVIRONMENT_NAME equal to production exactly. VERCEL_ENV=production, RAILWAY_ENVIRONMENT=production, FLY_APP_NAME, RENDER, K_SERVICE and RAILWAY_ENVIRONMENT_NAME=Production all opened PGlite when APP_ENV and NODE_ENV were unset. APP_ENV=development or test beside NODE_ENV=production also opens PGlite, on disk. This matches core-config-env's doctrine, but an app that gives core-config-env extra platform signals cannot extend them to the database guard. Unknown APP_ENV spellings (PROD, prod, ' Production ', a zero-width suffix) and an empty APP_ENV beside NODE_ENV=production are correctly treated as production-like.",
+      "fix": "Accept platformSignals (AppEnvOptions) in createDb, getDb, isProductionLike and dbBootProblems and pass them to assertNotProduction. State in the AGENT.md gotcha which signals count by default."
+    },
+    {
+      "severity": "minor",
+      "where": "src/testing.ts:151-158",
+      "what": "createTestDb hard-codes env { APP_ENV: 'test' }, so it opens an in-memory PGlite even inside a production-like process (probe: process.env.APP_ENV=production, createTestDb() returned driver pglite). It is in memory and explicitly named for tests, but it is a way to run on PGlite in production that the guard never sees.",
+      "fix": "Take an optional env (default process-independent is fine) and refuse when the caller's env is production-like, or document that createTestDb must never be reachable from app code."
+    },
+    {
+      "severity": "minor",
+      "where": "src/rows.ts:63-71",
+      "what": "queryRows is not shape-identical for bytea: postgres-js returns a Buffer and PGlite a plain Uint8Array, so toEqual fails across drivers. INV-db-client-5 claims the same value types, and the parity test does not cover bytea. 17 other types (timestamptz, timestamp, date, int8 and int8[], numeric[], interval, uuid, text[], int2, float8, real, json, jsonb[], oid, money, bool[]) matched.",
+      "fix": "Normalise bytea to one type (for example Uint8Array) in queryRows, or document the difference, and add bytea to the parity row."
+    },
+    {
+      "severity": "minor",
+      "where": "test/driver-suite.ts:111-127, test/client.test.ts, test/pg/postgres.test.ts",
+      "what": "Correct code, weak tests (surviving mutants): softDeleteWhere dropping its extra conditions passes, because every customer in the fixture is active (M27). In an app that mutant returns rows the caller meant to exclude, for example other customers' orders. countOrphans counting NULL references as orphans passes, because the fixture's ref is NOT NULL (M26). Turning prepared statements on by default passes, though AGENT.md promises them off for pgbouncer (M15). M17 and M18 (runScript without an explicit transaction) are equivalent: a multi-statement simple query is already one implicit transaction.",
+      "fix": "Insert an inactive live customer and assert it is excluded; add a nullable ref column with a NULL row to the orphan test; assert the default prepare option (for example through sql.options.prepare)."
+    },
+    {
+      "severity": "minor",
+      "where": "test/check-data-layer.test.ts:14 and :97, test/pglite.test.ts:35",
+      "what": "Tests create temp directories with mkdtemp and never remove them. Each run leaves 6 dbc-* directories in TMPDIR, including a 39 MB on-disk PGlite cluster. The builder's runs left 92 dbc-* entries in /tmp (16 PGlite clusters) on the shared host.",
+      "fix": "rmSync(dir, { recursive: true, force: true }) in afterAll/afterEach for every tempDir, and clean the builder's leftovers."
+    },
+    {
+      "severity": "minor",
+      "where": "AGENT.md:55, src/client.ts:183",
+      "what": "'Nothing reads the environment implicitly' is not true of the driver: postgres-js fills missing URL parts from PGHOST, PGPORT, PGUSER, PGPASSWORD and PGDATABASE. Under pg-sandbox, a mysql:// URL and a URL with a bad percent-escape both connected to the sandbox port taken from PGPORT. createDb also does not check that the URL scheme is postgres or postgresql (core-config-env's postgresUrl does, only if the app wires it).",
+      "fix": "Say in the gotcha that libpq PG* variables still apply through postgres-js, and refuse a non-postgres scheme in createDb with an EnvError that names DATABASE_URL only."
+    },
+    {
+      "severity": "minor",
+      "where": "AGENT.md Gotchas, module.json lessons",
+      "what": "Doctrine fidelity: the data-layer-conventions candidate asks for a table-class vocabulary (reference, mutable, ledger append-only, document-with-number, soft-deletable), a deterministic seed and no DDL at request time. None of these is stated in AGENT.md, the manifest lessons or the checker. The docs/data-layer.md replacement is recorded as a deviation, but these rules were dropped without a note.",
+      "fix": "Add the table classes and the seed and request-time-DDL rules as gotchas or design lessons, or list them in PROVENANCE.md as deferred with a reason."
+    },
+    {
+      "severity": "minor",
+      "where": "src/testing.ts:116",
+      "what": "migrationScript appends ';' to a chunk that does not end in one. When a hand-written chunk ends with a '--' comment line after a statement without a semicolon, the appended ';' lands inside the comment, and the statement merges with the next chunk (a syntax error at apply time; loud, rare, found by reading).",
+      "fix": "Strip trailing comment lines before testing endsWith(';'), or append '\\n;' instead of ';'."
+    },
+    {
+      "severity": "minor",
+      "where": "test/fixtures/schema.ts:1",
+      "what": "Cosmetic: the comment names test/fixtures/schema.snapshot.sql, which does not exist; the snapshot is test/fixtures/migrations/0001_tables.sql.",
+      "fix": "Correct the comment."
+    }
+  ],
+  "open_issues": [
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 with status verified-partial; kit-conformance must re-run it.",
+    "C06 owner-unknown warnings for the five variables this unit now owns: ENV-OWNERS.json needs regenerating by the integrator (recorded deviation from the brief's 'owns nothing').",
+    "Source repository rolo is not available in this container; it is not cited by this unit, so nothing was missed for it.",
+    "foundry add db-client also added ioredis, jsqr, qrcode and zod to the scratch app's devDependencies and AI_DRIVER to .env.local; these come from other modules' manifests or the apply tool, not from db-client. Worth an integrator look."
+  ],
+  "mutation_summary": {
+    "declared_probes": 2,
+    "declared_killed": 2,
+    "own_mutations": 31,
+    "own_killed": 21,
+    "own_survived": [
+      "M15 prepare default true (untested promise)",
+      "M17 runScript on PGlite without an explicit transaction (equivalent: implicit transaction)",
+      "M18 runScript on postgres-js without sql.begin (equivalent: implicit transaction)",
+      "M19 DL4 boot guard may itself import PGlite",
+      "M20 DL5 keyword list reduced to select",
+      "M23 DL4 in-file guard satisfied by any mention of production",
+      "M24 boot problems drop DATABASE_URL when another setting is unreadable (still refuses; near-equivalent)",
+      "M25 applied list re-sorted (equivalent for the fixture)",
+      "M26 countOrphans counts NULL references",
+      "M27 softDeleteWhere drops its extra conditions"
+    ]
+  },
+  "notes": "The runtime client is solid. A production-like process never opens PGlite through createDb or getDb, including a forced pglite driver and blank or placeholder URLs. The boot check names variables only. No URL or password appeared in any error across seven hostile connection strings. Money round-trips at +/-(2^53-1) and refuses past it on write and read. Per-file migrations are atomic on both drivers. The trigger bumps rows changed by raw SQL. A raw BEGIN on the pool is refused while runScript and withTx work. Every SQL-text helper is closed against injection: updatedAtTrigger takes snake_case names only, extensions come from a fixed allow-list, countOrphans uses sql.identifier. All 15 acceptance items hold and both declared probes are killed. The unit fails on one major: the repository checker's DL4 rule, the machine check for the edubuddy data-loss incident, is suppressed by db-client's own files in every app that installs it. Remaining findings are minor heuristic gaps, test-strength gaps (softDeleteWhere conditions, null refs, prepare default), a bytea shape difference, leaked temp directories and doctrine omissions. Claimed status verified-partial is justified by the gates (only runtime checks not installed); no files outside modules/db-client and the report were written by the builder."
+}
