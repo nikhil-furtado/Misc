@@ -9,11 +9,9 @@ import { BASE_DIR, NO_TREE, filesUnder, hashOf, readRel, textOf } from "./lib.mj
 
 const same = (a, b) => a !== null && b !== null && Buffer.compare(a, b) === 0;
 
-/**
- * A conflict nothing could merge (no git, no base, added on both sides, deleted in the app) still forces a decision:
+/** A conflict nothing could merge (no git, no base, added on both sides, deleted in the app) still forces a decision:
  * text is staged as one whole-file marker block (accept refuses until it is resolved); binary keeps the upstream bytes
- * and accept needs --take upstream|app.
- */
+ * and accept needs --take upstream|app. */
 function unmerged(rel, reason, appText, t, appLabel = "app") {
   const up = textOf(t);
   if (appText === null || up === null) return { rel, reason: `${reason} (binary)`, staged: t, binary: true };
@@ -63,11 +61,9 @@ export function planManaged(appDir, row, upstream) {
   return { writes, removes, conflicts: [], notes: [] };
 }
 
-/**
- * Owned: the table of FRAMEWORK-SPEC 6.3 per file. codemod (optional) holds { cur, base } Maps of transformed texts
+/** Owned: the table of FRAMEWORK-SPEC 6.3 per file. codemod (optional) holds { cur, base } Maps of transformed texts
  * that replace the app and base texts in the merge. git: false makes every needed merge a conflict staged as one
- * whole-file marker block (app above, upstream below) for a hand merge.
- */
+ * whole-file marker block (app above, upstream below) for a hand merge. */
 export function planOwned(appDir, row, upstream, { env, git = true, codemod = null } = {}) {
   const dir = `${row.dest}/${row.id}`;
   const base = oldUpstream(appDir, row);

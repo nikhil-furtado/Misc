@@ -33,7 +33,8 @@ export function tokenize(css) {
     for (;;) { const d = s[i]; if (d === undefined || d === ")") { i++; return { t: "bad", v }; } if (validEsc(i)) { i++; esc(); } else i++; }
   };
   while (i < s.length) {
-    const c = s[i];
+    const c = s[i], cdx = c === "<" ? "<!--" : c === "-" ? "-->" : null; // CDO and CDC: ignored at the top level only
+    if (cdx && s.slice(i, i + cdx.length).join("") === cdx) { i += cdx.length; out.push({ t: cdx === "<!--" ? "cdo" : "cdc", v: cdx }); continue; }
     if (c === "/" && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && s[i + 1] === "/")) i++; i += 2; cms.push(out.length); continue; }
     if (isWs(c)) { while (isWs(s[i])) i++; out.push({ t: "ws" }); continue; }
     if (c === '"' || c === "'") {
@@ -79,11 +80,22 @@ export const text = (list) => list.map((c, k) => (k > 0 && c.cm ? " " : "") + (c
 const isBrace = (x) => x.t === "block" && x.open === "{";
 // A browser drops a value with a bad string, bad url() or unmatched ), ] or } (any closer left as a kid) at any depth.
 const BAD = new Set(["bad", ")", "]", "}"]), hasBad = (list) => list.some((x) => BAD.has(x.t) || (x.t === "block" && hasBad(x.kids)));
+// Where a declaration starting at kids[i] ends (its ';' or the end), or -1: it must be an ident then ':', and a non-custom
+// one whose value holds a {} block is a nested rule unless that block is its whole value (CSS Syntax 3). So nothing is
+// scanned past a nested rule's own block: reading nested rules stays linear.
+function declEnd(kids, i) {
+  let j = i + 1, seen = false;
+  while (kids[j]?.t === "ws") j++;
+  if (kids[i].t !== "word" || kids[j]?.t !== ":") return -1;
+  for (j++; j < kids.length && kids[j].t !== ";"; j++) {
+    if (isBrace(kids[j]) && !kids[i].v.startsWith("--")) { do j++; while (kids[j]?.t === "ws"); return seen || (j < kids.length && kids[j].t !== ";") ? -1 : j; }
+    seen ||= kids[j].t !== "ws";
+  }
+  return j;
+}
 function declaration(part) {
   const at = part.filter((x) => x.t !== "ws");
-  if (at[0]?.t !== "word" || at[1]?.t !== ":") return null;
   let value = part.slice(part.indexOf(at[1]) + 1);
-  if (!at[0].v.startsWith("--") && value.some(isBrace) && value.filter((x) => x.t !== "ws").length > 1) return null;
   let end = value.length;
   while (value[end - 1]?.t === "ws") end--;
   let important = false;
@@ -102,17 +114,15 @@ export function contents(kids, nested) {
   const upto = (stop) => { const start = i; while (i < kids.length && !stop(kids[i])) i++; return kids.slice(start, i); };
   while (i < kids.length) {
     const k = kids[i];
-    if (k.t === "ws" || (nested && k.t === ";")) { i++; continue; }
+    if (k.t === "ws" || (nested ? k.t === ";" : k.t === "cdo" || k.t === "cdc")) { i++; continue; }
     if (k.t === "at") {
       i++;
       const prelude = upto((x) => x.t === ";" || isBrace(x));
       out.push({ at: k.v, prelude, body: kids[i++]?.t === "block" ? kids[i - 1].kids : null });
       continue;
     }
-    const start = i;
-    const decl = nested ? declaration(upto((x) => x.t === ";")) : null;
-    if (decl) { if (!decl.bad) out.push(decl); i++; continue; }
-    i = start;
+    const end = nested ? declEnd(kids, i) : -1;
+    if (end >= 0) { const decl = declaration(kids.slice(i, end)); if (!decl.bad) out.push(decl); i = end + 1; continue; }
     const prelude = upto((x) => (nested && x.t === ";") || isBrace(x));
     if (kids[i++]?.t === "block") out.push({ prelude, body: kids[i - 1].kids });
   }

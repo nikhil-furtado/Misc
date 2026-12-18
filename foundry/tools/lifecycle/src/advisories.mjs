@@ -21,11 +21,9 @@ function listedAdvisories(home, id) {
   return Array.isArray(doc) && doc.every((a) => valid(a, id)) ? doc : null;
 }
 
-/**
- * Every advisory of a module, oldest fix first, each with the release date its CHANGELOG heading gives (or null): the
+/** Every advisory of a module, oldest fix first, each with the release date its CHANGELOG heading gives (or null): the
  * advisories file and the CHANGELOG united (same fixed_in and summary counted once). A malformed file adds one entry
- * with malformed: true, which is always open, so status --ci and doctor --ci fail until the file is regenerated.
- */
+ * with malformed: true, which is always open, so status --ci and doctor --ci fail until the file is regenerated. */
 export function advisoriesFor(home, id) {
   const changelogPath = join(home, "modules", id, "CHANGELOG.md");
   const changelog = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : "";
@@ -49,10 +47,8 @@ export function openAdvisories(home, id, installed) {
   return advisoriesFor(home, id).filter((a) => a.malformed === true || compareVersions(a.fixed_in, installed) > 0);
 }
 
-/**
- * Age of an advisory in whole days at `now`, or null when its release carries no date. doctor --ci fails closed on
- * an advisory whose age is unknown or over STALE_DAYS.
- */
+/** Age of an advisory in whole days at `now`, or null when its release carries no date. doctor --ci fails closed on
+ * an advisory whose age is unknown or over STALE_DAYS. */
 export function ageDays(advisory, now) {
   if (!advisory.date) return null;
   const t = Date.parse(`${advisory.date}T00:00:00Z`);

@@ -21,6 +21,9 @@ const LIST_PSEUDO = new Set(["is", "where", "not", "matches", "any", "-webkit-an
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
 const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCodeAt(0) >= 0x80;
 const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
+const bad = (m: string): never => {
+  throw new SyntaxError(m);
+};
 
 class Reader {
   i = 0;
@@ -36,8 +39,8 @@ class Reader {
     while (/\s/.test(this.peek())) this.i++;
     return this.i > start;
   }
-  /** One escape after the backslash at this.i, decoded. */
-  escape(): string {
+  /** One escape after the backslash at this.i, decoded (`lenient`: a bad one is U+FFFD, else a SyntaxError). */
+  escape(lenient = false): string {
     this.i++;
     if (isHex(this.peek())) {
       let h = "";
@@ -47,7 +50,7 @@ class Reader {
       return cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ? "\ufffd" : String.fromCodePoint(cp);
     }
     const c = this.peek();
-    if (c === "" || c === "\n") throw new SyntaxError("bad escape");
+    if (c === "" || c === "\n") return lenient ? "\ufffd" : bad("bad escape");
     this.i++;
     return c;
   }
@@ -241,6 +244,13 @@ function writeSimple(x: Simple): string {
   }
 }
 const writeComplex = (c: Complex): string => c.parts.map((p, i) => `${i > 0 ? (c.combinators[i - 1] === " " ? " " : ` ${c.combinators[i - 1] ?? " "} `) : ""}${p.map(writeSimple).join("")}`).join("");
+/** Every CSS escape in a name decoded as a browser does (`-\-x`, `--x\-y`, `\2d -x`, `@\import`); a bad one is U+FFFD. */
+export function decodeEscapes(s: string): string {
+  const r = new Reader(s);
+  let out = "";
+  while (r.i < s.length) out += r.peek() === "\\" ? r.escape(true) : s[r.i++];
+  return out;
+}
 /** One selector (or list) in its canonical spelling; text this reader cannot read keeps its own, whitespace collapsed. */
 export function canonicalSelector(sel: string): string {
   const p = parse(sel);

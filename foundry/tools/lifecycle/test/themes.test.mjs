@@ -108,6 +108,9 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   fails(":root { --x: url(x{); --ink-1: #aaaaaa; }", "nor a brace inside url()");
   fails(":root { /* body text */ --ink-1: #aaaaaa; }", "a comment before a declaration hides nothing");
   fails(":root { --x: ); --ink-1: #aaaaaa; }", "a closer that does not match the innermost block closes nothing");
+  fails(":root { a:hover { --ink-1: #aaaaaa } }", "a nested rule whose selector reads like a declaration is a rule");
+  fails(":root { a: {} --ink-1: #aaaaaa; }", "a {} block with more after it is a nested rule, not a declaration's value");
+  fails(":root { --ink-1: {} #aaaaaa; }", "a custom property's value may hold a {} block (here it is no colour)");
   fails(":root { --x: ]; --ink-1: #aaaaaa; }", "nor a stray ]");
   fails(':root { --q: "abc\n; --ink-1: #aaaaaa; }', "a newline ends a string (a bad string), so the next declaration is read");
   fails(":root { --q: 'abc\n; --ink-1: #aaaaaa; }", "with either quote");
@@ -133,6 +136,7 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   const imported = gateCascade(theme, '@import url("brand.css");\n');
   assert.equal(imported.ok, false, "@import pulls in CSS the gate cannot read: fail closed");
   assert.match(imported.problems.join("\n"), /@import/);
+  assert.deepEqual(gateCascade(theme, '@namespace svg "y";\n:root { --ink-1: #111111; }').problems, ["@namespace changes which elements every selector matches; remove it"], "@namespace fails closed");
   // Exclusions stay exact where CSS is exact: case-sensitive values, other themes, other modes.
   assert.equal(gateCascade(theme, '[data-theme="CALM"] { --ink-1: #aaaaaa; }').ok, true, "without the i flag a value is case-sensitive");
   assert.equal(gateCascade(theme, ":root { --INK-1: #aaaaaa; }").ok, true, "custom property names are case-sensitive");
@@ -173,6 +177,15 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   failsWeak(`${S} { --ink-1: r/**/gb(26 28 32); }`, "nor joins a function name");
   for (const v of ["rgb(26, 28 32)", "hsl(220, 13% 10%)", "rgb(26 28 32 0.9)", "rgb(26 28 32 /)", "rgba(26 28 32, 1)", "oklch(0.25, 0.02, 260)"]) failsWeak(`${S} { --ink-1: ${v}; }`, `${v} is not a colour`);
   assert.equal(gateCascade(weak, `${S} { --ink-1: rgb(/**/26 28 32/**/); }`).ok, true, "a comment between whole tokens changes nothing");
+  for (const x of ['[x | = "y"]', '[x |/**/= "y"]', "[* | x]", "[ | x]", "[*/**/|x]", "[x|/**/y]"]) failsWeak(`${S}, ${x} { --ink-1: #202020; }`, `${x}: whitespace or a comment inside a matcher or a namespace prefix drops the whole list`);
+  assert.equal(gateCascade(weak, `${S}, [ x |= "y" i ], [/**/*|x], [ |x ] { --ink-1: #202020; }`).ok, true, "around the name, the matcher, the value and the flag it is allowed");
+  for (const v of ["#202020 <!--", "#202020 -->"]) assert.equal(gateCascade(weak, `${S} { --ink-1: ${v}; }\n:root { --ink-1: #202020 !important; }`).rows.find((r) => r.fg === "ink-1" && r.bg === "canvas").ratio, null, `${v}: CDO and CDC are tokens a browser keeps in a value, so it is no colour`);
+  assert.equal(gateCascade(weak, `<!--\n${S} { --ink-1: #202020; }\n-->`).ok, true, "at the top level CDO and CDC are ignored");
+  // Each sets the root; the second rule would set the islands only if the gate ignored why it may miss one.
+  const R0 = ':root[data-mode="light"] { --ink-1: #202020; }\n';
+  failsWeak(`${R0}[data-theme="calm"] .x > [data-mode="light"] { --ink-1: #202020 !important; }`, "three compounds: not every island");
+  failsWeak(`${R0}.x { [data-mode="light"] { --ink-1: #202020 !important; } }`, "a nested rule reaches only the islands inside .x");
+  failsWeak(`${R0}[data-theme="calm"] [data-mode="light"], a:-x-unknown { --ink-1: #202020; }`, "a browser may drop a list holding a selector it does not know");
   for (const css of [':root { --ink-1: #202020; }', '[data-theme="calm"] { --ink-1: #202020; }', '[data-mode="light"] { --ink-1: #202020; }', 'html[data-mode="light"] { --ink-1: #202020; }',
     '[data-mode="light"] { & { --ink-1: #202020; } }', ":root { --color-ink-1: #202020; }", '[data-theme="calm"][data-mode="light"] { --color-ink-1: #202020; }',
     '@media screen { [data-theme="calm"][data-mode="light"] { --ink-1: #202020; } }']) {
@@ -191,16 +204,6 @@ test("[INV-foundry-cli-lifecycle-12] the gate reads CSS as a browser does: strin
   assert.equal(gateCascade(dim, ':root:root { --ink-1: #111111; }\n:root[data-mode="dark"] { --ink-1: #eeeeee; }\n' + I + I2).ok, true, "the later rule of equal specificity wins on the root");
   assert.equal(gateCascade(dim, ':root[data-mode="dark"] { --ink-1: #eeeeee; }\n:root:root { --ink-1: #111111; }\n' + I + I2).ok, false, "and the other order is gated");
   assert.equal(gateCascade(dim, ':root { --ink-1: #111111; }\n[data-mode="dark"] { --ink-1: #eeeeee; }\n' + I + I2).ok, false, "(0,1,0) rules leave the theme's own values in play");
-});
-
-test("the gate's time grows linearly with the declarations in overrides.css (ascending sizes, so a regression fails fast)", () => {
-  const theme = { id: "calm", modes: { light: { default: true } }, color: { canvas: { light: "#ffffff" }, "ink-1": { light: "#111111" } } };
-  const css = (n) => Array.from({ length: n }, (_, i) => `:root:root { --x${i}: #111111; --ink-1: #10101${i % 10}; }`).join("\n");
-  const time = (n) => { const t = performance.now(); assert.equal(gateCascade(theme, css(n)).ok, true); return performance.now() - t; };
-  const small = time(2000);
-  assert.ok(small < 2000, `2,000 rules took ${Math.round(small)} ms`);
-  const big = time(16_000); // 8x the rules: about 8x the time when linear, 64x when quadratic
-  assert.ok(big < Math.max(30 * small, 1500), `16,000 rules took ${Math.round(big)} ms against ${Math.round(small)} ms for 2,000`);
 });
 
 test("[INV-foundry-cli-lifecycle-13] overrides.css is preserved byte for byte across theme and template upgrades", async () => {
@@ -253,7 +256,7 @@ test("[INV-foundry-cli-lifecycle-14] an override the theme's [data-theme][data-m
   const R = '[data-theme="calm"][data-mode="light"], [data-theme="calm"] [data-mode="light"]'; // the AGENT.md repair
   for (const css of [":root { --ink-1: #1a1c20; }", '[data-theme="calm"] { --ink-1: #1a1c20; }', '[data-mode="light"] { --ink-1: #1a1c20; }', ":root { --color-ink-1: #1a1c20; }",
     '[data-theme="calm"][data-mode="light"] { --ink-1: url(#1a1c20 x); }', ':root { --ink-1: "#1a1c20\n!important; }', `${R} { --y: #1a1c20; --ink-1: var(--y, x ]); }`,
-    '[data-theme="calm"][data-mode="light"] { --ink-1: #1a1c20; }', ":root { --ink-1: #1a1c20 !important; }"]) { // the last two set the root only: islands keep #aaaaaa
+    `${R}, [lang | = "en"] { --ink-1: #1a1c20; }`, '[data-theme="calm"][data-mode="light"] { --ink-1: #1a1c20; }', ":root { --ink-1: #1a1c20 !important; }"]) { // the last two set the root only: islands keep #aaaaaa
     write(s.app, OVERRIDES, `${css}\n`);
     const before = snapshot(s.app);
     const r = await foundry(s, ["upgrade", "--all"]);

@@ -6,17 +6,13 @@ import { formatFndError } from "../../cli/src/contract.mjs";
 const f = (level, check, text) => ({ level, check, text });
 /** A bypass flag is off only when it says so explicitly (false, 0, off, no) or is empty; any other value counts as on. */
 const OFF = /^(?:|0|false|no|off)$/i;
-/**
- * Development bypass flags that must be off in production, by shape: any DEV_*, DUMMY_* or MOCK_* flag, anything with
+/** Development bypass flags that must be off in production, by shape: any DEV_*, DUMMY_* or MOCK_* flag, anything with
  * BYPASS in its name, an AUTH, CSRF, LOGIN or OTP switch that is DISABLED, OFF or SKIP, and DISABLE_, SKIP_ or NO_
- * followed by one of those.
- */
+ * followed by one of those. */
 export const BYPASS = /^(?:(?:DEV|DUMMY|MOCK)_[A-Z0-9_]+|[A-Z0-9_]*BYPASS[A-Z0-9_]*|(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:DISABLED?|OFF|SKIP)|(?:DISABLE|SKIP|NO)_(?:AUTH|CSRF|LOGIN|OTP)[A-Z0-9_]*|ALLOW_MOCK_[A-Z0-9_]+)$/;
-/**
- * Protection switches of the inverse polarity, on when they protect: an AUTH, CSRF, LOGIN or OTP switch that is
+/** Protection switches of the inverse polarity, on when they protect: an AUTH, CSRF, LOGIN or OTP switch that is
  * ENABLED or REQUIRED, and REQUIRE_, VERIFY_ or ENFORCE_ followed by one of those. Set to an explicit false, 0, off or
- * no, the protection is off: a bypass.
- */
+ * no, the protection is off: a bypass. */
 export const GUARD = /^(?:(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)_(?:ENABLED|REQUIRED)|(?:REQUIRE|VERIFY|ENFORCE)_(?:[A-Z0-9_]*_)?(?:AUTH|CSRF|LOGIN|OTP)(?:_[A-Z0-9_]*)?)$/;
 const EXPLICIT_OFF = /^(?:0|false|no|off)$/i;
 const JOB_CALL = /\b(?:defineJob|registerJob)\s*\(/;

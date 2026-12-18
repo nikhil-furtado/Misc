@@ -15,10 +15,8 @@ export function hasGit(env) {
   return run("git", ["--version"], { env: gitEnv(env) }).status === 0;
 }
 
-/**
- * Merge texts: { text, conflicts } where conflicts is the number of conflicting hunks (0 = clean). The merged text
- * carries standard markers labelled "app", "base" and "upstream". Throws when git fails outright.
- */
+/** Merge texts: { text, conflicts } where conflicts is the number of conflicting hunks (0 = clean). The merged text
+ * carries standard markers labelled "app", "base" and "upstream". Throws when git fails outright. */
 export function mergeText(current, base, theirs, env) {
   const dir = mkdtempSync(join(tmpdir(), "foundry-merge-"));
   try {
@@ -51,10 +49,8 @@ export function conflictHunks(text) {
   return out;
 }
 
-/**
- * True when any conflict marker line remains on its own (LF or CRLF): <<<<<<<, |||||||, ======= or >>>>>>>. A
- * half-removed block (only the ======= line left, say) still counts, so accept never writes a marker into the app.
- */
+/** True when any conflict marker line remains on its own (LF or CRLF): <<<<<<<, |||||||, ======= or >>>>>>>. A
+ * half-removed block (only the ======= line left, say) still counts, so accept never writes a marker into the app. */
 export const hasMarkers = (text) => /^(?:<{7}|\|{7}|>{7})(?:[ \t][^\n]*)?\r?$|^={7}\r?$/m.test(text);
 
 /** The marker lines of a text: [{ line (1-based), marker }]; marker is the seven characters. */

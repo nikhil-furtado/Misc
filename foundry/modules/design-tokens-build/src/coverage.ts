@@ -3,7 +3,7 @@
 // `unplacedProblems` walks every parsed rule after measuring and reports each colour declaration that no measured
 // scope took into account (a selector no scope describes, `*`, `body`, a descendant, a condition left out), with
 // file:line, unless an explicit ignore entry with a reason names its selector or condition; and every colour declared
-// inside a skipped at-rule (@theme, @keyframes ...), always when it replaces a gated token.
+// inside a skipped at-rule (@theme, @keyframes, @utility ...), always when it sets or shadows a gated token.
 import { readCssColor } from "./cascade";
 import type { CssRule, ParsedCss } from "./css-parse";
 import { canonicalSelector } from "./selector";
@@ -46,30 +46,32 @@ function closing(s: string, open: number): number {
   return -1;
 }
 
-/** True when the whole value is a colour: a `#` literal, a colour function, a named or system colour. */
+const NS = "color|text-color|background-color|border-color|divide-color|ring-color|ring-offset-color|outline-color|accent-color|caret-color|placeholder-color|fill|stroke|text-decoration-color|box-shadow-color|drop-shadow-color|text-shadow-color";
+/** A Tailwind v4 colour namespace a utility reads before (or instead of) `--color-*`; group 1 is the token. */
+const TW_COLOUR_NS = new RegExp(`^(?:${NS})-(.+)$`);
+/** Tailwind's --theme(--color-x / 20%) and theme(colors.x) read a colour the gate cannot follow. */
+const TW_THEME_READ = new RegExp(`(?<![\\w-])(?:--theme\\(\\s*--(?:${NS})-|theme\\(\\s*(?:colors\\.|--(?:${NS})-))`);
+/** True when the value is a colour: a `#` literal, a colour function, a named or system colour, a Tailwind theme colour read, or a CSS escape outside a string (never decoded, so never read). */
 export function looksLikeColor(value: string | null): boolean {
   if (value === null) return false;
   const v = value.trim().toLowerCase();
-  if (v.startsWith("#")) return true;
+  if (v.startsWith("#") || TW_THEME_READ.test(v) || v.replace(/"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'/g, "").includes("\\")) return true;
   if (NAMED_COLORS.has(v)) return true;
   const open = v.indexOf("(");
   if (open <= 0 || !COLOR_FUNCTIONS.has(v.slice(0, open))) return false;
   const end = closing(v, open);
   return end === v.length - 1 || end === -1;
 }
-
 /** True when the value reads any of `names` through var(). */
 export function refsAny(value: string, names: ReadonlySet<string>): boolean {
   for (const m of value.matchAll(/var\(\s*--([\w-]+)/gi)) if (names.has(m[1] ?? "")) return true;
   return false;
 }
-
 /** A declaration the gate must account for: a name in `colour` (see colourNames), a colour value, or a var() of such a name. */
 export function isColorDecl(name: string, value: string, colour: ReadonlySet<string>): boolean {
   if (isTailwindInternal(name)) return false;
   return colour.has(name) || readCssColor(value) !== null || looksLikeColor(value) || refsAny(value, colour);
 }
-
 /**
  * The names the gate treats as colour: the manifest's, every custom property declared (anywhere) with a colour value,
  * and the closure of every name such a declaration reads through var(), fallbacks included (a lightness knob in
@@ -96,7 +98,6 @@ export function colourNames(css: ParsedCss, named: ReadonlySet<string>): Set<str
       }
   return out;
 }
-
 /** A reasoned decision to leave a selector, a condition or `@import` out of the gate (a print sheet, a component's own scope). */
 export type GateIgnore = { readonly selector?: string; readonly condition?: string; readonly reason: string };
 export const condKey = (c: string): string => c.replace(/^@/, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -122,8 +123,6 @@ export function isIgnored(rule: CssRule, i: number, ignores: readonly GateIgnore
   );
 }
 
-/** A Tailwind v4 colour namespace a utility reads before (or instead of) `--color-*`; group 1 is the token. */
-const TW_COLOUR_NS = /^(?:color|text-color|background-color|border-color|divide-color|ring-color|ring-offset-color|outline-color|accent-color|caret-color|placeholder-color|fill|stroke|text-decoration-color|box-shadow-color|drop-shadow-color|text-shadow-color)-(.+)$/;
 /** One problem per colour declaration of a rule with a selector that no measured state (or variant) took into account. */
 export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, ReadonlySet<number>>, colour: ReadonlySet<string>, ignores: readonly GateIgnore[], skippedConditions: boolean): string[] {
   const out: string[] = [];
@@ -142,8 +141,8 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
     const name = d.prop.slice(2);
     const mapped = d.at === "theme" ? (TW_COLOUR_NS.exec(name)?.[1] ?? null) : null;
     if (mapped !== null && d.value === `var(--${mapped})`) continue; // the bridge's own mapping
-    // a gated token set by an animation frame, or a Tailwind @theme colour that shadows the bridge's mapping of one
-    const token = d.at.endsWith("keyframes") ? (colour.has(name) ? name : null) : mapped !== null && colour.has(mapped) ? mapped : null;
+    // a gated token set inside any skipped at-rule (an animation frame, a utility), or a Tailwind @theme colour that shadows the bridge's mapping of one
+    const token = mapped !== null && colour.has(mapped) ? mapped : colour.has(name) ? name : null;
     if (token !== null) out.push(`${d.file}:${d.line}: @${d.at} sets ${d.prop}, which replaces the gated token --${token} where it applies, unmeasured; set the token in a scope's rule instead`);
     else if (isColorDecl(name, d.value, colour) && !ignores.some((g) => g.selector === `@${d.at}`))
       out.push(`${d.file}:${d.line}: ${d.prop} inside @${d.at} is a colour the gate does not measure; move it to a scope's rule, or ignore selector "@${d.at}" with a reason`);
@@ -156,7 +155,9 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
   }
   for (const p of css.properties) {
     const inherits = p.decls.find((d) => d.prop.toLowerCase() === "inherits")?.value.toLowerCase();
+    const syntax = p.decls.find((d) => d.prop.toLowerCase() === "syntax")?.value.replace(/^(["'])(.*)\1$/, "$2").trim();
     if (colour.has(p.name) && inherits !== "true") out.push(`${p.file}:${p.line}: @property --${p.name} does not inherit (inherits: ${inherits ?? "missing"}), so every element below the scope shows its initial value, not the measured one`);
+    if (colour.has(p.name) && syntax !== "*" && syntax?.toLowerCase() !== "<color>") out.push(`${p.file}:${p.line}: @property --${p.name} has syntax ${syntax ?? "missing"}, so a colour value is invalid there and the browser shows its initial value; use "<color>" or "*"`);
   }
   return out;
 }

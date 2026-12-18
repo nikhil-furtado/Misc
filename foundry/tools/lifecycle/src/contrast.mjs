@@ -73,11 +73,12 @@ export function contrast(fg, bg) {
 }
 const MODES = ["light", "dark"];
 const isD = (x, v) => x?.t === "delim" && x.v === v;
-/** An attribute selector's parts (name and value unescaped, flag i or s), or null when it is malformed. */
+/** An attribute selector's parts (name and value unescaped, flag i or s), or null when it is malformed. Whitespace or a
+ * comment inside a namespace prefix ('* | x', '| x') or a matcher ('| =') makes it malformed: g marks a token glued to the one before. */
 function attribute(kids) {
-  const a = kids.filter((x) => x.t !== "ws");
-  const ns = (isD(a[0], "*") || a[0]?.t === "word") && isD(a[1], "|") && a[2]?.t === "word" ? 2 : isD(a[0], "|") && a[1]?.t === "word" ? 1 : 0;
-  const op = isD(a[ns + 1], "=") ? "=" : a[ns + 1]?.t === "delim" && "~|^$*".includes(a[ns + 1].v) && isD(a[ns + 2], "=") ? `${a[ns + 1].v}=` : null;
+  const a = kids.flatMap((x, k) => (x.t === "ws" ? [] : [{ ...x, g: k > 0 && kids[k - 1].t !== "ws" && !x.cm }]));
+  const ns = (isD(a[0], "*") || a[0]?.t === "word") && isD(a[1], "|") && a[1].g && a[2]?.t === "word" && a[2].g ? 2 : isD(a[0], "|") && a[1]?.t === "word" && a[1].g ? 1 : 0;
+  const op = isD(a[ns + 1], "=") ? "=" : a[ns + 1]?.t === "delim" && "~|^$*".includes(a[ns + 1].v) && isD(a[ns + 2], "=") && a[ns + 2].g ? `${a[ns + 1].v}=` : null;
   const at = ns + 1 + (op?.length ?? 0);
   const flag = op && a[at + 1]?.t === "word" && /^[is]$/i.test(a[at + 1].v) ? lowerAscii(a[at + 1].v) : null;
   if (a[ns]?.t !== "word" || (op === null ? ns + 1 : at + (flag ? 2 : 1)) !== a.length || (op && a[at]?.t !== "word" && a[at]?.t !== "str")) return null;
@@ -173,6 +174,7 @@ function walk(items, ctx, out, themeId) {
   for (const it of items) {
     if (it.decl !== undefined) { if (it.decl.startsWith("--")) addDecl(out, it.decl, it.value, it.important, reach(ctx)); }
     else if (it.at === "import") out.problems.add("@import pulls in CSS the contrast gate cannot read; write the rules in overrides.css");
+    else if (it.at === "namespace") out.problems.add("@namespace changes which elements every selector matches; remove it");
     else if (it.at === "property") {
       const init = contents(it.body ?? [], true).filter((d) => d.decl === "initial-value").pop();
       const name = it.prelude.find((x) => x.t === "word");

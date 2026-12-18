@@ -1,0 +1,139 @@
+{
+ "unit": "core-config-env",
+ "round": 1,
+ "verdict": "fail",
+ "status_confirmed": "draft",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 10,
+ "acceptance_total": 10,
+ "acceptance_held": 9,
+ "acceptance": [
+  {
+   "item": "foundry verify core-config-env --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
+   "holds": true,
+   "evidence": "run-heavy node bin/foundry.mjs verify core-config-env --strict (cwd /tmp/fv-core-config-env-1): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent); exit 1, receipt verified-partial in gitignored .verify. guard.mjs --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. vitest in /tmp/fv-core-config-env-1/w (module + core-observability + core-errors, root vitest.config.ts/tsconfig.base.json/package.json, root node_modules symlinked): 34/34 under TZ=Asia/Kolkata and TZ=UTC with FOUNDRY_TEST_SHUFFLE=3 and 19. No stray user/ directory in the repository."
+  },
+  {
+   "item": "PROVENANCE.md lists every source test file as ported or not portable with a reason (C24); every candidate verification item maps somewhere",
+   "holds": true,
+   "evidence": "C24 pass (55 scanned); the Ported tests table covers getfit, picasso, nitksaa, stridez and web-dashboard tests with a title or reason; candidate items (tsc, removed-var, booleans, env smoke, precedence, retired default, KV smoke as not portable: no vault client) are mapped."
+  },
+  {
+   "item": "tsc --noEmit",
+   "holds": true,
+   "evidence": "strict tsc (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes; types node) over core-config-env src, test, examples plus core-observability and core-errors src: exit 0 (run-heavy)."
+  },
+  {
+   "item": "vitest: each required var removed in turn yields exactly one problem; booleans",
+   "holds": true,
+   "evidence": "[INV-core-config-env-7] and the boolean spelling test pass; my mutation O12 (problem pushed twice) is killed by INV-7."
+  },
+  {
+   "item": "smoke: foundry env --check against example app exits 0 and 1",
+   "holds": true,
+   "evidence": "Scratch FOUNDRY_HOME from tools/apply/test/fixtures/home with this module, core-observability, core-errors copied in (tools and bin symlinked); foundry new app --template fixture-app installs 3 modules; env --check exit 0; after a line appended to .env.example exit 1 (FND-E042); restored exit 0. env --prod with APP_ENV=production only: exit 1 naming APP_URL and DATABASE_URL (FND-E040); exit 0 once both set (values built at run time, not printed)."
+  },
+  {
+   "item": "vitest: precedence order (env over stored over absent); missing, short or placeholder secret refuses production boot naming the variable; a retired default is rejected; ephemeral only for ephemeral_ok, logged once",
+   "holds": false,
+   "evidence": "Precedence, missing, short, placeholder and ephemeral parts hold (tests pass, probes kill). The retired-default part does not hold in general: a base64Key secret on the app's denylist is accepted in production (finding 1), and any denylisted value longer than 512 characters is accepted by both composeEnv and resolveSecret in production (finding 2)."
+  },
+  {
+   "item": "vitest: SecretSource is an interface; a fake vault-style source merged by precedence with env and a stored source and never logged; no vault client ships",
+   "holds": true,
+   "evidence": "secrets.test.ts precedence and placeholder fall-through tests pass with a raw logger that records no call; no network code in src (grep: no fetch, http, net import)."
+  },
+  {
+   "item": "Every security-severity invariant has a mutation probe in module.json that makes its cited test fail (C25)",
+   "holds": true,
+   "evidence": "All 10 declared probes applied in the temp copy, cited test run by escaped exact title under TZ=UTC: 10/10 killed; each passes unmutated (full runs)."
+  },
+  {
+   "item": "Production boot with each required secret missing, placeholder or short refuses and names the variable; no code path derives a credential from a literal",
+   "holds": true,
+   "evidence": "[INV-core-config-env-1] and the whole-example-file test pass; my mutations O1 (placeholder check off), O3 (committed list off) and O8 (ephemeral bytes not random) are killed; ephemeral values come from crypto.getRandomValues only; base64Key placeholder and short key are refused (not base64 / wrong byte count)."
+  },
+  {
+   "item": "src line count within the size budget for effort S (600)",
+   "holds": true,
+   "evidence": "src/*.ts total 587 lines (C19 pass)."
+  }
+ ],
+ "invariants_attacked": 14,
+ "invariants_survived_attack": 10,
+ "prior_findings": [],
+ "commands_run": [
+  "python3 tools/unit_brief.py core-config-env --stdout (acceptance, notes, candidates, ledger lessons)",
+  "sed -n 1295,1342p FRAMEWORK-SPEC.md; grep of FRAMEWORK-SPEC.md for APP_ENV, config-env, composeEnv, env --check/--prod (lines 537, 674, 1132, 1303-1307, 1532-1537)",
+  "cd /tmp/fv-core-config-env-1 && tools/toolchain/run-heavy node bin/foundry.mjs verify core-config-env --strict (exit 1, verified-partial; only runtime checks not installed)",
+  "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib (0 findings)",
+  "npx eslint modules/core-config-env (0 problems)",
+  "run-heavy npx vitest run modules/core-config-env in /tmp/fv-core-config-env-1/w under TZ=Asia/Kolkata and UTC, FOUNDRY_TEST_SHUFFLE=3 and 19 (34/34 each)",
+  "run-heavy npx tsc -p /tmp/fv-core-config-env-1/w/tsconfig.json (strict, exit 0)",
+  "python3 mutation runner over the 10 declared module.json probes, cited test by re.escape(title), TZ=UTC (10/10 killed)",
+  "python3 mutation runner over 15 own mutations O1-O15 (14 killed, O13 survived)",
+  "probe tests in the temp copy (removed afterwards): base64Key on denylist, denylisted 500/600-char secrets, secrets of 4096/4097/5000/20000/60000/65536 characters vs the redaction registry and a later log line, composeEnv without source, URL password alone in a log line, thrown Errors with values and causes, APP_ENV oddities (zero-width, NBSP, empty, placeholder, upper-case platform value, NODE_ENV only), hostile values at the 65,536 cap per field kind, over-cap fall-through in resolveSecret, optional secret placeholder/weak in production",
+  "node -e timing of /=+$/ vs /={1,2}$/ on a 16k and 64k run of '=' followed by one other character",
+  "FOUNDRY_HOME=<scratch home> node bin/foundry.mjs new app --template fixture-app; env --check (0, 1 after appending a line, 0 restored); env --prod (1 naming APP_URL, DATABASE_URL; 0 when set)",
+  "vitest in the scratch app importing src/foundry/_generated/env.ts under a full production environment, as generated and with the source passed",
+  "git status --short (no change outside the concurrent agents' paths); ls user (absent); removed my scratch app's entry from the fleet file ~/.config/foundry/apps.json that foundry new had added"
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "src/read.ts:166 (const weak = f.kind === \"base64Key\" ? null : weakSecret(...))",
+   "what": "For a base64Key secret the committed-value and app-denylist checks are skipped entirely, not just the length measure. A 32-byte base64 key that the app lists in denylist is accepted in production with no problem (probe: composeEnv(..., { denylist: [key] }) -> envProblems [], env.ROOT_KEY set). This is the exact incident class FRAMEWORK-SPEC 13.1 and lines 537/1533 cite (a committed dev master key reused in production), and INV-core-config-env-1's rule says a value on the app's denylist refuses boot.",
+   "fix": "For base64Key run isCommittedDevValue(v, ctx.denylist) (skip only the character-length minimum, since bytes are already measured) and refuse in strict as for other secrets; add a case with a run-time base64 key on the denylist to the INV-1 test."
+  },
+  {
+   "severity": "major",
+   "where": "src/checks.ts:116 (isCommittedDevValue: if (value.length > 512) return false), used by src/read.ts:166 and src/secrets.ts:198",
+   "what": "Any denylisted value longer than 512 characters is accepted in production by both composeEnv and resolveSecret (probe: a 600-character secret on the denylist -> envProblems [], value used; the same at 500 characters is refused). Long signing keys, private keys and tokens are exactly what an app's history commits, so the app-extended denylist silently stops working for them.",
+   "fix": "Compare against the denylist at any length up to MAX_VALUE_LENGTH (exact string equality after trim/lower-case is linear); keep a length guard only where a pattern runs. Test with a run-time 600-character denylisted value in composeEnv and resolveSecret."
+  },
+  {
+   "severity": "major",
+   "where": "src/read.ts:169 and src/secrets.ts:204 (rememberSecret return value ignored) vs core-observability src/learned.ts:7,46 (SECRET_MAX_LENGTH 4096)",
+   "what": "INV-core-config-env-11 does not hold above 4096 characters: secrets of 4,097 to 65,536 characters are accepted (cap 65,536) but core-observability refuses to remember them and returns false, which is ignored. A later log line carries such a secret verbatim (probe with plain-word secrets of 5,000 and 60,000 characters: knownSecretLabels() empty, captured log line contains the value; at 4,000 it is redacted). The CHANGELOG and AGENT.md promise every secret read is learned.",
+   "fix": "Check rememberSecret's result: a secret that cannot be learned is refused (error in production/staging, warning and unset elsewhere) or the secret cap is lowered to the registry maximum; add a test at 4,097 characters with a plain-word value."
+  },
+  {
+   "severity": "major",
+   "where": "src/compose.ts:40-43 (no source: src = {} then readAppEnv/readSpec as development)",
+   "what": "Without a source composeEnv reports an error in envProblems but reads the empty record as local development: appEnv and env.APP_ENV are 'development', non-secret devDefaults apply (APP_URL http://localhost:3000) and an ephemeral secret is minted and warned about. Reproduced in a real app generated by foundry new: with APP_ENV=production and a complete production environment in process.env, the generated env.ts gives env.APP_ENV 'development', APP_URL the localhost default, DATABASE_URL unset. Anything that reads env or appEnv instead of envProblems behaves as a development deployment in production, so INV-9 fails closed only through envProblems, not in the values.",
+   "fix": "When no source is given, read with a strict context (appEnv production, no devDefault, no ephemeral value) so env is all-undefined/strict and appEnv says production; extend the INV-9 test to assert appEnv and that APP_URL and an ephemeralOk secret stay undefined."
+  },
+  {
+   "severity": "minor",
+   "where": "src/read.ts:160-169",
+   "what": "Partial learning: a postgresUrl secret is learned only as the whole URL, so its password alone in a log line is not redacted (probe: plain-word password logged on its own is carried verbatim, while core-observability's own rememberSecretsFromEnv extracts URL passwords). A secret value that fails to parse (for example a mysql:// DATABASE_URL carrying a password) is never learned in any environment.",
+   "fix": "For postgresUrl also rememberSecret(decodeURIComponent(new URL(v).password)); remember a secret-field value before parsing it (it is still a secret when malformed)."
+  },
+  {
+   "severity": "minor",
+   "where": "test/performance.test.ts:22 (SEEDS) vs src/read.ts:45 (base64Bytes)",
+   "what": "The INV-14 guard misses a quadratic regression in a value pattern: mutating /={1,2}$/ to /=+$/ in base64Bytes survives the test (that regex takes about 1.4 s on a 64k run of '=' followed by one other character in isolation). No seed is a long run of one pattern character followed by a non-matching one.",
+   "fix": "Add seeds such as '=' and runs ending in a non-matching character for each pattern (base64 padding, URL, placeholder), and include them for A_KEY and A_SECRET."
+  },
+  {
+   "severity": "minor",
+   "where": "src/compose.ts:49 (usable for a name not declared in any spec)",
+   "what": "status()/has() for an integration variable that no spec declares count a placeholder (CHANGE_ME_*) or an over-cap raw value as configured, because only present() is applied to the raw source.",
+   "fix": "Apply unusable() to undeclared names too, or require integration names to be declared in a spec (a problem otherwise)."
+  },
+  {
+   "severity": "minor",
+   "where": "AGENT.md:56, CHANGELOG.md:12, src/checks.ts:5",
+   "what": "Docs say values over 64 KB are refused; the cap is 65,536 UTF-16 code units (up to about 192 KB of UTF-8, or 128 KB for astral characters).",
+   "fix": "Say 65,536 characters, or measure bytes."
+  }
+ ],
+ "open_issues": [
+  "tools/apply/src/generate.mjs:56 emits export const { env, envProblems } = composeEnv(envSpecs); with no source (also asserted by tools/apply/test/wire.test.mjs:49 and its fixture). With this unit's contract every generated app then carries a permanent 'no environment source was given' error, so a boot check refuses even in development, and the values are read as development whatever APP_ENV says (finding 4). tools/apply must emit composeEnv(envSpecs, process.env) (the generated file is app layer, where C06 allows the read); verified in the scratch app that with the source passed production is read correctly (APP_ENV production, envProblems naming APP_URL and DATABASE_URL when unset, empty when set). Recorded against tools/apply, not this unit.",
+  "Spec/design question for the integrator: APP_ENV unset beside NODE_ENV=production reads as development (only a warning; ephemeral secrets minted, APP_URL dev default). This follows 'absent means local' (L1011) and assertNotProduction does refuse that case, but a production host that forgot APP_ENV and is not Railway boots in development mode.",
+  "The default platform signal compares RAILWAY_ENVIRONMENT_NAME to 'production' exactly (case-sensitive) and only Railway is known; other hosts need platformSignals from the app.",
+  "module.json env has only a boolean 'required' (schema), so APP_URL and DATABASE_URL, required only in production by envSpec, show as required in AGENT.md and .env.example; consistent with the schema, noted only."
+ ],
+ "mutation_summary": "Declared probes: 10/10 killed (INV-1, 2, 3, 4, 5, 6, 8, 9, 10, 11), each cited test passing unmutated. Own mutations: 15, 14 killed (placeholder check off, app denylist off, committed list off, NODE_ENV-ambiguity refusal off, platform raise off, name marker off, ephemeral warning demoted, ephemeral bytes fixed, resolveSecret weak-in-production off, resolveSecret learning off, non-secret default in production, problem pushed twice, ephemeral allowed in production in resolveSecret, staging not strict); 1 survived: base64 padding regex made quadratic (INV-14 guard lacks a run-of-padding seed). Behavioural attacks broke INV-1 (base64Key denylist; denylist over 512 characters), INV-9 (no-source values read as development) and INV-11 (secrets over 4096 characters not learned).",
+ "notes": "Held: no value, secret or not, appears in any problem, EnvError message, stack or JSON form, including when a SecretSource or a schema parser throws an Error whose message and cause carry the value (EnvError has no cause). A failing SecretSource refuses; a placeholder or over-cap value in a higher source falls through to a lower one with a warning (documented). APP_ENV: unset is development, an unreadable value (zero-width character, placeholder, wrong case) is production with an error, staging refuses as production, platform signal raises only. Hostile inputs at the 65,536 cap (padding runs, angle brackets, placeholders, emoji, URL and postgres prefixes) read in 3 to 14 ms per 5 reads; a 5,000-entry app denylist costs about 1 ms. The builder's deviation (composeEnv needs a source passed in) is consistent with C06 and the spec's app-layer generated env file; the unit's own defect is only what it does when the source is missing (finding 4). Experiments ran in /tmp/fv-core-config-env-1, deleted afterwards; probe files were never written to the repository."
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- [security] An attribute selector with whitespace or a comment inside its matcher or namespace prefix (`[lang | = "en"]`, `[lang |/**/= "en"]`, `[* | lang]`, `[ | lang]`) is malformed, as a browser reads it: the list it sits in is untrusted, so the taught repair plus such an item no longer certifies a failing theme. Any `@namespace` in overrides.css fails the gate closed, like `@import` (INV-12, INV-14).
+- [security] `<!--` and `-->` are CDO/CDC tokens: ignored at the top level, kept in a value, which then is no colour and fails closed (INV-12).
+- [fix] Nested rules are read in linear time: a declaration is tried only where an ident and `:` start one, and a non-custom one ends at its first `{}` block. Tests pin the three island guards (three compounds, a nested island selector, an untrusted list) and a nested-rule time ladder.
+
 ## 0.1.6
 
 - [security] The contrast gate judges every forced-mode island as well as the page root: tokens.css themes a subtree with its own `data-mode` through `[data-theme="<id>"] [data-mode="<m>"]` at (0,2,0), so a root-only repair (`[data-theme="<id>"][data-mode="<m>"]` alone, or `:root { ... !important }`) no longer certifies a theme the islands render below AA. The repair is `[data-theme="<id>"][data-mode="<m>"], [data-theme="<id>"] [data-mode="<m>"]` (INV-12, INV-14).
