@@ -8,17 +8,20 @@
 // problem rather than answer ok:true.
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { readCssColor } from "../src/cascade";
 import { buildTokens, gateCss, tokenManifest, type ContrastGateResult } from "../src/index";
 import { plainTheme } from "./helpers/fixture";
 
-type Transform = (o: { filename: string; code: Uint8Array; minify: boolean; errorRecovery: boolean; targets?: { chrome: number } }) => { code: Uint8Array };
-const reference = ((): Transform | null => {
+type Transform = (o: { filename: string; code: Uint8Array; minify?: boolean; errorRecovery: boolean; targets?: { chrome: number }; visitor?: { Declaration: (d: { property: string }) => void } }) => { code: Uint8Array };
+type Bundle = (o: { filename: string; resolver: { read: (f: string) => string; resolve: (s: string) => string } }) => Promise<{ code: Uint8Array }>;
+const lightning = ((): { transform: Transform; bundleAsync: Bundle } | null => {
   try {
-    return (createRequire(import.meta.url)("lightningcss") as { transform: Transform }).transform;
+    return createRequire(import.meta.url)("lightningcss") as { transform: Transform; bundleAsync: Bundle };
   } catch {
     return null;
   }
 })();
+const reference = lightning?.transform ?? null;
 
 const theme = plainTheme();
 const tokensCss = buildTokens(theme, { targets: ["css"] }).files["tokens.css"] ?? "";
@@ -74,6 +77,16 @@ const HOSTILE: readonly string[] = [
   "@scope (:root.dark) { & { --ink-3: #3a3a3a; } }",
   `@namespace url(urn:x);\n${LOW}\n${FIX}`,
   `@media print { @layer b, a; }\n@layer a { ${D} { --ink-3: #3a3a3a !important; } }\n@layer b { ${D} { --ink-3: #a1a19b !important; } }`,
+  // round 9: :not() under a closed world, @import conditions, @container, var() glued to text, legacy rgb()
+  ".dark { --ink-3: #3a3a3a; }\n.dark:not(:root .dark) { --ink-3: #a1a19b; }",
+  ...["[class~=dark]", "[class]", "[class*=dar]"].map((a) => `:root.dark, .dark { --ink-3: #3a3a3a; }\n.dark:not(${a}) { --ink-3: #a1a19b; }`),
+  ".dark { --ink-3: #3a3a3a; }\n:root.dark, .dark:not(body) { --ink-3: #a1a19b; }",
+  `${LOW}\n:root.dark:not([lang]), :root[data-mode=dark]:not([lang]), .dark:not([lang]), [data-mode=dark]:not([lang]) { --ink-3: #a1a19b; }`,
+  `@import url("fonts.css") layer(fix);\n@layer base { ${FIX_IMPORTANT} }\n@layer fix { ${D} { --ink-3: #3a3a3a !important; } }`,
+  `@import url("fix.css") supports(display: nonsense-value);\n${LOW}`,
+  ":root { --k: #a1a19b; }\n:root.dark, :root[data-mode=dark] { --k: #3a3a3a; }\n@container (min-width: 0px) { :root.dark, :root[data-mode=dark] { --k: #a1a19b; } .dark, [data-mode=dark] { --ink-3: var(--k); } }",
+  `${LOW}\n@starting-style { ${FIX} }`,
+  ...["--h: a1a19; --ink-3: #var(--h)b", "--d: 16; --ink-3: rgb(var(--d)1 161 155)", "--ink-3: rgb(63%, 161, 155)"].map((v) => `@property --ink-3 { syntax: "<color>"; inherits: true; initial-value: #3a3a3a; }\n${D} { --ink-3: #3a3a3a; ${v}; }`),
 ];
 const BENIGN: readonly string[] = [
   FIX,
@@ -81,9 +94,11 @@ const BENIGN: readonly string[] = [
   `@layer fix { ${FIX} }`,
   `@layer fix.more { ${FIX_IMPORTANT} }`,
   `.x { --a: url(a/b.png); --b: url("a'b"); }\n${FIX}`,
-  `${LOW}\n${D} { &:not(.never) { --ink-3: #a1a19b; } }`,
+  `${LOW}\n${D} { &:not(.theme-light) { --ink-3: #a1a19b; } }`,
   `${LOW}\n:root { &.dark, &[data-mode=dark] { --ink-3: #a1a19b; } &:hover { --gap: 1px; } }\n.dark, [data-mode=dark] { --ink-3: #a1a19b; }`,
   `@media (prefers-color-scheme: dark) { ${FIX} }`,
+  `${LOW}\n.dark:not(.theme-light), [data-mode=dark]:not([data-mode=light]), :root.dark:not(:root.theme-light), :root[data-mode=dark] { --ink-3: #a1a19b; }`,
+  `${D} { --d: 161; --ink-3: rgb(var(--d), 161, 155); }`,
 ];
 
 describe.skipIf(reference === null)("[INV-design-tokens-build-22] differential: where an independent CSS parser and the gate disagree, the gate fails", () => {
@@ -97,7 +112,7 @@ describe.skipIf(reference === null)("[INV-design-tokens-build-22] differential: 
   };
   for (const lower of [false, true]) {
     const how = lower ? "lowered for chrome 100 (nesting flattened)" : "re-serialised as written";
-    it(`every hostile stylesheet from rounds 5 to 8, ${how}: a disagreement on the dark --ink-3 pairs is never ok:true`, () => {
+    it(`every hostile stylesheet from rounds 5 to 9, ${how}: a disagreement on the dark --ink-3 pairs is never ok:true`, () => {
       let compared = 0;
       for (const text of HOSTILE) {
         const ref = normalised(text, lower);
@@ -118,4 +133,41 @@ describe.skipIf(reference === null)("[INV-design-tokens-build-22] differential: 
       }
     });
   }
+});
+
+describe.skipIf(lightning === null)("[INV-design-tokens-build-22] round 9: imports and colours against lightningcss", () => {
+  it("an @import layer() or supports() that lightningcss bundles into another order is never ok:true in the gate", async () => {
+    const cases: [string, string, string][] = [
+      [`@import url("fonts.css") layer(fix);\n@layer base { ${FIX_IMPORTANT} }\n@layer fix { ${D} { --ink-3: #3a3a3a !important; } }`, "fonts.css", "@font-face { font-family: x; src: url(x.woff2); }"],
+      [`@import url("fix.css") supports(display: nonsense-value);\n${LOW}`, "fix.css", FIX_IMPORTANT],
+    ];
+    for (const [over, name, text] of cases) {
+      const files: Record<string, string> = { "/o.css": over, [`/${name}`]: text };
+      const bundled = Buffer.from((await (lightning as { bundleAsync: Bundle }).bundleAsync({ filename: "/o.css", resolver: { read: (f) => files[f] ?? "", resolve: (s) => `/${s}` } })).code).toString();
+      expect(gate(bundled).ok, bundled).toBe(false); // what a browser shows fails
+      const ours = gateCss([{ name: "tokens.css", text: tokensCss }, { name, text }, { name: "overrides.css", text: over }], manifest, { ignore: [{ selector: "@import", reason: "the file is passed in css" }] });
+      expect(ours.ok, over).toBe(false);
+    }
+  });
+  it("every rgb()/hsl() spelling the reader reads as a colour, lightningcss parses as a colour too", () => {
+    const kind = (v: string): string => {
+      let k = "";
+      (lightning as { transform: Transform }).transform({ filename: "a.css", code: Buffer.from(`.a{color:${v}}`), errorRecovery: true, visitor: { Declaration: (d) => void (k = d.property) } });
+      return k;
+    };
+    const channel = ["161", "63%", "1e2", "none", ".5"];
+    let read = 0;
+    for (const fn of ["rgb", "rgba", "hsl", "hsla"])
+      for (const a of fn.startsWith("hsl") ? ["60", "60deg", "63%", "none"] : channel)
+        for (const b of channel)
+          for (const c of channel)
+            for (const alpha of ["", "0.5", "50%", "none"])
+              for (const sep of [", ", " "]) {
+                const v = `${fn}(${[a, b, c].join(sep)}${alpha === "" ? "" : sep === " " ? ` / ${alpha}` : `${sep}${alpha}`})`;
+                if (readCssColor(v) === null) continue;
+                read++;
+                expect(kind(v), v).toBe("color");
+              }
+    expect(read).toBeGreaterThan(500);
+  });
 });

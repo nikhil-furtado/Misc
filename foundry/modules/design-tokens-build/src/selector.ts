@@ -1,11 +1,9 @@
-// Selectors as the gate needs them: one canonical spelling (lower-case pseudo-classes and type selectors, attribute
-// values quoted, the `i` flag lower-cased), specificity, and whether a selector matches one element state of a scope:
-// the root (`:root`, `html`) or an island, with the classes and attributes its one selector names. It reads a plain
-// subset with certainty and refuses the rest (null from parse, which the CSS reader turns into "unreadable"): no
-// escapes, identifiers that a browser takes as identifiers, a type or `*` only first in a compound, a pseudo-element
-// (known, not functional) only at the end of the last compound and never inside :is(), known pseudo-classes, and of
-// the functional ones only :is(), :where() and :not(). What it reads but cannot decide (`:hover`, a combinator, `*`
-// alone) is "no" or "unknown", which the gate treats as not placed and reports. Nesting capped at MAX_SELECTOR_NESTING.
+// Selectors as the gate needs them: a canonical spelling, specificity, and whether a selector matches one element state
+// of a scope (the root `:root` / `html`, or an island) by the classes and attributes its one selector names. It reads a
+// plain subset and refuses the rest (parse null: the CSS reader calls it unreadable): no escapes, a type or `*` only
+// first in a compound, a known pseudo-element only at the very end, known pseudo-classes, :is(), :where(), :not(), and
+// inside :not() no combinator, no type but html and no [class] / [id]. What it reads but cannot decide (`:hover`, a
+// combinator, a class or attribute no scope state names) is "no" or "unknown": not placed, so reported.
 
 /** Deepest `:is(:not(...))` nesting read; deeper selectors are unreadable (not placed). */
 export const MAX_SELECTOR_NESTING = 16;
@@ -16,8 +14,7 @@ type Simple =
   | { readonly k: "id" | "class"; readonly name: string }
   | { readonly k: "attr"; readonly name: string; readonly op: string; readonly value: string; readonly flag: string }
   | { readonly k: "pseudo"; readonly name: string; readonly list: Complex[] | null }
-  | { readonly k: "element"; readonly name: string }
-  | { readonly k: "nest" };
+  | { readonly k: "element"; readonly name: string };
 type Complex = { readonly parts: Simple[][]; readonly combinators: string[] };
 const LIST_PSEUDO = new Set(["is", "where", "not"]);
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
@@ -111,9 +108,6 @@ function compound(r: Reader, depth: number): Simple[] {
     if (c === "*") {
       r.i++;
       out.push({ k: "type", name: "*" });
-    } else if (c === "&") {
-      r.i++;
-      out.push({ k: "nest" });
     } else if (c === "#" || c === ".") {
       r.i++;
       out.push({ k: c === "#" ? "id" : "class", name: r.ident() });
@@ -169,6 +163,10 @@ function pseudo(r: Reader, depth: number): Simple {
   if (!(element || LEGACY_ELEMENTS.has(name))) return CLASSES.has(name) ? { k: "pseudo", name, list: null } : bad("an unknown pseudo-class");
   return depth === 0 && ELEMENTS.has(name) ? { k: "element", name } : bad("an unknown pseudo-element or one inside :is()");
 }
+/** Inside :not() (`neg`), a browser tests the element's real classes, attributes, type and ancestors, which a state does not list. */
+const negOk = (xs: readonly Complex[], neg: boolean): boolean => xs.every((c) => !(neg && c.parts.length > 1) && c.parts.every((p) => p.every((x) => simpleOk(x, neg))));
+const simpleOk = (x: Simple, neg: boolean): boolean =>
+  x.k === "pseudo" ? x.list === null || negOk(x.list, neg || x.name === "not") : !neg || (x.k === "type" ? x.name === "html" : x.k !== "attr" || !["class", "id"].includes(x.name));
 const cache = new Map<string, Complex[] | null>();
 /** True when the selector (or list) is one this reader reads with certainty (the CSS reader stops on any other). */
 export const isReadableSelector = (sel: string): boolean => parse(sel) !== null;
@@ -182,7 +180,7 @@ function parse(sel: string): Complex[] | null {
       const r = new Reader(sel);
       out = list(r, 0);
       r.ws();
-      if (r.i < sel.length) out = null;
+      if (r.i < sel.length || !negOk(out, false)) out = null;
     } catch {
       out = null;
     }
@@ -204,10 +202,8 @@ function writeSimple(x: Simple): string {
       return `[${x.name}${x.op === "" ? "" : `${x.op}"${escString(x.value)}"${x.flag === "i" ? " i" : ""}`}]`;
     case "pseudo":
       return `:${x.name}${x.list ? `(${x.list.map(writeComplex).join(", ")})` : ""}`;
-    case "element":
-      return `::${x.name}`;
     default:
-      return "&";
+      return `::${x.name}`;
   }
 }
 const writeComplex = (c: Complex): string => c.parts.map((p, i) => `${i > 0 ? (c.combinators[i - 1] === " " ? " " : ` ${c.combinators[i - 1] ?? " "} `) : ""}${p.map(writeSimple).join("")}`).join("");
@@ -246,9 +242,11 @@ export interface ScopeElement {
   readonly attrs: readonly { readonly name: string; readonly value: string | null }[];
   /** The state's selector, canonical: a rule selector written exactly so matches whatever its shape. */
   readonly exact: ReadonlySet<string>;
+  /** The `.class`, `#id` and `[attr` names some scope state names (knownNames): one absent from this state is absent from the element; any other may be present. Undefined: all are absent. */
+  readonly known?: ReadonlySet<string> | undefined;
 }
 /** The element state one selector describes (`:root`, `:root.dark`, `.dark`, `[data-theme="x"] [data-mode="dark"]` ...). */
-export function scopeElement(selector: string): ScopeElement {
+export function scopeElement(selector: string, known?: ReadonlySet<string>): ScopeElement {
   const [types, ids, classes] = [new Set<string>(), new Set<string>(), new Set<string>()];
   const attrs: { name: string; value: string | null }[] = [];
   let root = false;
@@ -262,13 +260,17 @@ export function scopeElement(selector: string): ScopeElement {
     else if (x.k === "class") classes.add(x.name);
     else if (x.k === "attr") attrs.push({ name: x.name, value: x.op === "=" ? x.value : null });
   }
-  return { root, types, ids, classes, attrs, exact: new Set([canonicalSelector(selector)]) };
+  return { root, types, ids, classes, attrs, exact: new Set([canonicalSelector(selector)]), known };
 }
+/** The class, id and attribute names the scope states name: the closed world the states partition. */
+export const knownNames = (states: readonly string[]): Set<string> =>
+  new Set(states.flatMap((s) => ((e) => [...[...e.classes].map((c) => `.${c}`), ...[...e.ids].map((c) => `#${c}`), ...e.attrs.map((a) => `[${a.name}`)])(scopeElement(s))));
 type Tri = "yes" | "no" | "unknown";
 type Hit = { readonly t: Tri; readonly anchored: boolean };
 const YES: Hit = { t: "yes", anchored: true };
 const NO: Hit = { t: "no", anchored: false };
 const UNKNOWN: Hit = { t: "unknown", anchored: false };
+const absent = (el: ScopeElement, key: string): Hit => (el.known && !el.known.has(key) ? UNKNOWN : NO);
 function attrHit(el: ScopeElement, x: Extract<Simple, { k: "attr" }>): boolean {
   const ci = x.flag === "i";
   return el.attrs.some((a) => {
@@ -295,15 +297,13 @@ function simpleHit(el: ScopeElement, x: Simple): Hit {
       if (x.name === "*") return { t: "yes", anchored: false };
       return (x.name === "html" && el.root) || el.types.has(x.name) ? YES : NO;
     case "id":
-      return el.ids.has(x.name) ? YES : NO;
+      return el.ids.has(x.name) ? YES : absent(el, `#${x.name}`);
     case "class":
-      return el.classes.has(x.name) ? YES : NO;
+      return el.classes.has(x.name) ? YES : absent(el, `.${x.name}`);
     case "attr":
-      return attrHit(el, x) ? YES : NO;
+      return attrHit(el, x) ? YES : el.attrs.some((a) => a.name === x.name) ? NO : absent(el, `[${x.name}`);
     case "element":
       return NO;
-    case "nest":
-      return el.root ? YES : NO;
     default: {
       if (x.name === "root" || x.name === "scope") return el.root ? YES : NO;
       if (x.list === null) return UNKNOWN;

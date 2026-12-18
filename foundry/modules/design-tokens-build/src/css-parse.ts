@@ -1,20 +1,13 @@
-// A small, linear CSS reader for token stylesheets: style rules with their selectors, declarations (`!important`
-// noted), cascade layer (`@layer a { }`, nested `a.b`, anonymous, `@layer a, b;` statements) and the conditional
-// at-rules around them (@media, @supports, @container, @starting-style). Nested rules are flattened: a nested selector
-// is `&` then `.`, `:`, `[`, `#`, whitespace or a combinator (`&` is the parent, a list as `:is(...)`), or starts with
-// `.`, `#`, `[` or `:` (a descendant); bare declarations in a nested group rule belong to the parent's selectors under
-// that condition. Any other `&`, a declaration after a nested block in the same block, `@scope`, a `@layer` inside a
-// conditional rule and an at-rule statement other than @layer, @import, @charset (first), @plugin, @config are unreadable.
-// It reads only a plain, well-formed subset with certainty and FAILS CLOSED on the rest: anything it does not fully
-// model (an escape or control character outside a string, an unclosed string, comment or block, a closer that matches
-// no opener, a `{` inside ( ), [ ] or a custom property's { } value, url( holding anything but a plain address, an HTML
-// comment marker, a `;` or text outside a declaration list that is not an at-rule statement, a stray `}`, an at-rule
-// name not followed by whitespace, `(`, a quote or its end, an at-rule statement inside a style rule, a `@layer` whose
-// names are not plain `a` / `a.b` identifiers) stops the file there and lands in `unreadable` with its line, rather
-// than being measured past. Only [ \t\n\r\f] is whitespace; a declaration name that is not an identifier is dropped.
-// `@property`, `@import`, `@plugin` and `@config` are kept for the gate; other at-rule blocks (@keyframes, @font-face,
-// @theme) are skipped, and every custom property declared inside one is kept in `skipped` for the gate to report.
-// Bounded: input size, nesting depth, selectors per rule and flattened selector characters per file (RangeError past one).
+// A small, linear CSS reader for token stylesheets: style rules (selectors, declarations with `!important` noted), the
+// cascade layer (`@layer a { }`, `a.b`, anonymous, `@layer a, b;`) and the @media / @supports conditions around them.
+// Nested rules are flattened (`&` then `.`, `:`, `[`, `#`, whitespace or a combinator; or a nested selector starting
+// with `.`, `#`, `[` or `:`); bare declarations in a nested group rule belong to the parent's selectors under it.
+// It reads a plain, well-formed subset and FAILS CLOSED on the rest: whatever it does not model with certainty (the
+// cases are listed at each `bad(...)` and in AGENT.md: escapes, unbalanced or stray structure, @scope, @container,
+// @starting-style, an @import with conditions or after a rule, other at-rule statements ...) stops the file there and
+// lands in `unreadable` with its line. `@property`, `@import`, `@plugin` and `@config` are kept for the gate; custom
+// properties inside other at-rule blocks (@keyframes, @theme) are kept in `skipped`. Bounded: total input size, nesting
+// depth, selectors per rule and flattened selector characters per file (RangeError past one).
 import { cssNorm as norm, cssTrim, isReadableSelector } from "./selector";
 
 /** One declaration. */
@@ -49,7 +42,7 @@ export interface ParsedCss {
 
 /** One stylesheet to read, in cascade order. */
 export type CssSource = { readonly name: string; readonly text: string };
-/** Inputs above this size are refused (a token file is a few kilobytes). */
+/** Inputs above this size, all files together, are refused (a token file is a few kilobytes). */
 export const MAX_CSS_BYTES = 4_000_000;
 /** Deepest nesting of blocks read. */
 export const MAX_CSS_DEPTH = 64;
@@ -59,7 +52,11 @@ export const MAX_RULE_SELECTORS = 1_000;
 const MAX_RULE_SELECTOR_CHARS = 200_000;
 type StyleFrame = { kind: "style"; selectors: string[]; decls: CssDecl[]; line: number; order: number; implicit: boolean; nested: boolean; prop?: string };
 type Frame = StyleFrame | { kind: "layer" } | { kind: "cond" } | { kind: "skip"; at: string };
-const CONDITIONAL = new Set(["media", "supports", "container", "starting-style"]);
+const CONDITIONAL = new Set(["media", "supports"]);
+/** At-rules whose meaning the gate does not model: @scope, and conditions a browser evaluates per element. */
+const REFUSED = new Set(["scope", "container", "starting-style"]);
+/** A plain `@import "x.css"` / `url(x.css)`; layer(), supports() or a media list is not applied to the file passed in its place. */
+const BARE_IMPORT = /^(?:url\([ \t\n\r\f]*(?:"[^"]*"|'[^']*'|[^ \t\n\r\f"'()]*)[ \t\n\r\f]*\)|"[^"]*"|'[^']*')$/i;
 /** Split on commas that are not inside parentheses, brackets or strings. */
 export function splitTopLevel(s: string, sep = ","): string[] {
   const out: string[] = [];
@@ -140,15 +137,17 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
   };
   let anon = 0;
   let order = 0;
+  let total = 0;
   for (const src of sources) {
     const text = src.text;
-    if (text.length > MAX_CSS_BYTES) throw new RangeError(`${src.name} is larger than ${MAX_CSS_BYTES} characters`);
+    if ((total += text.length) > MAX_CSS_BYTES) throw new RangeError(`${src.name}: the stylesheets are larger than ${MAX_CSS_BYTES} characters together`);
     let selectorChars = Math.min(4 * text.length + 65_536, MAX_CSS_BYTES); // flattened selector text this file may produce
     const stack: Frame[] = [];
     const styles: StyleFrame[] = []; // the open style frames, innermost last
     const layerPath: string[] = [];
     const conds: string[] = [];
     let skip = 0;
+    let body = false; // a block was opened: an @import after it is ignored by a browser
     let skipAt = "";
     let buf = "";
     let blank = true;
@@ -199,7 +198,10 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
             if (!names.every(layerName)) bad("a @layer statement whose names are not plain a or a.b identifiers", bufLine);
             if (conds.length > 0) bad("a @layer statement inside a conditional rule", bufLine);
             for (const n of names) addLayer([...layerPath, n].join("."));
-          } else if (/^(?:import|plugin|config)$/.test(a.name)) imports.push({ file: src.name, line: bufLine, text: s.slice(0, 120) });
+          } else if (/^(?:import|plugin|config)$/.test(a.name)) {
+            if (a.name === "import" && (body || !BARE_IMPORT.test(a.rest))) bad("an @import with layer(), supports() or a media list, or after a rule (no ignore excuses it)", bufLine);
+            imports.push({ file: src.name, line: bufLine, text: s.slice(0, 120) });
+          }
           else if (a.name !== "charset" || i !== (/^@charset "[^"\\\n]*";/.exec(text)?.[0].length ?? 0) - 1) bad("an at-rule statement other than @layer, @import, @plugin, @config or a first @charset \"...\";", bufLine);
         }
       }
@@ -231,6 +233,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
       const startLine = blank ? line : bufLine;
       const top = stack[stack.length - 1];
       if (top?.kind === "style") top.nested = true;
+      body = true;
       reset();
       if (skip > 0) return push({ kind: "skip", at: skipAt });
       if (prelude === "") bad("a { } block with no selector or at-rule before it", startLine);
@@ -245,7 +248,7 @@ export function parseCss(sources: readonly CssSource[]): ParsedCss {
         } else if (CONDITIONAL.has(name)) {
           conds.push(`${name} ${rest}`.trim());
           push({ kind: "cond" });
-        } else if (name === "scope") bad("@scope, which the gate does not model", startLine);
+        } else if (REFUSED.has(name)) bad(`@${name}, which the gate does not model`, startLine);
         else if (name === "property" && /^--[\w-]+$/.test(rest)) return push({ kind: "style", selectors: [], decls: [], line: startLine, order: order++, implicit: false, nested: false, prop: rest.slice(2) });
         else {
           if (name === "plugin" || name === "config") imports.push({ file: src.name, line: startLine, text: prelude.slice(0, 120) });

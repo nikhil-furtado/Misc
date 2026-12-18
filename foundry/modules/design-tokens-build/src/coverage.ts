@@ -1,9 +1,6 @@
-// What the gate must not let pass unmeasured. `looksLikeColor` says a value is a colour even when the colour reader
-// cannot read it (color-mix(), lab(), light-dark(), a named colour): such a token is reported, never skipped.
-// `unplacedProblems` walks every parsed rule after measuring and reports each colour declaration that no measured
-// scope took into account (a selector no scope describes, `*`, `body`, a descendant, a condition left out), with
-// file:line, unless an explicit ignore entry with a reason names its selector or condition; and every colour declared
-// inside a skipped at-rule (@theme, @keyframes, @utility ...), always when it sets or shadows a gated token.
+// What the gate must not let pass unmeasured: `looksLikeColor` (a colour the reader cannot read is reported, never
+// skipped) and `unplacedProblems`, which reports, with file:line, each colour declaration no measured state took into
+// account (unless a reasoned ignore names its selector or condition), each colour inside a skipped at-rule, and imports.
 import { isTriplet, readCssColor } from "./cascade";
 import type { CssRule, ParsedCss } from "./css-parse";
 import { canonicalSelector } from "./selector";
@@ -149,9 +146,8 @@ export function unplacedProblems(css: ParsedCss, measured: ReadonlyMap<CssRule, 
   }
   for (const im of css.imports) {
     const at = `@${(/^@([\w-]+)/.exec(im.text)?.[1] ?? "import").toLowerCase()}`;
-    if (ignores.some((g) => g.selector === at)) continue;
-    if (at === "@import") out.push(`${im.file}:${im.line}: ${im.text} loads a stylesheet the gate cannot follow; pass the imported file in css, in cascade order (or ignore selector "@import" with a reason)`);
-    else out.push(`${im.file}:${im.line}: ${im.text} loads code the gate cannot follow (it can set any token, even !important); ignore selector "${at}" with a reason once you know it sets no colour token`);
+    const what = at === "@import" ? "a stylesheet" : "code";
+    if (!ignores.some((g) => g.selector === at)) out.push(`${im.file}:${im.line}: ${im.text} loads ${what} the gate cannot follow (it can set any token, even !important); pass an imported stylesheet in css, in cascade order, or ignore selector "${at}" with a reason once you know it sets no colour token`);
   }
   for (const p of css.properties) {
     const inherits = p.decls.find((d) => d.prop.toLowerCase() === "inherits")?.value.toLowerCase();

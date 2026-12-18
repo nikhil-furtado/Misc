@@ -1,16 +1,15 @@
-// The contrast gate over the final cascade: stylesheets in order (tokens.css, then overrides.css), one or more scopes,
-// and a manifest of pairs. A scope is a list of element states (html, html.dark, a .dark island inheriting from html),
-// each measured on its own. Each pair is measured with WCAG 2 (a translucent foreground is painted over its
-// background; a translucent background over the scope's canvas, an approximation), and again in every combination of
-// the conditions (@media, @supports, @container) that set a colour, up to MAX_VARIANTS (none once MAX_TOKEN_PROBLEMS token problems are listed: the gate then fails and says so). It fails closed: a colour token that no pair names and no
-// exemption explains fails, a colour it cannot read fails, a colour declaration no measured scope took into account
-// fails with file:line (coverage.ts), and a gate that measured no scope or no pair fails. Optional rules: required
-// tokens, a banned hue band for chart slots, a minimum CIEDE2000 between adjacent slots, and the unlayered
-// :focus-visible rule Tailwind v4 needs.
+// The contrast gate over the final cascade: stylesheets in order (tokens.css, then overrides.css), scopes of element
+// states (html, html.dark, a .dark island inheriting from html, each measured alone) and a manifest of pairs, measured
+// with WCAG 2 (translucent colours painted over the background, a translucent background over the canvas) and again in
+// every combination of the @media / @supports conditions that set a colour (MAX_VARIANTS, MAX_CONDITIONS). It fails
+// closed: an unpaired or unreadable colour token, a colour declaration no measured state took into account
+// (coverage.ts), an unreadable stylesheet, no measured scope or pair. Optional: required tokens, chart hue band and
+// CIEDE2000 distance, the unlayered :focus-visible rule Tailwind v4 needs.
 import { contrast, deltaE2000, type Rgb } from "../../design-color-science/src/index";
 import { hexOf } from "./color";
 import { parseCss, type CssRule, type CssSource, type ParsedCss } from "./css-parse";
 import { cascadeOf, canonicalSelector, isRootState, isTriplet, matchRules, readCssColor, resolveVars, scopeSelectors, withInherited, type RuleMatch, type ScopedValue } from "./cascade";
+import { knownNames } from "./selector";
 import { checkIgnores, colourNames, condKey, isColorDecl, isIgnored, isTailwindInternal, looksLikeColor, unplacedProblems, type GateIgnore } from "./coverage";
 import type { Exemption } from "./emit-data";
 
@@ -45,7 +44,7 @@ export interface ContrastGateOptions {
   readonly minDeltaE?: number;
   /** Require an unlayered, unconditional `:focus-visible` rule that sets the outline style to solid. */
   readonly focusRing?: boolean;
-  /** Measure every combination of the conditions (@media, @supports, @container) that set a colour as an extra variant of each state, beside the base (default true). false leaves them unmeasured, and the gate then reports each one. */
+  /** Measure every combination of the conditions (@media, @supports) that set a colour as an extra variant of each state, beside the base (default true). false leaves them unmeasured, and the gate then reports each one. */
   readonly conditions?: boolean;
   /** Groups of conditions that are never true together (`["media (prefers-color-scheme: dark)", "media (prefers-color-scheme: light)"]`). */
   readonly exclusive?: readonly (readonly string[])[];
@@ -135,6 +134,8 @@ const sameRgb = (a: Rgb | null, b: Rgb | null): boolean => a !== null && b !== n
 export const MAX_TOKEN_PROBLEMS = 500;
 /** Most condition combinations measured per state; more fail the gate (singles and all-true are still measured). */
 export const MAX_VARIANTS = 32;
+/** Most distinct conditions in one gate run; past it no variant is measured and the gate fails. */
+export const MAX_CONDITIONS = 1_000;
 /** The scopes to measure: the options' scopes, else the default scope of every manifest mode. */
 function scopesOf(manifest: GateManifest, opts: ContrastGateOptions, problems: string[]): Record<string, string | readonly string[]> {
   const modes: readonly unknown[] | undefined = manifest.modes === undefined ? undefined : Array.isArray(manifest.modes) ? (manifest.modes as readonly unknown[]) : [];
@@ -173,6 +174,9 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   const colour = colourNames(css, named);
   const colourRule = (r: CssRule): boolean => r.decls.some((d) => d.prop.startsWith("--") && isColorDecl(d.prop.slice(2), d.value, colour));
   const base = scopesOf(manifest, opts, problems);
+  const known = knownNames(Object.values(base).flatMap((s) => scopeSelectors(s)));
+  const overConds = new Set(css.rules.flatMap((r) => r.conditions)).size > MAX_CONDITIONS;
+  if (overConds) problems.push(`the stylesheets hold more than ${MAX_CONDITIONS} distinct conditions; no condition variant is measured`);
   const ignores = checkIgnores(opts.ignore, problems);
   const skip = (r: CssRule, i: number): boolean => r.conditions.length > 0 && isIgnored(r, i, ignores, true);
   const withConditions = opts.conditions !== false;
@@ -183,7 +187,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
   const mark = (ms: readonly RuleMatch[]): void => ms.forEach((m) => m.sels.forEach((i) => measured.set(m.rule, (measured.get(m.rule) ?? new Set()).add(i))));
   const initial = new Map(css.properties.flatMap((p) => p.decls.filter((d) => d.prop === "initial-value").map((d) => [p.name, { value: d.value, file: p.file, line: d.line }] as const)));
   const matchCache = new Map<string, RuleMatch[]>();
-  const matchesOf = (state: string): RuleMatch[] => matchCache.get(state) ?? (matchCache.set(state, matchRules(css, state, skip)).get(state) as RuleMatch[]);
+  const matchesOf = (state: string): RuleMatch[] => matchCache.get(state) ?? (matchCache.set(state, matchRules(css, state, skip, known)).get(state) as RuleMatch[]);
   const cascades = new Map<string, Map<string, ScopedValue>>();
   const colourMemo = new Map<string, boolean>();
   const colourish = (v: string): boolean => colourMemo.get(v) ?? (colourMemo.set(v, readCssColor(v, true) !== null || looksLikeColor(v)).get(v) as boolean);
@@ -205,7 +209,8 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
     const key = `${state}\u0001${parents.join("\u0000")}\u0001${set.join("\u0000")}`;
     const hit = cascades.get(key);
     if (hit) return hit;
-    const own = matchesOf(state).filter((m) => m.rule.conditions.every((x) => set.includes(x)));
+    const has = new Set(set);
+    const own = matchesOf(state).filter((m) => m.rule.conditions.every((x) => has.has(x)));
     mark(own);
     const p = parents.at(-1);
     const t = p === undefined ? new Map([...initial, ...cascadeOf(css, own)]) : withInherited(tokensOf(p, parents.slice(0, -1), set), cascadeOf(css, own));
@@ -237,9 +242,9 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       if (!withConditions) continue;
       const all = [...matchesOf(state), ...parents.flatMap(matchesOf)];
       const conds = [...new Set(all.filter((m) => m.rule.conditions.length > 0 && colourRule(m.rule)).flatMap((m) => m.rule.conditions))];
-      const capped = conds.length > 0 && byToken.size >= MAX_TOKEN_PROBLEMS; // past the cap the gate fails; its variants wait for the fix
+      const capped = conds.length > 0 && (overConds || byToken.size >= MAX_TOKEN_PROBLEMS); // past a cap the gate fails; its variants wait for the fix
       if (capped) mark(all);
-      unvaried += capped ? 1 : 0;
+      unvaried += capped && !overConds ? 1 : 0;
       for (const set of capped ? [] : combos(conds, opts.exclusive ?? [], name, problems)) measureScope(`${name} @${set.join(" @")}`, tokensOf(state, parents, set), baseTokens, seen, false);
     }
   }

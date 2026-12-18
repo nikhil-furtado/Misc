@@ -1,143 +1,90 @@
 {
- "unit": "core-config-env",
- "round": 4,
- "verdict": "fail",
- "status_confirmed": "draft",
- "status_claimed": "verified-partial",
- "acceptance_checked": 10,
- "acceptance_total": 10,
- "acceptance_held": 9,
- "acceptance": [
-  {
-   "item": "foundry verify core-config-env --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)",
-   "holds": true,
-   "evidence": "run-heavy node bin/foundry.mjs verify core-config-env --strict in a temp copy (cwd and HOME in /tmp/fv-core-config-env-4): C01-C06, C11-C13, C17, C19, C23, C24 pass (C24 only repo-unavailable warnings because HOME was the temp dir); C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed; exit 1, receipt verified-partial (in the temp copy). guard.mjs --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. vitest 47/47 under TZ=Asia/Kolkata and TZ=UTC, unshuffled and FOUNDRY_TEST_SHUFFLE=7 and 31."
+  "unit": "core-config-env",
+  "round": 5,
+  "verdict": "pass",
+  "status_confirmed": "verified-partial",
+  "status_claimed": "verified-partial",
+  "acceptance_checked": 10,
+  "acceptance_total": 10,
+  "acceptance_held": 10,
+  "acceptance": [
+    {"item": "foundry verify core-config-env --strict (Tier A bootstrap: strict tsc, own tests under TZ=Asia/Kolkata and UTC, guard-scanners)", "holds": true, "evidence": "run-heavy node bin/foundry.mjs verify core-config-env --strict (cwd and HOME in /tmp/fv-core-config-env-5): C01-C06, C11-C13, C17, C19, C23, C24 pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (tools/gates-runtime absent); exit 1, receipt verified-partial. guard.mjs --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings. vitest 47/47 under TZ=Asia/Kolkata and TZ=UTC, unshuffled and FOUNDRY_TEST_SHUFFLE=7."},
+    {"item": "PROVENANCE.md lists every source test file as ported or not portable with a reason; candidate verification items mapped", "holds": true, "evidence": "C24 pass; PROVENANCE.md carries the INV-17 row and a round-4 note naming the remaining limits; ledger lessons L1010, L1011, L1014, L1015 still mapped."},
+    {"item": "tsc --noEmit", "holds": true, "evidence": "run-heavy tsc -p <tmp>/tsconfig.json (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, types node) over src, test and examples: exit 0. npx eslint modules/core-config-env: exit 0, no output."},
+    {"item": "vitest: each required var removed in turn yields exactly one problem; booleans", "holds": true, "evidence": "[INV-core-config-env-7] and the boolean spelling test pass."},
+    {"item": "smoke: foundry env --check against example app exits 0 and 1", "holds": true, "evidence": "Scratch FOUNDRY_HOME (apply fixture home with the real core-config-env, core-observability and core-errors; tools/apply linked), env -i with HOME and XDG_CONFIG_HOME in the temp dir: foundry new app1 --template fixture-app --no-register installs 3 modules; env --check exit 0, exit 1 (FND-E042) after a line appended to .env.example, exit 0 after restoring it; APP_ENV=production env --prod exit 1 (FND-E040) naming APP_URL and DATABASE_URL."},
+    {"item": "vitest: precedence order, missing/short/placeholder secret refuses in production naming the variable, retired default rejected, ephemeral only where declared", "holds": true, "evidence": "Tests pass; declared probes INV-1, 2, 5, 6, 17 killed; own mutations on the round-4 code 21/23 killed (see mutation_summary)."},
+    {"item": "vitest: SecretSource is an interface; fake vault-style source merged by precedence and never logged; no vault client", "holds": true, "evidence": "secrets.test.ts precedence, fall-through and throwing-source tests pass; no network code in src."},
+    {"item": "Every security-severity invariant has a mutation probe in module.json that makes its cited test fail (C25)", "holds": true, "evidence": "All 12 declared probes (INV-1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 16, 17) applied in a temp copy; cited test run by escaped exact title under TZ=UTC: each 1 passed unmutated, 1 failed mutated: 12/12 killed."},
+    {"item": "Production boot with each required secret missing, placeholder or short refuses and names the variable; no code path derives a credential from a literal", "holds": true, "evidence": "Own probes in production: the container default (user and password both postgres), the framework init example, the square-bracket template, angle-bracket and ${...} templates (also percent-encoded), a password equal to its user name in any case, padded with tab or no-break-space, xxxxxxxx and ******** passwords, a CHANGE_ME prefix with digits, a USER:PASSWORD@HOST template, a password=... query parameter, a bad percent-escape and passwords under 8 code points all refuse naming DATABASE_URL only; no problem line carries the URL or password. Remaining word-list misses are documented (AGENT.md gotcha, denylist) and recorded as minor finding 1. No derive path exists; an ephemeral value comes only from the CSPRNG outside production for ephemeralOk fields."},
+    {"item": "src line count within the size budget for effort S (600)", "holds": true, "evidence": "src/*.ts total exactly 600 lines (63+74+113+24+66+13+148+99); C19 pass. No headroom left: any further fix must save a line elsewhere."}
+  ],
+  "invariants_attacked": 17,
+  "invariants_survived_attack": 17,
+  "prior_findings": [
+    {"finding": "major: DATABASE_URL password judgement missed the common committed/template credentials (container default, init example, square-bracket template)", "closed": "yes", "evidence": "checks.ts:12 one anchored alternation for <...>, [...] and ${...}; checks.ts:22-23 adds postgres, root, pass, randompassword; read.ts:116-117 refuses a password equal to its user name (trimmed, case folded) and one under 8 code points. Each named case refuses in production and staging by name (own probes); the bracket form also refuses as a plain SESSION_SECRET. Declared INV-17 probe and own M4, M9, M10, M16, M20, M21, M23 killed."},
+    {"finding": "minor: a bad percent-escape switched the judgement off", "closed": "yes", "evidence": "read.ts:105 decode falls back per escape (valid %XX still decoded, a bad one left as written); own M1 (fallback returns raw text) and M13 (hex without the i flag) killed; a CHANGE_ME%zz password and a bad-escape user equal to its password refuse."},
+    {"finding": "minor: only the userinfo password judged; whitespace not folded; resolveSecret/secret() URLs not judged", "closed": "yes", "evidence": "read.ts:107 reads a password= query parameter when the userinfo has none (own M2, M14 killed); read.ts:115 trims (own M17 killed; tab and no-break-space padding refuse); the resolveSecret and plain secret() gap is documented in AGENT.md line 53, the minimum the round-4 fix asked for (a vault-resolved DATABASE_URL with the container default still resolves in production: by design, documented)."},
+    {"finding": "minor: surviving mutations on user decoding (B18) and template anchoring (B21)", "closed": "yes", "evidence": "Own M6 (user not decoded), M5 (no ^), M19 (no $) and M18 (&& to ||) all killed by the new percent-encoded template user and app_user@dbhost / user1@host1 still-boots cases."}
+  ],
+  "commands_run": [
+    "python3 tools/unit_brief.py core-config-env --stdout",
+    "cd /tmp/fv-core-config-env-5 && HOME=<tmp> tools/toolchain/run-heavy -- node bin/foundry.mjs verify core-config-env --strict (exit 1, verified-partial; only runtime checks not installed)",
+    "TZ=Asia/Kolkata and TZ=UTC, each unshuffled and FOUNDRY_TEST_SHUFFLE=7, HOME and cwd in the temp dir: run-heavy -- vitest run --root <repo> modules/core-config-env (47/47 each)",
+    "run-heavy -- tsc -p <tmp>/tsconfig.json (extends tsconfig.base.json, types node, src+test+examples): exit 0",
+    "npx eslint modules/core-config-env: exit 0",
+    "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib: 18 files, 0 errors, 0 warnings",
+    "temp copy /tmp/fv-core-config-env-5/w (core-config-env, core-observability, core-errors, root vitest/tsconfig/package configs, node_modules symlinked): each declared probe applied, cited test run by escaped title under TZ=UTC: 12/12 killed",
+    "same copy: 23 own mutations of the round-4 code, whole module suite under TZ=UTC: 21 killed, 2 survived",
+    "same copy: throwaway probe tests (production composeEnv over ~50 DATABASE_URL shapes built from parts; hostile 1k-64k character URLs; IPv6 and credentialled APP_URL/OPENBAO_ADDR), removed afterwards",
+    "scratch FOUNDRY_HOME smoke with env -i HOME/XDG_CONFIG_HOME in the temp dir: foundry new app1 --template fixture-app --no-register; foundry env --check (0, 1 after a stray .env.example line, 0 restored); APP_ENV=production foundry env --prod (1, FND-E040)",
+    "git status --short; git show --stat HEAD (fix round 4 touched only modules/core-config-env and its report)",
+    "rm -rf /tmp/fv-core-config-env-5; checked no user/ or .claude/ dir in the repository and the real fleet file unmodified"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "where": "src/checks.ts:21-24 (COMMITTED_DEV_VALUES), used by src/read.ts:116",
+      "what": "Word-list misses remain for DATABASE_URL passwords that are widely committed: the postgres image README's docker run example password (the words my, secret and password run together, 16 characters), Hasura's compose default (postgres and password run together), and digit or symbol variants of listed words (password followed by 123 or 1!, the at-sign/zero spelling). Each boots in production with envProblems []. The module documents that a word list cannot be complete and offers denylist (AGENT.md line 53), so this is a word-list gap, not a fail-open shape.",
+      "fix": "Add the two compose/README words to COMMITTED_DEV_VALUES on the existing lines (no new line needed), and consider judging the password with trailing digits and punctuation stripped (a listed word plus only digits/punctuation is committed); add the cases to the INV-17 table built from parts."
+    },
+    {
+      "severity": "minor",
+      "where": "src/read.ts:107 (credentials)",
+      "what": "The judged password is the userinfo password, else the first password= query parameter. node-postgres's connection-string parser applies query parameters after the userinfo and the last duplicate wins, so a URL with a strong userinfo password plus ?password=<committed word>, or ?password=<strong>&password=<committed word>, boots while the driver would connect with the committed word; a user= query parameter is likewise ignored for the user-name equality rule. Rare shapes.",
+      "fix": "Judge every password candidate (the userinfo password and every password= value; refuse when any is weak) and use the last user= value, when present, for the equality rule; one case each."
+    },
+    {
+      "severity": "minor",
+      "where": "src/checks.ts:8-15 (PLACEHOLDERS)",
+      "what": "Unrendered template syntaxes other than ${...} are not placeholders: a bare $NAME, a {{ name }} (Helm, Ansible, and the double-brace form inside a ${...} platform reference) and %NAME% pass as a DATABASE_URL password in production. As whole plain secrets they are usually stopped by the 32-character minimum, so the exposure is mainly the postgres password.",
+      "fix": "Extend the anchored alternation in checks.ts:12 with \\{\\{[^{}]{0,200}\\}\\}, \\$[A-Z_][A-Z0-9_]{0,127} and %[A-Z_][A-Z0-9_]{0,127}% (still one line, linear) and add cases."
+    },
+    {
+      "severity": "minor",
+      "where": "src/read.ts:148-150 (postgresUrl parse) and AGENT.md Gotchas",
+      "what": "False refusals (fail-closed) of URL shapes libpq accepts but WHATWG URL parsing rejects: a multi-host URL (h1:5432,h2:5432 with target_session_attrs) and a URL with credentials and an empty host (user:pw@/db?host=/cloudsql/...) both read 'DATABASE_URL is not a URL' and refuse production boot. Ordinary shapes all boot: managed-database URLs with long random passwords (Railway, Neon, Heroku, Supabase pooler), an IAM/token URL with no password, a unix socket via ?host= with no userinfo or a percent-encoded host, localhost with ?host=/cloudsql, IPv6 hosts, an upper-case scheme. Not a security issue, but undocumented.",
+      "fix": "Add one AGENT.md gotcha: a postgresUrl must parse as a WHATWG URL, so use a single host (localhost plus ?host=<socket dir> for a socket) rather than a host list or an empty host after credentials."
+    },
+    {
+      "severity": "minor",
+      "where": "test/production.test.ts:84-128 ([INV-core-config-env-17])",
+      "what": "Two own mutations survive with every test green: M8 (user name not trimmed before the equality rule; near-equivalent) and M11 (the 8-character floor counted in UTF-16 units instead of code points, so a password of four astral characters would boot). Also a whitespace-only password (percent-encoded spaces) is treated as no password and boots; rare.",
+      "fix": "Add a four-astral-character password case to INV-17 (refuses as under 8 characters) and, optionally, refuse a userinfo password that trims to empty when the raw password is non-empty."
+    }
+  ],
+  "open_issues": [
+    "Cross-unit (owner foundry-cli-apply, open since round 2, needs integrator decision): the generated src/foundry/_generated/env.ts in the scratch app made this round still emits composeEnv(envSpecs) with no source and no assertBoot/BootHook wiring, so a generated app reads with no source (fails closed: production, NO_SOURCE error) and the aggregate boot check is not reachable from generated code.",
+    "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 with status verified-partial; kit-conformance must re-run it.",
+    "Cosmetic, carried from round 4: the APP_ENV, APP_URL and DATABASE_URL doc lines in module.json (shown by foundry env --prod and the AGENT.md table) differ from the doc strings in src/env.ts; INV-13 compares level, secrecy and default only.",
+    "src is exactly at its 600-line budget: the minor fixes above that need a new line must save one elsewhere."
+  ],
+  "mutation_summary": {
+    "declared_probes": 12,
+    "declared_killed": 12,
+    "own_mutations": 23,
+    "own_killed": 21,
+    "own_survived": ["M8 user name not trimmed before the equality rule (near-equivalent)", "M11 8-character floor counted in UTF-16 units instead of code points"]
   },
-  {
-   "item": "PROVENANCE.md lists every source test file as ported or not portable with a reason; candidate verification items mapped",
-   "holds": true,
-   "evidence": "C24 pass; PROVENANCE.md row for the new INV-17 test present; ledger lessons L1010, L1011, L1014, L1015 still mapped."
-  },
-  {
-   "item": "tsc --noEmit",
-   "holds": true,
-   "evidence": "run-heavy tsc -p <tmp>/tsconfig.cce.json (extends tsconfig.base.json: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, types node) over src, test and examples: exit 0. npx eslint modules/core-config-env: exit 0."
-  },
-  {
-   "item": "vitest: each required var removed in turn yields exactly one problem; booleans",
-   "holds": true,
-   "evidence": "[INV-core-config-env-7] and the boolean spelling test pass."
-  },
-  {
-   "item": "smoke: foundry env --check against example app exits 0 and 1",
-   "holds": true,
-   "evidence": "Scratch FOUNDRY_HOME (apply fixture home with the real core-config-env, core-observability and core-errors, tools/apply linked), HOME and XDG_CONFIG_HOME in the temp dir: foundry new app1 --template fixture-app --no-register installs 3 modules; env --check exit 0, exit 1 after a line appended to .env.example, exit 0 after restore; APP_ENV=production env --prod exit 1 (FND-E040) naming APP_URL and DATABASE_URL."
-  },
-  {
-   "item": "vitest: precedence order, missing/short/placeholder secret refuses in production naming the variable, retired default rejected, ephemeral only where declared",
-   "holds": true,
-   "evidence": "Tests pass; declared probes INV-1, 2, 5, 6, 17 killed; own mutations B8-B17, B19 killed. See finding 1 for placeholder and committed values the judgement still misses."
-  },
-  {
-   "item": "vitest: SecretSource is an interface; fake vault-style source merged by precedence and never logged; no vault client",
-   "holds": true,
-   "evidence": "secrets.test.ts precedence and fall-through tests pass; no network code in src."
-  },
-  {
-   "item": "Every security-severity invariant has a mutation probe in module.json that makes its cited test fail (C25)",
-   "holds": true,
-   "evidence": "All 12 declared probes (INV-1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 16, 17) applied in a temp copy; cited test run by escaped exact title under TZ=UTC: each 1 passed unmutated, 1 failed mutated: 12/12 killed."
-  },
-  {
-   "item": "Production boot with each required secret missing, placeholder or short refuses and names the variable; no code path derives a credential from a literal",
-   "holds": false,
-   "evidence": "Still fails for this module's own required secret DATABASE_URL (finding 1): composeEnv([envSpec], production env + DATABASE_URL) gives envProblems [] and env.DATABASE_URL set, in production and in staging, when the URL's user and password are both the word postgres (the official postgres image default), when it is the Prisma init example (user johndoe, password randompassword), and when it is the Supabase dashboard template whose password is the bracketed text YOUR-PASSWORD in square brackets. The same bracket form is not a placeholder for any secret: a 52-character bracketed 'YOUR-SESSION-SECRET-GOES-HERE...' value boots as SESSION_SECRET. The round-3 cases (USER/PASSWORD template, user/password, CHANGE_ME, secret, dev-secret, denylisted password, user@host template) are now refused. Ephemeral values come from crypto.getRandomValues only; no literal-derived credential found."
-  },
-  {
-   "item": "src line count within the size budget for effort S (600)",
-   "holds": true,
-   "evidence": "src/*.ts total 599 lines (C19 pass). One line of headroom: the fix for finding 1 fits (a bracket pattern line, words added to the existing COMMITTED_DEV_VALUES lines, a user-equals-password test inside kindWeakness), but anything larger needs a line saved elsewhere."
-  }
- ],
- "invariants_attacked": 17,
- "invariants_survived_attack": 16,
- "prior_findings": [
-  {
-   "finding": "major: a placeholder or committed development credential inside DATABASE_URL passed production (whole URL judged only)",
-   "closed": "partly",
-   "evidence": "read.ts:31-42 credentials() + kindWeakness judge the decoded password (placeholder, built-in list, app denylist) and a user/host template, in production and staging (warning elsewhere). Every round-3 case is refused by name; percent-encoded placeholders, an empty user and an upper-case scheme are refused too. Declared INV-17 probe and own B10, B11, B12, B13, B14, B15, B16, B17, B19 killed. But the judgement keys on a word list that misses the commonest committed DATABASE_URL credentials, and fails open on a percent-decoding error (findings 1 and 2)."
-  },
-  {
-   "finding": "minor: an upper-case value returned by a hook was printed",
-   "closed": true,
-   "evidence": "checks.ts:75 nameOrMarker prints only an own key of the env handed to the hook; probe: a hook returning a present name, APP_URL, an unset upper-case name, __proto__ and hasOwnProperty prints the two names and three markers. Own B1 (hasOwn dropped) killed. B20 (hook handed the shared env object instead of a copy) survives, harmless: nameOrMarker judges the original env."
-  },
-  {
-   "finding": "minor: INV-8 test gaps (custom signal with APP_ENV=development, reading without appEnv, staging strict true, development strict false, RAILWAY_ENVIRONMENT_NAME=production raising)",
-   "closed": true,
-   "evidence": "New INV-8 test (production.test.ts:291-322) covers each case; own mutations B3 (source APP_ENV wins), B4 (strict only production), B5 (strict always true), B6 (reading appEnv unchecked), B7 (no default platform signals) all killed."
-  },
-  {
-   "finding": "minor: an all-zero or one-repeated-byte base64 key was accepted",
-   "closed": true,
-   "evidence": "read.ts:38 refuses a key decoding to one repeated byte (production and staging error, warning elsewhere); tested with 0x00, 0x41, 0xff and a two-value key that still boots; own B8 (check removed) and B9 (zeros only) killed."
-  }
- ],
- "commands_run": [
-  "python3 tools/unit_brief.py core-config-env --stdout",
-  "tar copy of the repo (no node_modules, .git, .verify) to /tmp/fv-core-config-env-4/w, node_modules symlinked",
-  "cd /tmp/fv-core-config-env-4/w && HOME=<tmp> tools/toolchain/run-heavy node bin/foundry.mjs verify core-config-env --strict (exit 1, verified-partial; only runtime checks not installed)",
-  "HOME=<tmp> TZ=Asia/Kolkata|UTC FOUNDRY_TEST_SHUFFLE=<none>|7|31 run-heavy npx vitest run modules/core-config-env (47/47 each)",
-  "run-heavy npx tsc -p <tmp>/tsconfig.cce.json (strict, src+test+examples, exit 0)",
-  "npx eslint modules/core-config-env (exit 0)",
-  "node tools/scanners/guard.mjs modules/core-config-env --copy-set --layer foundation --kind lib (0 errors, 0 warnings)",
-  "python3 -I <tmp>/mut.py declared: each module.json probe applied in the temp copy, cited test by escaped exact title, TZ=UTC (12/12 killed)",
-  "python3 -I <tmp>/mut.py own own.json: 20 own mutations, whole module suite (17 killed, 3 survived)",
-  "probe tests (temp copy only, deleted): 18 DATABASE_URL shapes, a REDIS_URL secret, resolveSecret with a postgres URL, a bracketed plain secret, hook name printing",
-  "smoke in /tmp/fv-core-config-env-4/smoke: foundry new app1 --template fixture-app --no-register; env --check (0, 1 after editing .env.example, 0 restored); APP_ENV=production env --prod (1, FND-E040)",
-  "git status --short; git show --stat HEAD (builder wrote only modules/core-config-env and its report)"
- ],
- "findings": [
-  {
-   "severity": "major",
-   "where": "src/checks.ts:8-16 (PLACEHOLDERS) and 22-25 (COMMITTED_DEV_VALUES), used by src/read.ts:41 (kindWeakness)",
-   "what": "The round-3 fail-open class is only partly closed: the DATABASE_URL password judgement relies on a word list that misses the most common committed and template credentials for exactly this variable. In production and staging, envProblems is [] and env.DATABASE_URL is set for (a) user and password both 'postgres' on localhost (the official postgres container default, the usual docker-compose and CI value), (b) the Prisma init example credentials (user johndoe, password randompassword), (c) the Supabase dashboard template whose password is the text YOUR-PASSWORD inside square brackets. (c) is a placeholder form not recognised anywhere: a 52-character bracketed 'YOUR-SESSION-SECRET-GOES-HERE...' value boots as SESSION_SECRET too, since it passes minLength. Also not refused: passwords 'pass', 'root', and any user equal to its password unless the word happens to be listed ('admin' is). INV-17 says a committed development value refuses boot; these are the committed development values of this variable.",
-   "fix": "In checks.ts add a square-bracket placeholder pattern /^\\[[^\\[\\]]{0,200}\\]$/ (one line, budget 600 reached exactly) and add 'postgres', 'root', 'pass', 'randompassword' to COMMITTED_DEV_VALUES on the existing lines; in kindWeakness also refuse a password equal (case-folded) to the user name. Add INV-17 cases for each (build the strings from parts) and an INV-1 case for a bracketed plain secret; the existing INV-17 probe already covers the branch."
-  },
-  {
-   "severity": "minor",
-   "where": "src/read.ts:31-33 (credentials) and 102-105 (learn)",
-   "what": "credentials() swallows a decodeURIComponent error and returns null, and kindWeakness then answers 'no weakness'. A literal '%' anywhere in the user or password (WHATWG URL keeps it, URL.canParse accepts it) switches the whole judgement off: a USER%/PASSWORD template and a CHANGE_ME% password both boot in production. The same null means learn() does not put such a password into the redaction registry on its own. This is a swallowed error that answers success.",
-   "fix": "On a decoding failure fall back to the raw (still percent-encoded) user and password for both judgement and learning, or refuse in strict mode with '<NAME> has a malformed percent-escape in its credentials'. Add a case."
-  },
-  {
-   "severity": "minor",
-   "where": "src/read.ts:41 and src/checks.ts:39-42",
-   "what": "Only the userinfo password is judged. A libpq-style password=... query parameter (postgres://host/db?user=app&password=password) boots in production; a password with surrounding whitespace (percent-encoded spaces or a tab) is not folded, though INV-1 promises case and surrounding spaces folded for the denylist; the judgement exists only in readField, so a DATABASE_URL resolved through resolveSecret/requireSecret from a vault SecretSource (the path AGENT.md recommends for vault secrets) skips it, as does a secret() field holding any other credentialled URL (a REDIS_URL with a committed password boots).",
-   "fix": "Judge the password query parameter too; trim before isCommittedDevValue; export or reuse the URL-credential judgement for resolveSecret (an option such as kind: 'postgresUrl') and for secret() values that parse as a URL with userinfo. At minimum add an AGENT.md gotcha naming the gaps."
-  },
-  {
-   "severity": "minor",
-   "where": "test/production.test.ts:83-111 ([INV-core-config-env-17])",
-   "what": "Two own mutations survive with every test green: B18 user not percent-decoded (credentials user: u.username), and B21 TEMPLATE_PART unanchored (would refuse a real production URL such as user app_user on host db-host.internal).",
-   "fix": "Add a percent-encoded template user case and a still-boots case whose user and host merely contain 'user' and 'host'."
-  }
- ],
- "open_issues": [
-  "Cross-unit (major, owner foundry-cli-apply, still open since round 2, needs integrator decision): the generated src/foundry/_generated/env.ts in a scratch app made this round still emits `export const { env, envProblems } = composeEnv(envSpecs);` with no source and no assertBoot/BootHook wiring, so every generated app reads with no source (fails closed: production, NO_SOURCE error) and the aggregate boot check AGENT.md documents is not reachable from generated code.",
-  "Runtime checks C07-C10, C15, C16, C18, C20-C22, C25 are not installed (tools/gates-runtime absent), so verify --strict exits 1 with status verified-partial; kit-conformance must re-run it.",
-  "The DATABASE_URL and APP_URL doc lines in module.json (shown by foundry env --prod and the AGENT.md table) differ from the doc strings in src/env.ts; INV-13 compares level, secrecy and default only. Cosmetic."
- ],
- "mutation_summary": {
-  "declared_probes": 12,
-  "declared_killed": 12,
-  "own_mutations": 20,
-  "own_killed": 17,
-  "own_survived": [
-   "B18 credentials() user not percent-decoded",
-   "B20 hook handed the shared env object instead of a copy (harmless)",
-   "B21 TEMPLATE_PART regex unanchored"
-  ]
- },
- "notes": "The three round-3 minors are closed and each closure is guarded by a test that kills its reverting mutation; URL.parse is available on the pinned Node (engines >=22.12 <23, host v22.23.5). The round-3 major is closed for every case it named, but the same fail-open class remains for the most common committed DATABASE_URL credentials (postgres container default, Prisma init example, Supabase bracket template), which is a major on this module's own required secret; with one line of budget left the fix still fits. Experiments ran in /tmp/fv-core-config-env-4 (deleted afterwards); HOME was a temp dir whenever the CLI or tests ran and the real fleet file was not touched (foundry new ran with --no-register); no stray user/ or .claude/ directory appeared in the repository; nothing under the repository was written except this verdict (verify receipts went to the temp copy). modules/design-tokens-build was not touched (its working-tree changes belong to another agent). No secrets or real-looking credentials are written here: the weak credentials are described in words."
+  "notes": "Every round-4 finding is closed and each closure is guarded by a test that kills its reverting mutation (declared INV-17 probe plus own M1-M7, M9, M10, M12-M23). Gates rerun independently: verify --strict (only not-installed runtime checks fail), strict tsc, eslint, guard scanner, 47/47 tests in both time zones shuffled and unshuffled, 12/12 declared probes killed, env --check smoke 0/1/0 and env --prod 1. No crash, no leak of a value into a problem line, and no fail-open on a common credential shape for DATABASE_URL, APP_URL, OPENBAO_ADDR or the secret helpers was found; hostile 1k-64k character URLs are judged in a few milliseconds. Remaining issues are word-list or rare-shape gaps and fail-closed false refusals of uncommon libpq URL forms, all minor; the module documents the word-list limit and offers denylist. Status confirmed equals the claim (verified-partial, runtime checks not installed). Experiments ran in /tmp/fv-core-config-env-5 (deleted); HOME was a temp dir whenever the CLI or tests ran, foundry new ran with --no-register under env -i, the real fleet file was not modified; no stray user/ or .claude/ dir appeared; nothing under the repository was written except this verdict and the gitignored .verify receipt. modules/design-tokens-build was not touched. Weak credentials are described in words, not written."
 }

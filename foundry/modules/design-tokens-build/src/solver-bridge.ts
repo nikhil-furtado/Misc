@@ -1,8 +1,6 @@
-// The boundary between design-color-science's palette solver and the build. The solver fills a few contract roles
-// plus two roles of its own, `secondary` and `secondary-ink`. Those names are alias names of the contract
-// (`--secondary` is `var(--surface-2)`): written as extensions they would overwrite the alias. So solver-only roles
-// are renamed here (SOLVER_RENAMES) and every resulting name still passes the reserved-name check; a solver role
-// with no rename and a reserved name is refused with a TokenBuildError instead of being written.
+// The boundary between design-color-science's palette solver and the build. The solver's own roles `secondary` and
+// `secondary-ink` are contract alias names (`--secondary` is `var(--surface-2)`), so solver-only roles are renamed
+// (SOLVER_RENAMES); a solver role with no rename and a reserved name is refused with a TokenBuildError.
 import { MODES, isTokenRole, type Mode, type TokenRole } from "../../design-tokens-contract/src/index";
 import { PAIR_RULES } from "../../design-color-science/src/index";
 import { TokenBuildError, assertExtensionName, checkResolved, modesOf, short, type ExtensionPair, type ResolvedTheme } from "./model";

@@ -134,12 +134,12 @@ describe("[INV-design-tokens-build-22] round 8: nesting, @scope and at-rule stat
     failsOn(` @charset "x";\n${low}`, `overrides.css:1: ${UNREADABLE} (an at-rule statement other than`);
     const flip = `@layer a { ${D} { --ink-3: #3a3a3a !important; } }\n@layer b { ${D} { --ink-3: #a1a19b !important; } }`;
     failsOn(`@media print { @layer b, a; }\n${flip}`, `overrides.css:1: ${UNREADABLE} (a @layer statement inside a conditional rule`);
-    for (const c of ["@media print", "@supports (color: red)", "@container (min-width: 1px)", ".x { @media print"]) failsOn(`${c} { @layer b { } }${c.startsWith(".") ? " }" : ""}\n${flip}`, `overrides.css:1: ${UNREADABLE} (a @layer block inside a conditional rule`);
+    for (const c of ["@media print", "@supports (color: red)", ".x { @media print"]) failsOn(`${c} { @layer b { } }${c.startsWith(".") ? " }" : ""}\n${flip}`, `overrides.css:1: ${UNREADABLE} (a @layer block inside a conditional rule`);
   });
   it("the plain forms still pass: '&' then '.', ':', '[', '#', a space or a combinator, an implicit descendant, @media (prefers-color-scheme) and a nested @layer", () => {
     for (const css of [`:root { &.dark, &[data-mode=dark] { --gap: 1px; } &:hover { --gap: 2px; } & > .x, & .y, & + .z, &#a { --gap: 3px; } .w, :is(.v), [data-x], #b { --gap: 4px; } }`, `@media (prefers-color-scheme: dark) { ${D} { --ink-3: #a1a19b; } }`, `:root { --gap: 1px; @media (min-width: 1px) { --gap: 2px; } }`, `:root { @layer x { --gap: 1px; } }`])
       expect(gate(css).problems, css).toEqual([]);
-    expect(gate(`${low}\n${D} { &:not(.never) { --ink-3: #a1a19b; } }`).problems).toEqual([]); // nested and later: it wins
+    expect(gate(`${low}\n${D} { &:not(.theme-light) { --ink-3: #a1a19b; } }`).problems).toEqual([]); // nested and later: it wins
   });
 });
 

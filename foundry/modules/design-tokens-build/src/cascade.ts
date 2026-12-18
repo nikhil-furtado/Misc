@@ -18,9 +18,9 @@ export function scopeSelectors(scope: string | readonly string[]): string[] {
 export type ScopedValue = { readonly value: string; readonly file: string; readonly line: number };
 /** A rule with a selector that matches the element state, the specificity it matches at and which selectors matched. */
 export type RuleMatch = { readonly rule: CssRule; readonly spec: Specificity; readonly sels: readonly number[] };
-/** Every rule (any condition) that applies to one element state; `skip` leaves a rule's selector out. */
-export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule, i: number) => boolean): RuleMatch[] {
-  const el = scopeElement(canonicalSelector(state));
+/** Every rule (any condition) that applies to one element state; `skip` leaves a rule's selector out; `known`: see ScopeElement. */
+export function matchRules(css: ParsedCss, state: string, skip?: (rule: CssRule, i: number) => boolean, known?: ReadonlySet<string>): RuleMatch[] {
+  const el = scopeElement(canonicalSelector(state), known);
   const out: RuleMatch[] = [];
   for (const rule of css.rules) {
     let spec: Specificity | null = null;
@@ -114,13 +114,16 @@ const MAX_EXPANSION = 8_000_000;
 /** A value with every var() replaced, the custom properties it went through, or the reason it could not resolve. */
 export type Resolved = { readonly value: string | null; readonly via: readonly string[]; readonly problem?: string };
 type VarRef = { readonly start: number; readonly end: number; readonly name: string; readonly fallback: string | undefined };
-/** The first `var(--name[, fallback])` at or after `from`, found by one scan with paren matching; "bad" if malformed. */
+/** The first `var(--name[, fallback])` at or after `from` that is a function token (not in a string, not glued after a name, number, `#` or `@`: `#var(` is a hash), found by one scan from the start with paren matching; "bad" if malformed. */
 export function findVar(s: string, from = 0): VarRef | null | "bad" {
-  const re = /(?<![\w-])var\(/gi;
-  re.lastIndex = from;
-  const hit = re.exec(s);
-  if (!hit) return null;
-  const at = hit.index;
+  let at = -1;
+  for (let k = 0, q = ""; k < s.length && at < 0; k++) {
+    const ch = s[k] ?? "";
+    if (q !== "") [k, q] = ch === "\\" ? [k + 1, q] : [k, ch === q ? "" : q];
+    else if (ch === '"' || ch === "'") q = ch;
+    else if (k >= from && (ch === "v" || ch === "V") && s.slice(k, k + 4).toLowerCase() === "var(" && !/[\w\-#@\u0080-\uffff]/.test(s[k - 1] ?? "")) at = k;
+  }
+  if (at < 0) return null;
   let i = at + 4;
   while (/[ \t\n\r\f]/.test(s[i] ?? "")) i++;
   if (s[i] !== "-" || s[i + 1] !== "-") return "bad";
@@ -142,6 +145,8 @@ export function findVar(s: string, from = 0): VarRef | null | "bad" {
   return "bad";
 }
 
+/** Characters that join a number, name or hash into one token with what touches them (`.` and `%` too, on a number). */
+const GLUE = /[\w\-#@.%\u0080-\uffff]/;
 type Deep = { value: string; via: string[]; depth: number } | { problem: string; via: string[] };
 type Memo = { readonly done: Map<string, Deep>; readonly busy: Set<string>; left: number };
 const memos = new WeakMap<ReadonlyMap<string, ScopedValue>, Memo>();
@@ -185,6 +190,8 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
         rep = expand(cssTrim(m.fallback), d + 1);
       } else return { problem: `--${m.name} is not declared` };
       if (typeof rep !== "string") return rep;
+      const [l, r] = [out[m.start - 1] ?? "", out[m.end] ?? ""]; // a browser substitutes tokens: `rgb(var(--d)1 ...)` with 16 is "16 1", not 161
+      if ((GLUE.test(l) && GLUE.test(rep[0] ?? r)) || (GLUE.test(rep.at(-1) ?? l) && GLUE.test(r))) return { problem: "--$ glues a var() result to the text beside it, which a browser keeps as separate tokens" };
       if ((memo.left -= out.length + rep.length) < 0) return { problem: `var() expansion is over ${MAX_EXPANSION} characters for this scope` };
       out = out.slice(0, m.start) + rep + out.slice(m.end);
       pos = m.start + rep.length;
@@ -200,9 +207,12 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
 /** A bare shadcn HSL triplet (`222 47% 11%`), which is a colour only inside hsl(var(--x)). */
 export const isTriplet = (v: string | null): boolean => v !== null && !/[^\S \t\n\r\f]/.test(v) && TRIPLET.test(cssTrim(v));
-/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science; a bare triplet only with `triplet` (read as hsl()). Whitespace CSS does not count as whitespace (U+00A0 ...) or a number ending in "." makes it unreadable. */
+const NUM = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:e[+-]?\\d+)?";
+/** CSS Color 4 legacy (comma) syntax: rgb() all numbers or all percentages, hsl() a hue then percentages; alpha optional. */
+const LEGACY = new RegExp(`^(?:rgba?\\(\\s*(?:${NUM}(?:\\s*,\\s*${NUM}){2}|${NUM}%(?:\\s*,\\s*${NUM}%){2})|hsla?\\(\\s*${NUM}(?:deg|rad|grad|turn)?(?:\\s*,\\s*${NUM}%){2})(?:\\s*,\\s*${NUM}%?)?\\s*\\)$`, "i");
+/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science; a bare triplet only with `triplet` (read as hsl()). Whitespace CSS does not count as whitespace (U+00A0 ...), a number ending in "." or a comma outside the legacy rgb()/hsl() grammar makes it unreadable. */
 export function readCssColor(value: string | null, triplet = false): Rgb | null {
   const v = cssTrim(value ?? "");
-  if (value === null || v.length > 200 || /[^\S \t\n\r\f]|\d\.(?!\d)/.test(v)) return null; // "161." is a number and a "." in CSS
+  if (value === null || v.length > 200 || /[^\S \t\n\r\f]|\d\.(?!\d)/.test(v) || (v.includes(",") && !LEGACY.test(v))) return null; // "161." is a number and a "." in CSS
   return parseColor(triplet && TRIPLET.test(v) ? `hsl(${v})` : v);
 }
