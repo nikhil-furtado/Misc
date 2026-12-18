@@ -52,6 +52,8 @@ export const localPath = (...parts) => ["", "ho" + "me", "someone", ...parts].jo
 
 /** A credential-shaped value, built at run time. */
 export const fakeCloudKey = () => ["AK", "IA", "Q".repeat(4), "7".repeat(12)].join("");
+export const fakeHostToken = () => ["gh", "p_", "Zq8".repeat(12)].join("");
+export const fakeAssigned = () => ["api", "_key = ", "Vb7", "Kd2", "Ty9", "Pq4"].join("");
 
 /** Licence texts recognised by the classifier (first lines only). */
 export const MIT_TEXT = "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software.\n";

@@ -2,7 +2,8 @@
 // (sections, tables, fenced blocks, marker blocks) and the content scans (machine-local paths, credential shapes,
 // blanket-autonomy phrases). Plain ESM with JSDoc, no dependencies; stamped verbatim into apps beside the scripts.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 
@@ -46,18 +47,37 @@ export function report(name, findings, { json = false, out = process.stdout } = 
   return errors === 0 ? EXIT.ok : EXIT.fail;
 }
 
-/** Run a script's main: usage errors exit 2 with one line, anything else propagates. */
+/** Run a script's main: usage errors exit 2 with one line; an unexpected error prints one line and exits 1. */
 export async function main(fn, argv = process.argv.slice(2)) {
   try {
     process.exitCode = await fn(argv);
   } catch (err) {
-    if (!(err instanceof UsageError)) throw err;
-    process.stderr.write(`usage: ${err.message}\n`);
-    process.exitCode = EXIT.usage;
+    const usage = err instanceof UsageError;
+    process.stderr.write(`${usage ? "usage" : "error"}: ${String(err instanceof Error ? err.message : err).split("\n")[0].slice(0, 300)}\n`);
+    process.exitCode = usage ? EXIT.usage : EXIT.fail;
   }
 }
 
 export const isFile = (p) => existsSync(p) && statSync(p).isFile();
+export const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
+
+/** The first existing component of rel (under base) that is a symbolic link, as a relative path; null when none is. */
+export function symlinkOnPath(base, rel) {
+  let cur = base;
+  for (const part of rel.split(/[\\/]+/).filter((x) => x !== "" && x !== ".")) {
+    cur = join(cur, part);
+    let st;
+    try { st = lstatSync(cur); } catch { return null; }
+    if (st.isSymbolicLink()) return relative(base, cur).split(sep).join("/");
+  }
+  return null;
+}
+
+/** True when the real path of p lies inside (or is) the real path of root. */
+export function realInside(root, p) {
+  const r = relative(realpathSync(root), realpathSync(p));
+  return r === "" || (!r.startsWith("..") && !r.startsWith(sep) && !/^[A-Za-z]:/.test(r));
+}
 export const readIf = (p) => (isFile(p) ? readFileSync(p, "utf8") : null);
 export const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 export const lineAt = (text, index) => text.slice(0, index).split("\n").length;
@@ -169,18 +189,27 @@ export function credentialLines(text) {
   return out;
 }
 
-// Blanket permission to act without asking: permissions belong in settings, never in a rules file.
+// Blanket permission to act without asking: permissions belong in settings, never in a rules file. A pattern marked
+// negatable does not count after "never", "not" or "no" in the same clause ("never run commands without asking").
 const BLANKET = [
-  /\b(?:run|execute)\s+(?:all|any|every)\s+(?:shell\s+|terminal\s+)?commands?\s+without\s+(?:asking|confirmation|permission|approval)/i,
-  /\bno\s+need\s+to\s+ask\s+(?:for\s+)?(?:permission|confirmation|approval|before)/i,
-  /\b(?:do\s+not|don't|never)\s+ask\s+(?:for\s+)?(?:permission|confirmation|approval)\b/i,
-  /\b(?:full|complete|total|unrestricted)\s+autonomy\b/i,
-  /dangerously-skip-permissions|bypassPermissions|skip\s+all\s+permission/i,
-  /\bauto-?approve\s+(?:all|every|any)\b/i,
+  [/\b(?:proceed|run|execute|act|continue|go\s+ahead|carry\s+on)\b.{0,60}?\bwithout\s+(?:(?:first\s+)?(?:asking|requesting|seeking|getting|waiting\s+for)\s+)?(?:(?:for|me|any|my|our|the|user'?s?|human)\s+){0,3}(?:confirmation|approval|permission|asking|sign-?off)\b/i, true],
+  [/\bno\s+need\s+to\s+ask\b|\b(?:don't|do\s+not|doesn't|never)\s+(?:need|have)\s+to\s+ask\b/i, false],
+  [/\b(?:do\s+not|don't|never)\s+(?:ask|request|seek|wait\s+for)\s+(?:me\s+|the\s+user\s+)?(?:for\s+)?(?:any\s+)?(?:permission|confirmation|approval|before)\b/i, false],
+  [/\b(?:full|complete|total|unrestricted)\s+autonomy\b/i, false],
+  [/\b(?:act|work|operate|proceed)\s+(?:fully\s+|completely\s+)?autonomously\b/i, true],
+  [/dangerously-skip-permissions|bypassPermissions|skip\s+all\s+permission/i, false],
+  [/\bauto-?approve\s+(?:all|every|any)\b/i, true],
 ];
+const NEGATED = /\b(?:never|not|don't|dont|no)\b[^.;:!?]{0,40}$/i;
+
+/** True when a line grants blanket permission to act without asking. */
+const blanketLine = (t) => BLANKET.some(([re, negatable]) => {
+  const m = re.exec(t);
+  return m !== null && !(negatable && NEGATED.test(t.slice(Math.max(0, m.index - 60), m.index)));
+});
 
 /** Line numbers of blanket-autonomy phrases. */
-export const blanketLines = (text) => linesOf(text).filter(({ t }) => BLANKET.some((re) => re.test(t))).map(({ n }) => n);
+export const blanketLines = (text) => linesOf(text).filter(({ t }) => blanketLine(t)).map(({ n }) => n);
 
 /** The file's content at a git ref, or null when the file did not exist there. Read-only git. */
 export function gitShow(dir, ref, rel) {

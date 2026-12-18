@@ -1,5 +1,4 @@
-// Dates relative to an injected "now", so a demo dataset always looks fresh and a test always sees the same data.
-// Nothing here reads the wall clock.
+// Dates relative to an injected "now" (never the wall clock): a demo dataset looks fresh, a test sees the same data.
 
 const DAY_MS = 86_400_000;
 
@@ -28,6 +27,5 @@ export function daysFrom(n: number, now: Instant): Date {
 
 /** The instant floored to the minute: two seed runs inside the same minute produce identical data. */
 export function floorToMinute(at: Instant): Date {
-  const ms = toMs(at);
-  return new Date(Math.floor(ms / 60_000) * 60_000);
+  return new Date(Math.floor(toMs(at) / 60_000) * 60_000);
 }

@@ -1,9 +1,11 @@
 // The driver suite on PGlite (in memory), plus createTestDb, which applies migrations to a fresh database.
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { createDb, createTestDb, queryRows, runScript } from "../src/server";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { createDb, createTestDb, migrationScript, queryRows, runScript } from "../src/server";
 import { runDriverSuite } from "./driver-suite";
-import { FIXTURE_MIGRATIONS, schema, tempDir } from "./helpers";
+import { FIXTURE_MIGRATIONS, removeTempDirs, schema, tempDir } from "./helpers";
+
+afterAll(removeTempDirs);
 
 runDriverSuite("pglite", async () => ({
   handle: await createDb({ env: { APP_ENV: "test" }, driver: "pglite", pgliteDir: "memory://", schema, extensions: ["pg_trgm"] }),
@@ -28,6 +30,31 @@ describe("createTestDb", () => {
       expect(await queryRows(bare, sql`SELECT proname FROM pg_proc WHERE proname = 'dbc_set_updated_at'`)).toEqual([]);
     } finally {
       await bare.close();
+    }
+  });
+
+  it("[INV-db-client-26] createTestDb refuses a production-like caller, by default judged on process.env", async () => {
+    await expect(createTestDb({ env: { APP_ENV: "production" } })).rejects.toThrow(/createTestDb is refused in a production-like process/);
+    await expect(createTestDb({ env: { NODE_ENV: "production" } })).rejects.toThrow(/createTestDb is refused/);
+    await expect(createTestDb({ env: { VERCEL_ENV: "production" }, platformSignals: [{ name: "VERCEL_ENV", equals: "production" }] })).rejects.toThrow(/createTestDb is refused/);
+    vi.stubEnv("APP_ENV", "staging");
+    try {
+      await expect(createTestDb()).rejects.toThrow(/createTestDb is refused/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const ok = await createTestDb({ env: { APP_ENV: "test" }, own: false });
+    await ok.close();
+  });
+
+  it("[INV-db-client-27] a chunk ending in a comment line after an unterminated statement still ends that statement", async () => {
+    const text = ["CREATE TABLE dbc_fx_a (x int)", "-- trailing note", "--> statement-breakpoint", "CREATE TABLE dbc_fx_b (y int);", "-- after a semicolon"].join("\n");
+    const h = await createTestDb({ own: false });
+    try {
+      await runScript(h, migrationScript(text));
+      expect(await queryRows(h, sql`SELECT count(*)::int AS n FROM pg_tables WHERE tablename IN ('dbc_fx_a', 'dbc_fx_b')`)).toEqual([{ n: 2 }]);
+    } finally {
+      await h.close();
     }
   });
 

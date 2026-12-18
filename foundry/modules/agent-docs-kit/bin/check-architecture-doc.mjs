@@ -3,7 +3,8 @@
 //   node tools/agent-docs/check-architecture-doc.mjs [--dir .] [--json]
 // docs/ARCHITECTURE.md: the fenced `invariants` table (id | statement | enforced_by | status) has unique ids; status is
 // enforced, manual or aspirational; an enforced invariant names files that exist and mention its id; the stack table
-// pins exact versions; env-var names are unique. docs/DECISIONS.md: every D<n> entry records the requirement clause,
+// pins exact versions (a range or a bare major fails; the stamped "(exact version)" placeholder is a warning until it is
+// filled); env-var names are unique. docs/DECISIONS.md: every D<n> entry records the requirement clause,
 // what was built, why, the cost and the reversal path. docs/BUILD_CONTRACT.md (optional): ownership globs of different
 // owners do not overlap and migration number ranges do not overlap.
 import { join, isAbsolute, normalize } from "node:path";
@@ -17,6 +18,11 @@ export const STATUSES = ["enforced", "manual", "aspirational"];
 export const DECISION_FIELDS = ["PRD clause", "Built", "Why", "Cost", "Reversal"];
 const ID = /^[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*$/;
 const RANGE = /[\^~*]|\bx\b|\.x\b|\blatest\b|[<>]=?|\|\|/i;
+const EXACT = /^v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?(?:\s.*)?$/;
+const PLACEHOLDER_VERSION = "(exact version)";
+
+/** True when text mentions id as a whole id: INV-1 is not mentioned by INV-10 or XINV-1. */
+export const mentionsId = (text, id) => new RegExp(`(?<![A-Za-z0-9-])${id.replace(/[^\w-]/g, "\\$&")}(?![A-Za-z0-9]|-[A-Za-z0-9])`).test(text);
 
 /** Table rows of a fenced block, header row dropped. */
 const rowsOf = (block) => block.rows.map((r) => ({ c: cells(r.t), n: r.n })).filter((r) => r.c && !["id", "glob", "owner"].includes(r.c[0].toLowerCase()));
@@ -74,7 +80,7 @@ function invariants(dir, text, out) {
       const rel = normalize(p);
       const body = isAbsolute(p) || rel.startsWith("..") ? null : readIf(join(dir, rel));
       if (body === null) out.push(finding("arch.enforced-missing", ARCH, n, `${id}: ${p.slice(0, 80)} does not exist inside the repository`));
-      else if (body.includes(id)) mentioned = true;
+      else if (mentionsId(body, id)) mentioned = true;
     }
     if (!mentioned && paths.every((p) => isFile(join(dir, normalize(p))))) out.push(finding("arch.enforced-unmentioned", ARCH, n, `${id}: no enforcing file mentions ${id}, so nothing ties the check to the rule`));
   }
@@ -91,7 +97,12 @@ function architecture(dir, out) {
   const secs = sections(text);
   invariants(dir, text, out);
   if (!sectionNamed(secs, "Stack")) out.push(finding("arch.section-missing", ARCH, 0, 'section "Stack" is missing (pin every framework with its version)'));
-  for (const { c, n } of tableIn(text, secs, "Stack")) if (RANGE.test(c[1] ?? "")) out.push(finding("arch.stack-range", ARCH, n, `${c[0]}: pin an exact version, not a range`));
+  for (const { c, n } of tableIn(text, secs, "Stack")) {
+    const v = (c[1] ?? "").replace(/`/g, "").trim();
+    if (v === PLACEHOLDER_VERSION) out.push(finding("arch.stack-unpinned", ARCH, n, `${c[0]}: not pinned yet; write the exact version in use`, "warning"));
+    else if (RANGE.test(v)) out.push(finding("arch.stack-range", ARCH, n, `${c[0]}: pin an exact version, not a range`));
+    else if (!EXACT.test(v)) out.push(finding("arch.stack-version", ARCH, n, `${c[0]}: write an exact version such as 1.2.3 (a bare major or an empty cell pins nothing)`));
+  }
   const names = new Set();
   for (const { c, n } of tableIn(text, secs, "Environment variables")) {
     if (!/^`?[A-Z][A-Z0-9_]*`?$/.test(c[0])) out.push(finding("arch.env-name", ARCH, n, "an env-var name is upper-case letters, digits and underscores"));

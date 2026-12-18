@@ -136,7 +136,7 @@
       "id": "INV-db-client-5",
       "class": "defect",
       "severity": "correctness",
-      "rule": "queryRows returns the same plain row objects (same keys, same value types, bigint as text) on PGlite and on postgres-js.",
+      "rule": "queryRows returns the same plain row objects (same keys, same value types: bigint as text, bytea and bytea[] as plain Uint8Array) on PGlite and on postgres-js.",
       "test": "test/driver-suite.ts::[INV-db-client-5] queryRows returns the same plain rows on both drivers"
     },
     {
@@ -171,14 +171,14 @@
       "id": "INV-db-client-10",
       "class": "defect",
       "severity": "correctness",
-      "rule": "check-data-layer exits 1 with rule, file and line for a schema push script, a timestamp without time zone, floating-point money, an unguarded PGlite fallback and interpolated SQL text, and exits 0 on a clean repository.",
+      "rule": "check-data-layer exits 1 with rule, file and line for a schema push script, a timestamp without time zone, floating-point money, an unguarded PGlite client and SQL text built at run time, ignores comments, and exits 0 on a clean repository.",
       "test": "test/check-data-layer.test.ts::[INV-db-client-10] flags every rule in a violating repository with exit 1 and a located message, and passes a clean one with exit 0"
     },
     {
       "id": "INV-db-client-11",
       "class": "defect",
       "severity": "correctness",
-      "rule": "lintSchema flags every timestamp without a time zone, every floating-point column with a money name and every table without a primary key.",
+      "rule": "lintSchema flags every timestamp without a time zone, every floating-point column with a money name (camelCase keys judged in snake_case) and every table without a primary key.",
       "test": "test/schema-lint.test.ts::[INV-db-client-11] flags timestamps without a time zone, floating-point money and tables without a primary key"
     },
     {
@@ -192,7 +192,7 @@
       "id": "INV-db-client-13",
       "class": "defect",
       "severity": "correctness",
-      "rule": "countOrphans counts ref() values that point at no parent row (soft references have no foreign key).",
+      "rule": "countOrphans counts ref() values that point at no parent row (soft references have no foreign key); a NULL reference is never an orphan.",
       "test": "test/driver-suite.ts::[INV-db-client-13] countOrphans finds soft references that point at no row"
     },
     {
@@ -231,6 +231,97 @@
       "test": "test/pg/postgres.test.ts::[INV-db-client-18] a hand-written BEGIN on the pool is refused (UNSAFE_TRANSACTION) while runScript and withTx work"
     },
     {
+      "id": "INV-db-client-21",
+      "class": "defect",
+      "severity": "security",
+      "rule": "check-data-layer never takes an installed module (src/foundry/**, .foundry/**), a script, a test or the checker itself for a boot guard: an app with db-client installed still gets DL4 for an unguarded PGlite client, and a guard is a real call (assertProductionSafe, dbBootProblems, assertNotProduction beside DATABASE_URL) or a production-gated throw on a missing DATABASE_URL in app code.",
+      "test": "test/check-data-layer.test.ts::[INV-db-client-21] an app with db-client installed under src/foundry still gets DL4 for an unguarded PGlite client; the installed copy itself is clean",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": " || INSTALLED.test(file)",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-db-client-22",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A file that imports PGlite is never a boot guard for another file, even when it guards itself.",
+      "test": "test/check-data-layer.test.ts::[INV-db-client-22] a file that imports PGlite is never a boot guard for another file, even when it guards itself",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": "  if (PGLITE_IMPORT.test(blankOut(scan(text).code, TYPE_ONLY))) return false;\n",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-db-client-23",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Words in comments, an assertNotProduction call unrelated to the database, a function merely named isProduction and one-off scripts never count as a DL4 guard; a production-gated throw or exit on a missing DATABASE_URL does.",
+      "test": "test/check-data-layer.test.ts::[INV-db-client-23] words in comments, unrelated assertions and scripts are not guards; a production-gated throw on a missing URL is",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": "return { code: strip(code), calls: strip(masked), masked };",
+        "replace": "return { code: strip(text), calls: strip(text), masked };"
+      }
+    },
+    {
+      "id": "INV-db-client-24",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "check-data-layer catches the evasive shapes: tokens or a version between drizzle-kit and push, aliased and namespaced pg-core imports, Postgres' money type (SQL and Prisma), and sql.raw, .unsafe, $queryRawUnsafe or $executeRawUnsafe with any non-literal argument, or .query/.execute with interpolated or concatenated SQL of any statement keyword.",
+      "test": "test/check-data-layer.test.ts::[INV-db-client-24] each evasive shape is still caught: tokens before push, aliased and namespaced pg-core, the money type, SQL built at run time",
+      "probe": {
+        "file": "bin/check-data-layer.mjs",
+        "find": "const DRIZZLE_PUSH = /\\bdrizzle-kit(?:@\\S+)?(?:\\s+[^\\s&|;]+)*?\\s+push\\b/;",
+        "replace": "const DRIZZLE_PUSH = /\\bdrizzle-kit\\s+push\\b/;"
+      }
+    },
+    {
+      "id": "INV-db-client-25",
+      "class": "defect",
+      "severity": "security",
+      "rule": "Platform signals the app declares (platformSignals) reach the database guard in createDb, getDb, isProductionLike, dbBootProblems and assertProductionSafe, and dbBootProblems used as a BootHook honours the deployment's strict flag.",
+      "test": "test/guard.test.ts::[INV-db-client-25] platform signals the app declares reach the database guard, and a BootHook's strict deployment is honoured",
+      "probe": {
+        "file": "src/client.ts",
+        "find": "assertEmbeddedAllowed(opts.env, opts.platformSignals ? { platformSignals: opts.platformSignals } : {})",
+        "replace": "assertEmbeddedAllowed(opts.env)"
+      }
+    },
+    {
+      "id": "INV-db-client-26",
+      "class": "defect",
+      "severity": "security",
+      "rule": "createTestDb refuses a production-like caller environment (process.env by default), so a test helper reached from app code cannot run production on PGlite.",
+      "test": "test/pglite.test.ts::[INV-db-client-26] createTestDb refuses a production-like caller, by default judged on process.env",
+      "probe": {
+        "file": "src/testing.ts",
+        "find": "const caller = opts.env ?? process.env;",
+        "replace": "const caller = opts.env ?? {};"
+      }
+    },
+    {
+      "id": "INV-db-client-27",
+      "class": "defect",
+      "severity": "correctness",
+      "rule": "migrationScript ends a statement whose chunk closes with a comment line, so it never merges with the next chunk.",
+      "test": "test/pglite.test.ts::[INV-db-client-27] a chunk ending in a comment line after an unterminated statement still ends that statement"
+    },
+    {
+      "id": "INV-db-client-28",
+      "class": "defect",
+      "severity": "security",
+      "rule": "createDb refuses a URL whose scheme is not postgres:// or postgresql:// before connecting, with an EnvError naming DATABASE_URL and never the value.",
+      "test": "test/client.test.ts::[INV-db-client-28] a URL that is not postgres:// or postgresql:// is refused before connecting, naming DATABASE_URL and never the value",
+      "probe": {
+        "file": "src/client.ts",
+        "find": "throw new EnvError([\"DATABASE_URL must be a postgres:// or postgresql:// URL\"]);",
+        "replace": "void 0;"
+      }
+    },
+    {
       "id": "INV-db-client-19",
       "class": "design",
       "severity": "correctness",
@@ -242,6 +333,27 @@
       "class": "design",
       "severity": "correctness",
       "rule": "Schema changes reach every environment only through generated migrations applied by db:migrate; a schema push is never a deployment step.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-db-client-29",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Every table has a class written its own way: reference, mutable, ledger (append-only, immutability trigger), document-with-number (database-allocated number), soft-deletable (softDeleteWhere on every read).",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-db-client-30",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "Seed data is deterministic (fixed ids and values, no clock or random), so tests can assert on it.",
+      "mapped_to": "AGENT.md#gotchas"
+    },
+    {
+      "id": "INV-db-client-31",
+      "class": "design",
+      "severity": "correctness",
+      "rule": "No DDL at request time: schema changes reach a database only as migrations, never from a request handler or a boot-time CREATE.",
       "mapped_to": "AGENT.md#gotchas"
     }
   ],

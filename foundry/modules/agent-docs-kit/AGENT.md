@@ -31,7 +31,7 @@ Packs: money, tenancy, audit-log, idempotency, soft-delete, ai-drafts, integrati
 npm run agent-docs:rules            # CLAUDE.md + AGENTS.md: sections, Why and Enforced-by per row, size, paths, credential shapes, blanket grants
 npm run agent-docs:protocol -- --base origin/main   # append-only logs lost no line since that ref; truncation markers; resume block
 npm run agent-docs:architecture     # invariant ids/status/paths, pinned stack, env names, decisions, ownership and migration overlaps
-npm run agent-docs:skills-install -- --settings     # install skills from the lock (hash + licence), merge the settings baseline
+npm run agent-docs:skills-install -- --baseline     # install skills from the lock (hash + licence), merge the kit settings baseline
 npm run agent-docs:skills-verify    # installed trees match their pins; committed settings grant nothing blanket
 ```
 
@@ -42,19 +42,23 @@ The entry file `templates/index.json` is the stamp list: params, profiles, packs
 
 ## Gotchas
 
-- init never overwrites: an existing `CLAUDE.md` is kept and reported, `.claude/settings.json` is merged (your keys win, hooks are not duplicated), `.gitignore` only gains lines. Only `--force-pointer` rewrites `AGENTS.md`, because it is generated.
+- init never overwrites: an existing `CLAUDE.md` is kept and reported, `.claude/settings.json` is merged (your keys win, hooks are not duplicated), `.gitignore` only gains lines. Only `--force-pointer` rewrites `AGENTS.md`, because it is generated. An existing settings file that is not JSON stops init with nothing written.
 - A rule nobody checks says `UNENFORCED` in its Enforced-by cell. Do not imply a guarantee; replace it with a path once a test or lint exists. A path that does not exist fails.
 - Write the reason with every rule (the Why column), so an agent can handle cases the rule did not foresee.
-- Blanket "run anything without asking" lines do not belong in `CLAUDE.md`: permissions live in settings, and committed settings never allow `Bash(*)`, bypass mode or a machine-local path.
+- Blanket "run anything without asking" lines do not belong in `CLAUDE.md` or the constitution: permissions live in settings. Committed settings fail on a wildcard or bare tool grant (`Bash`, `Edit`, `Read`, `WebFetch`, `mcp__*`), a shell, interpreter or wrapper prefix (`Bash(node:*)`, `Bash(npx:*)`, `Bash(env:*)`, `Bash(sudo:*)`), any mode but `default` or `plan`, or a machine-local path.
+- The baseline allows exact read-only forms only (`Bash(git diff)`, `Bash(git diff --stat)`): `git diff`, `log` and `show` write any file with `--output` and read a denied `.env` with `--no-index`, so a wildcard over them (or over find, sed, curl, rm...) is flagged. `Read(./.env.*)` also denies `.env.example`, because deny wins; list variables in the architecture env table.
 - The commit trailer is a parameter (`--trailer`); without it no trailer line is stamped. Session links never go in the rules file.
 - Cite work by its backlog or issue id and update the changelog before every push; the stamped Conventions section says where.
 - Generated blocks between `<!-- foundry:begin -->` and `<!-- foundry:end -->` (or a framework's BEGIN/END markers) are left alone by the checks; an unpaired marker fails.
-- Protocol files are committed documents: they are scanned for credential shapes and machine paths like code. A finding names the rule and line, never the value.
+- Protocol files are committed documents: protocol-lint and the Stop hook scan every one for credential shapes and machine paths, and the constitution for blanket grants. A finding names the rule and line, never the value. The full repository scan is guard-scanners.
 - `--base <ref>` needs git and a commit to compare with. Without `--base` the append-only rule cannot be checked; run it in CI against the target branch.
 - The constitution points to the code-owned schema (a backticked path); a copied schema (a code fence or more than 15 lines) fails.
 - Permissive skill licences still require their notices: an install keeps the upstream licence beside the copy (`UPSTREAM-LICENSE`) and lists it in `.claude/README.md`. Prefer the lock over vendoring; a vendored tree with an unknown licence fails.
 - A changed upstream skill is refused until you review it and clear `computedHash` to re-pin. Git sources must be pinned to a commit, not a branch.
-- The Stop hook exits 2 to make the agent fix findings, and 1 (shown, not blocking) when the host says it is already continuing because of the hook, so it cannot loop. It never runs the full verify.
+- Nothing is fetched from or written through a symbolic link: a linked skill path, local source, licence file, `.claude/skills`, installed tree or README is a finding, and a local source or skillPath with `..` is refused.
+- After a kit upgrade, run init again: a check in `tools/agent-docs/` that still matches the hash in `tools/agent-docs/stamp.json` is updated; an edited one is kept and reported, so compare it with the kit by hand.
+- A fresh `docs/ARCHITECTURE.md` warns that the stack is not pinned; a range, a bare major or an empty cell fails. An enforcing file must name the invariant id as a whole id.
+- The Stop hook exits 2 to make the agent fix findings, and 1 (shown, not blocking) when the host says it is already continuing because of the hook, so it cannot loop. A check that crashes blocks too (fail closed). It never runs the full verify.
 
 ## Verify
 

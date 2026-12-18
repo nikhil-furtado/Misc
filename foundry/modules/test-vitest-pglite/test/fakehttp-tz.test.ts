@@ -52,6 +52,8 @@ describe("vitest base config and test env", () => {
     expect(SETUP_FILE.endsWith("src/setup.ts")).toBe(true);
     expect(plain.test.sequence).toEqual({});
     expect("coverage" in plain.test).toBe(false);
+    expect(plain.test.include).toEqual(["**/*.test.ts", "**/*.test.tsx"]);
+    expect(plain.test.exclude).toEqual(expect.arrayContaining(["**/.foundry/**", "src/foundry/**/test/**", "**/fixtures/**"])); // module tests run in Foundry
     const shuffled = vitestBase({ env: { FOUNDRY_TEST_SHUFFLE: "7" }, include: ["test/**/*.test.ts"], coverage: ["src/**/*.ts"] });
     expect(shuffled.test.sequence).toEqual({ shuffle: { files: true, tests: true }, seed: 7 });
     expect(shuffled.test.include).toEqual(["test/**/*.test.ts"]);

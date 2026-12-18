@@ -1,6 +1,6 @@
 // Shared test helpers. The real-Postgres URL comes from pg-sandbox (FOUNDRY_PG_URL); nothing here has a default URL.
 import { randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,16 @@ export { schema };
 export const FIXTURE_MIGRATIONS = fileURLToPath(new URL("./fixtures/migrations", import.meta.url));
 export const MODULE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const pgUrl = (): string | undefined => process.env["FOUNDRY_PG_URL"]?.trim() || undefined;
-export const tempDir = (label: string): string => mkdtempSync(join(tmpdir(), `dbc-${label}-`));
+const made: string[] = [];
+/** A fresh temp directory, removed by removeTempDirs (call it in afterAll of every file that makes one). */
+export const tempDir = (label: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), `dbc-${label}-`));
+  made.push(dir);
+  return dir;
+};
+export const removeTempDirs = (): void => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+};
 
 /** A fresh database on the sandbox server, so parallel files never share tables. Returns its URL and a dropper. */
 export async function freshDatabase(baseUrl: string, label: string): Promise<{ url: string; drop: () => Promise<void> }> {

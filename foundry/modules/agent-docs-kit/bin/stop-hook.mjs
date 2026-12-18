@@ -5,7 +5,8 @@
 // in-process, milliseconds) and, when FOUNDRY_HOME is set, `foundry verify --app --fast` (lock, drift, env, token lint).
 // Never the full verify: a slow hook gets switched off. Exit 0 clean; 2 blocks the stop and shows the findings to the
 // agent; when the host says the agent is already continuing because of this hook, findings exit 1 (shown, not
-// blocking) so the hook cannot loop forever.
+// blocking) so the hook cannot loop forever. It fails closed: a check that crashes blocks the stop like a finding (exit
+// 2, or 1 when already continuing), because the host treats any other non-zero exit as a non-blocking error.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -37,12 +38,21 @@ export function fastChecks(dir, env = process.env) {
   return { errors, notes };
 }
 
-export async function run(_argv, input = hookInput(), err = process.stderr) {
-  const { errors, notes } = fastChecks(projectDir(undefined));
+export async function run(_argv, input = hookInput(), err = process.stderr, checks = fastChecks) {
+  const again = input?.stop_hook_active === true;
+  let result;
+  try {
+    result = checks(projectDir(undefined));
+  } catch (e) {
+    err.write(`The fast checks could not run (${String(e instanceof Error ? e.message : e).split("\n")[0].slice(0, 200)}); fix this before ending the turn.\n`);
+    return again ? 1 : 2;
+  }
+  const { errors, notes } = result;
   for (const n of notes) err.write(`note: ${n}\n`);
   if (errors.length === 0) return 0;
   err.write(`The fast checks failed; fix these before ending the turn:\n${errors.map((e) => `- ${e}`).join("\n")}\n`);
-  return input?.stop_hook_active === true ? 1 : 2;
+  return again ? 1 : 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main((argv) => run(argv));
+// Anything that escapes run (even reading the hook input) blocks rather than ending the turn unchecked.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main(async (argv) => { try { return await run(argv); } catch { return 2; } });

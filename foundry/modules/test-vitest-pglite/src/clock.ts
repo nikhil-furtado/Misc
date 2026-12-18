@@ -1,6 +1,5 @@
-// A clock the test owns. Code under test takes `now: () => number` (or this clock) instead of calling Date.now, and
-// timers scheduled on it fire when the test advances time, so no test ever sleeps. Nothing here reads the wall
-// clock or schedules a real timer.
+// A clock the test owns: code under test takes `now: () => number` instead of Date.now, and timers scheduled on it
+// fire when the test advances time, so no test sleeps. Nothing here reads the wall clock or schedules a real timer.
 import { toMs, type Instant } from "./dates";
 
 interface Timer {
@@ -47,21 +46,25 @@ export class ManualClock {
 
   /**
    * Advance by `ms`, firing every timer due on the way in time order (ties in scheduling order), each with the
-   * clock set to its due time. A timer scheduled by a callback fires in the same call when it falls inside the window.
+   * clock set to its due time. A timer scheduled by a callback fires in the same call when it falls inside the window;
+   * 10,000 firings at one instant, or a million in one call, throw (a timer rescheduling itself at 0 ms never ends).
    */
   tick(ms: number): void {
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError("ManualClock.tick: ms must be finite and >= 0");
     const end = this.#t + ms;
-    for (;;) {
+    for (let fired = 0, still = 0, last = NaN; ; fired++) {
+      if (still === 10_000 || fired === 1_000_000) throw new RangeError("ManualClock.tick: too many timers in one call (a timer that reschedules itself at 0 ms?)");
       let due: Timer | undefined;
       for (const t of this.#timers) if (t.at <= end && (due === undefined || t.at < due.at || (t.at === due.at && t.seq < due.seq))) due = t;
       if (due === undefined) break;
       const fire = due;
       this.#timers = this.#timers.filter((t) => t !== fire);
       this.#t = Math.max(this.#t, fire.at);
+      still = this.#t === last ? still + 1 : 0;
+      last = this.#t;
       fire.fn();
     }
-    this.#t = end;
+    this.#t = Math.max(this.#t, end); // a timer that ticked or set the clock itself has already moved it further
   }
 
   /** Move to an instant at or after now (firing due timers); moving backwards throws. */

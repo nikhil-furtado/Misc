@@ -5,6 +5,7 @@ export type { MoneyUnit } from "./columns";
 export { lintSchema, MONEY_NAME } from "./schema-lint";
 export type { SchemaFinding, SchemaRule } from "./schema-lint";
 export { assertProductionSafe, dbBootProblems, isProductionLike } from "./guard";
+export type { DbGuardOptions } from "./guard";
 export { envSpec, dbSettings, SSL_MODES } from "./env";
 export type { DbSettings, SslMode } from "./env";
 export { SUPPORTED_EXTENSIONS, checkExtensions } from "./extensions";

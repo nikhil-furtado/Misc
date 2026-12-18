@@ -4,11 +4,12 @@
 // Checks: required files and headings; the Protocol 0 gate (full profile); a resume block in the progress log;
 // plan items carry a status; no truncation markers; no machine-local paths; ISO dates; the constitution stays law, not
 // a data dump; with --base, the append-only logs only grew (every line at the base is still there, in order; only the
-// resume block may be rewritten). Structural only: secret and personal-data scans belong to the repository scanners.
+// resume block may be rewritten); credential shapes in every protocol file (reported by rule and line, never the value)
+// and blanket-autonomy lines in the constitution. A full secret and personal-data scan belongs to the repository scanners.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-  absolutePathLines, args, finding, gitShow, linesOf, main, markerBlocks, projectDir, readIf, report, sectionNamed,
+  absolutePathLines, args, blanketLines, credentialLines, finding, gitShow, linesOf, main, markerBlocks, projectDir, readIf, report, sectionNamed,
   sections, UsageError,
 } from "./_lib.mjs";
 
@@ -21,7 +22,8 @@ export const FILES = {
   worklog: { names: ["WORK_LOG.md"], headings: ["Save first", "Requests"], full: true, appendOnly: true },
 };
 
-const TRUNCATION = /\[[^\]]{0,20}?\b(?:rest of|remaining|truncated|omitted|snip|earlier entries)\b[^\]]*\]|\((?:truncated|rest omitted|remaining omitted)\)|<truncated>|\[\s*\.\.\.\s*\]|\.\.\.\s*\((?:rest|more|truncated)[^)]*\)/i;
+// Bounded spans only: an unbounded [^\]]* backtracks quadratically on a long line full of "[" with no "]".
+const TRUNCATION = /\[[^\]\n]{0,20}?\b(?:rest of|remaining|truncated|omitted|snip|earlier entries)\b[^\]\n]{0,200}\]|\((?:truncated|rest omitted|remaining omitted)\)|<truncated>|\[\s*\.\.\.\s*\]|\.\.\.\s*\((?:rest|more|truncated)[^)\n]{0,200}\)/i;
 const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
 const NON_ISO_DATE = new RegExp(`\\b\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}\\b|\\b\\d{1,2}/\\d{1,2}/\\d{2}\\b|\\b${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b|\\b\\d{1,2}\\s+${MONTH}\\s+\\d{4}\\b`, "i");
 const STATUS_ITEM = /^\s{0,1}(?:[-*+]|\d+[.)])\s+(?!\[(?: |x|X|\/|-)\]\s)/;
@@ -78,6 +80,8 @@ export function lintProtocol(dir, { profile = detectProfile(dir), base = null, m
       if (NON_ISO_DATE.test(t)) out.push(finding("protocol.date", f.rel, n, "write dates as YYYY-MM-DD"));
     });
     for (const n of absolutePathLines(f.text)) out.push(finding("protocol.absolute-path", f.rel, n, "a machine-local absolute path; use a repository-relative path"));
+    for (const c of credentialLines(f.text)) out.push(finding(`protocol.credential.${c.rule}`, f.rel, c.line, "a credential-shaped string in a committed document; remove it and rotate it if it was real"));
+    if (key === "constitution") for (const n of blanketLines(f.text)) out.push(finding("protocol.blanket-autonomy", f.rel, n, "blanket permission to act without asking; permissions belong in .claude/settings.json, least privilege"));
     if (key === "progress") {
       const resume = markerBlocks(f.text).blocks.find((b) => b.name === "resume");
       if (!resume) out.push(finding("protocol.no-resume", f.rel, 0, "the progress log needs a resume block (<!-- resume:begin --> ... <!-- resume:end -->) so a new or compacted session can recover"));

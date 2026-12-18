@@ -15,6 +15,7 @@ export interface SchemaFinding {
 /** Column names that hold money: amounts, prices, totals, fees, balances, or a minor-unit suffix. */
 export const MONEY_NAME = /(?:^|_)(?:amount|price|total|subtotal|fee|fees|cost|balance|tax|discount|refund|payout|salary|money)(?:_|$)|_(?:paise|cents|minor)$/i;
 const FLOAT = /^(?:real|double precision|float[48]?)$/;
+const snakeCase = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 /**
  * Lints every table exported by a schema module (or a list of tables): timestamps must carry a time zone, money-named
@@ -34,7 +35,8 @@ export function lintSchema(schema: Record<string, unknown> | readonly unknown[])
       if (/^timestamp(?:\s*\(\d+\))?(?: without time zone)?$/.test(type)) {
         out.push({ rule: "timestamp-without-time-zone", table, column: c.name, message: `${table}.${c.name} is ${type}; use timestamptz (ts())` });
       }
-      if (FLOAT.test(type) && MONEY_NAME.test(c.name)) {
+      // A camelCase key (Drizzle casing: "snake_case" stores it snake_cased) is judged by its snake_case form.
+      if (FLOAT.test(type) && MONEY_NAME.test(snakeCase(c.name))) {
         out.push({ rule: "float-money", table, column: c.name, message: `${table}.${c.name} holds money in ${type}; use integer minor units (money())` });
       }
     }

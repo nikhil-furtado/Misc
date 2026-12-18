@@ -14,18 +14,14 @@ export interface RecordedRequest {
 export type FakeRoute = (req: Request) => unknown;
 
 export interface FakeHttp {
-  /** http://127.0.0.1:<port>, no trailing slash. */
-  readonly url: string;
+  readonly url: string; // http://<the bound address, 127.0.0.1>:<port>, no trailing slash
   readonly requests: readonly RecordedRequest[];
   close(): Promise<void>;
 }
 
 const MAX_BODY = 1 << 20;
 
-/**
- * Start a server with routes keyed "METHOD /path" or "/path" (any method); the query string is not part of the key.
- * An unknown route answers 404 and is still recorded. A body over 1 MiB answers 413.
- */
+/** Serve routes keyed "METHOD /path" or "/path" (no query); an unknown route answers 404, a body over 1 MiB 413. */
 export async function startFakeHttp(routes: Readonly<Record<string, FakeRoute>>): Promise<FakeHttp> {
   for (const key of Object.keys(routes)) if (!/^(?:[A-Z]+ )?\/\S*$/.test(key)) throw new Error(`startFakeHttp: a route key is "METHOD /path" or "/path"`);
   const requests: RecordedRequest[] = [];
@@ -70,9 +66,9 @@ export async function startFakeHttp(routes: Readonly<Record<string, FakeRoute>>)
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => resolve());
   });
-  const { port } = server.address() as AddressInfo;
+  const { address, port } = server.address() as AddressInfo;
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: `http://${address}:${port}`,
     requests,
     close: () =>
       new Promise<void>((resolve, reject) => {

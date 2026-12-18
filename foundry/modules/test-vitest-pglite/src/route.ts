@@ -4,12 +4,22 @@
 const BASE = "http://localhost";
 
 interface StoredCookie {
+  readonly name: string;
   readonly value: string;
   readonly path: string;
   readonly expires: number | null;
 }
 
-/** A minimal cookie jar for one host: name, value, path prefix and expiry (Max-Age, Expires). */
+/** RFC 6265 5.1.4: the request path up to its last "/", or "/". */
+function defaultPath(requestPath: string): string {
+  const last = requestPath.lastIndexOf("/");
+  return requestPath.startsWith("/") && last > 0 ? requestPath.slice(0, last) : "/";
+}
+
+const matches = (path: string, cookiePath: string): boolean =>
+  path === cookiePath || path.startsWith(cookiePath.endsWith("/") ? cookiePath : `${cookiePath}/`);
+
+/** A minimal cookie jar for one host: cookies keyed by name and path (as a browser keeps them), with expiry. */
 export class CookieJar {
   readonly #cookies = new Map<string, StoredCookie>();
   readonly #now: () => number;
@@ -19,57 +29,53 @@ export class CookieJar {
     this.#now = opts.now ?? Date.now;
   }
 
+  /** Store (or with maxAgeSeconds <= 0 remove) the cookie `name` for `path` (default "/"). */
   set(name: string, value: string, opts: { path?: string; maxAgeSeconds?: number } = {}): void {
     if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) throw new Error("CookieJar.set: not a valid cookie name");
+    const path = opts.path ?? "/";
     const expires = opts.maxAgeSeconds === undefined ? null : this.#now() + opts.maxAgeSeconds * 1000;
-    if (expires !== null && expires <= this.#now()) this.#cookies.delete(name);
-    else this.#cookies.set(name, { value, path: opts.path ?? "/", expires });
+    if (expires !== null && expires <= this.#now()) this.#cookies.delete(`${path}\u0000${name}`);
+    else this.#cookies.set(`${path}\u0000${name}`, { name, value, path, expires });
   }
 
-  get(name: string): string | undefined {
-    const c = this.#cookies.get(name);
-    if (c === undefined) return undefined;
-    if (c.expires !== null && c.expires <= this.#now()) {
-      this.#cookies.delete(name);
-      return undefined;
-    }
-    return c.value;
+  /** The live cookies that apply to `path` (every path when omitted), longest path first, then by name. */
+  #live(path?: string): StoredCookie[] {
+    const now = this.#now();
+    for (const [k, c] of this.#cookies) if (c.expires !== null && c.expires <= now) this.#cookies.delete(k);
+    return [...this.#cookies.values()]
+      .filter((c) => path === undefined || matches(path, c.path))
+      .sort((a, b) => b.path.length - a.path.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   }
 
-  /** The live cookies as name to value. */
+  /** The value a request to `path` would carry for `name` (any path when omitted; the most specific wins). */
+  get(name: string, path?: string): string | undefined {
+    return this.#live(path).find((c) => c.name === name)?.value;
+  }
+
+  /** The live cookies as name to value (the most specific path wins). */
   entries(): Record<string, string> {
     const out: Record<string, string> = {};
-    for (const name of [...this.#cookies.keys()].sort()) {
-      const v = this.get(name);
-      if (v !== undefined) out[name] = v;
-    }
-    return out;
+    for (const c of this.#live().reverse()) out[c.name] = c.value;
+    return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
   }
 
   /** The Cookie header for a request path ("" when no cookie applies). */
   header(path = "/"): string {
-    const parts: string[] = [];
-    for (const name of [...this.#cookies.keys()].sort()) {
-      const c = this.#cookies.get(name);
-      const v = this.get(name);
-      if (c === undefined || v === undefined) continue;
-      if (path === c.path || path.startsWith(c.path.endsWith("/") ? c.path : `${c.path}/`)) parts.push(`${name}=${v}`);
-    }
-    return parts.join("; ");
+    return this.#live(path).map((c) => `${c.name}=${c.value}`).join("; ");
   }
 
-  /** Store every Set-Cookie of a response; Max-Age <= 0 or a past Expires deletes the cookie. */
-  absorb(res: Response): void {
-    for (const line of res.headers.getSetCookie()) this.#absorbLine(line);
+  /** Store every Set-Cookie of a response to `requestPath`; Max-Age <= 0 or a past Expires deletes the cookie. */
+  absorb(res: Response, requestPath = "/"): void {
+    for (const line of res.headers.getSetCookie()) this.#absorbLine(line, requestPath);
   }
 
-  #absorbLine(line: string): void {
+  #absorbLine(line: string, requestPath: string): void {
     const [pair = "", ...attrs] = line.split(";");
     const eq = pair.indexOf("=");
     if (eq <= 0) return;
     const name = pair.slice(0, eq).trim();
     const value = pair.slice(eq + 1).trim();
-    let path = "/";
+    let path = defaultPath(requestPath);
     let maxAge: number | undefined;
     let expiresAt: number | undefined;
     for (const a of attrs) {
@@ -83,9 +89,8 @@ export class CookieJar {
         if (Number.isFinite(t)) expiresAt = t;
       }
     }
-    if (maxAge !== undefined) this.set(name, value, { path, maxAgeSeconds: maxAge });
-    else if (expiresAt !== undefined) this.set(name, value, { path, maxAgeSeconds: (expiresAt - this.#now()) / 1000 });
-    else this.set(name, value, { path });
+    const seconds = maxAge ?? (expiresAt === undefined ? undefined : (expiresAt - this.#now()) / 1000);
+    this.set(name, value, { path, ...(seconds === undefined ? {} : { maxAgeSeconds: seconds }) });
   }
 }
 
@@ -93,17 +98,12 @@ export type RouteHandler<C> = (req: Request, context: C) => Response | Promise<R
 
 export interface CallRouteOptions<C> {
   readonly method?: string;
-  /** A path ("/api/items?x=1") or an absolute URL; paths resolve against http://localhost. */
-  readonly url?: string;
+  readonly url?: string; // a path ("/api/items?x=1", against http://localhost) or an absolute URL
   readonly headers?: Record<string, string>;
-  /** A string, bytes, FormData or URLSearchParams is sent as is; any other object is sent as JSON. */
-  readonly body?: unknown;
-  /** A jar is read for the Cookie header and updated from Set-Cookie; a plain record is sent once. */
-  readonly cookies?: CookieJar | Record<string, string>;
-  /** The handler's second argument, e.g. { params: Promise.resolve({ id: "1" }) } for a dynamic Next route. */
-  readonly context?: C;
-  /** Turn the Request into the framework's own request type (a NextRequest) when the handler needs one. */
-  readonly wrap?: (req: Request) => Request;
+  readonly body?: unknown; // a string, bytes, FormData or URLSearchParams as is; any other object as JSON
+  readonly cookies?: CookieJar | Record<string, string>; // a jar is read and updated; a plain record is sent once
+  readonly context?: C; // the handler's second argument, e.g. { params: Promise.resolve({ id: "1" }) }
+  readonly wrap?: (req: Request) => Request; // into the framework's own request type (a NextRequest)
 }
 
 function bodyOf(body: unknown, headers: Headers): BodyInit | undefined {
@@ -121,11 +121,7 @@ export async function callRoute<C = undefined>(handler: RouteHandler<C>, opts: C
   const method = (opts.method ?? "GET").toUpperCase();
   const headers = new Headers(opts.headers ?? {});
   const jar = opts.cookies instanceof CookieJar ? opts.cookies : undefined;
-  const cookie = jar
-    ? jar.header(url.pathname)
-    : Object.entries(opts.cookies ?? {})
-        .map(([k, v]) => `${k}=${v}`)
-        .join("; ");
+  const cookie = jar ? jar.header(url.pathname) : Object.entries(opts.cookies ?? {}).map(([k, v]) => `${k}=${v}`).join("; ");
   if (cookie !== "" && !headers.has("cookie")) headers.set("cookie", cookie);
   const body = bodyOf(opts.body, headers);
   if (body !== undefined && (method === "GET" || method === "HEAD")) throw new Error(`callRoute: a ${method} request cannot carry a body`);
@@ -133,6 +129,6 @@ export async function callRoute<C = undefined>(handler: RouteHandler<C>, opts: C
   const req = opts.wrap ? opts.wrap(plain) : plain;
   const res = await handler(req, opts.context as C);
   if (!(res instanceof Response)) throw new TypeError("callRoute: the handler did not return a Response");
-  jar?.absorb(res);
+  jar?.absorb(res, url.pathname);
   return res;
 }

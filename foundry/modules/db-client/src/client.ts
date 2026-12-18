@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Sql } from "postgres";
-import { EnvError, type EnvSource } from "../../core-config-env/src/index";
+import { EnvError, type EnvSource, type PlatformSignal } from "../../core-config-env/src/index";
 import { createExtensionStatements, checkExtensions, pgliteExtensions } from "./extensions";
 import { dbSettings, type SslMode } from "./env";
 import { assertEmbeddedAllowed } from "./guard";
@@ -33,6 +33,8 @@ export interface CreateDbOptions<S extends DbSchema = DbSchema> {
   /** postgres-js prepared statements; off by default so a transaction-mode pooler (pgbouncer) works. */
   readonly prepare?: boolean;
   readonly logger?: DbLogger;
+  /** Platform variables that mark production, as given to composeEnv; replaces the default (RAILWAY_ENVIRONMENT_NAME=production). */
+  readonly platformSignals?: readonly PlatformSignal[];
 }
 
 export interface DbHandle<S extends DbSchema = DbSchema> {
@@ -67,7 +69,10 @@ export async function createDb<S extends DbSchema = DbSchema>(opts: CreateDbOpti
   const url = opts.url?.trim() || s.url;
   const extensions = checkExtensions(opts.extensions ?? []);
   const driver = pickDriver(opts.driver ?? "auto", url);
-  if (driver === "pglite") assertEmbeddedAllowed(opts.env);
+  if (driver === "pglite") assertEmbeddedAllowed(opts.env, opts.platformSignals ? { platformSignals: opts.platformSignals } : {});
+  if (driver === "postgres" && url !== undefined && !/^postgres(?:ql)?:\/\//i.test(url)) {
+    throw new EnvError(["DATABASE_URL must be a postgres:// or postgresql:// URL"]);
+  }
   if (s.problems.length > 0) throw new EnvError(s.problems.map((n) => `${n} could not be read`));
   const schema = (opts.schema ?? {}) as S;
   if (driver === "postgres" && url !== undefined) {
@@ -84,6 +89,7 @@ export async function createDb<S extends DbSchema = DbSchema>(opts: CreateDbOpti
       ...(ssl === undefined ? {} : { ssl }),
     });
     try {
+      // data-layer-allow: statements come from the fixed extension allow-list
       for (const stmt of createExtensionStatements(extensions)) await sql.unsafe(stmt);
     } catch (e) {
       await sql.end({ timeout: 5 });

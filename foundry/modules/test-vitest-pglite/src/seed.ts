@@ -8,8 +8,7 @@ import { toMs, type Instant } from "./dates";
 export interface SeedCtx<D> {
   readonly id: string;
   readonly seed: string;
-  /** This seeder's own stream: adding a seeder never changes another seeder's data. */
-  readonly rand: Rand;
+  readonly rand: Rand; // this seeder's own stream: adding a seeder never changes another seeder's data
   readonly now: Date;
   readonly deps: D;
   readonly log: (message: string) => void;
@@ -24,22 +23,14 @@ export interface Seeder<D> {
 
 const ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*$/;
 
-export function defineSeeder<D>(spec: {
-  id: string;
-  after?: readonly string[];
-  run: (ctx: SeedCtx<D>) => void | Promise<void>;
-  check?: (ctx: SeedCtx<D>) => void | Promise<void>;
-}): Seeder<D> {
+export function defineSeeder<D>(spec: Omit<Seeder<D>, "after"> & { readonly after?: readonly string[] }): Seeder<D> {
   if (!ID.test(spec.id)) throw new Error(`defineSeeder: id must be lower-case words with dashes or dots`);
   const after = [...(spec.after ?? [])];
   if (after.includes(spec.id)) throw new Error(`seeder ${spec.id} cannot run after itself`);
   return Object.freeze({ id: spec.id, after: Object.freeze(after), run: spec.run, ...(spec.check ? { check: spec.check } : {}) });
 }
 
-/**
- * Dependency order, ties broken by id, so the order never depends on how the seeders were discovered. A duplicate
- * id, an unknown dependency or a cycle throws and names the seeders involved.
- */
+/** Dependency order, ties by id (discovery order never matters); a duplicate, unknown dependency or cycle throws. */
 export function orderSeeders<D>(seeders: readonly Seeder<D>[]): Seeder<D>[] {
   const byId = new Map<string, Seeder<D>>();
   for (const s of seeders) {
@@ -67,8 +58,7 @@ export interface SeedAllOptions<D> {
   readonly seed: string;
   readonly now: Instant;
   readonly deps: D;
-  /** The environment record that names the deployment; seeding refuses production and staging. */
-  readonly env: EnvSource;
+  readonly env: EnvSource; // names the deployment: seeding refuses production and staging
   readonly log?: (message: string) => void;
 }
 

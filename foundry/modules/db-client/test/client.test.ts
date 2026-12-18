@@ -1,5 +1,6 @@
 // The handle: driver choice, the globalThis cache, extensions and TLS options.
 import { sql } from "drizzle-orm";
+import type { Sql } from "postgres";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkExtensions, SUPPORTED_EXTENSIONS } from "../src/index";
 import { closeDb, createDb, getDb, queryRows, sslOption } from "../src/server";
@@ -49,9 +50,30 @@ describe("client", () => {
     const lazy = await createDb({ env: { APP_ENV: "test", DATABASE_URL: ["postgres://u:p@", "127.0.0.1:1/none"].join("") } });
     try {
       expect(lazy.driver).toBe("postgres");
+      // Prepared statements stay off unless asked for, so a transaction-mode pooler works.
+      expect((lazy.raw as Sql).options.prepare).toBe(false);
       await expect(lazy.db.execute(sql`SELECT 1`)).rejects.toThrow();
     } finally {
       await lazy.close();
+    }
+    const direct = await createDb({ env: { APP_ENV: "test" }, url: ["postgresql://u:p@", "127.0.0.1:1/none"].join(""), prepare: true });
+    expect((direct.raw as Sql).options.prepare).toBe(true);
+    await direct.close();
+  });
+
+  it("[INV-db-client-28] a URL that is not postgres:// or postgresql:// is refused before connecting, naming DATABASE_URL and never the value", async () => {
+    const marker = ["pw", "-", "marker", "-", "9q"].join("");
+    for (const url of [`mysql://u:${marker}@127.0.0.1:1/db`, `http://u:${marker}@127.0.0.1:1/db`, `u:${marker}@127.0.0.1:1/db`]) {
+      for (const opts of [{ env: { APP_ENV: "test", DATABASE_URL: url } }, { env: { APP_ENV: "test" }, url }]) {
+        const err = await createDb(opts).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(err).toBeInstanceOf(Error);
+        const text = `${String(err)} ${(err as Error).stack ?? ""} ${JSON.stringify(err)}`;
+        expect(text).toMatch(/DATABASE_URL must be a postgres:\/\/ or postgresql:\/\/ URL/);
+        expect(text).not.toContain(marker);
+      }
     }
   });
 

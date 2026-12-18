@@ -12,7 +12,7 @@ export { defineWorld } from "./world";
 export type { WorldBuilder, WorldCtx, Factory, MakeWorldOptions } from "./world";
 export { callRoute, CookieJar } from "./route";
 export type { RouteHandler, CallRouteOptions } from "./route";
-export { assertTestDatabase, parsePgUrl, isLocalHost, looksLikeTestName, TEST_SCHEMA_PREFIX } from "./dbguard";
+export { assertTestDatabase, parsePgUrl, isLocalHost, looksLikeTestName, TEST_DB_PREFIX } from "./dbguard";
 export type { PgTarget, TestDatabaseTarget, GuardOptions } from "./dbguard";
 export { truncationOrder } from "./graph";
 export type { ForeignKey } from "./graph";

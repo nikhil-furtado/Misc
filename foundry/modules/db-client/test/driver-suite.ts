@@ -1,8 +1,9 @@
 // The suite both drivers run: test/pglite.test.ts on PGlite, test/pg/postgres.test.ts on postgres-js against the
 // pg-sandbox server. Same titles, same expectations: a difference between the drivers fails one of the two files.
 import { eq, sql } from "drizzle-orm";
+import { pgTable, varchar } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { softDeleteWhere } from "../src/index";
+import { ref, softDeleteWhere } from "../src/index";
 import type { DbHandle } from "../src/index";
 import { applyMigrations, countOrphans, DB_CLIENT_MIGRATIONS, queryRows, runScript, withTx } from "../src/server";
 import { FIXTURE_MIGRATIONS, schema } from "./helpers";
@@ -20,7 +21,12 @@ export const EXPECTED_ROW = {
   z: null,
   t: "x",
   at: "2026-03-01T10:00:00Z",
+  by: new Uint8Array([1, 2, 255]),
+  bs: [new Uint8Array([171])],
 };
+
+/** A table with a nullable soft reference, created by the orphan test (no migration): NULL is never an orphan. */
+const notes = pgTable("dbc_fx_notes", { id: varchar("id", { length: 36 }).primaryKey(), customerId: ref<"cus">("customer_id") });
 
 export function runDriverSuite(label: string, open: () => Promise<{ handle: Handle; done: () => Promise<void> }>): void {
   describe(`driver suite: ${label}`, () => {
@@ -49,12 +55,16 @@ export function runDriverSuite(label: string, open: () => Promise<{ handle: Hand
         h,
         sql`SELECT 1::int AS i, 9007199254740993::bigint AS b, 12.50::numeric(10,2) AS n, '{"a":[1,"two"],"b":null}'::jsonb AS j,
                    true AS f, NULL::text AS z, ${"x"}::text AS t,
-                   to_char(timestamptz '2026-03-01 10:00:00+00' AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at`,
+                   to_char(timestamptz '2026-03-01 10:00:00+00' AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,
+                   '\\x0102ff'::bytea AS by, ARRAY['\\xab'::bytea] AS bs`,
       );
       expect(Array.isArray(rows)).toBe(true);
       expect(rows).toEqual([EXPECTED_ROW]);
       expect(Object.getPrototypeOf(rows)).toBe(Array.prototype);
       expect(Object.getPrototypeOf(rows[0])).toBe(Object.prototype);
+      // bytea is one type on both drivers (postgres-js alone would hand back a Buffer).
+      expect(Object.getPrototypeOf(rows[0]?.["by"])).toBe(Uint8Array.prototype);
+      expect(Object.getPrototypeOf((rows[0]?.["bs"] as unknown[])[0])).toBe(Uint8Array.prototype);
       expect(await queryRows(h, sql`SELECT 1 AS x WHERE false`)).toEqual([]);
     });
 
@@ -116,13 +126,22 @@ export function runDriverSuite(label: string, open: () => Promise<{ handle: Hand
       await h.db.insert(orders).values({ customerId: c.id, totalPaise: 1, placedAt: at });
       await h.db.insert(orders).values({ customerId: "cus_01HZZZZZZZZZZZZZZZZZZZZZZZ", totalPaise: 1, placedAt: at });
       expect(await countOrphans(h, orders.customerId, customers.id)).toBe(before + 1);
+      await runScript(h, "CREATE TABLE dbc_fx_notes (id varchar(36) PRIMARY KEY, customer_id varchar(36))");
+      await h.db.insert(notes).values([
+        { id: "n1", customerId: null },
+        { id: "n2", customerId: c.id },
+        { id: "n3", customerId: "cus_01HYYYYYYYYYYYYYYYYYYYYYYY" },
+      ]);
+      expect(await countOrphans(h, notes.customerId, customers.id)).toBe(1);
     });
 
     it("soft-deleted rows are filtered by softDeleteWhere, ids carry their prefix, extensions load", async () => {
-      await h.db.insert(customers).values([{ name: "Live One" }, { name: "Gone One", deletedAt: new Date() }]);
+      await h.db.insert(customers).values([{ name: "Live One" }, { name: "Gone One", deletedAt: new Date() }, { name: "Idle One", active: false }]);
       const live = await h.db.select({ name: customers.name }).from(customers).where(softDeleteWhere(customers, eq(customers.active, true)));
       expect(live.map((r) => r.name)).toContain("Live One");
       expect(live.map((r) => r.name)).not.toContain("Gone One");
+      // The extra conditions apply too: a live but inactive row is excluded.
+      expect(live.map((r) => r.name)).not.toContain("Idle One");
       expect(await queryRows(h, sql`SELECT similarity('postgres', 'postgress') > 0.5 AS close`)).toEqual([{ close: true }]);
     });
   });

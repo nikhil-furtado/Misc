@@ -10,6 +10,8 @@ const bad = {
   keyless: pgTable("bad_keyless", { note: text("note") }),
   joined: pgTable("ok_joined", { a: text("a").notNull(), b: text("b").notNull() }, (t) => [primaryKey({ columns: [t.a, t.b] })]),
   scoped: pgSchema("billing").table("bad_scoped", { name: text("name") }),
+  // camelCase keys, as a schema written for Drizzle's casing: "snake_case" has them.
+  camel: pgTable("bad_camel", { id: integer("id").primaryKey(), unitPrice: doublePrecision(), taxAmount: real("taxAmount"), latitude: real() }),
   notATable: { hello: "world" },
 };
 
@@ -18,6 +20,8 @@ describe("schema lint", () => {
     const findings = lintSchema(bad);
     expect(findings.map((f) => `${f.rule} ${f.table}${f.column ? `.${f.column}` : ""}`).sort()).toEqual(
       [
+        "float-money bad_camel.taxAmount",
+        "float-money bad_camel.unitPrice",
         "float-money bad_prices.amount",
         "float-money bad_prices.total_paise",
         "no-primary-key bad_keyless",

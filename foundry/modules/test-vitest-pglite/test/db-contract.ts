@@ -3,9 +3,11 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type DbMode, type TestDb } from "../src/server";
-import { TEST_SCHEMA_PREFIX } from "../src/index";
+import { TEST_DB_PREFIX } from "../src/index";
 
 export const MIGRATIONS = fileURLToPath(new URL("./fixtures/migrations", import.meta.url));
+/** drizzle-kit 0.31 output: names qualified with "public", a statement-breakpoint after each statement. */
+export const DRIZZLE = fileURLToPath(new URL("./fixtures/drizzle", import.meta.url));
 const ENV = (mode: DbMode, pgUrl: string | undefined): Record<string, string | undefined> => ({ APP_ENV: "test", DB_MODE: mode, FOUNDRY_PG_URL: pgUrl });
 
 export function runDbContract(mode: DbMode, pgUrl: string | undefined): void {
@@ -21,12 +23,13 @@ export function runDbContract(mode: DbMode, pgUrl: string | undefined): void {
       await db.reset({ keep: ["plan_kind"] });
     });
 
-    it("[INV-test-vitest-pglite-7] applies the migrations in order inside its own foundry_test_ schema", async () => {
+    it("[INV-test-vitest-pglite-7] applies the migrations in order in the public schema of a database of its own", async () => {
       expect(db.mode).toBe(mode);
-      expect(db.schema.startsWith(TEST_SCHEMA_PREFIX)).toBe(true);
+      const [where] = await db.query<{ s: string; d: string }>("SELECT current_schema() AS s, current_database() AS d");
+      expect(where?.s).toBe("public");
+      if (mode === "postgres") expect([db.database.startsWith(TEST_DB_PREFIX), where?.d]).toEqual([true, db.database]);
+      else expect(db.database).toBe("memory://");
       expect(await db.tables()).toEqual(["member", "note", "org", "plan_kind"]);
-      const [where] = await db.query<{ s: string }>("SELECT current_schema() AS s");
-      expect(where?.s).toBe(db.schema);
       expect((await db.foreignKeys()).map((f) => `${f.child}>${f.parent}`).sort()).toEqual(["member>org", "note>member", "org>plan_kind"]);
     });
 
@@ -67,7 +70,7 @@ export function runDbContract(mode: DbMode, pgUrl: string | undefined): void {
     it("[INV-test-vitest-pglite-7] two test databases at once never see each other's tables", async () => {
       const other = await createTestDb({ env: ENV(mode, pgUrl), setupSql: ["CREATE TABLE org (id int)", "INSERT INTO org VALUES (7)"] });
       try {
-        expect(other.schema).not.toBe(db.schema);
+        if (mode === "postgres") expect(other.database).not.toBe(db.database);
         expect(await other.tables()).toEqual(["org"]);
         expect(await count(other, "org")).toBe(1);
         expect(await count(db, "org")).toBe(0);
@@ -76,6 +79,28 @@ export function runDbContract(mode: DbMode, pgUrl: string | undefined): void {
       }
       await expect(other.query("SELECT 1")).rejects.toThrow(/closed/);
       await other.close();
+    });
+
+    it("[INV-test-vitest-pglite-7] a drizzle-kit migration qualified with \"public\" applies, and what a database wrote is gone after close", async () => {
+      const d = await createTestDb({ migrations: DRIZZLE, env: ENV(mode, pgUrl), setupSql: ["CREATE TABLE public.leak (id int)"] });
+      try {
+        expect(await d.tables()).toEqual(["account", "leak", "org"]);
+        const [o] = await d.query<{ id: number }>("INSERT INTO org (name) VALUES ($1) RETURNING id", ["first"]);
+        const [a] = await d.query<{ role: string }>("INSERT INTO account (org_id) VALUES ($1) RETURNING role", [o?.id]);
+        expect(a?.role).toBe("member");
+        await expect(d.query("INSERT INTO account (org_id, role) VALUES ($1, 'guest')", [o?.id])).rejects.toThrow(/enum/);
+        expect((await d.foreignKeys()).map((f) => `${f.child}>${f.parent}`)).toEqual(["account>org"]);
+        await d.reset();
+        expect(await count(d, "org")).toBe(0);
+      } finally {
+        await d.close();
+      }
+      const again = await createTestDb({ env: ENV(mode, pgUrl) });
+      try {
+        expect(await again.tables()).toEqual([]);
+      } finally {
+        await again.close();
+      }
     });
   });
 }

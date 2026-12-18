@@ -52,11 +52,11 @@
       "id": "INV-agent-docs-kit-2",
       "class": "defect",
       "severity": "security",
-      "rule": "Blanket permission to run commands never goes in the rules file; a blanket-autonomy phrase fails the check, because permissions belong in settings.",
+      "rule": "Blanket permission to run commands never goes in the rules file or the constitution; a blanket-autonomy phrase (run, proceed or act without asking, never ask, act autonomously, full autonomy) fails the check unless it is negated in the same clause, because permissions belong in settings.",
       "test": "test/rules.test.mjs::[INV-agent-docs-kit-2] a blanket-autonomy phrase in the rules file fails",
       "probe": {
         "file": "bin/_lib.mjs",
-        "find": "export const blanketLines = (text) => linesOf(text).filter(({ t }) => BLANKET.some((re) => re.test(t))).map(({ n }) => n);",
+        "find": "export const blanketLines = (text) => linesOf(text).filter(({ t }) => blanketLine(t)).map(({ n }) => n);",
         "replace": "export const blanketLines = (text) => [];"
       }
     },
@@ -139,7 +139,7 @@
       "id": "INV-agent-docs-kit-13",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Invariant ids are unique, and an enforced invariant must name an existing file that mentions its id.",
+      "rule": "Invariant ids are unique, and an enforced invariant must name an existing file that mentions its id as a whole id (INV-10 does not stand for INV-1).",
       "test": "test/architecture.test.mjs::[INV-agent-docs-kit-13] duplicate invariant ids fail, and an enforced invariant whose path is missing or does not mention the id fails"
     },
     {
@@ -160,8 +160,8 @@
       "id": "INV-agent-docs-kit-16",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The stack in the architecture contract is pinned to exact versions; a range fails.",
-      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-16] a stack version written as a range fails"
+      "rule": "The stack in the architecture contract is pinned to exact versions: a range, a bare major or an empty cell fails; the stamped placeholder is a warning until it is filled.",
+      "test": "test/architecture.test.mjs::[INV-agent-docs-kit-16] a stack version written as a range, a bare major or an empty cell fails; the stamped placeholder only warns"
     },
     {
       "id": "INV-agent-docs-kit-17",
@@ -207,12 +207,12 @@
       "id": "INV-agent-docs-kit-22",
       "class": "defect",
       "severity": "security",
-      "rule": "Committed settings never grant everything: a blanket allow, bypassPermissions or a machine-local path grant fails; local grants belong in the untracked local settings file.",
+      "rule": "Committed settings never grant everything: after normalising case and whitespace, a wildcard or bare write/exec/network tool, a shell, interpreter or wrapper prefix (bash, node, python, npx, env, sudo, xargs...), an mcp wildcard, a permission mode other than default or plan (anywhere in the file), or a machine-local path grant fails; local grants belong in the untracked local settings file.",
       "test": "test/skills.test.mjs::[INV-agent-docs-kit-22] committed settings with a blanket allow, bypass mode or a machine-local grant fail",
       "probe": {
         "file": "bin/skills-verify-lock.mjs",
-        "find": "if (p.defaultMode === \"bypassPermissions\") out.push(",
-        "replace": "if (false) out.push("
+        "find": "if (WRAPPER.test(w0) || (INTERPRETER.test(w0) && (words.length === 1 || w1.startsWith(\"-\")))) return \"blanket\";",
+        "replace": ""
       }
     },
     {
@@ -268,8 +268,56 @@
       "id": "INV-agent-docs-kit-30",
       "class": "defect",
       "severity": "correctness",
-      "rule": "The kit ships no third-party skill (no SKILL.md, no skill front matter) and nothing matching a locked skill hash.",
-      "test": "test/init.test.mjs::[INV-agent-docs-kit-30] the kit ships no third-party skill and nothing matching a locked skill hash"
+      "rule": "The kit ships no third-party skill: no SKILL.md, no skill front matter, and no file whose bare sha256 is on the fixture list of known third-party skill hashes (a probe test plants a matching file to prove the scan).",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-30] the kit ships no third-party skill and nothing matching a known third-party skill hash"
+    },
+    {
+      "id": "INV-agent-docs-kit-36",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A skill install never reaches outside its tree: a local source or skillPath with .. or an absolute path is refused, a symbolic link anywhere on the way (source, skillPath, skill tree, root licence file, .claude/skills, the installed target, the README) is refused as a finding, containment is checked on real paths, and one bad entry never stops the others.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-36] a skill source never escapes its tree: symlinks, .. and a symlinked skills directory are refused as findings",
+      "probe": {
+        "file": "bin/_skills.mjs",
+        "find": "if (link) throw new Error(`skillPath ${e.skillPath} passes through a symbolic link (${link})`);",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-37",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The Stop hook fails closed: a check that throws blocks the stop (exit 2, or 1 when the host says it is already continuing) instead of exiting 1, which the host treats as a non-blocking error; a file where the skills directory belongs is a finding, not a crash.",
+      "test": "test/init.test.mjs::[INV-agent-docs-kit-37] the stop hook fails closed: a check that throws blocks the stop instead of ending the turn",
+      "probe": {
+        "file": "bin/stop-hook.mjs",
+        "find": "  try {\n    result = checks(projectDir(undefined));\n  } catch (e) {",
+        "replace": "  {\n    result = checks(projectDir(undefined));\n  } if (false) { const e = 0;"
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-38",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The settings baseline auto-approves only exact read-only forms: no wildcard over a command that can write files or reach the network (git diff, log and show take --output and --no-index), and it denies those forms, the common rm -rf spellings and every .env file; checkSettings flags such a wildcard in committed settings.",
+      "test": "test/skills.test.mjs::[INV-agent-docs-kit-38] the settings baseline auto-approves nothing that can write files, and wildcard git diff, log or show grants fail",
+      "probe": {
+        "file": "bin/skills-verify-lock.mjs",
+        "find": " || (w0 === \"git\" && WRITE_GIT.has(w1))",
+        "replace": ""
+      }
+    },
+    {
+      "id": "INV-agent-docs-kit-39",
+      "class": "defect",
+      "severity": "security",
+      "rule": "A credential shape in any protocol file (progress, findings, work log, plan, constitution) or a blanket-autonomy line in the constitution fails protocol-lint and the Stop hook, reported by rule and line; the value is never printed.",
+      "test": "test/protocol.test.mjs::[INV-agent-docs-kit-39] a credential shape in any protocol file, or a blanket grant in the constitution, fails and the value is never printed",
+      "probe": {
+        "file": "bin/protocol-lint.mjs",
+        "find": "for (const c of credentialLines(f.text)) out.push(",
+        "replace": "for (const c of []) out.push("
+      }
     },
     {
       "id": "INV-agent-docs-kit-31",
@@ -303,7 +351,7 @@
       "id": "INV-agent-docs-kit-35",
       "class": "design",
       "severity": "correctness",
-      "rule": "Protocol files are committed documents: scan them like code (the kit's checks catch paths and credential shapes; the guard-scanners module covers the rest).",
+      "rule": "Protocol files are committed documents: scan them like code. protocol-lint and the Stop hook report credential shapes in every protocol file and blanket-autonomy lines in the constitution (rule and line only); the guard-scanners module covers the full repository secret and personal-data scan.",
       "mapped_to": "AGENT.md#gotchas"
     }
   ],

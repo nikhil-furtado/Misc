@@ -46,6 +46,7 @@
 | architecture contract checks | new test | `test/architecture.test.mjs` (INV 13 to 17, fill-the-invariants smoke) |
 | skills lock and settings | new test | `test/skills.test.mjs` (INV 18 to 24, local and git fixture installs) |
 | init, packs, Stop hook | new test | `test/init.test.mjs` (INV 25 to 30, money and tenancy stamp smoke, snapshot) |
+| verification round 1 findings | new test | INV-36 (symlink and traversal vectors, skills.test), INV-37 (Stop hook fails closed, init.test), INV-38 (no write-capable baseline grant, skills.test), INV-39 (protocol credential and blanket scan, protocol.test); INV-22 and INV-2 extended; INV-30 now compares bare sha256 values with `test/fixtures/third-party-skill-hashes.json` (the getfit `skills-lock.json` computedHash values and the files of the vendored packs in getfit and tcktng), with a planted-file probe |
 
 ## Ledger lessons
 
@@ -58,7 +59,7 @@
 | L0361 | defect | INV-agent-docs-kit-2 (probe), INV-26 |
 | L0362 | design | INV-agent-docs-kit-6 (tested) |
 | L0363 | design | INV-agent-docs-kit-8, INV-11 (tested) |
-| L0364 | design | INV-agent-docs-kit-35 (AGENT.md gotchas); credential shapes INV-5 (probe), paths INV-7 |
+| L0364 | design | INV-agent-docs-kit-35 (AGENT.md gotchas); credential shapes in protocol files INV-39 (probe), in the rules file INV-5 (probe), paths INV-7 |
 | L0365 | design | INV-agent-docs-kit-7 (tested) |
 | L0366 | design | INV-agent-docs-kit-12 (tested) |
 | L0367 | design | INV-agent-docs-kit-12 (tested) |
@@ -75,7 +76,7 @@
 | L0458 | design | INV-agent-docs-kit-34 (AGENT.md gotchas); the notice copy is asserted in the install smoke |
 | L0459 | design | INV-agent-docs-kit-23 (tested) |
 | L0460 | design | INV-agent-docs-kit-20, INV-25 (tested) |
-| L0461 | defect | INV-agent-docs-kit-22 (probe) |
+| L0461 | defect | INV-agent-docs-kit-22 (probe), INV-38 (probe) |
 
 ## Deviations
 
@@ -87,3 +88,7 @@
 - The Stop hook calls `foundry verify --app --fast` only when `FOUNDRY_HOME` is set; otherwise it says so and runs the kit's own checks.
 - The rolo source was not available to this build, so nothing was taken from it directly; its protocol files belong to the same family as the sources that were read.
 - Runtime checks of `foundry verify --strict` that need tools not installed here were skipped, so the best status is verified-partial.
+- A freshly stamped `docs/ARCHITECTURE.md` cannot know the app's versions, so its `(exact version)` placeholder is a warning (`arch.stack-unpinned`), not an error; anything else that is not an exact version fails. This keeps "stamp, then every check exits 0" true while L0374 is no longer silently green.
+- `Read(./.env.*)` also denies `.env.example` (deny wins over allow in Claude Code); variables are listed in the architecture env table instead.
+- A server-wide `mcp__<server>` grant is treated as blanket (it allows every tool of that server, including writes); grant tools one by one.
+- The real-path containment checks in `buildImage` are a second layer behind the per-component symbolic-link refusal; with no link on the way and no `..` they cannot fail, so mutating them alone changes no test (equivalent mutants).

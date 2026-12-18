@@ -1,20 +1,17 @@
-// Refuse to reset anything that is not plainly a test database.
-//
-// A reset helper imported from a one-off script once truncated a development database: no prompt, no message, and
-// the reset deliberately walks through every append-only trigger. So: production and staging refuse outright; a
-// database (or PGlite folder) must be named like a test one ("test" as a whole word: "app_test", "test-db", never
-// "latest" or "contest"); the server must be this machine (loopback or a unix socket) unless a reason is given;
-// and nothing here ever echoes a URL, which can carry a password.
+// Refuse to reset anything that is not plainly a test database (a reset run from a one-off script once truncated a
+// development database, append-only triggers and all). Production and staging refuse; a database or PGlite folder
+// must be named like a test one ("test" as a whole word: never "latest"); the server must be this machine unless a
+// reason is given; a URL drivers could read two ways refuses; and nothing echoes a URL, which can carry a password.
 import { assertNotProduction, type EnvSource } from "../../core-config-env/src/index";
 
-/** Every schema the test world creates starts with this prefix; reset() touches nothing else. */
-export const TEST_SCHEMA_PREFIX = "foundry_test_";
+/** Every database the test world creates on a server starts with this prefix; close() drops nothing else. */
+export const TEST_DB_PREFIX = "foundry_test_";
 
 export interface PgTarget {
-  /** Host names or socket directories, in order (libpq allows a list). An empty list means the driver default. */
-  readonly hosts: readonly string[];
-  readonly database: string;
-  readonly user: string;
+  readonly hosts: readonly string[]; // host names or socket directories, never empty
+  readonly ports: readonly number[]; // one per host: 5432 when the URL names none (PGPORT is never read)
+  readonly database: string; // "" when the URL names none
+  readonly user: string; // "" when the URL names none
 }
 
 function decode(x: string): string {
@@ -25,19 +22,22 @@ function decode(x: string): string {
   }
 }
 
+const SINGLE = ["host", "port", "dbname", "user", "password"];
+
 /**
- * Read a postgres:// or postgresql:// URL the way the drivers do, including an empty host with ?host=<socket dir>
- * (which the WHATWG URL parser refuses). Throws, without the URL in the message, on anything else.
+ * Read a postgres:// or postgresql:// URL exactly as the pinned postgres-js driver does (the authority ends at the
+ * first / or ?, an empty ?host= is absent, a ?host= list replaces the authority's hosts), and refuse the spellings it
+ * could read differently from a person or another driver: a '#', a repeated host, port, dbname, user or password,
+ * or no host at all (the driver would fall back to PGHOST). Throws, without the URL in the message.
  */
 export function parsePgUrl(url: string): PgTarget {
-  const m = /^(postgres|postgresql):\/\//i.exec(url.trim());
+  const m = /^postgres(?:ql)?:\/\//i.exec(url);
   if (m === null) throw new Error("not a postgres:// or postgresql:// URL");
-  const rest = url.trim().slice(m[0].length);
-  const end = rest.search(/[/?#]/);
+  if (url.includes("#")) throw new Error("refusing a postgres URL with '#': drivers disagree on where it ends");
+  const rest = url.slice(m[0].length);
+  const end = rest.search(/[/?]/);
   const authority = end === -1 ? rest : rest.slice(0, end);
   const at = authority.lastIndexOf("@");
-  const userinfo = at === -1 ? "" : authority.slice(0, at);
-  const hostpart = authority.slice(at + 1);
   let tail: URL;
   try {
     tail = new URL("postgres://x" + (end === -1 ? "" : rest.slice(end)));
@@ -45,21 +45,36 @@ export function parsePgUrl(url: string): PgTarget {
     throw new Error("the postgres URL could not be read");
   }
   const q = tail.searchParams;
-  const fromQuery = q.get("host");
-  const hosts = (fromQuery !== null ? fromQuery.split(",") : hostpart === "" ? [] : hostpart.split(","))
-    .map((h) => decode(h.trim()).replace(/^\[(.*)\](?::\d+)?$/, "$1").replace(/^([^:/]+):\d+$/, "$1"))
-    .filter((h) => h !== "");
+  for (const k of SINGLE) if (q.getAll(k).length > 1) throw new Error(`refusing a postgres URL that names ${k} twice`);
+  const given = q.get("host") || "";
+  const targets = (given !== "" ? given : authority.slice(at + 1))
+    .split(",")
+    .filter(Boolean)
+    .map((piece) => {
+      const p = /^\[([^\]]*)\](?::(\d*))?$/.exec(piece) ?? /^([^:]*)(?::(\d*))?$/.exec(piece);
+      const host = p === null ? piece : (p[1] ?? "");
+      return { host: given !== "" ? host : decode(host), port: p?.[2] ? Number(p[2]) : 5432 };
+    });
+  if (targets.length === 0 || targets.some((t) => t.host.trim() === "")) {
+    throw new Error("refusing a postgres URL that names no host (the driver would fall back to PGHOST)");
+  }
+  const qp = q.get("port") || "";
+  const list = qp === "" ? [] : qp.split(",").map(Number);
+  if (list.length > 1 && list.length !== targets.length) throw new Error("the postgres URL's ports do not match its hosts");
+  const ports = targets.map((t, i) => (list.length === 0 ? t.port : (list[list.length > 1 ? i : 0] ?? NaN)));
+  if (ports.some((p) => !Number.isInteger(p) || p < 1 || p > 65535)) throw new Error("the postgres URL names a port that is not a port number");
+  const userinfo = at === -1 ? "" : authority.slice(0, at);
   const colon = userinfo.indexOf(":");
-  const user = q.get("user") ?? decode(colon === -1 ? userinfo : userinfo.slice(0, colon));
-  const database = q.get("dbname") ?? decode(tail.pathname.slice(1));
-  return { hosts, database, user };
+  const user = q.get("user") || decode(colon === -1 ? userinfo : userinfo.slice(0, colon));
+  const database = q.get("dbname") || decode(tail.pathname).slice(1);
+  return { hosts: targets.map((t) => t.host), ports, database, user };
 }
 
-/** Loopback names and addresses (localhost, *.localhost, 127.0.0.0/8, ::1 and its v4-mapped forms) or a socket path. */
+/** Loopback addresses (127.0.0.0/8, ::1 and its v4-mapped forms), the name localhost, or a socket path. */
 export function isLocalHost(host: string): boolean {
   const h = host.trim().toLowerCase().replace(/^\[(.*)\]$/, "$1");
   if (h.startsWith("/")) return true; // a unix socket directory or path
-  if (h === "localhost" || h.endsWith(".localhost")) return true;
+  if (h === "localhost") return true; // never *.localhost: those names go to DNS like any other
   if (/^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(h)) return true;
   if (h === "::1" || h === "0:0:0:0:0:0:0:1") return true;
   return /^(?:0:0:0:0:0|::)ffff:127(?:\.\d{1,3}){3}$/.test(h);
@@ -70,27 +85,35 @@ export function looksLikeTestName(name: string): boolean {
   return /(?:^|[_\-./])tests?(?:$|[_\-./])/i.test(name);
 }
 
+/** The last segment of a folder path after "." and ".." are applied; undefined when that depends on the cwd. */
+function folderName(dir: string): string | undefined {
+  const out: string[] = [];
+  for (const seg of dir.split(/[\\/]/)) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === ".." && out.length > 0 && out[out.length - 1] !== "..") out.pop();
+    else out.push(seg);
+  }
+  const last = out[out.length - 1];
+  return last === undefined || last === ".." ? undefined : last;
+}
+
 export interface TestDatabaseTarget {
-  /** A postgres URL whose whole database would be reset. */
-  readonly url?: string;
-  /** A PGlite data folder; undefined or "memory://" is an in-memory database and always allowed. */
-  readonly dataDir?: string;
+  readonly url?: string; // a postgres URL whose whole database would be reset
+  readonly dataDir?: string; // a PGlite folder; "memory://" (or none) is always allowed
 }
 
 export interface GuardOptions {
-  /** The environment that names the deployment (APP_ENV); production and staging refuse. */
-  readonly env: EnvSource;
-  /** A reason to allow a non-local server; without one, only loopback and unix sockets pass. */
-  readonly allowRemote?: string | undefined;
+  readonly env: EnvSource; // names the deployment (APP_ENV): production and staging refuse
+  readonly allowRemote?: string | undefined; // a reason to allow a server that is not this machine
 }
 
 /** Throw unless `target` is plainly a test database on this machine, outside production. Never echoes the URL. */
 export function assertTestDatabase(target: TestDatabaseTarget, opts: GuardOptions): void {
   assertNotProduction(opts.env, "resetting a database");
-  if (target.url === undefined && target.dataDir === undefined) return; // a fresh in-memory PGlite
   if (target.dataDir !== undefined && target.dataDir !== "memory://") {
-    if (!target.dataDir.split(/[\\/]/).some((seg) => looksLikeTestName(seg))) {
-      throw new Error("refusing to reset a PGlite folder whose path does not name a test database (put 'test' in a folder name, e.g. .data/test-db)");
+    const name = folderName(target.dataDir);
+    if (name === undefined || !looksLikeTestName(name)) {
+      throw new Error("refusing a PGlite folder whose own name does not say test (name the data folder itself, e.g. .data/test-db)");
     }
   }
   if (target.url !== undefined) {
@@ -110,9 +133,9 @@ export function remoteCheck(t: PgTarget, allowRemote: string | undefined): void 
   }
 }
 
-/** Throw unless `schema` is a name the test world makes. */
-export function assertTestSchema(schema: string): void {
-  if (!schema.startsWith(TEST_SCHEMA_PREFIX) || !/^[a-z0-9_]+$/.test(schema)) {
-    throw new Error(`refusing to touch schema "${schema}": only schemas named ${TEST_SCHEMA_PREFIX}* belong to the test world`);
+/** Throw unless `name` is a database name the test world makes (foundry_test_<pid>_<hex>). */
+export function assertTestDbName(name: string): void {
+  if (!name.startsWith(TEST_DB_PREFIX) || !/^[a-z0-9_]+$/.test(name)) {
+    throw new Error(`refusing to touch database "${name}": only databases named ${TEST_DB_PREFIX}* belong to the test world`);
   }
 }

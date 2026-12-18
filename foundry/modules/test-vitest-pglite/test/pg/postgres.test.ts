@@ -1,9 +1,10 @@
 // The real Postgres 16 leg (postgres-js driver): the shared contract plus what PGlite cannot show, namely
-// advisory locks held across sessions, SKIP LOCKED and parallel schemas on one server. Run it with
+// advisory locks held across sessions, SKIP LOCKED and a database of its own per test database. Run it with
 //   node tools/pg-sandbox/with-pg.mjs -- npx vitest run modules/test-vitest-pglite/test/pg
 // Without FOUNDRY_PG_URL it is skipped with the reason in its title; FOUNDRY_REQUIRE_PG=1 turns that into a failure.
-import type { Sql } from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import postgres, { type Sql } from "postgres";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { parsePgUrl, TEST_DB_PREFIX } from "../../src/index";
 import { createTestDb, postgresLeg, readTestEnv, type TestDb } from "../../src/server";
 import { runDbContract } from "../db-contract";
 
@@ -40,7 +41,7 @@ describe.skipIf(!leg.run)(leg.run ? "real Postgres only" : `real Postgres leg sk
     }
   });
 
-  it("[INV-test-vitest-pglite-7] SKIP LOCKED hands a second worker the next free row, inside the test schema", async () => {
+  it("[INV-test-vitest-pglite-7] SKIP LOCKED hands a second worker the next free row, inside the test database", async () => {
     await db.reset();
     await db.query("INSERT INTO job (id, state) VALUES (1, 'ready'), (2, 'ready')");
     const a = await sql.reserve();
@@ -54,6 +55,40 @@ describe.skipIf(!leg.run)(leg.run ? "real Postgres only" : `real Postgres leg sk
     } finally {
       a.release();
       b.release();
+    }
+  });
+
+  it("[INV-test-vitest-pglite-15] each test database is a database of its own, dropped on close: what it wrote to public never reaches the URL's database", async () => {
+    const d = await createTestDb({ mode: "postgres", env: { APP_ENV: "test", FOUNDRY_PG_URL: url }, setupSql: ["CREATE TABLE public.tvp_leak (id int)"] });
+    const name = d.database;
+    const [here] = await d.query<{ d: string }>("SELECT current_database() AS d");
+    expect([name.startsWith(TEST_DB_PREFIX), here?.d]).toEqual([true, name]);
+    await d.close();
+    const server = postgres(url ?? "", { max: 1, onnotice: () => undefined });
+    try {
+      const [gone] = await server<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_database WHERE datname = ${name}`;
+      const [leak] = await server<{ r: string | null }[]>`SELECT to_regclass('public.tvp_leak')::text AS r`;
+      expect([gone?.n, leak?.r]).toEqual([0, null]);
+    } finally {
+      await server.end({ timeout: 5 });
+    }
+  });
+
+  it("[INV-test-vitest-pglite-15] host, port and database go to the driver explicitly: PG* variables and a URL without a database change nothing", async () => {
+    vi.stubEnv("PGHOST", "192.0.2.70");
+    vi.stubEnv("PGPORT", "1");
+    vi.stubEnv("PGDATABASE", "foundry_missing");
+    try {
+      const noDb = (url ?? "").replace(/@\/[^?]*\?/, "@/?");
+      expect(parsePgUrl(noDb).database).toBe("");
+      const d = await createTestDb({ mode: "postgres", url: noDb, env: { APP_ENV: "test" } });
+      try {
+        expect((await d.query<{ d: string }>("SELECT current_database() AS d"))[0]?.d).toBe(d.database);
+      } finally {
+        await d.close();
+      }
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

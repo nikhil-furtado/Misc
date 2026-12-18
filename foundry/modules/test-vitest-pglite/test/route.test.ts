@@ -37,6 +37,21 @@ describe("callRoute and CookieJar", () => {
     expect(jar.header("/")).toBe("");
   });
 
+  it("[INV-test-vitest-pglite-9] a cookie without Path gets the request's default path, and cookies are kept per name and path", async () => {
+    const jar = new CookieJar({ now: () => 0 });
+    const login = (): Response => new Response(null, { status: 204, headers: { "set-cookie": "sid=s1; HttpOnly" } });
+    await callRoute(login, { method: "POST", url: "/api/auth/login", cookies: jar });
+    expect([jar.header("/dashboard"), jar.header("/api/auth/me"), jar.header("/api/authx")]).toEqual(["", "sid=s1", ""]);
+    const res = new Response(null);
+    for (const line of ["pref=a; Path=/", "pref=b; Path=/admin", "top=1"]) res.headers.append("set-cookie", line);
+    jar.absorb(res, "/x");
+    expect([jar.header("/admin/users"), jar.header("/"), jar.get("pref"), jar.get("pref", "/")]).toEqual(["pref=b; pref=a; top=1", "pref=a; top=1", "b", "a"]);
+    const drop = new Response(null, { headers: { "set-cookie": "pref=; Path=/admin; Max-Age=0" } });
+    jar.absorb(drop, "/admin/x");
+    expect(jar.header("/admin/users")).toBe("pref=a; top=1");
+    expect(jar.entries()).toEqual({ pref: "a", sid: "s1", top: "1" });
+  });
+
   it("reads an Expires attribute against the jar's clock", () => {
     const clock = new ManualClock("2026-01-01T00:00:00Z");
     const jar = new CookieJar({ now: clock.now });

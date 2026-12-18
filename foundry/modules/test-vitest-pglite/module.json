@@ -2,7 +2,7 @@
   "$schema": "../../tools/schema/module.schema.json",
   "id": "test-vitest-pglite",
   "title": "Test world: PGlite or real Postgres, guards, clock, seeds",
-  "summary": "Test world for DB modules: PGlite by default, real Postgres via FOUNDRY_PG_URL, per-test schemas, manual clock, network guard, seeded data.",
+  "summary": "Test world for DB modules: PGlite by default, real Postgres via FOUNDRY_PG_URL, a fresh database per test db, manual clock, network guard, seeded data.",
   "version": "0.1.0",
   "api": 1,
   "layer": "tooling",
@@ -35,7 +35,7 @@
       "id": "INV-test-vitest-pglite-1",
       "class": "defect",
       "severity": "security",
-      "rule": "Nothing resets a database that is not plainly a test one: APP_ENV production or staging (or an ambiguous NODE_ENV) refuses first; a URL's database must be named like a test one (a whole word test or tests), its server must be this machine unless FOUNDRY_PG_ALLOW_REMOTE gives a reason, a PGlite folder must name a test database; DATABASE_URL is never read, postgres mode never falls back to PGlite, reset refuses once the connection is not in its own foundry_test_ schema; no refusal echoes the URL.",
+      "rule": "Nothing resets a database that is not plainly a test one: APP_ENV production or staging (or an ambiguous NODE_ENV) refuses first; a URL's database must be named like a test one (a whole word test or tests) and its server must be this machine unless FOUNDRY_PG_ALLOW_REMOTE gives a reason; a URL the driver could read another way (a repeated host, port, dbname, user or password, a '#', no host, a bad port) refuses; a PGlite folder's own last segment, after . and .. are applied, must say test; postgres mode never falls back to PGlite; no refusal echoes the URL.",
       "test": "test/dbguard.test.ts::[INV-test-vitest-pglite-1] refuses to reset a database not named like a test one, a remote server, or anything in production, and never echoes the URL",
       "probe": {
         "file": "src/dbguard.ts",
@@ -47,7 +47,7 @@
       "id": "INV-test-vitest-pglite-2",
       "class": "defect",
       "severity": "security",
-      "rule": "Under the setup file a socket, fetch, UDP send or DNS lookup for any host but loopback (or an allowHosts entry) is refused with a NetworkGuardError and recorded; a refusal the test swallows still fails the test in afterEach.",
+      "rule": "Under the setup file a socket, fetch, UDP send or DNS query for any host but loopback (or an allowHosts entry) is refused with a NetworkGuardError and recorded: every dns and dns.promises entry point including Resolver instances, resolve*, reverse and lookupService, and a name whose lookup (custom or default) answers another machine; *.localhost is not loopback; a refusal the test swallows still fails the test in afterEach or the file in afterAll.",
       "test": "test/netguard.test.ts::[INV-test-vitest-pglite-2] a socket or fetch to another machine fails with the network-guard error and is recorded",
       "probe": {
         "file": "src/netguard.ts",
@@ -59,21 +59,21 @@
       "id": "INV-test-vitest-pglite-3",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Time in a test comes from an injected ManualClock: it never reads the wall clock, tick fires due timers in time order (ties in scheduling order, each seeing its own due time) without a real timer, and time never runs backwards. Tests never sleep.",
+      "rule": "Time in a test comes from an injected ManualClock: it never reads the wall clock, tick fires due timers in time order (ties in scheduling order, each seeing its own due time) without a real timer, time never runs backwards even when a timer ticks or sets the clock itself, and a timer loop that never advances throws instead of spinning. Tests never sleep.",
       "test": "test/clock.test.ts::[INV-test-vitest-pglite-3] the clock never reads the wall clock and a day of timers fires in order without a real timer"
     },
     {
       "id": "INV-test-vitest-pglite-4",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Temporary folders a test process makes (mkdtemp in any form, or tempDir) are removed at a clean exit and by cleanupTmp, only inside the temp directory and only the ones this process made; they are kept after a failing exit or when FOUNDRY_KEEP_TMP=1.",
+      "rule": "Temporary folders a test process makes (mkdtemp in any form, or tempDir) are removed at a clean exit and by cleanupTmp, only inside the temp directory and only the ones this process made; they are kept after a failing exit, after a failing test file under the setup file, or when FOUNDRY_KEEP_TMP=1.",
       "test": "test/tmp.test.ts::[INV-test-vitest-pglite-4] folders made with mkdtemp inside the temp directory are removed at a clean exit, kept after a failure or on request"
     },
     {
       "id": "INV-test-vitest-pglite-5",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Random data comes from named streams: the same seed and parts give a byte-identical stream, parts are encoded injectively, and a new stream or extra draws elsewhere never shift another stream, so a new seeder leaves the others' rows unchanged.",
+      "rule": "Random data comes from named streams with a 128-bit state: the same seed and parts give a byte-identical stream, parts are encoded injectively, and a new stream or extra draws elsewhere never shift another stream, so a new seeder leaves the others' rows unchanged.",
       "test": "test/rand.test.ts::[INV-test-vitest-pglite-5] a stream is byte-identical per seed and parts, and adding streams or draws elsewhere never changes it"
     },
     {
@@ -92,7 +92,7 @@
       "id": "INV-test-vitest-pglite-7",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Each test database lives in its own foundry_test_ schema with the migrations applied in file-name order; reset empties every table but the kept ones with TRUNCATE ... RESTART IDENTITY (row triggers do not fire), two test databases never see each other, and the same contract passes on PGlite and on Postgres 16.",
+      "rule": "Each createTestDb works in the public schema of a database of its own (PGlite: a fresh instance; Postgres: CREATE DATABASE foundry_test_<pid>_<hex>, dropped on close), so drizzle-kit migrations qualified with \"public\" apply unchanged and nothing it wrote outlives close; migrations apply in file-name order; reset empties every public table but the kept ones with TRUNCATE ... RESTART IDENTITY (row triggers do not fire) and refuses once the connection is not in its own database; two test databases never see each other, and the same contract passes on PGlite and on Postgres 16.",
       "test": "test/db-contract.ts::[INV-test-vitest-pglite-7] writes in one test are gone in the next, identities restart, and kept reference data stays"
     },
     {
@@ -106,7 +106,7 @@
       "id": "INV-test-vitest-pglite-9",
       "class": "defect",
       "severity": "correctness",
-      "rule": "callRoute carries cookies like a browser: Set-Cookie lands in the CookieJar and goes back on the next call for a matching path; Max-Age=0 or a past Expires removes the cookie.",
+      "rule": "callRoute carries cookies like a browser: Set-Cookie lands in the CookieJar keyed by name and path (a cookie without Path gets the request's RFC 6265 default path) and goes back on the next call for a matching path, most specific first; Max-Age=0 or a past Expires removes the cookie.",
       "test": "test/route.test.ts::[INV-test-vitest-pglite-9] Set-Cookie lands in the jar and goes back on the next call; Max-Age=0 and expiry remove it"
     },
     {
@@ -120,8 +120,32 @@
       "id": "INV-test-vitest-pglite-11",
       "class": "defect",
       "severity": "correctness",
-      "rule": "A fake third party binds 127.0.0.1 on a free port only, answers declared routes, records each request and answers 404 to the rest, so a test never needs the real service.",
+      "rule": "A fake third party binds 127.0.0.1 on a free port only (its url is the bound address), answers declared routes, records each request and answers 404 to the rest, so a test never needs the real service.",
       "test": "test/fakehttp-tz.test.ts::[INV-test-vitest-pglite-11] binds 127.0.0.1 only, answers routes, records requests and 404s the rest"
+    },
+    {
+      "id": "INV-test-vitest-pglite-14",
+      "class": "defect",
+      "severity": "security",
+      "rule": "DATABASE_URL is never read: the pglite mode ignores it and the postgres mode refuses without FOUNDRY_PG_URL, so a test run can never reach the application's own database.",
+      "test": "test/db.test.ts::[INV-test-vitest-pglite-14] DATABASE_URL is never read: not in the pglite mode, and the postgres mode still needs FOUNDRY_PG_URL",
+      "probe": {
+        "file": "src/env.ts",
+        "find": "pgUrl: blank(source[\"FOUNDRY_PG_URL\"]),",
+        "replace": "pgUrl: blank(source[\"FOUNDRY_PG_URL\"]) ?? blank(source[\"DATABASE_URL\"]),"
+      }
+    },
+    {
+      "id": "INV-test-vitest-pglite-15",
+      "class": "defect",
+      "severity": "security",
+      "rule": "The postgres mode refuses a remote server (unless FOUNDRY_PG_ALLOW_REMOTE) and any URL spelling the driver could read another way before connecting, and passes host, port and database to the driver explicitly so PG* variables are never consulted.",
+      "test": "test/db.test.ts::[INV-test-vitest-pglite-15] refuses a remote server and every URL spelling the driver could read another way",
+      "probe": {
+        "file": "src/testdb.ts",
+        "find": "  remoteCheck(t, allowRemote);",
+        "replace": ""
+      }
     },
     {
       "id": "INV-test-vitest-pglite-12",
@@ -166,7 +190,7 @@
       "network-guard",
       "tmp-cleanup"
     ],
-    "when_to_use": "A module or app needs tests that run on an in-process PGlite by default and on a real Postgres on demand, with per-test schemas, a manual clock, a network guard and deterministic seed data.",
+    "when_to_use": "A module or app needs tests that run on an in-process PGlite by default and on a real Postgres on demand, with a fresh database per test db, a manual clock, a network guard and deterministic seed data.",
     "not_for": [
       "Browser or end-to-end tests (use a browser runner)",
       "Load or performance testing",

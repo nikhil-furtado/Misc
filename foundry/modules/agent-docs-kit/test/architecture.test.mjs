@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { checkArchitecture, globsOverlap } from "../bin/check-architecture-doc.mjs";
 import { node, read, stamped, write } from "./helpers.mjs";
 
-const rules = (findings) => findings.map((f) => f.rule);
+const errors = (findings) => findings.filter((f) => f.severity !== "warning");
+const rules = (findings) => errors(findings).map((f) => f.rule);
 const edit = (dir, rel, from, to) => {
   const text = read(dir, rel);
   assert.ok(text.includes(from), `fixture text not found in ${rel}: ${from.slice(0, 40)}`);
@@ -14,7 +15,7 @@ const decision = (fields) => `\n## D1. Built-in sign-in instead of a hosted prov
 
 test("smoke: stamp the template, fill the example invariants, run the checker and expect exit 0", (t) => {
   const dir = stamped(t, { profile: "full", packs: ["money", "integrations"] });
-  assert.deepEqual(checkArchitecture(dir), []);
+  assert.deepEqual(errors(checkArchitecture(dir)), []);
   write(dir, "tests/config.test.ts", 'test("[INV-1] a secret has no default", () => {});\n');
   edit(dir, "docs/ARCHITECTURE.md", ROW1, ROW1.replace("aspirational", "enforced"));
   write(dir, "docs/DECISIONS.md", `${read(dir, "docs/DECISIONS.md")}${decision(["PRD clause", "Built", "Why", "Preserved", "Lost", "Cost", "Reversal"])}`);
@@ -33,7 +34,7 @@ test("[INV-agent-docs-kit-13] duplicate invariant ids fail, and an enforced inva
   write(missing, "tests/config.test.ts", 'test("reads config once", () => {});\n');
   assert.deepEqual(rules(checkArchitecture(missing)), ["arch.enforced-unmentioned"]);
   write(missing, "tests/config.test.ts", 'test("[INV-1] reads config once", () => {});\n');
-  assert.deepEqual(checkArchitecture(missing), []);
+  assert.deepEqual(errors(checkArchitecture(missing)), []);
   edit(missing, "docs/ARCHITECTURE.md", "`tests/config.test.ts` | enforced", "`../outside.test.ts` | enforced");
   assert.deepEqual(rules(checkArchitecture(missing)), ["arch.enforced-missing"], "a path outside the repository never counts");
 });
@@ -41,10 +42,10 @@ test("[INV-agent-docs-kit-13] duplicate invariant ids fail, and an enforced inva
 test("[INV-agent-docs-kit-14] overlapping ownership globs of different owners fail, and overlapping migration ranges fail", (t) => {
   const dir = stamped(t, { profile: "full" });
   edit(dir, "docs/BUILD_CONTRACT.md", "| src/** | lead |", "| src/app/** | ui-agent |\n| src/**/*.ts | data-agent |\n| src/db/** | lead |");
-  const f = checkArchitecture(dir).filter((x) => x.rule === "arch.ownership-overlap");
+  const f = errors(checkArchitecture(dir)).filter((x) => x.rule === "arch.ownership-overlap");
   assert.equal(f.length, 2, JSON.stringify(f));
   edit(dir, "docs/BUILD_CONTRACT.md", "| src/**/*.ts | data-agent |\n", "| lib/*.ts | data-agent |\n");
-  assert.deepEqual(checkArchitecture(dir), []);
+  assert.deepEqual(errors(checkArchitecture(dir)), []);
   edit(dir, "docs/BUILD_CONTRACT.md", "| lead | 1 | 99 |", "| lead | 1 | 99 |\n| ui-agent | 90 | 199 |");
   assert.deepEqual(rules(checkArchitecture(dir)), ["arch.migration-overlap"]);
 });
@@ -62,21 +63,33 @@ test("globsOverlap finds a common path or proves there is none", () => {
 test("[INV-agent-docs-kit-15] a decision without its cost or reversal line fails", (t) => {
   const dir = stamped(t);
   write(dir, "docs/DECISIONS.md", `${read(dir, "docs/DECISIONS.md")}${decision(["PRD clause", "Built", "Why"])}`);
-  const f = checkArchitecture(dir);
+  const f = errors(checkArchitecture(dir));
   assert.deepEqual(rules(f), ["arch.decision-field", "arch.decision-field"]);
   assert.match(f[0].message, /"Cost:"/);
   assert.match(f[1].message, /"Reversal:"/);
 });
 
-test("[INV-agent-docs-kit-16] a stack version written as a range fails", (t) => {
-  for (const v of ["^15.3.2", "~5.4", ">=20", "latest", "1.x"]) {
+test("[INV-agent-docs-kit-16] a stack version written as a range, a bare major or an empty cell fails; the stamped placeholder only warns", (t) => {
+  const cases = [["^15.3.2", "arch.stack-range"], ["~5.4", "arch.stack-range"], [">=20", "arch.stack-range"], ["latest", "arch.stack-range"], ["1.x", "arch.stack-range"], ["15", "arch.stack-version"], ["", "arch.stack-version"], ["recent", "arch.stack-version"]];
+  for (const [v, rule] of cases) {
     const dir = stamped(t);
     edit(dir, "docs/ARCHITECTURE.md", "| framework | (exact version) |", `| framework | ${v} |`);
-    assert.deepEqual(rules(checkArchitecture(dir)), ["arch.stack-range"], v);
+    assert.deepEqual(rules(checkArchitecture(dir)), [rule], v);
   }
+  const fresh = checkArchitecture(stamped(t));
+  assert.ok(fresh.length > 0 && fresh.every((f) => f.rule === "arch.stack-unpinned" && f.severity === "warning"), "a fresh stamp warns that nothing is pinned yet");
   const exact = stamped(t);
-  edit(exact, "docs/ARCHITECTURE.md", "| framework | (exact version) |", "| framework | 15.3.2 |");
-  assert.deepEqual(checkArchitecture(exact), []);
+  for (const v of ["15.3.2", "16.4", "v22.11.0", "5.0.0-rc.1"]) edit(exact, "docs/ARCHITECTURE.md", "| (exact version) |", `| ${v} |`);
+  assert.deepEqual(errors(checkArchitecture(exact)), []);
+});
+
+test("an enforcing file must mention the invariant id as a whole id: INV-10 does not stand for INV-1", (t) => {
+  const dir = stamped(t);
+  edit(dir, "docs/ARCHITECTURE.md", ROW1, ROW1.replace("aspirational", "enforced"));
+  write(dir, "tests/config.test.ts", 'test("[INV-10] reads config once", () => {});\n');
+  assert.deepEqual(rules(checkArchitecture(dir)), ["arch.enforced-unmentioned"]);
+  write(dir, "tests/config.test.ts", 'test("[INV-1] reads config once", () => {});\n');
+  assert.deepEqual(errors(checkArchitecture(dir)), []);
 });
 
 test("[INV-agent-docs-kit-17] an invariant status other than enforced, manual or aspirational fails", (t) => {

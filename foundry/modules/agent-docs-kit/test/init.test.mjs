@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { init, loadIndex, packRows, render } from "../bin/init.mjs";
-import { absolutePathLines, blanketLines, credentialLines, sha256 } from "../bin/_lib.mjs";
+import { init, loadIndex, packRows, render, STAMP_FILE } from "../bin/init.mjs";
+import { run as runHook } from "../bin/stop-hook.mjs";
+import { absolutePathLines, blanketLines, credentialLines, main, sha256 } from "../bin/_lib.mjs";
 import { checkRulesFile } from "../bin/check-rules-file.mjs";
 import { lintProtocol } from "../bin/protocol-lint.mjs";
 import { checkArchitecture } from "../bin/check-architecture-doc.mjs";
 import { checkSettings, verifyLock } from "../bin/skills-verify-lock.mjs";
 import { filesOf } from "../bin/_skills.mjs";
-import { KIT, node, read, stamped, tempDir, write } from "./helpers.mjs";
+import { KIT, localPath, node, read, sink, stamped, tempDir, write } from "./helpers.mjs";
 
 const lints = (dir) => [...checkRulesFile(dir), ...lintProtocol(dir), ...checkArchitecture(dir), ...verifyLock(dir), ...checkSettings(dir)].filter((f) => f.severity !== "warning");
 const allFiles = (dir) => Object.fromEntries(filesOf(dir).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
@@ -49,6 +50,41 @@ test("[INV-agent-docs-kit-25] init is idempotent, never overwrites an existing f
   const again = init(dir, { name: "Sample app" });
   assert.ok(again.every((a) => ["unchanged", "keep"].includes(a.action)), JSON.stringify(again));
   assert.deepEqual(allFiles(dir), first);
+});
+
+test("init refuses a machine-local path in a parameter, a settings file that is not JSON, and a target behind a symbolic link", (t) => {
+  assert.throws(() => init(tempDir(t), { name: `App in ${localPath("work")}` }), /machine-local path/);
+  assert.throws(() => init(tempDir(t), { name: "Sample app", verifyCommand: `node ${localPath("x.mjs")}` }), /machine-local path/);
+  const bad = tempDir(t);
+  write(bad, ".claude/settings.json", "{ nope\n");
+  const r = node("init.mjs", ["--name", "Sample app", "--dir", bad]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /not valid JSON/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /, "one line, no stack trace");
+  assert.deepEqual(readdirSync(bad), [".claude"], "nothing else was written");
+  const outside = tempDir(t);
+  const linked = tempDir(t);
+  symlinkSync(outside, join(linked, ".claude"));
+  assert.throws(() => init(linked, { name: "Sample app" }), /symbolic link/);
+  assert.deepEqual(readdirSync(outside), [], "nothing is written through the link");
+});
+
+test("a re-run updates a stamped check that still matches its recorded hash and keeps one that was edited", (t) => {
+  const dir = stamped(t);
+  const rel = "tools/agent-docs/_lib.mjs";
+  const kit = read(dir, rel);
+  const old = `// an older kit version\n${kit}`;
+  write(dir, rel, old);
+  const record = JSON.parse(read(dir, STAMP_FILE));
+  record.files[rel] = sha256(old);
+  write(dir, STAMP_FILE, `${JSON.stringify(record, null, 2)}\n`);
+  const actions = init(dir, { name: "Sample app" });
+  assert.deepEqual(actions.filter((a) => a.action === "update").map((a) => a.to), [rel]);
+  assert.equal(read(dir, rel), kit, "the pristine copy now matches the kit");
+  write(dir, rel, `${kit}// a local edit\n`);
+  const kept = init(dir, { name: "Sample app" }).find((a) => a.to === rel);
+  assert.deepEqual([kept.action, kept.edited], ["keep", true]);
+  assert.match(read(dir, rel), /a local edit/, "an edited copy is never overwritten");
 });
 
 test("--force-pointer rewrites the generated AGENTS.md and nothing else", (t) => {
@@ -116,6 +152,35 @@ test("[INV-agent-docs-kit-28] the stop hook runs only the fast subset, blocks on
   assert.equal(runHook({ stop_hook_active: true }).status, 1, "already continuing because of the hook: shown, not blocking");
 });
 
+test("an unexpected error in a script prints one line and exits 1, never a stack trace", async () => {
+  const saved = process.exitCode;
+  const original = process.stderr.write;
+  let text = "";
+  process.stderr.write = (chunk) => { text += chunk; return true; };
+  try {
+    await main(() => { throw new Error("boom\n    at somewhere"); }, []);
+  } finally {
+    process.stderr.write = original;
+  }
+  const code = process.exitCode;
+  process.exitCode = saved;
+  assert.equal(code, 1);
+  assert.equal(text, "error: boom\n");
+});
+
+test("[INV-agent-docs-kit-37] the stop hook fails closed: a check that throws blocks the stop instead of ending the turn", async (t) => {
+  const boom = () => { throw new Error("check crashed"); };
+  const err = sink();
+  assert.equal(await runHook([], {}, err, boom), 2);
+  assert.match(err.text, /could not run \(check crashed\)/);
+  assert.equal(await runHook([], { stop_hook_active: true }, sink(), boom), 1);
+  const dir = stamped(t);
+  write(dir, ".claude/skills", "a file where the skills directory belongs\n");
+  const r = spawnSync(process.execPath, [join(dir, "tools", "agent-docs", "stop-hook.mjs")], { cwd: tempDir(t), input: "{}", encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir, FOUNDRY_HOME: "" } });
+  assert.equal(r.status, 2, r.stderr);
+  assert.doesNotMatch(r.stderr, /\n\s+at /, "a finding, not a stack trace");
+});
+
 test("[INV-agent-docs-kit-29] a template placeholder with no value fails the stamp instead of shipping braces", (t) => {
   assert.throws(() => render("Hello {{nope}}\n", { project_name: "x" }), /\{\{nope\}\} has no value/);
   assert.equal(render("a\nTrailer: {{t}}\nb", { t: "" }), "a\nb");
@@ -129,17 +194,33 @@ test("[INV-agent-docs-kit-29] a template placeholder with no value fails the sta
   assert.equal(r.status, 2);
 });
 
-test("[INV-agent-docs-kit-30] the kit ships no third-party skill and nothing matching a locked skill hash", () => {
-  const files = filesOf(KIT).filter((f) => !f.startsWith("node_modules/") && !f.startsWith(".verify/"));
-  const lockedHashes = new Set();
-  for (const f of files.filter((x) => x.endsWith("skills.lock.json"))) for (const s of JSON.parse(readFileSync(join(KIT, f), "utf8")).skills ?? []) if (s.computedHash) lockedHashes.add(s.computedHash);
-  assert.equal(lockedHashes.size, 0, "the stamped lockfile starts empty");
+/** Known third-party skill hashes (bare sha256 hex), a fixture of values seen in pinned and vendored skill packs. */
+const THIRD_PARTY = JSON.parse(readFileSync(join(KIT, "test", "fixtures", "third-party-skill-hashes.json"), "utf8")).sha256;
+
+/** Files under root whose bare sha256 is in the given list. */
+const matchingHashes = (root, hashes, skip = () => false) => {
+  const known = new Set(hashes);
+  return filesOf(root).filter((f) => !skip(f) && known.has(sha256(readFileSync(join(root, f)))));
+};
+const notShipped = (f) => f.startsWith("node_modules/") || f.startsWith(".verify/") || f === "test/fixtures/third-party-skill-hashes.json";
+
+test("[INV-agent-docs-kit-30] the kit ships no third-party skill and nothing matching a known third-party skill hash", () => {
+  assert.ok(THIRD_PARTY.length >= 10 && THIRD_PARTY.every((h) => /^[0-9a-f]{64}$/.test(h)), "the fixture lists bare sha256 values");
+  const files = filesOf(KIT).filter((f) => !notShipped(f));
   for (const f of files) {
     assert.notEqual(f.split("/").pop(), "SKILL.md", `${f} is a skill file`);
-    const text = readFileSync(join(KIT, f), "utf8");
-    if (f.endsWith(".md")) assert.doesNotMatch(text, /^---\r?\n(?:[^\n]*\n)*?(?:name|description):/, `${f} carries skill front matter`);
-    assert.ok(!lockedHashes.has(`sha256:${sha256(text)}`));
+    if (f.endsWith(".md")) assert.doesNotMatch(readFileSync(join(KIT, f), "utf8"), /^---\r?\n(?:[^\n]*\n)*?(?:name|description):/, `${f} carries skill front matter`);
   }
+  assert.deepEqual(matchingHashes(KIT, THIRD_PARTY, notShipped), []);
+});
+
+test("probe: the hash scan finds a planted file whose sha256 is on the third-party list", (t) => {
+  const root = tempDir(t);
+  write(root, "docs/notes.md", "ours\n");
+  write(root, "vendor/skill-copy.md", "a copied third-party skill body\n");
+  const planted = sha256(readFileSync(join(root, "vendor/skill-copy.md")));
+  assert.deepEqual(matchingHashes(root, THIRD_PARTY), []);
+  assert.deepEqual(matchingHashes(root, [...THIRD_PARTY, planted]), ["vendor/skill-copy.md"]);
 });
 
 test("every script parses (node --check)", () => {

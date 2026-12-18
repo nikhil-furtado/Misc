@@ -1,8 +1,7 @@
-// Temporary folders that do not outlive the test process. A suite that leaves one folder per test file and per
-// helper call fills a build machine's disk within a few thousand runs. Once installed, every folder this process
-// makes with mkdtemp inside the system temp directory is remembered and removed by cleanupTmp() (the setup file
-// calls it after each test file) and at process exit, unless the process failed or FOUNDRY_KEEP_TMP=1 asks to keep
-// them for a post-mortem. Only folders this process created, only strictly inside the temp directory.
+// Temporary folders that do not outlive the test process (a suite leaving one per file fills a build disk). Once
+// installed, every folder this process makes with mkdtemp is remembered and removed by cleanupTmp() (the setup file
+// calls it after a passing test file) and at a clean exit; a failed exit or FOUNDRY_KEEP_TMP=1 keeps them. Only
+// folders this process created, only strictly inside the temp directory.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -1,4 +1,4 @@
-// A fixture schema that uses every column helper; drizzle-kit generates test/fixtures/schema.snapshot.sql from it.
+// A fixture schema that uses every column helper; drizzle-kit generates test/fixtures/migrations/0001_tables.sql from it.
 import { index, pgTable, text } from "drizzle-orm/pg-core";
 import { createdAt, deletedAt, flag, id, json, money, ref, softDelete, timestamps, ts, updatedAt } from "../../src/index";
 

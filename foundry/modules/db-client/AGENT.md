@@ -40,19 +40,21 @@ Pure entry `db-client` (no driver loaded):
 - Columns: `money(name, { unit })` (`MoneyUnit` paise, cents or minor; name must end in `_<unit>`; bigint, whole numbers within 2^53, `assertSafeMinor`), `ts(name)` (timestamptz, Date), `createdAt()`, `updatedAt()`, `deletedAt()`, `timestamps()`, `softDelete()`, `flag(name, default = false)`, `id(prefix)` (varchar(`ID_LENGTH`) with a core-ids-utils `newId` default), `ref<P>(name)` (soft reference, no FK), `json<T>(name)` (jsonb)
 - `softDeleteWhere(table, ...conditions)`: `deleted_at IS NULL` and the conditions; `updatedAtTrigger(table, schema?)`: SQL for a migration that installs the `dbc_set_updated_at` trigger
 - `lintSchema(schemaOrTables): SchemaFinding[]` (`SchemaRule`: timestamp-without-time-zone, float-money, no-primary-key); `MONEY_NAME` is the money-name pattern
-- Guard: `isProductionLike(env)`, `dbBootProblems(env)` (a core-config-env `BootHook`: names only), `assertProductionSafe(env)` (throws `EnvError`)
+- Guard: `isProductionLike(env, opts?)`, `dbBootProblems(env, opts?)` (a core-config-env `BootHook`: names only), `assertProductionSafe(env, opts?)` (throws `EnvError`); `DbGuardOptions` `{ platformSignals?, strict? }`
 - Settings: `envSpec`, `dbSettings(env): DbSettings` (`url`, `poolMax`, `ssl`, `statementTimeoutMs`, `pgliteDir`, `allowPgliteInProd`, `problems`), `SSL_MODES`, `SslMode`
 - Extensions: `SUPPORTED_EXTENSIONS`, `checkExtensions(names)` (RangeError naming the unsupported one), `SupportedExtension`
 - Tenancy contract: `TenantRunner<Tx>` (`runInTenant(tenantId, fn)`), `TenantScopeError` (`code` TENANT_SCOPE), `checkTenantId(id)`; suite `test/tenant-scope-contract.ts`
 - Types: `Db<S>`, `DbHandle<S>` (`db`, `driver`, `raw`, `close()`), `DbSchema`, `DriverName` (postgres or pglite)
 Server entry `db-client/server`:
-- `createDb({ env, driver?, schema?, url?, poolMax?, pgliteDir?, extensions?, prepare?, logger? })`, `getDb({ ...same, key? })`, `closeDb(key?)`, `sslOption(mode)`; types `CreateDbOptions`, `DbLogger`
-- `queryRows<T>(db | handle | tx, sql)`, `withTx(db | handle, fn)` (type `Tx`), `runScript(handle, sqlText)` (multi-statement, atomic)
-- `createTestDb({ schema?, extensions?, migrationsDirs?, own? })` (`TestDbOptions`), `applyMigrations(handle, dirs)`, `migrationScript(text)`, `DB_CLIENT_MIGRATIONS`, `countOrphans(db, child, parent)`
+- `createDb({ env, driver?, schema?, url?, poolMax?, pgliteDir?, extensions?, prepare?, logger?, platformSignals? })`, `getDb({ ...same, key? })`, `closeDb(key?)`, `sslOption(mode)`; types `CreateDbOptions`, `DbLogger`
+- `queryRows<T>(db | handle | tx, sql)` (bytea as plain `Uint8Array`), `withTx(db | handle, fn)` (type `Tx`), `runScript(handle, sqlText)` (multi-statement, atomic)
+- `createTestDb({ schema?, extensions?, migrationsDirs?, own?, env?, platformSignals? })` (`TestDbOptions`), `applyMigrations(handle, dirs)`, `migrationScript(text)`, `DB_CLIENT_MIGRATIONS`, `countOrphans(db, child, parent)`
 
 ## Gotchas
 - Production never falls back. In a production-like process (APP_ENV production or staging, an unknown APP_ENV, a platform signal, or NODE_ENV=production with APP_ENV unset) a missing, blank or placeholder `DATABASE_URL` makes `createDb` and `getDb` throw, even with `driver: "pglite"`. `ALLOW_PGLITE_IN_PROD=true` is for a throwaway demo only.
-- `env` is required: pass `process.env` (or the generated env record). Nothing reads the environment implicitly.
+- The only platform signal by default is `RAILWAY_ENVIRONMENT_NAME=production` (core-config-env's `DEFAULT_PLATFORM_SIGNALS`). On another host pass the list you give `composeEnv` (keep the defaults in it) as `platformSignals` to `createDb`/`getDb` and the guard functions; as an `assertBoot` hook `dbBootProblems` also obeys the deployment's `strict`.
+- `env` is required: pass `process.env` (or the generated env record). db-client reads nothing implicitly except `createTestDb`, which reads `process.env` only to refuse a production-like process. The driver does read: postgres-js fills parts missing from the URL from libpq's `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`. `createDb` refuses a URL that is not `postgres://` or `postgresql://` (naming DATABASE_URL, never the value).
+- Give every table a class and write it the class's way: reference (seeded, read-mostly), mutable (`timestamps()`), ledger (append-only: an immutability trigger in a hand-written migration, corrections are new rows), document-with-number (a unique number allocated in the database), soft-deletable (`softDelete()`, `softDeleteWhere` on every read). Seeds are deterministic (fixed ids and values, no clock or random) so tests can assert on them. No DDL at request time: schema changes ship only as migrations.
 - Schema changes go through generated migrations and `db:migrate`, never a schema push: `db:check` fails a `db:push` or `drizzle-kit push` script.
 - Integrity lives in the database: CHECK constraints, partial unique indexes and immutability triggers go in hand-written `migrations/NNNN_*.sql` beside the generated ones; files apply in filename order, each in its own transaction. Call `applyMigrations` with the generated directory first.
 - `updatedAt()` is bumped by Drizzle updates only. Raw SQL skips it: install `updatedAtTrigger("table")` in a migration where the timestamp must be true (the module's own migration defines the function; apply `DB_CLIENT_MIGRATIONS` first).
@@ -64,7 +66,8 @@ Server entry `db-client/server`:
 - An idle connection the server drops is replaced on the next query; postgres-js needs no pool `error` listener (a raw `pg` Pool does, or the process crashes).
 - `getDb` caches the handle on globalThis per `key`, so hot reload reuses one pool; call `closeDb(key)` on shutdown and between test files that open real pools.
 - `DATABASE_SSL=require` encrypts without checking the certificate; use `verify-full` for a public network.
-- `db:check` rules: DL1 schema push script, DL2 timestamp without time zone (Drizzle, SQL, Prisma), DL3 float money, DL4 a PGlite fallback with no production guard, DL5 SQL built by interpolation. Silence one line with a `data-layer-allow: <reason>` comment; scope with `data-layer.config.json` `{ include, exclude }`.
+- `db:check` rules: DL1 schema push script, DL2 timestamp without time zone (Drizzle, SQL, Prisma), DL3 float money or the `money` type, DL4 PGlite with no production guard, DL5 SQL built at run time (`sql.raw`, `.unsafe`, `$queryRawUnsafe` with a non-literal argument). Comments are ignored. Silence one line with a `data-layer-allow: <reason>` comment; scope with `data-layer.config.json` `{ include, exclude }`.
+- A DL4 guard is a call in app code: `assertProductionSafe(env)`, `dbBootProblems` handed to `assertBoot`, or a throw/exit on a missing DATABASE_URL in the same function as a "production" test. Installed modules (`src/foundry/**`), `scripts/`, tests and files that import PGlite never count, so installing db-client does not clear an app's own unguarded client.
 
 ## Verify
 `node bin/foundry.mjs verify db-client --strict`; tests on PGlite with `npx vitest run modules/db-client`, the real-Postgres leg with `node tools/pg-sandbox/with-pg.mjs --id db-client -- npx vitest run modules/db-client` (it fails without a server unless `FOUNDRY_PG_OPTIONAL=1`); smoke `node scripts/smoke-db.mjs` (both drivers).

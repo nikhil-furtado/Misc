@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { install } from "../bin/skills-install.mjs";
-import { checkSettings, verifyLock } from "../bin/skills-verify-lock.mjs";
-import { classifyLicence, filesOf, LOCK_FILE, mergeSettings, serialiseLock, treeHash } from "../bin/_skills.mjs";
+import { BASELINE, install } from "../bin/skills-install.mjs";
+import { checkSettings, classifyAllow, verifyLock } from "../bin/skills-verify-lock.mjs";
+import { classifyLicence, entryProblems, filesOf, LOCK_FILE, mergeSettings, serialiseLock, treeHash } from "../bin/_skills.mjs";
 import { git, localPath, MIT_TEXT, node, read, stamped, tempDir, write } from "./helpers.mjs";
 
 const rules = (findings) => findings.map((f) => f.rule);
@@ -104,16 +104,133 @@ test("[INV-agent-docs-kit-22] committed settings with a blanket allow, bypass mo
   const dir = stamped(t);
   assert.deepEqual(checkSettings(dir), []);
   const base = JSON.parse(read(dir, ".claude/settings.json"));
-  const cases = [
-    [{ ...base, permissions: { ...base.permissions, defaultMode: "bypassPermissions" } }, "settings.bypass"],
-    [{ ...base, permissions: { ...base.permissions, allow: ["Bash(*)"] } }, "settings.blanket-allow"],
-    [{ ...base, permissions: { ...base.permissions, allow: ["Bash"] } }, "settings.blanket-allow"],
-    [{ ...base, permissions: { ...base.permissions, allow: [`Read(${localPath("notes")}/**)`] } }, "settings.local-grant"],
+  const withAllow = (allow) => ({ ...base, permissions: { ...base.permissions, allow } });
+  const blanket = [
+    "Bash(*)", "Bash", "*", "bash(*)", "Bash( : * )", "Bash(*:*)", "Bash(bash:*)", "Bash(sh:*)", "Bash(zsh -c:*)", "Bash(node:*)", "Bash(node -e:*)",
+    "Bash(npx:*)", "Bash(python3:*)", "Bash(python3 -c:*)", "Bash(env:*)", "Bash(sudo:*)", "Bash(xargs:*)", "Bash(npm exec:*)", "Bash(/usr/bin/env:*)",
+    "Edit", "Write", "Read", "WebFetch", "MultiEdit", "Read(./**)", "Edit(**)", "WebFetch(domain:*)", "mcp__*", "mcp__server", "mcp__server__*",
   ];
-  for (const [settings, rule] of cases) {
-    write(dir, ".claude/settings.json", JSON.stringify(settings));
-    assert.deepEqual(rules(checkSettings(dir)), [rule]);
+  for (const rule of blanket) {
+    write(dir, ".claude/settings.json", JSON.stringify(withAllow([rule])));
+    assert.deepEqual(rules(checkSettings(dir)), ["settings.blanket-allow"], rule);
   }
+  for (const rule of ["Bash(npm run test:*)", "Bash(node tools/agent-docs/protocol-lint.mjs:*)", "Edit(src/**)", "WebFetch(domain:example.com)", "mcp__server__read_issue", "Bash(git status)"]) assert.equal(classifyAllow(rule), null, rule);
+  const modes = [
+    [{ ...base, permissions: { ...base.permissions, defaultMode: "bypassPermissions" } }, "settings.bypass"],
+    [{ ...base, permissions: { ...base.permissions, defaultMode: "BypassPermissions" } }, "settings.bypass"],
+    [{ ...base, defaultMode: "bypassPermissions" }, "settings.bypass"],
+    [{ ...base, permissions: { ...base.permissions, defaultMode: "acceptEdits" } }, "settings.default-mode"],
+    [{ ...base, permissions: { ...base.permissions, defaultMode: "dontAsk" } }, "settings.default-mode"],
+    [withAllow([`Read(${localPath("notes")}/**)`]), "settings.local-grant"],
+  ];
+  for (const [settings, rule] of modes) {
+    write(dir, ".claude/settings.json", JSON.stringify(settings));
+    assert.deepEqual(rules(checkSettings(dir)), [rule], JSON.stringify(settings.permissions.defaultMode ?? settings.defaultMode ?? rule));
+  }
+  for (const mode of ["default", "plan"]) {
+    write(dir, ".claude/settings.json", JSON.stringify({ ...base, permissions: { ...base.permissions, defaultMode: mode } }));
+    assert.deepEqual(checkSettings(dir), [], mode);
+  }
+});
+
+test("[INV-agent-docs-kit-38] the settings baseline auto-approves nothing that can write files, and wildcard git diff, log or show grants fail", (t) => {
+  const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+  for (const rule of baseline.permissions.allow) assert.equal(classifyAllow(rule), null, `${rule} is blanket or write-capable`);
+  for (const rule of ["Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff *)", "Bash(git:*)", "Bash(find:*)", "Bash(sed:*)", "Bash(curl https://example.com:*)", "Bash(npm:*)"]) assert.equal(classifyAllow(rule), "write", rule);
+  for (const rule of ["Bash(git diff --no-index:*)", "Bash(git diff --output:*)", "Bash(git log --output:*)", "Bash(git show --output:*)", "Bash(rm -rf:*)", "Bash(rm -fr:*)", "Bash(rm -r -f:*)", "Read(./.env)", "Read(./.env.*)"]) {
+    assert.ok(baseline.permissions.deny.includes(rule), `the baseline denies ${rule}`);
+  }
+  const dir = stamped(t);
+  const base = JSON.parse(read(dir, ".claude/settings.json"));
+  write(dir, ".claude/settings.json", JSON.stringify({ ...base, permissions: { ...base.permissions, allow: [...base.permissions.allow, "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)"] } }));
+  assert.deepEqual(rules(checkSettings(dir)), ["settings.write-capable-allow", "settings.write-capable-allow", "settings.write-capable-allow"]);
+});
+
+/** A committed git repository built by fn(repo); returns {repo, sha}. */
+function gitRepo(t, fn) {
+  const repo = tempDir(t);
+  fn(repo);
+  git(repo, "init", "--quiet");
+  git(repo, "add", "-A");
+  git(repo, "commit", "--quiet", "-m", "fixture");
+  return { repo, sha: git(repo, "rev-parse", "HEAD") };
+}
+const gitEntry = (name, repo, sha, skillPath = "skills/hello") => ({ name, source: `file://${repo}`, sourceType: "git", ref: sha, skillPath });
+
+test("[INV-agent-docs-kit-36] a skill source never escapes its tree: symlinks, .. and a symlinked skills directory are refused as findings", (t) => {
+  const outside = tempDir(t);
+  write(outside, "host-secret.txt", "host file\n");
+  write(outside, "LICENSE", MIT_TEXT);
+  const linked = gitRepo(t, (r) => { mkdirSync(join(r, "skills"), { recursive: true }); symlinkSync(outside, join(r, "skills", "hello")); write(r, "LICENSE", MIT_TEXT); });
+  const licence = gitRepo(t, (r) => { write(r, "skills/hello/SKILL.md", SKILL); symlinkSync(join(outside, "LICENSE"), join(r, "LICENSE")); });
+  const good = gitRepo(t, (r) => { write(r, "skills/hello/SKILL.md", SKILL); write(r, "LICENSE", MIT_TEXT); });
+  const dir = stamped(t);
+  write(dir, LOCK_FILE, serialiseLock({ version: 1, skills: [gitEntry("a-linked", linked.repo, linked.sha), gitEntry("b-licence", licence.repo, licence.sha), gitEntry("c-good", good.repo, good.sha)] }));
+  const r = install(dir);
+  assert.deepEqual(rules(r.findings), ["skills.fetch", "skills.fetch"], JSON.stringify(r.findings));
+  assert.match(r.findings[0].message, /symbolic link/);
+  assert.match(r.findings[1].message, /licence file/);
+  assert.deepEqual(r.changed.filter((c) => c.startsWith(".claude/skills/")), [".claude/skills/c-good/"], "one bad entry never stops the others");
+  assert.equal(existsSync(join(dir, ".claude/skills/a-linked")), false, "no host file is copied in");
+  for (const [entry, why] of [[{ source: "../outside" }, "local .."], [{ source: "a/../../outside" }, "local a/../.."], [{ source: outside }, "local absolute"], [{ skillPath: "../hello" }, "skillPath .."], [{ skillPath: "skills/../../x" }, "skillPath a/../.."], [{ skillPath: join(outside, "x") }, "skillPath absolute"]]) {
+    assert.ok(entryProblems({ name: "x", source: "vendor-src", sourceType: "local", ref: "", skillPath: "skills/hello/SKILL.md", ...entry }).length > 0, why);
+  }
+  const child = project(t);
+  symlinkSync(join(outside, "host-secret.txt"), join(child, "vendor-src/skills/hello/extra.md"));
+  assert.deepEqual(rules(install(child).findings), ["skills.fetch"], "a symbolic link inside the skill tree is refused");
+  const viaLink = project(t, { entry: { source: "linked-src" } });
+  symlinkSync(join(viaLink, "vendor-src"), join(viaLink, "linked-src"));
+  assert.match(install(viaLink).findings[0]?.message ?? "", /symbolic link/, "a local source reached through a link is refused");
+});
+
+test("a symlinked .claude/skills, a symlinked installed tree or README is never written through, and a planted link fails verify-lock", (t) => {
+  const outside = tempDir(t);
+  write(outside, "hello/victim.txt", "keep me\n");
+  const dir = project(t);
+  symlinkSync(outside, join(dir, ".claude/skills"));
+  const lockBefore = read(dir, LOCK_FILE);
+  const r = install(dir);
+  assert.deepEqual(rules(r.findings), ["skills.symlink"]);
+  assert.deepEqual(r.changed, [], "nothing is written, not even the lock");
+  assert.equal(read(dir, LOCK_FILE), lockBefore);
+  assert.equal(read(outside, "hello/victim.txt"), "keep me\n");
+  assert.ok(rules(verifyLock(dir)).includes("skills.symlink"));
+  const planted = project(t);
+  assert.deepEqual(install(planted).findings, []);
+  symlinkSync(join(outside, "hello/victim.txt"), join(planted, ".claude/skills/hello/extra.md"));
+  assert.deepEqual(rules(verifyLock(planted)), ["skills.unreadable"]);
+  const swapped = project(t);
+  assert.deepEqual(install(swapped).findings, []);
+  cpSync(join(swapped, ".claude/skills/hello"), join(outside, "copy"), { recursive: true });
+  rmSync(join(swapped, ".claude/skills/hello"), { recursive: true });
+  symlinkSync(join(outside, "copy"), join(swapped, ".claude/skills/hello"));
+  assert.deepEqual(rules(verifyLock(swapped)), ["skills.symlink"], "an installed tree swapped for a link to an identical copy still fails");
+  assert.deepEqual(rules(install(swapped).findings), ["skills.symlink"]);
+  assert.throws(() => filesOf(join(swapped, ".claude/skills/hello")), /symbolic link/);
+  const readme = project(t);
+  write(outside, "notes.md", "outside notes\n");
+  symlinkSync(join(outside, "notes.md"), join(readme, ".claude/README.md"));
+  assert.deepEqual(rules(install(readme).findings), ["skills.write"]);
+  assert.equal(read(outside, "notes.md"), "outside notes\n", "no file is written through a link");
+  const file = project(t);
+  write(file, ".claude/skills", "not a directory\n");
+  assert.ok(rules(verifyLock(file)).includes("skills.symlink"), "a file where the skills directory belongs is a finding, not a crash");
+});
+
+test("a settings file that is not JSON is reported and left alone; --baseline merges the kit's own baseline", (t) => {
+  const dir = project(t);
+  write(dir, ".claude/settings.json", "{ not json\n");
+  const r = install(dir, { settings: { permissions: { allow: [] } } });
+  assert.deepEqual(rules(r.findings), ["settings.invalid"]);
+  assert.equal(read(dir, ".claude/settings.json"), "{ not json\n");
+  const fresh = project(t);
+  write(fresh, ".claude/settings.json", `\uFEFF${JSON.stringify({ model: "custom" })}`);
+  const cli = node("skills-install.mjs", ["--dir", fresh, "--baseline"]);
+  assert.equal(cli.status, 0, cli.stdout + cli.stderr);
+  const merged = JSON.parse(read(fresh, ".claude/settings.json"));
+  assert.equal(merged.model, "custom");
+  assert.equal(merged.hooks.Stop.length, 1);
+  assert.equal(node("skills-install.mjs", ["--dir", fresh, "--baseline", "--settings", BASELINE]).status, 2);
 });
 
 test("[INV-agent-docs-kit-23] a hook that names an absolute path or reaches a script without the project-dir variable fails", (t) => {

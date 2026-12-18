@@ -3,9 +3,9 @@
 // git-ignored .claude/skills/ directory; they are never committed.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, normalize, posix, relative, sep } from "node:path";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 import { spawnSync } from "node:child_process";
-import { readIf, sha256 } from "./_lib.mjs";
+import { readIf, realInside, sha256, symlinkOnPath } from "./_lib.mjs";
 
 export const LOCK_FILE = ".claude/skills.lock.json";
 export const SKILLS_DIR = ".claude/skills";
@@ -26,8 +26,9 @@ export function classifyLicence(text) {
   return "UNKNOWN";
 }
 
-/** Every file of a tree, posix-relative and sorted; a symbolic link is refused. */
+/** Every file of a tree, posix-relative and sorted; a symbolic link (the root included) is refused. */
 export function filesOf(root) {
+  if (lstatSync(root).isSymbolicLink()) throw new Error("the skill tree itself is a symbolic link");
   const out = [];
   const walk = (d) => {
     for (const e of readdirSync(d).sort()) {
@@ -48,6 +49,12 @@ export function treeHash(root) {
   return `sha256:${sha256(filesOf(root).map((f) => `${f}\n${sha256(readFileSync(join(root, f)))}\n`).join(""))}`;
 }
 
+/** True when a relative path climbs out of its base ("..", "a/../.."). */
+const escapes = (rel) => {
+  const n = posix.normalize(rel.split(sep).join("/").replace(/\\/g, "/"));
+  return n === ".." || n.startsWith("../") || /^[A-Za-z]:/.test(n);
+};
+
 /** Validate one lock entry: a list of problems (empty when valid). */
 export function entryProblems(e) {
   const p = [];
@@ -56,10 +63,10 @@ export function entryProblems(e) {
   if (!["git", "local"].includes(e.sourceType)) p.push("sourceType is git or local");
   if (typeof e.source !== "string" || e.source === "" || e.source.startsWith("-")) p.push("source is a non-empty string");
   else if (e.sourceType === "local" && isAbsolute(e.source)) p.push("a local source is repository-relative, never a machine-local path");
+  else if (e.sourceType === "local" && escapes(e.source)) p.push("a local source stays inside the repository (no ..)");
   else if (e.sourceType === "git" && !/^(?:https:\/\/|ssh:\/\/|git@|file:\/\/)/.test(e.source)) p.push("a git source is an https, ssh or file URL");
   if (e.sourceType === "git" && !/^[0-9a-f]{40}$/.test(e.ref ?? "")) p.push("a git ref is a full 40-character commit id, never a branch or tag");
-  const sp = normalize(e.skillPath ?? "");
-  if (typeof e.skillPath !== "string" || isAbsolute(e.skillPath) || sp.startsWith("..")) p.push("skillPath is a relative path inside the source");
+  if (typeof e.skillPath !== "string" || e.skillPath === "" || isAbsolute(e.skillPath) || escapes(e.skillPath)) p.push("skillPath is a relative path inside the source");
   for (const k of ["computedHash", "license"]) if (typeof (e[k] ?? "") !== "string") p.push(`${k} is a string`);
   if (typeof (e.licenseVerified ?? false) !== "boolean") p.push("licenseVerified is a boolean");
   return p;
@@ -101,20 +108,30 @@ export function buildImage(dir, e) {
   const cleanup = () => rmSync(work, { recursive: true, force: true });
   try {
     let root;
-    if (e.sourceType === "local") root = join(dir, e.source);
-    else {
+    if (e.sourceType === "local") {
+      const link = symlinkOnPath(dir, e.source);
+      if (link) throw new Error(`the local source passes through a symbolic link (${link})`);
+      root = join(dir, e.source);
+      if (!existsSync(root) || !lstatSync(root).isDirectory()) throw new Error(`local source ${e.source} is not a directory`);
+      if (!realInside(dir, root)) throw new Error(`local source ${e.source} lies outside the project`);
+    } else {
       root = join(work, "src");
       git(work, ["clone", "--quiet", "--no-checkout", "--", e.source, root]);
-      git(root, ["-c", "advice.detachedHead=false", "checkout", "--quiet", e.ref, "--"]);
+      git(root, ["-c", "advice.detachedHead=false", "-c", "core.symlinks=true", "checkout", "--quiet", e.ref, "--"]);
     }
     const sp = posix.normalize(e.skillPath.split(sep).join("/"));
-    const skill = join(root, /(?:^|\/)SKILL\.md$/i.test(sp) ? dirname(sp) : sp);
-    if (!existsSync(skill)) throw new Error(`skillPath ${e.skillPath} does not exist in the source`);
+    const rel = /(?:^|\/)SKILL\.md$/i.test(sp) ? posix.dirname(sp) : sp;
+    const link = symlinkOnPath(root, rel);
+    if (link) throw new Error(`skillPath ${e.skillPath} passes through a symbolic link (${link})`);
+    const skill = join(root, rel);
+    if (!existsSync(skill) || !lstatSync(skill).isDirectory()) throw new Error(`skillPath ${e.skillPath} does not exist in the source`);
+    if (!realInside(root, skill)) throw new Error(`skillPath ${e.skillPath} lies outside the source`);
     const image = join(work, "image");
     mkdirSync(image, { recursive: true });
     for (const f of filesOf(skill)) cpSync(join(skill, f), join(image, f));
     const own = readdirSync(skill).find((n) => LICENCE_NAME.test(n));
     const atRoot = own ? null : readdirSync(root).find((n) => LICENCE_NAME.test(n));
+    if (atRoot && !lstatSync(join(root, atRoot)).isFile()) throw new Error(`the licence file ${atRoot} is not a regular file (a symbolic link is refused)`);
     if (atRoot) cpSync(join(root, atRoot), join(image, UPSTREAM_LICENCE));
     const file = own ? join(skill, own) : atRoot ? join(root, atRoot) : null;
     return { image, licence: file ? classifyLicence(readFileSync(file, "utf8")) : "UNKNOWN", cleanup };
@@ -122,6 +139,15 @@ export function buildImage(dir, e) {
     cleanup();
     throw err;
   }
+}
+
+/** Why the installed-skills directory cannot be used (a symbolic link on the way, or not a directory), or null. */
+export function skillsDirProblem(dir) {
+  const link = symlinkOnPath(dir, SKILLS_DIR);
+  if (link) return `${link} is a symbolic link; skills are installed only into a real directory inside the project`;
+  const abs = join(dir, SKILLS_DIR);
+  if (existsSync(abs) && !lstatSync(abs).isDirectory()) return `${SKILLS_DIR} exists but is not a directory`;
+  return null;
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

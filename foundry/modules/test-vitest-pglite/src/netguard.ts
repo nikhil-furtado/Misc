@@ -1,8 +1,7 @@
-// The network guard: a test may reach this machine (loopback, a unix socket) and nothing else. It patches the
-// JavaScript entry points of this process: TCP and TLS sockets (which every HTTP client, fetch and WebSocket use),
-// fetch itself (so its rejection is the guard's error, not "fetch failed"), UDP and DNS lookups. Every refused
-// attempt is also recorded, so a test that swallows the error still fails (assertNoBlockedAttempts, run after each
-// test by the setup file). It records host and layer, never a URL: a URL can carry a token.
+// The network guard: a test may reach this machine (loopback, a unix socket) and nothing else. It patches this
+// process's TCP and TLS sockets (every HTTP client, fetch and WebSocket use them; a name must also resolve to
+// loopback), fetch itself, UDP and DNS. Every refusal is recorded, so a swallowed one still fails the test
+// (assertNoBlockedAttempts, run by the setup file). It records host and layer, never a URL: a URL can carry a token.
 import dgram from "node:dgram";
 import dns from "node:dns";
 import net from "node:net";
@@ -29,12 +28,7 @@ export class NetworkGuardError extends Error {
 }
 
 type Fn = (...args: unknown[]) => unknown;
-interface GuardState {
-  installed: boolean;
-  allow: Set<string>;
-  attempts: BlockedAttempt[];
-  originals: Map<string, Fn>;
-}
+type GuardState = { installed: boolean; allow: Set<string>; attempts: BlockedAttempt[]; originals: Map<string, Fn> };
 
 const KEY = Symbol.for("foundry.test-world.netguard");
 const g = globalThis as typeof globalThis & { [KEY]?: GuardState };
@@ -63,17 +57,34 @@ function connectTarget(args: readonly unknown[]): string | null {
   return typeof args[1] === "string" ? args[1] : "localhost";
 }
 
-function patch<T extends object>(target: T, name: keyof T & string, key: string, make: (orig: Fn) => Fn): void {
-  const orig = target[name] as unknown as Fn;
-  state.originals.set(key, orig);
-  (target as Record<string, unknown>)[name] = make(orig);
+function patch(target: object, name: string, key: string, make: (orig: Fn) => Fn): void {
+  const orig = (target as Record<string, unknown>)[name];
+  if (typeof orig !== "function") return;
+  state.originals.set(key, orig as Fn);
+  (target as Record<string, unknown>)[name] = make(orig as Fn);
 }
 
-const DNS_CALLBACK = ["lookup", "resolve", "resolve4", "resolve6", "resolveAny", "resolveCname", "resolveMx", "resolveTxt", "resolveSrv", "resolveNs"] as const;
+/** Wrap a connect's lookup so a name that resolves to another machine (a custom lookup, DNS) is refused too. */
+function guardLookup(o: Record<string, unknown>, host: string): Record<string, unknown> {
+  if (state.allow.has(host.trim().toLowerCase()) || net.isIP(host) !== 0) return o;
+  const inner = (typeof o["lookup"] === "function" ? o["lookup"] : dns.lookup) as Fn;
+  const lookup = (h: unknown, opts: unknown, cb: (e: Error | null, ...r: unknown[]) => void): unknown =>
+    inner(h, opts, (e: Error | null, address: unknown, family: unknown) => {
+      const list: unknown[] = Array.isArray(address) ? address.map((a: { address?: unknown }) => a.address) : [address];
+      const bad = e === null ? list.find((a) => typeof a !== "string" || !isLocalHost(a)) : undefined;
+      if (bad !== undefined) cb(refuse(String(bad), "socket"));
+      else cb(e, address, family);
+    });
+  return { ...o, lookup };
+}
+
+// lookup and lookupService read /etc/hosts first, so local names pass; every resolve* and reverse asks a DNS server.
+const DNS_NAMES = ["lookup", "lookupService", "reverse", "resolve", "resolve4", "resolve6", "resolveAny", "resolveCaa", "resolveCname", "resolveMx", "resolveNaptr", "resolveNs", "resolvePtr", "resolveSoa", "resolveSrv", "resolveTxt"];
+const DNS_TARGETS: [string, object, boolean][] = [["dns", dns, false], ["dns.promises", dns.promises, true], ["dns.Resolver", dns.Resolver.prototype, false], ["dns.promises.Resolver", dns.promises.Resolver.prototype, true]];
 
 /**
  * Install the guard in this process (idempotent). `allowHosts` adds exact host names a test may reach on purpose.
- * Child processes, native libraries and raw file descriptors are outside it.
+ * Worker threads, child processes, native libraries and raw file descriptors are outside it.
  */
 export function installNetworkGuard(opts: { allowHosts?: readonly string[] } = {}): void {
   for (const h of opts.allowHosts ?? []) state.allow.add(h.trim().toLowerCase());
@@ -88,6 +99,10 @@ export function installNetworkGuard(opts: { allowHosts?: readonly string[] } = {
         process.nextTick(() => this.destroy(err));
         return this;
       }
+      const a0 = args[0];
+      // net.connect hands over a normalised [options, cb] array: replace its element in place, never the array
+      if (host !== null && Array.isArray(a0) && a0[0] !== null && typeof a0[0] === "object") a0[0] = guardLookup(a0[0] as Record<string, unknown>, host);
+      else if (host !== null && a0 !== null && typeof a0 === "object" && !Array.isArray(a0)) args[0] = guardLookup(a0 as Record<string, unknown>, host);
       return orig.apply(this, args);
     },
   );
@@ -101,26 +116,21 @@ export function installNetworkGuard(opts: { allowHosts?: readonly string[] } = {
   patch(dgram.Socket.prototype, "send", "dgram.send", (orig) => udp(orig, (a) => [...a].reverse().find((x) => typeof x === "string")));
   patch(dgram.Socket.prototype, "connect", "dgram.connect", (orig) => udp(orig, (a) => a[1]));
 
-  for (const name of DNS_CALLBACK) {
-    patch(dns, name, `dns.${name}`, (orig) =>
-      function (this: unknown, ...args: unknown[]) {
-        const host = typeof args[0] === "string" ? args[0] : "";
-        if (!allowed(host)) {
+  for (const [label, target, promised] of DNS_TARGETS) {
+    for (const name of DNS_NAMES) {
+      patch(target, name, `${label}.${name}`, (orig) =>
+        function (this: unknown, ...args: unknown[]) {
+          const host = typeof args[0] === "string" ? args[0] : "";
+          const ok = name.startsWith("lookup") ? allowed(host) : state.allow.has(host.trim().toLowerCase());
+          if (ok) return orig.apply(this, args);
           const err = refuse(host, "dns");
+          if (promised) return Promise.reject(err);
           const cb = [...args].reverse().find((x) => typeof x === "function") as ((e: Error) => void) | undefined;
           if (cb) process.nextTick(() => cb(err));
           return undefined;
-        }
-        return orig.apply(this, args);
-      },
-    );
-    patch(dns.promises, name, `dns.promises.${name}`, (orig) =>
-      function (this: unknown, ...args: unknown[]) {
-        const host = typeof args[0] === "string" ? args[0] : "";
-        if (!allowed(host)) return Promise.reject(refuse(host, "dns"));
-        return orig.apply(this, args);
-      },
-    );
+        },
+      );
+    }
   }
 
   patch(globalThis, "fetch", "fetch", (orig) =>
@@ -149,10 +159,7 @@ export function uninstallNetworkGuard(): void {
   back(net.Socket.prototype, "connect", "net.connect");
   back(dgram.Socket.prototype, "send", "dgram.send");
   back(dgram.Socket.prototype, "connect", "dgram.connect");
-  for (const name of DNS_CALLBACK) {
-    back(dns, name, `dns.${name}`);
-    back(dns.promises, name, `dns.promises.${name}`);
-  }
+  for (const [label, target] of DNS_TARGETS) for (const name of DNS_NAMES) back(target, name, `${label}.${name}`);
   back(globalThis, "fetch", "fetch");
   state.originals.clear();
   state.allow.clear();

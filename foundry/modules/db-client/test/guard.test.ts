@@ -1,5 +1,6 @@
 // The production guard: a production-like process never falls back to an embedded PGlite database.
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_PLATFORM_SIGNALS, type BootHook } from "../../core-config-env/src/index";
 import { assertProductionSafe, dbBootProblems, dbSettings, envSpec, isProductionLike } from "../src/index";
 import { closeDb, createDb, getDb } from "../src/server";
 
@@ -60,6 +61,22 @@ describe("production guard", () => {
       expect(text).not.toContain("s3cret");
     }
     expect(dbBootProblems({ APP_ENV: "production", ALLOW_PGLITE_IN_PROD: "true" })).toEqual([]);
+  });
+
+  it("[INV-db-client-25] platform signals the app declares reach the database guard, and a BootHook's strict deployment is honoured", async () => {
+    const signals = [...DEFAULT_PLATFORM_SIGNALS, { name: "VERCEL_ENV", equals: "production" }, { name: "FLY_APP_NAME" }];
+    for (const env of [{ VERCEL_ENV: "production" }, { FLY_APP_NAME: "app" }, { APP_ENV: "development", VERCEL_ENV: "production" }]) {
+      // Without the app's list only core-config-env's default signal counts.
+      expect(isProductionLike(env)).toBe(false);
+      expect(isProductionLike(env, { platformSignals: signals })).toBe(true);
+      expect(dbBootProblems(env, { platformSignals: signals })).toEqual(["DATABASE_URL"]);
+      expect(() => assertProductionSafe(env, { platformSignals: signals })).toThrow(/DATABASE_URL is required/);
+      expect(await messageOf(createDb({ env, pgliteDir: "memory://", platformSignals: signals }))).toMatch(/DATABASE_URL is required/);
+      expect(await messageOf(getDb({ env, pgliteDir: "memory://", platformSignals: signals, key: "guard" }))).toMatch(/DATABASE_URL is required/);
+    }
+    const hook: BootHook = dbBootProblems;
+    expect(hook({ APP_ENV: "development" }, { appEnv: "production", strict: true })).toEqual(["DATABASE_URL"]);
+    expect(hook({ APP_ENV: "development" }, { appEnv: "development", strict: false })).toEqual([]);
   });
 
   it("outside production an unset DATABASE_URL means the embedded database, by default on disk", async () => {

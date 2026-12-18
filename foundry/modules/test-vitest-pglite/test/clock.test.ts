@@ -48,6 +48,38 @@ describe("ManualClock and relative dates", () => {
     expect(() => clock.setTimeout(() => undefined, Number.NaN)).toThrow(RangeError);
   });
 
+  it("[INV-test-vitest-pglite-3] a timer that ticks or sets the clock itself never makes time run backwards", () => {
+    const clock = new ManualClock(0);
+    clock.setTimeout(() => clock.tick(1000), 10);
+    clock.tick(100);
+    expect(clock.now()).toBe(1010);
+    clock.setTimeout(() => clock.set(5000), 10);
+    clock.tick(100);
+    expect(clock.now()).toBe(5000);
+    clock.tick(0);
+    expect(clock.now()).toBe(5000);
+  });
+
+  it("[INV-test-vitest-pglite-3] a timer rescheduling itself at 0 ms throws instead of spinning, while a long day of 1 s timers runs", () => {
+    const clock = new ManualClock(0);
+    let spins = 0;
+    const again = (): void => {
+      if (++spins < 20_000) clock.setTimeout(again, 0); // bounded, so a clock without the limit ends and fails
+    };
+    clock.setTimeout(again, 0);
+    expect(() => clock.tick(1)).toThrow(/too many timers/);
+    expect(spins).toBeLessThanOrEqual(10_001);
+    const day = new ManualClock(0);
+    let ticks = 0;
+    const second = (): void => {
+      ticks++;
+      day.setTimeout(second, 1000);
+    };
+    day.setTimeout(second, 1000);
+    day.tick(43_200_000);
+    expect(ticks).toBe(43_200);
+  });
+
   it("takes its start explicitly: an ISO string needs an offset, an invalid instant throws", () => {
     expect(() => new ManualClock("2026-03-01T09:30:00")).toThrow(/offset/);
     expect(() => new ManualClock("not a date Z")).toThrow(/valid/);

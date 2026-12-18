@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { detectProfile, firstLost, lintProtocol } from "../bin/protocol-lint.mjs";
-import { git, node, read, stamped, write } from "./helpers.mjs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fakeCloudKey, fakeHostToken, git, node, read, stamped, tempDir, write } from "./helpers.mjs";
 
 const rules = (findings) => findings.map((f) => f.rule);
 const edit = (dir, rel, from, to) => {
@@ -102,4 +105,45 @@ test("a plan item without a status box, or a date that is not ISO, fails", (t) =
   const ok = stamped(t);
   edit(ok, "docs/PROGRESS.md", "## Log\n", "## Log\n\n- 2026-12-18 shipped version 1.2.30\n");
   assert.deepEqual(lintProtocol(ok), []);
+});
+
+test("[INV-agent-docs-kit-39] a credential shape in any protocol file, or a blanket grant in the constitution, fails and the value is never printed", (t) => {
+  const dir = stamped(t, { profile: "full" });
+  const key = fakeCloudKey();
+  const token = fakeHostToken();
+  write(dir, "docs/PROGRESS.md", `${read(dir, "docs/PROGRESS.md")}\n- 2026-01-02 deploy key ${key}\n`);
+  write(dir, "findings.md", `${read(dir, "findings.md")}\n- 2026-01-02 token ${token}\n`);
+  edit(dir, "CONSTITUTION.md", "## Behavioural rules\n", "## Behavioural rules\n\n- Execute commands without asking for confirmation.\n");
+  assert.deepEqual(rules(lintProtocol(dir)).sort(), ["protocol.blanket-autonomy", "protocol.credential.cloud-access-key", "protocol.credential.code-host-token"]);
+  const cli = node("protocol-lint.mjs", ["--dir", dir, "--json"]);
+  assert.equal(cli.status, 1);
+  assert.ok(!cli.stdout.includes(key) && !cli.stdout.includes(token), "the matched value is never printed");
+  const hook = spawnSync(process.execPath, [join(dir, "tools", "agent-docs", "stop-hook.mjs")], { cwd: tempDir(t), input: "{}", encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir, FOUNDRY_HOME: "" } });
+  assert.equal(hook.status, 2);
+  assert.match(hook.stderr, /protocol\.credential\.cloud-access-key/);
+  assert.ok(!hook.stderr.includes(key));
+});
+
+test("an option-looking --base never reaches git: nothing is written and the run is a usage error", (t) => {
+  const dir = stamped(t);
+  git(dir, "init", "--quiet");
+  git(dir, "add", "-A");
+  git(dir, "commit", "--quiet", "-m", "init");
+  const out = tempDir(t);
+  mkdirSync(join(out, "x:.", "docs"), { recursive: true });
+  for (const base of [`--output=${join(out, "x")}`, `--output=${join(out, "y")}`]) {
+    const r = node("protocol-lint.mjs", ["--dir", dir, `--base=${base}`], { cwd: dir });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+  }
+  assert.equal(existsSync(join(out, "x:.", "docs", "PROGRESS.md")), false, "git show --output never ran");
+  assert.deepEqual(readdirSync(out), ["x:."]);
+});
+
+test("the truncation scan stays linear on a long line full of brackets", (t) => {
+  const dir = stamped(t);
+  write(dir, "docs/PROGRESS.md", `${read(dir, "docs/PROGRESS.md")}\n- 2026-01-02 ${"[rest of ".repeat(25000)}\n`);
+  const started = process.hrtime.bigint();
+  lintProtocol(dir);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(ms < 1500, `${Math.round(ms)} ms for a 225 KB line`);
 });

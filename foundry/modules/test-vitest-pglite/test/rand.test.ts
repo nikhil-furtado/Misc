@@ -30,6 +30,11 @@ describe("named random streams", () => {
     expect(makeRand("s", "x").fork("y").label).toBe(forked.label);
   });
 
+  it("[INV-test-vitest-pglite-5] streams have a 128-bit state: labels whose 32-bit seeds coincide still draw differently", () => {
+    // Under a 32-bit seed (FNV-1a + avalanche) these two rows collide; one stream would copy the other's data.
+    expect(draw("seed", "row", 329599)).not.toEqual(draw("seed", "row", 532382));
+  });
+
   it("a fork is independent of the parent's position", () => {
     const a = makeRand("s", "p");
     const b = makeRand("s", "p");

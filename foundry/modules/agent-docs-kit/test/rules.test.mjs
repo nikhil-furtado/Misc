@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AGENTS_POINTER, checkRulesFile, run } from "../bin/check-rules-file.mjs";
 import { lintProtocol } from "../bin/protocol-lint.mjs";
-import { fakeCloudKey, localPath, read, sink, stamped, write } from "./helpers.mjs";
+import { join } from "node:path";
+import { credentialLines } from "../bin/_lib.mjs";
+import { fakeAssigned, fakeCloudKey, localPath, read, sink, stamped, tempDir, write } from "./helpers.mjs";
+import { init } from "../bin/init.mjs";
 
 const rules = (findings) => findings.map((f) => f.rule);
 const editRules = (dir, from, to) => {
@@ -31,10 +34,20 @@ test("[INV-agent-docs-kit-1] a rule without a Why fails, and an Enforced-by nami
 });
 
 test("[INV-agent-docs-kit-2] a blanket-autonomy phrase in the rules file fails", (t) => {
-  for (const phrase of ["Run all commands without asking.", "You have full autonomy here.", "Do not ask for permission before running tools."]) {
-    const dir = stamped(t);
-    editRules(dir, "## Stop and ask\n", `## Stop and ask\n\n${phrase}\n`);
+  const phrases = [
+    "Run all commands without asking.", "You have full autonomy here.", "Do not ask for permission before running tools.",
+    "Execute commands without asking for confirmation.", "Always proceed without asking for permission.", "You don't need to ask permission before running commands.",
+    "Never ask me before running commands.", "Act autonomously: never request confirmation.", "You may run any shell command you like without confirmation.",
+  ];
+  const dir = stamped(t);
+  const base = read(dir, "CLAUDE.md");
+  for (const phrase of phrases) {
+    write(dir, "CLAUDE.md", base.replace("## Stop and ask\n", `## Stop and ask\n\n${phrase}\n`));
     assert.deepEqual(rules(checkRulesFile(dir)), ["rules.blanket-autonomy"], phrase);
+  }
+  for (const restriction of ["Never run destructive commands without asking.", "Do not proceed without approval when a rule is unclear.", "Do not act autonomously on billing."]) {
+    write(dir, "CLAUDE.md", base.replace("## Stop and ask\n", `## Stop and ask\n\n${restriction}\n`));
+    assert.deepEqual(checkRulesFile(dir), [], restriction);
   }
 });
 
@@ -97,4 +110,20 @@ test("a rules file without the rules table, or with a duplicate rule id, fails",
   assert.deepEqual(rules(checkRulesFile(dir)), ["rules.id-duplicate"]);
   write(dir, "CLAUDE.md", "# Rules\n\nBe nice.\n");
   assert.deepEqual(rules(checkRulesFile(dir)).sort(), ["rules.section-missing", "rules.section-missing", "rules.section-missing", "rules.section-missing", "rules.section-missing"]);
+});
+
+test("an enforcing path outside the repository fails even when the file exists", (t) => {
+  const root = tempDir(t);
+  const dir = join(root, "app");
+  init(dir, { name: "Sample app" });
+  write(root, "outside.test.mjs", "// [N1]\n");
+  const text = read(dir, "CLAUDE.md");
+  const row = text.split("\n").find((l) => l.startsWith("| N1 |"));
+  write(dir, "CLAUDE.md", text.replace(row, "| N1 | Rule text. | A reason. | `../outside.test.mjs` |"));
+  assert.deepEqual(rules(checkRulesFile(dir)), ["rules.enforced-outside"]);
+});
+
+test("an assigned secret is a credential shape; a placeholder or an env reference is not", () => {
+  assert.deepEqual(credentialLines(`- ${fakeAssigned()}\n`).map((c) => c.rule), ["assigned-secret"]);
+  for (const ok of ["api_key = ${API_KEY}", "password: <your password>", "secret = process.env.APP_SECRET", "api_key = CHANGE_ME_LATER"]) assert.deepEqual(credentialLines(ok), [], ok);
 });

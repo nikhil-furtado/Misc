@@ -1,17 +1,13 @@
 // Table order from the foreign-key graph instead of a hand-kept list that rots when a table is added.
 
 export interface ForeignKey {
-  /** The referencing table. */
-  readonly child: string;
-  /** The referenced table. */
-  readonly parent: string;
+  readonly child: string; // the referencing table
+  readonly parent: string; // the referenced table
 }
 
 /**
- * Referencing tables before the tables they reference (the order that empties a schema with DELETE), each step
- * alphabetical so the result never depends on input order. Self-references are ignored; tables in a cycle, and the
- * tables they reference, come last, alphabetically (only one TRUNCATE of the whole group empties a cycle). Edges
- * to tables outside the list are ignored.
+ * Referencing tables before the tables they reference, each step alphabetical so input order never matters.
+ * Self-references and edges leaving the list are ignored; tables in a cycle, and what they reference, come last.
  */
 export function truncationOrder(tables: readonly string[], fks: readonly ForeignKey[]): string[] {
   const set = new Set(tables);

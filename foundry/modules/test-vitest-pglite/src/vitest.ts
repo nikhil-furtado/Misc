@@ -14,7 +14,7 @@ export interface VitestBaseOptions {
   readonly env?: EnvSource;
 }
 
-/** A config object to pass to defineConfig (spread or merge it with the app's own). */
+/** `{ test: {...} }`: spread it into defineConfig (`defineConfig({ ...vitestBase() })`), never nest it under `test`. */
 export function vitestBase(opts: VitestBaseOptions = {}) {
   const seed = (opts.env ?? processEnv())["FOUNDRY_TEST_SHUFFLE"];
   const shuffle = seed !== undefined && /^\d+$/.test(seed);
@@ -22,7 +22,7 @@ export function vitestBase(opts: VitestBaseOptions = {}) {
     test: {
       environment: "node" as const,
       include: [...(opts.include ?? ["**/*.test.ts", "**/*.test.tsx"])],
-      exclude: ["**/node_modules/**", "**/.next/**", "**/fixtures/**"],
+      exclude: ["**/node_modules/**", "**/.next/**", "**/fixtures/**", "**/.foundry/**", "src/foundry/**/test/**"], // module tests run in Foundry
       setupFiles: [SETUP_FILE],
       testTimeout: 20_000,
       hookTimeout: 60_000, // PGlite takes about a second to start, a migrated Postgres schema a little more
