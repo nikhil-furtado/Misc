@@ -29,6 +29,8 @@ To resume: run the "First five minutes" commands, restart the loop, then launch 
 
 In a fresh container: clone the branch to `/home/user/Misc` (the briefs use `/home/user/Misc/foundry`), run `npm ci` in `foundry/`, clone the source repositories read-only to `/home/user/<repo-lowercase>` (`rolo` was not granted on 2026-12-17), restart the loop with `nohup tools/autocheckpoint.sh >/tmp/autocheckpoint.log 2>&1 &`, and continue from the table. `tools/checkpoint.sh` adds the current attribution line and pushes with `push.negotiate` (works from a shallow clone).
 
+**Main already holds the work up to the pause (2026-12-18 04:03 UTC, at the user's request).** The repo had no `main`, so `main` was created as a merge of the repo's default branch `claude/general-session-b55af` (AssetBot only, identical files) and this branch at the pause, with `--allow-unrelated-histories`, and pushed. No other branch was changed. In that main, only the 20 passing units are finished: agent-docs-kit and db-client (failed verify round 2), design-base-css (failed verify round 1) and module-verify-runtime (partial build, no report) are in it unfinished, and the other 105 units are not built. When the build is done, merge this branch into `main` again (ordinary merge, no force) as the instruction below says.
+
 **User instruction (2026-12-17 19:53 UTC): merge to main once done.** When the build finishes and every unit has a verdict, merge `claude/happy-hamilton-1wvjsq` into `main` and push, then report the merge commit. If the branch conflicts with `main`, or the build ends with units failing, ask the user before merging; never force it.
 
 ## What this is
