@@ -1,5 +1,6 @@
-// Round 5 of the fail-closed gate: CSS escapes in declaration names and at-keywords are decoded as a browser decodes
-// them, a gated token set in any skipped at-rule always fails, Tailwind's theme colour reads are colours, @property
+// The fail-closed gate: the reader stops (and the gate fails) on any construct it does not read with certainty (an
+// escape outside a string, url( with more than a plain address, unbalanced or stray structure, odd at-rule names and
+// @layer names), a gated token set in any skipped at-rule always fails, Tailwind's theme colour reads are colours, @property
 // syntax is checked, shadcn triplets must match their role closely and opaquely, islands nest in islands of their own
 // mode, and the token-problem ladder stays bounded in time.
 import { describe, expect, it } from "vitest";
@@ -30,43 +31,58 @@ const failsOn = (overrides: string, needle: string, opts: ContrastGateOptions = 
 };
 const ig = (...at: string[]) => ({ ignore: at.map((selector) => ({ selector, reason: "the app's own colours" })) });
 
-describe("[INV-design-tokens-build-19] escapes in property names and at-keywords are decoded as a browser decodes them", () => {
-  it("the reader decodes -\\-x, --x\\-y, \\2d -x, escaped at-keywords and @property names", () => {
-    const css = parseCss([{ name: "a.css", text: '@\\import "x.css";\n@\\6d edia (x) { :root { -\\-a: red; --b\\-c: red; \\2d -d: red; --e\\:f: red; -\\-zz: { a; b } } }\n@property -\\-g { syntax: "*"; inherits: true; }\n@theme { --text-color-ink\\-3: red; }' }]);
-    expect(css.imports.map((i) => i.text)).toEqual(['@import "x.css"']);
-    expect(css.rules[0]?.conditions).toEqual(["media (x)"]);
-    expect(css.rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--a=red", "--b-c=red", "--d=red", "--e:f=red", "--zz={ a; b }"]);
-    expect(css.properties.map((p) => p.name)).toEqual(["g"]);
-    expect(css.skipped.map((d) => `${d.at} ${d.prop}`)).toEqual(["theme --text-color-ink-3"]);
+const UNREADABLE = "the gate cannot read this with certainty";
+describe("[INV-design-tokens-build-19] an escape outside a string stops the reader: the gate fails instead of decoding it", () => {
+  it("the reader records the file and line of the first escape and keeps only what it read before it", () => {
+    const css = parseCss([{ name: "a.css", text: ':root { --a: red; }\n:root { -\\-b: red; }\n:root { --c: red; }' }]);
+    expect(css.unreadable).toEqual([{ file: "a.css", line: 2, reason: 'a CSS escape outside a string, near ":root { -\\\\-b: red; }"' }]);
+    expect(css.rules.map((r) => r.decls.map((d) => d.prop).join())).toEqual(["--a", ""]);
   });
-  it("an escaped name that sets a gated token in an override is measured", () => {
-    failsOn(`${DARK} { -\\-ink-3: #3a3a3a; }`, "dark: ink-3 on ");
-    failsOn(`${NINE} { --ink\\-3: var(--surface-3); }`, "ink-3 on ");
-    failsOn(`${NINE} { --ink\\2d 3: var(--canvas); }`, "ink-3 on ");
-    failsOn(`${NINE} { \\2d -ink-3: var(--canvas); }`, "ink-3 on ");
-  });
-  it("an escaped @import, @keyframes or @theme name is not a way past the gate", () => {
-    failsOn('@\\import "evil.css";', 'overrides.css:1: @import "evil.css" loads a stylesheet');
-    failsOn(`@keyframes k { to { --ink\\-3: ${BAD} } }`, "@keyframes sets --ink-3, which replaces the gated token --ink-3", ig("@keyframes"));
-    failsOn(`@theme { --text-color-ink\\-3: ${BAD} }`, "@theme sets --text-color-ink-3, which replaces the gated token --ink-3", ig("@theme"));
-    failsOn(`@\\74 heme { --color-ink-3: ${BAD} }`, "@theme sets --color-ink-3", ig("@theme"));
-  });
-  it("an escape inside a value is never decoded, so a token that holds one is reported, not skipped", () => {
-    failsOn(`${NINE} { --soft: var(--ink\\2d 1); }`, "colour token --soft (overrides.css:1) cannot be measured");
-    failsOn(`${NINE} { --soft: rg\\62(200 0 0); }`, "colour token --soft (overrides.css:1) cannot be measured");
-    failsOn(`${NINE} { --ink-3: var(--ink\\2d 1); }`, "ink-3 on ");
-    expect(gate(`${NINE} { --quote: "\\201C"; }`).problems).toEqual([]);
+  it("an escaped name, at-keyword, @property name, selector or value fails the gate, ignored or not", () => {
+    for (const css of [`${DARK} { -\\-ink-3: #3a3a3a; }`, `${NINE} { --ink\\-3: var(--surface-3); }`, `${NINE} { \\2d -ink-3: var(--canvas); }`, '@\\import "evil.css";', `@keyframes k { to { --ink\\-3: ${BAD} } }`, `@\\74 heme { --color-ink-3: ${BAD} }`, "@property -\\-g { syntax: '*'; inherits: true; }", `.\\64 ark { --ink-3: #b0b0aa; }`, `${NINE} { --soft: rg\\62(200 0 0); }`, `${NINE} { --gap: a\\; --ink-3: ${BAD}; }`])
+      failsOn(css, `overrides.css:1: ${UNREADABLE} (a CSS escape outside a string`, ig("@keyframes", "@theme", ".\\64 ark"));
+    expect(gate(`${NINE} { --quote: "\\201C"; }`).problems).toEqual([]); // inside a string an escape is text
   });
 });
 
-describe("[INV-design-tokens-build-19] the reader tokenises as CSS Syntax does, so no later rule is hidden from the gate", () => {
+describe("[INV-design-tokens-build-19] the reader fails closed on any structure it does not model, so no later rule is hidden from the gate", () => {
   const low = `${DARK.replace(/"/g, "")} { --ink-3: #3a3a3a; }`; // 1.64:1 in dark
-  it("an unquoted url() is one token: a comment marker or a quote inside it opens nothing, and a bad url() drops its declaration", () => {
-    failsOn(`.x { --a: url(/*); }\n${low}\n.z { --b: 1 } /**/`, "dark: ink-3 on ");
-    failsOn(`.hero { background-image: url(/*); }\n${low}\n/* end */`, "dark: ink-3 on ");
-    failsOn(`.x { --a: url(a'b); }\n${low} /*'); } */`, "dark: ink-3 on ");
-    const css = parseCss([{ name: "a.css", text: '.x { --a: url(/*); --b: URL( a"b ); --c: url( x y ); --d: url("q;"); --e: uRl(a\\)b); --f: f(url(/*)); --g: myurl(1) }' }]);
-    expect(css.rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--a=url(/*)", '--d=url("q;")', "--e=uRl(a\\)b)", "--f=f(url(/*))", "--g=myurl(1)"]);
+  const fix = `${DARK.replace(/"/g, "")} { --ink-3: #a1a19b; }`; // passes on its own
+  it("url( reads only a plain or quoted address: a comment marker, quote, '(' or inner space in an unquoted one fails, whatever spells url", () => {
+    for (const u of ["url(/*)", "url(a'b)", 'URL( a"b )', "url( x y )", "url(a(b)", "#url(a'b)", "@url(/*)", "-url(/*)", "myurl(/*)"])
+      failsOn(`.hero { --a: ${u}; }\n${low}\n/* ' */`, `overrides.css:1: ${UNREADABLE} (url( followed by anything but a plain address`);
+    for (const u of ["u\\72l(/*)", "ur\\l(/*)", "\\55RL(/*)", "\\#url(a'b)"]) failsOn(`.hero { --a: ${u}; }\n${low}\n/* end */`, `${UNREADABLE} (a CSS escape outside a string`);
+    const css = parseCss([{ name: "a.css", text: '.x { --b: url(data:image/png;base64,AA==); --d: url("q;)"); --e: url( a/b.png ); --g: myurl(1) }' }]);
+    expect(css.unreadable).toEqual([]);
+    expect(css.rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--b=url(data:image/png;base64,AA==)", '--d=url("q;)")', "--e=url( a/b.png )", "--g=myurl(1)"]);
+  });
+  it("a { inside a custom property's { } value, ( ) or [ ], or after other value text, fails", () => {
+    for (const v of ["--x: { a { b } c; --ink-3: #a1a19b; }", "--x: ( { ) }", "--x: [ { ] }", "--x: a { b }"]) failsOn(`${low}\n${DARK} { ${v} }`, `overrides.css:2: ${UNREADABLE} (`);
+    expect(parseCss([{ name: "a.css", text: ".y { --b: { c; d } }" }]).rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--b={ c; d }"]);
+  });
+  it("a top-level ';' or '}' that ends no at-rule statement, and stray top-level text, fail (the '};' typo too)", () => {
+    for (const junk of [".a { color: red };", "}", ".foo;", "--ink-3: #a1a19b;", "color: red;", "@media screen { .a{} };", ";", "@media x { color: red }", "@media x { ; }"])
+      failsOn(`${low}\n${junk}\n${fix}`, `overrides.css:2: ${UNREADABLE} (`);
+    failsOn(`${low}\ncolor: red`, `overrides.css:2: ${UNREADABLE} (text outside a declaration list`);
+    failsOn(`${DARK} { @apply [--ink-3:#3a3a3a]; }`, `${UNREADABLE} (an at-rule statement inside a style rule`);
+    expect(gate('@import url(a.css);\n@charset "x";\n@layer a, b.c;').problems.join("\n")).not.toContain(UNREADABLE);
+  });
+  it("an at-rule name not followed by whitespace, '(', a quote or its end, and a @layer that is not plain a or a.b names, fail", () => {
+    for (const ch of ["\u00a0", "\ufeff", "\u2028", "\u2029", "\u3000", "\u2002", "\u200a", "\u0085", "\u200b", "\u180e", "\u202f", "\u205f", "\u1680", "é", "."])
+      failsOn(`${low}\n@layer${ch}fix { ${fix} }`, `overrides.css:2: ${UNREADABLE} (an at-rule name not followed by`);
+    for (const p of ["fix more", "a, b", '"a"', "1a", "a.", "a..b", "a()", "initial", "a.revert-layer"]) failsOn(`${low}\n@layer ${p} { ${fix.replace("#a1a19b", "#a1a19b !important")} }`, `overrides.css:2: ${UNREADABLE} (a @layer`);
+    for (const p of ["a b", "a,", '"a"', ""]) failsOn(`${low}\n@layer ${p};`, `overrides.css:2: ${UNREADABLE} (a @layer statement`);
+    expect(gate(`@layer fix.more { ${fix} }\n@layer { ${fix} }\n@media(min-width:1px) { ${fix} }`).problems.join("\n")).not.toContain(UNREADABLE);
+  });
+  it("a selector list holding one selector the reader does not read with certainty fails, as a browser drops the whole rule", () => {
+    for (const sel of [`${DARK}*`, `${DARK},`, `, ${DARK}`, `${DARK}, .a:foo`, `${DARK}, .a:nth-child(foo)`, `${DARK}, .1a`, `${DARK}, #1a`, `${DARK}, [a=1]`, `${DARK}, [a=b s]`, `${DARK}, .a::before.b`, `${DARK}, .a::before .b`, `${DARK}, :is(::before)`, `${DARK}, .a::-webkit-x`, `${DARK}, &div`])
+      failsOn(`${low}
+${sel} { --ink-3: #a1a19b; }`, `overrides.css:2: ${UNREADABLE} (a selector list`);
+    failsOn(`${low}
+, { ${fix} }`, `overrides.css:2: ${UNREADABLE} (a selector list`);
+    failsOn(`${low}
+@scope (${DARK}, .a:foo) { :scope { --ink-3: #a1a19b; } }`, `overrides.css:2: ${UNREADABLE} (a @scope`);
+    expect(gate(`${DARK}, .card:hover > .x::before, :is(.a, .b):not(.c) { --gap: 1px; }`).problems).toEqual([]);
   });
   it("a custom-property-like selector at the top level or in a group rule is a rule, not a declaration with a {} value", () => {
     failsOn(`--x:hover { }\n${low}`, "dark: ink-3 on ");
@@ -74,13 +90,18 @@ describe("[INV-design-tokens-build-19] the reader tokenises as CSS Syntax does, 
     failsOn(`@media (min-width: 1px) { --x:hover { } }\n${low}`, "dark: ink-3 on ");
     expect(parseCss([{ name: "a.css", text: "--x:hover { --a: red } .y { --b: { c } }" }]).rules.map((r) => `${r.selectors.join()} ${r.decls.map((d) => `${d.prop}=${d.value}`).join()}`)).toEqual(["--x:hover --a=red", ".y --b={ c }"]);
   });
-  it("only CSS whitespace is whitespace: U+00A0, U+FEFF, U+2028 and U+3000 keep a name or selector apart, and U+000B makes a declaration invalid", () => {
-    for (const ch of ["\u00a0", "\ufeff", "\u000b", "\u2028", "\u3000"]) failsOn(`${low}\n${DARK} { --ink-3${ch}: #a1a19b; }`, "dark: ink-3 on ");
+  it("only CSS whitespace is whitespace: U+00A0, U+FEFF, U+2028 and U+3000 keep a name or selector apart, and a control character fails", () => {
+    for (const ch of ["\u00a0", "\ufeff", "\u2028", "\u3000"]) failsOn(`${low}\n${DARK} { --ink-3${ch}: #a1a19b; }`, "dark: ink-3 on ");
+    failsOn(`${low}\n${DARK} { --ink-3\u000b: #a1a19b; }`, `overrides.css:2: ${UNREADABLE} (a control character outside a string`);
     failsOn(`${low}\n${DARK} { \u00a0--ink-3: #a1a19b; }`, "dark: ink-3 on ");
     failsOn(`${low}\n:root.dark\u00a0, :root[data-mode=dark\u00a0], .dark\u00a0, [data-mode=dark\u00a0] { --ink-3: #a1a19b }`, "dark: ink-3 on ");
     failsOn(`${low}\n:root.dark,\u00a0:root[data-mode=dark], .dark, [data-mode=dark] { --ink-3: #a1a19b }`, 'dark (:root[data-mode="dark"]): ink-3 on ');
-    expect(parseCss([{ name: "a.css", text: ".a { --x\u00a0: red; --y\u000b: red; --z \t: red\f; \u00a0--w: red }" }]).rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--x\u00a0=red", "--z=red", "\u00a0--w=red"]);
+    expect(parseCss([{ name: "a.css", text: ".a { --x\u00a0: red; --z \t: red\f; \u00a0--w: red }" }]).rules[0]?.decls.map((d) => `${d.prop}=${d.value}`)).toEqual(["--x\u00a0=red", "--z=red", "\u00a0--w=red"]);
     failsOn(`${NINE} { --soft: #a1a19b\u00a0; }`, "colour token --soft (overrides.css:1) cannot be measured");
+  });
+  it("an unclosed string, comment or block, a closer that matches nothing and an HTML comment marker fail", () => {
+    for (const t of [`${fix}\n.a { --q: "open\n}`, `${fix}\n/* open`, `${fix}\n:root.dark { --a: #111;`, `${fix}\n.a { --b: (x; }`, `${fix}\n.a { --b: x) }`, `${fix}\n.a { --b: ( ] ) }`, `${fix}\n<!-- .a { } -->`])
+      failsOn(t, `overrides.css:2: ${UNREADABLE} (`);
   });
 });
 
@@ -95,6 +116,14 @@ describe("[INV-design-tokens-build-19] a gated token in any skipped at-rule fail
     failsOn(`@custom-variant hc { &:where(.hc) { --ink-3: ${BAD}; } }`, "@custom-variant sets --ink-3", ig("@custom-variant"));
     failsOn(`@theme { @keyframes k { to { --ink-3: ${BAD}; } } }`, "@theme sets --ink-3", ig("@theme"));
     expect(gate(`@utility glow { --halo: ${BAD}; }`, ig("@utility")).problems).toEqual([]);
+  });
+});
+
+describe("[INV-design-tokens-build-9] a number ending in '.' is a number and a '.' in CSS, so such a colour is unreadable", () => {
+  it("rgb(161. 161 155), hsl(60. 3% 62%), hsl(60 3.% 62%), oklch(0.7 0.01 100.) and an alpha of 1. fail; 0.5 and 161 pass", () => {
+    for (const v of ["rgb(161. 161 155)", "hsl(60. 3% 62%)", "hsl(60 3.% 62%)", "oklch(0.7 0.01 100.)", "rgb(161 161 155 / 1.)", "rgb(161 161 155 / 1.e0)"])
+      failsOn(`${DARK} { --ink-3: ${v}; }`, "dark: ink-3 on ");
+    expect(gate(`${DARK} { --ink-3: rgb(161 161 155 / 1.0); }`).problems).toEqual([]);
   });
 });
 

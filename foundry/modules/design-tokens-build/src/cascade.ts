@@ -200,9 +200,9 @@ function deep(tokens: ReadonlyMap<string, ScopedValue>, memo: Memo, name: string
 const TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*\d+(?:\.\d+)?%?)?$/;
 /** A bare shadcn HSL triplet (`222 47% 11%`), which is a colour only inside hsl(var(--x)). */
 export const isTriplet = (v: string | null): boolean => v !== null && !/[^\S \t\n\r\f]/.test(v) && TRIPLET.test(cssTrim(v));
-/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science; a bare triplet only with `triplet` (read as hsl()). Whitespace CSS does not count as whitespace (U+00A0 ...) makes it unreadable. */
+/** A resolved CSS value as a colour, or null: hex, rgb(), hsl(), oklch() and named basics through design-color-science; a bare triplet only with `triplet` (read as hsl()). Whitespace CSS does not count as whitespace (U+00A0 ...) or a number ending in "." makes it unreadable. */
 export function readCssColor(value: string | null, triplet = false): Rgb | null {
   const v = cssTrim(value ?? "");
-  if (value === null || v.length > 200 || /[^\S \t\n\r\f]/.test(v)) return null;
+  if (value === null || v.length > 200 || /[^\S \t\n\r\f]|\d\.(?!\d)/.test(v)) return null; // "161." is a number and a "." in CSS
   return parseColor(triplet && TRIPLET.test(v) ? `hsl(${v})` : v);
 }

@@ -107,6 +107,11 @@ describe("[INV-design-tokens-build-8] the final cascade decides the value the ga
       expect(performance.now() - t0, `size ${n}`).toBeLessThan(1_000);
     }
   });
+  it("[INV-design-tokens-build-9] a problem found with less than the full depth is not memoised: v5 of a 12-link chain resolves after v0 was cut", () => {
+    const twelve = tokensOf(`:root { ${Array.from({ length: 11 }, (_, i) => `--v${i}: var(--v${i + 1});`).join(" ")} --v11: #fff; }`);
+    expect(resolveVars(twelve, "v0").problem).toMatch(/deeper than 8/); // 11 hops
+    expect(resolveVars(twelve, "v5")).toMatchObject({ value: "#fff" }); // 6 hops, inside the region the first call cut
+  });
   it("reads hex, rgb(), hsl(), oklch() and the shadcn bare triplet; anything else is null", () => {
     expect(readCssColor("#fff")).toMatchObject({ r: 255, g: 255, b: 255 });
     expect(readCssColor("rgb(0 0 0 / 50%)")?.a).toBeCloseTo(0.5);
@@ -220,6 +225,16 @@ describe("[INV-design-tokens-build-9] a bare HSL triplet is a colour only where 
     expect(r.problems.join("\n")).toContain("--primary (overrides.css:1) is read as hsl(var(--primary)) (shadcn), so it must hold a bare H S% L% triplet");
     expect(gateCss(hslFiles(""), tokenManifest(t)).ok).toBe(false);
     expect(buildTokens(t, { targets: ["hsl", "manifest"] }).files["tokens.manifest.json"]).toContain('"aliasForm": "hsl"');
+  });
+  it("[INV-design-tokens-build-9] an alias name that no gated stylesheet declares fails, in either form, and the hsl build leaves the alias block to shadcn-hsl.css", () => {
+    const m = tokenManifest(t, { aliasForm: "hsl" });
+    const noFg = hslFiles("").map((f) => ({ ...f, text: f.text.replace(/ *--primary-foreground: [^;]+;\n/g, "") }));
+    expect(gateCss(noFg, m).problems.join("\n")).toContain("light: --primary-foreground is read as hsl(var(--primary-foreground)) but no gated stylesheet declares it; add shadcn-hsl.css");
+    expect(gateCss(one(emitCss(t, { aliases: false })), m).ok).toBe(false); // tokens.css alone, as the Wire example once read
+    expect(gateCss(one(emitCss(t, { aliases: false })), tokenManifest(t)).problems.join("\n")).toContain("--primary is read as var(--primary) but no gated stylesheet declares it");
+    const built = buildTokens(t, { targets: ["css", "hsl", "manifest"] });
+    expect(built.files["tokens.css"]).not.toContain("library aliases");
+    expect(built.gate.problems).toEqual([]);
   });
 });
 

@@ -70,7 +70,7 @@ describe("[INV-design-tokens-build-19] every override a browser applies is measu
     );
   });
   it("the same overrides with a safe value pass where they are placed and measured", () => {
-    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", ".\\64 ark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark):not([data-mode=dark]) { --ink-3: #3a3a36; } }", "@scope (:root) { --ink-3: #c8c8c8; }"]) {
+    for (const css of [":root.theme-light { --ink-3: #4a4a46; }", "html.dark { --ink-3: #b0b0aa; }", "@media (prefers-contrast: more) { :root:not(.dark):not([data-mode=dark]) { --ink-3: #3a3a36; } }", "@scope (:root) { --ink-3: #c8c8c8; }"]) {
       expect(gate(css).problems, css).toEqual([]);
     }
   });
@@ -97,13 +97,12 @@ describe("[INV-design-tokens-build-19] every override a browser applies is measu
     const r = gate(`@media screen { :root { --ink-3: ${BAD}; } }`, { conditions: false });
     expect(r.problems).toEqual(["overrides.css:1: :root under @media screen sets --ink-3, but conditional rules are not measured (conditions: false); list the selector in a scope, or in ignore with a reason"]);
   });
-  it("selectors are canonical before matching: case, escapes, attribute quotes and flags", () => {
+  it("selectors are canonical before matching: case, attribute quotes and flags; what the reader refuses keeps its text", () => {
     expect(canonicalSelector(":ROOT")).toBe(":root");
-    expect(canonicalSelector(".\\64 ark")).toBe(".dark");
-    expect(canonicalSelector("HTML[DATA-MODE=dark s]")).toBe('html[data-mode="dark"]');
+    expect(canonicalSelector("HTML[DATA-MODE=dark]")).toBe('html[data-mode="dark"]');
     expect(canonicalSelector("[data-mode='Dark' I]")).toBe('[data-mode="dark" i]');
     expect(canonicalSelector(":IS( :root , .a )")).toBe(":is(:root, .a)");
-    expect(canonicalSelector(".a\\.b")).toBe(".a\\2e b");
+    for (const sel of [".\\64 ark", "[data-mode=dark s]", ".a\\.b"]) expect(canonicalSelector(sel)).toBe(sel);
     expect(specificity(":is(#a, .b) :where(#c) html::before")).toEqual([1, 0, 2]);
     expect(scopeTokens(parseCss([{ name: "a.css", text: `:root:not(.dark) { --x: #111; } .dark { --x: #222; }` }]), ":root.dark").get("x")?.value).toBe("#222");
   });
@@ -142,23 +141,15 @@ describe("[INV-design-tokens-build-8] the reader agrees with browsers at the edg
   const require = createRequire(import.meta.url);
   const postcss = require("postcss") as { parse: (css: string) => { walkRules: (fn: (r: { selector: string; nodes: { type: string; prop?: string; value?: string }[] }) => void) => void } };
   const ours = (text: string) => parseCss([{ name: "a.css", text }]).rules.map((r) => [r.selectors.join(", "), r.decls.map((d) => `${d.prop}:${d.value}`)]);
-  it("an escaped semicolon stays in the value, as postcss reads it", () => {
-    const text = ".theme-light { --ink-3: #c8c8c8; --zz: a\\; --ink-3: #5a5a55; }";
-    const theirs: unknown[] = [];
-    postcss.parse(text).walkRules((r) => theirs.push([r.selector, r.nodes.filter((n) => n.type === "decl").map((n) => `${n.prop ?? ""}:${n.value ?? ""}`)]));
-    expect(ours(text)).toEqual(theirs);
-  });
-  it("blocks open at the end of input are closed there and CDO/CDC are dropped (postcss refuses both; CSS Syntax reads them)", () => {
-    for (const text of [":root { --a: #111;", ":root { --a: #111", "<!-- :root { --a: #111; } -->"]) {
+  it("where postcss and CSS Syntax differ (an escape, an open block or comment at the end, CDO/CDC), the reader stops and says where", () => {
+    const stops = (text: string) => parseCss([{ name: "a.css", text }]).unreadable.map((u) => `${u.line} ${u.reason.replace(/, near .*$/, "")}`);
+    expect(stops(":root { --a: #111; }\n.theme-light { --ink-3: #c8c8c8; --zz: a\\; --ink-3: #5a5a55; }")).toEqual(["2 a CSS escape outside a string"]);
+    for (const text of [":root { --a: #111;", ":root { --a: #111", "<!-- :root { --a: #111; } -->", "@media (x) { :root { .a { --a: #111"]) {
       expect(() => postcss.parse(text)).toThrow();
-      expect(ours(text), text).toEqual([[":root", ["--a:#111"]]]);
+      expect(stops(text), text).toHaveLength(1);
     }
-    expect(ours("@media (x) { :root { .a { --a: #111")).toEqual([[":root", []], [":root .a", ["--a:#111"]]]);
-  });
-  it("an unterminated comment runs to the end and hides nothing before it", () => {
-    expect(ours(":root { --a: #111; } /* :root { --a: #222; }")).toEqual([[":root", ["--a:#111"]]]);
-    const css = parseCss([{ name: "a.css", text: ":root {\n--a: #111; /* open\n--a: #222; }" }]);
-    expect(css.rules[0]?.decls).toEqual([{ prop: "--a", value: "#111", important: false, line: 2 }]);
+    expect(ours(":root { --a: #111; } /* :root { --a: #222; }")).toEqual([[":root", ["--a:#111"]]]); // what came before is kept
+    expect(stops(":root {\n--a: #111; /* open\n--a: #222; }")).toEqual(["2 a comment that is not closed"]);
   });
   it("bare declarations in nested group rules belong to the parent under that condition or layer", () => {
     const css = parseCss([{ name: "a.css", text: ":root { --a: #111; @media (min-width: 0) { --a: #222; } @layer l { --b: #333; } }" }]);

@@ -56,21 +56,23 @@ export interface BuildResult {
 export function buildTokens(source: ResolvedTheme, opts: BuildOptions = {}): BuildResult {
   const t = source;
   const targets = opts.targets ?? DEFAULT_TARGETS;
-  const css = emitCss(t, opts.scopes ? { scopes: opts.scopes } : {});
-  const manifest = tokenManifest(t);
+  const hsl = targets.includes("hsl"); // shadcn-hsl.css replaces tokens.css's alias block, and the gate reads both
+  const css = emitCss(t, { ...(opts.scopes ? { scopes: opts.scopes } : {}), aliases: !hsl });
+  const shadcn = hsl ? emitShadcnHsl(t, opts.scopes ? { scopes: opts.scopes } : {}) : "";
+  const manifest = tokenManifest(t, { aliasForm: hsl ? "hsl" : "color" });
   const scopeEntries = opts.scopes ? Object.fromEntries(manifest.modes.map((m) => [m, opts.scopes?.[m] ?? DEFAULT_GATE_SCOPES[m]])) : undefined;
-  const gate = gateCss([{ name: "tokens.css", text: css }], manifest, scopeEntries ? { scopes: scopeEntries } : {});
+  const gate = gateCss([{ name: "tokens.css", text: css }, ...(hsl ? [{ name: "shadcn-hsl.css", text: shadcn }] : [])], manifest, scopeEntries ? { scopes: scopeEntries } : {});
   const files: Record<string, string> = {};
   for (const target of targets) {
     if (target === "css") files["tokens.css"] = css;
     else if (target === "tailwind4") files["tailwind-theme.css"] = emitTailwind4(t);
     else if (target === "tailwind3") files["tailwind.preset.mjs"] = emitTailwind3Preset(t);
-    else if (target === "hsl") files["shadcn-hsl.css"] = emitShadcnHsl(t, opts.scopes ? { scopes: opts.scopes } : {});
+    else if (target === "hsl") files["shadcn-hsl.css"] = shadcn;
     else if (target === "dart") files["tokens.g.dart"] = emitDart(t, opts.className ? { className: opts.className } : {});
     else if (target === "hex-module") {
       files["tokens.hex.ts"] = emitHexModule(t);
       files["tokens.json"] = emitTokensJson(t);
-    } else if (target === "manifest") files["tokens.manifest.json"] = emitManifest(t, { aliasForm: targets.includes("hsl") ? "hsl" : "color" });
+    } else if (target === "manifest") files["tokens.manifest.json"] = emitManifest(t, { aliasForm: hsl ? "hsl" : "color" });
     else if (target === "dtcg") files["tokens.dtcg.json"] = `${JSON.stringify(toDtcg(t), null, 2)}\n`;
     else files["contrast-report.md"] = formatContrastReport(gate, `Contrast report: ${t.id}`);
   }

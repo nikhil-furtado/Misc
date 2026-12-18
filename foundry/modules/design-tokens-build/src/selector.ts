@@ -1,9 +1,11 @@
-// Selectors as the gate needs them: one canonical spelling (lower-case pseudo-classes and type selectors, CSS
-// escapes decoded, attribute values quoted, the attribute `s` flag dropped and `i` lower-cased), specificity, and
-// whether a selector matches one element state of a scope: the root (`:root`, `html`) or an island, with the classes
-// and attributes its one selector names (a scope is a list of such states, each measured on its own). Anything this reader cannot decide (`:hover`, `:has()`,
-// a combinator, `*` alone) is "no" or "unknown", which the gate treats as not placed and reports. Recursive descent,
-// one pass over the text, nesting of :is()/:not() capped at MAX_SELECTOR_NESTING.
+// Selectors as the gate needs them: one canonical spelling (lower-case pseudo-classes and type selectors, attribute
+// values quoted, the `i` flag lower-cased), specificity, and whether a selector matches one element state of a scope:
+// the root (`:root`, `html`) or an island, with the classes and attributes its one selector names. It reads a plain
+// subset with certainty and refuses the rest (null from parse, which the CSS reader turns into "unreadable"): no
+// escapes, identifiers that a browser takes as identifiers, a type or `*` only first in a compound, a pseudo-element
+// (known, not functional) only at the end of the last compound and never inside :is(), known pseudo-classes, and of
+// the functional ones only :is(), :where() and :not(). What it reads but cannot decide (`:hover`, a combinator, `*`
+// alone) is "no" or "unknown", which the gate treats as not placed and reports. Nesting capped at MAX_SELECTOR_NESTING.
 
 /** Deepest `:is(:not(...))` nesting read; deeper selectors are unreadable (not placed). */
 export const MAX_SELECTOR_NESTING = 16;
@@ -13,12 +15,16 @@ type Simple =
   | { readonly k: "type"; readonly name: string }
   | { readonly k: "id" | "class"; readonly name: string }
   | { readonly k: "attr"; readonly name: string; readonly op: string; readonly value: string; readonly flag: string }
-  | { readonly k: "pseudo"; readonly name: string; readonly list: Complex[] | null; readonly raw: string | null }
-  | { readonly k: "element"; readonly name: string; readonly raw: string | null }
+  | { readonly k: "pseudo"; readonly name: string; readonly list: Complex[] | null }
+  | { readonly k: "element"; readonly name: string }
   | { readonly k: "nest" };
 type Complex = { readonly parts: Simple[][]; readonly combinators: string[] };
-const LIST_PSEUDO = new Set(["is", "where", "not", "matches", "any", "-webkit-any", "-moz-any"]);
+const LIST_PSEUDO = new Set(["is", "where", "not"]);
 const LEGACY_ELEMENTS = new Set(["before", "after", "first-line", "first-letter"]);
+const ELEMENTS = new Set([...LEGACY_ELEMENTS, "placeholder", "selection", "marker", "backdrop", "file-selector-button"]);
+const CLASSES = new Set(
+  "root scope hover focus focus-visible focus-within active visited link any-link first-child last-child only-child first-of-type last-of-type only-of-type empty checked disabled enabled required optional invalid valid placeholder-shown read-only read-write target defined indeterminate default in-range out-of-range".split(" "),
+);
 const isIdentChar = (c: string): boolean => /[A-Za-z0-9_-]/.test(c) || c.charCodeAt(0) >= 0x80;
 const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
 /** CSS whitespace only: JS `\s` and trim() also take U+00A0, U+FEFF, U+000B, U+2028, U+3000 ..., which CSS keeps in a name. */
@@ -42,32 +48,16 @@ class Reader {
     while (/[ \t\n\r\f]/.test(this.peek())) this.i++;
     return this.i > start;
   }
-  /** One escape after the backslash at this.i, decoded (`lenient`: a bad one is U+FFFD, else a SyntaxError). */
-  escape(lenient = false): string {
-    this.i++;
-    if (isHex(this.peek())) {
-      let h = "";
-      while (h.length < 6 && isHex(this.peek())) h += this.s[this.i++];
-      if (/[ \t\n\r\f]/.test(this.peek())) this.i++;
-      const cp = parseInt(h, 16);
-      return cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ? "\ufffd" : String.fromCodePoint(cp);
-    }
-    const c = this.peek();
-    if (c === "" || c === "\n") return lenient ? "\ufffd" : bad("bad escape");
-    this.i++;
-    return c;
-  }
   ident(): string {
     let out = "";
     for (;;) {
       const c = this.peek();
-      if (c === "\\") out += this.escape();
-      else if (c !== "" && isIdentChar(c)) {
+      if (c !== "" && isIdentChar(c)) {
         out += c;
         this.i++;
       } else break;
     }
-    if (out === "") throw new SyntaxError("identifier expected");
+    if (!/^(?:--|-?[A-Za-z_\u0080-\uffff])/.test(out)) throw new SyntaxError("identifier expected");
     return out;
   }
   string(): string {
@@ -75,36 +65,14 @@ class Reader {
     let out = "";
     for (;;) {
       const c = this.peek();
-      if (c === "" || c === "\n") throw new SyntaxError("unterminated string");
+      if (c === "" || c === "\n" || c === "\\") throw new SyntaxError("unterminated string or an escape");
       if (c === q) {
         this.i++;
         return out;
       }
-      if (c === "\\") out += this.escape();
-      else {
-        out += c;
-        this.i++;
-      }
+      out += c;
+      this.i++;
     }
-  }
-  /** The text up to the ")" that closes the "(" just read, whitespace collapsed. */
-  balanced(): string {
-    const start = this.i;
-    let depth = 1;
-    while (this.i < this.s.length) {
-      const c = this.s[this.i];
-      if (c === "\\") this.i += 2;
-      else if (c === '"' || c === "'") this.string();
-      else {
-        if (c === "(") depth++;
-        else if (c === ")" && --depth === 0) break;
-        this.i++;
-      }
-    }
-    if (depth !== 0) throw new SyntaxError("unclosed (");
-    const raw = cssNorm(this.s.slice(start, this.i));
-    this.i++;
-    return raw;
   }
 }
 function list(r: Reader, depth: number): Complex[] {
@@ -124,6 +92,7 @@ function complex(r: Reader, depth: number): Complex {
     const sawWs = r.ws();
     const c = r.peek();
     if (c === "" || c === "," || c === ")") break;
+    if (parts.at(-1)?.some((x) => x.k === "element")) throw new SyntaxError("a pseudo-element before another compound");
     if (c === ">" || c === "+" || c === "~") {
       r.i++;
       r.ws();
@@ -138,6 +107,8 @@ function compound(r: Reader, depth: number): Simple[] {
   const out: Simple[] = [];
   for (;;) {
     const c = r.peek();
+    const type = c === "*" || (c !== "" && isIdentChar(c) && !/[0-9]/.test(c));
+    if (type && out.length > 0) throw new SyntaxError("a type selector after another simple selector");
     if (c === "*") {
       r.i++;
       out.push({ k: "type", name: "*" });
@@ -148,8 +119,10 @@ function compound(r: Reader, depth: number): Simple[] {
       r.i++;
       out.push({ k: c === "#" ? "id" : "class", name: r.ident() });
     } else if (c === "[") out.push(attribute(r));
-    else if (c === ":") out.push(pseudo(r, depth));
-    else if (c === "\\" || (c !== "" && isIdentChar(c) && !/[0-9]/.test(c))) out.push({ k: "type", name: r.ident().toLowerCase() });
+    else if (c === ":") {
+      out.push(pseudo(r, depth));
+      if (out.at(-1)?.k === "element") break;
+    } else if (type) out.push({ k: "type", name: r.ident().toLowerCase() });
     else break;
   }
   if (out.length === 0) throw new SyntaxError("selector expected");
@@ -170,8 +143,8 @@ function attribute(r: Reader): Simple {
     r.ws();
     value = r.peek() === '"' || r.peek() === "'" ? r.string() : r.ident();
     r.ws();
-    if (/[is]/i.test(r.peek()) && !isIdentChar(r.peek(1))) {
-      flag = r.peek().toLowerCase() === "i" ? "i" : "";
+    if (/i/i.test(r.peek()) && !isIdentChar(r.peek(1))) {
+      flag = "i";
       r.i++;
       r.ws();
     }
@@ -185,21 +158,21 @@ function pseudo(r: Reader, depth: number): Simple {
   const element = r.peek() === ":";
   if (element) r.i++;
   const name = r.ident().toLowerCase();
-  let list_: Complex[] | null = null;
-  let raw: string | null = null;
   if (r.peek() === "(") {
+    if (element || !LIST_PSEUDO.has(name)) throw new SyntaxError("a functional pseudo-class other than :is(), :where() or :not()");
     r.i++;
-    if (!element && LIST_PSEUDO.has(name)) {
-      list_ = list(r, depth + 1);
-      r.ws();
-      if (r.peek() !== ")") throw new SyntaxError(") expected");
-      r.i++;
-    } else raw = r.balanced();
+    const list_ = list(r, depth + 1);
+    r.ws();
+    if (r.peek() !== ")") throw new SyntaxError(") expected");
+    r.i++;
+    return { k: "pseudo", name, list: list_ };
   }
-  if (element || (raw === null && LEGACY_ELEMENTS.has(name))) return { k: "element", name, raw };
-  return { k: "pseudo", name, list: list_, raw };
+  if (!(element || LEGACY_ELEMENTS.has(name))) return CLASSES.has(name) ? { k: "pseudo", name, list: null } : bad("an unknown pseudo-class");
+  return depth === 0 && ELEMENTS.has(name) ? { k: "element", name } : bad("an unknown pseudo-element or one inside :is()");
 }
 const cache = new Map<string, Complex[] | null>();
+/** True when the selector (or list) is one this reader reads with certainty (the CSS reader stops on any other). */
+export const isReadableSelector = (sel: string): boolean => parse(sel) !== null;
 /** A selector list read, or null when it is not one this reader understands. */
 function parse(sel: string): Complex[] | null {
   const hit = cache.get(sel);
@@ -219,34 +192,26 @@ function parse(sel: string): Complex[] | null {
   cache.set(sel, out);
   return out;
 }
-const escIdent = (s: string): string => [...s].map((c, i) => (isIdentChar(c) && !(i === 0 && /[0-9]/.test(c)) ? c : `\\${c.codePointAt(0)?.toString(16) ?? ""} `)).join("").replace(/ $/, "");
 const escString = (s: string): string => s.replace(/["\\\n]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 function writeSimple(x: Simple): string {
   switch (x.k) {
     case "type":
-      return x.name === "*" ? "*" : escIdent(x.name);
+      return x.name === "*" ? "*" : x.name;
     case "id":
-      return `#${escIdent(x.name)}`;
+      return `#${x.name}`;
     case "class":
-      return `.${escIdent(x.name)}`;
+      return `.${x.name}`;
     case "attr":
-      return `[${escIdent(x.name)}${x.op === "" ? "" : `${x.op}"${escString(x.value)}"${x.flag === "i" ? " i" : ""}`}]`;
+      return `[${x.name}${x.op === "" ? "" : `${x.op}"${escString(x.value)}"${x.flag === "i" ? " i" : ""}`}]`;
     case "pseudo":
-      return `:${escIdent(x.name)}${x.list ? `(${x.list.map(writeComplex).join(", ")})` : x.raw !== null ? `(${x.raw})` : ""}`;
+      return `:${x.name}${x.list ? `(${x.list.map(writeComplex).join(", ")})` : ""}`;
     case "element":
-      return `::${escIdent(x.name)}${x.raw !== null ? `(${x.raw})` : ""}`;
+      return `::${x.name}`;
     default:
       return "&";
   }
 }
 const writeComplex = (c: Complex): string => c.parts.map((p, i) => `${i > 0 ? (c.combinators[i - 1] === " " ? " " : ` ${c.combinators[i - 1] ?? " "} `) : ""}${p.map(writeSimple).join("")}`).join("");
-/** Every CSS escape in a name decoded as a browser does (`-\-x`, `--x\-y`, `\2d -x`, `@\import`); a bad one is U+FFFD. */
-export function decodeEscapes(s: string): string {
-  const r = new Reader(s);
-  let out = "";
-  while (r.i < s.length) out += r.peek() === "\\" ? r.escape(true) : s[r.i++];
-  return out;
-}
 /** One selector (or list) in its canonical spelling; text this reader cannot read keeps its own, whitespace collapsed. */
 export function canonicalSelector(sel: string): string {
   const p = parse(sel);
@@ -291,7 +256,7 @@ export function scopeElement(selector: string): ScopeElement {
   const p = parse(selector);
   const c = p?.length === 1 ? p[0] : undefined;
   for (const x of c?.parts[c.parts.length - 1] ?? []) {
-    if (x.k === "pseudo" && (x.name === "root" || x.name === "scope") && x.list === null && x.raw === null) root = c?.parts.length === 1;
+    if (x.k === "pseudo" && (x.name === "root" || x.name === "scope") && x.list === null) root = c?.parts.length === 1;
     else if (x.k === "type" && x.name === "html") root = c?.parts.length === 1;
     else if (x.k === "type" && x.name !== "*") types.add(x.name);
     else if (x.k === "id") ids.add(x.name);
@@ -341,7 +306,7 @@ function simpleHit(el: ScopeElement, x: Simple): Hit {
     case "nest":
       return el.root ? YES : NO;
     default: {
-      if (x.name === "root" || x.name === "scope") return x.list === null && x.raw === null && el.root ? YES : x.list === null && x.raw === null ? NO : UNKNOWN;
+      if (x.name === "root" || x.name === "scope") return el.root ? YES : NO;
       if (x.list === null) return UNKNOWN;
       if (x.name === "not") {
         const h = anyOf(el, x.list);

@@ -166,7 +166,7 @@ function combos(conds: readonly string[], exclusive: readonly (readonly string[]
 }
 /** Run the gate over parsed stylesheets. */
 export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: ContrastGateOptions = {}): ContrastGateResult {
-  const problems: string[] = [];
+  const problems = css.unreadable.map((u) => `${u.file}:${u.line}: the gate cannot read this with certainty (${u.reason}); simplify it or move it out of the gated files`);
   const pairs = expandPairs(manifest, problems);
   for (const e of manifest.exempt ?? []) if (typeof e.reason !== "string" || e.reason.trim() === "") problems.push(`manifest: the exemption of --${e.token} has no reason`);
   const named = new Set([...pairs.flatMap((p) => [p.fg, p.bg]), ...(manifest.exempt ?? []).map((e) => e.token), ...(manifest.exceptions ?? []).flatMap((e) => [e.fg, e.bg]), ...(manifest.required ?? [])]);
@@ -231,6 +231,7 @@ export function gateParsedCss(css: ParsedCss, manifest: GateManifest, opts: Cont
       const name = k === 0 ? scope : `${scope} (${[state, ...[...parents].reverse()].join(" in ")})`;
       const baseTokens = tokensOf(state, parents, []);
       if (baseTokens.size === initial.size) problems.push(`${name}: no custom property is declared for this scope`);
+      if (k === 0) for (const n of Object.keys(manifest.hslAliases ?? {})) if (!baseTokens.has(n)) problems.push(`${name}: --${n} is read as ${hsl(n) ? `hsl(var(--${n})) but no gated stylesheet declares it; add shadcn-hsl.css to the gated stylesheets` : `var(--${n}) but no gated stylesheet declares it; gate tokens.css with its alias block`}`);
       measureScope(name, baseTokens, first, seen, k === 0);
       first ??= baseTokens;
       if (!withConditions) continue;
