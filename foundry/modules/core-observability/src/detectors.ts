@@ -12,14 +12,15 @@ import { isCredentialLabel } from "./keys";
  * and each name kept. With `valueEnd` (and `keepsLabel`) the pattern matches only the label (group 1), `acceptLabel`
  * decides on it before any value is read, and `valueEnd(text, from, label)` returns the index just past the value that
  * starts at `from`: a value with quotes, escapes or several words is read by one linear scan, never by a pattern.
+ * `extra` (given to `accept` and `acceptLabel`) is the redactor's own credential words (`extraKeys`), if any.
  */
 export interface Detector {
   readonly name: string;
   readonly pattern: RegExp;
   readonly keepsLabel?: boolean;
-  readonly accept?: (secret: string, label: string) => boolean;
+  readonly accept?: (secret: string, label: string, extra?: (key: string) => boolean) => boolean;
   readonly pairs?: boolean;
-  readonly acceptLabel?: (label: string) => boolean;
+  readonly acceptLabel?: (label: string, extra?: (key: string) => boolean) => boolean;
   readonly valueEnd?: (text: string, from: number, label: string) => number;
 }
 
@@ -27,14 +28,17 @@ export interface Detector {
  * A name in text: any bounded run of name characters that starts where a name starts (the look-behind refuses a start
  * inside a run, so no two starts compete for the same characters). Whether it names a credential is decided by
  * `isCredentialLabel` on the whole name, so `JWT_SECRET_OLD=`, `DB_PASSWORD_2=` and `PASSWORD_HASH=` are labels and
- * `gate_key=` is not.
+ * `gate_key=` is not. A placeholder inside a name is part of it (`[redacted:21chars]-key=` is not a bare `key=`), so a
+ * second pass reads the same name the first one did.
  */
-const NAME = String.raw`(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{1,128}`;
+const PLACEHOLDER_SRC = String.raw`\[redacted:\d{1,9}chars\]`;
+const NAME = String.raw`(?<![A-Za-z0-9_.-]|${PLACEHOLDER_SRC})(?:[A-Za-z0-9_.-]|${PLACEHOLDER_SRC}){1,128}`;
 /**
- * The separator after a label: an optional closing quote or bracket, `:` or `=`, an optional opening quote; a quote
- * may be escaped (a JSON body held in a JSON string). No two quantifiers compete for the same characters.
+ * The separator after a label: an optional closing quote or bracket, `:`, `=` or `=>` (Ruby and PHP dumps), an optional
+ * opening quote; a quote may be escaped (a JSON body held in a JSON string). No two quantifiers compete for the same
+ * characters.
  */
-const SEP = String.raw`(?:\\?["'\]])?[ \t]{0,8}[:=][ \t]{0,8}(?:\\?["'])?`;
+const SEP = String.raw`(?:\\?["'\]])?[ \t]{0,8}(?:=>|[:=])[ \t]{0,8}(?:\\?["'])?`;
 
 /** A header value up to the end of its line or of the JSON string holding it (an escaped quote does not end it). */
 const HEADER_VALUE = String.raw`(?:[^\r\n"\\]|\\[^nrt\r\n]|"(?!,[ \t]{0,8}"|[}\]\r\n]|$))+`;
@@ -47,13 +51,17 @@ const SCHEME_WORD = /^(?:bearer|basic|digest|token|key)$/i;
 /** Plain words joined by hyphens or slashes, as in "Key decision-making" or "Basic understanding." */
 const PROSE = /^[A-Za-z][a-z]*(?:[-/][A-Za-z][a-z]*)*[.:]*$/;
 /** The parameter name inside a `?name=` label. */
-const nameIn = (label: string): string => /[A-Za-z0-9_.-]+/.exec(label)?.[0] ?? "";
+const NAME_IN = new RegExp(`(?:[A-Za-z0-9_.-]|${PLACEHOLDER_SRC})+`);
+const nameIn = (label: string): string => NAME_IN.exec(label)?.[0] ?? "";
 const QUERY_ONLY = new Set(["code", "pair", "state_token"]);
 /** Header names with their own detectors above, which redact to the line end: the general label leaves them alone. */
 const HEADER_LABELS = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
 
-/** The start of the next `name=` or `name:` pair, which ends a value of several words. */
-const NEXT_PAIR = /[A-Za-z0-9_.-]{1,128}\\?["'\]]?[ \t]{0,8}[:=]/y;
+/**
+ * The start of the next `name=` or `name:` pair (`name =>` too: its `=` is enough), which ends a value of several words. The name may hold
+ * placeholders (a later detector redacts `<hex>=1`'s name), so a second pass stops where the first one did.
+ */
+const NEXT_PAIR = new RegExp(String.raw`(?:[A-Za-z0-9_.-]|${PLACEHOLDER_SRC}){1,128}\\?["'\]]?[ \t]{0,8}[:=]`, "y");
 /** How far an unquoted value may run over further words of its line (its first word is always taken whole). */
 const MULTI_WORD_MAX = 4096;
 
@@ -139,9 +147,15 @@ function labelledValueEnd(text: string, from: number, label: string): number {
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
   // The body may hold escaped line breaks (`\\n`, `\\\\n`): a PEM inside JSON or a quoted .env value.
-  { name: "private-key-block", pattern: /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:[A-Za-z0-9+/=\s]|\\{1,3}[rn]){0,8192}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?/g },
-  // user:password@ inside a URL authority (the user may be empty: redis://:password@host); the user stays, the password goes.
-  { name: "url-userinfo", pattern: /(\/\/[^/\s:@]{0,256}:)([^/\s@]{1,512})(?=@)/g, keepsLabel: true },
+  // An OpenPGP armored key ends its armor lines with `KEY BLOCK` and may carry `Version:`/`Comment:` header lines.
+  {
+    name: "private-key-block",
+    pattern: new RegExp(String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:(?:\s|\\{1,3}[rn]){1,6}(?:Version|Comment|Hash|Charset|MessageID): [^\r\n\\]{0,256}){0,8}` +
+      String.raw`(?:[A-Za-z0-9+/=\s]|\\{1,3}[rn]){0,8192}(?:-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----)?`, "g"),
+  },
+  // user:password@ inside a URL authority (the user may be empty: redis://:password@host); the user stays, the password
+  // goes. A user never holds `[`, so a redacted token-as-user (`//[redacted:40chars]@`) is not read as `user:password`.
+  { name: "url-userinfo", pattern: /(\/\/[^/\s:@[]{0,256}:)([^/\s@]{1,512})(?=@)/g, keepsLabel: true },
   { name: "bearer", pattern: /(\bBearer\s{1,8})([A-Za-z0-9._~+/=:-]{8,})/gi, keepsLabel: true },
   {
     name: "basic-or-key-scheme",
@@ -152,9 +166,10 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   // A credential named by a query or fragment parameter: the likeliest single leak path (a provider echoing its URL).
   {
     name: "url-query-credential",
-    pattern: /([?&#;][A-Za-z0-9_.\-[\]]{1,64}=)([^\s&#"'<>]{4,})/g,
+    // No backslash in the value: in an escaped JSON string it belongs to the escape (`?pwd=abcd\"`), not to the value.
+    pattern: /([?&#;][A-Za-z0-9_.\-[\]]{1,64}=)([^\s&#"'<>\\]{4,})/g,
     keepsLabel: true,
-    accept: (_secret, label) => isCredentialLabel(nameIn(label)) || QUERY_ONLY.has(nameIn(label).toLowerCase()),
+    accept: (_secret, label, extra) => isCredentialLabel(nameIn(label), extra) || QUERY_ONLY.has(nameIn(label).toLowerCase()),
   },
   // An Authorization header's whole value: `Token ...`, `Digest username="...", response="..."`, an unknown scheme or a
   // bare token. Only a known scheme word is kept; everything else up to the end of the line (or of the JSON string
@@ -176,7 +191,7 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
     name: "labelled-credential",
     pattern: new RegExp(String.raw`(${NAME}${SEP})`, "g"),
     keepsLabel: true,
-    acceptLabel: (label) => !HEADER_LABELS.has(nameIn(label).toLowerCase()) && isCredentialLabel(nameIn(label)),
+    acceptLabel: (label, extra) => !HEADER_LABELS.has(nameIn(label).toLowerCase()) && isCredentialLabel(nameIn(label), extra),
     accept: (secret) => !SCHEME_WORD.test(secret),
     valueEnd: labelledValueEnd,
   },
@@ -195,7 +210,8 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   { name: "hex-blob", pattern: /\b[0-9a-fA-F]{32,}\b/g },
   // The general case: 20+ characters of a token alphabet with both letters and digits. `-`, `/` and `.` are not in
   // the run, so ISO timestamps, UUIDs, URL paths and dotted identifiers stay readable.
-  { name: "high-entropy", pattern: /[A-Za-z0-9_]{20,}={0,2}/g, accept: (s) => /[0-9]/.test(s) && /[A-Za-z]/.test(s) },
+  // It never starts on the letter of an escape (`\\n` in JSON text) nor takes the `=` of `=>`, so a second pass sees both.
+  { name: "high-entropy", pattern: /(?<!(?:^|[^\\])\\)[A-Za-z0-9_]{20,}(?:={1,2}(?![=>\w]))?/g, accept: (s) => /[0-9]/.test(s) && /[A-Za-z]/.test(s) },
 ];
 
 /** Personal details, applied only when a redactor is made with `personal: true` (reports meant to be pasted). */

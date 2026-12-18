@@ -65,7 +65,7 @@
       "id": "INV-core-observability-3",
       "class": "defect",
       "severity": "correctness",
-      "rule": "Redaction is idempotent: a second pass over redacted output changes nothing and counts nothing, across detectors and the learned registry.",
+      "rule": "Redaction is idempotent: a second pass over redacted output changes nothing and counts nothing, across detectors and the learned registry (escaped JSON held in a JSON string, names a later detector redacts, a token as a URL user included).",
       "test": "test/redact.test.ts::[INV-core-observability-3] is idempotent across detectors and across passes: a second pass changes nothing and counts nothing",
       "probe": {
         "file": "src/text.ts",
@@ -77,7 +77,7 @@
       "id": "INV-core-observability-4",
       "class": "defect",
       "severity": "security",
-      "rule": "A value under a credential field name (api_key, accessToken, password, session_id, and concatenated, camel-split, run-together or abbreviated spellings: sessionid, PGPASSWORD, clientsecret, csrftoken, connect.sid, DB_PASS, privKey, passPhrase, PassWord, sessId, authkey, masterkey, encryptionkey) is replaced whole, and so is everything beneath it; ordinary *_key and *_id data fields are not.",
+      "rule": "A value under a credential field name (api_key, accessToken, password, session_id, and concatenated, camel-split, run-together or abbreviated spellings: sessionid, PGPASSWORD, clientsecret, csrftoken, connect.sid, DB_PASS, DB_PASS_OLD, MYSQL_PWD_2, dbPwd2, pwdHash, access_tokens, privKey, passPhrase, PassWord, sessId, authkey, masterkey, encryptionkey) is replaced whole, and so is everything beneath it; ordinary *_key and *_id data fields, and pass_count, boarding_pass_id and max_tokens, are not.",
       "test": "test/walk.test.ts::[INV-core-observability-4] everything beneath a credential name is a credential; a *_key data field is not, and its subtree stays readable",
       "probe": {
         "file": "src/walk.ts",
@@ -199,7 +199,7 @@
       "id": "INV-core-observability-15",
       "class": "defect",
       "severity": "security",
-      "rule": "Bearer, Basic/Key/Token/Digest schemes, credential query parameters, URL passwords (an empty user name included: redis://:password@host), Cookie/Set-Cookie and Authorization values of any length, private key blocks (JSON-escaped ones included) and labelled credentials lose their value and keep their label; a value only partly replaced by an earlier pass loses the rest too; prose after Basic or Key, and data labels such as gate_key=, are left alone.",
+      "rule": "Bearer, Basic/Key/Token/Digest schemes, credential query parameters, URL passwords (an empty user name included: redis://:password@host), Cookie/Set-Cookie and Authorization values of any length, private key blocks (JSON-escaped ones and OpenPGP armored blocks with their header lines included) and labelled credentials lose their value and keep their label; a value only partly replaced by an earlier pass loses the rest too; prose after Basic or Key, and data labels such as gate_key=, are left alone.",
       "test": "test/redact.test.ts::[INV-core-observability-15] Bearer, Basic, query, URL-password and labelled credentials lose their value and keep their label",
       "probe": {
         "file": "src/detectors.ts",
@@ -232,7 +232,7 @@
       "id": "INV-core-observability-19",
       "class": "defect",
       "severity": "security",
-      "rule": "A labelled credential in text is judged by its whole name (any suffix or length up to 128: JWT_SECRET_OLD=, DB_PASSWORD_2=, PASSWORD_HASH=, password1=) and loses its whole value: a quoted value up to its matching unescaped quote (an escaped JSON key in a JSON string included), an unquoted value with every word of its line up to the next name= pair.",
+      "rule": "A labelled credential in text is judged by its whole name (any suffix or length up to 128: JWT_SECRET_OLD=, DB_PASSWORD_2=, PASSWORD_HASH=, password1=, DB_PASS_OLD=, MYSQL_PWD_2=; a redactor's extraKeys too; after :, = or =>) and loses its whole value: a quoted value up to its matching unescaped quote (an escaped JSON key in a JSON string included), an unquoted value with every word of its line up to the next name= pair.",
       "test": "test/redact.test.ts::[INV-core-observability-19] labelled credentials in text: a suffixed or long name, a quoted value with spaces or punctuation, an escaped JSON key, several words",
       "probe": {
         "file": "src/detectors.ts",

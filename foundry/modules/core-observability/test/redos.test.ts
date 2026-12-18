@@ -14,8 +14,13 @@ const N = 80_000;
 /** A start of a match for each detector, by name: every detector in the tables must have one. */
 const SEEDS: Readonly<Record<string, readonly string[]>> = {
   // Built from pieces: no key block is committed. The escaped form is a PEM held in JSON (`\\n` line breaks).
-  "private-key-block": [["-----BEGIN ", "PRIVATE ", "KEY-----"].join(""), "-----BEGIN ", ["-----BEGIN ", "PRIVATE ", "KEY-----\\nQUJD\\"].join("")],
-  "url-userinfo": ["//u:", "//", "//:"],
+  "private-key-block": [
+    ["-----BEGIN ", "PRIVATE ", "KEY-----"].join(""), "-----BEGIN ", ["-----BEGIN ", "PRIVATE ", "KEY-----\\nQUJD\\"].join(""),
+    // OpenPGP armor: the BLOCK word, header lines (also escaped) and a header line that never ends.
+    ["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----"].join(""), ["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----\nVersion: "].join(""),
+    ["-----BEGIN ", "PRIVATE ", "KEY BLOCK-----\\nComment: "].join(""), ["-----BEGIN ", "PRIVATE ", "KEY-----\n\n\n\n\n\nHash:"].join(""),
+  ],
+  "url-userinfo": ["//u:", "//", "//:", "//[redacted:3chars]:"],
   bearer: ["Bearer ", "Bearer"],
   "basic-or-key-scheme": ["Basic ", "Key "],
   "url-query-credential": ["?token=", "&a", "?"],
@@ -24,6 +29,9 @@ const SEEDS: Readonly<Record<string, readonly string[]>> = {
   "labelled-credential": [
     "password=", "DB_PASSWORD: ", "x_key", "\"dbPassword\":\"", "a=", "JWT_SECRET_OLD=", "password: '", "{\\\"client_secret\\\":\\\"",
     "\"password\": ", "passphrase=a ", "?pwd=",
+    // Hash rockets, placeholders inside names and after a multi-word value, suffixed abbreviations.
+    "\"password\" => \"", "a=>", "=>", "password=>a ", "[redacted:3chars]", "[redacted:3chars]_password=", "password=a [redacted:3chars]",
+    "DB_PASS_OLD=", "pass_2_", "access_tokens=",
   ],
   "provider-sk": ["sk-"],
   "provider-google": ["AIza"],
@@ -35,7 +43,7 @@ const SEEDS: Readonly<Record<string, readonly string[]>> = {
   jwt: ["eyJ", "eyJabcdef."],
   "prefixed-token": ["sk_", "key-"],
   "hex-blob": ["ab", "0"],
-  "high-entropy": ["a1", "Z"],
+  "high-entropy": ["a1", "Z", "\\n", "\\\\a", "a1=="],
   email: ["a.", "a@b"],
   ipv4: ["1.", "255.255.255."],
   "home-path": ["/home/", "C:\\Users\\"],
@@ -124,6 +132,13 @@ describe("the ReDoS guard", () => {
       ["an escaped JSON key, then escaped quotes and backslashes", `{\\"password\\":\\"${"\\\\\\\"".repeat(N / 4)}`],
       ["names longer than the name window", `${"a".repeat(200)}=x `.repeat(N / 204)],
       ["a JSON-escaped key block without an end", `${["-----BEGIN ", "PRIVATE ", "KEY-----"].join("")}${"QUJD\\n".repeat(N / 6)}`],
+      ["armor header lines that repeat past their bound", `${["-----BEGIN PGP ", "PRIVATE ", "KEY BLOCK-----"].join("")}${"\nComment: x".repeat(N / 11)}`],
+      ["placeholders run together", "[redacted:12chars]".repeat(N / 18)],
+      ["placeholder names, each a pair", "[redacted:3chars]=".repeat(N / 18)],
+      ["a credential label, then words and placeholders as long as a name", `password: ${"[redacted:3chars]a ".repeat(N / 19)}`],
+      ["hash rockets without values", "a=>".repeat(N / 3)],
+      ["suffixed abbreviations as labels", "x_pass_old_2_new=".repeat(N / 17)],
+      ["escaped line breaks before short runs", "\\nA1b2C3d4E5".repeat(N / 12)],
     ];
     const r = createRedactor({ personal: true, maxStringLength: N * 4 });
     for (const [name, input] of inputs) {

@@ -70,9 +70,15 @@ describe("learned secrets: matched by value, whatever their shape", () => {
       PGPASSWORD: j("pg-", "password-1"), MYSQL_PWD: j("my-", "sql-pwd-2"), DB_PASS: j("db-", "pass-val-3"), SMTP_PASS: j("smtp-", "pass-4"),
       GH_PAT: j("pat-", "value-5x"), AUTHTOKEN: j("auth-", "token-6x"), REDIS_PASSWORD: j("redis-", "pw-7xx"), API_KEY: j("api-", "key-8xxx"),
       STRIPE_KEY: j("stripe-", "key-9"), CLIENTSECRET: j("client-", "secret-10"), LOG_LEVEL: "debug", PUBLIC_NAME: "shop-front-name",
+      // Rotation and environment suffixes after an abbreviation (the field rule and the variable rule both take them).
+      DB_PASS_OLD: j("old-", "pass-val-11"), MYSQL_PWD_2: j("my-", "pwd-two-12"), SMTP_PASS_PROD: j("smtp-", "prod-13x"),
+      GH_PAT_V2: j("pat-", "v2-value-14"), STRIPE_KEY_LIVE: j("live-", "key-val-15"), PASS_COUNT: "123456789", BOARDING_PASS_ID: "BP-998877",
     };
-    expect(rememberSecretsFromEnv(env)).toBe(10);
-    expect(knownSecretLabels().map((k) => k.label)).not.toContain("PUBLIC_NAME");
+    expect(rememberSecretsFromEnv(env)).toBe(15);
+    const labels = knownSecretLabels().map((k) => k.label);
+    for (const n of ["DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "GH_PAT_V2", "STRIPE_KEY_LIVE"]) expect(labels, n).toContain(n);
+    for (const n of ["PUBLIC_NAME", "PASS_COUNT", "BOARDING_PASS_ID", "LOG_LEVEL"]) expect(labels, n).not.toContain(n);
+    expect(redactText(`retry with ${env.MYSQL_PWD_2} and ${env.DB_PASS_OLD}`)).toBe(`retry with [redacted:${env.MYSQL_PWD_2.length}chars] and [redacted:${env.DB_PASS_OLD.length}chars]`);
   });
 
   it("[INV-core-observability-2] a remembered value is found percent-encoded in either case and form-encoded", () => {
@@ -107,13 +113,15 @@ describe("which field names denote a credential", () => {
   it("credential names are credentials", () => {
     for (const n of ["apiKey", "api_key", "X-Api-Key", "accessToken", "refresh_token", "clientSecret", "private_key", "signing_key", "session_token", "sessionId", "password", "passphrase", "authorization", "credentials", "apikey", "set-cookie", "webhookSignature", "otp",
       "sessionid", "accesstoken", "authtoken", "AUTHTOKEN", "clientsecret", "refreshtoken", "secretkey", "SECRETKEY", "PGPASSWORD", "dbpassword",
-      "userpassword", "csrftoken", "connect.sid", "sid", "privKey", "priv_key", "pwd", "pass", "DB_PASS", "MYSQL_PWD", "xsrf-token", "AWS_SECRET_ACCESS_KEY"])
+      "userpassword", "csrftoken", "connect.sid", "sid", "privKey", "priv_key", "pwd", "pass", "DB_PASS", "MYSQL_PWD", "xsrf-token", "AWS_SECRET_ACCESS_KEY",
+      "DB_PASS_OLD", "MYSQL_PWD_2", "SMTP_PASS_PROD", "dbPass2", "dbPwd2", "pwdHash", "pass_v3", "access_tokens", "refreshTokens", "accesstokens"])
       expect(isSensitiveKey(n), n).toBe(true);
   });
 
   it("ordinary key-named and id-named data fields are not", () => {
     for (const n of ["key", "gate_key", "model_key", "storage_key", "preview_key", "idempotency_key", "format_key", "dedupe_key", "modelKey", "storageKey", "id", "user_id", "max_tokens", "input_tokens", "signature_count", "authorName",
-      "tokenizer", "secretary", "passenger", "pass_rate", "bypass", "sidebar", "monkey", "keyboard", "author"])
+      "tokenizer", "secretary", "passenger", "pass_rate", "bypass", "sidebar", "monkey", "keyboard", "author", "pass_count", "boarding_pass_id", "pwd_policy",
+      "sid_lookup", "total_tokens", "output_tokens", "PASS_COUNT"])
       expect(isSensitiveKey(n), n).toBe(false);
   });
 });

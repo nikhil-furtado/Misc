@@ -10,6 +10,13 @@ const AKID = j("AKIA", "IOSFODNN7", "EXAMPLE");
 const JWT = j("eyJhbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", ".", "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9P");
 const counted = (v: unknown) => createRedactor().counted(v);
 const red = (n: number): string => `[redacted:${n}chars]`;
+/** An OpenPGP armored private key with its header lines, built at run time; `nl` is the line break (`\\n` when escaped). */
+const pgpArmor = (nl: string): string => {
+  const armor = (edge: string): string => j("-----", edge, " PGP ", "PRIVATE", " KEY", " BLOCK", "-----");
+  const line = (k: number): string => Array.from({ length: 48 }, (_, i) => "Aa0+/Zz9Qk"[(k * 7 + i * i * 13) % 10]).join("");
+  const body = [line(1), line(2), j("=", line(3).slice(0, 4))];
+  return [armor("BEGIN"), j("Version: ", "Tool v2.1 (gnu)"), j("Comment: ", "rotation key, keep offline"), "", ...body, armor("END")].join(nl);
+};
 
 afterEach(() => clearSecrets());
 
@@ -141,6 +148,21 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["json in a json string", JSON.stringify(JSON.stringify({ client_secret: j("in", "ner secret") })), j("in", "ner secret"), "client_secret\\\":\\\""],
     ["long name", `MY_SERVICE_POSTGRESQL_CLUSTER_PRIMARY_CONNECTION_PASSWORD=${j("long", "Name-pw1")}`, j("long", "Name-pw1"), "CONNECTION_PASSWORD="],
     ["json number literal", JSON.stringify({ pin_password: 1234567, user: "u" }), "1234567", "\"pin_password\":"],
+    // An abbreviation followed by rotation or environment suffixes, and a qualified plural token name.
+    ["abbreviation, rotation suffix", `DB_PASS_OLD=${j("blue ", "falcon old")}`, j("blue ", "falcon old"), "DB_PASS_OLD="],
+    ["abbreviation, numbered suffix", `MYSQL_PWD_2=${j("gr33n", "-meadow")}`, j("gr33n", "-meadow"), "MYSQL_PWD_2="],
+    ["abbreviation, environment suffix", `SMTP_PASS_PROD: ${j("mail ", "relay word")}`, j("mail ", "relay word"), "SMTP_PASS_PROD: "],
+    ["abbreviation, camel digits", JSON.stringify({ dbPwd2: j("camel", "Pw-42x") }), j("camel", "Pw-42x"), "\"dbPwd2\":\""],
+    ["qualified plural tokens", `access_tokens=${j("ab12cd", "34ef56")}`, j("ab12cd", "34ef56"), "access_tokens="],
+    // Ruby and PHP dumps: `=>` is a separator, and the value after it is read as usual.
+    ["hash rocket, Rails parameters", `Parameters: {"user"=>{"password"=>"${j("two ", "words here")}"}}`, j("two ", "words here"), "\"password\"=>\""],
+    ["hash rocket, spaced", `{"password" => "${j("spaced ", "rocket 9")}"}`, j("spaced ", "rocket 9"), "\"password\" => \""],
+    ["hash rocket, PHP single quotes", `array('password' => '${j("php ", "quoted x")}')`, j("php ", "quoted x"), "'password' => '"],
+    // A JSON body held in a JSON string whose password holds a quote or a backslash: one level deeper of escapes.
+    ["nested JSON, quote in the value", JSON.stringify({ body: JSON.stringify({ password: j('a"b', " rest of it") }) }),
+      JSON.stringify(JSON.stringify(j('a"b', " rest of it")).slice(1, -1)).slice(1, -1), "password\\\":\\\""],
+    ["nested JSON, backslash in the value", JSON.stringify({ body: JSON.stringify({ password: j("c:\\", "dir two") }) }),
+      JSON.stringify(JSON.stringify(j("c:\\", "dir two")).slice(1, -1)).slice(1, -1), "password\\\":\\\""],
   ];
   it("[INV-core-observability-19] labelled credentials in text: a suffixed or long name, a quoted value with spaces or punctuation, an escaped JSON key, several words", () => {
     for (const [name, input, secret, label] of labelled) {
@@ -154,6 +176,11 @@ describe("credentials named by their label, in every form a log carries", () => 
     expect(redactText(`user=bob password=${j("x9", "y8z7")} status=200`)).toBe(`user=bob password=${red(6)} status=200`);
     expect(redactText(`https://h.test/x?pwd=${j("ab", "c")}&n=1`)).toBe(`https://h.test/x?pwd=${red(3)}&n=1`);
     expect(redactText(`token_count: 1234567`)).toBe(`token_count: ${red(7)}`); // the field rule says token_count is a credential name
+    // The rest of a quoted nested password after its escaped quote is part of the value, never written after the placeholder.
+    const quoted = JSON.stringify({ body: JSON.stringify({ password: j('a"b', " rest of it"), user: "u" }) });
+    expect(redactText(quoted)).toBe(`{"body":"{\\"password\\":\\"${red(17)}\\",\\"user\\":\\"u\\"}"}`);
+    expect(redactText(`{"password" => "x y", "user" => "u"}`)).toBe(`{"password" => "${red(3)}", "user" => "u"}`);
+    expect(redactText(`password => ${j("rock", "et9")} user => bob`)).toBe(`password => ${red(7)} user => bob`);
   });
 
   it("[INV-core-observability-19] the same spellings never reach a sink through log.info, in the message or in a non-credential field", () => {
@@ -226,7 +253,8 @@ describe("credentials named by their label, in every form a log carries", () => 
   });
 
   it("labels decide by the whole name: data names before a separator stay readable, a credential after one is still found", () => {
-    for (const s of ["gate_key=wide-crop-4", "monkey=bananas123", "max_tokens=409600 input_tokens=12345", "user_id=12345678", "passenger=Somebody", "tokenizer=bpe-v2-base"])
+    for (const s of ["gate_key=wide-crop-4", "monkey=bananas123", "max_tokens=409600 input_tokens=12345", "user_id=12345678", "passenger=Somebody", "tokenizer=bpe-v2-base",
+      "pass_count=12 pass_rate=0.75 boarding_pass_id=BP-4471", "{\"pass_count\" => 3, \"pwd_policy\" => \"strict\"}"])
       expect(redactText(s), s).toBe(s);
     expect(redactText(`config: password=${j("hid", "den12")}`)).toBe(`config: password=${red(8)}`);
   });
@@ -246,6 +274,8 @@ describe("credentials named by their label, in every form a log carries", () => 
     ["long mixed token", j("Zx9", "Qw8Er7Ty6Ui5Op4As3Df2")],
     ["private key block", j("-----BEGIN ", "PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n", "-----END ", "PRIVATE KEY-----")],
     ["JSON-escaped private key block", j("-----BEGIN ", "PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\\nMIIEvQIBADANBgkqh+/=\\n", "-----END ", "PRIVATE KEY-----")],
+    ["OpenPGP armored private key", pgpArmor("\n")],
+    ["JSON-escaped OpenPGP armored private key", pgpArmor("\\n")],
   ];
   it.each(shapes)("the %s shape is replaced inside prose", (_name, secret) => {
     const out = redactText(`upstream said: ${secret} (retrying)`);
@@ -264,6 +294,33 @@ describe("credentials named by their label, in every form a log carries", () => 
     const deepTwice = counted(deepOnce.value);
     expect(deepTwice.redactions).toBe(0);
     expect(deepTwice.value).toEqual(deepOnce.value);
+    // A short query credential inside a JSON string inside a JSON string (a transport redacting again), a multi-word value
+    // stopped at a pair whose name a later detector redacts, a token as a URL user, a token after an escaped line break,
+    // and a hash-rocket dump: the first pass is final.
+    const again = [
+      JSON.stringify({ msg: JSON.stringify({ url: "/cb?pwd=ab" }) }),
+      JSON.stringify({ msg: JSON.stringify({ url: `/cb?pwd=${j("abcd", "ef")}` }) }),
+      `password=x ${"ab12".repeat(8)}=1`,
+      `token: abc ${j("ghp_", "abcdefghijklmnopqrstuvwxyz123456")}=1`,
+      `https://${j("A1b2C3d4E5", "f6G7h8I9j0K")}@git.example.test/repo.git`,
+      JSON.stringify({ msg: `line one\n${j("A1b2C3d4E5", "f6G7h8I9j0K")}`, n: 1 }),
+      `{"user"=>{"password"=>"two words", "${j("A1b2C3d4E5", "f6G7h8I9j0K")}"=>"x"}}`,
+      `${j("A1b2C3d4E5", "f6G7h8I9j0K")}-key=value`,
+    ];
+    for (const s of again) {
+      const first = counted(s);
+      const second = counted(first.value);
+      expect(second.value, s).toBe(first.value);
+      expect(second.redactions, s).toBe(0);
+    }
+    expect(counted(JSON.stringify({ msg: JSON.stringify({ url: "/cb?pwd=ab" }) })).value).toBe(`{"msg":"{\\"url\\":\\"/cb?pwd=${red(2)}\\"}"}`);
+    expect(redactText(`password=x ${"ab12".repeat(8)}=1`)).toBe(`password=${red(1)} ${red(32)}=1`);
+    // The escape stays whole: a query value stops before the backslash of `\"`, a token after `\n` keeps the `n`, and a
+    // token before `=>` leaves the separator.
+    expect(redactText(JSON.stringify({ msg: JSON.stringify({ url: `/cb?pwd=${j("abcd", "ef")}` }) }))).toBe(`{"msg":"{\\"url\\":\\"/cb?pwd=${red(6)}\\"}"}`);
+    const tok = j("A1b2C3d4E5", "f6G7h8I9j0K");
+    expect(redactText(JSON.stringify({ msg: `line one\n${tok}` }))).toBe(`{"msg":"line one\\n${red(tok.length)}"}`);
+    expect(redactText(`{${tok}=>1, ${tok}==}`)).toBe(`{${red(tok.length)}=>1, ${red(tok.length + 2)}}`);
   });
 
   it("strips a credential from a nested provider error dump", () => {
@@ -296,5 +353,20 @@ describe("the shape table is data", () => {
     const r = createRedactor({ extraKeys: ["pan", "otpSeed"] });
     expect(r.deep({ pan: "4111", otp_seed: "abcdef", panel: "kept" })).toEqual({ pan: "[redacted:4chars]", otp_seed: "[redacted:6chars]", panel: "kept" });
     expect(r.isSensitiveKey("customer_pan")).toBe(true);
+  });
+
+  it("[INV-core-observability-19] extraKeys name text labels too: in a message, a query and a logger built with that redactor", () => {
+    const r = createRedactor({ extraKeys: ["pan", "mfa_code"] });
+    expect(r.text("mfa_code: 482913")).toBe(`mfa_code: ${red(6)}`);
+    expect(r.text(`login pan=${j("ABCDE", "1234F")} panel=open`)).toBe(`login pan=${red(10)} panel=open`);
+    expect(r.text("/verify?mfa_code=482913&n=1")).toBe(`/verify?mfa_code=${red(6)}&n=1`);
+    expect(redactText(`login pan=${j("ABCDE", "1234F")}`)).toBe(`login pan=${j("ABCDE", "1234F")}`); // not a default credential word
+    const cap = captureLogs();
+    try {
+      createLogger({ service: "svc", redact: r }).info(`login pan=${j("ABCDE", "1234F")}`, { note: "mfa_code: 482913" });
+      assertNoLeak(cap.lines().join("\n"), [j("ABCDE", "1234F"), "482913"]);
+    } finally {
+      cap.restore();
+    }
   });
 });

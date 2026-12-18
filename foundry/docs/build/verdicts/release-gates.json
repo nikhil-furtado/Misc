@@ -1,161 +1,207 @@
 {
-  "unit": "release-gates",
-  "round": 3,
-  "verdict": "fail",
-  "status_confirmed": "verified-partial",
-  "status_claimed": "verified-partial",
-  "acceptance_checked": 8,
-  "acceptance_total": 8,
-  "acceptance_held": 7,
-  "acceptance": [
-    {
-      "item": "foundry verify release-gates --strict exits 0",
-      "holds": false,
-      "evidence": "run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (110), C04 (30), C05 (21), C06 (14), C11 (28), C12 (28), C13 (26), C17, C19 (35), C23, C24 (21) pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050, exit 1, receipt verified-partial. Environmental, not the unit's doing; the claimed verified-partial is justified."
-    },
-    {
-      "item": "PROVENANCE.md lists every source test as ported or not portable; candidate verification items mapped",
-      "holds": true,
-      "evidence": "C24 pass (21 scanned); Ported tests table present; candidate verification items map to gate/integrity/scope tests and the smoke config."
-    },
-    {
-      "item": "self-tests with passing, failing, flaky and unavailable steps",
-      "holds": true,
-      "evidence": "gate.test.mjs covers them; reproduced independently in a scratch app with gate.config.json: npm test PASS, a step failing once then passing PASS-ON-RERUN (listed as flaky), a step needing a missing executable UNAVAILABLE, 'node -e exit(3) | tee /dev/null' FAIL(3) under bash -o pipefail; verdict FAIL exit 1; status.json valid against schema/status.schema.json."
-    },
-    {
-      "item": "run on example app",
-      "holds": true,
-      "evidence": "Scratch git app (package.json typecheck/lint/test/build): default steps plus integrity ran, every step reported, exit codes as documented; integrity --json on the clean app exit 0."
-    },
-    {
-      "item": "node:test temp git repos: shadowed directory, local-only file, secret in markdown (value absent), missing path, env drift",
-      "holds": true,
-      "evidence": "58/58 tests pass shuffled under TZ=Asia/Kolkata and TZ=UTC (run-heavy, cwd under /tmp); INV-5, 6, 8, 9, 11 tests present and their probes/mutations fail them."
-    },
-    {
-      "item": "Smoke: run on this repository and on a clean fixture (exit 0)",
-      "holds": true,
-      "evidence": "Working checkout with the smoke config: 'integrity: clean' (tree 1121, scan 1003 read: 230 doc checks, 773 secret rules only, 132 binary; drift 230). A later --json run found only modules/ui-scaffold/test/rules-edges.test.ts local-only (another agent's untracked work in progress, outside this unit). Clean scratch fixture: exit 0."
-    },
-    {
-      "item": "Run with --json and validate the schema of the output",
-      "holds": true,
-      "evidence": "integrity --json on the clean app and on the repository, and the gate's status.json, all validate with tools/schema/src/validate.mjs against schema/integrity.schema.json and schema/status.schema.json (valid, 0 errors)."
-    },
-    {
-      "item": "src line count within the size budget (1500)",
-      "holds": true,
-      "evidence": "src/*.mjs = 1361 lines; C19 pass."
-    }
-  ],
-  "round2_majors": [
-    {
-      "major": "JWT longer than the window overlap missed at a window edge",
-      "fixed": "yes",
-      "evidence": "Built-in rules read whole lines; hostile 4 MB lines of 16 shapes (jwt runs, url-credentials, assignments, email, phone, token prefixes, uppercase runs) each scan in 44-148 ms; probe INV-21 (built-ins windowed) and INV-22 (overlap 0) are killed."
-    },
-    {
-      "major": "repository config (docs, docsExclude, maxFileBytes) silences the secret scan",
-      "fixed": "yes, but the same fix introduced a new major",
-      "evidence": "docsExclude/docs/maxFileBytes no longer narrow the secret rules (INV-23 probe and own mutations of the cap, the unscanned guard and the binary count all killed). To keep code quiet, the assignment rule now skips code-shaped values, which hides real credentials in every file type (finding 1)."
-    }
-  ],
-  "invariants_attacked": 14,
-  "invariants_survived_attack": 0,
-  "commands_run": [
-    "python3 tools/unit_brief.py release-gates --stdout",
-    "tools/toolchain/run-heavy node bin/foundry.mjs verify release-gates --strict  (exit 1: runtime checks not installed only; verified-partial)",
-    "cd /tmp/fv-release-gates-3/run && TZ=Asia/Kolkata run-heavy node --test $(ls modules/release-gates/test/*.test.mjs | shuf)  (58/58)",
-    "cd /tmp/fv-release-gates-3/run && TZ=UTC run-heavy node --test (shuffled)  (58/58)",
-    "run-heavy node_modules/.bin/eslint modules/release-gates  (exit 0)",
-    "node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool  (26 files, 0 findings)",
-    "node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json  (clean; later --json run: 1 local-only file of ui-scaffold, another agent's)",
-    "scratch app /tmp/fv-release-gates-3/app: bin/gate.mjs (default steps; then gate.config.json with pass, flaky, unavailable, piped-failure steps) and bin/integrity.mjs --json; outputs validated with tools/schema/src/validate.mjs",
-    "integrity/gate CLI usage probes (--only bogus, --only ',', --config missing, --shard 3/2, 0/2, 1/0, merge with no files): exit 2 with a message",
-    "node scripts/abuse.mjs: runtime-built credentials in docs/*.md, config/*.yml, .env.example, deploy/*.yml through runIntegrity --only scan",
-    "node scripts/old.mjs: same values through the round-2 scanLine (git archive c416b96)",
-    "node scripts/perf.mjs: 16 hostile 4 MB lines through scanLine",
-    "node scripts/misc.mjs: lowercase / quoted-JSON keys; tracked file deleted or edited in the working tree",
-    "run-heavy python3 scripts/mut.py: 13 declared probes + 15 own mutations on scratch copies under /tmp/fv-release-gates-3/mut, plus a rerun and a no-op control",
-    "INV-18 test 6x at load ~4.4 (pass) and 4x with 6 busy-loop node processes I started (fail 4/4; those pids were then killed)"
-  ],
-  "findings": [
-    {
-      "severity": "major",
-      "where": "src/scan.mjs:18 (PLACEHOLDER gained \\{[A-Za-z_][A-Za-z0-9_.]{0,64}\\}), :46 (secret-assignment notValue /[()]|^(?:[a-z]+[-_./])+[a-z]+$/); AGENT.md Gotchas (not mentioned)",
-      "what": "The code-shape exception added in fix round 2 hides real credentials, and it applies to every file, not only code, so it regresses detection in docs and config that round 2 caught. Reproduced in a scratch repo with values built at run time, through runIntegrity --only scan: an upper-case DB password assignment whose random 21-character value contains one parenthesis is MISSED in a .md doc, a .yml config and .env.example; a random value containing a brace-wrapped two-letter run is MISSED in a .md (the {name} placeholder alternative is unanchored); a five-word lower-case hyphen-joined passphrase (diceware style) is MISSED in a .yml. The same paren and brace values are FOUND by the round-2 scanLine (commit c416b96), and a value without the paren is found now, so the miss is the new exception. Random-symbol password generators put a parenthesis in roughly a third of 20-character passwords, and word passphrases are a recommended form, so this is the generic-password rule failing open for common credentials. The {name} alternative also suppresses url-credentials values containing a brace pair. Nothing in AGENT.md tells a user; a test asserts only the not-secret side (mutating the placeholder to any brace survives the suite).",
-      "fix": "Apply the code-shape exception only to files that are code by extension (pass a per-file flag into lineFindings, as docKinds is), never to docs, YAML/JSON/TOML, .env* or properties; and narrow it even there: a call only when the value is an identifier path ending at the paren that the quote cut (^[A-Za-z_$][\\w$.]*\\($) or a balanced call (^[A-Za-z_$][\\w$.]*\\([^()]*\\)$), a regex literal only when it starts with '/', a format placeholder only when the whole captured value is {name}. Add tests that a random value with '(' or '{xy}' and a lower-case word passphrase are found in a .md, .yml and .env.example, and a Gotcha line naming what the exception skips."
-    },
-    {
-      "severity": "minor",
-      "where": "test/hardening.test.mjs ([INV-release-gates-18] linear-time budget)",
-      "what": "The timing-budget test fails on a contended CPU: with six busy-loop processes on this 4-core host it failed 4 of 4 runs (e.g. 64,000 repetitions took 310 ms against a 124 ms budget; 16,000 took 85 ms against 76 ms); it also killed an unrelated mutant once during a sequential mutation run. It passes 6/6 at the ordinary load (~4.4). AGENT.md says green means every test passes in any order; a gate run in parallel with other suites (shards, a busy CI box) will go red spuriously.",
-      "fix": "Judge growth, not wall time against a fixed budget: take the minimum of a few repetitions per size and require the ratio between consecutive sizes to stay under a bound, or retry a breach once before failing."
-    },
-    {
-      "severity": "minor",
-      "where": "src/files.mjs:110-127 (readForScan reads the working tree), src/scan.mjs:161 (skips are silent and uncounted)",
-      "what": "The secret rules read the working tree, not what is tracked. A tracked file holding an AWS-shaped key that is deleted locally (or hidden by sparse-checkout / skip-worktree) gives ok: true with scanned 1 of 2 and no note; a tracked file whose working copy was edited to remove the key reports clean while HEAD and the index still carry it. 'Every tracked text file' and 'a check that cannot run is not clean' both read stronger than this.",
-      "fix": "Read tracked content from the index (git ls-files -s -z then git cat-file --batch) when in a work tree, or at least count tracked files that could not be read and report them (a note or a secret:unscanned finding)."
-    },
-    {
-      "severity": "minor",
-      "where": "src/scan.mjs:46 (secret-assignment name group [A-Z0-9_]{1,128}, no i flag, name must touch the ':' or '=')",
-      "what": "Now that config files are in scope, the generic rule still matches only upper-case unquoted names: 'password: <random 21 chars>' and 'client_secret: <random>' in YAML and '\"API_KEY\": \"<random>\"' in JSON all return no secret kind (verified with scanLine). Pre-existing, but these are the most common places a generic credential is committed.",
-      "fix": "Match the name case-insensitively and allow an optional closing quote before the separator; keep ASSIGNED_NAME case-insensitive too; add YAML and JSON samples to the rule table test."
-    },
-    {
-      "severity": "minor",
-      "where": "src/scan.mjs:109 (fingerprintOf), finding output",
-      "what": "The personal-data fingerprint is an unsalted SHA-256 truncated to 64 bits of low-entropy values. A line with one phone number has at most about 10^10 candidates, so anyone holding a printed report (a CI log, a shared status file) can recover the number the finding promises never to show; common e-mail addresses are dictionary-recoverable.",
-      "fix": "Key the hash (HMAC) with a per-repository key the report does not contain, e.g. derived from the first commit id or a value in integrity.config.json, or document that the fingerprint is not secrecy-preserving."
-    },
-    {
-      "severity": "minor",
-      "where": "src/integrity.mjs:59-60, :109 (secret allow entries: exact path, kind, line, no fingerprint); smoke/foundry.integrity.json (three secret pins)",
-      "what": "A secret allow entry cannot tell the reviewed fixture from a replacement: a real credential of the same kind written onto an allowed line (or added beside the fixture on it) passes silently. The round-2 pii fix was not extended to secrets, and the smoke config now pins three secret-shaped fixture lines in tools/scanners/test/secrets.test.mjs.",
-      "fix": "Allow an optional keyed fingerprint on secret entries too (see the previous finding), or prefer fixtures built at test time so no secret pin is needed."
-    },
-    {
-      "severity": "minor",
-      "where": "test/ (coverage)",
-      "what": "Own mutations that survive the 58 tests: widening the {name} placeholder to any brace (ties to the major), BINARY_PROBE 8000 -> 16 (a NUL at byte 100 of an unknown-extension file no longer marks it binary), the sh pipefail probe forced false (untestable here: dash refuses -o pipefail), the fingerprint dropping its sort (order-dependent fingerprints), and unavailable allowed 2 attempts in merge (harmless direction).",
-      "fix": "Add a test with a NUL past byte 16, one with two values in swapped order on a pinned line, and brace/paren credential cases."
-    }
-  ],
-  "open_issues": [
-    "pins.json has no section for system executables (git, bash, gitleaks); integrator decision outside this unit's write scope (unchanged).",
-    "AGENT.md Install line (foundry add release-gates) cannot be exercised without an app template and foundry.lock.json; the Wire lines were run through bin/gate.mjs and bin/integrity.mjs in a scratch app.",
-    "gitleaks is not installed here; --gitleaks was verified only through the unit's own fake-gitleaks test (INV-13 probe killed).",
-    "The smoke config's held docs/portfolio/cc/platform.md personal-data pins carry no fingerprint, so a new value on a pinned line there still passes; left for the integrator as instructed (values not printed).",
-    "C07-C10, C15, C16, C18, C20-C22, C25 need module-verify-runtime, absent here; tsc not applicable (plain .mjs).",
-    "Another agent's untracked modules/ui-scaffold/test/rules-edges.test.ts appears as local-only in the repository smoke; outside this unit."
-  ],
-  "mutation_summary": {
-    "declared_probes": 13,
-    "declared_probes_killed": 13,
-    "own_mutations": 15,
-    "own_killed": 10,
-    "survivors": [
-      "src/scan.mjs PLACEHOLDER {name} alternative widened to any brace",
-      "src/files.mjs BINARY_PROBE 8_000 -> 16",
-      "src/proc.mjs shSupportsPipefail forced false (dash host: not observable)",
-      "src/scan.mjs fingerprintOf without sort (killed once only by the flaky INV-18 timing test; survived the rerun)",
-      "src/gate.mjs ATTEMPT_SHAPE unavailable attempts [0, 2] (harmless direction)"
-    ],
-    "killed_own": [
-      "docKinds ignores maxBytes",
-      "secret cap check removed",
-      "secret:unscanned guard in applyAllow removed",
-      "wildcard-covers-secrets refusal removed",
-      "notValue reduced to the paren",
-      "fail with 0 attempts accepted",
-      "fingerprint on a secret entry accepted",
-      "readForScan without realInside",
-      "url-credentials minimum 6 -> 40",
-      "binary count not incremented"
-    ]
+ "unit": "release-gates",
+ "round": 4,
+ "verdict": "fail",
+ "status_confirmed": "verified-partial",
+ "status_claimed": "verified-partial",
+ "acceptance_checked": 8,
+ "acceptance_total": 8,
+ "acceptance_held": 6,
+ "acceptance": [
+  {
+   "item": "foundry verify release-gates --strict exits 0",
+   "holds": false,
+   "evidence": "run-heavy node bin/foundry.mjs verify release-gates --strict: C01 (2), C02 (10), C03 (113), C04 (36), C05 (22), C06 (14), C11 (29), C12 (29), C13 (27), C17, C19 (36), C23, C24 (21) pass; C14 not applicable; C07-C10, C15, C16, C18, C20-C22, C25 not installed (module-verify-runtime absent) -> FND-E050 exit 1, receipt .verify/release-gates.json (gitignored) verified-partial. Environmental; the claimed verified-partial is justified."
   },
-  "notes": "Verdict fail on one major. Both round-2 majors are fixed at the stated root: built-in secret rules read whole lines (linear on 4 MB hostile lines, probes killed) and docs/docsExclude/maxFileBytes no longer narrow the secret scan (INV-23 and own mutations killed). All 13 declared probes are killed; gates are green except the runtime checks that are not installed (verified-partial is justified). The major is new and comes from the same fix: to keep newly scanned code quiet, the assignment rule now treats any value with a parenthesis, an unanchored {name} run or a lower-case word slug as code, in every file type, so ordinary random passwords and word passphrases in docs, YAML and .env.example that round 2 found are now missed, and AGENT.md does not say so. Scope the exception to code files and narrow it to real call/regex/placeholder shapes. Minors: a timing test that fails under CPU contention, secrets read from the working tree rather than the index, upper-case-only generic names, a brute-forceable pii fingerprint, secret pins without a value pin, and a few test gaps. No source edited; experiments in /tmp/fv-release-gates-3 (removed); every process I started was stopped by pid; nothing installed; no repository-changing git command."
+  {
+   "item": "PROVENANCE.md lists every source test as ported or not portable; candidate verification items mapped",
+   "holds": true,
+   "evidence": "C24 pass (21 scanned); Ported tests table present; round 1-3 findings recorded as INV-16..29; candidate verification items map to gate, integrity, scope and credentials tests and the smoke config."
+  },
+  {
+   "item": "self-tests with passing, failing, flaky and unavailable steps",
+   "holds": true,
+   "evidence": "gate.test.mjs covers them; reproduced in a scratch git app with gate.config.json: pass, 'node -e exit(3) | tee /dev/null' FAIL(3) (pipefail), a step failing once then passing PASS-ON-RERUN listed as flaky, an argv step with a missing command UNAVAILABLE (ENOENT), a needs: missing executable UNAVAILABLE, a later step still ran; verdict FAIL exit 1; status.json valid against schema/status.schema.json (tools/schema validate: valid, 0 errors)."
+  },
+  {
+   "item": "run on example app",
+   "holds": true,
+   "evidence": "Same scratch app (package.json test/lint, README, src): gate ran every step and wrote .gate/status.txt and status.json; integrity --json on the clean app exit 0."
+  },
+  {
+   "item": "node:test temp git repos: shadowed directory, local-only file, secret in markdown (value absent), missing path, env drift",
+   "holds": true,
+   "evidence": "65/65 pass through run-heavy, shuffled file order, TZ=Asia/Kolkata and TZ=UTC, cwd in a temp dir (scratch copy and in place); no stray user/ directory in the repository. INV-5, 6, 8, 9, 11 tests present; their probes and mutations fail them."
+  },
+  {
+   "item": "Smoke: run on this repository and on a clean fixture (exit 0)",
+   "holds": false,
+   "evidence": "Clean fixture: exit 0. This repository: a full run with smoke/foundry.integrity.json exits 1, both in the working checkout and in a fresh clone of HEAD 407b01b: 2 findings, unused-allow for allow[40] and allow[41] (docs/build/verdicts/core-observability.json lines 145 and 163). Those pins match the round-2 version of that verdict (commit 0d4f937, fingerprints equal); the round-3 verdict committed in the same commit no longer has secret-shaped text there. All other secret pins match (BUILD-PLAN.json 15576, failopen.json 188, secrets.test.mjs 70-72, 74, 76, 86). --only scan,drift exits 0 (unused-allow is judged only on a full run). See finding 1."
+  },
+  {
+   "item": "Run with --json and validate the schema of the output",
+   "holds": true,
+   "evidence": "integrity --json on the clean app and on the repository, and the gate's status.json, validate with tools/schema/src/validate.mjs against schema/integrity.schema.json and schema/status.schema.json (valid, 0 errors)."
+  },
+  {
+   "item": "src line count within the size budget (1500)",
+   "holds": true,
+   "evidence": "src/*.mjs = 1473 lines; C19 pass (27 lines of headroom left)."
+  }
+ ],
+ "round3_findings": [
+  {
+   "finding": "major: code-shape exception hides credentials in every file type",
+   "fixed": "yes",
+   "evidence": "CODE_FILE gates codeShaped per file; FORMAT_FIELD anchored; slug exception gone. Run-time-built values through runIntegrity --only scan: a value with '(' and one with '{xy}' are found in .md, .yml, .toml and .env.example; url-credentials with a brace pair found outside code; closed literals with '(' or a word passphrase found in .js/.ts/.py; readEnv(...), regex literals, dotted paths and a whole {name} field in code are skipped. AGENT.md Gotchas states the remaining code-comment gap. Probe INV-25 and own mutations (CODE_FILE matching every path, the literal guard removed, FORMAT_FIELD widened to any brace) are killed."
+  },
+  {
+   "finding": "minor: INV-18 timing test fails under CPU contention",
+   "fixed": "changed, not re-measured under load",
+   "evidence": "The test now judges growth (quietest of 3 runs, ratio 8 per 4x size, 100 ms floor, breach re-measured with 7 runs, 2 s hard stop); probe INV-18 killed; green in every run at normal load. Starting busy-loop processes to load the shared host was refused by the session's permission check, so the contention case was not reproduced."
+  },
+  {
+   "finding": "minor: secrets read from the working tree, not the index",
+   "fixed": "yes",
+   "evidence": "readIndex (ls-files -s + cat-file --batch-check/--batch) scans the staged copy and the working copy when they differ; unreadable entries counted in checks.scan.unread with a note. Own mutants (no staged versions, readIndex returning null, unread not counted, staged symlink read as a blob) are killed. In a clone, a credential staged but removed from the working copy is still found."
+  },
+  {
+   "finding": "minor: upper-case-only credential names",
+   "fixed": "yes",
+   "evidence": "credentialName splits on separators and camelCase, any case, quoted keys allowed; JSON 'api_key', YAML client_secret and password keys found; plurals, process.env.NAME and [redacted:..] skipped. Own mutants (case-sensitive words, plurals allowed, ENV_REF or the redaction marker removed, quoted name dropped) killed. Remaining gaps in finding 5."
+  },
+  {
+   "finding": "minor: unsalted pii fingerprint",
+   "fixed": "yes",
+   "evidence": "HMAC-SHA-256 keyed with fingerprintKey (key of 16+ or env:NAME); an unset variable is a note and keyed pins then stop matching (fail closed); AGENT.md says the default key is guessable. Own mutants (short env key accepted, short literal key accepted, the note dropped) killed."
+  },
+  {
+   "finding": "minor: secret allow entries cannot pin the value",
+   "fixed": "yes (optional)",
+   "evidence": "A secret entry may carry the fingerprint of every value its rule matched on the line; printed only with --secret-fingerprints. Own mutants (fingerprint ignored on secret entries, secret fingerprints printed by default) killed. An entry without a fingerprint still covers any value (finding 7)."
+  },
+  {
+   "finding": "minor: surviving mutants",
+   "fixed": "yes",
+   "evidence": "BINARY_PROBE 16, unsorted fingerprint, any-brace placeholder and dedupe without fingerprint are now killed. Three new survivors in finding 4."
+  }
+ ],
+ "smoke_pins_judgement": "Fail closed: yes. In a temp clone of HEAD, a credential added beside the fixture on pinned line 70 of tools/scanners/test/secrets.test.mjs is reported (fingerprint differs); a line inserted above the pins reports every moved fixture; a value staged but not in the working copy is reported; a pin whose line no longer matches is an unused-allow finding on a full run. A secret kind can only be pinned by exact path and line, so the pins cannot widen. Sound as a durable configuration: no. They tie this unit's acceptance to the line layout of files other units own: verdict files are rewritten every verify round, and the BUILD-PLAN.json pin breaks on any edit above line 15576; the two core-observability verdict pins were already stale at the commit that introduced them, so the repository smoke exits 1 at HEAD. Pins in guard-scanners' test file and patterns file are stable only until that unit changes. The platform.md pii pins were left alone and their values not read or printed.",
+ "invariants_attacked": 18,
+ "invariants_survived_attack": 0,
+ "commands_run": [
+  "python3 tools/unit_brief.py release-gates --stdout",
+  "tools/toolchain/run-heavy node bin/foundry.mjs verify release-gates --strict  (exit 1: runtime checks not installed only; verified-partial)",
+  "cd <tmp cwd> && TZ=Asia/Kolkata run-heavy node --test $(ls <scratch>/modules/release-gates/test/*.test.mjs | shuf)  (65/65)",
+  "cd <tmp cwd> && TZ=UTC run-heavy node --test (shuffled)  (65/65); again in place on the repository copy (65/65); no user/ dir created",
+  "run-heavy node_modules/.bin/eslint modules/release-gates  (exit 0)",
+  "node tools/scanners/guard.mjs modules/release-gates --copy-set --layer tooling --kind tool  (27 files, 0 errors, 0 warnings)",
+  "node modules/release-gates/bin/integrity.mjs --root . --config modules/release-gates/smoke/foundry.integrity.json [--json]  (exit 1: 2 unused-allow)",
+  "git clone of the repository into a temp dir; the same smoke run at HEAD 407b01b  (exit 1: same 2 unused-allow)",
+  "scripts/pins.mjs: runIntegrity --only scan with the smoke config minus allow, --secretFingerprints, compared against every secret pin (no values printed)",
+  "scripts/co.mjs: lineFindings over core-observability.json at 0d4f937 and 407b01b (pins match the 0d4f937 lines only)",
+  "scripts/pinfc.mjs (temp clone): value added on a pinned line, line inserted above pins, staged-only change; each reported",
+  "scripts/abuse.mjs: runtime-built credentials (paren, brace, passphrase, comma, semicolon, quote, backtick, name variants, long values, code literals) in .md/.yml/.toml/.env.example/.js/.ts/.py through runIntegrity --only scan; no value in output",
+  "scripts/rate.mjs: 3000 random 20-char passwords per shape through scanLine now and the round-2 scanLine (git show 0d4f937)",
+  "scripts/ent.mjs: word passphrase detection rate by entropy",
+  "scripts/perf.mjs: 13 hostile 1 MB lines with the new assignment shapes (21-96 ms each)",
+  "scripts/probes.mjs: 18 declared probes applied to scratch copies (all killed)",
+  "scripts/own.mjs: 24 own mutants (21 killed, 3 survived)",
+  "scratch app: bin/gate.mjs with gate.config.json (pass, piped fail, flaky, missing command, missing needs, later step); bin/integrity.mjs --json; tools/schema validate on status.json and integrity output",
+  "grep copy set for console.log, TODO, machine paths, e-mails; wc -l src/*.mjs (1473)"
+ ],
+ "findings": [
+  {
+   "severity": "major",
+   "where": "modules/release-gates/smoke/foundry.integrity.json allow[40], allow[41] (docs/build/verdicts/core-observability.json lines 145, 163)",
+   "what": "The repository smoke acceptance item does not hold at HEAD: a full integrity run with the smoke config exits 1 with two unused-allow findings, in the working checkout and in a fresh clone of 407b01b. The two pins were written against the round-2 core-observability verdict (0d4f937); the round-3 verdict, committed in the same commit as this fix round, no longer has secret-shaped text on those lines. The builder's claim that the full run reports only tree local-only findings is stale. The behaviour is correct and fails closed; the configuration is not.",
+   "fix": "Delete allow[40] and allow[41]. Do not pin lines of verdict files: they are rewritten every verify round. Verifiers should redact secret-shaped samples (protocol rule 4); if a verdict must quote one, the integrator refreshes the pin in the same commit. Rerun the full smoke on a clean clone of the commit before claiming it."
+  },
+  {
+   "severity": "minor",
+   "where": "src/scan.mjs:64 (secret-assignment value classes [^\\s\"'`] and [^\\s\"'`,;])",
+   "what": "A credential value containing a quote character of another kind, or (unquoted) a comma, semicolon or quote in its first 16 characters, is missed in every file type. Measured on 3000 random 20-character passwords from the 94 printable characters: found 42% unquoted in .env, 56% double-quoted in YAML, 54% as a JS literal; with an alphanumeric plus !@#$%^&* set, 100%. Not a regression (round 2: 27%, 0%, 0%), but a full-charset generator's password is missed about half the time and AGENT.md does not say so.",
+   "fix": "For a closed literal exclude only whitespace and the opening quote (bounded, e.g. (?:(?!\\2)\\S){16,512}); for an unquoted value of a credential name stop only at whitespace (strip a trailing comma); or document the limit in Gotchas."
+  },
+  {
+   "severity": "minor",
+   "where": "src/scan.mjs:110 (afterQuote) and :64 (literal branch needs the closing quote within 512 characters)",
+   "what": "In program source a quoted literal the regex cannot close is treated as an expression tail and skipped: a 600-character literal assigned to apiKey, or a literal with a different quote or a space after 17 characters, is missed in .js, .ts and .py while the same line in a doc is found.",
+   "fix": "Treat a value that opened with a quote as a literal when the matching quote closes it later on the line; report a literal longer than 512 characters instead of skipping it."
+  },
+  {
+   "severity": "minor",
+   "where": "test/credentials.test.mjs ([INV-release-gates-25])",
+   "what": "Three own mutants survive the 65 tests: afterQuote always true (every unquoted value in a code file skipped), CODE_CALL widened to any value containing '(', and CODE_PATH accepting a bare identifier. No test asserts that an unquoted credential in a code file (a comment such as // API_KEY=<random>) is found; the code does find it today.",
+   "fix": "Add code-comment cases to INV-25: an unquoted random value, a random value with '(' not directly after an identifier, and a bare random identifier-like value, each expected as a finding."
+  },
+  {
+   "severity": "minor",
+   "where": "src/scan.mjs:23-26 (credentialName)",
+   "what": "DB_PASS, SMTP_PASS, MAIL_PASS, GPG_PASSPHRASE and one-word compounds such as SECRETKEY are not credential names, so their values are never checked; SECRETKEY was found by the round-2 substring rule.",
+   "fix": "Accept pass and passphrase as credential words (PWD stays out) and a word that starts with secret, token or password; add them to the INV-26 table."
+  },
+  {
+   "severity": "minor",
+   "where": "src/files.mjs:143-176 (readIndex)",
+   "what": "Every staged blob's text is held in one Map before scanning starts, so memory grows with the total tracked text; a large repository can exhaust the heap (a crash, so it fails closed, but with no report).",
+   "fix": "Scan each 64 MB chunk as it is read, or return an iterator, so at most one chunk is resident."
+  },
+  {
+   "severity": "minor",
+   "where": "src/integrity.mjs:111 (secret allow entries), AGENT.md Gotchas",
+   "what": "The fingerprint on a secret allow entry is optional: an entry without one still covers any value of that kind on the line. The smoke pins all carry one; an app's config may not.",
+   "fix": "Require a fingerprint on secret entries, or report a secret entry without one as a finding (or at least a note)."
+  },
+  {
+   "severity": "minor",
+   "where": "AGENT.md Verify",
+   "what": "The list of security invariants that must fail under their probes stops at INV-23; INV-25 to 29 are also security probes.",
+   "fix": "List INV-2, 4, 5, 12, 13, 16 to 23 and 25 to 29."
+  }
+ ],
+ "open_issues": [
+  "pins.json has no section for system executables (git, bash, gitleaks); integrator decision outside this unit's write scope (unchanged).",
+  "AGENT.md Install line (foundry add release-gates) cannot be exercised without an app template and foundry.lock.json; the Wire lines were run through bin/gate.mjs and bin/integrity.mjs in a scratch app.",
+  "gitleaks is not installed; --gitleaks verified only through the unit's fake-gitleaks test (INV-13 probe killed).",
+  "INV-18 under CPU contention was not reproduced: starting busy-loop load processes on the shared host was refused by the session's permission check.",
+  "The held docs/portfolio/cc/platform.md personal-data pins carry no fingerprint; left untouched as instructed (values not read or printed).",
+  "C07-C10, C15, C16, C18, C20-C22, C25 need module-verify-runtime, absent here; tsc not applicable (plain .mjs).",
+  "Other agents' uncommitted changes (core-observability src, design-tokens-build and foundry-cli-lifecycle verdicts, untracked core-money verdict) were present in the working tree; the HEAD smoke was therefore also run in a fresh clone."
+ ],
+ "mutation_summary": {
+  "declared_probes": 18,
+  "declared_probes_killed": 18,
+  "own_mutations": 24,
+  "own_killed": 21,
+  "survivors": [
+   "src/scan.mjs afterQuote forced true for the assignment rule",
+   "src/scan.mjs CODE_CALL replaced by value.includes('(')",
+   "src/scan.mjs CODE_PATH accepting a bare identifier"
+  ],
+  "killed_own": [
+   "CODE_FILE matches every path",
+   "literal values get the code exception",
+   "staged versions dropped",
+   "unread not counted",
+   "readIndex returns null",
+   "fingerprintKey note dropped",
+   "short env key accepted",
+   "short literal key accepted",
+   "secret fingerprints printed by default",
+   "plural names accepted",
+   "ENV_REF removed",
+   "redaction marker removed",
+   "closing quote not required",
+   "case-sensitive name words",
+   "staged symlink read as a blob",
+   "secret entry fingerprint ignored",
+   "quoted name dropped",
+   "BINARY_PROBE 16",
+   "unsorted fingerprint",
+   "FORMAT_FIELD any brace",
+   "dedupe without fingerprint"
+  ]
+ },
+ "notes": "Verdict fail on one major that is configuration, not code: the repository smoke exits 1 at HEAD because two smoke-config secret pins target the previous core-observability verdict (deleting allow[40] and allow[41] fixes it). The round-3 major is fixed at its root and every round-3 minor is addressed; all 18 declared probes and 21 of 24 own mutants are killed, tests are 65/65 shuffled in both time zones, eslint and the guard scanner are clean, and the claimed verified-partial is justified (runtime checks not installed). The new pins on other units' files fail closed (shown in a temp clone) but are not durable. Remaining minors: credentials containing quote, comma or semicolon characters (pre-existing, about half of full-charset passwords), unclosable literals skipped in code, three code-comment test gaps, missing PASS and PASSPHRASE names, the whole index held in memory, optional secret fingerprints, and a stale AGENT.md Verify list. No source edited; experiments in /tmp/fv-release-gates-4 (removed); no background processes; nothing installed; no repository-changing git command; no secret values printed or copied."
 }

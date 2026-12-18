@@ -18,18 +18,25 @@ const SECRET_STEMS = ["password", "passwd", "passphrase", "passcode", "secret", 
   "apikey", "accesskey", "sessionkey", "signingkey", "sessionid", "sessid", "csrf", "xsrf"] as const;
 const NOT_SECRET = new Set(["secretary", "secretaries", "secretariat"]);
 
-/** Abbreviations that are a credential only as the last word of a name (`DB_PASS`, `MYSQL_PWD`, `connect.sid`). */
-const LAST_WORD_SECRETS = new Set(["pass", "pwd", "sid"]);
+/**
+ * Abbreviations that are a credential only as the last word of a name, or when every later word is a rotation,
+ * environment or encoding suffix (`DB_PASS`, `MYSQL_PWD_2`, `SMTP_PASS_PROD`, `dbPwd2`, `pwdHash`, `connect.sid`);
+ * `pass_count`, `pass_rate` and `boarding_pass_id` stay data.
+ */
+const LAST_WORD_SECRET = /^(?:pass|pwd|sid)\d{0,4}$/;
+const SUFFIX_WORD = /^(?:\d{1,9}|v\d{1,9}|old|new|prev|previous|next|current|live|test|prod|dev|staging|backup|hash|enc|b64|plain)$/;
 
 /** A credential only in company: `api_key`, `signing_key`, `auth_sig`, `priv_key`. */
-const AMBIGUOUS_WORDS = new Set(["key", "keys", "sig", "signature", "auth", "id"]);
+const AMBIGUOUS_WORDS = new Set(["key", "keys", "sig", "signature", "auth", "id", "tokens"]);
 
 /** The words that turn an ambiguous word into a credential (`id` only after `session`). */
 const KEY_QUALIFIERS = new Set(["api", "access", "refresh", "auth", "bearer", "client", "consumer", "private", "priv", "secret",
   "session", "signing", "encryption", "master", "root", "kek", "dek", "wrapped", "data", "hmac", "x", "license", "webhook"]);
 const SIG_QUALIFIERS = new Set(["auth", "request", "webhook", "hmac", "x", "url"]);
+/** `access_tokens`, `refreshTokens`, `id_tokens` are credentials; `max_tokens`, `input_tokens` are counts. */
+const TOKENS_QUALIFIERS = new Set(["api", "access", "refresh", "auth", "bearer", "client", "session", "id", "oauth", "csrf", "xsrf", "secret", "signing", "private"]);
 const QUALIFIERS: Readonly<Record<string, ReadonlySet<string>>> = {
-  key: KEY_QUALIFIERS, keys: KEY_QUALIFIERS, sig: SIG_QUALIFIERS, signature: SIG_QUALIFIERS,
+  key: KEY_QUALIFIERS, keys: KEY_QUALIFIERS, sig: SIG_QUALIFIERS, signature: SIG_QUALIFIERS, tokens: TOKENS_QUALIFIERS,
   auth: new Set(["x", "basic", "http", "proxy"]), id: new Set(["session"]),
 };
 
@@ -69,7 +76,7 @@ function secretWord(word: string, i: number, words: readonly string[]): boolean 
   if (word.endsWith("token")) return true;
   if (SECRET_STEMS.some((stem) => word.includes(stem))) return true;
   if (RUN_TOGETHER.has(word)) return true;
-  if (LAST_WORD_SECRETS.has(word) && i === words.length - 1) return true;
+  if (LAST_WORD_SECRET.test(word) && words.slice(i + 1).every((w) => SUFFIX_WORD.test(w))) return true;
   if (!AMBIGUOUS_WORDS.has(word) || i === 0) return false;
   return QUALIFIERS[word]?.has(words[i - 1] ?? "") === true;
 }
@@ -92,17 +99,26 @@ function stemAcrossWords(words: readonly string[]): boolean {
   });
 }
 
-/** A matcher built once per redactor: the default words plus an app's own (`extraKeys`, matched as whole words). */
-export function sensitiveKeyMatcher(extraKeys: readonly string[] = []): (key: string) => boolean {
+/** An app's own credential words (`extraKeys`, matched as whole words or the whole name); undefined when there are none. */
+export function extraKeyMatcher(extraKeys: readonly string[] = []): ((key: string) => boolean) | undefined {
   const extra = new Set(extraKeys.flatMap((k) => [k.toLowerCase(), keyWords(k).join("")]).filter((k) => k.length > 0));
+  if (extra.size === 0) return undefined;
   return (key: string): boolean => {
     const words = keyWords(key);
-    if (extra.size > 0 && (extra.has(words.join("")) || words.some((w) => extra.has(w)))) return true;
-    return words.some((word, i) => secretWord(word, i, words)) || stemAcrossWords(words);
+    return extra.has(words.join("")) || words.some((w) => extra.has(w));
   };
 }
 
-const defaultMatcher = sensitiveKeyMatcher();
+function defaultMatcher(key: string): boolean {
+  const words = keyWords(key);
+  return words.some((word, i) => secretWord(word, i, words)) || stemAcrossWords(words);
+}
+
+/** A matcher built once per redactor: the default words plus an app's own (`extraKeys`). */
+export function sensitiveKeyMatcher(extraKeys: readonly string[] = []): (key: string) => boolean {
+  const extra = extraKeyMatcher(extraKeys);
+  return extra ? (key: string): boolean => extra(key) || defaultMatcher(key) : defaultMatcher;
+}
 
 /** Whether a value held under this field name is a credential whatever it looks like (default word list). */
 export const isSensitiveKey = (key: string): boolean => defaultMatcher(key);
@@ -110,8 +126,10 @@ export const isSensitiveKey = (key: string): boolean => defaultMatcher(key);
 /**
  * Whether a label in text (`DB_PASSWORD=`, `"dbPassword":`, `?sid=`) names a credential: a credential field name, or
  * one of the short words that is a label only on its own (`key=`, `sig=`, `pass=`). `gate_key=` stays readable.
+ * `extra` is a redactor's own words (`extraKeys`), so `pan=` is a label wherever `pan` is a credential field.
  */
-export function isCredentialLabel(name: string): boolean {
+export function isCredentialLabel(name: string, extra?: (key: string) => boolean): boolean {
+  if (extra?.(name) === true) return true;
   if (!MAY_NAME_CREDENTIAL.test(name.slice(0, MAX_KEY_LENGTH).replace(/[^A-Za-z0-9]+/g, ""))) return false;
   const words = keyWords(name);
   return (words.length === 1 && BARE_TEXT_LABELS.has(words[0] ?? "")) || defaultMatcher(name);

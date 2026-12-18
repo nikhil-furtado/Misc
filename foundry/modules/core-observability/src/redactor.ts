@@ -1,12 +1,12 @@
 // One redaction engine for logs, error reports, error-tracker scrubbing, audit diffs and API responses.
 import { DEFAULT_DETECTORS, normalizeDetectors, type Detector } from "./detectors";
-import { sensitiveKeyMatcher } from "./keys";
+import { extraKeyMatcher, sensitiveKeyMatcher } from "./keys";
 import { redactTextCounted, walkRedact, type JsonValue, type WalkOptions } from "./walk";
 
 export interface RedactorOptions {
   /** The shape table, in order. Default DEFAULT_DETECTORS; extend it, do not replace it, unless you mean to. */
   readonly detectors?: readonly Detector[];
-  /** Extra field-name words that denote a credential in this app (`["pan", "otp_seed"]`). */
+  /** Extra words that denote a credential in this app (`["pan", "otp_seed"]`): field names and text labels (`pan=...`). */
   readonly extraKeys?: readonly string[];
   /** Also replace email addresses, non-loopback IPv4 addresses and home-folder user names (reports to paste). */
   readonly personal?: boolean;
@@ -41,6 +41,7 @@ export function createRedactor(opts: RedactorOptions = {}): Redactor {
     detectors: normalizeDetectors(opts.detectors ?? DEFAULT_DETECTORS),
     learned: opts.learned ?? true,
     personal: opts.personal ?? false,
+    extraLabel: extraKeyMatcher(opts.extraKeys ?? []),
     isSensitiveKey,
     errors,
     stacks: opts.stacks ?? errors === "full",

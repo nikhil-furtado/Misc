@@ -10,6 +10,8 @@ export interface TextOptions {
   readonly detectors: readonly Detector[];
   readonly learned: boolean;
   readonly personal: boolean;
+  /** The redactor's own credential words (`extraKeys`): a text label with one of them is a credential label too. */
+  readonly extraLabel?: ((key: string) => boolean) | undefined;
 }
 
 /** Cookie attributes: not secrets, kept so a Set-Cookie line still says what it set. */
@@ -72,9 +74,9 @@ function redactPairs(list: string, count: { n: number }): string | null {
 }
 
 /** The replacement for a labelled value, or null when the detector vetoes it or it is already redacted. */
-function labelledValue(d: Detector, label: string, secret: string, count: { n: number }): string | null {
+function labelledValue(d: Detector, label: string, secret: string, count: { n: number }, extra: TextOptions["extraLabel"]): string | null {
   if (secret.length === 0) return null;
-  if (d.accept && !d.accept(secret, label)) return null;
+  if (d.accept && !d.accept(secret, label, extra)) return null;
   return d.pairs ? redactPairs(secret, count) : replaceValue(secret, count);
 }
 
@@ -82,7 +84,7 @@ function labelledValue(d: Detector, label: string, secret: string, count: { n: n
  * A detector whose pattern matches only the label: each accepted label's value is found by `valueEnd` and consumed,
  * so no character is scanned as a value twice and a refused label costs only its own match.
  */
-function scanLabelled(input: string, d: Detector, valueEnd: (text: string, from: number, label: string) => number, count: { n: number }): string {
+function scanLabelled(input: string, d: Detector, valueEnd: NonNullable<Detector["valueEnd"]>, count: { n: number }, extra: TextOptions["extraLabel"]): string {
   const re = d.pattern;
   re.lastIndex = 0;
   let out = "";
@@ -91,10 +93,10 @@ function scanLabelled(input: string, d: Detector, valueEnd: (text: string, from:
     const label = m[1] ?? m[0];
     const from = m.index + m[0].length;
     if (m[0].length === 0) { re.lastIndex = m.index + 1; continue; }
-    if (d.acceptLabel && !d.acceptLabel(label)) continue;
+    if (d.acceptLabel && !d.acceptLabel(label, extra)) continue;
     const end = Math.min(input.length, Math.max(from, valueEnd(input, from, label)));
     re.lastIndex = end;
-    const body = labelledValue(d, label, input.slice(from, end), count);
+    const body = labelledValue(d, label, input.slice(from, end), count, extra);
     if (body === null) continue;
     out += input.slice(last, from) + body;
     last = end;
@@ -106,18 +108,18 @@ function scanLabelled(input: string, d: Detector, valueEnd: (text: string, from:
 export function redactStringInto(input: string, opts: TextOptions, count: { n: number }): string {
   let out = opts.learned ? replaceKnown(input, count) : input;
   for (const d of opts.detectors) {
-    if (d.keepsLabel && d.valueEnd) { out = scanLabelled(out, d, d.valueEnd, count); continue; }
+    if (d.keepsLabel && d.valueEnd) { out = scanLabelled(out, d, d.valueEnd, count, opts.extraLabel); continue; }
     d.pattern.lastIndex = 0;
     out = out.replace(d.pattern, (match: string, ...groups: unknown[]) => {
       if (d.keepsLabel) {
         const label = typeof groups[0] === "string" ? groups[0] : "";
         const secret = typeof groups[1] === "string" ? groups[1] : "";
-        if (d.acceptLabel && !d.acceptLabel(label)) return match;
-        const body = labelledValue(d, label, secret, count);
+        if (d.acceptLabel && !d.acceptLabel(label, opts.extraLabel)) return match;
+        const body = labelledValue(d, label, secret, count, opts.extraLabel);
         return body === null ? match : `${label}${body}${match.slice(label.length + secret.length)}`;
       }
       if (match.startsWith(PLACEHOLDER_PREFIX)) return match;
-      if (d.accept && !d.accept(match, "")) return match;
+      if (d.accept && !d.accept(match, "", opts.extraLabel)) return match;
       count.n += 1;
       return placeholder(match.length);
     });

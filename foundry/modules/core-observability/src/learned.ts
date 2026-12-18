@@ -71,8 +71,12 @@ export function knownSecretLabels(): { label: string | null; length: number }[] 
   return [...known].map(([v, { label }]) => ({ label, length: v.length }));
 }
 
-/** Variable names that hold a secret beyond the field-name rule: `SMTP_PASS`, `MYSQL_PWD`, `GH_PAT`, `STRIPE_KEY`. */
-const ENV_SECRET_NAME = /(?:^|_)(?:PASS|PWD|PAT|KEY|AUTH|SALT|PEPPER)$/i;
+/**
+ * Variable names that hold a secret beyond the field-name rule: `SMTP_PASS`, `MYSQL_PWD`, `GH_PAT`, `STRIPE_KEY`, and
+ * the same followed by rotation or environment suffixes (`DB_PASS_OLD`, `MYSQL_PWD_2`, `SMTP_PASS_PROD`, `GH_PAT_V2`).
+ */
+const ENV_SECRET_NAME =
+  /(?:^|_)(?:PASS|PWD|PAT|KEY|AUTH|SALT|PEPPER)(?:_(?:\d{1,9}|V\d{1,9}|OLD|NEW|PREV|PREVIOUS|NEXT|CURRENT|LIVE|TEST|PROD|DEV|STAGING|BACKUP|HASH|ENC|B64|PLAIN))*$/i;
 
 /**
  * Remember the values of secret-named variables from an env record the caller passes in (this module never reads
@@ -84,7 +88,7 @@ export function rememberSecretsFromEnv(env: Readonly<Record<string, string | und
   let n = 0;
   for (const [name, value] of Object.entries(env)) {
     if (typeof value !== "string") continue;
-    const named = opts.names ? opts.names.includes(name) : isSensitiveKey(name) || ENV_SECRET_NAME.test(name);
+    const named = opts.names ? opts.names.includes(name) : isSensitiveKey(name) || (name.length <= 256 && ENV_SECRET_NAME.test(name));
     if (named) { if (rememberSecret(value, { label: name })) n += 1; continue; }
     if (!opts.names && /(?:^|_)(?:URL|DSN|URI)$/.test(name) && URL.canParse(value)) {
       const pw = new URL(value).password;
